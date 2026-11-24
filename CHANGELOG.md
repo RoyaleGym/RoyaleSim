@@ -16,6 +16,12 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 - **Battles and banks saved by 0.1.57 on `client160635007_20261103` no longer load.** Recreate them with this build.
   The fingerprint covers all loaded card data. The new evolution also shifts every hero-form and tower troop record
   index by one, changing state hashes where those records are on the board.
+- `placement.TAP_REFUSAL` is new: which troop and building taps are refused. `"touched_cells"`, the default, refuses
+  as before. `"client16635_own_cell"`, measured on client 16.635's own engine, refuses a tap only on its own water or
+  no-deploy cell, or off the arena; with `placement.ILLEGAL_TROOP_TAP = "client16635_nearest_legal_tile"` every other
+  illegal tap is moved to the nearest legal point instead (a tap in the enemy half, inside a standing princess
+  tower's or the king's area, beside a king block or on a bridge edge). The defaults are unchanged, and battles saved
+  by 0.1.58 still load.
 
 ## 0.1.60 (2026-12-01)
 
