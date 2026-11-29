@@ -8,7 +8,8 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! tower_troops`): tower_troops_unloaded -> `a_side_fields_its_tower_troop` red; king_level_unread ->
 //! `a_side_s_king_stands_at_its_own_level` red; burst_never and burst_unread ->
-//! `under_client16402_burst_attack_the_duchess_throws_her_charges_then_one_each_31_ticks` red.
+//! `under_client16402_burst_attack_the_duchess_throws_her_charges_then_one_each_31_ticks` red; tower_level_unchecked ->
+//! `a_tower_level_off_its_ladder_is_refused_at_the_start` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -286,4 +287,28 @@ fn under_client16402_pancakes_the_pick_is_the_most_hitpoints_un_pancaked_first()
     };
     assert_eq!(s.entity(g).expect("the Giant").max_hp, at12(&s, g), "the Giant a level up");
     assert_eq!(s.entity(k).expect("the Knight").max_hp, at12(&s, k), "the Knight a level up");
+}
+
+/// A NEW BATTLE'S TOWER LEVELS are ones the tower records have (state.rs `BattleConfig::check_tower_levels`): a king or
+/// tower level under 1, or past where the record's ladder runs, is an error when the battle starts, as a snapshot's is
+/// when it loads. A king at its own level beside the side's towers still starts. Plant: tower_level_unchecked.
+#[test]
+fn a_tower_level_off_its_ladder_is_refused_at_the_start() {
+    for (king, towers, says) in [
+        (Some(0), 11, "invalid tower level 0"),
+        (Some(999), 11, "has no level 999"),
+        (None, 0, "invalid tower level 0"),
+    ] {
+        let mut cfg = config();
+        cfg.tower_level = [towers, 11];
+        cfg.king_level = [king, None];
+        let Err(e) = BattleState::try_new(0, cfg) else {
+            panic!("Blue's king at {king:?}, its towers at {towers}: the battle started")
+        };
+        assert!(e.contains(says), "Blue's king at {king:?}, its towers at {towers}: {e}");
+    }
+    let mut cfg = config();
+    cfg.tower_level = [11, 11];
+    cfg.king_level = [Some(13), None];
+    BattleState::try_new(0, cfg).expect("a king at 13 beside towers at 11");
 }

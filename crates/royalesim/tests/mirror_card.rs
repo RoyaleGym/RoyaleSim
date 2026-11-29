@@ -25,7 +25,9 @@
 //!      and debits nothing;
 //!   8. the record survives a save and load, and is state where a Mirror is in the deck (and only there);
 //!   9. a charged Mirror uses the target's evolution and the table's evolution offset when available. It preserves
-//!      the recorded form of a hero-only target and spends only its own charge on a successful play.
+//!      the recorded form of a hero-only target and spends only its own charge on a successful play. A table without
+//!      the evolution's offset, or with one below 1, refuses the Mirror's evolution (synthetic edits of the November
+//!      table). A plain Mirror after a hero play copies the hero.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test mirror_card`):
 //!   * `mirror_flat_cost` -- the Mirror's own cost alone: (2) goes red.
@@ -163,6 +165,7 @@ fn the_charged_mirror_evolves_the_target_and_spends_only_its_own_cycle() {
         ("Knight", 0, 0, "Knight"),
         ("Knight", 0, 1, "Knight"),
         ("Knight", 0, 2, "Knight_EV1"),
+        ("Knight", FORM_HERO, 0, "Knight_hero"),
         ("Knight", FORM_HERO, 2, "Knight_EV1"),
         ("Knight", FORM_EVOLUTION, 2, "Knight_EV1"),
         ("MegaMinion", FORM_HERO, 2, "MegaMinion_hero"),
@@ -208,6 +211,20 @@ fn the_charged_mirror_evolves_the_target_and_spends_only_its_own_cycle() {
 fn an_evolved_copy_uses_its_own_offset_and_preserves_charge_when_its_level_is_refused() {
     let mut data: serde_json::Value = serde_json::from_str(EMBEDDED_CARDS_160635007_20261103_JSON).unwrap();
     assert_eq!(data["globals"]["MIRROR_EVO_LEVEL_OFFSET"], 1);
+    // A table without the evolution's offset, or with one below 1, refuses the Mirror's evolution and keeps the Mirror.
+    for offset in [serde_json::Value::Null, 0.into()] {
+        let mut d = data.clone();
+        if offset.is_null() {
+            d["globals"].as_object_mut().unwrap().remove("MIRROR_EVO_LEVEL_OFFSET");
+        } else {
+            d["globals"]["MIRROR_EVO_LEVEL_OFFSET"] = offset.clone();
+        }
+        let db = CardDb::from_json_str(&d.to_string(), CardSource::DerivedJson).unwrap();
+        let mirror = db.index("Mirror").expect("the Mirror still loads");
+        assert!(db.form_card(mirror, FORM_EVOLUTION).is_none(), "offset {offset}: no Mirror evolution");
+        let why = db.rejected_evolutions.iter().find(|(n, _)| n == "Mirror_EV1").map(|(_, w)| w.as_str());
+        assert!(why.is_some_and(|w| w.contains("MIRROR_EVO_LEVEL_OFFSET")), "offset {offset}: {:?}", db.rejected_evolutions);
+    }
     data["globals"]["MIRROR_EVO_LEVEL_OFFSET"] = 2.into();
     let table = CardDb::from_json_str(&data.to_string(), CardSource::DerivedJson).unwrap();
     let mut s = after_playing_with_evo_mirror(table.clone(), "Knight", 0, 2, 11);

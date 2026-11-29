@@ -74,6 +74,14 @@ def test_reset_equips_chef_for_just_one_side_and_preserves_equipment_on_restore(
     assert restored["tower_max_hp"] == blue["tower_max_hp"]
 
 
+
+@pytest.mark.parametrize(("king", "message"), [(0, "invalid tower level 0"), (999, "has no level 999")])
+def test_reset_refuses_a_king_level_off_its_ladder(king, message):
+    b = battle("client160635007_20261103")
+    decks = [[0, 1] * 4] * 2
+    with pytest.raises(ValueError, match=message):
+        b.reset(3, decks, 0, 100, None, None, [], king_levels=[king, None])
+
 @pytest.mark.parametrize(("field", "value", "message"), [
     ("tower_troops", ["Missing", None], "tower troop Missing"),
     ("tower_troops", ["Knight", None], "tower troop Knight"),

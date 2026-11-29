@@ -15276,6 +15276,30 @@ impl BattleConfig {
         Ok(Some(idx))
     }
 
+    /// Each side's crown towers are at levels their records have: the king at its own level (`king_level`, else the
+    /// side's tower level) and the flank towers (the side's tower troop, else the Princess) at the side's tower level. A
+    /// level under 1, or past where the record's ladder runs (`level_multiplier`), is refused. A new battle
+    /// (`BattleState::try_new`) and a loaded snapshot are checked alike, so a king level of 400 is an error at reset
+    /// rather than a tower built off the ladder.
+    fn check_tower_levels(&self) -> Result<(), String> {
+        let king = self.cards.index(KING_TOWER).ok_or("no KingTower card")?;
+        for team in [Team::Blue, Team::Red] {
+            let t = team as usize;
+            let flank = self
+                .tower_troop_card(team)?
+                .or_else(|| self.cards.index(PRINCESS_TOWER))
+                .ok_or("no PrincessTower card")?;
+            let level = self.tower_level[t];
+            for (card, level) in [(king, self.king_level[t].unwrap_or(level)), (flank, level)] {
+                if level < 1 {
+                    return Err(format!("{team:?}'s {} has invalid tower level {level}", self.cards.get(card).name));
+                }
+                self.cards.level_multiplier(card, level).map_err(|e| format!("{team:?}'s tower: {e}"))?;
+            }
+        }
+        Ok(())
+    }
+
     /// Everything from calibration.json and the shipped arena, the given cards,
     /// no decks, decks unshuffled, and every card AND tower at the lowest unified
     /// level every rarity has (`CardDb::lowest_level_valid_for_every_rarity`, 9 on
@@ -18615,6 +18639,10 @@ impl BattleState {
 
         let king = cards.index(KING_TOWER).ok_or("no KingTower card")?;
         let princess = cards.index(PRINCESS_TOWER).ok_or("no PrincessTower card")?;
+        // THE TOWERS' LEVELS are ones their records have (`BattleConfig::check_tower_levels`, as a snapshot's are).
+        // PLANT (regression) tower_level_unchecked: a new battle's tower levels go unchecked, as before.
+        #[cfg(not(clash_plant = "tower_level_unchecked"))]
+        s.cfg.check_tower_levels()?;
         for idx in [king, princess] {
             if cards.get(idx).no_deploy_size.is_none() {
                 return Err(format!(
@@ -42663,8 +42691,8 @@ impl BattleState {
         }
         if c.is_mirror() {
             let last = self.players[t].last_played.ok_or(DeployError::NothingToMirror)?;
-            // The last play can name a hero or evolution record. Use its base card for the evolution lookup and
-            // keep the recorded form for the ordinary copy.
+            // The last play can name a hero record (`deploy_slot` records a base or a hero record). Use its base card
+            // for the evolution lookup and keep the recorded form for the ordinary copy.
             #[cfg(not(clash_plant = "mirror_evolution_ignored"))]
             let evolution = charged.and_then(|_| cards.form_card(cards.get(last).form_of.unwrap_or(last), FORM_EVOLUTION));
             #[cfg(clash_plant = "mirror_evolution_ignored")]
@@ -50460,19 +50488,7 @@ impl BattleState {
             tower_troops: snap.tower_troops.unwrap_or_default(),
             king_level: snap.king_level.unwrap_or_default(),
         };
-        for team in [Team::Blue, Team::Red] {
-            let t = team as usize;
-            let king = cfg.cards.index(KING_TOWER).ok_or("snapshot has no KingTower card")?;
-            let flank = cfg.tower_troop_card(team)?.or_else(|| cfg.cards.index(PRINCESS_TOWER))
-                .ok_or("snapshot has no PrincessTower card")?;
-            let level = cfg.tower_level[t];
-            for (card, level) in [(king, cfg.king_level[t].unwrap_or(level)), (flank, level)] {
-                if level < 1 {
-                    return Err(format!("snapshot {team:?}'s {} has invalid tower level {level}", cfg.cards.get(card).name));
-                }
-                cfg.cards.level_multiplier(card, level).map_err(|e| format!("snapshot {team:?}'s tower: {e}"))?;
-            }
-        }
+        cfg.check_tower_levels().map_err(|e| format!("snapshot {e}"))?;
         let mut s = BattleState {
             cfg,
             ents: snap.ents,

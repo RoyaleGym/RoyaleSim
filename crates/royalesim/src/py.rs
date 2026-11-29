@@ -1188,7 +1188,8 @@ pub fn state_json_text_with(
 }
 
 /// `state_json_text_with`, and with `extra` every entity row followed by its ENTITY_EXTRA_FIELDS values
-/// (`BattleState::entity_extras`). Without `extra` the text is `state_json_text_with`'s, byte for byte.
+/// (`BattleState::entity_extras`) and each player with its `queue`, `ability_uids` and `hand_plays`. Without `extra`
+/// the text is `state_json_text_with`'s, byte for byte.
 pub fn state_json_text_opts(
     s: &BattleState,
     cards: &CardDb,

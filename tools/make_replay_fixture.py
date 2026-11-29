@@ -860,9 +860,10 @@ A LEVEL CHANGE (an entity's `max_hp_changes`)
     Chef. The Hero Tombstone's press turns the tombstone itself into a 6,748-hp unit (kind
     13 -> 15, max_hp 846 -> 6,748, 20261011-233805 key 37 on 1475). `level` and `max_hp`
     stay the entity's first read; each later read frame whose (level, max_hp) differs from
-    the one before is [tick, level, max_hp] in `max_hp_changes`. The engine models neither
-    (card.rs TOWER_TROOPS: "NOT modelled: ... the Chef's cooking"), so the truth's hp jumps
-    there with no source in the script; the list names the source.
+    the one before is [tick, level, max_hp] in `max_hp_changes`. Both are engine mechanics
+    (the Chef's cooking under combat.TOWER_TROOP_COOKING, the press as the Hero Tombstone's
+    ability), not commands, so no line of the script makes those jumps; the list names
+    where each one came from.
 
 THE CLIENT'S GENERATOR (`rng`)
     A capture whose frames carry `rng_state` (the client's battle xorshift32 after the

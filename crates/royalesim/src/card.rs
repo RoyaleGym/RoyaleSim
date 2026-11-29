@@ -7256,7 +7256,8 @@ pub struct CardGlobals {
 
 impl std::fmt::Debug for CardGlobals {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // The snapshot fingerprint hashes this representation. Older tables do not carry the evolution offset.
+        // The snapshot fingerprint hashes this representation, so A NEW FIELD OF CardGlobals MUST BE ADDED HERE too, or
+        // it drops out of the fingerprint. Older tables do not carry the evolution offset.
         let mut globals = f.debug_struct("CardGlobals");
         globals
             .field("mirror_level_offset", &self.mirror_level_offset)
@@ -12414,8 +12415,14 @@ impl CardDb {
         let mut raw: RawCard = serde_json::from_value(v).map_err(|e| format!("evolutions: {e}"))?;
         let base = self.index(&extra.form_of).filter(|&b| self.get(b).name == extra.form_of).ok_or_else(|| format!("its base card {} does not load", extra.form_of))?;
         let bc = self.get(base).clone();
-        if bc.is_mirror() && ctx.globals.mirror_evo_level_offset.is_none() {
-            return Err("a Mirror evolution needs the table's MIRROR_EVO_LEVEL_OFFSET".into());
+        // A MIRROR EVOLUTION's copy is played the table's MIRROR_EVO_LEVEL_OFFSET above the Mirror, held to what the
+        // Mirror's own offset is held to: a file without the row, or with an offset below 1, refuses the form.
+        if bc.is_mirror() {
+            match ctx.globals.mirror_evo_level_offset {
+                Some(n) if n >= 1 => {}
+                Some(n) => return Err(format!("a Mirror evolution whose MIRROR_EVO_LEVEL_OFFSET is {n} is not simulated")),
+                None => return Err("a Mirror evolution needs the table's MIRROR_EVO_LEVEL_OFFSET".into()),
+            }
         }
         // AN EVOLVED SPELL (the Evo Zap) evolves a spell card; its mechanic is its own spell object's (an echoing area,
         // `echo_area`), so it carries no block. Every other form evolves a troop or a building and carries one.
