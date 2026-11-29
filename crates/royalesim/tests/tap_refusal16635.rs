@@ -15,10 +15,11 @@
 //!
 //! WHAT IS PINNED, on the 16.635 card table under client 16.635's placement (`placement16635`): (1) the engine refuses
 //! exactly the 72 points for a Cannon, a Knight and the Archers, Blue and Red, with no princess tower down, the left, the
-//! right or both; (2) the Cannon and the Knight land where the client put them; (3) the touched-cell rule refuses each of
-//! those taps; (4) a tunneller keeps its own rule (no grid tapped one): the Goblin Drill's own King-box tap, one of the
-//! 72, is moved as under the default, and a Miner goes down on a no-deploy strip; (5) the shipped value is unchanged, and
-//! the client's values load.
+//! right or both; (2) the Cannon and the Knight land where the client put them; (3) the touched-cell rule lays none of
+//! those taps where the client did (it refuses 16 and moves 4 elsewhere); (4) a tunneller keeps its own rule (no grid
+//! tapped one): the Miner's and the Goblin Drill's verdicts and points over the whole arena are the default's, the
+//! Drill's own King-box tap, one of the 72, moved off the box; (5) the shipped value is unchanged, and the client's
+//! values load.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! tap_refusal16635`):
@@ -92,15 +93,23 @@ fn placement16635() -> BTreeMap<String, String> {
     .collect()
 }
 
+/// The deck whose first four cards are the hand (decks unshuffled): the Cannon, the Knight and the Archers.
+const DECK: [&str; 8] = ["Cannon", "Knight", "Archers", "Giant", "Musketeer", "Minions", "Fireball", "Arrows"];
+/// The tunnellers' deck: the Miner and the Goblin Drill in hand.
+const TUNNEL_DECK: [&str; 8] = ["Miner", "GoblinDrill", "Knight", "Cannon", "Musketeer", "Minions", "Fireball", "Arrows"];
+
 /// A battle on the 16.635 card table (the one the grids were read on) under client 16.635's placement, `arm` for
 /// placement.TAP_REFUSAL, with the princess towers at `down` destroyed and past the opening lockout.
 fn battle(arm: TapRefusal, down: &[(i32, i32)]) -> BattleState {
+    battle_with(arm, down, DECK)
+}
+
+fn battle_with(arm: TapRefusal, down: &[(i32, i32)], deck: [&str; 8]) -> BattleState {
     let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
     let mut calib = Calib::shipped_with_overrides(&placement16635()).expect("the 16.635 placement loads").0;
     calib.tap_refusal = arm;
     cfg.set_calib(calib);
-    let deck: Vec<String> =
-        ["Cannon", "Knight", "Archers", "GoblinDrill", "Miner", "Minions", "Fireball", "Arrows"].iter().map(|c| c.to_string()).collect();
+    let deck: Vec<String> = deck.iter().map(|c| c.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.shuffle_decks = false;
     let mut s = BattleState::try_new(0, cfg).expect("the decks load");
@@ -174,36 +183,54 @@ fn a_moved_tap_lands_where_the_client_put_it() {
     }
 }
 
-/// (3) The vacuity check: the touched-cell rule refuses every one of those taps.
+/// (3) The vacuity check: the touched-cell rule lays none of those taps where the client did. It refuses 16 of the 20;
+/// the other 4, the Knight's enemy-half taps by and behind the enemy king, are out of territory, which
+/// placement.ILLEGAL_TROOP_TAP = client16635_nearest_legal_tile moves under either value, and they go down elsewhere.
 #[test]
-fn touched_cells_refuses_them() {
-    let mut taken_anyway = Vec::new();
-    for (card, side, down, tap, _) in LANDINGS {
+fn touched_cells_does_not_lay_them_as_the_client_did() {
+    const MOVED: [(Team, (i32, i32)); 4] =
+        [(Team::Blue, (10500, 27500)), (Team::Blue, (10500, 29500)), (Team::Blue, (9500, 30500)), (Team::Red, (10500, 4500))];
+    let mut wrong = Vec::new();
+    for (card, side, down, tap, want) in LANDINGS {
         let s = battle(TapRefusal::TouchedCells, down);
-        if taken(&s, side, card, tap) {
-            taken_anyway.push((card, side, tap));
+        let got = landing(&s, side, card, tap);
+        let moved = card == "Knight" && MOVED.contains(&(side, tap));
+        if got == Some(want) || got.is_some() != moved {
+            wrong.push((card, side, tap, got));
         }
     }
-    assert!(taken_anyway.is_empty(), "touched_cells takes these taps: {taken_anyway:?}");
+    assert!(wrong.is_empty(), "(card, side, tap, where touched_cells laid it) against the pinned split: {wrong:?}");
 }
 
 /// (4) Plant: tap_refusal_tunnellers_too.
 #[test]
 fn a_tunneller_keeps_its_own_rule() {
-    let own = battle(TapRefusal::Client16635OwnCell, &[]);
-    let old = battle(TapRefusal::TouchedCells, &[]);
+    let own = battle_with(TapRefusal::Client16635OwnCell, &[], TUNNEL_DECK);
+    let old = battle_with(TapRefusal::TouchedCells, &[], TUNNEL_DECK);
+    let (mut differ, mut on_the_72) = (Vec::new(), 0);
+    for side in [Team::Blue, Team::Red] {
+        for card in ["Miner", "GoblinDrill"] {
+            let idx = own.cards().index(card).expect("the tunneller loads");
+            for y in (500..32000).step_by(1000) {
+                for x in (500..18000).step_by(1000) {
+                    let (new_takes, old_takes) = (taken(&own, side, card, (x, y)), taken(&old, side, card, (x, y)));
+                    let laid = |s: &BattleState| s.resolve_point(side, idx, at((x, y)));
+                    if new_takes != old_takes || (new_takes && laid(&own) != laid(&old)) {
+                        differ.push((card, side, x, y));
+                    }
+                    if old_takes && REFUSED.iter().any(|(ry, xs)| *ry == y && xs.contains(&x)) {
+                        on_the_72 += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(on_the_72 > 0, "the scene drifted: the default takes no tunneller tap on the 72 points");
+    assert!(differ.is_empty(), "(card, side, x, y) where the new value judges or lays a tunneller unlike the default: {differ:?}");
+    // the Drill's own King-box tap, one of the 72, is taken and moved off the box, as client 16.402 moves it
     let drill = own.cards().index("GoblinDrill").expect("the Goblin Drill loads");
-    let king_box = (8500, 1500);
-    assert!(REFUSED.iter().any(|(y, xs)| *y == king_box.1 && xs.contains(&king_box.0)), "{king_box:?} is one of the 72");
-    // the Drill's own King-box tap is taken and moved off the box, as under the default (client 16.402)
-    assert!(own.check_deploy(Team::Blue, "GoblinDrill", at(king_box)).is_ok(), "the Drill's King-box tap is taken");
-    assert_eq!(own.resolve_point(Team::Blue, drill, at(king_box)), old.resolve_point(Team::Blue, drill, at(king_box)));
-    assert_eq!(own.resolve_point(Team::Blue, drill, at(king_box)), at((6000, 2000)), "moved as client 16.402 moves it");
-    // a Miner goes down on the enemy back corner's no-deploy strip, another of the 72
-    let corner = (500, 31500);
-    assert!(REFUSED.iter().any(|(y, xs)| *y == corner.1 && xs.contains(&corner.0)), "{corner:?} is one of the 72");
-    assert!(old.check_deploy(Team::Blue, "Miner", at(corner)).is_ok(), "the scene drifted: the default refuses the Miner");
-    assert!(own.check_deploy(Team::Blue, "Miner", at(corner)).is_ok(), "the Miner on the back corner's strip");
+    assert!(own.check_deploy(Team::Blue, "GoblinDrill", at((8500, 1500))).is_ok(), "the Drill's King-box tap is taken");
+    assert_eq!(own.resolve_point(Team::Blue, drill, at((8500, 1500))), at((6000, 2000)));
 }
 
 /// (5)
