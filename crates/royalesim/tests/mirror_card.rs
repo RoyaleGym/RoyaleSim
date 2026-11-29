@@ -35,7 +35,7 @@
 //!   * `variant_placement_of_hand_card` -- the Mirror's own row judges the tap: (5) goes red.
 //!   * `save_drops_last_play` -- the record is lost across a save: (8) goes red.
 //!   * `hash_skips_last_play` -- the record is not hashed: (8) goes red.
-//!   * `mirror_evolution_ignored` -- the charged Mirror never evolves its target: (9) goes red.
+//!   * `mirror_evolution_ignored` -- the charged Mirror never evolves its target: (9) and its offset test go red.
 #![allow(unexpected_cfgs)]
 mod common;
 

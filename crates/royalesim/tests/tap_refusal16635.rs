@@ -24,7 +24,7 @@
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! tap_refusal16635`):
-//!   * `tap_refusal_touched_cells` -- the new arm still refuses by the touched cells: (1) and (2) go red.
+//!   * `tap_refusal_touched_cells` -- the new arm still refuses by the touched cells: (1), (2) and (5) go red.
 //!   * `tap_refusal_tunnellers_too` -- the own-cell rule takes the tunnellers as well: (4) goes red.
 #![allow(unexpected_cfgs)]
 mod common;

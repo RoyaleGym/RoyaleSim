@@ -17,7 +17,8 @@
 //!     `a_single_on_the_enemy_half_stands_on_the_own_front_row` and `the_play_path_takes_the_tap` red;
 //!   - bridge_tap_clamped -> `a_bridge_tap_into_an_open_lane_stands` red;
 //!   - troop_tap_column_search -> `under_client16635_nearest_legal_tile_a_tap_goes_to_the_nearest_legal_tile` red;
-//!   - troop_tap_closed_king_zone -> `a_tap_on_the_enemy_king_blocks_far_edge_is_moved_like_its_column` red.
+//!   - troop_tap_closed_king_zone -> `a_tap_on_the_enemy_king_blocks_far_edge_is_moved_like_its_column` red (and, in
+//!     tests/tap_refusal16635.rs, `touched_cells_refuses_all_but_the_four_king_edge_taps`).
 #![allow(unexpected_cfgs)]
 mod common;
 
