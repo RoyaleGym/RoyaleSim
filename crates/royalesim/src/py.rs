@@ -2371,7 +2371,9 @@ impl Battle {
     ///
     /// A building tap is snapped to the tile grid and, when its footprint does not
     /// fit, MOVED to a nearby legal tile rather than refused (calibration
-    /// placement.ILLEGAL_TAP). So a mask that only asks "is this legal" cannot
+    /// placement.ILLEGAL_TAP; under placement.TAP_REFUSAL = client16635_own_cell a
+    /// tap is refused only on its own water or no-deploy cell, and moved from
+    /// anywhere else illegal). So a mask that only asks "is this legal" cannot
     /// tell the caller where the building lands; this answers that, and `deploy`
     /// uses the same query, so the two cannot disagree.
     fn building_placement(&self, team: i64, card_name: &str, x: i32, y: i32) -> PyResult<Option<(i32, i32, Vec<i32>)>> {

@@ -41850,7 +41850,9 @@ impl BattleState {
                 return self.building_placement(team, idx, pos).map(|_| ()).ok_or(DeployError::Occupied);
             }
             if self.own_cell_troop_tap(team, idx, pos).is_none() {
-                return Err(DeployError::OutOfTerritory);
+                // Refused: the troop zone's own reason (water, no-deploy, territory) when no clamp moves the tap, as
+                // under the default; OUT_OF_TERRITORY when a clamp found no point.
+                return Err(self.troop_zone(team, idx, pos).err().map_or(DeployError::OutOfTerritory, DeployError::from));
             }
             let at = self.resolve_point(team, idx, pos);
             if footprint_rule && self.footprint_covers(at, 0) {
@@ -42142,13 +42144,23 @@ impl BattleState {
     /// (44) half-cell, and moved or placed every other: into the placer's half or an opened pocket, from inside a standing
     /// princess tower's rect, the enemy king's, a cell beside a king block or the river's bridge edge. The touched-cell
     /// rule refused 264 of the Cannon's points with no tower down.
+    ///
+    /// A TUNNELLER KEEPS ITS OWN RULE (a card `deploy_rule` gives `AnywhereButWater`: the Miner, the Goblin Drill), as a
+    /// line and a spell do: its territory takes the no-deploy strips, where the own-cell rule would refuse it. No 16.635
+    /// grid tapped one, and on client 16.402 the Goblin Drill's own King-box tap (8500, 1500), one of the 72 points, is
+    /// moved to (6000, 2000), not refused (tests/spawn_pathfind.rs).
     fn own_cell_taps(&self, idx: u16) -> bool {
         #[cfg(not(clash_plant = "tap_refusal_touched_cells"))]
         let on = self.cfg.calib.tap_refusal == TapRefusal::Client16635OwnCell;
         #[cfg(clash_plant = "tap_refusal_touched_cells")]
         let on = false; // PLANT (regression): the new arm still refuses by the touched cells.
-        let kind = self.cfg.cards.get(idx).kind;
-        on && (kind == CardKind::Building || (kind == CardKind::Troop && !self.lays_a_line(idx)))
+        let card = self.cfg.cards.get(idx);
+        // PLANT (regression) tap_refusal_tunnellers_too: the own-cell rule takes the tunnellers as well.
+        #[cfg(not(clash_plant = "tap_refusal_tunnellers_too"))]
+        let tunnels = matches!(deploy_rule(&self.cfg.calib, card).0, Territory::AnywhereButWater);
+        #[cfg(clash_plant = "tap_refusal_tunnellers_too")]
+        let tunnels = false;
+        on && !tunnels && (card.kind == CardKind::Building || (card.kind == CardKind::Troop && !self.lays_a_line(idx)))
     }
 
     /// The troop zone the play path judges a tap of `idx` by (`check_position`): `zone_for`, or the king blocks

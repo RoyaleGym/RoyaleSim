@@ -1,24 +1,36 @@
 //! placement.TAP_REFUSAL = client16635_own_cell: WHICH TROOP AND BUILDING TAPS ARE REFUSED, AND WHERE THE REST GO
 //! (arena.rs `own_cell_refusal`; state.rs `own_cell_taps`, `own_cell_troop_tap`, `check_position`, `building_placement`).
 //!
-//! THE MEASUREMENT (client 16.635.1, its own battle engine run headless): a Cannon, a Knight and the Archers tapped on
-//! every tile centre of the arena, 576 points per grid, with no princess tower down, the left, the right or both, Blue and
-//! Red. The client refused the same 72 points in every grid, each on its own WATER or NO_DEPLOY half-cell, and placed every
-//! other point, moving an illegal one to the nearest legal point: out of a standing princess tower's rect, the enemy
-//! king's, the enemy half, a bridge edge, a cell beside a king block. The touched-cell rule refuses most of them.
+//! THE MEASUREMENT (Kazox61, RoyaleSim PR #5: client 16.635.1's own battle engine run headless): a Cannon, a Knight and
+//! the Archers tapped on every tile centre of the arena, 576 points per grid, 14 grids over no princess tower down, the
+//! left, the right or both, Blue and Red. The client refused the same 72 points in every grid, each on its own WATER or
+//! NO_DEPLOY half-cell, and placed every other point, moving an illegal one to the nearest legal point: out of a standing
+//! princess tower's rect, the enemy king's, the enemy half, a bridge edge, a cell beside a king block. `REFUSED` and
+//! `LANDINGS` are the PR's values; the raw grids are not in the repo. `REFUSED` is also exactly the own-cell set this
+//! repo's arena tilemap gives, so (1) pins the rule's reading of the client, not independent evidence of it.
 //!
-//! WHAT IS PINNED: (1) under client 16.635's placement (`placement16635`) the engine refuses exactly the client's 72 points, for a Cannon and a
-//! Knight; (2) the Cannon and the Knight land where the client put them, Blue and Red, a princess tower down or none; (3)
-//! the touched-cell rule refuses those taps; (4) the shipped value is unchanged, and the client's values load.
+//! THE 72 POINTS ARE IN ARENA COORDINATES FOR BOTH SEATS: 16 of them do not map onto the set under the 180-degree seat
+//! rotation (for example (12500, 500) and (4500, 15500)), so in each player's own frame the rule is not symmetric. The
+//! Red sweep in (1) is the check that tells an arena-frame own cell from one taken in the placer's frame.
 //!
-//! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test tap_refusal16635`):
+//! WHAT IS PINNED, on the 16.635 card table under client 16.635's placement (`placement16635`): (1) the engine refuses
+//! exactly the 72 points for a Cannon, a Knight and the Archers, Blue and Red, with no princess tower down, the left, the
+//! right or both; (2) the Cannon and the Knight land where the client put them; (3) the touched-cell rule refuses each of
+//! those taps; (4) a tunneller keeps its own rule (no grid tapped one): the Goblin Drill's own King-box tap, one of the
+//! 72, is moved as under the default, and a Miner goes down on a no-deploy strip; (5) the shipped value is unchanged, and
+//! the client's values load.
+//!
+//! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
+//! tap_refusal16635`):
 //!   * `tap_refusal_touched_cells` -- the new arm still refuses by the touched cells: (1) and (2) go red.
+//!   * `tap_refusal_tunnellers_too` -- the own-cell rule takes the tunnellers as well: (4) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
+use royalesim::card::CardDb;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, Calib, TapRefusal};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, TapRefusal};
 use royalesim::Team;
 use std::collections::BTreeMap;
 
@@ -38,7 +50,9 @@ const REFUSED: [(i32, &[i32]); 12] = [
     (31500, &[500, 1500, 2500, 3500, 4500, 12500, 13500, 14500, 15500, 16500, 17500]),
 ];
 
+const LEFT: (i32, i32) = (3500, 25500);
 const RIGHT: (i32, i32) = (14500, 25500);
+const BLUE_LEFT: (i32, i32) = (3500, 6500);
 const BLUE_RIGHT: (i32, i32) = (14500, 6500);
 
 /// (card, side, princess towers destroyed, tap, where the client's unit stood three ticks after the play).
@@ -66,8 +80,7 @@ const LANDINGS: [Landing; 20] = [
     ("Knight", Team::Red, &[BLUE_RIGHT], (13500, 15500), (13500, 14499)),
 ];
 
-/// Client 16.635's placement and card table, the overrides these tests run: its tap rule, its illegal-tap move, and the
-/// card table its grids were read on.
+/// Client 16.635's placement, the overrides these tests run: its tap rule, its illegal-tap move, and its card table's name.
 fn placement16635() -> BTreeMap<String, String> {
     [
         ("placement.TAP_REFUSAL", "\"client16635_own_cell\""),
@@ -79,13 +92,15 @@ fn placement16635() -> BTreeMap<String, String> {
     .collect()
 }
 
-/// A battle under client 16.635's placement, `arm` for placement.TAP_REFUSAL, with the princess towers at `down`
-/// destroyed and past the opening lockout. The Cannon and the Knight are in both hands.
+/// A battle on the 16.635 card table (the one the grids were read on) under client 16.635's placement, `arm` for
+/// placement.TAP_REFUSAL, with the princess towers at `down` destroyed and past the opening lockout.
 fn battle(arm: TapRefusal, down: &[(i32, i32)]) -> BattleState {
-    let mut cfg = config();
-    cfg.calib = Calib::shipped_with_overrides(&placement16635()).expect("the 16.635 placement loads").0;
-    cfg.calib.tap_refusal = arm;
-    let deck: Vec<String> = ["Cannon", "Knight", "Archers", "Giant", "Musketeer", "Minions", "Fireball", "Arrows"].iter().map(|c| c.to_string()).collect();
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    let mut calib = Calib::shipped_with_overrides(&placement16635()).expect("the 16.635 placement loads").0;
+    calib.tap_refusal = arm;
+    cfg.set_calib(calib);
+    let deck: Vec<String> =
+        ["Cannon", "Knight", "Archers", "GoblinDrill", "Miner", "Minions", "Fireball", "Arrows"].iter().map(|c| c.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.shuffle_decks = false;
     let mut s = BattleState::try_new(0, cfg).expect("the decks load");
@@ -102,37 +117,52 @@ fn battle(arm: TapRefusal, down: &[(i32, i32)]) -> BattleState {
     s
 }
 
-/// Where `side`'s `card` tapped on `tap` stands three ticks after the play (native), or None if refused.
+fn at(p: (i32, i32)) -> Vec2 {
+    Vec2::new(p.0 * K, p.1 * K)
+}
+
+/// Whether `side`'s `card` tapped on `tap` is taken (the play's verdict).
+fn taken(s: &BattleState, side: Team, card: &str, tap: (i32, i32)) -> bool {
+    s.clone().deploy(side, card, at(tap)).is_ok()
+}
+
+/// Where `side`'s `card` tapped on `tap` stands from the third tick after the play on (native), or None if refused.
 fn landing(s: &BattleState, side: Team, card: &str, tap: (i32, i32)) -> Option<(i32, i32)> {
     let mut c = s.clone();
     let before: Vec<_> = s.entities().map(|v| v.id).collect();
-    let at = c.deploy(side, card, Vec2::new(tap.0 * K, tap.1 * K)).ok()?;
-    if card == "Cannon" {
-        return Some((at.x / K, at.y / K));
-    }
-    for _ in 0..3 {
+    c.deploy(side, card, at(tap)).ok()?;
+    for t in 1..=60 {
         c.tick();
+        if t >= 3 {
+            let stood = c.entities().find(|v| v.team == side && v.card == card && !before.contains(&v.id));
+            if let Some(v) = stood {
+                return Some((v.pos.x / K, v.pos.y / K));
+            }
+        }
     }
-    let stood = c.entities().find(|v| v.team == side && v.card == card && !before.contains(&v.id)).map(|v| (v.pos.x / K, v.pos.y / K));
-    stood
+    panic!("{card} {side:?} tapped on {tap:?}: taken, and nothing stood within 60 ticks")
 }
 
 /// (1) Plant: tap_refusal_touched_cells.
 #[test]
 fn only_the_clients_72_points_are_refused() {
-    let s = battle(TapRefusal::Client16635OwnCell, &[]);
-    for card in ["Cannon", "Knight"] {
-        let mut wrong = Vec::new();
-        for y in (500..32000).step_by(1000) {
-            for x in (500..18000).step_by(1000) {
-                let refused = REFUSED.iter().any(|(ry, xs)| *ry == y && xs.contains(&x));
-                if landing(&s, Team::Blue, card, (x, y)).is_none() != refused {
-                    wrong.push((x, y, refused));
+    let mut wrong = Vec::new();
+    for (side, downs) in [(Team::Blue, [LEFT, RIGHT]), (Team::Red, [BLUE_LEFT, BLUE_RIGHT])] {
+        for down in [&[][..], &downs[..1], &downs[1..], &downs[..]] {
+            let s = battle(TapRefusal::Client16635OwnCell, down);
+            for card in ["Cannon", "Knight", "Archers"] {
+                for y in (500..32000).step_by(1000) {
+                    for x in (500..18000).step_by(1000) {
+                        let refused = REFUSED.iter().any(|(ry, xs)| *ry == y && xs.contains(&x));
+                        if taken(&s, side, card, (x, y)) == refused {
+                            wrong.push((card, side, down.to_vec(), x, y, refused));
+                        }
+                    }
                 }
             }
         }
-        assert!(wrong.is_empty(), "{card}: (x, y, the client refused) where the engine differs: {wrong:?}");
     }
+    assert!(wrong.is_empty(), "(card, side, towers down, x, y, the client refused) where the engine differs: {wrong:?}");
 }
 
 /// (2) Plant: tap_refusal_touched_cells.
@@ -147,17 +177,36 @@ fn a_moved_tap_lands_where_the_client_put_it() {
 /// (3) The vacuity check: the touched-cell rule refuses every one of those taps.
 #[test]
 fn touched_cells_refuses_them() {
-    let mut right = Vec::new();
-    for (card, side, down, tap, want) in LANDINGS {
+    let mut taken_anyway = Vec::new();
+    for (card, side, down, tap, _) in LANDINGS {
         let s = battle(TapRefusal::TouchedCells, down);
-        if landing(&s, side, card, tap) == Some(want) {
-            right.push((card, tap));
+        if taken(&s, side, card, tap) {
+            taken_anyway.push((card, side, tap));
         }
     }
-    assert!(right.is_empty(), "touched_cells already lays these as the client: {right:?}");
+    assert!(taken_anyway.is_empty(), "touched_cells takes these taps: {taken_anyway:?}");
 }
 
-/// (4)
+/// (4) Plant: tap_refusal_tunnellers_too.
+#[test]
+fn a_tunneller_keeps_its_own_rule() {
+    let own = battle(TapRefusal::Client16635OwnCell, &[]);
+    let old = battle(TapRefusal::TouchedCells, &[]);
+    let drill = own.cards().index("GoblinDrill").expect("the Goblin Drill loads");
+    let king_box = (8500, 1500);
+    assert!(REFUSED.iter().any(|(y, xs)| *y == king_box.1 && xs.contains(&king_box.0)), "{king_box:?} is one of the 72");
+    // the Drill's own King-box tap is taken and moved off the box, as under the default (client 16.402)
+    assert!(own.check_deploy(Team::Blue, "GoblinDrill", at(king_box)).is_ok(), "the Drill's King-box tap is taken");
+    assert_eq!(own.resolve_point(Team::Blue, drill, at(king_box)), old.resolve_point(Team::Blue, drill, at(king_box)));
+    assert_eq!(own.resolve_point(Team::Blue, drill, at(king_box)), at((6000, 2000)), "moved as client 16.402 moves it");
+    // a Miner goes down on the enemy back corner's no-deploy strip, another of the 72
+    let corner = (500, 31500);
+    assert!(REFUSED.iter().any(|(y, xs)| *y == corner.1 && xs.contains(&corner.0)), "{corner:?} is one of the 72");
+    assert!(old.check_deploy(Team::Blue, "Miner", at(corner)).is_ok(), "the scene drifted: the default refuses the Miner");
+    assert!(own.check_deploy(Team::Blue, "Miner", at(corner)).is_ok(), "the Miner on the back corner's strip");
+}
+
+/// (5)
 #[test]
 fn the_shipped_value_is_unchanged_and_the_clients_values_load() {
     assert_eq!(Calib::shipped().tap_refusal, TapRefusal::TouchedCells);
