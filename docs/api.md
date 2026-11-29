@@ -114,8 +114,9 @@ the table's buffs with `|`, where the table gives them identical values, so spli
 
 **More per player.** `state_json(extra=True)` adds three player fields. `queue` lists the draw queue in order.
 `ability_uids` gives the live carrier's UID for each ability button, or null when there is no carrier.
-`hand_plays` gives `[card_name, form]` for each hand slot. An empty slot, a Mirror with no target or a copy
-beyond the loaded level ladder gives null.
+`hand_plays` gives `[record_name, form]` for each hand slot: the record the slot would play, such as
+`"Knight_EV1"` for an evolved Knight, not the catalogue card's name. An empty slot, a Mirror with no target or a
+copy beyond the loaded level ladder gives null.
 
 **More per unit.** `state_json(extra=True)` adds the columns `ENTITY_EXTRA_FIELDS` names to the end of every unit row.
 Without it the rows are exactly as before. They are:

@@ -15278,9 +15278,10 @@ impl BattleConfig {
 
     /// Each side's crown towers are at levels their records have: the king at its own level (`king_level`, else the
     /// side's tower level) and the flank towers (the side's tower troop, else the Princess) at the side's tower level. A
-    /// level under 1, or past where the record's ladder runs (`level_multiplier`), is refused. A new battle
-    /// (`BattleState::try_new`) and a loaded snapshot are checked alike, so a king level of 400 is an error at reset
-    /// rather than a tower built off the ladder.
+    /// level under 1, or past where the record's ladder runs (`level_multiplier`), is refused. A loaded snapshot is
+    /// checked here, where nothing else would catch an off-ladder level before a fallen tower's maximum is read; a new
+    /// battle (`BattleState::try_new`) is too, which already refused such a level when it scaled the tower's hitpoints,
+    /// so there the check only names the side and the record.
     fn check_tower_levels(&self) -> Result<(), String> {
         let king = self.cards.index(KING_TOWER).ok_or("no KingTower card")?;
         for team in [Team::Blue, Team::Red] {
@@ -18639,9 +18640,8 @@ impl BattleState {
 
         let king = cards.index(KING_TOWER).ok_or("no KingTower card")?;
         let princess = cards.index(PRINCESS_TOWER).ok_or("no PrincessTower card")?;
-        // THE TOWERS' LEVELS are ones their records have (`BattleConfig::check_tower_levels`, as a snapshot's are).
-        // PLANT (regression) tower_level_unchecked: a new battle's tower levels go unchecked, as before.
-        #[cfg(not(clash_plant = "tower_level_unchecked"))]
+        // THE TOWERS' LEVELS are ones their records have (`BattleConfig::check_tower_levels`, as a snapshot's are): an
+        // error that names the side and the record, before the tower's hitpoint scaling refuses the level.
         s.cfg.check_tower_levels()?;
         for idx in [king, princess] {
             if cards.get(idx).no_deploy_size.is_none() {
@@ -41850,8 +41850,8 @@ impl BattleState {
                 return self.building_placement(team, idx, pos).map(|_| ()).ok_or(DeployError::Occupied);
             }
             if self.own_cell_troop_tap(team, idx, pos).is_none() {
-                // Refused: the troop zone's own reason (water, no-deploy, territory) when no clamp moves the tap, as
-                // under the default; OUT_OF_TERRITORY when a clamp found no point.
+                // Refused: the troop zone's own reason (water, no-deploy, territory), as under the default. A None here
+                // always follows a zone error (`own_cell_troop_tap` takes every tap the zone takes), clamp or none.
                 return Err(self.troop_zone(team, idx, pos).err().map_or(DeployError::OutOfTerritory, DeployError::from));
             }
             let at = self.resolve_point(team, idx, pos);
@@ -42192,11 +42192,22 @@ impl BattleState {
 
     /// A troop tap placement.ILLEGAL_TROOP_TAP moves: outside its territory (OUT_OF_TERRITORY: the river band, an
     /// alive enemy crown tower's NoDeploySize rect), and not on a bridge into an open lane.
+    ///
+    /// Judged by the zone the play path judges the tap by (`troop_zone`: the enemy king's block half-open under
+    /// placement.TROOP_TOWER_TAPS = client16402_half_open_relocate), so a tap `check_position` takes as out of territory
+    /// is the tap moved. A tap on the block's far edge touches a block cell, which the closed zone calls NO_DEPLOY: judged
+    /// by it, the tap was taken and laid where it was tapped, inside the enemy king's rect.
     fn troop_tap_out_of_territory(&self, team: Team, idx: u16, p: Vec2) -> bool {
-        let (territory, _) = deploy_rule(&self.cfg.calib, self.cfg.cards.get(idx));
-        let rects = self.enemy_no_deploy_rects(team);
-        matches!(self.cfg.arena.deploy_zone(p, team, territory, &rects), Err(crate::arena::ZoneError::OutOfTerritory))
-            && !self.bridge_into_open_lane(team, idx, p)
+        // PLANT (regression) troop_tap_closed_king_zone: judged by the closed zone, as before.
+        #[cfg(not(clash_plant = "troop_tap_closed_king_zone"))]
+        let zone = self.troop_zone(team, idx, p);
+        #[cfg(clash_plant = "troop_tap_closed_king_zone")]
+        let zone = {
+            let (territory, _) = deploy_rule(&self.cfg.calib, self.cfg.cards.get(idx));
+            let rects = self.enemy_no_deploy_rects(team);
+            self.cfg.arena.deploy_zone(p, team, territory, &rects)
+        };
+        matches!(zone, Err(crate::arena::ZoneError::OutOfTerritory)) && !self.bridge_into_open_lane(team, idx, p)
     }
 
     /// A TAP ON A BRIDGE INTO AN OPEN LANE (placement.ILLEGAL_TROOP_TAP = client15535_clamp_to_legal_edge): on the river
@@ -42703,8 +42714,8 @@ impl BattleState {
         }
         if c.is_mirror() {
             let last = self.players[t].last_played.ok_or(DeployError::NothingToMirror)?;
-            // The last play can name a hero record (`deploy_slot` records a base or a hero record). Use its base card
-            // for the evolution lookup and keep the recorded form for the ordinary copy.
+            // The last play can name a hero or a variant's chosen form (`deploy_slot` records a base, hero or variant-form
+            // record). Use its base card for the evolution lookup and keep the recorded form for the ordinary copy.
             #[cfg(not(clash_plant = "mirror_evolution_ignored"))]
             let evolution = charged.and_then(|_| cards.form_card(cards.get(last).form_of.unwrap_or(last), FORM_EVOLUTION));
             #[cfg(clash_plant = "mirror_evolution_ignored")]
@@ -50500,6 +50511,8 @@ impl BattleState {
             tower_troops: snap.tower_troops.unwrap_or_default(),
             king_level: snap.king_level.unwrap_or_default(),
         };
+        // PLANT (regression) tower_level_unchecked: a snapshot's tower levels load unchecked.
+        #[cfg(not(clash_plant = "tower_level_unchecked"))]
         cfg.check_tower_levels().map_err(|e| format!("snapshot {e}"))?;
         let mut s = BattleState {
             cfg,

@@ -15,11 +15,12 @@
 //!
 //! WHAT IS PINNED, on the 16.635 card table under client 16.635's placement (`placement16635`): (1) the engine refuses
 //! exactly the 72 points for a Cannon, a Knight and the Archers, Blue and Red, with no princess tower down, the left, the
-//! right or both; (2) the Cannon and the Knight land where the client put them; (3) the touched-cell rule lays none of
-//! those taps where the client did (it refuses 16 and moves 4 elsewhere); (4) a tunneller keeps its own rule (no grid
-//! tapped one): the Miner's and the Goblin Drill's verdicts and points over the whole arena are the default's, the
-//! Drill's own King-box tap, one of the 72, moved off the box; (5) the shipped value is unchanged, and the client's
-//! values load.
+//! right or both; (2) the Cannon and the Knight land where the client put them; (3) the touched-cell rule refuses 16 of
+//! those taps, and the troop move lays the other 4 (king-edge taps) as the client did under both values; (4) a tunneller
+//! keeps its own rule (no grid tapped one): the Miner's and the Goblin Drill's verdicts and points over the whole arena
+//! are the default's, the Drill's own King-box tap, one of the 72, moved off the box; (5) with the troop move at its
+//! shipped refuse, no troop tap is moved and a refusal keeps its reason; (6) the shipped value is unchanged, and the
+//! client's values load.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! tap_refusal16635`):
@@ -31,7 +32,7 @@ mod common;
 use common::*;
 use royalesim::card::CardDb;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, TapRefusal};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, DeployError, IllegalTroopTap, TapRefusal};
 use royalesim::Team;
 use std::collections::BTreeMap;
 
@@ -183,19 +184,21 @@ fn a_moved_tap_lands_where_the_client_put_it() {
     }
 }
 
-/// (3) The vacuity check: the touched-cell rule lays none of those taps where the client did. It refuses 16 of the 20;
-/// the other 4, the Knight's enemy-half taps by and behind the enemy king, are out of territory, which
-/// placement.ILLEGAL_TROOP_TAP = client16635_nearest_legal_tile moves under either value, and they go down elsewhere.
+/// (3) The vacuity check: under touched_cells (beside the same nearest-legal-tile move) 16 of the 20 landing taps are
+/// refused, so (2) needs the new value for them. The other 4, the Knight's taps on the far edge of an enemy king's block,
+/// are out of territory under either value, and placement.ILLEGAL_TROOP_TAP moves them to the client's point under both
+/// (tests/illegal_troop_tap.rs `a_tap_on_the_enemy_king_blocks_far_edge_is_moved_like_its_column`): (2) does not tell the
+/// two values apart on them.
 #[test]
-fn touched_cells_does_not_lay_them_as_the_client_did() {
-    const MOVED: [(Team, (i32, i32)); 4] =
+fn touched_cells_refuses_all_but_the_four_king_edge_taps() {
+    const KING_EDGE: [(Team, (i32, i32)); 4] =
         [(Team::Blue, (10500, 27500)), (Team::Blue, (10500, 29500)), (Team::Blue, (9500, 30500)), (Team::Red, (10500, 4500))];
     let mut wrong = Vec::new();
     for (card, side, down, tap, want) in LANDINGS {
         let s = battle(TapRefusal::TouchedCells, down);
         let got = landing(&s, side, card, tap);
-        let moved = card == "Knight" && MOVED.contains(&(side, tap));
-        if got == Some(want) || got.is_some() != moved {
+        let edge = card == "Knight" && KING_EDGE.contains(&(side, tap));
+        if got != if edge { Some(want) } else { None } {
             wrong.push((card, side, tap, got));
         }
     }
@@ -233,7 +236,38 @@ fn a_tunneller_keeps_its_own_rule() {
     assert_eq!(own.resolve_point(Team::Blue, drill, at((8500, 1500))), at((6000, 2000)));
 }
 
-/// (5)
+/// `battle(arm, &[])` with placement.ILLEGAL_TROOP_TAP back at its shipped refuse.
+fn battle_refusing_troops(arm: TapRefusal) -> BattleState {
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    let mut calib = Calib::shipped_with_overrides(&placement16635()).expect("the 16.635 placement loads").0;
+    calib.tap_refusal = arm;
+    calib.illegal_troop_tap = IllegalTroopTap::Refuse;
+    cfg.set_calib(calib);
+    let deck: Vec<String> = DECK.iter().map(|c| c.to_string()).collect();
+    cfg.decks = [deck.clone(), deck];
+    cfg.shuffle_decks = false;
+    let mut s = BattleState::try_new(0, cfg).expect("the decks load");
+    for _ in 0..100 {
+        s.tick();
+    }
+    s
+}
+
+/// (5) With the troop move at its shipped refuse, the new value moves no troop tap: an enemy-half Knight is refused as
+/// out of territory under both values, and a tap that only touches a back corner's no-deploy cell is refused with that
+/// reason (NO_DEPLOY) under both. A building is still moved: the Cannon's enemy-half tap is taken under the new value.
+#[test]
+fn under_the_shipped_troop_refusal_a_troop_tap_is_not_moved() {
+    for arm in [TapRefusal::TouchedCells, TapRefusal::Client16635OwnCell] {
+        let s = battle_refusing_troops(arm);
+        assert_eq!(s.check_deploy(Team::Blue, "Knight", at((8500, 20500))), Err(DeployError::OutOfTerritory), "{arm:?}: the enemy half");
+        assert_eq!(s.check_deploy(Team::Blue, "Knight", at((5500, 500))), Err(DeployError::NoDeploy), "{arm:?}: beside the back corner");
+    }
+    assert!(battle_refusing_troops(TapRefusal::Client16635OwnCell).check_deploy(Team::Blue, "Cannon", at((9500, 20500))).is_ok(), "the Cannon is moved");
+    assert!(battle_refusing_troops(TapRefusal::TouchedCells).check_deploy(Team::Blue, "Cannon", at((9500, 20500))).is_err(), "the scene drifted");
+}
+
+/// (6)
 #[test]
 fn the_shipped_value_is_unchanged_and_the_clients_values_load() {
     assert_eq!(Calib::shipped().tap_refusal, TapRefusal::TouchedCells);

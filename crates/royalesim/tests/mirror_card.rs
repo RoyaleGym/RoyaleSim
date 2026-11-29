@@ -27,7 +27,7 @@
 //!   9. a charged Mirror uses the target's evolution and the table's evolution offset when available. It preserves
 //!      the recorded form of a hero-only target and spends only its own charge on a successful play. A table without
 //!      the evolution's offset, or with one below 1, refuses the Mirror's evolution (synthetic edits of the November
-//!      table). A plain Mirror after a hero play copies the hero.
+//!      table). An uncharged Mirror after a hero play copies the hero.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test mirror_card`):
 //!   * `mirror_flat_cost` -- the Mirror's own cost alone: (2) goes red.

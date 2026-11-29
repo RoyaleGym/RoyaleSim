@@ -16,7 +16,8 @@
 //!   - troop_tap_unclamped -> `a_bridge_tap_plays_as_the_tap_behind_the_river`,
 //!     `a_single_on_the_enemy_half_stands_on_the_own_front_row` and `the_play_path_takes_the_tap` red;
 //!   - bridge_tap_clamped -> `a_bridge_tap_into_an_open_lane_stands` red;
-//!   - troop_tap_column_search -> `under_client16635_nearest_legal_tile_a_tap_goes_to_the_nearest_legal_tile` red.
+//!   - troop_tap_column_search -> `under_client16635_nearest_legal_tile_a_tap_goes_to_the_nearest_legal_tile` red;
+//!   - troop_tap_closed_king_zone -> `a_tap_on_the_enemy_king_blocks_far_edge_is_moved_like_its_column` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -134,4 +135,30 @@ fn under_client16635_nearest_legal_tile_a_tap_goes_to_the_nearest_legal_tile() {
     let pocket_new = laid(near, Team::Blue, "Knight", "Knight", (9500, 20500), open);
     assert!(one_near(&pocket_new, (8500, 20500)), "client16635_nearest_legal_tile: the pocket-side tap on {pocket_new:?}");
     assert_eq!(laid(near, Team::Blue, "Knight", "Knight", (9500, 20500), |_| {}), laid(CLAMP, Team::Blue, "Knight", "Knight", (9500, 20500), |_| {}), "every tower up: the arms part");
+}
+
+/// A TAP ON THE FAR EDGE OF THE ENEMY KING'S BLOCK (x = the block's max edge, 10500), every tower up: the play path judges
+/// the block half-open (placement.TROOP_TOWER_TAPS = client16402_half_open_relocate), so the tap is out of territory, and
+/// both clamps move it as they move an enemy-half tap of its column, onto the own half. It used to be judged closed there
+/// (NO_DEPLOY), taken by the play and laid where it was tapped, inside the enemy king's rect. Plant:
+/// troop_tap_closed_king_zone.
+#[test]
+fn a_tap_on_the_enemy_king_blocks_far_edge_is_moved_like_its_column() {
+    for arm in [CLAMP, IllegalTroopTap::Client16635NearestLegalTile] {
+        let edge = laid(arm, Team::Blue, "Knight", "Knight", (10500, 27500), |_| {});
+        let column = laid(arm, Team::Blue, "Knight", "Knight", (10500, 20500), |_| {});
+        assert_eq!(edge, column, "{arm:?}: the king-edge tap is laid where its column's enemy-half tap is");
+        assert!(edge.iter().all(|p| p.1 < 16000), "{arm:?}: laid on {edge:?}, past the river");
+        let mut s = battle(arm);
+        s.scenario_set_elixir_milli(Team::Blue, 10000);
+        let slot = s.hand(Team::Blue).iter().position(|c| *c == "Knight").expect("the Knight in Blue's hand");
+        assert_eq!(s.check_deploy_slot(Team::Blue, slot, n(10500, 27500)), Ok(()), "{arm:?}: the play takes the tap");
+        let at = s.resolve_point(Team::Blue, s.cards().index("Knight").unwrap(), n(10500, 27500));
+        assert!(at.y < 16000 * K, "{arm:?}: the play lays it on ({}, {})", at.x / K, at.y / K);
+    }
+    // the engine's own arm refuses it, as any out-of-territory tap
+    let mut s = battle(IllegalTroopTap::Refuse);
+    s.scenario_set_elixir_milli(Team::Blue, 10000);
+    let slot = s.hand(Team::Blue).iter().position(|c| *c == "Knight").expect("the Knight in Blue's hand");
+    assert!(s.check_deploy_slot(Team::Blue, slot, n(10500, 27500)).is_err(), "refuse: the king-edge tap is refused");
 }

@@ -9,7 +9,7 @@
 //! tower_troops`): tower_troops_unloaded -> `a_side_fields_its_tower_troop` red; king_level_unread ->
 //! `a_side_s_king_stands_at_its_own_level` red; burst_never and burst_unread ->
 //! `under_client16402_burst_attack_the_duchess_throws_her_charges_then_one_each_31_ticks` red; tower_level_unchecked ->
-//! `a_tower_level_off_its_ladder_is_refused_at_the_start` red.
+//! `a_saved_tower_level_off_its_ladder_is_refused_at_load` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -290,8 +290,10 @@ fn under_client16402_pancakes_the_pick_is_the_most_hitpoints_un_pancaked_first()
 }
 
 /// A NEW BATTLE'S TOWER LEVELS are ones the tower records have (state.rs `BattleConfig::check_tower_levels`): a king or
-/// tower level under 1, or past where the record's ladder runs, is an error when the battle starts, as a snapshot's is
-/// when it loads. A king at its own level beside the side's towers still starts. Plant: tower_level_unchecked.
+/// tower level under 1, or past where the record's ladder runs, is an error when the battle starts, naming the side and
+/// the record. (The start refused such a level before the check too, when it scaled the tower's hitpoints, so no plant
+/// is aimed here: the check's own rule is pinned at load, below.) A king at its own level beside the side's towers still
+/// starts.
 #[test]
 fn a_tower_level_off_its_ladder_is_refused_at_the_start() {
     for (king, towers, says) in [
@@ -311,4 +313,23 @@ fn a_tower_level_off_its_ladder_is_refused_at_the_start() {
     cfg.tower_level = [11, 11];
     cfg.king_level = [Some(13), None];
     BattleState::try_new(0, cfg).expect("a king at 13 beside towers at 11");
+}
+
+/// A SAVED TOWER LEVEL OFF ITS LADDER IS REFUSED AT LOAD (state.rs `BattleConfig::check_tower_levels` on the load path),
+/// where nothing else catches it: a snapshot whose king level is edited to 0 or 999 does not load, and the battle it
+/// would have replaced is untouched. Plant: tower_level_unchecked.
+#[test]
+fn a_saved_tower_level_off_its_ladder_is_refused_at_load() {
+    let mut cfg = config();
+    cfg.tower_level = [11, 11];
+    cfg.king_level = [Some(13), None];
+    let s = BattleState::try_new(0, cfg).expect("a king at 13 beside towers at 11");
+    let blob = s.save();
+    let mut doc: serde_json::Value = serde_json::from_slice(&blob).expect("a snapshot is JSON");
+    assert_eq!(doc["king_level"], serde_json::json!([13, null]), "the scene drifted: the save carries the king's level");
+    for (king, says) in [(0, "invalid tower level 0"), (999, "has no level 999")] {
+        doc["king_level"] = serde_json::json!([king, null]);
+        let Err(e) = BattleState::load(&serde_json::to_vec(&doc).unwrap()) else { panic!("a saved king level of {king} loaded") };
+        assert!(e.contains(says), "king level {king}: {e}");
+    }
 }

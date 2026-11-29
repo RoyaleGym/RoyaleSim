@@ -7,21 +7,28 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 
 - `Battle.reset` takes two new keyword-only arguments. `tower_troops` equips each side's crown tower troop (`None` for
   the Princess, or `"ChefTower"`, `"Cannoneer"` or `"DaggerDuchess"`), and `king_levels` sets each side's king level
-  apart from its tower level. A tower or king level under 1, or past its record's ladder, is refused with an error at
-  reset, as it is when a save loads. Thanks to jin-wind (PR #4) and 155xp (PR #2).
+  apart from its tower level. A tower or king level under 1, or past its record's ladder, is refused with an error that
+  names the side and the tower, at reset and now also when a save loads. Thanks to jin-wind (PR #4) and 155xp (PR #2).
 - `state_json(extra=True)` also gives each player its draw queue (`queue`), each ability button's carrier
   (`ability_uids`) and what each hand slot would play (`hand_plays`).
 - On every table, a fallen tower's `tower_max_hp` comes from the same ladder as its live maximum: a level-11 Princess
   Tower reports 3052 after it falls, where it reported 3584.
-- The November 16.635 table supports Mirror Evolution (`match.MIRROR_EVOLUTION`). A charged Mirror plays the evolution
-  of the last card played, the table's `MIRROR_EVO_LEVEL_OFFSET` above the Mirror, after a play from an ordinary deck
-  slot or a hero play too. A card with no evolution is copied as before. Thanks to jin-wind (PR #4).
+- The November 16.635 table supports Mirror Evolution (`match.MIRROR_EVOLUTION`, read off the table, not measured). A
+  charged Mirror plays the evolution of the last card played, the table's `MIRROR_EVO_LEVEL_OFFSET` above the Mirror,
+  after a play from an ordinary deck slot or a hero play too. A card with no evolution is copied as before, and the
+  charge is spent either way. On that table the catalogue now gives the Mirror an evolution cycle of 2 and takes a
+  Mirror in an evolution slot, so an observation that counts evolution cycles, such as RoyaleGym's card status, now
+  counts the Mirror's. Thanks to jin-wind (PR #4).
 - One new setting whose default is unchanged: `placement.TAP_REFUSAL` (default `"touched_cells"`, also
-  `"client16635_own_cell"`). Under `"client16635_own_cell"` a troop or building tap is refused only off the arena or on
-  its own water or no-deploy half-cell. Any other illegal building tap is moved to the nearest place the building fits,
-  and a troop's is moved by `placement.ILLEGAL_TROOP_TAP` (client 16.635 pairs it with
-  `"client16635_nearest_legal_tile"`). Spells, line cards and tunnellers keep their own rules. Thanks to Kazox61, whose
+  `"client16635_own_cell"`). Under `"client16635_own_cell"` a building tap is refused only off the arena or on its own
+  water or no-deploy half-cell, and any other illegal one is moved to the nearest place the building fits. A troop tap
+  is judged the same way only with a moving `placement.ILLEGAL_TROOP_TAP` (client 16.635 pairs it with
+  `"client16635_nearest_legal_tile"`); under that key's shipped `"refuse"` it is refused as before. Spells, line cards
+  and tunnellers keep their own rules. Thanks to Kazox61, whose
   measurement of the client in PR #5 this is.
+- With a moving `placement.ILLEGAL_TROOP_TAP` (`"client15535_clamp_to_legal_edge"` or
+  `"client16635_nearest_legal_tile"`), a troop tapped on the far edge of the enemy king's block is moved like any other
+  tap outside its territory. It used to be taken and laid where it was tapped, inside the enemy king's area.
 - **Battles and banks saved on the `client160635007_20261103` table by an earlier build no longer load.** Recreate them
   with this build. Mirror Evolution adds a record to that table, which changes its card fingerprint and moves every
   hero-form and tower troop record index up by one, so state hashes change where those records are on the board. Saves
