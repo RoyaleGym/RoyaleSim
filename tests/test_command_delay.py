@@ -16,7 +16,13 @@ DECK = ["Knight", "Archers", "Fireball", "Musketeer", "MiniPekka", "Skeletons", 
 
 
 def battle(blue, red):
-    b = royalesim.Battle(card_names=DECK, slot_of_k=[[0, 1, 2], [0, 1, 2]])
+    # These scenes read the engine's held card through the delay (CardPending); the touch model's own tests are
+    # crates/royalesim/tests/delayed_play_hand.rs.
+    b = royalesim.Battle(
+        card_names=DECK,
+        slot_of_k=[[0, 1, 2], [0, 1, 2]],
+        calibration_overrides={"match.DELAYED_PLAY_HAND": json.dumps("cycles_at_run")},
+    )
     b.set_command_delay_ticks(blue, red)
     ids = list(range(len(DECK)))
     b.reset(0, [ids, ids], 0, 0, [10000, 10000], None, [])
