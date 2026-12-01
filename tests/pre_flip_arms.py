@@ -1,7 +1,8 @@
 """THE c4 FLIP'S OLD ARMS (parity r66): the 114 keys whose client 16.402 value the flip moved to the 15.535.29 arm the
 current client shares, each at the value it shipped before (crates/royalesim/tests/common's PRE_FLIP_ARMS). A test
 file written on the engine before the flip runs them through `pre_flip`, as an old-arm pin does; each key's own tests
-read both of its arms."""
+read both of its arms. Keys inert since RoyaleSim 0.1.62 (they acted only under an arm removed then) are left out: setting
+them changes nothing."""
 
 from __future__ import annotations
 
@@ -17,16 +18,13 @@ PRE_FLIP = {
     "combat.DASH_CHAIN_AIM": json.dumps("target_centre"),
     "combat.DASH_CHAIN_IMMUNITY": json.dumps("none"),
     "combat.DASH_RANGE_TARGET_POINT": json.dumps("start_of_tick"),
-    "combat.DEATH_BLOW_VICTIM_REAP": json.dumps("next_tick"),
     "combat.DIRECT_HIT_BUFF_COUNTDOWN": json.dumps("resolve_landing"),
-    "combat.DOOMED_READ_IN_PASS": json.dumps("start_of_pass"),
     "combat.EVO_CHAIN_HOP_FIRST_STEP": json.dumps("next_tick"),
     "combat.EVO_CHAIN_HOP_WAIT": json.dumps("at_once"),
     "combat.EVO_CHAIN_SHOT_LAUNCH": json.dumps("fire_tick"),
     "combat.EVO_IMPACT_AREA_ANCHOR": json.dumps("landing_point"),
     "combat.FAR_SHOT_SELECT_MOMENT": json.dumps("as_attack_select"),
     "combat.HELD_SHOT_TEST": json.dumps("tested"),
-    "combat.KAMIKAZE_LAUNCH_PASS": json.dumps("buffered"),
     "combat.LAUNCH_PAST_TARGET": json.dumps("clamped"),
     "combat.LOAD_FIRST_HIT_KILL_WAIT": json.dumps("waits"),
     "combat.LOAD_FIRST_HIT_LEAVE": json.dumps("runs_on"),
@@ -35,7 +33,6 @@ PRE_FLIP = {
     "combat.NET_CAST_WINDOW": json.dumps("target_hold"),
     "combat.NET_INITIAL_COOLDOWN": json.dumps("after_deploy"),
     "combat.NET_LAUNCH": json.dumps("extra_and_wait"),
-    "combat.PASS_KILL_CHASE": json.dumps("start_of_pass"),
     "combat.POST_KILL_DOOM_ETA": json.dumps("ignored"),
     "combat.RAMP_GRACE_MOVE": json.dumps("point_changed"),
     "combat.RAMP_STUN_RESTART": json.dumps("paused"),
@@ -58,13 +55,9 @@ PRE_FLIP = {
     "movement.DEATH_BOMB_AVOIDANCE": json.dumps("none"),
     "movement.DEFLECT_CONTACT": json.dumps("hidden"),
     "movement.DEFLECT_STAY_TIME": json.dumps("active_time"),
-    "movement.DOOMED_OWN_UPDATE": json.dumps("walks"),
     "movement.HELD_FACING": json.dumps("unchanged"),
     "movement.HELD_WAYPOINT_TEST": json.dumps("not_run"),
     "movement.JUMP_LANDING_SCOPE": json.dumps("move_pass"),
-    "movement.KAMIKAZE_DEATH_CONTACT": json.dumps("as_doomed"),
-    "movement.KNOCKED_DOOMED_AVOIDANCE": json.dumps("static"),
-    "movement.STRUCK_CONTACT_ORDER": json.dumps("whole_pass"),
     "placement.ENEMY_BUILDING_TAPS": json.dumps("ignored"),
     "placement.RELOCATION_TIE_ORDER": json.dumps("placer_frame_first_found"),
     "placement.TROOP_RELOCATION_TIE_ORDER": json.dumps("placer_frame_first_found"),

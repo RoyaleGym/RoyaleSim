@@ -1051,6 +1051,7 @@ pub fn assert_buttons_agree(s: &BattleState, team: Team) {
 /// current client shares (the 15.535.29 arm list, retired in RoyaleSim 0.1.62), each at the value it shipped before. A test
 /// file written on the engine before the flip runs them (`config_pre_flip`), as an old-arm pin does; each key's own tests
 /// read both of its arms.
+/// Keys inert since RoyaleSim 0.1.62 (they acted only under an arm removed then) are left out: setting them changes nothing.
 pub const PRE_FLIP_ARMS: &[(&str, &str)] = &[
     ("collision.ATTRACT_CONTACT_MEAN", "\"after_mean\""),
     ("collision.CAGE_CAPTIVE_AVOIDANCE", "\"scanned\""),
@@ -1061,16 +1062,13 @@ pub const PRE_FLIP_ARMS: &[(&str, &str)] = &[
     ("combat.DASH_CHAIN_AIM", "\"target_centre\""),
     ("combat.DASH_CHAIN_IMMUNITY", "\"none\""),
     ("combat.DASH_RANGE_TARGET_POINT", "\"start_of_tick\""),
-    ("combat.DEATH_BLOW_VICTIM_REAP", "\"next_tick\""),
     ("combat.DIRECT_HIT_BUFF_COUNTDOWN", "\"resolve_landing\""),
-    ("combat.DOOMED_READ_IN_PASS", "\"start_of_pass\""),
     ("combat.EVO_CHAIN_HOP_FIRST_STEP", "\"next_tick\""),
     ("combat.EVO_CHAIN_HOP_WAIT", "\"at_once\""),
     ("combat.EVO_CHAIN_SHOT_LAUNCH", "\"fire_tick\""),
     ("combat.EVO_IMPACT_AREA_ANCHOR", "\"landing_point\""),
     ("combat.FAR_SHOT_SELECT_MOMENT", "\"as_attack_select\""),
     ("combat.HELD_SHOT_TEST", "\"tested\""),
-    ("combat.KAMIKAZE_LAUNCH_PASS", "\"buffered\""),
     ("combat.LAUNCH_PAST_TARGET", "\"clamped\""),
     ("combat.LOAD_FIRST_HIT_KILL_WAIT", "\"waits\""),
     ("combat.LOAD_FIRST_HIT_LEAVE", "\"runs_on\""),
@@ -1079,7 +1077,6 @@ pub const PRE_FLIP_ARMS: &[(&str, &str)] = &[
     ("combat.NET_CAST_WINDOW", "\"target_hold\""),
     ("combat.NET_INITIAL_COOLDOWN", "\"after_deploy\""),
     ("combat.NET_LAUNCH", "\"extra_and_wait\""),
-    ("combat.PASS_KILL_CHASE", "\"start_of_pass\""),
     ("combat.POST_KILL_DOOM_ETA", "\"ignored\""),
     ("combat.RAMP_GRACE_MOVE", "\"point_changed\""),
     ("combat.RAMP_STUN_RESTART", "\"paused\""),
@@ -1102,13 +1099,9 @@ pub const PRE_FLIP_ARMS: &[(&str, &str)] = &[
     ("movement.DEATH_BOMB_AVOIDANCE", "\"none\""),
     ("movement.DEFLECT_CONTACT", "\"hidden\""),
     ("movement.DEFLECT_STAY_TIME", "\"active_time\""),
-    ("movement.DOOMED_OWN_UPDATE", "\"walks\""),
     ("movement.HELD_FACING", "\"unchanged\""),
     ("movement.HELD_WAYPOINT_TEST", "\"not_run\""),
     ("movement.JUMP_LANDING_SCOPE", "\"move_pass\""),
-    ("movement.KAMIKAZE_DEATH_CONTACT", "\"as_doomed\""),
-    ("movement.KNOCKED_DOOMED_AVOIDANCE", "\"static\""),
-    ("movement.STRUCK_CONTACT_ORDER", "\"whole_pass\""),
     ("placement.ENEMY_BUILDING_TAPS", "\"ignored\""),
     ("placement.RELOCATION_TIE_ORDER", "\"placer_frame_first_found\""),
     ("placement.TROOP_RELOCATION_TIE_ORDER", "\"placer_frame_first_found\""),

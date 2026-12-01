@@ -59,7 +59,7 @@ fn the_old_arm_lands_it_on_the_tick_after() {
 }
 
 #[test]
-fn the_shipped_arm_times_containers_alone() {
+fn the_shipped_arm_is_client15535_every_bomb() {
     assert_eq!(Calib::shipped().death_bomb_timing_scope, DeathBombTimingScope::Client15535EveryBomb);
 }
 
