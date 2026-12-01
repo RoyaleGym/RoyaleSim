@@ -10142,12 +10142,9 @@ calib_enum!(
     AttractContactMean {
         /// The engine's: the contact mean (capped at 150), then the whole pull.
         AfterMean = "after_mean",
-        /// With a contact, each pulling source is one entry of the contact accumulator: the step is the walk plus
-        /// tdiv(pull + the pushes, sources + contacts); with none, the pull whole, uncapped. Measured on client 15.535.29:
-        /// 32 of 32 pulled steps with an overlapping neighbour (sp-form-Wizard-hero-s0's Musketeer pulled into a Knight
-        /// t248-t251, sp-form-Valkyrie-evo-s0's Knight among Skeletons), the after-mean reading 0 of 32.
-        Client15535InMean = "client15535_in_mean",
-        /// As client15535_in_mean, and the mean that holds a pull is not capped at 150 (client 16.402, parity r88, the
+        /// With a contact, the pull is one entry of the contact accumulator per pulling source, the mean taken over both
+        /// (with none it stays whole, after the empty mean), and the mean that holds a pull is not capped at 150 (client
+        /// 16.402, parity r88, the
         /// oracle's replays: a Royal Hog pulled by a Tornado while touching one neighbour stepped 210 to 300 a tick, (the
         /// 432 pull + its push) / 2, where the cap held the engine's at 150).
         Client16402InMeanUncapped = "client16402_in_mean_uncapped",
@@ -33894,12 +33891,12 @@ impl BattleState {
                 // pull_in_mean_crosses_water: a pull taken into the mean leaves the step unmarked (below).
                 #[cfg(not(clash_plant = "pull_in_mean_crosses_water"))]
                 let pulled_step = pull != (0, 0);
-                // collision.ATTRACT_CONTACT_MEAN = client15535_in_mean: with a contact, the pull is one entry of the contact
-                // accumulator per pulling source, the mean taken over both (client 15.535.29: 32 of 32 pulled steps with an
-                // overlapping neighbour); with none it stays whole, after the (empty) mean.
+                // collision.ATTRACT_CONTACT_MEAN = client16402_in_mean_uncapped: with a contact, the pull is one entry of the
+                // contact accumulator per pulling source, the mean taken over both; with none it stays whole, after the
+                // (empty) mean.
                 // PLANT (regression) attract_after_mean: the new arm adds the pull after the mean.
                 #[cfg(not(clash_plant = "attract_after_mean"))]
-                let in_mean = matches!(calib.attract_contact_mean, AttractContactMean::Client15535InMean | AttractContactMean::Client16402InMeanUncapped);
+                let in_mean = calib.attract_contact_mean == AttractContactMean::Client16402InMeanUncapped;
                 #[cfg(clash_plant = "attract_after_mean")]
                 let in_mean = false;
                 let pull = if in_mean && pull != (0, 0) && con.count > 0 {
