@@ -454,6 +454,12 @@ pub fn card_kind_name(kind: CardKind) -> &'static str {
     }
 }
 
+/// The error for a named arm the engine does not run (`arg` = `name`, ledger key `key`): a removed arm's refusal
+/// (removed_arms.rs), else "no engine implementation".
+fn unrun_arm(arg: &str, key: &str, name: &str) -> String {
+    crate::removed_arms::refusal(key, name).unwrap_or_else(|| format!("{arg} {name:?} has no engine implementation"))
+}
+
 /// AN EXPERIMENT'S CALIBRATION: the compiled-in ledger with some `value`s replaced.
 ///
 /// For separating one change from another -- the same battle with one rule reverted --
@@ -1564,35 +1570,35 @@ impl Battle {
             None => None,
             Some(name) => Some(
                 crate::state::PathSearch::from_calibration_name(name)
-                    .ok_or_else(|| BuildError::Value(format!("path_search {name:?} has no engine implementation")))?,
+                    .ok_or_else(|| BuildError::Value(unrun_arm("path_search", "pathfinding.PATH_SEARCH", name)))?,
             ),
         };
         let ground_y_clamp = match ground_y_clamp.as_deref() {
             None => None,
             Some(name) => Some(
                 crate::state::GroundYClamp::from_calibration_name(name)
-                    .ok_or_else(|| BuildError::Value(format!("ground_y_clamp {name:?} has no engine implementation")))?,
+                    .ok_or_else(|| BuildError::Value(unrun_arm("ground_y_clamp", "formation.GROUND_Y_CLAMP", name)))?,
             ),
         };
         let ground_deploy_point = match ground_deploy_point.as_deref() {
             None => None,
             Some(name) => Some(
                 crate::state::GroundDeployPoint::from_calibration_name(name)
-                    .ok_or_else(|| BuildError::Value(format!("ground_deploy_point {name:?} has no engine implementation")))?,
+                    .ok_or_else(|| BuildError::Value(unrun_arm("ground_deploy_point", "formation.GROUND_DEPLOY_POINT", name)))?,
             ),
         };
         let death_spawn_pushback = match death_spawn_pushback.as_deref() {
             None => None,
             Some(name) => Some(
                 crate::state::DeathSpawnPushback::from_calibration_name(name)
-                    .ok_or_else(|| BuildError::Value(format!("death_spawn_pushback {name:?} has no engine implementation")))?,
+                    .ok_or_else(|| BuildError::Value(unrun_arm("death_spawn_pushback", "spawner.DEATH_SPAWN_PUSHBACK", name)))?,
             ),
         };
         let tap_snap = match tap_snap.as_deref() {
             None => None,
             Some(name) => Some(
                 crate::state::TapSnap::from_calibration_name(name)
-                    .ok_or_else(|| BuildError::Value(format!("tap_snap {name:?} has no engine implementation")))?,
+                    .ok_or_else(|| BuildError::Value(unrun_arm("tap_snap", "placement.TAP_SNAP", name)))?,
             ),
         };
         // cards.CARD_TABLE: the table this object's battles run, from the calibration they run under.
