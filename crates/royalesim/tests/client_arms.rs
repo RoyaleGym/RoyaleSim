@@ -24,7 +24,7 @@ fn the_modelled_client_is_the_ledger() {
 fn an_older_client_is_refused_naming_the_release_that_removed_it() {
     for old in ["15.535", "15.535.29", "15.535.13", "16.402", "16.402.17"] {
         let err = client_overrides(old).expect_err(old);
-        assert!(err.contains(ARMS_REMOVED_IN) && err.contains(CLIENT), "{old}: {err}");
+        assert!(err.contains(ARMS_REMOVED_IN) && err.contains("known clients") && err.contains(CLIENT), "{old}: {err}");
     }
 }
 

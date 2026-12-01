@@ -324,6 +324,7 @@ fn every_removed_arm_names_a_ledger_key_and_its_shipped_value() {
         ("combat.KILL_HEAL_SIZE_LEVEL", "own_ladder_or_maximum"),
         ("combat.WARP_BACK_DASH_SIGHT", "kept"),
         ("combat.FAN_AIM_TURN", "exact_turn"),
+        ("targeting.CHASE_HOLD_PAST_LIMIT", "client15535_troops_kept"),
     ];
     for (k, a) in collapsed {
         let (sec, key) = k.split_once('.').unwrap();

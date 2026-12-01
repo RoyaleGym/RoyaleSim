@@ -5899,9 +5899,6 @@ calib_enum!(
         /// A target held past round sight is kept only inside the chase-drop limit (the 16.402 corpus: 3 of 4 never-inside
         /// holds let go past it).
         InsideOnly = "inside_only",
-        /// A troop keeps it past the limit too when the pair has never been inside (the chase drop lets go of one that
-        /// has); a building still lets go there. Client 15.535.29: 135 of 139 such holds kept.
-        Client15535TroopsKept = "client15535_troops_kept",
     }
 );
 calib_enum!(

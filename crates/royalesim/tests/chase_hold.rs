@@ -14,8 +14,7 @@
 //! inside_only (the 16.402 corpus: 3 of 4 let go).
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
-//! chase_hold`): chase_lost_past_round_sight -> `a_target_past_round_sight_inside_the_chase_limit_is_kept` red;
-//! chase_held_only_inside_limit -> `a_target_never_inside_the_limit_is_kept_past_round_sight` red.
+//! chase_hold`): chase_lost_past_round_sight -> `a_target_past_round_sight_inside_the_chase_limit_is_kept` red.
 #![allow(unexpected_cfgs)]
 // THE c4 FLIP (parity r66): this file's scenes were written on the engine before it, so they run its old arms
 // (common::config_pre_flip); each flipped key's own tests read both arms.
@@ -62,11 +61,6 @@ fn a_target_past_round_sight_inside_the_chase_limit_is_kept() {
         s.tick();
         assert_eq!(s.entity(blue).expect("the blue Knight").target, Some(red), "tick {k} past round sight, inside the limit: the blue Knight let the red one go");
     }
-}
-
-#[test]
-fn a_target_never_inside_the_limit_is_kept_past_round_sight() {
-    past_limit_scene(royalesim::state::ChaseHoldPastLimit::Client15535TroopsKept, true);
 }
 
 /// The shipped arm, inside_only, lets the same target go past the limit (the 16.402 corpus).

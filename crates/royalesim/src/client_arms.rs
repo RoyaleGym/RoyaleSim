@@ -16,7 +16,8 @@ pub const CLIENT: &str = "16.635";
 /// `calibration_overrides` (state.rs `Calib::shipped_with_overrides`):
 ///   - "16.635" or "16.635.<build>": none. The ledger ships that client's setup.
 ///   - "15.535" or "16.402" (or a build of either): refused; their own mechanics were removed in
-///     `removed_arms::ARMS_REMOVED_IN`.
+///     `removed_arms::ARMS_REMOVED_IN`. The error says "the known clients are ..." as any unknown client's does
+///     (RoyaleGym's client check matches that phrase).
 ///
 /// Any other client is an error that names the known one.
 pub fn client_overrides(client: &str) -> Result<BTreeMap<String, String>, String> {
@@ -32,7 +33,7 @@ pub fn client_overrides(client: &str) -> Result<BTreeMap<String, String>, String
     }
     if is("15.535") || is("16.402") {
         return Err(format!(
-            "client {client:?}: its own mechanics were removed in {} (the engine models client {CLIENT} only)",
+            "client {client:?}: its own mechanics were removed in {}; the known clients are \"{CLIENT}\"",
             crate::removed_arms::ARMS_REMOVED_IN
         ));
     }

@@ -21,7 +21,8 @@ def test_the_modelled_client_is_the_ledger():
 
 @pytest.mark.parametrize("old", ["15.535.29", "15.535", "16.402", "16.402.17"])
 def test_an_older_client_is_refused(old):
-    with pytest.raises(ValueError, match=r"removed in RoyaleSim"):
+    # the phrase RoyaleGym's client check matches stays in the error
+    with pytest.raises(ValueError, match=r"removed in RoyaleSim.*known clients.*16\.635"):
         royalesim.client_arms(old)
 
 

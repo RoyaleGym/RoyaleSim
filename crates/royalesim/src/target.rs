@@ -45,7 +45,7 @@ use crate::card::{CardDb, CardDef, CardKind};
 use crate::entity::{EntityKind, Entities, HideState, SpatialHash};
 use crate::fixed::{in_range_edge, isqrt, Vec2};
 use crate::state::{
-    AttackRangeRule, Calib, CentreLaneFrame, ScanReach, ChaseDropMeasure, ChaseDropRange, ChaseDropWalkingAway, ChaseHoldPastLimit, ChaseRescanPassOver, DeprioritizedTargetBuff, EqualDistanceTie, KnockedLostTarget, KnockedTargetHold, LeapTargetScan, LeapingUnitTargetability,
+    AttackRangeRule, Calib, CentreLaneFrame, ScanReach, ChaseDropMeasure, ChaseDropRange, ChaseDropWalkingAway, ChaseRescanPassOver, DeprioritizedTargetBuff, EqualDistanceTie, KnockedLostTarget, KnockedTargetHold, LeapTargetScan, LeapingUnitTargetability,
     MinimumRange, PreserveTargetScope, SlapFlightSightHold, SlapFlightTargetability, RiderTargetable, RiseLaw, RiseTrigger, TowerCancelRange, WalkingKeepReach, ChaseHoldScope,
 };
 use crate::{EntityId, Team};
@@ -1830,12 +1830,8 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
             if ctx.calib.chase_drop_range == ChaseDropRange::ClientSightMinus1000
                 && !in_attack_range(ctx.calib, e.pos[a], sight_toward(ctx, a, ti), e.radius[a], e.pos[ti], e.radius[ti])
             {
-                // PLANT (regression) chase_held_only_inside_limit: the hold stops at the chase-drop limit, as r24 had it.
-                #[cfg(clash_plant = "chase_held_only_inside_limit")]
+                // targeting.CHASE_HOLD_PAST_LIMIT = inside_only: the hold stops at the chase-drop limit.
                 let holds = !past_chase_limit(ctx.calib, ctx.cards, e, a, ti);
-                #[cfg(not(clash_plant = "chase_held_only_inside_limit"))]
-                let holds = !past_chase_limit(ctx.calib, ctx.cards, e, a, ti)
-                    || (ctx.calib.chase_hold_past_limit == ChaseHoldPastLimit::Client15535TroopsKept && !e.kind[a].is_building());
                 // targeting.CHASE_HOLD_BACKWARDS = client16402_backwards_path: the client's search keeps a target it no longer
                 // sees only while the holder's path to it goes backwards; a melee walker without that
                 // flag, and a flyer (no path), takes its lane tower. Measured on client 16.402 (parity r86, live14): 223 of 230
