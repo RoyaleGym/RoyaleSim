@@ -95,6 +95,9 @@ fn every_removed_arm_names_a_ledger_key_and_its_shipped_value() {
         ("rider.OWN_AREA_BUFFS_WHILE_ATTACHED", "immune"),
         ("rider.MOUNT_BUFFS_ON_CLOCK", "own_buffs"),
         ("rider.OFFSET_DEGREE", "rounded"),
+        ("transform.TOMB_MONSTER_STEP_SCOPE", "client15535_tomb_standing"),
+        ("transform.SWITCH_TICK_WALK", "walks"),
+        ("transform.BECAME_BUILDING_TARGET", "at_once"),
     ];
     for (k, a) in collapsed {
         let (sec, key) = k.split_once('.').unwrap();

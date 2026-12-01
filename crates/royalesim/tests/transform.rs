@@ -912,9 +912,6 @@ fn under_client16402_stands_the_kamikaze_form_stands_on_its_switch_tick() {
         assert_eq!(f3.target, None, "precondition: no target on the switch tick");
         (dist(f2.pos, f3.pos), dist(f3.pos, f4.pos), dist(f4.pos, f5.pos), f4.target == Some(tower))
     };
-    // NOT VACUOUS: walks takes the form's step on its switch tick
-    let (old3, _, _, _) = walk(SwitchTickWalk::Walks);
-    assert!(old3 >= 100, "walks: the form stepped {old3} on its switch tick");
     let (s3, s4, s5, t4) = walk(SwitchTickWalk::Client16402Stands);
     assert_eq!(s3, 0, "client16402_stands: a step on the switch tick");
     assert!(t4, "its tower the tick after the switch");
@@ -952,19 +949,16 @@ fn giant_on_broken_cart(arm: royalesim::state::BecameBuildingTarget) -> (Option<
 
 /// transform.BECAME_BUILDING_TARGET = client16635_next_tick (client 16.635, parity r96, the oracle's il-mg-16635 set: 3 of 3
 /// Minion Giants took a broken Cannon Cart a tick after the engine): the Giant does not take the Cart's cannon on the tick
-/// it became one and takes it on the next; under at_once (the vacuity check) he takes it at once. Plant:
-/// became_building_target_at_once.
+/// it became one and takes it on the next. Plant: became_building_target_at_once.
 #[test]
 fn under_client16635_next_tick_a_giant_takes_a_broken_cart_a_tick_later() {
     use royalesim::state::BecameBuildingTarget as B;
-    let (old0, _, cart) = giant_on_broken_cart(B::AtOnce);
-    assert_eq!(old0, Some(cart), "at_once (the vacuity check): the Giant's target on the cannon's first tick");
     let (new0, new1, cart) = giant_on_broken_cart(B::Client16635NextTick);
     assert_ne!(new0, Some(cart), "client16635_next_tick: the Giant took the cannon on its first tick");
     assert_eq!(new1, Some(cart), "client16635_next_tick: the Giant's target on the cannon's second tick");
 }
 
-/// Since parity r96 for clients 16.402 and 16.635 (at_once before it; client 15.535.29 keeps at_once).
+/// Since parity r96 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_next_tick() {
     assert_eq!(

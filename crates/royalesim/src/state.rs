@@ -5220,9 +5220,6 @@ calib_enum!(
     /// `health_triggers`' transformation) is a building to a buildings-only attacker (target.rs `can_target`,
     /// Scratch::became_building).
     BecameBuildingTarget {
-        /// The engine's: a unit that turned into a building row this tick (the Cannon Cart's broken cannon) is a building
-        /// to every attacker's decision from that tick.
-        AtOnce = "at_once",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): a buildings-only attacker (TargetOnlyBuildings) does
         /// not take it until the next tick (Scratch::became_building, `can_target`): 3 of 3 Minion Giants took a broken
         /// Cannon Cart a tick after the engine; troop-targeting attackers agreed, 107 of 107.
@@ -9282,12 +9279,8 @@ calib_enum!(
         /// The engine's: the step the tick after every press; pressed with its tomb gone, it meets bodies from the trigger's
         /// tick.
         EveryPress = "every_press",
-        /// The step only beside a standing tomb; pressed with its tomb gone, no step, and no body on the trigger's tick (it
-        /// meets them from the next). Measured on client 15.535.29: 6 of 6 presses with the tomb standing stepped (-106,
-        /// -106) (red (+106, +106)); the one press after the tomb's death (sp-hero2-Tombstone-window-s0 t320) stood on the
-        /// trigger's tick and took a Skeleton's contact push alone on the two after.
-        Client15535TombStanding = "client15535_tomb_standing",
-        /// As client15535_tomb_standing, the step on every tick from the trigger's next through the tomb's kill (card.rs
+        /// The step only while the tomb stands (pressed with its tomb gone, the monster takes none and meets no body on the
+        /// trigger's tick), and on every tick from the trigger's next through the tomb's kill (card.rs
         /// TOMB_KILL_TICKS: P + 1 and P + 2, the tomb still standing in the kill tick's Status). Client 16.402 (parity's
         /// r63 census, the 160402017 scenes): 6 of 6 presses beside a standing tomb stepped (-106, -106) on P + 1 and
         /// again on P + 2 (side 1 (+106, +106)), then held to P + 39; the 2 presses after the tomb's death (the window
@@ -12546,9 +12539,6 @@ calib_enum!(
     /// transform.SWITCH_TICK_WALK -- the switch tick of a transformation with ResetTarget (state.rs `phase_path16402_for`,
     /// `Scratch::switched_reset`).
     SwitchTickWalk {
-        /// The engine's: with no target on its switch tick (transform.ATTACK_STATE), the unit takes its default tower as its
-        /// goal, plans its lane route and takes a full step at the new row's speed.
-        Walks = "walks",
         /// Client 16.402 (parity r80, live13): on its switch tick it has no goal: no path request, its route dropped, no
         /// walking step (contact pushes still apply); it plans and walks from the tick after.
         Client16402Stands = "client16402_stands",
@@ -30780,9 +30770,9 @@ impl BattleState {
         // A HERO TOMBSTONE'S MONSTER WAITING (card.rs `TombMonsterDef`): DISABLE_PHYSICAL_INTERACTIONS_WITH_OBJECTS; no unit
         // meets its body (no plant: its tomb's body covers it while it stands, and nothing measured it after). Pressed, it
         // meets none while its tomb stands (measured: still beside the standing tomb after its one step, TOMB_MONSTER_STEP).
-        // transform.TOMB_MONSTER_STEP_SCOPE = client15535_tomb_standing: pressed with its tomb gone, it meets none on the
+        // transform.TOMB_MONSTER_STEP_SCOPE = client16402_until_kill: pressed with its tomb gone, it meets none on the
         // trigger's tick either (sp-hero2-Tombstone-window-s0 t320: no move on it, a Skeleton's push from the next).
-        let press_tick_off = matches!(self.cfg.calib.tomb_monster_step_scope, TombMonsterStepScope::Client15535TombStanding | TombMonsterStepScope::Client16402UntilKill);
+        let press_tick_off = self.cfg.calib.tomb_monster_step_scope == TombMonsterStepScope::Client16402UntilKill;
         for r in self
             .warps
             .tombs
@@ -38145,12 +38135,11 @@ impl BattleState {
         for k in 0..self.warps.tombs.len() {
             let r = self.warps.tombs[k].clone();
             // A PRESSED MONSTER'S ONE STEP (card.rs TOMB_MONSTER_STEP), the tick after the trigger.
-            // transform.TOMB_MONSTER_STEP_SCOPE = client15535_tomb_standing: beside a standing tomb alone (client 15.535.29: 6
-            // of 6 with the tomb standing stepped; pressed after the tomb's death, sp-hero2-Tombstone-window-s0, none).
+            // transform.TOMB_MONSTER_STEP_SCOPE = client16402_until_kill: beside a standing tomb alone (pressed after the
+            // tomb's death, none).
             // PLANT (regression) tomb_step_every_press: the new arm steps a monster whose tomb is gone.
             #[cfg(not(clash_plant = "tomb_step_every_press"))]
-            let standing = !matches!(self.cfg.calib.tomb_monster_step_scope, TombMonsterStepScope::Client15535TombStanding | TombMonsterStepScope::Client16402UntilKill)
-                || self.ents.is_alive(r.tomb);
+            let standing = self.cfg.calib.tomb_monster_step_scope != TombMonsterStepScope::Client16402UntilKill || self.ents.is_alive(r.tomb);
             #[cfg(clash_plant = "tomb_step_every_press")]
             let standing = true;
             // transform.TOMB_MONSTER_STEP_SCOPE = client16402_until_kill: the step on every tick through the tomb's kill.

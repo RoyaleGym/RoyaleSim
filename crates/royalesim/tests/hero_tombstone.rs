@@ -221,26 +221,24 @@ fn pressed_after_the_tomb(scope: TombMonsterStepScope) -> (i32, i32) {
 }
 
 #[test]
-fn a_monster_pressed_after_its_tombs_death_takes_no_step_under_client15535_tomb_standing() {
-    assert_eq!(pressed_after_the_tomb(TombMonsterStepScope::Client15535TombStanding), (0, 0), "client15535_tomb_standing: it moved");
+fn a_monster_pressed_after_its_tombs_death_takes_no_step_under_client16402_until_kill() {
+    assert_eq!(pressed_after_the_tomb(TombMonsterStepScope::Client16402UntilKill), (0, 0), "client16402_until_kill: it moved");
     // NOT VACUOUS: every_press steps it.
     assert_eq!(pressed_after_the_tomb(TombMonsterStepScope::EveryPress), (-106, -106), "every_press: not its one step");
 }
 
 #[test]
-fn a_monster_pressed_beside_its_standing_tomb_steps_under_both_arms() {
-    for scope in [TombMonsterStepScope::EveryPress, TombMonsterStepScope::Client15535TombStanding] {
-        let mut s = battle_with(scope);
-        let (_, m) = play(&mut s, Team::Blue, n(14500, 11500));
-        s.scenario_set_elixir_milli(Team::Blue, 10_000);
-        let a = s.entity(m).expect("the monster").pos;
-        s.press_ability_button(Team::Blue, 0).expect("the press");
-        for _ in 0..3 {
-            s.tick();
-        }
-        let b = s.entity(m).expect("the monster").pos;
-        assert_eq!(((b.x - a.x) / K, (b.y - a.y) / K), (-106, -106), "{scope:?}: not its one step");
+fn a_monster_pressed_beside_its_standing_tomb_steps_under_every_press() {
+    let mut s = battle_with(TombMonsterStepScope::EveryPress);
+    let (_, m) = play(&mut s, Team::Blue, n(14500, 11500));
+    s.scenario_set_elixir_milli(Team::Blue, 10_000);
+    let a = s.entity(m).expect("the monster").pos;
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    for _ in 0..3 {
+        s.tick();
     }
+    let b = s.entity(m).expect("the monster").pos;
+    assert_eq!(((b.x - a.x) / K, (b.y - a.y) / K), (-106, -106), "every_press: not its one step");
 }
 
 /// spawner.TOMB_PRESS_SPAWN_FIRST_UPDATE (client 15.535.29: 16 of 16 press-kill members pushed from the neighbour's
