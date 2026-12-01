@@ -5670,11 +5670,6 @@ calib_enum!(
         /// The engine's: the play is refused OUT_OF_TERRITORY, and a scenario play (`spawn_unit`) goes down where it
         /// was tapped.
         Refuse = "refuse",
-        /// Moved back along its tile column to the first legal tile (the spell clamp's search), then snapped; on a
-        /// bridge into a lane whose enemy princess tower is down it stands; on water it is still refused. Client
-        /// 15.535.29: Blue Skeletons on the right bridge played as the tap a subtile behind the river, 4 of 4; three
-        /// singles at (8500, 20500) created on (8499, 14500); Red Skeletons on the left bridge into an open lane stood.
-        Client15535ClampToLegalEdge = "client15535_clamp_to_legal_edge",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): moved to the legal tile centre nearest the tap (the
         /// troop's own deploy zone: an opened pocket counts, the blocked river-corner tiles do not; `troop_tap_target`,
         /// the ring search from the tap's tile, ties placement.TROOP_RELOCATION_TIE_ORDER's), not back along its column;
@@ -41233,7 +41228,7 @@ impl BattleState {
             // spells.ILLEGAL_SPELL_TAP = clamp: a spell outside its territory, or on the water, is clamped, not refused
             // (`clamps_spell_refusal`).
             Err(e) if self.clamps_spell_refusal(card, e) && self.clamp_spell_tap(team, idx, pos).is_some() => {}
-            // placement.ILLEGAL_TROOP_TAP = client15535_clamp_to_legal_edge: a troop outside its territory is moved back
+            // placement.ILLEGAL_TROOP_TAP = client16635_nearest_legal_tile: a troop outside its territory is moved
             // (`resolve_point_judged`), not refused; on a bridge into an open lane it stands.
             Err(crate::arena::ZoneError::OutOfTerritory)
                 if self.clamps_troop_tap(card) && (self.bridge_into_open_lane(team, idx, pos) || self.troop_tap_target(team, idx, pos).is_some()) => {}
@@ -41372,13 +41367,9 @@ impl BattleState {
                 }
             }
         }
-        // placement.ILLEGAL_TROOP_TAP = client15535_clamp_to_legal_edge: a troop tapped outside its territory is moved
-        // back along its tile column to the first legal tile (the spell clamp's search), then snapped as any tap; one
-        // on a bridge into an open lane stands (`bridge_into_open_lane`). Measured on client 15.535.29: Oracle's
-        // tapedge scenes, Blue Skeletons tapped on the right bridge at (14500 | 14499, 15000 | 15001), every tower up,
-        // played exactly as the tap at (.., 14999) (truth identical over 62 ticks, 4 of 4; sp-sk-souls-own-s0 t256,
-        // where the engine laid all three on y 14500); sp-il-208a, three Blue singles tapped at (8500, 20500) created on
-        // (8499, 14500); a Valkyrie tapped at (9500, 20500) stood at (9500, 14500) (match.MIRROR_PLACEMENT).
+        // placement.ILLEGAL_TROOP_TAP = client16635_nearest_legal_tile: a troop tapped outside its territory is moved to
+        // the legal tile centre nearest the tap (`troop_tap_target`), then snapped as any tap; one on a bridge into an
+        // open lane stands (`bridge_into_open_lane`).
         if card.kind == CardKind::Troop && self.own_cell_taps(idx) {
             if let Some(c) = self.own_cell_troop_tap(team, idx, p) {
                 p = c;
@@ -41480,12 +41471,12 @@ impl BattleState {
         e == crate::arena::ZoneError::OutOfTerritory || water
     }
 
-    /// placement.ILLEGAL_TROOP_TAP = client15535_clamp_to_legal_edge selected for `card`, a troop (a line returns
-    /// before it is read: `lays_a_line`).
+    /// placement.ILLEGAL_TROOP_TAP = client16635_nearest_legal_tile selected for `card`, a troop (a line returns before it
+    /// is read: `lays_a_line`).
     fn clamps_troop_tap(&self, card: &CardDef) -> bool {
         #[cfg(not(clash_plant = "troop_tap_unclamped"))]
         return card.kind == CardKind::Troop
-            && matches!(self.cfg.calib.illegal_troop_tap, IllegalTroopTap::Client15535ClampToLegalEdge | IllegalTroopTap::Client16635NearestLegalTile);
+            && self.cfg.calib.illegal_troop_tap == IllegalTroopTap::Client16635NearestLegalTile;
         #[cfg(clash_plant = "troop_tap_unclamped")]
         {
             let _ = card;
@@ -41569,7 +41560,7 @@ impl BattleState {
         matches!(zone, Err(crate::arena::ZoneError::OutOfTerritory)) && !self.bridge_into_open_lane(team, idx, p)
     }
 
-    /// A TAP ON A BRIDGE INTO AN OPEN LANE (placement.ILLEGAL_TROOP_TAP = client15535_clamp_to_legal_edge): on the river
+    /// A TAP ON A BRIDGE INTO AN OPEN LANE (placement.ILLEGAL_TROOP_TAP = client16635_nearest_legal_tile): on the river
     /// band, not water, with its column's first tile past the river legal for `idx` (the lane's enemy princess tower is
     /// down). It goes down where it was tapped. Measured on client 15.535.29: sp-il-04cb t3211, Red Skeletons tapped on
     /// the left bridge (3500, 15500) after Blue's left princess fell (t1634) were created there, (3499, 15499); every
@@ -41590,9 +41581,8 @@ impl BattleState {
         arena.deploy_zone(past, team, territory, &self.enemy_no_deploy_rects(team)).is_ok()
     }
 
-    /// Where placement.ILLEGAL_TROOP_TAP moves a troop tap outside its territory: back along its column
-    /// (`clamp_to_legal_edge`) under client15535_clamp_to_legal_edge; under client16635_nearest_legal_tile the legal tile
-    /// centre nearest the tap (`ring_nearest_fit` from the tap's tile, its ties). Measured on client 16.635 (parity r96, the
+    /// Where placement.ILLEGAL_TROOP_TAP = client16635_nearest_legal_tile moves a troop tap outside its territory: the legal
+    /// tile centre nearest the tap (`ring_nearest_fit` from the tap's tile, its ties). Measured on client 16.635 (parity r96, the
     /// oracle's il-mg-16635 set: 54 relocated troop plays): the nearest legal tile fit 50, the column search 38; of the 16
     /// it missed, 5 moved sideways into an opened pocket (0aa99af5 t2151 (8500, 11500) -> (9500, 11500)) and 7 off a blocked
     /// river-corner column to its inner neighbour (8f694945 (17500, 20500) -> (16500, 14500)). PLANT (regression)

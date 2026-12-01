@@ -100,6 +100,7 @@ fn every_removed_arm_names_a_ledger_key_and_its_shipped_value() {
         ("transform.BECAME_BUILDING_TARGET", "at_once"),
         ("pathfinding.HELD_PRESS_ROUTE", "client15535_replanned"),
         ("pathfinding.ICE_CUBE_REPLAN", "unarmed"),
+        ("placement.ILLEGAL_TROOP_TAP", "client15535_clamp_to_legal_edge"),
     ];
     for (k, a) in collapsed {
         let (sec, key) = k.split_once('.').unwrap();

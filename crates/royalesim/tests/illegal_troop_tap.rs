@@ -1,8 +1,9 @@
 //! A TROOP TAPPED OUTSIDE ITS TERRITORY -- calibration placement.ILLEGAL_TROOP_TAP, state.rs `resolve_point_judged`,
 //! `check_position`, `bridge_into_open_lane`.
 //!
-//! THE READING (client 15.535.29): a troop tapped outside its territory goes down on the first legal tile back along its
-//! tile column, then snapped as any tap. Oracle's tapedge scenes: Blue Skeletons tapped on the right bridge at
+//! THE READING (client 16.635, parity r96: client16635_nearest_legal_tile, the moving arm Gym passes; first read on
+//! client 15.535.29 as a column search, which agrees with it on the taps below): a troop tapped outside its territory
+//! goes down on the legal tile centre nearest the tap. Oracle's tapedge scenes: Blue Skeletons tapped on the right bridge at
 //! (14500 | 14499, 15000 | 15001), every tower up, played exactly as a tap at (.., 14999): the truth is identical over all
 //! 62 ticks, 4 of 4 (sp-sk-souls-own-s0 t256 is the same tap). sp-il-208a: three Blue singles (an Ice Golemite, a
 //! Musketeer, a Hog Rider) tapped at (8500, 20500), every tower up, were created on (8499, 14500). A tap on a bridge into
@@ -31,7 +32,8 @@ fn n(x: i32, y: i32) -> Vec2 {
     Vec2::new(x * K, y * K)
 }
 
-const CLAMP: IllegalTroopTap = IllegalTroopTap::Client15535ClampToLegalEdge;
+/// The arm that moves a troop tap outside its territory (the shipped value refuses it: an API choice).
+const CLAMP: IllegalTroopTap = IllegalTroopTap::Client16635NearestLegalTile;
 
 fn battle(arm: IllegalTroopTap) -> BattleState {
     let mut cfg: BattleConfig = config();
@@ -110,15 +112,13 @@ fn one_near(got: &[(i32, i32)], want: (i32, i32)) -> bool {
 
 /// placement.ILLEGAL_TROOP_TAP = client16635_nearest_legal_tile (client 16.635, parity r96, the oracle's il-mg-16635 set: 50 of
 /// 54 relocated plays, the column search 38): a Blue Knight tapped at (17500, 20500), on the blocked river corner's column,
-/// every tower up, goes to (16500, 14500), the column search (the vacuity check) to (17500, 13500); with Red's left
-/// princess down, one tapped at (9500, 20500) goes sideways into the opened pocket, (8500, 20500), where the column search
-/// takes it back to (9500, 14500); one tapped at (9500, 20500) with every tower up goes to (9500, 14500) under both.
-/// Plant: troop_tap_column_search.
+/// every tower up, goes to (16500, 14500), where a column search takes it to (17500, 13500); with Red's left princess
+/// down, one tapped at (9500, 20500) goes sideways into the opened pocket, (8500, 20500), where a column search takes it
+/// back to (9500, 14500); one tapped at (9500, 20500) with every tower up goes to (9500, 14500). Plant:
+/// troop_tap_column_search (the column search).
 #[test]
 fn under_client16635_nearest_legal_tile_a_tap_goes_to_the_nearest_legal_tile() {
     let near = IllegalTroopTap::Client16635NearestLegalTile;
-    let corner_old = laid(CLAMP, Team::Blue, "Knight", "Knight", (17500, 20500), |_| {});
-    assert!(one_near(&corner_old, (17500, 13500)), "client15535_clamp_to_legal_edge (the vacuity check): the corner tap on {corner_old:?}");
     let corner_new = laid(near, Team::Blue, "Knight", "Knight", (17500, 20500), |_| {});
     assert!(one_near(&corner_new, (16500, 14500)), "client16635_nearest_legal_tile: the corner tap on {corner_new:?}");
     let open = |s: &mut BattleState| {
@@ -131,11 +131,10 @@ fn under_client16635_nearest_legal_tile_a_tap_goes_to_the_nearest_legal_tile() {
         assert!(s.debug_set_hp(left, 0));
         s.tick();
     };
-    let pocket_old = laid(CLAMP, Team::Blue, "Knight", "Knight", (9500, 20500), open);
-    assert!(one_near(&pocket_old, (9500, 14500)), "client15535_clamp_to_legal_edge (the vacuity check): the pocket-side tap on {pocket_old:?}");
     let pocket_new = laid(near, Team::Blue, "Knight", "Knight", (9500, 20500), open);
     assert!(one_near(&pocket_new, (8500, 20500)), "client16635_nearest_legal_tile: the pocket-side tap on {pocket_new:?}");
-    assert_eq!(laid(near, Team::Blue, "Knight", "Knight", (9500, 20500), |_| {}), laid(CLAMP, Team::Blue, "Knight", "Knight", (9500, 20500), |_| {}), "every tower up: the arms part");
+    let up = laid(near, Team::Blue, "Knight", "Knight", (9500, 20500), |_| {});
+    assert!(one_near(&up, (9500, 14500)), "client16635_nearest_legal_tile, every tower up: the tap on {up:?}");
 }
 
 /// A TAP ON THE FAR EDGE OF THE ENEMY KING'S BLOCK (x = the block's max edge, 10500), every tower up: the play path judges
