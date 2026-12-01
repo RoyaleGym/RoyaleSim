@@ -160,10 +160,9 @@ fn its_first_shot_after_the_cast_hits_on_p_plus_25() {
     // (a shot it fired before the press lands by P + 8; from its cast's end the Knight is untouched until the air shot)
     assert!((19..25).all(|d| hp(d, 0) == hp(18, 0)), "nothing on the Knight P + 19 .. P + 24");
     assert_eq!(hp(24, 0) - hp(25, 0), 238, "the air shot, 93 at level 1, on P + 25");
-    // status.ATTRACT_ONSET = client16402_area_plus_1 starts a pulling area's clock a tick late: its damage on P + 27 (P + 26 on
-    // client 15.535.29, 17 at level 1)
-    assert_eq!(hp(26, 0) - hp(27, 0), 43, "the damage area on P + 27 (client16402_area_plus_1)");
-    assert_eq!(hp(26, 1) - hp(27, 1), 43, "on the Musketeer beside it too");
+    // the damage area on P + 26 (17 at level 1): status.ATTRACT_ONSET moves the pull, not the damage
+    assert_eq!(hp(25, 0) - hp(26, 0), 43, "the damage area on P + 26 (17 at level 1)");
+    assert_eq!(hp(25, 1) - hp(26, 1), 43, "on the Musketeer beside it too");
 }
 
 #[test]
@@ -351,7 +350,7 @@ thread_local! {
     static SHOT_ONSET: std::cell::Cell<Option<(AttractOnset, ShotAreaAttractOnset)>> = const { std::cell::Cell::new(None) };
 }
 
-/// The lift's scene (the shot hits on P + 25, its damage area from P + 26, its first damage on P + 27; the units free from P + 27) under
+/// The lift's scene (the shot hits on P + 25, its damage area on P + 26; the units free from P + 27) under
 /// status.ATTRACT_ONSET = client16402_area_plus_1 and status.SHOT_AREA_ATTRACT_ONSET = `arm`: the Knight's step on y on frames
 /// P + 27 and P + 28.
 fn lift_onset(arm: ShotAreaAttractOnset) -> (i32, i32) {

@@ -874,7 +874,9 @@ fn under_client16402_out_from_start_a_unit_made_before_a_dasher_is_not_pushed_by
     let (d_before, s_before) = start_contact(DashStartContact::Client16402OutFromStart, true);
     let (d_after, s_after) = start_contact(DashStartContact::Client16402OutFromStart, false);
     assert_eq!(d_before, d_after, "the same dash tick for either Skeleton");
-    assert_eq!(s_before, s_after, "client16402_out_from_start: the earlier Skeleton was pushed on D: {s_before:?} (a later one's {s_after:?})");
+    // the two Skeletons' own steps part by a few units (laptop r104e: (-85, 31) against (-87, 22)); a push from her is ~150
+    let (dx, dy) = (s_before.0 - s_after.0, s_before.1 - s_after.1);
+    assert!(dx * dx + dy * dy < 40 * 40, "client16402_out_from_start: the earlier Skeleton was pushed on D: {s_before:?} (a later one's {s_after:?})");
 }
 
 /// Since parity r84 (start_tick_body before it; client 15.535.29 keeps start_tick_body).

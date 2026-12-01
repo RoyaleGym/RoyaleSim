@@ -6,8 +6,8 @@ WHAT THIS PINS. On client 15.535.29 (the Mega Knight's single-card scenario and 
 blow tick: the knockback ladder of Pushback 1000 that spells and the Mega Knight's deploy blow already run. The engine
 before the key (not_read) loaded DashPushBack and never applied it, so the Knight stayed in melee and kept hitting the
 Mega Knight. Clients 16.402 and 16.635 ship client16402_ladder_in_pass (a victim created after the Mega Knight steps on
-the blow tick itself: crates/royalesim/tests/dash_pushback.rs); this file's Knight, created before him, steps from the
-tick after, and the file reads the ladder.
+the blow tick itself: crates/royalesim/tests/dash_pushback.rs); the file reads the ladder from the Knight's first moving
+tick.
 
 THE SCENE IS THE CLIENT'S. A red Knight stands hitting the blue right princess tower at (14231, 9182), where it stood
 when the client's Mega Knight landed on it. A blue Mega Knight set down at (9500, 6500) walks, jumps and lands its
@@ -78,10 +78,12 @@ def blow_tick(rows):
 def test_the_jump_blow_slides_the_knight_down_the_ladder():
     rows = scene(NEW_ARM, "Knight", KNIGHT_AT, MK_FOR_KNIGHT)
     b = blow_tick(rows)
-    steps = [round(r[1]) for r in rows[b + 1:b + 9]]
+    # client16402_ladder_in_pass: a victim made after the Mega Knight takes its first step on the blow tick B itself
+    f = b if rows[b][1] > 150 else b + 1
+    steps = [round(r[1]) for r in rows[f:f + 8]]
     off_ladder = [(s, lad) for s, lad in zip(steps, LADDER, strict=True) if abs(s - lad) > 2]
-    assert off_ladder == [], f"the Knight's moves after the blow: {steps}, not the ladder {LADDER}"
-    (mx, my), (kx, ky), (nx, ny) = rows[b][2], rows[b][3], rows[b + 1][3]
+    assert off_ladder == [], f"the Knight's moves from tick {f} (the blow on {b}): {steps}, not the ladder {LADDER}"
+    (mx, my), (kx, ky), (nx, ny) = rows[b][2], rows[f - 1][3], rows[f][3]
     ax, ay, sx, sy = kx - mx, ky - my, nx - kx, ny - ky
     off = math.degrees(math.atan2(ax * sy - ay * sx, ax * sx + ay * sy))
     assert abs(off) <= 1.0, f"the Knight's first move is {off:.2f} degrees off the line away from the Mega Knight"

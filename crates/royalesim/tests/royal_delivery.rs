@@ -32,11 +32,12 @@
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test royal_delivery`):
 //!   * `delivery_spawn_time_unchecked` -- the area's SpawnTime is not held against the projectile's: (1) goes red.
-//!   No plant guards (2), (3) or `under_clock_below_zero_the_crate_lands_on_c_plus_41`: spells.STRIKE_DUE has one arm
-//!   since RoyaleSim 0.1.62, and its plants went with the other.
 //!   * `area_projectile_reads_area_row` -- the delivery reads the area row's IgnoreBuildings: (4) goes red.
 //!   * `delivery_release_dropped` -- the delivery releases nothing: (5) goes red.
 //!   * `hash_skips_spell_depth` (tests/spell_summon.rs's) -- the chain depth is not hashed: (6) goes red.
+//!
+//! No plant guards (2), (3) or `under_clock_below_zero_the_crate_lands_on_c_plus_41`: spells.STRIKE_DUE has one arm since
+//! RoyaleSim 0.1.62, and its plants went with the other.
 #![allow(unexpected_cfgs)]
 // THE c4 FLIP (parity r66): this file's scenes were written on the engine before it, so they run its old arms
 // (common::config_pre_flip); each flipped key's own tests read both arms.

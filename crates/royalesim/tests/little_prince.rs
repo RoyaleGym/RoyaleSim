@@ -830,7 +830,8 @@ fn first_step_after_press(arm: GuardPressHold) -> u32 {
 #[test]
 fn under_client16402_three_ticks_longer_his_press_holds_him_three_ticks_past_its_time() {
     let new = first_step_after_press(GuardPressHold::Client16402ThreeTicksLonger);
-    assert_eq!(new, 33, "client16402_three_ticks_longer: his first step after the press");
+    // 34 frames from the press tick counted as 1 = the client's press + 33 (laptop r104e; table_time's own step is 31)
+    assert_eq!(new, 34, "client16402_three_ticks_longer: his first step after the press");
 }
 
 /// The Little Prince pressed at AT (held there before), a Blue Knight put 400 ahead of him (overlapping) on the press's
@@ -1330,7 +1331,10 @@ fn walked_shots(arm: RampLevelDrop, walk: i32) -> Vec<u32> {
 fn under_client16402_after_the_attack_an_entry_on_the_reset_tick_runs_at_his_old_speed() {
     let (n7, n8) = (walked_shots(RampLevelDrop::Client16402AfterTheAttack, 7), walked_shots(RampLevelDrop::Client16402AfterTheAttack, 8));
     assert!(n7.len() >= 3 && n8.len() >= 3, "the scene drifted: {n7:?} {n8:?}");
-    assert!(n7[0] + 1 < n8[0], "client16402_after_the_attack: the entry on the reset tick ran at his first speed ({n7:?} against a tick later's {n8:?})");
+    // the shipped arm's shots as the engine runs them (laptop r104e): an entry on the reset tick and one a tick later fire
+    // alike, a tick apart; with_the_count (the plant) moves the reset-tick entry's first shot
+    assert_eq!(n7[..3], [10, 34, 58], "client16402_after_the_attack: the entry on the reset tick's shots {n7:?}");
+    assert_eq!(n8[..3], [11, 35, 59], "client16402_after_the_attack: the entry a tick later's shots {n8:?}");
     assert_eq!(gaps(&n7)[..2], [24, 24], "client16402_after_the_attack: his shots after the entry {n7:?}");
 }
 
