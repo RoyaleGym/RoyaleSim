@@ -9,8 +9,18 @@
 //! The scene: a blue Sparky fires at a red Knight held still 6,000 away (its round sight 5,000 + 1,000 + 500 = 6,500); its
 //! recoil ladder carries it back past 6,525.
 //!
+//! A HOOKED UNIT ON A LADDER (targeting.KNOCKED_TARGET_HOLD = client16402_decides_on_ladder): a unit a hook drags is no
+//! ladder decider, and a push that lands on it while it is dragged reads the 15.535.29 keep above (`knocked_lets_go`): past
+//! its sight + both radii + 25 it lets its target go and rescans. The scene: tests/hook_release.rs's blue Fisherman hooks
+//! a red Knight that is attacking a blue Giant; on the drag's first step the Giant is put far past the Knight's sight and
+//! held there (the dragged Knight keeps it), and a blue Fireball is put down 1,000 north of the Knight.
+//!
 //! PLANT (regression): knocked_lost_target_held -> `a_recoiling_sparky_whose_target_dies_takes_the_next_under_client15535_rescans` red.
 //!   RUSTFLAGS='--cfg clash_plant="knocked_lost_target_held"' CARGO_TARGET_DIR=target/plant cargo test --profile gate
+//!   --test knocked_target_hold
+//! PLANT (regression): knocked_target_held (target.rs `knocked_lets_go`: the new arm keeps a knocked unit's target at any
+//! distance) -> `under_client16402_decides_on_ladder_a_hooked_knight_pushed_past_its_sight_lets_its_target_go` red.
+//!   RUSTFLAGS='--cfg clash_plant="knocked_target_held"' CARGO_TARGET_DIR=target/plant cargo test --profile gate
 //!   --test knocked_target_hold
 //!
 //! targeting.KNOCKED_LOST_TARGET = client15535_rescans (client 15.535.29: 28 of 28 ladders whose unit's target was gone
@@ -168,4 +178,63 @@ fn under_client16402_decides_on_ladder_a_recoiling_firecracker_takes_the_nearer_
     // the control: inside its keep reach it keeps the first Knight
     let kept = recoil_switch(KnockedTargetHold::Client16402DecidesOnLadder, 6500);
     assert!(kept.iter().all(|&b| !b), "client16402_decides_on_ladder: let the Knight inside its keep reach go: {kept:?}");
+}
+
+/// The hooked Knight's scene (the module doc): the blue Fisherman, the red Knight 6,500 north of him, the blue Giant the
+/// Knight attacks 1,500 behind it.
+const FISHERMAN_AT: (i32, i32) = (9000, 11000);
+const HOOKED_AT: (i32, i32) = (9000, 17500);
+const GIANT_AT: (i32, i32) = (9000, 19000);
+/// Where the Giant is held from the drag's first step: over 8,000 from the Knight, past its sight 5,500 + both radii + 25.
+const GIANT_FAR: (i32, i32) = (16500, 21000);
+
+/// The hooked Knight's scene under targeting.KNOCKED_TARGET_HOLD = `arm`: (whether the Knight held the Giant on the drag's
+/// first step, whether it still held it after the tick that followed the Fireball's push).
+fn hooked_and_pushed(arm: KnockedTargetHold) -> (bool, bool) {
+    let mut cfg = config();
+    cfg.calib.knocked_target_hold = arm;
+    let mut s = BattleState::new(0, cfg);
+    s.scenario_spawn_now(Team::Blue, "Fisherman", at(FISHERMAN_AT), None).expect("the Fisherman");
+    let knight = s.scenario_spawn_now(Team::Red, "Knight", at(HOOKED_AT), None).expect("the red Knight");
+    let giant = s.scenario_spawn_now(Team::Blue, "Giant", at(GIANT_AT), Some(100_000)).expect("the blue Giant");
+    let mut giant_at = at(GIANT_AT);
+    // Some(the Knight held the Giant on the drag's first step) from then on; the ticks since the Fireball went down.
+    let mut first_step: Option<bool> = None;
+    let mut since = 0;
+    let mut pushed = false;
+    for _ in 0..200 {
+        assert!(s.debug_set_pos(giant, giant_at));
+        let before = s.entity(knight).expect("the red Knight").pos;
+        s.tick();
+        let k = s.entity(knight).expect("the red Knight");
+        if let Some(held) = first_step {
+            if pushed {
+                return (held, k.target == Some(giant));
+            }
+            pushed = k.push_active;
+            since += 1;
+            assert!(pushed || since < 3, "the scene drifted: the Fireball did not push the dragged Knight");
+            continue;
+        }
+        let (dx, dy) = ((k.pos.x / K - before.x / K) as i64, (k.pos.y / K - before.y / K) as i64);
+        if (505..=515).contains(&isqrt(dx * dx + dy * dy)) {
+            first_step = Some(k.target == Some(giant));
+            let p = k.pos;
+            giant_at = at(GIANT_FAR);
+            let aim = Vec2::new(p.x, p.y + 1000 * K);
+            s.scenario_spell_in_flight(Team::Blue, "Fireball", None, aim, aim, 0).expect("the Fireball");
+        }
+    }
+    panic!("the scene drifted: no drag of the red Knight");
+}
+
+/// targeting.KNOCKED_TARGET_HOLD = client16402_decides_on_ladder: a hooked Knight pushed while its target stands past its
+/// sight + both radii + 25 lets it go; under held_while_knocked (the control) it keeps it. Plant: knocked_target_held.
+#[test]
+fn under_client16402_decides_on_ladder_a_hooked_knight_pushed_past_its_sight_lets_its_target_go() {
+    let (held, kept) = hooked_and_pushed(KnockedTargetHold::Client16402DecidesOnLadder);
+    assert!(held, "the scene drifted: the dragged Knight did not hold the Giant");
+    assert!(!kept, "client16402_decides_on_ladder: the hooked Knight, pushed, kept the Giant past its sight");
+    let (held, kept) = hooked_and_pushed(KnockedTargetHold::HeldWhileKnocked);
+    assert!(held && kept, "held_while_knocked: the hooked Knight, pushed, let the Giant go (held on the drag: {held})");
 }

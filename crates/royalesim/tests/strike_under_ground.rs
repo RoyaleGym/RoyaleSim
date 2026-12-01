@@ -7,6 +7,11 @@
 //!
 //! WHAT IS PINNED: `a_spin_spares_a_miner_under_ground`. A Valkyrie spins at a Knight with a Miner held under ground at
 //! the Knight's centre. The Knight loses hp to every spin and the Miner none.
+//!
+//! PLANT (regression): tunnel_targetable (state.rs `underground_immune` and the other SPAWN_PATHFIND_BODY reads: a unit
+//! under ground is an ordinary body) -> `a_spin_spares_a_miner_under_ground` red (the spin's splash, which collects the
+//! Miner, lands on it).
+//!   RUSTFLAGS='--cfg clash_plant="tunnel_targetable"' CARGO_TARGET_DIR=target/plant cargo test --test strike_under_ground
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -67,6 +72,7 @@ fn spin() -> (Vec<i32>, Vec<(i32, i32, bool)>) {
     (hp, miner)
 }
 
+/// Plant: tunnel_targetable.
 #[test]
 fn a_spin_spares_a_miner_under_ground() {
     let (knight, miner) = spin();

@@ -3671,7 +3671,7 @@
       "meaning": "next_tick: the engine's; a unit a death blow landed in the Reap takes to 0 dies in the next tick's Resolve and stands the tick out with its hitpoints at 0 or below. client15535_same_reap: it dies in that Reap, a further wave of the Reap's death steps (its souls, death spawns, areas and blows, elixir, the despawn), until a wave kills nothing; the clones, released units, copies and Spectrals of every wave are made after the last. Inert since RoyaleSim 0.1.62: it acts only under combat.DEATH_DAMAGE_TICK = client15535_death_tick (the blow landed in the Reap), an arm removed then.",
       "open": "A chain past one wave (a victim whose own blow kills) is unmeasured; a crown tower a blow takes to 0; 16.402 (its blows land a tick later).",
       "promotion_rules": "",
-      "engine": "state.rs phase_reap (the waves' `same`), selected by Calib::death_blow_victim_reap; no blow lands in the Reap since RoyaleSim 0.1.62, so `blow_victims` stays empty; tests/death_damage_tick.rs."
+      "engine": "state.rs phase_reap (one wave of the Reap's death steps), selected by Calib::death_blow_victim_reap; no blow lands in the Reap since RoyaleSim 0.1.62, so no further wave runs; tests/death_damage_tick.rs."
     },
     "KAMIKAZE_DEATH": {
       "value": "at_fire",

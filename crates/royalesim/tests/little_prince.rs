@@ -24,7 +24,10 @@
 //! guard_free_on_arrival_plus_1 (`under_client16402_held_through_arrival_plus_1_his_guard_targets_a_tick_later` red),
 //! press_hold_pulled (`under_client16402_unpulled_through_hold_a_tornado_does_not_move_him_in_his_press` red),
 //! guard_charge_pulled (`under_client16635_unpulled_in_charge_a_tornado_does_not_move_his_charging_guard` red),
-//! guard_knocked_charges (`under_client16635_knock_replaces_charge_a_guard_knocked_back_into_its_charge_does_not_charge` red).
+//! guard_knocked_charges (`under_client16635_knock_replaces_charge_a_guard_knocked_back_into_its_charge_does_not_charge` red),
+//! landing_push_stops (`under_client16402_through_landing_ticks_his_guards_push_rearms_after_its_arrival` red),
+//! guard_immunity_tick_short (`under_client16402_through_last_dash_plus_1_an_inferno_tower_takes_his_landed_guard_on_its_arrival_plus_4`
+//! red).
 //!
 //! combat.RAMP_STUN_RESTART = client15535_restart (client 15.535.29, sp-lp-ramp-s0's Zap, his one recorded stun): the
 //! stun's landing tick reads his progress 0; the resume's fresh start reads 450 with his load timer at 800, and he shoots
@@ -699,9 +702,10 @@ fn under_client16402_reset_his_guards_push_resets_the_pushed_swing() {
 /// The guard charging with a red Knight held 8000 left of the Little Prince and 3000 ahead (out of the guard's reach all
 /// through its charge), Blue's princess towers down, under combat.GUARD_LANDING_HITS = `arm`. With `enter` = Some(k) the
 /// Knight is put 1500 ahead of the guard's end point on the guard's arrival + k (its last step's tick, `a`) and held
-/// there. Returns `a`, the guard's end point and the ticks after `a`, through `a` + 8, on which the Knight lost the
-/// guard's hit (256 or more: the push damage, 256 at level 11, or it and one of his shots).
-fn landing_scene(arm: GuardLandingHits, enter: Option<(u32, Vec2)>) -> (u32, Vec2, Vec<u32>) {
+/// there. Returns `a`, the guard's end point, the ticks after `a`, through `a` + 8, on which the Knight lost the guard's
+/// hit (256 or more: the push damage, 256 at level 11, or it and one of his shots), and those on which a knockback ladder
+/// (`push_active`) started on it.
+fn landing_scene(arm: GuardLandingHits, enter: Option<(u32, Vec2)>) -> (u32, Vec2, Vec<u32>, Vec<u32>) {
     let far = (AT.0 - 8000, AT.1 + 3000);
     let (mut s, lp, reds) = scene_cfg(|c| c.calib.guard_landing_hits = arm, &[("Knight", far)]);
     let knight = reds[0].0;
@@ -712,7 +716,7 @@ fn landing_scene(arm: GuardLandingHits, enter: Option<(u32, Vec2)>) -> (u32, Vec
     s.press_ability_button(Team::Blue, 0).expect("the press");
     let (mut first, mut last, mut arrived, mut end): (Option<u32>, Option<Vec2>, Option<u32>, Option<Vec2>) = (None, None, None, None);
     let mut spot = n(far);
-    let mut hits = Vec::new();
+    let (mut hits, mut pushed) = (Vec::new(), Vec::new());
     for _ in 0..90 {
         assert!(s.debug_set_pos(lp, n(AT)));
         // `enter`'s tick k is the one about to run: the Knight stands in the guard's reach through tick k.
@@ -724,9 +728,11 @@ fn landing_scene(arm: GuardLandingHits, enter: Option<(u32, Vec2)>) -> (u32, Vec
         let full = s.entity(knight).expect("the Knight").max_hp;
         assert!(s.debug_set_pos(knight, spot));
         assert!(s.debug_set_hp(knight, full));
+        let was_pushed = s.entity(knight).expect("the Knight").push_active;
         s.tick();
         let t = s.tick_count() - 1;
         let lost = full - s.entity(knight).expect("the Knight").hp;
+        let now_pushed = s.entity(knight).expect("the Knight").push_active;
         // The guard's arrival: past its dash start, the first tick it stood still; its last step was the tick before.
         let p = find_live(&s, Team::Blue, "ChampionGuard").first().map(|e| e.pos);
         if p.is_some() && first.is_none() {
@@ -741,10 +747,13 @@ fn landing_scene(arm: GuardLandingHits, enter: Option<(u32, Vec2)>) -> (u32, Vec
             if lost >= 256 && t <= a + 8 {
                 hits.push(t - a);
             }
+            if now_pushed && !was_pushed && t <= a + 8 {
+                pushed.push(t - a);
+            }
         }
     }
     let a = arrived.expect("the guard arrived");
-    (a, end.expect("its end point"), hits)
+    (a, end.expect("its end point"), hits, pushed)
 }
 
 /// combat.GUARD_LANDING_HITS = client16402_through_landing_ticks (client 16.402, parity's r68 census over the ob6 live
@@ -754,16 +763,34 @@ fn landing_scene(arm: GuardLandingHits, enter: Option<(u32, Vec2)>) -> (u32, Vec
 #[test]
 fn under_client16402_through_landing_ticks_his_guard_hits_through_its_arrival_plus_three() {
     let arm = GuardLandingHits::Client16402ThroughLandingTicks;
-    let (a, end, none) = landing_scene(arm, None);
+    let (a, end, none, _) = landing_scene(arm, None);
     assert!(none.is_empty(), "precondition: the Knight out of the guard's reach all through its charge: {none:?}");
     let spot = Vec2::new(end.x, end.y + 1500 * K);
     for k in 1..=3 {
-        let (a2, _, hits) = landing_scene(arm, Some((a + k, spot)));
+        let (a2, _, hits, _) = landing_scene(arm, Some((a + k, spot)));
         assert_eq!(a2, a, "the scene's arrival moved");
         assert_eq!(hits, [k], "put in reach on the arrival + {k}: hit on that tick, once (arrival {a})");
     }
-    let (_, _, hits) = landing_scene(arm, Some((a + 4, spot)));
+    let (_, _, hits, _) = landing_scene(arm, Some((a + 4, spot)));
     assert!(hits.is_empty(), "put in reach on the arrival + 4: not hit (arrival {a}): {hits:?}");
+}
+
+/// combat.GUARD_LANDING_PUSH = client16402_through_landing_ticks (client 16.402, parity's r74 census: 26 victims repeat a
+/// ladder step inside the guard's arrival .. + 3, the engine's 0): `landing_scene`'s Knight, out of the guard's reach all
+/// through its charge and put 1500 ahead of its end point on its arrival + 1, + 2 or + 3 (inside the push radius), takes
+/// a knockback ladder on that tick: the push re-arms from the guard's point on its landing ticks as on its charge's. Plant:
+/// landing_push_stops (the push stops at the arrival: no ladder).
+#[test]
+fn under_client16402_through_landing_ticks_his_guards_push_rearms_after_its_arrival() {
+    let arm = GuardLandingHits::Client16402ThroughLandingTicks;
+    let (a, end, _, none) = landing_scene(arm, None);
+    assert!(none.is_empty(), "precondition: no push on the Knight out of the guard's reach: {none:?}");
+    let spot = Vec2::new(end.x, end.y + 1500 * K);
+    for k in 1..=3 {
+        let (a2, _, _, pushed) = landing_scene(arm, Some((a + k, spot)));
+        assert_eq!(a2, a, "the scene's arrival moved");
+        assert_eq!(pushed.first(), Some(&k), "put in the push radius on the arrival + {k}: its ladder starts on that tick (arrival {a}): {pushed:?}");
+    }
 }
 
 /// The Little Prince let walk (no enemy in sight) 10 ticks after `scene`'s hold, then pressed, under combat.GUARD_PRESS_HOLD
@@ -1798,8 +1825,8 @@ fn the_shipped_ramp_knock_reset_is_client16402_knock_disables() {
 
 /// Under targeting.VARIABLE_DAMAGE_IMMUNE_TARGET = `arm`: a red Inferno Tower 8,500 ahead of him (out of its sight of him, in
 /// its sight of his guard's landing point) while his guard charges: (the first tick it targets the guard, the guard's last
-/// charge tick L).
-fn vd_pick(arm: VariableDamageImmuneTarget) -> (Option<u32>, u32) {
+/// charge tick L, its arrival: the tick of its last step, the one before the first tick it stood still after its charge).
+fn vd_pick(arm: VariableDamageImmuneTarget) -> (Option<u32>, u32, u32) {
     let (mut s, lp, _) = scene_cfg(|c| c.calib.variable_damage_immune_target = arm, &[]);
     let it_at = n((AT.0, AT.1 + 8500));
     let it = s.scenario_spawn_now(Team::Red, "InfernoTower", it_at, None).expect("a red Inferno Tower");
@@ -1809,7 +1836,7 @@ fn vd_pick(arm: VariableDamageImmuneTarget) -> (Option<u32>, u32) {
     }
     assert!(s.entity(it).expect("the Inferno Tower").target.is_none(), "the scene drifted: the Inferno Tower took something before the press");
     s.press_ability_button(Team::Blue, 0).expect("the press");
-    let (mut first, mut last, mut l): (Option<u32>, Option<Vec2>, Option<u32>) = (None, None, None);
+    let (mut first, mut last, mut l, mut arrived): (Option<u32>, Option<Vec2>, Option<u32>, Option<u32>) = (None, None, None, None);
     let mut charged = false;
     for _ in 0..90 {
         assert!(s.debug_set_pos(lp, n(AT)));
@@ -1823,20 +1850,23 @@ fn vd_pick(arm: VariableDamageImmuneTarget) -> (Option<u32>, u32) {
             } else if charged && l.is_none() {
                 l = Some(t - 1);
             }
+            if charged && arrived.is_none() && g.1 == p {
+                arrived = Some(t - 1);
+            }
         }
         last = Some(g.1);
         if first.is_none() && s.entity(it).is_some_and(|v| v.target == Some(g.0)) {
             first = Some(t);
         }
     }
-    (first, l.expect("the scene drifted: the guard never charged"))
+    (first, l.expect("the scene drifted: the guard never charged"), arrived.expect("the scene drifted: the guard never stood after its charge"))
 }
 
 /// targeting.VARIABLE_DAMAGE_IMMUNE_TARGET = client16402_not_while_immune (client 16.402, parity r82, live13: free
 /// variable-damage units took a charging guard inside its charge 0 of 18, first on L + 3 or later). Plant: vd_takes_immune.
 #[test]
 fn under_client16402_not_while_immune_an_inferno_tower_waits_out_his_guards_charge() {
-    let (first, l) = vd_pick(VariableDamageImmuneTarget::Client16402NotWhileImmune);
+    let (first, l, _) = vd_pick(VariableDamageImmuneTarget::Client16402NotWhileImmune);
     let f = first.expect("client16402_not_while_immune: it never takes the guard");
     assert!(f >= l + 2 && f <= l + 5, "client16402_not_while_immune: taken on {f}, the charge ending {l}");
 }
@@ -1852,12 +1882,28 @@ fn the_shipped_variable_damage_immune_target_is_client16402_not_while_immune_plu
 /// Inferno Tower takes his guard a tick after it does under client16402_not_while_immune. Plant: vd_takes_guard_on_l_plus_2.
 #[test]
 fn under_client16402_not_while_immune_plus_1_an_inferno_tower_takes_his_landed_guard_a_tick_later() {
-    let (f, l) = vd_pick(VariableDamageImmuneTarget::Client16402NotWhileImmunePlus1);
-    let (f0, l0) = vd_pick(VariableDamageImmuneTarget::Client16402NotWhileImmune);
+    let (f, l, _) = vd_pick(VariableDamageImmuneTarget::Client16402NotWhileImmunePlus1);
+    let (f0, l0, _) = vd_pick(VariableDamageImmuneTarget::Client16402NotWhileImmune);
     assert_eq!(l, l0, "the same charge under both arms");
     let f0 = f0.expect("the scene drifted: client16402_not_while_immune never takes the guard");
     // NOT VACUOUS: the r82 arm takes it on the first tick its immunity allows
     assert_eq!(f, Some(f0 + 1), "client16402_not_while_immune_plus_1: taken on {f:?}, the r82 arm on {f0} (the charge ending {l})");
+}
+
+/// combat.GUARD_CHARGE_IMMUNITY = client16402_through_last_dash_plus_1 (client 16.402, parity's r74 census of the live11 set:
+/// over 301 guards no hit on the frame after the last dash frame, the engine's 4): the guard is immune through its
+/// arrival + GUARD_IMMUNE_AFTER_ARRIVAL_TICKS (its dash_immune_until the arrival + that + 1), so under the shipped
+/// targeting.VARIABLE_DAMAGE_IMMUNE_TARGET = client16402_not_while_immune_plus_1 the Inferno Tower first takes it on the tick
+/// after the first tick out of its immunity: the arrival + 4 (L + 3, L the last dash frame, the arrival + 1). Plant:
+/// guard_immunity_tick_short (its immunity a tick shorter: taken on the arrival + 3).
+#[test]
+fn under_client16402_through_last_dash_plus_1_an_inferno_tower_takes_his_landed_guard_on_its_arrival_plus_4() {
+    assert_eq!(config().calib.guard_charge_immunity, GuardChargeImmunity::Client16402ThroughLastDashPlus1, "the shipped arm, which vd_pick runs");
+    let (f, _, a) = vd_pick(VariableDamageImmuneTarget::Client16402NotWhileImmunePlus1);
+    let f = f.expect("the scene drifted: the Inferno Tower never takes the guard");
+    // the first tick out of the immunity: the arrival + GUARD_IMMUNE_AFTER_ARRIVAL_TICKS + the arm's tick
+    let free = a + royalesim::card::GUARD_IMMUNE_AFTER_ARRIVAL_TICKS + 1;
+    assert_eq!(f, free + 1, "client16402_through_last_dash_plus_1: taken on {f}, the arrival {a} (out of the immunity from {free})");
 }
 
 /// Under status.DASH_IMMUNE_BUFFS = `arm`: he presses (held at AT), and on the press tick a red Poison is cast on his guard's

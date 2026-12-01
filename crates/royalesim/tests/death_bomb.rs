@@ -24,10 +24,9 @@
 //!   7. a bomb still counting down survives a save and goes off on the same tick;
 //!   8. the fuse holds under every arm of spawner.DEATH_BOMB_SPAWN_TIMING, which names
 //!      when a CONTAINER (a bomb that carries a death spawn, the Skeleton Barrel's) hits
-//!      and releases its units, and never reads a plain bomb. (The PLANT
-//!      `bomb_timing_reaches_plain_bombs`, spell.rs `step_spells`: the container's timing
-//!      on every bomb, turned 8 red under at_fuse_end, a tick early; that arm is retired and
-//!      under the two left a timed plain bomb lands on the same tick, so no test catches it.)
+//!      and releases its units, and never reads a plain bomb. (Its plant, the container's
+//!      timing on every bomb, turned 8 red under at_fuse_end, a tick early; it was retired
+//!      with that arm: under the two left a timed plain bomb lands on the same tick.)
 //!
 //! HOW A REVIEWER PLANTS THE DEFECT EACH OF 2-7 CATCHES. Those have no
 //! `clash_plant` arm; these are edits to make by hand, run, and undo.
@@ -323,8 +322,8 @@ fn a_bomb_still_counting_down_survives_a_save_and_goes_off_on_the_same_tick() {
 
 #[test]
 fn the_plain_bombs_keep_their_fuse_under_every_container_timing() {
-    // No plant turns this red since at_fuse_end was retired (RoyaleSim 0.1.62): under both remaining arms a plain bomb timed
-    // as a container (bomb_timing_reaches_plain_bombs) still lands on the tick after its fuse.
+    // No plant: since at_fuse_end was retired (RoyaleSim 0.1.62) a plain bomb timed as a container still lands on the tick
+    // after its fuse under both remaining arms (the header, 8).
     let db = cards();
     let calib = Calib::shipped();
     for arm in [DeathBombSpawnTiming::UnitsAtFuseEnd, DeathBombSpawnTiming::WithTheHit] {

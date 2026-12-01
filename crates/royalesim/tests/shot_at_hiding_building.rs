@@ -9,9 +9,15 @@
 //! put at 0 hitpoints, so the Tesla's target is gone and it goes under while the bomb flies.
 //!
 //! The bomb lands inside the shipped hide.HIDING_DAMAGE_WINDOW = client16402_hide_time (every hit lands for HideTimeMs after
-//! the hide), so this scene pins the landing and not the key: the plant hiding_shot_dropped (the shot dropped on the hidden
-//! building) changes only a shot landing past that window, and leaves this test green (the old shut_at_hide window, under
-//! which it went red, was removed in RoyaleSim 0.1.62).
+//! the hide), so that scene pins the landing and not the key. The key acts on a shot landing past that window, on a
+//! building shut to every other hit (entity.rs `hide_shut`): the second scene puts a red Musketeer's shot down in flight
+//! 3,000 short of a blue Tesla that went under long before (as a shot fired while it was up and flying since), and
+//! weighs the Tesla's loss on the landing tick against the same scene under dropped.
+//!
+//! PLANT (regression): hiding_shot_dropped (combat.rs `shot_passes_hide`: the shot dropped on the hidden building, as the
+//! old arm drops it) -> `a_shot_landing_past_the_hide_window_lands_under_client15535_lands` red.
+//!   RUSTFLAGS='--cfg clash_plant="hiding_shot_dropped"' CARGO_TARGET_DIR=target/plant cargo test --test
+//!   shot_at_hiding_building
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -73,4 +79,44 @@ fn a_bomb_in_flight_lands_on_the_tesla_gone_under() {
 #[test]
 fn the_shipped_arm_drops_it() {
     assert_eq!(Calib::shipped().shot_at_hiding_building, ShotAtHidingBuilding::Client15535Lands);
+}
+
+/// A blue Tesla played 80 ticks before with nothing to shoot (under since its deploy ended, its going-under window spent,
+/// so shut to every other hit), and a red Musketeer's shot at it put down in flight 3,000 short of it, the Musketeer far
+/// out of its sight: (the Tesla's hp loss on the tick the shot landed, the shot's damage).
+fn shut_scene(arm: ShotAtHidingBuilding) -> (i32, i32) {
+    let mut cfg = config();
+    cfg.calib.shot_at_hiding_building = arm;
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    s.spawn_unit(Team::Blue, "Tesla", n(14000, 14000), None).expect("the Tesla");
+    for _ in 0..80 {
+        s.tick();
+    }
+    let tesla: EntityId = find_live(&s, Team::Blue, "Tesla").first().expect("the Tesla").id;
+    let t = s.entity(tesla).expect("the Tesla");
+    assert!(t.hide_state == HideState::Hidden, "the scene drifted: the Tesla is not under");
+    let at = t.pos;
+    let musketeer = s.scenario_spawn_now(Team::Red, "Musketeer", n(9000, 24000), None).expect("a red Musketeer");
+    s.scenario_projectile_in_flight(musketeer, Some(tesla), Vec2::new(at.x, at.y + 3000 * K), at).expect("her shot at the Tesla");
+    let damage = s.projectiles().iter().find(|p| p.target == tesla).expect("her shot flies at the Tesla").damage;
+    for _ in 0..20 {
+        let before = s.entity(tesla).expect("the Tesla").hp;
+        s.tick();
+        if !s.projectiles().iter().any(|p| p.target == tesla) {
+            return (before - s.entity(tesla).expect("the Tesla").hp, damage);
+        }
+    }
+    panic!("the scene drifted: the shot never landed");
+}
+
+/// Past the hide window the Tesla is shut to every hit but this one: client15535_lands takes the shot's whole damage off it
+/// on the landing tick, over what the same tick takes under dropped (its own decay, nothing of the shot's). Plant:
+/// hiding_shot_dropped.
+#[test]
+fn a_shot_landing_past_the_hide_window_lands_under_client15535_lands() {
+    let (lands, damage) = shut_scene(ShotAtHidingBuilding::Client15535Lands);
+    let (dropped, _) = shut_scene(ShotAtHidingBuilding::Dropped);
+    assert!(damage > 0, "the scene drifted: the shot carries no damage");
+    assert_eq!(lands - dropped, damage, "client15535_lands: the Tesla lost {lands} on the landing tick, {dropped} under dropped; the shot's {damage}");
 }

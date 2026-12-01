@@ -31,12 +31,16 @@
 //!   7. under not_read the Knight hits on ticks 10, 34, 58 and 82 and takes nothing: today's engine;
 //!   8. the card table gives the Electro Giant a reflect with a full-stop buff, and no other card
 //!      one. RED while data/derived/cards.json predates the extractor's `reflected_attack` block,
-//!      and so is every test above that runs the new arm.
+//!      and so is every test above that runs the new arm;
+//!   9. the answer's stun lands in the attack pass of the hit's tick, before that tick's countdown (Resolve, under the
+//!      shipped status.BUFF_EXPIRY_TICK_ALIGNMENT = ceil_from_next_tick): after the tick its slot on the Knight reads the
+//!      buff's time less a tick.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test
 //! reflect_attack`), each aimed at one gate:
-//!   * `reflect_stun_buffered` -- the stun goes through the effect buffer and lands in Resolve: the
-//!     period was 34 under from_landing_tick, where (1) went red; under the shipped span the period is 34 either way.
+//!   * `reflect_stun_buffered` -- the stun goes through the effect buffer and lands in Resolve, after the countdown: (9)
+//!     goes red, its slot reading the whole time after the hit's tick (the period was 34 under from_landing_tick, where (1)
+//!     went red; under the shipped span the period is 34 either way).
 //!   * `reflect_damage_unscaled` -- the level-1 column, 75: (2) goes red.
 //!   * `reflect_every_attack` -- every attack on him is answered, a shot from any distance included:
 //!     (3) goes red, and (4) and (5) with it.
@@ -52,7 +56,7 @@ mod common;
 use common::*;
 use royalesim::entity::AttackPhase;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, HitStunSpan, ReflectAttack, ReflectRanged};
+use royalesim::state::{BattleState, BuffExpiry, HitStunSpan, ReflectAttack, ReflectRanged};
 use royalesim::status::{compose, Sel};
 use royalesim::Team;
 
@@ -285,4 +289,49 @@ fn the_card_table_gives_the_electro_giant_a_full_stop_reflect_and_no_other_card_
     assert!(r.radius > 0 && r.damage > 0, "{r:?}");
     let carriers: Vec<&str> = s.cards().cards.iter().filter(|c| c.reflect.is_some()).map(|c| c.name.as_str()).collect();
     assert_eq!(carriers, vec!["ElectroGiant"], "the 15.535 table sets the ReflectedAttack columns on one row");
+}
+
+/// The duel of `duel` (the Electro Giant, combat.REFLECT_ATTACK = client_reflect_stun, the shipped status.HIT_STUN_SPAN): on
+/// each tick the Knight loses hitpoints (an answer: nothing else reaches it), (the loss, the ms left after that tick on its
+/// slot of the reflect's buff, 0 with none).
+fn answered_stun_slots(ticks: u32) -> Vec<(i32, i32)> {
+    let mut cfg = config();
+    cfg.calib.reflect_attack = ReflectAttack::ClientReflectStun;
+    cfg.calib.hit_stun_span = HitStunSpan::Client16402FullSpanLandedReflect;
+    let mut s = BattleState::new(0, cfg);
+    let buff = card_stat(&s, "ElectroGiant").reflect.expect(REGENERATE).buff.expect("the reflect carries its stun").buff;
+    s.scenario_set_tick(200);
+    let ids = s
+        .scenario_spawn_batch(&[(Team::Blue, "ElectroGiant", Vec2::new(9000 * K, 13500 * K), None), (Team::Red, "Knight", Vec2::new(9000 * K, 14700 * K), None)])
+        .unwrap_or_else(|(k, e)| panic!("spawn {k}: {e:?}"));
+    let knight = ids[1];
+    let mut out = Vec::new();
+    for _ in 0..ticks {
+        let before = s.entity(knight).expect("the Knight").hp;
+        s.tick();
+        let e = s.entity(knight).expect("the Knight");
+        if e.hp < before {
+            out.push((before - e.hp, e.buffs.iter().find(|b| b.id == buff + 1).map_or(0, |b| b.ms)));
+        }
+    }
+    out
+}
+
+/// The answer's stun is landed here and now (state.rs `reflect_melee_hit`), in the attack pass of the hit's tick N, so
+/// N's countdown (in Resolve under status.BUFF_EXPIRY_TICK_ALIGNMENT = ceil_from_next_tick) takes its first tick: after
+/// N the Knight's slot of the reflect's buff reads the buff's time less a tick, on each of the two in-reach answers.
+/// Plant: reflect_stun_buffered (landed in Resolve after the countdown, the slot reads the whole time).
+#[test]
+fn the_answers_stun_lands_before_its_ticks_countdown() {
+    let s = BattleState::new(0, config());
+    let tick = s.config().calib.tick_ms;
+    assert_eq!(s.config().calib.buff_expiry, BuffExpiry::CeilFromNextTick, "the shipped alignment, whose countdown runs in Resolve");
+    let stun = card_stat(&s, "ElectroGiant").reflect.expect(REGENERATE).buff.expect("the reflect carries its stun").time_ms;
+    let answers = answered_stun_slots(110);
+    // the two in-reach answers (the first test says why not the third)
+    assert!(answers.len() >= 2, "the scene drifted: fewer than two answers: {answers:?}");
+    for (loss, ms) in answers.iter().take(2) {
+        assert_eq!(*loss, REFLECT, "the scene drifted: a loss that is no answer: {answers:?}");
+        assert_eq!(*ms, stun - tick, "the stun's slot after the hit's tick: its time {stun} less the tick's countdown: {answers:?}");
+    }
 }

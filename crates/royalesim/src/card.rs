@@ -6014,15 +6014,17 @@ pub struct UppercutDef {
 }
 
 /// THE EVO P.E.K.K.A.'S HEAL ON A KILL (tools/extract_cards.py `kill_heal_block`; state.rs `Scratch::kills`,
-/// `kill_heals`): a hit of hers that kills its target (in the Resolve of the hit's tick, she alive) hangs one of three
-/// heals on her for `buffs[k].time_ms`: `buffs[0]` for a victim whose card's hitpoints at level `level` are under
-/// `below[0]`, `buffs[1]` under `below[1]`, else `buffs[2]`. Each heals her HealPerSecond (level-scaled on her card and
-/// level) times its HitFrequency, one HitFrequency after the kill, up to her maximum: the rows' AllowedOverHealPerc 150
-/// is dropped (measured below; the Evo Bats' and the Evo Witch's overheal as their rows say).
+/// `kill_heals`): a hit of hers that kills its target (in the Resolve of the hit's tick, she alive) picks one of three
+/// heals: `buffs[0]` for a victim whose card's hitpoints at level `level` are under `below[0]`, `buffs[1]` under
+/// `below[1]`, else `buffs[2]`. Under combat.EVO_KILL_HEAL = client16402_flight_overheal it flies `flight_ms` and lands
+/// once, on the kill + flight_ms / TICK_MS + 1: one pulse (its HealPerSecond, level-scaled on her card and level, times
+/// its HitFrequency), up to the rows' AllowedOverHealPerc (`over_heal_pct`).
 ///
-/// Measured on client 15.535.29 (sp-form-Pekka-evo-s0, level 11, 3760 max): a Skeleton she killed on t1305 healed her
-/// 168 on t1315 (the first heal's 132 a second: 337 at level 11, half of it every 500 ms), the Knight she killed on
-/// t1376 (1766 max) healed her 320 on t1386 (the second's 250: 640, halved); nothing else moved her hitpoints up.
+/// The sizes, measured on client 15.535.29 under the heal at the kill (buff_at_kill, removed in RoyaleSim 0.1.62: it
+/// hung the heal for its time and dropped the overheal). sp-form-Pekka-evo-s0 (level 11, 3760 max): a Skeleton she
+/// killed on t1305 healed her 168 on t1315 (the first heal's 132 a second: 337 at level 11, half of it every 500 ms),
+/// the Knight she killed on t1376 (1766 max) healed her 320 on t1386 (the second's 250: 640, halved); nothing else
+/// moved her hitpoints up.
 /// Oracle's sp-pekka-heal-*: a level-14 Knight she killed healed her 320 (its size read at level 10, not its own 2263's
 /// 606), a P.E.K.K.A. 606 (the third heal), each one pulse on the kill + 10; a Giant she killed at her full 3760 left
 /// her at 3760 (no overheal); a Giant the tower's shot finished healed her nothing.
@@ -6034,8 +6036,8 @@ pub struct KillHealDef {
     /// The heal's flight to her (16.402's ActionSoulDrain), ms; 0 where the row has none. Read under combat.EVO_KILL_HEAL =
     /// client16402_flight_overheal (state.rs `kill_flight_heals`).
     pub flight_ms: i32,
-    /// The rows' AllowedOverHealPerc (the same on all three; 100 where absent). Read under client16402_flight_overheal; the
-    /// interned buffs keep 0 (no overheal) for buff_at_kill.
+    /// The rows' AllowedOverHealPerc (the same on all three; 100 where absent). The interned buffs keep 0 (no overheal):
+    /// only their pulse is read.
     pub over_heal_pct: i32,
 }
 
@@ -13605,16 +13607,10 @@ impl CardDb {
                     return Err("a kill heal whose three heals allow different overheals".into());
                 }
                 over = Some(row_over);
-                // Her heals stop at her maximum, whatever the rows' AllowedOverHealPerc says (measured).
-                #[cfg(not(clash_plant = "kill_heal_overheals"))]
-                {
-                    let def = b.convert("a kill heal")?;
-                    *slot = buffs.apply_def(crate::status::BuffDef { over_heal_pct: 0, ..def }, b, k.time_ms, "a kill heal")?;
-                }
-                #[cfg(clash_plant = "kill_heal_overheals")]
-                {
-                    *slot = buffs.apply(b, k.time_ms, "a kill heal")?; // PLANT: the rows' overheal kept.
-                }
+                // The interned heal keeps no overheal (over_heal_pct 0): the flight (state.rs `kill_heals`) reads its row for
+                // the pulse alone and lands it up to `over_heal_pct` below.
+                let def = b.convert("a kill heal")?;
+                *slot = buffs.apply_def(crate::status::BuffDef { over_heal_pct: 0, ..def }, b, k.time_ms, "a kill heal")?;
                 let d = buffs.defs[slot.buff as usize];
                 if d.heal_per_second <= 0 || d.damage_per_second != 0 || d.hit_frequency_ms <= 0 {
                     return Err("a kill heal whose buff is not a heal over time".into());

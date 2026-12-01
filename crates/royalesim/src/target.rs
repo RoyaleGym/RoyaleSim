@@ -1167,14 +1167,15 @@ fn locked_hold_beyond(ctx: &TargetCtx, a: usize) -> i32 {
     }
 }
 
-/// targeting.KNOCKED_TARGET_HOLD = client15535_sight_keep: does unit `a`, in a knockback (the fixed-distance slide or the
-/// ladder, its own attack's recoil or a push; not a hook's drag), let its live target `t` go? It keeps a crown tower, and
-/// any other target while the centre distance is within its sight toward it (`sight_toward`) + both radii +
-/// LOGIC_RANGE_EXTENSION_TO_KEEP_TARGET, on the start-of-tick positions (this is the Target phase). Measured on client
-/// 15.535.29, units in a knock ladder holding a target that is not a crown tower: kept on every tick within that reach
-/// (1,450 ticks, the largest +24 past round sight: a Musketeer pushed by a hero Bowler's boulder), let go on the first
-/// tick past it, 9 of 9, at +70 to +170 past round sight (a Sparky in its own recoil: sp-il-8b9b t512, t989, t1079 and
-/// sp-il-04cb t1926; an AxeMan pushed: sp-il-2c29 t1454; Musketeers pushed: sp-il-db5f t1700 and both
+/// targeting.KNOCKED_TARGET_HOLD = client16402_decides_on_ladder, for the unit its ladder decider leaves out (`decide`: one a
+/// hook drags): does unit `a`, on a knock while it is dragged (the fixed-distance slide or the ladder, a push; not the drag
+/// itself), let its live target `t` go? It keeps a crown tower, and any other target while the centre distance is within
+/// its sight toward it (`sight_toward`) + both radii + LOGIC_RANGE_EXTENSION_TO_KEEP_TARGET, on the start-of-tick
+/// positions (this is the Target phase): the keep of client15535_sight_keep, an arm removed in RoyaleSim 0.1.62.
+/// Measured on client 15.535.29, units in a knock ladder holding a target that is not a crown tower: kept on every tick
+/// within that reach (1,450 ticks, the largest +24 past round sight: a Musketeer pushed by a hero Bowler's boulder), let
+/// go on the first tick past it, 9 of 9, at +70 to +170 past round sight (a Sparky in its own recoil: sp-il-8b9b t512,
+/// t989, t1079 and sp-il-04cb t1926; an AxeMan pushed: sp-il-2c29 t1454; Musketeers pushed: sp-il-db5f t1700 and both
 /// sp-form-Bowler-hero scenes t228). Each took the princess tower on the tick it let go. The rescan's own edge is plain
 /// sight: the client's fresh acquisitions reach 0 past round sight and no further (1,153 troop and 261 building ones).
 /// Always false under held_while_knocked, the engine's: a knocked unit keeps whatever it had.
@@ -1504,10 +1505,11 @@ pub fn lane_tunnel_held(calib: &crate::state::Calib, cards: &CardDb, e: &Entitie
 }
 
 /// spawner.DEATH_SLIDE_TARGET = client16635_decides_while_sliding: `a`, a troop death's slide-ring member (its root row has
-/// DeathSpawnPushback: a Golemite, a Lava Pup; a container's member is not one), decides while it slides. Measured on client
-/// 16.635 (parity r97: the oracle's il-mg-16635 set's 4 Golemite pairs whose birth building died during the slide, and live14's
-/// 2, each re-selected and re-planned on the birth + 2, still sliding; none held a target through the slide while another
-/// became valid). PLANT (regression) slide_target_held: the new arm still holds through the slide.
+/// DeathSpawnPushback: a Golemite, a Lava Pup; a container's member is one too, and deploys through its slide), decides
+/// while it slides. Measured on client 16.635 (parity r97: the oracle's il-mg-16635 set's 4 Golemite pairs whose birth
+/// building died during the slide, and live14's 2, each re-selected and re-planned on the birth + 2, still sliding; none
+/// held a target through the slide while another became valid). PLANT (regression) slide_target_held: the new arm still
+/// holds through the slide.
 pub fn slide_decides(ctx: &TargetCtx, a: usize) -> bool {
     #[cfg(not(clash_plant = "slide_target_held"))]
     let on = ctx.calib.death_slide_target == crate::state::DeathSlideTarget::Client16635DecidesWhileSliding
@@ -1540,12 +1542,10 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
     }
     // Stunned or mid-knockback (the slide, or the 16.402 ladder): keep what it
     // had, scan nothing. The same for a death-spawn member still sliding out
-    // (spawner.DEATH_SPAWN_PUSHBACK = client_ring_slide): born with no target, it takes
-    // none until the slide ends.
-    #[cfg(not(clash_plant = "death_slide_targets"))]
+    // (spawner.DEATH_SPAWN_PUSHBACK = client_ring_slide) that `slide_decides` does not
+    // let decide: none in the loaded tables, where every slide ring's producing row (a
+    // Golem's, a Lava Hound's, a container's) has DeathSpawnPushback.
     let sliding = e.death_sliding(a) && !slide_decides(ctx, a);
-    #[cfg(clash_plant = "death_slide_targets")]
-    let sliding = false; // PLANT: a sliding member scans and takes a target.
     // targeting.LEAP_TARGET_SCAN = client16402_held_mid_leap: a troop in its river leap (`jumping`, set by the previous tick's
     // move) keeps a live target and scans nothing. Measured on client 16.402 (parity r80, live13): 0 of 343 leaps took or
     // changed a target mid-leap. PLANT (regression) leap_scans_mid_leap: the new arm still scans in the air.
@@ -1593,7 +1593,8 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
     let decides = false;
     if (e.stun_ms[a] > 0 || e.knocked(a) || sliding) && !decides {
         let held = cur.filter(|t| e.is_alive(*t));
-        // targeting.KNOCKED_TARGET_HOLD = client15535_sight_keep: past its keep test a knocked unit lets go and rescans.
+        // targeting.KNOCKED_TARGET_HOLD = client16402_decides_on_ladder: a hooked unit on a knock past its keep test
+        // (`knocked_lets_go`) lets go and rescans.
         if e.stun_ms[a] == 0 && !sliding && held.is_some_and(|t| knocked_lets_go(ctx, a, t.index as usize)) {
             return TargetDecision { target: scan(ctx, a, scratch), cancel_attack: false, resumed: false, chase_dropped: None };
         }

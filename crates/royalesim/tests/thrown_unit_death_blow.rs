@@ -14,12 +14,11 @@
 //!   1. client15535_unreached: the trooper stands at its full hp on its landing tick and the next two, the golem gone on
 //!      the landing tick;
 //!   2. reached (the old arm, the vacuity check): it has lost hp by then;
-//!   3. the shipped value is reached (a 15.535.29 replay runs the new arm: tests/replay_parity.rs pins it).
+//!   3. the shipped value is client15535_unreached.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test thrown_unit_death_blow`):
-//!   * `thrown_unit_blown` -- the new arm's blow still reaches the trooper: (1) goes red. (It guards the same-tick death blow
-//!     branch of state.rs `phase_reap`, which the shipped combat.DEATH_DAMAGE_TICK = next_tick no longer runs; the held
-//!     blow's `exclude` list carries the arm now, and the plant must move there to turn (1) red.)
+//!   * `thrown_unit_blown` -- the new arm's blow still reaches the trooper: (1) goes red. (It empties the held blow's
+//!     `exclude` list, state.rs `phase_reap`: the list the arm fills, as (2)'s reached leaves it.)
 #![allow(unexpected_cfgs)]
 mod common;
 

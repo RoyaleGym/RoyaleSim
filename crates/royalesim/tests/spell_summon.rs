@@ -59,7 +59,6 @@
 //!   * `hash_skips_spell_depth` -- the depth is not hashed: (8) goes red.
 //!   * `own_full_stop_area_loads` -- an own-side full-stop area loads: tests/loadable_census.rs goes red on the 2018
 //!     table.
-//!   * `summon_unit_unreported`: see tests/test_export_ids.py (not a Rust plant).
 #![allow(unexpected_cfgs)]
 mod common;
 

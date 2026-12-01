@@ -1355,13 +1355,15 @@ pub struct Calib {
     /// a slap flight past its round sight. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm, `Held`.
     #[serde(default = "slap_flight_sight_hold_default")]
     pub slap_flight_sight_hold: SlapFlightSightHold,
-    /// combat.DEATH_BLOW_VICTIM_REAP (`phase_reap`'s waves): whether a unit a death blow takes to 0 in the Reap dies in
-    /// it. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm, `NextTick`.
+    /// combat.DEATH_BLOW_VICTIM_REAP: whether a unit a death blow takes to 0 in the Reap dies in it. Read by no engine
+    /// site since RoyaleSim 0.1.62: under combat.DEATH_DAMAGE_TICK = next_tick, its one arm, no death blow lands in the
+    /// Reap (`phase_reap` holds each for the next tick's Resolve, `blow_pass`); kept so the key and a saved battle still
+    /// load. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm, `NextTick`.
     #[serde(default = "death_blow_victim_reap_default")]
     pub death_blow_victim_reap: DeathBlowVictimReap,
-    /// knockback.COMBO_STEP_OFFSET (`apply_effects`' at-hit undo, `ladder_step_now`): whether a combo hit's first
-    /// ladder step on its own tick turns by the victim's avoidance offset. Added after SNAPSHOT_FORMAT 20; the `default`
-    /// is the old arm, `Unrotated`.
+    /// knockback.COMBO_STEP_OFFSET (`ladder_step_now`): the turn of a combo hit's first ladder step on its own tick. Its one
+    /// arm, `Unrotated`, takes none; read by no engine site since RoyaleSim 0.1.62, which removed the arm that turned it;
+    /// kept so the key and a saved battle still load. Added after SNAPSHOT_FORMAT 20; the `default` is `Unrotated`.
     #[serde(default = "combo_step_offset_default")]
     pub combo_step_offset: ComboStepOffset,
     /// combat.DOOMED_READ_IN_PASS: the hitpoints an attacker deciding on the pass's start reads its target's doom against.
@@ -4367,7 +4369,8 @@ calib_enum!(
         /// client16402_hit_reveal_idle_after_attack, a hit is made while hidden when the swing it ends began while
         /// targeting read the Ghost invisible (the attack pass clears its reveal then), its first hit included; a swing
         /// begun while it was still visible makes no pair, however long after its last hit it lands. Under the other
-        /// INVISIBILITY arms it reads as hit_window.
+        /// INVISIBILITY arms the hit's own window decides: its first hit, or one INVIS_VISIBLE_AFTER_HIT_EXTRA ticks or more
+        /// past its idle time after the tick its last hit revealed it from.
         Client16635SwingStart = "client16635_swing_start",
     }
 );
@@ -4498,7 +4501,7 @@ calib_enum!(
         /// lands on him alone (5 of 5 Ice Wizard shots: 50 of 143 off him, nothing off his neighbours, 143 off the wizard).
         /// The caught shot goes back from its own point, its point before the step on an arrival (66 of 66 returned tower
         /// arrows landed on the tick that predicts). A firer with no flight row (`DEFLECT_FLIGHT_ROWS`) is caught on the
-        /// ground plane, as under flat_edge.
+        /// ground plane.
         Client16635FlightHeight = "client16635_flight_height",
     }
 );
@@ -5167,8 +5170,8 @@ calib_enum!(
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): a unit a spell's scheduled area places (the
         /// Graveyard's Skeletons) or an Evo Skeleton Barrel's drop releases starts facing its side's forward at length 1,
         /// (0, 1) for Blue, (0, -1) for Red, and keeps it to its first step, so that step's avoidance look point is its own
-        /// centre: 1,420 of 1,420 first frames. Every other spawned unit as side_forward (the plain barrel's 889 and the
-        /// Suspicious Bush's 152 at 256 in both).
+        /// centre: 1,420 of 1,420 first frames. Every other spawned unit starts facing its side's forward at length 256
+        /// (entity.rs `initial_facing`; the plain barrel's 889 and the Suspicious Bush's 152 at 256 in both).
         Client16635UnitForward = "client16635_unit_forward",
     }
 );
@@ -5303,8 +5306,8 @@ calib_enum!(
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set): a troop is hit only when the box's nearest point
         /// lies strictly within its radius, on every edge and whichever way the roll goes; a building, a crown tower too,
         /// when its square of half-side its radius overlaps the box, its low sides allowed to meet the box's edges and
-        /// its high sides not (spell.rs `roll_touch_client16635`). On a tower on the roll's axis that is
-        /// client15535_max_y_edge_open's reading.
+        /// its high sides not (spell.rs `roll_touch_client16635`). On a tower on the roll's axis that reads as the swept
+        /// rectangle against the tower's circle with the rectangle's max-y edge exclusive.
         Client16635TroopStrictBuildingSquare = "client16635_troop_strict_building_square",
     }
 );
@@ -5768,15 +5771,13 @@ calib_enum!(
     /// `FromLanding`: on the tick it lands and every HitSpeed after. `Delayed`: one HitSpeed after it
     /// lands, the landing tick counting as the area's first TICK_MS, so the first application falls on
     /// L + HitSpeed / TICK_MS - 1 (measured on client 15.535.29: Poison on L + 4, the Earthquake on
-    /// L + 1, the Tornado on L). `HitSpeedOffset`: the wait is the area's own HitSpeedOffset, counted
-    /// the same way, and an area with none applies on L (`Calib::pulsing_area_offsets`, the client
-    /// 16.402 table's column, which the client 15.535.29 extraction does not carry). On the 16.402
-    /// corpus the Rage buffs on L (first raged step C + 11), the Earthquake pulses in (L + 18, L + 20]
-    /// and the Poison (HitSpeedOffset 250) first in (L + 22, L + 24].
+    /// L + 1, the Tornado on L). `HitSpeedOffsetFullWait`: the wait is the area's own HitSpeedOffset
+    /// (`Calib::pulsing_area_offsets`, the client 16.402 table's column, which the client 15.535.29
+    /// extraction does not carry), waited in full (below); an area with none applies on L.
     PulsingArea {
         FromLanding = "hit_speed_period_from_landing",
         Delayed = "hit_speed_period_delayed",
-        /// hit_speed_offset with the offset waited in full: a listed offset above a tick puts the first application on
+        /// The area's HitSpeedOffset waited in full: a listed offset above a tick puts the first application on
         /// L + offset / TICK_MS (the Poison's 250: L + 5, its pulses on L + 25 + 20k), 50 or less on L. Measured (parity's
         /// r63 census over 161 Poison casts in the traced ob3 live battles, both trains found): the client's pulses on
         /// L + 25, the engine's on L + 24, 161 of 161, the slow from L + 6 where the engine's L + 5 (73 units); the
@@ -5892,8 +5893,11 @@ calib_enum!(
         /// A unit in a knockback keeps whatever target it had and scans nothing (the engine's).
         HeldWhileKnocked = "held_while_knocked",
         /// Client 16.402 (parity r81, live13): a unit on a knock ladder (not stunned, hooked or sliding out) decides its target
-        /// as one off the ladder would: it keeps one within its keep reach, else it takes the nearest enemy in sight. A
-        /// stunned, hooked or sliding unit, and one holding a crown tower, as client15535_sight_keep.
+        /// as one off the ladder would: it keeps one within its keep reach, else it takes the nearest enemy in sight; a
+        /// crown tower it holds is decided the same way (parity r103). A stunned unit keeps the target it holds (so does a
+        /// sliding death spawn that does not decide while it slides); a hooked one too, unless it is on a knock and the
+        /// target, not a crown tower, stands past its sight toward it + both radii + LOGIC_RANGE_EXTENSION_TO_KEEP_TARGET:
+        /// then it lets go and rescans (target.rs `knocked_lets_go`).
         Client16402DecidesOnLadder = "client16402_decides_on_ladder",
     }
 );
@@ -5985,11 +5989,13 @@ calib_enum!(
     }
 );
 calib_enum!(
-    /// targeting.VARIABLE_DAMAGE_WALK_REACH -- whether a WALKING flyer whose row sets VariableDamage2 (the Inferno
-    /// Dragon's row alone in the 15.535.29 tables), or under the third arm every row that sets it, adds its own
+    /// targeting.VARIABLE_DAMAGE_WALK_REACH -- whether a WALKING unit whose row sets VariableDamage2 adds its own
     /// collision radius to the reach it walks to and stops at (target.rs `walking_own_radius`, read by the Path
-    /// phase's goal cell, direct aim and in-range test and by the attack cycle's range gate). The Mighty Miner and the
-    /// Monk, ground rows with the column, keep their own radius under the first two.
+    /// phase's goal cell, direct aim and in-range test and by the attack cycle's range gate; `walks_for_reach` says
+    /// when a unit counts as walking). Under client16402_no_own_radius_walking a flying row alone drops it (the Inferno
+    /// Dragon's in the 15.535.29 tables); under the four arms after it every row that sets the column or a combo, ground
+    /// or flying (the Inferno Dragon, the Mighty Miner, the Monk). The Mighty Miner and the Monk keep their own radius
+    /// under the first two.
     VariableDamageWalkReach {
         /// Today's engine: every unit walks to and stops at Range + its own radius + the target's radius
         /// (targeting.ATTACK_RANGE_RULE), walking or standing.
@@ -6000,15 +6006,16 @@ calib_enum!(
         /// its reach is Range + both radii again, as for every other unit. "Walking" is the state the previous
         /// tick's Path phase left: a unit that holds a walking goal (entity.rs `route_goal`).
         Client16402NoOwnRadiusWalking = "client16402_no_own_radius_walking",
-        /// Client 16.402 (parity r79, live13): as client15535_no_own_radius_walking_every_row, and a row it covers counts as
-        /// walking from its deploy end until it first walks, a flying row alone (target.rs `walks_for_reach`): an Inferno Dragon deployed with
+        /// Client 16.402 (parity r79, live13): every row that sets VariableDamage2 or a combo walks to Range + the target's
+        /// radius, and a row it covers counts as walking from its deploy end until it first walks, a flying row alone
+        /// (target.rs `walks_for_reach`): an Inferno Dragon deployed with
         /// its target only within Range + both radii walks until the target is within Range + the target's radius.
         Client16402DeployEndWalksEveryRow = "client16402_deploy_end_walks_every_row",
-        /// Client 16.402 (parity r80, live13): as client15535_no_own_radius_walking_every_row, and a FLYING row it covers (the
+        /// Client 16.402 (parity r80, live13): client16402_deploy_end_walks_every_row's rows and reach, and a FLYING row it covers (the
         /// Inferno Dragon) counts as walking from its deploy end until its first attack start (Entities::reach_settled); from
         /// then on it is gated as a standing unit whenever it holds no walking goal.
         Client16402DeployEndWalksUntilAttack = "client16402_deploy_end_walks_until_attack",
-        /// Client 16.402 (parity r80, live13): as client15535_no_own_radius_walking_every_row, and a GROUND troop row it covers
+        /// Client 16.402 (parity r80, live13): client16402_deploy_end_walks_every_row's rows and reach, and a GROUND troop row it covers
         /// (the Monk, the Mighty Miner; never a building) counts as walking from its deploy end until its first attack start,
         /// and on any tick after one its own walk stepped on (Entities::walked_prev: a target switch while walking).
         Client16402GroundEntryFromWalkOrDeploy = "client16402_ground_entry_from_walk_or_deploy",
@@ -6821,11 +6828,12 @@ calib_enum!(
         /// Today's engine: the wait counts every Target phase, held or not, and a unit frozen through it rescans on
         /// resume (status.STUN_RETARGET_ON_RESUME).
         RunsThrough = "runs_through",
-        /// client_paused, but the FIRST Target phase of a hold still counts; the wait pauses from the hold's second phase
-        /// (entity.rs `wait_held`). Client 16.402 (parity's r64 tower-clock census over the 160402017 scenes): an Electro
-        /// Spirit's stun landing on a princess tower's wait on D + 4 reads its progress 0 on D + 5, inside the stun, and
-        /// the tower takes its next target on the resume tick D + 15 (client 15.535.29: 0 on D + 15, the target on D + 16,
-        /// client_paused, 67 cases); an Ice Spirit's freeze landing on D + 1 still pauses it (sp-scene-b-s1,
+        /// The wait counts only the Target phases on which the unit is not held, and resumes with what was left, but the
+        /// FIRST Target phase of a hold still counts; the wait pauses from the hold's second phase (entity.rs `wait_held`).
+        /// Client 16.402 (parity's r64 tower-clock census over the 160402017 scenes): an Electro Spirit's stun landing on a
+        /// princess tower's wait on D + 4 reads its progress 0 on D + 5, inside the stun, and the tower takes its next
+        /// target on the resume tick D + 15 (client 15.535.29, which pauses the hold's every phase: 0 on D + 15, the target
+        /// on D + 16, 67 cases); an Ice Spirit's freeze landing on D + 1 still pauses it (sp-scene-b-s1,
         /// sp-form-Zap-evo-s0, sp-form-Snowball-evo-s0). Replayed offline on the 017 scenes: 45 waits take their next
         /// target a tick earlier, on the truth's, none later: 166 of the 348 shifted tower shots.
         Client16402FirstHeldCounts = "client16402_first_held_counts",
@@ -7073,8 +7081,10 @@ calib_enum!(
         /// 87/277, 91/268 to her facing while their absolute angles swing 130
         /// degrees).
         Client16402Measured = "client16402_measured",
-        /// Client 16.402 (parity r83, live13): client_rounded_facing_degree, the ring's facing read through the octant table
-        /// (formation.rs `octant_degree`, spawner.DEATH_RING_AXIS's reading) instead of rounded.
+        /// Client 16.402 (parity r83, live13): client16402_measured, but a ring laid relative to the spawner's facing (a
+        /// card that sets SpawnAngleShift) reads that facing through the octant table (formation.rs `octant_degree`,
+        /// spawner.DEATH_RING_AXIS's reading) where client16402_measured takes the whole degree it points nearest, and
+        /// lays each point's offset in whole native units (formation.rs `ring_offset_native`).
         Client16402OctantFacingDegree = "client16402_octant_facing_degree",
     }
 );
@@ -7243,8 +7253,9 @@ calib_enum!(
     Invisibility {
         /// The idle buff is not read: always targetable.
         NotRead = "not_read",
-        /// Client 16.402 (parity r75, live13): revealed from its hit + 1 as client_until_hit; visible while it attacks, and
-        /// hidden again its idle time after its attack ends (from E + 41, E the first tick its attack phase reads Idle).
+        /// Client 16.402 (parity r75, live13): hidden until its first hit and revealed from its hit + 1 (Entities::reveal_from);
+        /// visible while it attacks, and hidden again its idle time after its attack ends (from E + 41, E the first tick its
+        /// attack phase reads Idle).
         Client16402IdleAfterAttack = "client16402_idle_after_attack",
         /// Client 16.402 (parity r78, live13): as client16402_idle_after_attack, but once it is hidden again its next
         /// swing does not show it; that swing's hit does (from the hit + 1).
@@ -7796,7 +7807,9 @@ calib_enum!(
     CastHoldHeading {
         /// The engine's: the cast hold is a stun, the unit's attack phase idle, so its heading counts as a walker's.
         Counted = "counted",
-        /// client15535_not_counted, and a Little Prince held by his press (the guard's hold on him: his stand after the
+        /// Its heading does not count, as an attacking unit's does not: a walker whose scan finds it turns (a dynamic
+        /// blocker: the offset set once, then decaying; client 15.535.29, 6 of 6 casts read); and a Little Prince held by
+        /// his press (the guard's hold on him: his stand after the
         /// cast, `guard_hold_on`) counts no heading either (parity's r73 census of the live9 set (client 16.402): every walker whose look circle reached a Little Prince standing after his press (client state 0) turned by the avoidance step with him counted, 3 of 3, exact to the native (061053 t1264, 012840 t2711, 193751 t1850); the engine counted him in 1 of 3 (still inside its cast clock)).
         Client16402ThroughStand = "client16402_through_stand",
     }
@@ -7844,12 +7857,15 @@ calib_enum!(
         /// for 11 ticks, so its swing on t288 started at progress 450 and landed on t309, where the engine's (550 left)
         /// landed on t299 and killed a Skeleton the client's did not. An attached rider ran on (sweep-RamRider, one).
         Client15535StandsAfterWalkLoss = "client15535_stands_after_walk_loss",
-        /// client15535_stands_while_held, but a hold a HIT's buff lands (a projectile's, a chain's or an attack buff's:
-        /// `BuffHit::by_hit`; not an area's, a Zap's or a deploy zap's) on an unheld unit runs its load timer once more on
-        /// the next tick (entity.rs `load_hold` 3) before it stands, to the same end. Client 16.402 (parity's r64 census
-        /// over the 160402017 scenes and the ob3 live set, every hold start in step): hit-delivered stuns and freezes 46 of
-        /// 46 (31 Ice Spirit freezes, 15 Electro Dragon, Electro Wizard and Electro Spirit stuns), the Electro Wizard's
-        /// deploy zap 4 of 4 and 9 holds with no damage (knockback, hook, slam) as client15535_stands_while_held; the
+        /// The timer stands on every tick its unit is stunned, frozen (`Entities::held`) or slid or dragged
+        /// (`Entities::knocked`, not a knockback ladder: it runs on through one), the hold's landing tick running as
+        /// before, and runs on through every other state; but a hold a HIT's buff lands (a projectile's, a chain's or an
+        /// attack buff's: `BuffHit::by_hit`; not an area's, a Zap's or a deploy zap's) on an unheld unit runs its load
+        /// timer once more on the next tick (entity.rs `load_hold` 3) before it stands, to the same end. Client 16.402
+        /// (parity's r64 census over the 160402017 scenes and the ob3 live set, every hold start in step): hit-delivered
+        /// stuns and freezes 46 of 46 (31 Ice Spirit freezes, 15 Electro Dragon, Electro Wizard and Electro Spirit stuns),
+        /// the Electro Wizard's deploy zap 4 of 4 and 9 holds with no damage (knockback, hook, slam) standing from the
+        /// hold's landing tick + 1; the
         /// 15.535.29 truth of the same scenes holds from the hit's next tick (sp-il-2c295ac9: an Elite Barbarian's
         /// first blow t462 against the old arm's t463, its entry 850 for 800).
         Client16402HitHoldLag = "client16402_hit_hold_lag",
@@ -8352,7 +8368,9 @@ calib_enum!(
         /// t3823). sweep-RoyalHogs t354: the Knight walking for its tower after letting Hog 7 go passes over Hog 8,
         /// 6,071 -> 6,245, where the engine took it and turned back 4,000 off.
         Client15535RecedingLaneWalk = "client15535_receding_lane_walk",
-        /// client15535_receding_or_behind, its behind rule on EVERY rescan, the chase drop's own included. Measured
+        /// client15535_receding_lane_walk, and every rescan, the chase drop's own included, passes over every troop past
+        /// the limit that stands BEHIND the unit (toward its own side, along y), whatever either does (target.rs
+        /// `behind_on_rescan`; client 15.535.29, a chase drop's rescan aside: 0 of 1,326 such troops taken). Measured
         /// (parity's r63 drop-tick census over every fixture's truth, the nearest other enemy troop in round sight past
         /// the limit on a drop tick's rescan): behind the unit passed over 4 of 4 (Oracle's 160402017 sp-hogs-cannon-s0
         /// t344: the Valkyrie letting Hog 7 go passed over Hog 9 standing behind it at |dy| 5,895, limit 5,600, and took
@@ -8695,11 +8713,13 @@ calib_enum!(
         /// The engine's: GUARD_STEP a tick along the line to his point + GUARD_END_OFFSET, the vector rescaled to it, the
         /// last step snapped onto that point.
         Rescaled = "rescaled",
-        /// client15535_substeps_to_aim's pieces, aimed at the centre of the 500 cell holding his point + (a native toward the
-        /// guard's side, 3200 ahead) (card.rs GUARD_AIM_CELL), ending before a piece that starts within 400 of it, its
-        /// arrival the tick it comes within 400. Client 16.402 (parity's r63 census over 697 Little Prince presses in the
-        /// ob3 live set): the truth's path cell 697 of 697, the whole dash 660 of 697 exact (10 under the 15.535.29 aim).
-        /// On a tile centre it is client15535_substeps_to_aim's charge (sp-champ-LittlePrince-s0, both clients).
+        /// Each tick its JumpSpeed (GUARD_SPEED 400) in pieces of 250 and 150 (move16402::TUNNEL_SUBSTEP), each re-aimed
+        /// through the walk's 1/256 direction and truncation (move16402::tunnel_step) at the centre of the 500 cell holding
+        /// his point + (a native toward the guard's side, 3200 ahead) (card.rs GUARD_AIM_CELL), ending before a piece that
+        /// starts within 400 of it, its arrival the tick it comes within 400. Client 16.402 (parity's r63 census over 697
+        /// Little Prince presses in the ob3 live set): the truth's path cell 697 of 697, the whole dash 660 of 697 exact (10
+        /// under the 15.535.29 aim). On a tile centre it steps client 15.535.29's measured charge (sp-champ-LittlePrince-s0,
+        /// both clients).
         Client16402CellAim = "client16402_cell_aim",
     }
 );
@@ -8845,8 +8865,10 @@ calib_enum!(
     }
 );
 calib_enum!(
-    /// combat.DEATH_BLOW_VICTIM_REAP -- see `phase_reap` and `land_death_blow`: when a unit dies that a death blow landed
-    /// in the Reap (combat.DEATH_DAMAGE_TICK = client15535_death_tick) takes to 0.
+    /// combat.DEATH_BLOW_VICTIM_REAP -- when a unit dies that a death blow landed in the Reap takes to 0. Inert since
+    /// RoyaleSim 0.1.62: under combat.DEATH_DAMAGE_TICK = next_tick, its one arm, no death blow lands in the Reap
+    /// (`phase_reap` holds each for the next tick's Resolve, `blow_pass`), so `phase_reap` reaps one wave under either
+    /// arm; the key and its arms still load.
     DeathBlowVictimReap {
         /// The engine's: in the next tick's Resolve; it stands the tick out with its hitpoints at 0 or below.
         NextTick = "next_tick",
@@ -8858,8 +8880,9 @@ calib_enum!(
     }
 );
 calib_enum!(
-    /// knockback.COMBO_STEP_OFFSET -- see `apply_effects` (knockback.COMBO_PUSHBACK's at-hit undo) and `ladder_step_now`:
-    /// the avoidance offset a combo hit's first ladder step, on the hit's own tick, turns by.
+    /// knockback.COMBO_STEP_OFFSET -- see `ladder_step_now`: the avoidance offset a combo hit's first ladder step, on the
+    /// hit's own tick, turns by (knockback.COMBO_PUSHBACK = client15535_ladder_from_attacker_hit_tick's step, `apply_effects`).
+    /// No engine site reads it since RoyaleSim 0.1.62: its one arm is the engine's only behaviour.
     ComboStepOffset {
         /// The engine's: none (the step is straight toward the ladder's target); the move pass's decay of the victim's
         /// offset on the hit's tick stands, and the later steps turn by the decayed offset.
@@ -9009,10 +9032,11 @@ calib_enum!(
     UppercutFlightContact {
         /// The engine's: a stunned body, which its neighbours' scans meet.
         StunnedBody = "stunned_body",
-        /// Client 16.402 (parity r83, live13): client15535_out_of_pass from the hit + 1 (k = 0; its own walking step that tick
-        /// still runs) through its last flight step.
+        /// Client 16.402 (parity r83, live13): out of the move pass, as a Hero Giant slap's flight is (no contact update of
+        /// its own, met by no neighbour), from the hit + 1 (k = 0; its own walking step that tick still runs) through its
+        /// last flight step.
         Client16402OutOfPassFromHitPlus1 = "client16402_out_of_pass_from_hit_plus_1",
-        /// Client 16.402 / 16.635 (parity r86): as client15535_out_of_pass, through the thrown unit's free step as well: out of
+        /// Client 16.402 / 16.635 (parity r86): out of the move pass as a slap's flight is, through the thrown unit's free step as well: out of
         /// the move pass from the hit + 2 to the hit + 21 (its flight and its free step); from the root's first tick its kept
         /// point is a body again.
         Client16402OutOfPassThroughFreeStep = "client16402_out_of_pass_through_free_step",
@@ -9038,8 +9062,10 @@ calib_enum!(
         /// The engine's: one take, `first_ms` after the area is made, at the level the stack had when it was made; the
         /// damage `delay_ms` after the take.
         SingleTake = "single_take",
-        /// client15535_pulses_singleton with every pulse a tick later (made at M: M + 6, M + 11, M + 16), so every take
-        /// and its loss come a tick later, the loss still `delay_ms` after the take; a unit held in reach still loses every
+        /// A pulse every `first_ms` through the area's life, a tick after client 15.535.29's (made at M: M + 6, M + 11,
+        /// M + 16, where 15.535.29 pulsed on M + 5, M + 10, M + 15); each pulse takes every enemy in reach with no poison
+        /// damage pending (a singleton per unit; a damage due on the pulse's tick lands first), at the level its run's
+        /// stack has at the take; the damage `delay_ms` after the take. A unit held in reach still loses every
         /// 20 ticks (the next area's first pulse takes it on the tick its damage lands). Measured on client 16.635 (parity
         /// r102, the oracle's il-mg-16635 set: 40 of 40 paired poison losses before the battles' first divergences a tick
         /// after client15535_pulses_singleton's, the first 26 ticks after the first dart; Live's 16.635 battles: 23 of 23).
@@ -9800,8 +9826,10 @@ calib_enum!(
     IdleBuffLaw {
         /// The column is not read: the unit runs without its idle buff, as the engine ran before the key.
         NotRead = "not_read",
-        /// Client 16.402 (parity r76, live13): as off_after_hit_while_attacking, and a unit whose idle buff is its own
-        /// (IdleBuffDef::own: the Evo Knight's) carries it through its deploy: 8 of 8 deploy-window hits at 40 %.
+        /// Client 16.402 (parity r76, live13): on from the unit's deploy end; its own hit takes it off from the next tick; it
+        /// stays off while the unit keeps attacking, and is on again BuffWhenNotAttackingTime after the unit stops (entity.rs
+        /// `idle_back`; client 15.535.29, sweep-SuperKnight). A unit whose idle buff is its own (IdleBuffDef::own: the Evo
+        /// Knight's) carries it through its deploy as well: 8 of 8 deploy-window hits at 40 %.
         Client16402OnThroughDeploy = "client16402_on_through_deploy",
     }
 );
@@ -9923,9 +9951,11 @@ calib_enum!(
     DashPushback {
         /// The engine before the key: DashPushBack is loaded and never applied; the victims stay where the blow found them.
         NotRead = "not_read",
-        /// Client 16.402 (parity r84, live14): as client_ladder_from_landing, but a victim created after the Mega Knight takes
-        /// its first ladder step on the blow tick (his blow lands in his own update of the creation-order pass). Shipped
-        /// for client 16.402 by parity r84.
+        /// Client 16.402 (parity r84, live14): every enemy the blow hits is pushed DashPushBack through the knockback ladder,
+        /// radially from the dasher's point on the blow tick, under the eligibility of a spell's push (spell.rs `push_from`:
+        /// IgnorePushback refuses it unless PushbackAll; buildings and towers are never moved), its first ladder step on
+        /// the tick after, but a victim created after the Mega Knight takes it on the blow tick (his blow lands in his own
+        /// update of the creation-order pass). Shipped for client 16.402 by parity r84.
         Client16402LadderInPass = "client16402_ladder_in_pass",
     }
 );
@@ -10523,7 +10553,7 @@ calib_enum!(
         /// updates after it on its landing tick L, so a neighbour updated later is pushed on L.
         LandingTick = "landing_tick",
         /// Client 16.635 (parity r90, live15n): on L it is a body in the AIR layer for the units updated after it (a flier made
-        /// on its landing point is pushed off it on L); ground units' scans skip it, as under client_next_tick.
+        /// on its landing point is pushed off it on L); ground units' scans skip it, so no ground unit is pushed by it on L.
         Client16635AirBodyOnLandingTick = "client16635_air_body_on_landing_tick",
     }
 );
@@ -10814,7 +10844,9 @@ calib_enum!(
     TroopDeathPushback {
         /// The engine's: the column is not read for a troop; its death blow only damages.
         NotRead = "not_read",
-        /// client15535_ladder's pushes, armed WITH THE DEATH BLOW: queued in the death tick's Reap and armed at the next
+        /// Every unit the death blow hits that a spell's push could move (spell.rs `push_from`: troops, IgnorePushback
+        /// respected) takes the knockback ladder of DeathPushBack from the death point, armed WITH THE DEATH BLOW: queued in
+        /// the death tick's Reap and armed at the next
         /// tick's Resolve, after the buffered blow lands there (combat.DEATH_DAMAGE_TICK = next_tick), the first step in
         /// the move after (T + 2, T the first frame without the troop) however it died. Client 16.402 (parity's r63
         /// census over the ob3 live set and the 160402017 scenes, every Golem and Golemite death with a victim in reach):
@@ -11397,7 +11429,7 @@ calib_enum!(
         /// otherwise and its spawner keep the deploy end at the end of Move.
         Client16402ActsOnLastTick = "client16402_acts_on_last_tick",
         /// client16402_acts_on_last_tick for a hiding building alone (card.rs HideDef: the Tesla); every other building
-        /// from the tick after its countdown, as after_countdown (parity's r71 census of the live8 set (client 16.402): a building's first attack on its deploy end E + 1 for the Cannon 541 of 568 (on E 1), the Inferno Tower 44 of 44, the X-Bow 23 of 23, the Mortar 18 of 18, the Bomb Tower 27 of 29, the Goblin Cage 22 of 23; the Tesla on E 133 of 137).
+        /// from the tick after its countdown (parity's r71 census of the live8 set (client 16.402): a building's first attack on its deploy end E + 1 for the Cannon 541 of 568 (on E 1), the Inferno Tower 44 of 44, the X-Bow 23 of 23, the Mortar 18 of 18, the Bomb Tower 27 of 29, the Goblin Cage 22 of 23; the Tesla on E 133 of 137).
         Client16402HidersOnly = "client16402_hiders_only",
     }
 );
@@ -15832,9 +15864,9 @@ struct Scratch {
     /// Every entity's position at the start of the Move phase's walk (AFTER the
     /// knockback slides), for the charge accumulator's net-move reading.
     pre: Vec<Vec2>,
-    /// Every entity's avoidance offset at the start of the Path phase, before the move pass decays it, so a walk undone
-    /// after the pass (knockback.COMBO_PUSHBACK's at-hit undo) gives its offset back under knockback.COMBO_STEP_OFFSET =
-    /// client15535_held_offset.
+    /// Every entity's avoidance offset at the start of the Path phase, before the move pass decays it: under
+    /// knockback.CREATION_STEP_OFFSET = client16635_start_offset a creation-tick knock gives it back to its victim and turns
+    /// its first ladder step by it (`apply_effects`, `ladder_step_now`).
     pre_offset: Vec<i32>,
     /// targeting.NEWBORN_FIRST_TARGET = client15535_tick_survivors: the enemies this tick's landing shots will kill, which
     /// an emission's first target pass leaves out (`first_update`); empty outside it.
@@ -15891,9 +15923,6 @@ struct Scratch {
     /// as bodies of the contact law (`dying_body`), taken before they are despawned: the death spawns' first update
     /// meets them. Filled and drained inside one `phase_reap`, so it never outlives the phase: not saved, not hashed.
     dying_bodies: Vec<move16402::Body>,
-    /// combat.DEATH_BLOW_VICTIM_REAP: the units this Reap's death blows took to 0 (`land_death_blow`), the next wave's dead
-    /// under client15535_same_reap. Filled and drained inside one `phase_reap`.
-    blow_victims: Vec<EntityId>,
     /// transform.DISMOUNT_MOUNT_BIRTH = client15535_hero_point: the heroes' pre-hop bodies (`dismount_hops`) the mounts
     /// born this tick meet on their first update (`phase_path16402_for`, both scans, whatever FIRST_STEP_DYING_CONTACT
     /// says of the tick's dead). Filled in Move and cleared after this tick's Reap's first update: not saved, not hashed.
@@ -31450,14 +31479,10 @@ impl BattleState {
                         routes[i].clear();
                         goals[i] = None;
                         segs[i] = Vec2::default();
-                        // movement.JUMP_LANDING_CONTACT: state 1 for the units updated after it on this tick under
-                        // landing_tick; under client_next_tick it stays out of this tick's contact pass and the next
-                        // tick's bodies (built from `jumping`) take it in.
-                        #[cfg(not(clash_plant = "lander_collides_on_landing"))]
-                        let now = calib.jump_landing_contact == JumpLandingContact::LandingTick;
-                        #[cfg(clash_plant = "lander_collides_on_landing")]
-                        let now = true; // PLANT: the lander is a contact body on its landing tick under both arms.
-                        if now {
+                        // movement.JUMP_LANDING_CONTACT = landing_tick: a ground contact body for the units updated after it
+                        // on this tick; under the shipped client16635_air_body_on_landing_tick an air body (below). Either
+                        // way the next tick's bodies (built from `jumping`) take it in as a ground body.
+                        if calib.jump_landing_contact == JumpLandingContact::LandingTick {
                             bodies[i].collidable = true;
                         }
                         // client16635_air_body_on_landing_tick: on L it is a body in the AIR layer for the units the pass
@@ -31465,12 +31490,19 @@ impl BattleState {
                         // contact mean and its 150 cap); ground units' scans still skip it, and from L + 1 it is a ground body.
                         // Measured on client 16.635 (parity r90, live15n): 6 of 6 fliers created after a lander and overlapping
                         // it were pushed on L, 0 of 5 created before it (20261103-183743-A's first divergence: a Bat pushed 150
-                        // off a landing Dark Prince). PLANT (regression) lander_air_body_unbuilt: the new arm behaves as
-                        // client_next_tick.
+                        // off a landing Dark Prince). PLANT (regression) lander_air_body_unbuilt: the new arm's lander is no
+                        // body on L.
                         #[cfg(not(clash_plant = "lander_air_body_unbuilt"))]
                         if calib.jump_landing_contact == JumpLandingContact::Client16635AirBodyOnLandingTick {
                             bodies[i].collidable = true;
                             bodies[i].air = true;
+                        }
+                        // PLANT (regression) lander_collides_on_landing: the lander is a ground contact body on L under
+                        // every arm, so a ground unit updated after it is pushed on L.
+                        #[cfg(clash_plant = "lander_collides_on_landing")]
+                        {
+                            bodies[i].collidable = true;
+                            bodies[i].air = false;
                         }
                     }
                     continue;
@@ -34215,17 +34247,16 @@ impl BattleState {
     /// NOW through the same slot and hold `apply_effects` uses (`land_buff`, `land_stun`), not
     /// buffered for Resolve.
     ///
-    /// WHY NOW AND NOT IN RESOLVE: THE PERIOD 33. The measured Knight's attack progress holds for
-    /// 9 ticks after its hit and then runs on from where it stood, so its cycle of 24 ticks
-    /// becomes 33. Landed in the attack pass of the hit tick N, the 500 ms (10 ticks) is first
-    /// counted down later in tick N itself (in Resolve under status.BUFF_EXPIRY_TICK_ALIGNMENT =
-    /// ceil_from_next_tick, which ships; at the next Status under one_tick_short) and is gone
-    /// after its tenth decrement, so the attack passes of N+1..N+9 are held and N+10's runs: 9
-    /// under either alignment. Through the effect buffer the buff would land in Resolve AFTER
-    /// that tick's decrement and the shipped alignment would hold N+1..N+10, a period of 34,
-    /// which the measurement refutes (plant `reflect_stun_buffered`). The attacker's own pass for
-    /// tick N is over by now, and no other unit's attack step reads its hold, so landing it here
-    /// changes nothing else this pass computes.
+    /// WHY NOW AND NOT IN RESOLVE. Landed in the attack pass of the hit tick N, the buff's slot and
+    /// the hold are first counted down later in tick N itself (in Resolve under
+    /// status.BUFF_EXPIRY_TICK_ALIGNMENT = ceil_from_next_tick, which ships; at the next Status under
+    /// one_tick_short), so after N the slot reads BuffTime less a tick. Client 15.535.29's Knight
+    /// held 9 ticks after its hit and ran on from where it stood (its cycle of 24 ticks became 33);
+    /// the shipped status.HIT_STUN_SPAN holds a tick more (BuffTime + TICK_MS: N+1..N+10, a period
+    /// of 34). Through the effect buffer the buff would land in Resolve AFTER that tick's decrement,
+    /// its slot reading the whole BuffTime after N (plant `reflect_stun_buffered`,
+    /// tests/reflect_attack.rs). The attacker's own pass for tick N is over by now, and no other
+    /// unit's attack step reads its hold, so landing it here changes nothing else this pass computes.
     /// combat.REFLECT_RANGED = client16402_landing_edge: a homing shot `firer` fired has landed on `victim`, who reflects
     /// (card.rs `ReflectDef`): the firer is answered as a melee attacker is (`reflect_melee_hit`) when its edge is within
     /// ReflectedAttackRadius of the victim's edge, a crown tower with ReflectAttackCrownTowerDamage, at the victim's level,
@@ -35456,8 +35487,9 @@ impl BattleState {
     /// by a bomb that lands in the Projectile phase: under the plant barrage_lands_after_the_move, since
     /// `land_barrage_early` lands every due bomb before the move pass and arms its pushes with `now` cleared.
     ///
-    /// knockback.COMBO_STEP_OFFSET = client15535_held_offset: `turned` (a combo hit's) turns the step by the victim's
-    /// avoidance offset, the start-of-tick value the at-hit undo gave back, as the move pass turns every later step.
+    /// knockback.CREATION_STEP_OFFSET = client16635_start_offset: `turned` (a creation-tick knock's, `apply_effects`) turns
+    /// the step by the victim's avoidance offset, the start-of-tick value given back there (Scratch::pre_offset), as the
+    /// move pass turns every later step; a combo hit's step is not turned (knockback.COMBO_STEP_OFFSET = unrotated).
     fn ladder_step_now(&mut self, i: usize, turned: bool) {
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let arena = &self.cfg.arena;
@@ -37306,14 +37338,14 @@ impl BattleState {
         if self.soul_after_move() && !self.warps.soul_runs.is_empty() {
             self.soul_pass();
         }
-        // THE DEATH BLOWS' VICTIMS (combat.DEATH_BLOW_VICTIM_REAP): under client15535_same_reap the units this Reap's death
-        // blows take to 0 die in it too, a further wave of the steps below (their souls, death spawns, areas and blows,
-        // elixir, the despawn), until a wave kills nothing; the clones, released units, copies and Spectrals of every wave
-        // are made after the last. Under next_tick one wave, as before: they die in the next tick's Resolve.
+        // ONE WAVE of the death steps below (souls, death spawns, areas and blows, elixir, the despawn); the clones, released
+        // units, copies and Spectrals are made after it. combat.DEATH_BLOW_VICTIM_REAP is inert: under DEATH_DAMAGE_TICK =
+        // next_tick no death blow lands in this Reap (each is held for the next tick's Resolve, `blow_pass`), so a unit a
+        // blow takes to 0 dies in that tick's Reap under either arm.
         self.scratch.dying_blockers.clear();
         self.scratch.dying_bodies.clear();
         let mut all_spectrals = Vec::new();
-        loop {
+        {
             let deaths = std::mem::take(&mut self.death_queue);
             // THE SKELETON KINGS' SOULS (`count_souls`).
             #[cfg(not(clash_plant = "souls_unread"))]
@@ -37981,7 +38013,14 @@ impl BattleState {
                         && card.death_pushback > 0
                         && self.ents.kind[i] == EntityKind::Troop)
                         .then_some(card.death_pushback);
+                    // spawner.THROWN_UNIT_DEATH_BLOW = client15535_unreached: the units a throw put down this tick are put down
+                    // after the tick's death blows, so the held blow leaves them out (client 15.535.29: the Hero Balloon's
+                    // trooper landing on the Ice Golemite its blow killed kept 473 of 473, twice).
+                    // PLANT (regression) thrown_unit_blown: the new arm's blow still reaches it.
+                    #[cfg(not(clash_plant = "thrown_unit_blown"))]
                     let exclude = if self.cfg.calib.thrown_unit_death_blow == ThrownUnitDeathBlow::Client15535Unreached { self.scratch.thrown.clone() } else { Vec::new() };
+                    #[cfg(clash_plant = "thrown_unit_blown")]
+                    let exclude = Vec::new();
                     self.warps.blows.push(PendingBlow { team: self.ents.team[i], pos: self.ents.pos[i], radius: card.death_damage_radius, amount: self.ents.death_damage[i], crown, push, exclude });
                 } else if self.ents.death_damage[i] > 0 && card.death_damage_radius > 0 {
                     // The blow's own crown-tower percent where it has one (card.rs `CardDef::death_crown_pct`: the Evo Wall
@@ -38006,10 +38045,9 @@ impl BattleState {
                         Some((self.tick, false, None)),
                     );
                     // spawner.THROWN_UNIT_DEATH_BLOW = client15535_unreached: a unit a throw put down this tick is put down after
-                    // the tick's death blows, so none reaches it (client 15.535.29: the Hero Balloon's trooper landing on the Ice
-                    // Golemite its blow killed kept 473 of 473, twice).
-                    // PLANT (regression) thrown_unit_blown: the new arm's blow still reaches it.
-                    #[cfg(not(clash_plant = "thrown_unit_blown"))]
+                    // the tick's death blows, so none reaches it (as the held blow's `exclude`, above). This same-Reap blow
+                    // runs only under the plant death_blow_victims_at_reap: DEATH_BLOW_VICTIM_POINT and DEATH_DAMAGE_TICK
+                    // have one arm each.
                     if self.cfg.calib.thrown_unit_death_blow == ThrownUnitDeathBlow::Client15535Unreached && !self.scratch.thrown.is_empty() {
                         let thrown = std::mem::take(&mut self.scratch.thrown);
                         let mut k = blow_from;
@@ -38145,21 +38183,6 @@ impl BattleState {
                 self.ents.despawn(id);
             }
             all_spectrals.extend(spectrals);
-            // combat.DEATH_BLOW_VICTIM_REAP = client15535_same_reap: the units this wave's blows took to 0 are the next
-            // wave's dead. Measured on client 15.535.29: 15 of 16 such victims left the board on the death frame.
-            // PLANT (regression) death_blow_victims_next_tick: the new arm still leaves them to the next tick.
-            #[cfg(not(clash_plant = "death_blow_victims_next_tick"))]
-            let same = self.cfg.calib.death_blow_victim_reap == DeathBlowVictimReap::Client15535SameReap;
-            #[cfg(clash_plant = "death_blow_victims_next_tick")]
-            let same = false;
-            let mut next: Vec<EntityId> =
-                std::mem::take(&mut self.scratch.blow_victims).into_iter().filter(|id| self.ents.is_alive(*id) && self.ents.hp[id.index as usize] <= 0).collect();
-            next.sort_by_key(|id| id.index);
-            next.dedup();
-            if !same || next.is_empty() {
-                break;
-            }
-            self.death_queue = next;
         }
         // THE CLONE'S COPIES (spell.rs `CloneOrder`, from this tick's Projectile phase): after the dead are despawned, so
         // an original this tick killed is not copied, and before the released units, so a copy's creation order follows

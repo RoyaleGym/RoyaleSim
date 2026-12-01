@@ -18,7 +18,8 @@
 //! CARGO_TARGET_DIR=target/plant cargo test --profile gate --test jump_landing_contact`):
 //!   1. `a_lander_is_no_contact_body_to_a_ground_unit_on_its_landing_tick`: under client16635_air_body_on_landing_tick the
 //!      Knight takes no push on L and the pair touch on L + 1; under landing_tick the Knight is pushed on L
-//!      -- lander_collides_on_landing (the lander is a ground contact body on L under every arm);
+//!      -- lander_collides_on_landing (the lander is a ground contact body on L under every arm: state.rs
+//!      `phase_path16402_for`, after the air-body landing);
 //!   2. `client16635_air_body_on_landing_tick_ships`.
 #![allow(unexpected_cfgs)]
 mod common;
@@ -74,6 +75,7 @@ fn knight_pushes(arm: JumpLandingContact) -> (Vec2, Vec2) {
     (on_l, on_next)
 }
 
+/// Plant: lander_collides_on_landing (the Knight is pushed on L).
 #[test]
 fn a_lander_is_no_contact_body_to_a_ground_unit_on_its_landing_tick() {
     let (new_l, new_next) = knight_pushes(JumpLandingContact::Client16635AirBodyOnLandingTick);

@@ -7,8 +7,8 @@
 //!
 //! spawner.DEATH_BOMB_SPAWN_TIMING's at_fuse_end was removed in RoyaleSim 0.1.62: under both arms left (units_at_fuse_end,
 //! with_the_hit) a timed bomb's hit lands on the tick after its fuse, as an untimed one's does, so client15535_every_bomb
-//! no longer moves a plain bomb, nor a bomb a button drops: the plants plain_bomb_lands_late and ability_bomb_timed have no
-//! test that can see them.
+//! no longer moves a plain bomb, nor a bomb a button drops, and the key is inert. Its two plants (a plain bomb left
+//! untimed, a button's bomb timed) were retired with that arm: no test could see either.
 //!
 //! The scene: tests/death_bomb.rs's: a Blue Giant Skeleton put down on Red's princess tower and killed. Pinned: the ticks
 //! from the death to the tower's hit, under containers the fuse's ticks and one more.
@@ -97,7 +97,7 @@ fn miner_bomb_row(arm: DeathBombTimingScope) -> u32 {
     panic!("the scene drifted: the bomb never struck the Knight");
 }
 
-/// No plant (the header: ability_bomb_timed lands it on the same tick).
+/// No plant: a timed bomb lands on this tick too (the header).
 #[test]
 fn a_bomb_a_button_drops_lands_on_the_tick_after_its_fuse_under_either_arm() {
     assert_eq!(miner_bomb_row(DeathBombTimingScope::Containers), 30, "containers: the Mighty Miner's bomb on P + 30");

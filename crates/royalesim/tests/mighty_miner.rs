@@ -16,7 +16,9 @@
 //! mighty_miner`):
 //!   - lane_switch_never -> `his_press_drops_a_bomb_and_takes_him_under_ground_to_the_other_lane` red;
 //!   - lane_under_at_trigger -> the same red (under ground on P + 10);
-//!   - lane_bomb_unpushed -> `his_bomb_strikes_and_pushes_twenty_ticks_after_the_trigger` red.
+//!   - lane_bomb_unpushed -> `his_bomb_strikes_and_pushes_twenty_ticks_after_the_trigger` red;
+//!   - lane_first_step_unpushed -> `under_client16635_first_step_pushes_his_first_underground_step_pushes_a_knight_he_lands_on`
+//!     red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -164,6 +166,69 @@ fn under_client16402_two_ticks_after_fuse_his_bomb_strikes_a_tick_later() {
     assert!(lost.iter().all(|&(k, d)| k >= 31 || d == 109), "nothing but the towers' arrows before P + 31: {lost:?}");
     let step = (row(32).knight.0 - row(31).knight.0, row(32).knight.1 - row(31).knight.1);
     assert_eq!(step, (-250, 0), "P + 32: the ladder of 1800's first step, 250 capped, away from the bomb");
+}
+
+/// The Mighty Miner at AT pressed (no Knight in his way); when `red_at` is given, a red Knight held there until the tick
+/// before his first underground step: (the tick, from P, of his first step under ground; his point after it; the Knight's
+/// contact push and its pushing neighbours on that tick, and its pushing neighbours on the next).
+fn first_step_push(red_at: Option<Vec2>) -> (u32, Vec2, Option<(Vec2, i32, i32)>) {
+    let mut cfg = config();
+    cfg.decks = [DECK.iter().map(|s| s.to_string()).collect(), DECK.iter().map(|s| s.to_string()).collect()];
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::try_new(0, cfg).expect("the decks load");
+    past_deploy_lockout(&mut s);
+    s.scenario_set_elixir_milli(Team::Blue, 10_000);
+    let mm = s.scenario_spawn_now(Team::Blue, "MightyMiner", n(AT), None).expect("the Mighty Miner");
+    for _ in 0..40 {
+        assert!(s.debug_set_pos(mm, n(AT)));
+        s.tick();
+    }
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    // the first underground step's tick, from a bare run of the same scene (the press's ticks do not depend on the Knight)
+    let kn = red_at.map(|p| s.scenario_spawn_now(Team::Red, "Knight", p, None).expect("a red Knight"));
+    for k in 1..=40u32 {
+        if let (Some(kn), Some(p)) = (kn, red_at) {
+            if s.entity(kn).is_some() {
+                assert!(s.debug_set_pos(kn, p));
+            }
+        }
+        let before = s.entity(mm).expect("him").pos;
+        s.tick();
+        let m = s.entity(mm).expect("him");
+        // his first step under ground: under hide.LANE_SWITCH_UNDER_TICK = client16635_trigger_tick (shipped) he is
+        // under on the trigger already, standing where he stood, and steps on the next tick
+        if m.status_flags & 1 == 1 && m.pos != before {
+            let p = m.pos;
+            let on_step = kn.and_then(|kn| s.entity(kn)).map(|e| (e.push_applied, e.push_neighbours));
+            s.tick();
+            let next = kn.and_then(|kn| s.entity(kn)).map(|e| e.push_neighbours);
+            return (k, p, on_step.zip(next).map(|((push, count), next)| (push, count, next)));
+        }
+    }
+    panic!("the scene drifted: he never went under ground");
+}
+
+/// movement.LANE_SWITCH_FIRST_STEP_CONTACT = client16635_first_step_pushes (client 16.635, parity r94, live15n 20261103-191213-A
+/// t538: a Hog Rider his first underground step landed on was pushed the 150 cap straight away from his new point): a red Knight
+/// put 600 past his first underground point is pushed by his contact on that tick, one neighbour pushing, away from his point
+/// and by at most the 150 cap; on the next tick nothing pushes it (his later steps are a tunnel's). Plant:
+/// lane_first_step_unpushed (the step meets nothing: no push).
+#[test]
+fn under_client16635_first_step_pushes_his_first_underground_step_pushes_a_knight_he_lands_on() {
+    let (k, p, none) = first_step_push(None);
+    assert!(none.is_none(), "the scene: no Knight");
+    // 600 further along his step (he heads for the other lane's mirror point, the arena's width less his x)
+    let dir_x = if p.x < n(AT).x { -1 } else { 1 };
+    let red = Vec2::new(p.x + dir_x * 600 * K, p.y);
+    let (k2, p2, knight) = first_step_push(Some(red));
+    assert_eq!((k2, p2), (k, p), "the scene: the Knight moved his first step");
+    let (push, count, next) = knight.expect("the Knight stands");
+    let away = ((red.x - p.x) / K, (red.y - p.y) / K);
+    assert!(push != Vec2::default() && count == 1, "client16635_first_step_pushes: the Knight he landed on was not pushed by him ({push:?} from {count})");
+    assert!(push.x * away.0 + push.y * away.1 > 0, "client16635_first_step_pushes: the push {push:?} is not away from his point (Knight - Miner {away:?})");
+    assert!(push.x * push.x + push.y * push.y <= 151 * 151, "client16635_first_step_pushes: the push {push:?} is past the 150 cap");
+    assert_eq!(next, 0, "the next tick: a second push on the Knight ({next} pushing)");
 }
 
 /// Since parity r94 (tunnel before it; client 15.535.29 keeps tunnel).

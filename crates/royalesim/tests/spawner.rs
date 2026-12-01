@@ -46,7 +46,7 @@
 //!      test and the Zap test's pause-off run go red;
 //!  18. spawner.SPAWN_SPEED_READ = client16635_end_of_tick (client 16.635, parity r100): that slowed Tombstone's clock
 //!      steps at the slow's rate on the tick the slow lands and at TICK_MS on its last tick, a tick before move_phase's
-//!      window, which keeps its length.
+//!      window, which keeps its length; a Red Ice Wizard's shot landing on a release tick holds that release a tick.
 //!
 //! TICK ALIGNMENT (state.rs `spawner_pass`; spawner.EMISSION_TIMING =
 //! move_phase_immediate, measured): the timer is decremented in the MOVE phase, right
@@ -72,7 +72,9 @@
 //! Witch's wave one post-tick late, the SpawnLimit refill at 62 instead of 61, and
 //! the candidate sweep's first_wave_after_one_pause row at 70 instead of 71.
 //! spawn_speed_read_move_phase -- (18)'s
-//! `under_client16635_end_of_tick_a_slow_steps_the_clock_on_its_landing_tick_and_not_on_its_last` goes red.
+//! `under_client16635_end_of_tick_a_slow_steps_the_clock_on_its_landing_tick_and_not_on_its_last` goes red;
+//! spawn_speed_landing_unpredicted -- `under_client16635_end_of_tick_a_shot_slow_on_the_release_tick_holds_the_release`
+//! goes red (the slow's own test stays green: the end-of-tick correction alone sets its clock).
 
 // THE c4 FLIP (parity r66): this file's scenes were written on the engine before it, so they run its old arms
 // (common::config_pre_flip); each flipped key's own tests read both arms.
@@ -1791,6 +1793,89 @@ fn under_client16635_end_of_tick_a_slow_steps_the_clock_on_its_landing_tick_and_
         seen.push((l, loss, waves));
     }
     assert_eq!(seen.len(), 1, "one arm");
+}
+
+/// A Blue Tombstone on blue_spot under the shipped spawner.SPAWN_SPEED_READ = client16635_end_of_tick
+/// (spawner.SPAWN_SPAWNER_SPAWN_SPEED = buffed), and with `k` a Red Ice Wizard put down `k` ticks after it, 4,000 ahead,
+/// held there and topped up: the Tombstone is its only target in range. Each Skeleton is killed the post-tick it first
+/// appears, so nothing else draws the shots; the Tombstone is topped up after every tick, so it outlives the scene. (the
+/// post-ticks its Skeletons are released on, and the post-ticks a shot hits it: a drop above its lifetime drain). A release
+/// is the post-tick a Skeleton first appears on, or, with none seen, the one its clock reloads on: a Skeleton released on a
+/// hit's tick dies to the shot's splash before it is seen.
+fn shot_tomb(k: Option<u32>, horizon: u32) -> (Vec<u32>, Vec<u32>) {
+    let cfg = with_calib(|c| {
+        c.spawn_spawner_spawn_speed = royalesim::state::SpawnSpawnerSpawnSpeed::Buffed;
+        c.spawn_speed_read = SpawnSpeedRead::Client16635EndOfTick;
+    });
+    assert_eq!(cfg.calib.buff_expiry, BuffExpiry::CeilFromNextTick, "the scene: the end-of-tick read runs under ceil_from_next_tick");
+    let mut s = bare(cfg);
+    let unit = unit_name(&s, spawner(&s, "Tombstone").unit);
+    let pos = blue_spot(&s);
+    let tomb = s.scenario_spawn_now(Team::Blue, "Tombstone", pos, None).unwrap();
+    let wiz_at = Vec2::new(pos.x, pos.y + milli(4000));
+    let mut wiz: Option<EntityId> = None;
+    let (mut releases, mut hits) = (Vec::new(), Vec::new());
+    let mut clock = s.entity(tomb).expect("the Tombstone").spawn_ms;
+    let mut known: BTreeSet<(u32, u32)> = BTreeSet::new();
+    for t in 0..horizon {
+        if Some(t) == k {
+            wiz = Some(s.scenario_spawn_now(Team::Red, "IceWizard", wiz_at, None).expect("put the Ice Wizard down"));
+        }
+        if let Some(w) = wiz {
+            let full = s.entity(w).expect("the Ice Wizard is held and topped up").max_hp;
+            assert!(s.debug_set_pos(w, wiz_at) && s.debug_set_hp(w, full));
+        }
+        let before = s.entity(tomb).expect("the Tombstone outlives the scene").hp;
+        s.tick();
+        let now = s.tick_count();
+        let e = s.entity(tomb).expect("the Tombstone outlives the scene");
+        if before - e.hp > 10 {
+            hits.push(now);
+        }
+        let full = e.max_hp;
+        let reloaded = e.spawn_ms > clock;
+        clock = e.spawn_ms;
+        assert!(s.debug_set_hp(tomb, full));
+        let fresh: Vec<EntityId> = find_live(&s, Team::Blue, &unit).iter().map(|e| e.id).filter(|id| known.insert((id.index, id.generation))).collect();
+        if fresh.is_empty() && reloaded {
+            releases.push(now);
+        }
+        for id in fresh {
+            releases.push(now);
+            assert!(s.debug_set_hp(id, 0));
+        }
+    }
+    (releases, hits)
+}
+
+/// spawner.SPAWN_SPEED_READ = client16635_end_of_tick (client 16.635, parity r100: 8b73fc79 t2921 and 84aefbf5 t5080, a hit
+/// on the release tick itself): a Red Ice Wizard's shot whose slow lands on a Tombstone release tick h is foreseen
+/// (`tick_landing_buffs`), so h's step is the slowed one and the release, due on h at the unslowed step, comes on h + 1.
+/// Over 80 put-down ticks, where the Ice Wizard's FIRST hit lands on a release tick of the scene with no Ice Wizard (no slow
+/// has moved the clock before it, so the two agree up to it), every release before it is the bare scene's and that one
+/// comes a tick later. Plant: spawn_speed_landing_unpredicted (the end-of-tick correction alone sets the clock right, and
+/// the release still comes on h).
+#[test]
+fn under_client16635_end_of_tick_a_shot_slow_on_the_release_tick_holds_the_release() {
+    let horizon = 260;
+    let (bare_releases, none) = shot_tomb(None, horizon);
+    assert!(none.is_empty() && bare_releases.len() >= 4, "the scene: four releases and no hit with no Ice Wizard ({bare_releases:?}, {none:?})");
+    let mut held = Vec::new();
+    for k in 0..80 {
+        let (new, hits) = shot_tomb(Some(k), horizon);
+        assert!(!hits.is_empty(), "k {k}: the scene drifted: no shot hit the Tombstone");
+        if let Some(j) = bare_releases.iter().position(|b| *b == hits[0]) {
+            assert_eq!(new.get(..j), bare_releases.get(..j), "k {k}: a release before the first hit at {} moved ({new:?} against {bare_releases:?})", hits[0]);
+            assert_eq!(
+                new.get(j),
+                Some(&(hits[0] + 1)),
+                "client16635_end_of_tick: k {k}: the first hit's slow lands on the release tick {}, foreseen, so the release comes a tick later ({new:?} against {bare_releases:?})",
+                hits[0]
+            );
+            held.push(k);
+        }
+    }
+    assert!(!held.is_empty(), "the scene drifted: no put-down tick's first hit landed on a release tick (widen the sweep?)");
 }
 
 /// Since parity r100 for clients 16.402 and 16.635 (move_phase before it; client 15.535.29 keeps move_phase).
