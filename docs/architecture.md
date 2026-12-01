@@ -92,8 +92,9 @@ stay compiled and tested. Four such choices matter today:
 - `match.TICK_ORDER`: `client16402` (`lib.rs::TICK_PHASES`, attack updates before move updates,
   the move pass in `Entities::creation_seq` order) is selected; `legacy_move_before_attack`
   (`LEGACY_TICK_PHASES`) is the refuted order, kept compiled and tested.
-- `formation.GROUND_Y_CLAMP`: `client16402_deploy_column_range` is selected. A multi-unit
-  summon's GROUND members are held inside the tap column's deployable y range, and that range is
+- `formation.GROUND_Y_CLAMP`: `client16635_deploy_column_range_own_buildings` is selected. A
+  multi-unit summon's GROUND members are held inside the tap column's deployable y range, less
+  the rows an own standing building's box covers (crown towers stay in it), and that range is
   measured per SIDE, so side 1's is not the rotation of side 0's. `deploy_column_range_own_frame`
   reads side 0's formula in the owner's frame for both seats, and `none` drops the clamp.
 
