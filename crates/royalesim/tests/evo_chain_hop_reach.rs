@@ -8,13 +8,10 @@
 //! 3499 north of him (his target), and a second red Cannon held `off` west of the first, out of the dragon's range,
 //! both topped up; a hit is a loss of more than 20 (a Cannon's lifetime takes 1 or 2 a tick). Cannons, not Knights: a
 //! held Knight still walks inside the tick, so the hop met it a little nearer than `off`. WHAT IS PINNED:
-//!   1. client15535_strict: the second Cannon at exactly 4000 is never hit in the 60 ticks after the first one's hit;
-//!   2. inclusive (the old arm, the vacuity check): it is;
-//!   3. at 3999 both arms hop to it (the reach itself works);
-//!   4. the shipped value is inclusive (a 15.535.29 replay runs the new arm: tests/replay_parity.rs pins it).
-//!
-//! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test evo_chain_hop_reach`):
-//!   * `hop_reach_inclusive` -- the new arm still reaches the radius: (1) goes red.
+//!   1. inclusive: the second Cannon at exactly 4000 is hit;
+//!   2. at 3999 it is hit too (the reach itself works);
+//!   3. the shipped value is inclusive. client15535_strict (the radius passed over) was removed in RoyaleSim 0.1.62: it
+//!      changed nothing on client 16.635's battles.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -70,18 +67,12 @@ fn second_hit(arm: EvoChainHopReach, off: i32) -> bool {
 }
 
 #[test]
-fn a_hop_passes_over_a_unit_at_exactly_its_radius_under_client15535_strict() {
-    assert!(!second_hit(EvoChainHopReach::Client15535Strict, 4000), "new: the Cannon at exactly 4000 was hit");
-}
-
-#[test]
 fn the_old_value_reaches_the_radius() {
     assert!(second_hit(EvoChainHopReach::Inclusive, 4000), "old: the Cannon at exactly 4000 was never hit (vacuous otherwise)");
 }
 
 #[test]
 fn both_values_reach_inside_it() {
-    assert!(second_hit(EvoChainHopReach::Client15535Strict, 3999), "new: the Cannon at 3999 was never hit");
     assert!(second_hit(EvoChainHopReach::Inclusive, 3999), "old: the Cannon at 3999 was never hit");
 }
 

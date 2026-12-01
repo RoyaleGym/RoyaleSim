@@ -7922,13 +7922,6 @@ calib_enum!(
     EvoChainHopReach {
         /// The engine's: every unit at or inside the radius.
         Inclusive = "inclusive",
-        /// Strictly inside it: a unit at exactly the radius is passed over. Measured on client 15.535.29 (parity's
-        /// ed_hop_pick_census.py, every hop of the Evo Electro Dragon scenes, 115 segments: the engine's pick rule fits
-        /// every hop but new-shot boundaries and one): sp-f4-ed-s0 t1165, the chain at a Valkyrie (12500, 19499) passed
-        /// over an Ice Golem at (16500, 19499), exactly 4,000 off, and went back to the Knight it had hit before; the
-        /// engine took the Ice Golem (192 on t1169, the scene's first divergence). In sp-f4-ed3-s0 an Ice Golem 3,114 off
-        /// was taken. LOW: one unit at the boundary.
-        Client15535Strict = "client15535_strict",
     }
 );
 calib_enum!(
@@ -8058,15 +8051,6 @@ calib_enum!(
         /// The engine's: the route rides the recoil's ladder as it is (knockback.LADDER_END_ROUTE), and the ram walks it
         /// on from where the ladder leaves it.
         Kept = "kept",
-        /// The launch drops it, and the ladder's first step plans a fresh one from where that step leaves the ram to the
-        /// goal cell it held; that route rides out the ladder and is walked on. Measured on client 15.535.29 (parity's
-        /// ram_impact_route_census.py, every Evo Battle Ram impact in the records, 16 in 11 scenes): the route read
-        /// empty on the impact frame and a fresh one from the recoil's first point on the next, 16 of 16, its next cell
-        /// never the old one's. sp-ram-w-Knight-3500-s0 t993: a 1-cell route to (2750, 24750) gave way to a 3-cell one
-        /// from (2750, 23250), and at the ladder's end (t1007) the ram stepped (37, 113) toward (2750, 23750) where the
-        /// engine's stepped (25, 117) toward its kept cell (the scene's first divergence, 225 lost). Where the recoil
-        /// runs straight back down the ram's line both routes lie on it, and the arms agree.
-        Client15535Replanned = "client15535_replanned",
     }
 );
 calib_enum!(
@@ -8105,13 +8089,6 @@ calib_enum!(
         /// Knight 1,882 from the Monk held a 1-cell route from t253, where the engine's planned on t255); 104 of 109
         /// routes equal the engine's search cell for cell.
         Client15535OnRelease = "client15535_on_release",
-        /// client15535_on_ladder less its same-target replan: on a ladder tick a unit plans when it holds no route or its
-        /// target is new this tick (`Scratch::pre_target`); a goal cell that moved for the same target waits for the walk
-        /// gate on the first tick after the ladder. Measured on client 15.535.29: 91 knockback ladders holding a route
-        /// with the same target throughout changed their goal mid-ladder 0 times (26 by E + 2 or later; sp-form-MegaKnight-
-        /// evo-s0 t1050, where the engine replanned mid-ladder, the client on t1052); a new target mid-ladder changed the
-        /// route on its own tick 23 of 24.
-        Client15535OnLadderGoalHeld = "client15535_on_ladder_goal_held",
     }
 );
 calib_enum!(
@@ -9026,10 +9003,6 @@ calib_enum!(
     UppercutFlightContact {
         /// The engine's: a stunned body, which its neighbours' scans meet.
         StunnedBody = "stunned_body",
-        /// Out of the move pass, as a Hero Giant slap's flight is: no contact update of its own, met by no neighbour.
-        /// Measured on client 15.535.29: sp-form-MegaKnight-evo-s0's thrown Knight crossed an attacking Musketeer (12 overlap
-        /// ticks, deepest 555), which moved 0 of 12, the Knight on its throw line 12 of 12 (the slap flights 19 of 19).
-        Client15535OutOfPass = "client15535_out_of_pass",
         /// Client 16.402 (parity r83, live13): client15535_out_of_pass from the hit + 1 (k = 0; its own walking step that tick
         /// still runs) through its last flight step.
         Client16402OutOfPassFromHitPlus1 = "client16402_out_of_pass_from_hit_plus_1",
@@ -9081,17 +9054,10 @@ calib_enum!(
     }
 );
 calib_enum!(
-    /// pathfinding.HERO_TOMB_DUMMY_OBSTACLE -- see `build_obstacles` and `tomb_resolve` (`TombRun::at`, card.rs
-    /// HERO_TOMB_DUMMY_TICKS): a Hero Tombstone's tomb in the path grid after its death.
+    /// pathfinding.HERO_TOMB_DUMMY_OBSTACLE -- a Hero Tombstone's tomb in the path grid after its death (`build_obstacles`).
     HeroTombDummyObstacle {
         /// The engine's: the box leaves with the tomb.
         None = "none",
-        /// The box stays, a friendly building of the tomb's CollisionRadius on its point counted in its side's
-        /// friendly-occluder epoch, until the tomb's visual dummy leaves: HERO_TOMB_DUMMY_TICKS after the press (the run kept
-        /// that long), or with the waiting monster when unpressed. Measured on client 15.535.29: 6 of 6 plans while the dummy
-        /// stood took the boxed search (sp-form-Tombstone-hero-s0 t225), 7 of 7 switched at its departure; the plain
-        /// Tombstone's box left at its death, 9 of 9.
-        Client15535DummyBox = "client15535_dummy_box",
     }
 );
 calib_enum!(
@@ -15879,9 +15845,6 @@ struct Scratch {
     /// after the pass (knockback.COMBO_PUSHBACK's at-hit undo) gives its offset back under knockback.COMBO_STEP_OFFSET =
     /// client15535_held_offset.
     pre_offset: Vec<i32>,
-    /// knockback.LADDER_PATH_REQUEST = client15535_on_ladder_goal_held: every entity's target as the tick starts, so a
-    /// ladder tick can tell a new target from a held one.
-    pre_target: Vec<Option<EntityId>>,
     /// targeting.NEWBORN_FIRST_TARGET = client15535_tick_survivors: the enemies this tick's landing shots will kill, which
     /// an emission's first target pass leaves out (`first_update`); empty outside it.
     birth_tick_deaths: Vec<usize>,
@@ -21153,9 +21116,6 @@ impl BattleState {
             TickOrder::LegacyMoveBeforeAttack => &LEGACY_TICK_PHASES,
             TickOrder::ClientSequentialStrike => &SEQUENTIAL_STRIKE_TICK_PHASES,
         };
-        // knockback.LADDER_PATH_REQUEST = client15535_on_ladder_goal_held: the targets the tick starts with (`Scratch::pre_target`).
-        self.scratch.pre_target.clear();
-        self.scratch.pre_target.extend(self.ents.target.iter().copied());
         #[cfg(clash_profile)]
         let mut k = 0usize;
         for &phase in phases {
@@ -23968,25 +23928,6 @@ impl BattleState {
         // Hashed in FRAME coordinates, over friendly obstacles only, so a unit and
         // its rotated twin compute the SAME epoch: the two lists are built in one
         // pass in slot order and each red entry is the rotation of its blue one.
-        // pathfinding.HERO_TOMB_DUMMY_OBSTACLE = client15535_dummy_box: a dead Hero Tombstone's box while its dummy stands, a
-        // friendly building in the epoch below (client 15.535.29: 6 of 6 plans boxed, 7 of 7 switched at its departure).
-        if self.dummy_box() {
-            let [blue, red] = &mut self.scratch.obstacles;
-            for (k, r) in self.warps.tombs.iter().enumerate() {
-                if self.ents.is_alive(r.tomb) || r.pressed.is_some_and(|p| self.tick > p + crate::card::HERO_TOMB_DUMMY_TICKS) {
-                    continue;
-                }
-                let rad = self.cfg.cards.get(r.form).collision_radius;
-                if rad <= 0 {
-                    continue;
-                }
-                let shape = arena.building_shape(model, r.at, rad, None);
-                let id = EntityId { index: u32::MAX - 0x8000 - k as u32, generation: 0 };
-                let key: path::YieldKey = (u32::MAX, r.form, 0, 1, k as u32);
-                blue.push(Obstacle { id, shape, radius: rad, key, ally: r.team == Team::Blue });
-                red.push(Obstacle { id, shape: shape.rotated(arena.width, arena.height), radius: rad, key, ally: r.team == Team::Red });
-            }
-        }
         // pathfinding.ICE_CUBE_REPLAN = client16635_ground_replan: each of a team's standing Hero Ice Wizard cubes (`IceRun`:
         // bound to its run at the end of its first Reap, gone from it in the Reap it dies in) joins the team's epoch at its
         // point in the team's frame, so its first frame + 1 and its last frame + 2 arm the friendly-occluder replan of the
@@ -29399,15 +29340,13 @@ impl BattleState {
                     v[t.index as usize] = true;
                 }
             }
-            // knockback.UPPERCUT_FLIGHT_CONTACT = client15535_out_of_pass: an Evo Mega Knight uppercut's flight too, on the
-            // ticks `uppercut_pass` steps it (client 15.535.29: a crossed Musketeer moved 0 of 12 ticks).
+            // knockback.UPPERCUT_FLIGHT_CONTACT = client16402_out_of_pass_*: an Evo Mega Knight uppercut's flight too, on the
+            // ticks `uppercut_pass` steps it.
             // PLANT (regression) uppercut_flight_collides: the new arm's thrown unit is a contact body.
             #[cfg(not(clash_plant = "uppercut_flight_collides"))]
             let out_of_pass = matches!(
                 self.cfg.calib.uppercut_flight_contact,
-                UppercutFlightContact::Client15535OutOfPass
-                    | UppercutFlightContact::Client16402OutOfPassFromHitPlus1
-                    | UppercutFlightContact::Client16402OutOfPassThroughFreeStep
+                UppercutFlightContact::Client16402OutOfPassFromHitPlus1 | UppercutFlightContact::Client16402OutOfPassThroughFreeStep
             );
             #[cfg(clash_plant = "uppercut_flight_collides")]
             let out_of_pass = false;
@@ -30746,7 +30685,7 @@ impl BattleState {
                     #[cfg(not(clash_plant = "ladder_plans_at_end"))]
                     let asks = matches!(
                         calib.ladder_path_request,
-                        LadderPathRequest::Client15535OnLadder | LadderPathRequest::Client15535OnRelease | LadderPathRequest::Client15535OnLadderGoalHeld
+                        LadderPathRequest::Client15535OnLadder | LadderPathRequest::Client15535OnRelease
                     );
                     #[cfg(clash_plant = "ladder_plans_at_end")]
                     let asks = false;
@@ -30796,15 +30735,7 @@ impl BattleState {
                                     g.costs.building,
                                     true,
                                 );
-                                // knockback.LADDER_PATH_REQUEST = client15535_on_ladder_goal_held: a moved goal cell replans only
-                                // for a target new this tick (client 15.535.29: 0 of 91 same-target ladders replanned mid-ladder).
-                                // PLANT (regression) ladder_goal_moved_replans: the new arm replans a moved goal for the same target.
-                                #[cfg(not(clash_plant = "ladder_goal_moved_replans"))]
-                                let goal_held = calib.ladder_path_request == LadderPathRequest::Client15535OnLadderGoalHeld
-                                    && self.scratch.pre_target.get(i).copied().flatten() == e.target[i];
-                                #[cfg(clash_plant = "ladder_goal_moved_replans")]
-                                let goal_held = false;
-                                let due = on_release || routes[i].is_empty() || (!goal_held && goals[i] != goal_cell.map(|(c, r)| Vec2::new(c, r)));
+                                let due = on_release || routes[i].is_empty() || goals[i] != goal_cell.map(|(c, r)| Vec2::new(c, r));
                                 if let Some((gc, gr)) = goal_cell.filter(|_| due) {
                                     let (sc, sr) = (actor.0 / path16402::CELL, actor.1 / path16402::CELL);
                                     routes[i].clear();
@@ -30873,27 +30804,6 @@ impl BattleState {
                     pushed[i] = true;
                     push_speed[i] = rem;
                     push_active[i] = rem >= 0;
-                    // knockback.RECOIL_ROUTE = client15535_replanned: an Evo Battle Ram whose recoil launch dropped its
-                    // route plans afresh here, on its ladder's first step, from where the step leaves it to the goal cell
-                    // it held (the client's route read empty on the impact frame and fresh from that point on the next).
-                    if calib.recoil_route == RecoilRoute::Client15535Replanned && !flying && routes[i].is_empty() && self.evo.ram_recoiling(e.id_of(i)) {
-                        if let Some(gv) = goals[i] {
-                            let (gc, gr) = (gv.x, gv.y);
-                            let (sc, sr) = (bodies[i].x / path16402::CELL, bodies[i].y / path16402::CELL);
-                            if (sc, sr) != (gc, gr) {
-                                let card: &CardDef = self.cfg.cards.get(e.card[i]);
-                                let terrain = &g.terrain;
-                                let occ = &g.occ_cur;
-                                let jumper = prices_water(calib, card);
-                                let cost = |c: i32, r: i32| path16402::cell_cost_for(terrain, occ, c, r, jumper);
-                                let chain: Vec<i32> = g.pf.find_path(sc, sr, gc, gr, true, &cost).to_vec();
-                                let cols = arena.cols;
-                                routes[i] = chain.iter().map(|&n| arena.half_to_subtile_center(n % cols, n / cols)).collect();
-                                segs[i] = Vec2::default();
-                                planned[i] = self.scratch.occluder_epoch[e.team[i] as usize];
-                            }
-                        }
-                    }
                     // knockback.LADDER_END_ROUTE = client16402_dropped: the path is dropped the tick the ladder ends, and the
                     // replan gate finds it empty next tick.
                     if rem < 0 {
@@ -34397,16 +34307,6 @@ impl BattleState {
                     if let Some(r) = self.evo.rams.iter_mut().find(|r| r.id == me) {
                         r.recoil = pushed;
                     }
-                    // knockback.RECOIL_ROUTE = client15535_replanned: the launch drops the ram's route; its ladder's first
-                    // step plans a fresh one (`phase_path16402_for`).
-                    // PLANT (regression) recoil_route_kept: the new arm's launch still keeps it.
-                    #[cfg(not(clash_plant = "recoil_route_kept"))]
-                    let drops = self.cfg.calib.recoil_route == RecoilRoute::Client15535Replanned;
-                    #[cfg(clash_plant = "recoil_route_kept")]
-                    let drops = false;
-                    if drops && pushed && self.evo.ram_recoiling(me) {
-                        self.ents.route[i].clear();
-                    }
                 }
                 // combat.ATTACK_SELECT_MOMENT = at_swing_start: the hit ends this swing and starts the next, whose entry is
                 // chosen now, on the start-of-tick positions.
@@ -37367,16 +37267,6 @@ impl BattleState {
         }
     }
 
-    /// pathfinding.HERO_TOMB_DUMMY_OBSTACLE = client15535_dummy_box in force.
-    fn dummy_box(&self) -> bool {
-        // PLANT (regression) tomb_box_leaves_at_death: the new arm's dead tomb leaves the path grid at once.
-        #[cfg(not(clash_plant = "tomb_box_leaves_at_death"))]
-        let on = self.cfg.calib.hero_tomb_dummy_obstacle == HeroTombDummyObstacle::Client15535DummyBox;
-        #[cfg(clash_plant = "tomb_box_leaves_at_death")]
-        let on = false;
-        on
-    }
-
     /// THE HERO TOMBSTONES (card.rs `TombMonsterDef`, `TombRun`), at the end of Resolve: a pressed one's tomb dies
     /// TOMB_KILL_TICKS after the trigger; a waiting monster dies `window_ms` + `fade_ms` after its tomb's death, or at
     /// once after a later play of its card group. Both join this Resolve's deaths (the monster takes no hit: NO_DAMAGE).
@@ -37397,8 +37287,7 @@ impl BattleState {
                         dies = Some(r.tomb);
                         self.scratch.tomb_press_kills.push((r.team, self.ents.pos[r.tomb.index as usize]));
                     }
-                    // pathfinding.HERO_TOMB_DUMMY_OBSTACLE = client15535_dummy_box: the run stays while the dummy does.
-                    self.tick >= p + crate::card::TOMB_KILL_TICKS && !(self.dummy_box() && self.tick <= p + crate::card::HERO_TOMB_DUMMY_TICKS)
+                    self.tick >= p + crate::card::TOMB_KILL_TICKS
                 }
                 None => {
                     let faded = r.tomb_gone.is_some_and(|g| self.tick >= g + (t.window_ms + t.fade_ms) as u32 / dt);

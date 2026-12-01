@@ -8,13 +8,9 @@
 //!
 //! THE SCENE (tests/evo_battle_ram.rs's): the evolved ram put down at (3500, 12500) charges a red Elixir Collector at
 //! (3500, 20500), hits it, lives and recoils (AttackPushBack 2000). WHAT IS PINNED:
-//!   1. client15535_replanned: on the hit's frame the ram's route is a fresh plan from the recoil's first point, longer
-//!      than the one it held the frame before (the ground the recoil took back is in it);
-//!   2. kept (the old arm, the vacuity check): the route on the hit's frame is the one it held the frame before;
-//!   3. the shipped value is kept (a 15.535.29 replay runs the new arm: tests/replay_parity.rs pins it).
-//!
-//! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test recoil_route`):
-//!   * `recoil_route_kept` -- the new arm's launch keeps the route, so nothing replans: (1) goes red.
+//!   1. kept: the route on the hit's frame is the one it held the frame before;
+//!   2. the shipped value is kept. client15535_replanned (a fresh plan from the recoil's first point) was removed in
+//!      RoyaleSim 0.1.62: it changed nothing on client 16.635's battles.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -58,14 +54,6 @@ fn routes_round_the_hit(arm: RecoilRoute) -> (Vec<Vec2>, Vec<Vec2>) {
         hp = now;
     }
     panic!("{arm:?}: the scene drifted: the ram never hit the Collector ({} cells held)", before.len());
-}
-
-/// Plant: recoil_route_kept.
-#[test]
-fn the_rams_recoil_plans_a_fresh_route_under_client15535_replanned() {
-    let (before, after) = routes_round_the_hit(RecoilRoute::Client15535Replanned);
-    assert!(!before.is_empty(), "the scene drifted: the ram held no route before its hit");
-    assert!(after.len() > before.len(), "new: the route on the hit's frame is not a fresh plan from the recoil's point ({} cells, {} before)", after.len(), before.len());
 }
 
 #[test]

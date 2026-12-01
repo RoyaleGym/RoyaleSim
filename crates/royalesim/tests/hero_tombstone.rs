@@ -15,8 +15,7 @@
 //! row reads the button available after the tomb's window closes, while the monster waits), tomb_step_every_press (transform.TOMB_MONSTER_STEP_SCOPE's new
 //! arm steps a monster pressed after its tomb's death), tomb_press_spawn_reads_moved (spawner.TOMB_PRESS_SPAWN_FIRST_UPDATE's
 //! new arm's death spawn reads the moved board), hero_tomb_emission_radial (spawner.HERO_TOMB_EMISSION_NUDGE's new arm keeps
-//! the radial push alone), tomb_box_leaves_at_death (pathfinding.HERO_TOMB_DUMMY_OBSTACLE's new arm takes the dead tomb out
-//! of the path grid at once), tomb_press_window_only (combat.FLAG_PRESS_WINDOW = client16402_through_fade_with_tomb still
+//! the radial push alone), tomb_press_window_only (combat.FLAG_PRESS_WINDOW = client16402_through_fade_with_tomb still
 //! closes the monster's button at window_ms: `under_client16402_through_fade_with_tomb_its_button_is_taken_through_the_fade`
 //! red).
 #![allow(unexpected_cfgs)]
@@ -315,8 +314,7 @@ fn a_hero_tombs_emission_touching_it_alone_lands_one_to_its_right_under_client15
     }
 }
 
-/// pathfinding.HERO_TOMB_DUMMY_OBSTACLE (client 15.535.29: 6 of 6 plans made while the dead tomb's dummy stood took the
-/// boxed search): the tomb at (9500, 11500) pressed, killed on P + 2; on P + 5 a Blue Knight is put 2,000 below it, a Red
+/// pathfinding.HERO_TOMB_DUMMY_OBSTACLE = none (the box leaves with the tomb): the tomb at (9500, 11500) pressed, killed on P + 2; on P + 5 a Blue Knight is put 2,000 below it, a Red
 /// Knight held 2,000 above it its target: the Blue Knight's route on P + 8, and whether a node lies within the tomb's
 /// CollisionRadius of its point.
 fn route_past_dead_tomb(arm: HeroTombDummyObstacle) -> (Vec<(i32, i32)>, bool) {
@@ -352,14 +350,10 @@ fn route_past_dead_tomb(arm: HeroTombDummyObstacle) -> (Vec<(i32, i32)>, bool) {
     (route, inside)
 }
 
-/// Plant: tomb_box_leaves_at_death.
 #[test]
-fn a_dead_hero_tombs_box_stays_in_the_path_grid_while_its_dummy_stands_under_client15535_dummy_box() {
-    let (new, inside) = route_past_dead_tomb(HeroTombDummyObstacle::Client15535DummyBox);
-    assert!(!inside, "client15535_dummy_box: the route crosses the dead tomb's box: {new:?}");
-    // NOT VACUOUS: none routes straight through the freed box.
-    let (old, inside) = route_past_dead_tomb(HeroTombDummyObstacle::None);
-    assert!(inside, "none: the route goes round the freed box: {old:?}");
+fn a_dead_hero_tombs_box_leaves_the_path_grid_with_it() {
+    let (route, inside) = route_past_dead_tomb(HeroTombDummyObstacle::None);
+    assert!(inside, "none: the route goes round the freed box: {route:?}");
 }
 
 /// THE TOMB'S UNITS TAKE THE TOMB'S LEVEL (Oracle request 15, the 017 client with the 2026-10-06 content, game mode

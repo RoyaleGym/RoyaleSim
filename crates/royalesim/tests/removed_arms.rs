@@ -325,6 +325,11 @@ fn every_removed_arm_names_a_ledger_key_and_its_shipped_value() {
         ("combat.WARP_BACK_DASH_SIGHT", "kept"),
         ("combat.FAN_AIM_TURN", "exact_turn"),
         ("targeting.CHASE_HOLD_PAST_LIMIT", "client15535_troops_kept"),
+        ("pathfinding.HERO_TOMB_DUMMY_OBSTACLE", "client15535_dummy_box"),
+        ("knockback.UPPERCUT_FLIGHT_CONTACT", "client15535_out_of_pass"),
+        ("knockback.RECOIL_ROUTE", "client15535_replanned"),
+        ("knockback.LADDER_PATH_REQUEST", "client15535_on_ladder_goal_held"),
+        ("combat.EVO_CHAIN_HOP_REACH", "client15535_strict"),
     ];
     for (k, a) in collapsed {
         let (sec, key) = k.split_once('.').unwrap();

@@ -171,16 +171,6 @@ fn musketeer_in_the_throw(arm: UppercutFlightContact) -> Vec<(i32, i32)> {
     panic!("{arm:?}: the scene drifted: no first hit");
 }
 
-/// Plant: uppercut_flight_collides.
-#[test]
-fn a_thrown_unit_meets_no_body_in_its_flight_under_client15535_out_of_pass() {
-    let new = musketeer_in_the_throw(UppercutFlightContact::Client15535OutOfPass);
-    assert!(new.windows(2).all(|w| w[0] == w[1]), "client15535_out_of_pass: the Musketeer was pushed: {new:?}");
-    // NOT VACUOUS: stunned_body pushes it as the Knight flies past.
-    let old = musketeer_in_the_throw(UppercutFlightContact::StunnedBody);
-    assert!(old.windows(2).any(|w| w[0] != w[1]), "stunned_body: the Musketeer never moved: {old:?}");
-}
-
 /// Items 309 and 315: the throw scene with a red Musketeer 2,500 to his side (in his sight, out of his reach, inside his
 /// jump's minimum range), the Mega Knight held until his first hit (his uppercut) and let go then; per tick from that
 /// hit (index 0): whether he holds the Knight, his point (native), his load timer.
@@ -543,9 +533,6 @@ fn victim_pushed_on_hit_plus_1(arm: UppercutFlightContact) -> i64 {
 fn under_client16402_out_of_pass_from_hit_plus_1_the_thrown_knight_takes_no_push_on_the_hit_plus_1() {
     let new = victim_pushed_on_hit_plus_1(UppercutFlightContact::Client16402OutOfPassFromHitPlus1);
     assert_eq!(new, 0, "client16402_out_of_pass_from_hit_plus_1: the thrown Knight was pushed on the hit + 1");
-    // NOT VACUOUS: client15535_out_of_pass leaves it a body on the hit + 1
-    let old = victim_pushed_on_hit_plus_1(UppercutFlightContact::Client15535OutOfPass);
-    assert!(old > 0, "client15535_out_of_pass: the second Knight did not push it on the hit + 1");
 }
 
 /// One tick of thrown_rows: the victim's (attack_ms, attack_load_ms) and its point (native).
@@ -639,17 +626,13 @@ fn free_step(arm: UppercutFlightContact, neighbour: bool) -> i64 {
 /// knockback.UPPERCUT_FLIGHT_CONTACT = client16402_out_of_pass_through_free_step (client 16.402 / 16.635, parity r86: attacking
 /// neighbours overlapping the thrown unit unmoved on 20 of 21 free-step ticks; its own free step a plain walk or still in 33 of
 /// 34 overlaps): with a red friend overlapping the landed red Knight on the hit + 21, its free step is its step without the
-/// neighbour; under client15535_out_of_pass it is back in the pass on that tick and the overlap pushes it. Plant:
-/// uppercut_free_step_collides.
+/// neighbour. Plant: uppercut_free_step_collides (back in the pass on that tick, the overlap pushes it).
 #[test]
 fn under_client16402_out_of_pass_through_free_step_the_landed_unit_walks_its_free_step() {
     let alone = free_step(UppercutFlightContact::Client16402OutOfPassThroughFreeStep, false);
     assert!(alone > 0, "the scene drifted: no free step on the hit + 21");
     let new = free_step(UppercutFlightContact::Client16402OutOfPassThroughFreeStep, true);
     assert!((new - alone).abs() <= 2, "client16402_out_of_pass_through_free_step: its free step {new} beside the red friend, {alone} alone");
-    // NOT VACUOUS: client15535_out_of_pass separates it from the red friend on its free step
-    let old = free_step(UppercutFlightContact::Client15535OutOfPass, true);
-    assert!((old - alone).abs() > 2, "client15535_out_of_pass: its free step {old} beside the red friend, {alone} alone");
 }
 
 /// knockback.UPPERCUT_FLIGHT_HOLD = client16402_reset_from_hit_plus_1 (client 16.402, parity r83, live13: 45 of 46 attacking
