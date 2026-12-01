@@ -184,6 +184,8 @@ fn every_removed_arm_names_a_ledger_key_and_its_shipped_value() {
         ("status.CROWN_PULSE_SHARE", "pulse_percent"),
         ("status.RING_STOP_LANDING", "buff_only"),
         ("status.LIFT_DESCENT_STEP", "stands"),
+        ("status.GUARD_PRESS_ATTRACT", "pulled"),
+        ("status.LIFT_CAST_END_SHOT", "dropped"),
     ];
     for (k, a) in collapsed {
         let (sec, key) = k.split_once('.').unwrap();
