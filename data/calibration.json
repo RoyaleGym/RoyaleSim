@@ -6043,7 +6043,7 @@
       "meaning": "What a hit does to a unit carrying a buff whose DamageReduction is r (1..=100): each hit, a > 0, becomes max(1, a x (100 - r) / 100), the division truncating, before the unit's shield takes the tick's sum. The unit's own drains and deaths (a building's lifetime drain and expiry, a delayed kamikaze's drain, a kamikaze's death on its fire) are not reduced.",
       "open": "Whether two hits on one tick are reduced one by one (as here: 2 at 100) or summed first (1). Whether a reduction reaches a building's lifetime drain (not here). A negative DamageReduction (DarkElixirBuff, -100) is refused by the loader. The doomed-target count (targeting.DOOMED_TARGET_DROP) counts the full damage in flight at a reduced unit.",
       "promotion_rules": "The test file (crates/royalesim/tests/idle_buff.rs) passes. The partial reduction is read at 15 and 60 and measured at 65 (provenance). Test of the 65: crates/royalesim/tests/monk_deflect.rs.",
-      "engine": "combat.rs reduce_hit (the arithmetic), damage_reduction_of (the strongest of the unit's buff slots and of its own idle buff while that is on), resolve, land_at_once and killed_this_tick (each hit as Resolve lands it; a hit marked Hit::own lands whole). card.rs RawBuff::convert loads the column, 1..=100. Test: crates/royalesim/tests/idle_buff.rs."
+      "engine": "combat.rs reduce_hit (the arithmetic), damage_reduction_of (the strongest of the unit's buff slots and of its own idle buff while that is on), resolve and killed_this_tick (each hit as Resolve lands it; a hit marked Hit::own lands whole). card.rs RawBuff::convert loads the column, 1..=100. Test: crates/royalesim/tests/idle_buff.rs."
     },
     "IDLE_BUFF": {
       "value": "client16402_on_through_deploy",
@@ -6307,7 +6307,7 @@
       "provenance": "Wiki Tesla: 'while hidden it cannot be targeted or damaged by anything, including spells'. Enforced at ONE choke point, combat.rs `resolve` when the damage buffer is applied: every hit on a Hidden building is dropped whatever wrote it (attack, projectile, spell, rolling Log, death damage) -- except the building-lifetime expiry hit, which carries Hit.ignores_hide and always lands (a Tesla whose 40 s are up dies under ground). The false arm lets every hit land (targeting stays blocked).",
       "candidates": [true, false],
       "promotion_rules": "Fireball a Tesla that is under ground with nothing near it: its hp is unchanged when it next rises (true) or reduced by the Fireball's damage (false).",
-      "engine": "state.rs Calib::hide_hidden_immune, read by combat.rs untouchable_now for resolve, straight_hits and land_at_once"
+      "engine": "state.rs Calib::hide_hidden_immune, read by combat.rs untouchable_now for resolve and straight_hits"
     },
     "HIDE_DELAY_MEANING": {
       "value": "idle_time_without_target",
@@ -8385,7 +8385,7 @@
       "meaning": "untouchable: a unit under ground is nobody's target, no hit, area, roll or strike lands on it, no buff, stun or push applies to it, it wakes no Goblin Hut and no unit meets it in contact. ordinary_troop: it is an ordinary troop at its tunnel position, apart from its walk.",
       "open": "Whether a unit under ground collides; whether a spell whose area must cover it (a positive control) leaves it untouched.",
       "promotion_rules": "A scenario with a spell whose area certainly covers the tunnel path and a unit standing on it.",
-      "engine": "target.rs can_target, combat.rs resolve, straight_hits and land_at_once (through untouchable_now), spell.rs eligible, state.rs apply_effects, phase_path16402_for (contact bodies), phase_path (the pre-2026 path models) and life_wakers; collide.rs is_mobile_unit leaves a unit under ground out of the frame-planned models' separation under either value"
+      "engine": "target.rs can_target, combat.rs resolve and straight_hits (through untouchable_now), spell.rs eligible, state.rs apply_effects, phase_path16402_for (contact bodies), phase_path (the pre-2026 path models) and life_wakers; collide.rs is_mobile_unit leaves a unit under ground out of the frame-planned models' separation under either value"
     },
     "SPAWN_PATHFIND_MORPH_BIRTH": {
       "value": "one_drain_step",
@@ -8644,7 +8644,7 @@
       "meaning": "Whether an attached rider is a target and takes hits. untargetable_immune: while its mount lives nobody targets it (target.rs can_target), no spell's area, strike or push reaches it (spell.rs eligible), a straight shot passes it, a buff, stun or push landing on it is dropped (state.rs apply_effects) and a hit written on it is dropped in Resolve (combat.rs resolve). targetable_damageable: an ordinary target that takes every hit; it is still never pushed.",
       "candidates": ["untargetable_immune", "targetable_damageable"],
       "promotion_rules": "The 15.535.29 ram-rider-targetability scenario: an attacker with no lock that has the rider nearer than the Ram, and an area spell on the pair; whether the rider is taken, and whether its hp moves.",
-      "engine": "target.rs riders_immune, rider_untouchable, can_target; spell.rs eligible; combat.rs resolve, land_at_once, straight_hits; state.rs apply_effects, life_wakers"
+      "engine": "target.rs riders_immune, rider_untouchable, can_target; spell.rs eligible; combat.rs resolve, straight_hits; state.rs apply_effects, life_wakers"
     },
     "DIES_WITH_MOUNT": {
       "value": "same_tick_full_hp",
