@@ -42,7 +42,7 @@
 //!   * `tunnel_territory_own_half` -- a tunnelling card keeps its kind's territory: (5) goes red.
 //!   * `drill_footprint_from_dig` -- the Drill is placed on its dig's 0-radius footprint: (6) and (8) go red.
 //!   * `tunnel_walker_costs` -- the dig's route priced as a walker's, lane bonus included: (7) goes red.
-//!   * `drill_surfaces_as_dig` -- the dig comes up as itself, no building: (8), (9) and (10) go red.
+//!   * `drill_surfaces_as_dig` -- the dig comes up as itself, no building: (8) and (9) go red.
 //!   * `morph_birth_full_hp` -- the building comes up at full hitpoints: (8) and (9) go red.
 //!   * `death_ring_facing` -- the listed units keep the facing ring: (9) goes red.
 //!   * `hash_skips_tunnel` -- the destination is not hashed: (11) goes red.
@@ -61,7 +61,7 @@ use royalesim::card::{CardDb, CardKind, CardSource};
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::path16402::{self, PathFinder, CELL};
 use royalesim::path2026;
-use royalesim::state::{BattleConfig, BattleState, DeployError, SpawnPathfind, SpawnPathfindMorphArea, SpawnPathfindStart};
+use royalesim::state::{BattleConfig, BattleState, DeployError, SpawnPathfind, SpawnPathfindStart};
 use royalesim::{EntityId, Team};
 
 /// Native units to a world point.
@@ -101,13 +101,6 @@ fn board_with(cfg: BattleConfig) -> BattleState {
 
 fn board() -> BattleState {
     board_with(config_pre_flip())
-}
-
-/// The shipped config with client 15.535.29's movement.SPAWN_PATHFIND_MORPH_AREA = at_surface, (10)'s scene's.
-fn at_surface() -> BattleConfig {
-    let mut cfg = config_pre_flip();
-    cfg.calib.spawn_pathfind_morph_area = SpawnPathfindMorphArea::AtSurface;
-    cfg
 }
 
 /// One live unit read after a tick.
@@ -472,50 +465,9 @@ fn the_building_deploys_20_frames_drains_from_f_plus_21_and_leaves_its_pair_on_t
 // ---------------------------------------------------------------------------
 // (10)
 
-/// Plant: drill_surfaces_as_dig.
-#[test]
-fn goblin_drill_damage_lands_on_the_buildings_first_frame() {
-    // run 1: the building's first frame F
-    let first_frame = || -> u32 {
-        let mut s = board_with(at_surface());
-        s.deploy(Team::Blue, "GoblinDrill", at((3500, 23500))).expect("play the Drill");
-        let bname = drill_building(&s);
-        for _ in 0..200 {
-            s.tick();
-            if snap(&s, Team::Blue, &bname).is_some() {
-                return s.tick_count();
-            }
-        }
-        panic!("the building never came up");
-    };
-    let f = first_frame();
-    // run 2, the same battle: a red Knight put down on F - 5 beside the destination, still deploying on F, where the
-    // dig cannot see it (it is under ground and untouchable)
-    let mut s = board_with(at_surface());
-    let dest = s.deploy(Team::Blue, "GoblinDrill", at((3500, 23500))).expect("play the Drill");
-    while s.tick_count() < f - 5 {
-        s.tick();
-    }
-    s.spawn_unit(Team::Red, "Knight", at((4500, 22000)), None).expect("put the Knight down");
-    let mut hp = Vec::new();
-    while s.tick_count() < f {
-        s.tick();
-        let k = snap(&s, Team::Red, "Knight").expect("the Knight stands");
-        hp.push((s.tick_count(), k.hp, k.max_hp, dist(k.pos, dest)));
-    }
-    let (t, h, max, d) = *hp.last().expect("a frame");
-    assert_eq!(t, f, "the scene drifted: the building's first frame");
-    assert!(snap(&s, Team::Blue, &drill_building(&s)).is_some(), "the scene drifted: the building is not up on F");
-    let (_, before, _, _) = hp[hp.len() - 2];
-    assert_eq!(before, max, "the scene drifted: the Knight was hit before F");
-    assert!(d <= 2000, "the scene drifted: the Knight stands {d} from the destination");
-    // Damage 33 at the building's level, 11: floor(33 x 256%) = 84 (client 15.535.29; 58 at level 7)
-    assert_eq!(max - h, 84, "GoblinDrillDamage on the building's first frame");
-}
-
-/// (10b) movement.SPAWN_PATHFIND_MORPH_AREA = client16402_two_ticks_late (client 16.402, parity's r64 census: the Drill's
-/// surfacing hit on a crown tower on F + 2, 20 of 21 rises): (10)'s Knight is untouched through F + 1 and takes the 84 on
-/// F + 2; under at_surface (the vacuity check) on F. Plant: morph_area_at_surface.
+/// (10) movement.SPAWN_PATHFIND_MORPH_AREA = client16402_two_ticks_late (client 16.402, parity's r64 census: the Drill's
+/// surfacing hit on a crown tower on F + 2, 20 of 21 rises): a red Knight put down on F - 5 beside the destination is
+/// untouched through F + 1 and takes the 84 (Damage 33 at level 11, floor(33 x 256%)) on F + 2. Plant: morph_area_at_surface.
 #[test]
 fn under_client16402_two_ticks_late_the_drill_damage_lands_on_f_plus_2() {
     let knight = |cfg: fn() -> BattleConfig| -> (u32, Vec<(u32, i32, i32)>) {
@@ -551,9 +503,6 @@ fn under_client16402_two_ticks_late_the_drill_damage_lands_on_f_plus_2() {
     assert_eq!(h1, max, "client16402_two_ticks_late: the Knight hit by F + 1: {hp:?}");
     let (h2, _) = on(&hp, f + 2);
     assert_eq!(max - h2, 84, "client16402_two_ticks_late: GoblinDrillDamage not on F + 2: {hp:?}");
-    let (f, hp) = knight(at_surface);
-    let (h0, max) = on(&hp, f);
-    assert_eq!(max - h0, 84, "at_surface: GoblinDrillDamage not on F: {hp:?}");
 }
 
 // ---------------------------------------------------------------------------

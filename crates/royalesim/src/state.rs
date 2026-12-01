@@ -4990,9 +4990,6 @@ calib_enum!(
     /// knockback.CREATION_STEP_OFFSET -- how a creation-tick knock's first ladder step (a `now` push that is not a combo's
     /// at-hit one, stepped on the hit's tick by `ladder_step_now`) is turned (state.rs `apply_effects`).
     CreationStepOffset {
-        /// The engine's: a creation-tick knock's first step (`ladder_step_now`) is straight toward the ladder's target, and
-        /// the victim's offset keeps the move pass's decay of that tick.
-        Unrotated = "unrotated",
         /// Client 16.635 (parity r98, the oracle's il-mg-16635 set: 5 of 7 boulder creation-tick first steps on victims
         /// holding a nonzero avoidance offset exact within 0.4 degrees once turned): that step turns by the victim's
         /// start-of-tick offset (Scratch::pre_offset), restored to the victim, as the move pass turns every later ladder
@@ -6883,14 +6880,6 @@ calib_enum!(
         /// ladder (knockback.DISPLACEMENT_LAW) on the target for the entry's melee pushback, straight away from the
         /// attacker's start-of-tick centre, its first step on the hit's own tick.
         LadderFromAttackerHitTick = "client15535_ladder_from_attacker_hit_tick",
-        /// client15535_ladder_from_attacker_hit_tick, the hit landing in the attack pass before the move: a victim
-        /// walking on the hit's tick takes no walk there, its ladder armed from its start-of-move point and its first
-        /// step the tick's only move (the engine lands the push in Resolve, after the walk: `apply_effects` undoes the
-        /// walk). Measured on client 15.535.29 (monk_knock_census.py, every Monk third-hit knock in the captures): the 2
-        /// walking victims moved a pure first step of 249 straight away from the Monk out of their start-of-tick point,
-        /// with no walk (sp-champ-Monk-recharge-q20-s0 t302, a Giant walking (10, -50): (-164, -187), the engine (-153,
-        /// -242), its walk and a step off its walked point; t831 the same); the 6 standing ones fit both arms.
-        Client15535LadderArmedAtHit = "client15535_ladder_armed_at_hit",
     }
 );
 calib_enum!(
@@ -8020,13 +8009,6 @@ calib_enum!(
     CastHoldHeading {
         /// The engine's: the cast hold is a stun, the unit's attack phase idle, so its heading counts as a walker's.
         Counted = "counted",
-        /// Its heading does not count, as an attacking unit's does not: a walker whose scan finds it turns (a dynamic
-        /// blocker: the offset set once, then decaying). Read on client 15.535.29: sp-sk-souls-own-s0 t311, a Skeleton
-        /// walking past the Skeleton King, exact on t310, turned the full 190 on his cast's first frame (behaviour state
-        /// 10), the offset then decaying 10 a tick through the cast; the Dark Prince the Hero Dark Prince's cast puts
-        /// down beside him turned 190 on its first frame, 5 of 5 (Oracle's sp-hero2-DarkPrince-charge, -melee, -mount,
-        /// -still s0 and s1). The engine's stayed 0 in all six.
-        Client15535NotCounted = "client15535_not_counted",
         /// client15535_not_counted, and a Little Prince held by his press (the guard's hold on him: his stand after the
         /// cast, `guard_hold_on`) counts no heading either (parity's r73 census of the live9 set (client 16.402): every walker whose look circle reached a Little Prince standing after his press (client state 0) turned by the avoidance step with him counted, 3 of 3, exact to the native (061053 t1264, 012840 t2711, 193751 t1850); the engine counted him in 1 of 3 (still inside its cast clock)).
         Client16402ThroughStand = "client16402_through_stand",
@@ -8492,13 +8474,6 @@ calib_enum!(
         /// The engine's: no body while he dashes; a body again from the tick after the landing (his chain's Landed
         /// phase), so a unit he landed on pushes him, and he it, at once.
         LandedBody = "landed_body",
-        /// No body in the Landed phase either, nor on the tick his chain ends (`Scratch::chain_ended`): a body again from
-        /// the tick after. Measured on client 15.535.29 (every Golden Knight landing with a unit overlapping him): after
-        /// his chain's last landing on L he moved by no contact on L + 1 and L + 2 and was pushed from L + 3, 3 of 3
-        /// (sp-champ-GK-recharge2-s0 t484, a Golem 1,165 off, (92, -118) on t487 and (96, -115) on t488, the engine's same
-        /// pushes on t485 and t486; sp-champ-GoldenKnight-delay60-s0 t239, a Knight 1,047 off, (-51, -35) on t242;
-        /// sp-champ-GK-gk2-s0 t189 from L + 4); the unit he landed on was not pushed on those ticks either.
-        Client15535NoBodyToEnd = "client15535_no_body_to_end",
         /// Client 16.402: client15535_no_body_to_end, and no body in the Poise between hops either (parity's r74 census of the live11 set (client 16.402): the Golden Knight stood unmoved on 135 of 135 Poise ticks between hops with a ground unit overlapping him, and on 68 of 68 chain end + 1 ticks; moved on 61 of 67 end + 2 ticks).
         Client16402NoBodyInPoise = "client16402_no_body_in_poise",
     }
@@ -9186,12 +9161,6 @@ calib_enum!(
         /// The engine's: none (the step is straight toward the ladder's target); the move pass's decay of the victim's
         /// offset on the hit's tick stands, and the later steps turn by the decayed offset.
         Unrotated = "unrotated",
-        /// The victim's offset at the start of the hit's tick, restored with its point and stomp clock (it took no update
-        /// of its own on that tick), the first step turned by it as the move pass turns every later ladder step. Measured on
-        /// client 15.535.29: 20 of 20 clean ladders whose victim held a nonzero offset exact under the held offset, 0 under
-        /// none; the Monk's knocks on deploying victims (sp-champ-Monk-recharge-q20-s0 t774, offset -170: first step
-        /// (-193, 158), where the engine stepped (56, 243); t892) exact 13 of 13 steps each.
-        Client15535HeldOffset = "client15535_held_offset",
     }
 );
 calib_enum!(
@@ -10513,8 +10482,6 @@ calib_enum!(
     /// movement.LANE_SWITCH_FIRST_STEP_CONTACT -- whether a Mighty Miner's lane switch (`lane_pass`) meets the units his first
     /// underground step overlaps (the path pass's bodies).
     LaneSwitchFirstStepContact {
-        /// The engine's: the whole switch runs as a tunnel; he meets nothing.
-        Tunnel = "tunnel",
         /// Client 16.635 (parity r94, live15n 20261103-191213-A): on his first underground step he is a body to the separation
         /// scans from his new point (no avoidance scan meets him), so a unit he overlaps is pushed by the contact law; his later
         /// steps push nothing.
@@ -10525,9 +10492,6 @@ calib_enum!(
     /// knockback.CREATION_HIT_KNOCK -- when a one-way shot's creation-tick hit (combat.rs `fire`, the Attack phase's test on its
     /// launch point: a Bowler's boulder) moves its victim, and whether the victim's own update of that pass runs.
     CreationHitKnock {
-        /// The engine's: the push is armed at Resolve and the next tick's move pass takes its first step; the victim's
-        /// update of the hit's tick runs (a strike due on it lands).
-        NextTick = "next_tick",
         /// Client 16.635 (parity r94, live15n): a victim created after the firer is knocked inside the firer's own update of
         /// the creation-order pass: its ladder's first step is taken on the hit's tick (`ladder_step_now`) and it strikes
         /// nothing on that tick. A victim created before the firer as under next_tick.
@@ -10602,8 +10566,6 @@ calib_enum!(
     /// movement.GROUNDED_FLIER_BODY -- the layer of a flier a Vines catch holds to the ground (entity.rs `grounded_ms`) in the
     /// move pass's bodies (move16402 `Body::air`).
     GroundedFlierBody {
-        /// The engine's: the air layer, as every flier (only targeting and the hit filters read the window).
-        AirLayer = "air_layer",
         /// Client 16.635 (parity r95, the oracle's il-mg-16635 set): the ground layer while the window runs: it pushes
         /// overlapping ground units, deploying ones too, and starts avoidance offsets (2 of 2 caught Minion Giants: a
         /// deploying Dark Prince under one pushed 149 a tick, two Skeleton Warriors under the other).
@@ -10914,8 +10876,6 @@ calib_enum!(
     FlyDirectPaths {
         /// The column is not read: every flyer aims at its route's next cell (the engine before this key).
         NotRead = "not_read",
-        /// A FlyDirectPaths flyer aims at its goal's position every tick (client 15.535.29: 482 of 484 ticks).
-        Read = "read",
         /// Client 16.635 (parity r90, live15n): it aims at the reach point on its goal, its Range plus its own radius short of
         /// the goal's position on the line to itself (`move16402::direct_aim`), as the empty-route walk does; the route stays
         /// its cell.
@@ -10927,8 +10887,6 @@ calib_enum!(
     LadderEndRoute {
         /// The route is dropped the tick the ladder ends; the replan gate finds it empty the next tick.
         Client16402Dropped = "client16402_dropped",
-        /// The route waits out the ladder as it is, and the unit walks it on (client 15.535.29: 135 of 154 ladders).
-        Client15535Kept = "client15535_kept",
     }
 );
 calib_enum!(
@@ -10956,12 +10914,6 @@ calib_enum!(
         /// The engine before the 2026-09-28 round 9 flip: the lander is a contact body for the units the move pass
         /// updates after it on its landing tick L, so a neighbour updated later is pushed on L.
         LandingTick = "landing_tick",
-        /// Shipped since the 2026-09-28 round 9 flip.
-        /// It is not one until L + 1, when the pass rebuilds the bodies. Read on client 15.535.29 (sweep-RoyalHogs t291:
-        /// a Hog lands overlapping another, neither is pushed on L, and the lander takes a walk-plus-push step on
-        /// L + 1) and client 16.402 (20260920-002736, both seats, t545: the neighbour walks its plain step on L and
-        /// the pair push apart on L + 1). The other 8 landings of the corpus traces have no overlapping neighbour.
-        NextTick = "client_next_tick",
         /// Client 16.635 (parity r90, live15n): on L it is a body in the AIR layer for the units updated after it (a flier made
         /// on its landing point is pushed off it on L); ground units' scans skip it, as under client_next_tick.
         Client16635AirBodyOnLandingTick = "client16635_air_body_on_landing_tick",
@@ -11280,13 +11232,6 @@ calib_enum!(
     TroopDeathPushback {
         /// The engine's: the column is not read for a troop; its death blow only damages.
         NotRead = "not_read",
-        /// Every unit the death blow hits that a spell's push could move (spell.rs `push_from`: troops, IgnorePushback
-        /// respected) takes the knockback ladder of DeathPushBack from the death point; its first step on the death
-        /// tick when the troop was struck down in the sequential pass (`Scratch::pass_struck`), else on the next.
-        /// Client 15.535.29: 43 of 43 enemies within reach of a dying Golem or Golemite pushed straight out (249, 249,
-        /// 225 ... for the Golem; 174, 149 ... for the Golemite); the first step on the death tick 27 of 29 times the
-        /// troop was struck in the pass, on the next tick 14 of 14 times a shot killed it.
-        Client15535Ladder = "client15535_ladder",
         /// client15535_ladder's pushes, armed WITH THE DEATH BLOW: queued in the death tick's Reap and armed at the next
         /// tick's Resolve, after the buffered blow lands there (combat.DEATH_DAMAGE_TICK = next_tick), the first step in
         /// the move after (T + 2, T the first frame without the troop) however it died. Client 16.402 (parity's r63
@@ -11718,9 +11663,6 @@ calib_enum!(
     /// movement.SPAWN_PATHFIND_MORPH_AREA -- see `surface` and `morph_areas_due`: when the building a tunneller leaves
     /// (the Goblin Drill's) puts its spawn area (GoblinDrillDamageArea) down.
     SpawnPathfindMorphArea {
-        /// On the tick the dig comes up (`surface`, the Path phase): its hit lands on the building's first frame F. Client
-        /// 15.535.29 (tests/spawn_pathfind.rs (10): 84 from a Knight on F at level 11).
-        AtSurface = "at_surface",
         /// Two ticks later, in the same pass (`morph_areas_due`), at the building's point while it stands: its hit on
         /// F + 2. Client 16.402 (parity's r64 census over the ob3 live set: every Goblin Drill rise beside a crown tower,
         /// the tower's drop on F + 2 in 20 of 21 paired rises, the engine's on F; the building's record names its area
@@ -11798,9 +11740,6 @@ calib_enum!(
     /// knockback.GUARD_PUSH_ATTACK_RESET -- see `guard_moves` and `guard_push_reset`: what the Little Prince's guard's
     /// push does to an attacking troop's swing.
     GuardPushAttackReset {
-        /// The engine before this key: the push only starts the knockback ladder (`rearm_ladder`); the swing freezes
-        /// through it (`Entities::knocked`) and runs on after.
-        Frozen = "frozen",
         /// A push that lands (a ladder armed) interrupts the attack as a landed knock does (`guard_push_reset`:
         /// knockback.ATTACK_RESET's rule, the swing to Idle at 0 and the lock let go, the load timer by
         /// knockback.PUSH_LOAD_TIMER). Client 16.402 (parity's r65 census over the ob5 live set: 143 of 147 attacking
@@ -11917,8 +11856,6 @@ calib_enum!(
     /// (state.rs `phase_path16402_for`, `move_towards_extra`'s state4_ground; the pushback, slide and pull branches already
     /// leave a flyer out).
     DeployWaterEdge {
-        /// The engine's: a deploying flyer pushed by contact stops on the bank too.
-        EveryDeployingUnit = "every_deploying_unit",
         /// Client 16.402: a deploying flyer crosses the water like any flyer; a ground one stops on the bank.
         Client16402GroundOnly = "client16402_ground_only",
     }
@@ -12192,8 +12129,6 @@ calib_enum!(
     /// movement.SPAWN_PATHFIND_SURFACE_CONTACT -- a tunneller's first ticks above ground (state.rs `surface`, the move pass's
     /// bodies and scans; `WarpBoard::surfaced`).
     SpawnPathfindSurfaceContact {
-        /// The engine's: a body from the surfacing tick on.
-        BodyOnSurface = "body_on_surface",
         /// Client 16.402: no body and no scan of its own on the surfacing tick and the next; it pushes and is pushed from the
         /// surfacing + 2.
         Client16402FromSurfacePlus2 = "client16402_from_surface_plus_2",
@@ -12356,8 +12291,6 @@ calib_enum!(
 calib_enum!(
     /// knockback.UPPERCUT_THROW_AIM -- the Evo Mega Knight's throw's aim (state.rs `uppercut_pass`).
     UppercutThrowAim {
-        /// The engine's and client 15.535.29's one scene: the thrown unit's own king tower.
-        OwnKing = "own_king",
         /// Client 16.402: the nearest crown tower of the thrown unit's side still standing, re-aimed each step.
         Client16402NearestOwnTower = "client16402_nearest_own_tower",
     }
@@ -12461,8 +12394,6 @@ calib_enum!(
 calib_enum!(
     /// knockback.DASH_IMMUNE_PUSH -- a dash-immune unit and a spell's pushback (spell.rs `pushable`; entity.rs `dash_immune`).
     DashImmunePush {
-        /// The engine's: a unit whose dash drops its damage is still pushed.
-        Pushed = "pushed",
         /// Client 16.402: on the ticks its damage is dropped it is not pushed either.
         Client16402UnpushedWhileImmune = "client16402_unpushed_while_immune",
     }
@@ -12764,9 +12695,6 @@ calib_enum!(
     /// knockback.UPPERCUT_ROOT_WINDOW -- where the root after an Evo Mega Knight's uppercut falls (state.rs `uppercut_pass`;
     /// the root's figures are the evo table's root_delay_ms and root_ms).
     UppercutRootWindow {
-        /// The engine's: the point is kept from root_delay after the hit (H + 20, the ladder's last step) for root_ms, so it
-        /// walks again on H + 28.
-        OnDelay = "on_delay",
         /// Client 16.402 (parity r83, live13): free on H + 21 (its own step), its point kept H + 22 .. H + 30, walking again on
         /// H + 31.
         Client16402AfterAFreeStep = "client16402_after_a_free_step",
@@ -12776,8 +12704,6 @@ calib_enum!(
     /// movement.DASH_STAND_HEADING -- a dasher (card.dash) standing before its dash, as a body in its neighbours' avoidance
     /// (state.rs `phase_path16402_for`'s Body list; Entities::wait_out).
     DashStandHeading {
-        /// The engine's: it steers its neighbours by its heading as a walker does.
-        Counted = "counted",
         /// Client 16.402 (parity r83, live13): one whose stand began on the tick its post-kill wait ran out steers no neighbour
         /// by its heading through that stand (the client never takes it out of its attack state); a stand from a walk counts.
         Client16402AttackStandUncounted = "client16402_attack_stand_uncounted",
@@ -12926,8 +12852,6 @@ calib_enum!(
     /// knockback.PINGPONG_WAIT_RESET -- whether a landed knock resets the attack of a unit whose own pingpong throw is
     /// still out (combat.rs `throwers_out`: the Executioner's axe), state.rs `apply_effects`.
     PingpongWaitReset {
-        /// The engine's: knockback.ATTACK_RESET resets it as any other attack (Idle, progress 0).
-        Reset = "reset",
         /// Client 16.402 (parity r85, live14): the knock leaves its attack as it is (phase, progress, lock, target); it
         /// slides, stands, and its progress steps again when the throw is back.
         Client16402WaitKept = "client16402_wait_kept",
@@ -16509,9 +16433,6 @@ struct Scratch {
     /// Every entity's position at the start of the Move phase's walk (AFTER the
     /// knockback slides), for the charge accumulator's net-move reading.
     pre: Vec<Vec2>,
-    /// Every entity's stomp clock and move-tick count at the start of the Path phase, before the move pass advances
-    /// them, so a walk undone after the pass (knockback.COMBO_PUSHBACK's at-hit arm) takes its clock's advance with it.
-    pre_stomp: Vec<(i32, u32)>,
     /// Every entity's avoidance offset at the start of the Path phase, before the move pass decays it, so a walk undone
     /// after the pass (knockback.COMBO_PUSHBACK's at-hit undo) gives its offset back under knockback.COMBO_STEP_OFFSET =
     /// client15535_held_offset.
@@ -21815,10 +21736,6 @@ impl BattleState {
                     if !at_top {
                         self.note_mount_facings();
                     }
-                    // Every entity's stomp clock and move-tick count before this tick's move pass advances them
-                    // (`Scratch::pre_stomp`; the 16.402 move pass runs here, phase_move only applies its deltas).
-                    self.scratch.pre_stomp.clear();
-                    self.scratch.pre_stomp.extend(self.ents.stomp_clock.iter().copied().zip(self.ents.move_ticks.iter().copied()));
                     self.scratch.pre_offset.clear();
                     self.scratch.pre_offset.extend(self.ents.avoid_offset.iter().copied());
                     // The dash chains' phases for this tick's move pass (`chain_pass`).
@@ -30957,7 +30874,7 @@ impl BattleState {
             // entry casting, its hold running: `casting_heroes`) steers no neighbour by its heading.
             let mut cast_heading_off = vec![false; cap];
             #[cfg(not(clash_plant = "cast_heading_counted"))]
-            if matches!(calib.cast_hold_heading, CastHoldHeading::Client15535NotCounted | CastHoldHeading::Client16402ThroughStand) {
+            if calib.cast_hold_heading == CastHoldHeading::Client16402ThroughStand {
                 for u in self.hero_units.iter().filter(|u| u.casting && e.is_alive(u.id)) {
                     let i = u.id.index as usize;
                     if e.stun_ms[i] > 0 {
@@ -31030,7 +30947,7 @@ impl BattleState {
             // on this tick, is no contact body (client 15.535.29: pushed from his last landing + 3, 3 of 3).
             // PLANT (regression) chain_landed_is_body: the new arm's landed champion is a body at once.
             #[cfg(not(clash_plant = "chain_landed_is_body"))]
-            let landed_off = matches!(calib.chain_landed_body, ChainLandedBody::Client15535NoBodyToEnd | ChainLandedBody::Client16402NoBodyInPoise);
+            let landed_off = calib.chain_landed_body == ChainLandedBody::Client16402NoBodyInPoise;
             #[cfg(clash_plant = "chain_landed_is_body")]
             let landed_off = false;
             // movement.CHAIN_LANDED_BODY = client16402_no_body_in_poise: no body in the Poise between hops either. Measured on
@@ -31539,14 +31456,9 @@ impl BattleState {
                             }
                         }
                     }
-                    // knockback.LADDER_END_ROUTE = client15535_kept: the route waits out the ladder as it is and the unit
-                    // walks it on (client 15.535.29: 135 of 154 ladders); client16402_dropped: the path is dropped the tick
-                    // the ladder ends, and the replan gate finds it empty next tick.
-                    #[cfg(not(clash_plant = "ladder_end_route_dropped"))]
-                    let keeps_route = calib.ladder_end_route == LadderEndRoute::Client15535Kept;
-                    #[cfg(clash_plant = "ladder_end_route_dropped")]
-                    let keeps_route = false; // PLANT (regression): the 15.535.29 arm still drops the route at the ladder's end.
-                    if rem < 0 && !keeps_route {
+                    // knockback.LADDER_END_ROUTE = client16402_dropped: the path is dropped the tick the ladder ends, and the
+                    // replan gate finds it empty next tick.
+                    if rem < 0 {
                         routes[i].clear();
                         goals[i] = None;
                         segs[i] = Vec2::default();
@@ -32824,14 +32736,10 @@ impl BattleState {
                 let still = held_walk;
                 #[cfg(clash_plant = "held_contact_walks")]
                 let (still, native_speed) = (false, if held_walk { e.speed[i] / K } else { native_speed }); // PLANT (regression): a held unit takes its walking step at its own speed.
-                // movement.FLY_DIRECT_PATHS = read: a FlyDirectPaths flyer (the Skeleton Barrel) aims at its goal's
-                // position (`target_abs`: its target, or the tower it heads for) every tick, not at its route's next cell;
-                // the cell stays its route. Client 15.535.29: 482 of 484 ticks where the two aims part
-                // (sp-form-SkeletonBalloon-evo-s0's three barrels); every other flyer took its route's cell.
+                // movement.FLY_DIRECT_PATHS: a FlyDirectPaths flyer (the Skeleton Barrel) aims at its goal (`target_abs`: its
+                // target, or the tower it heads for) every tick, not at its route's next cell; the cell stays its route.
                 #[cfg(not(clash_plant = "fly_direct_paths_ignored"))]
-                let fly_direct_aim = if card.fly_direct_paths && calib.fly_direct_paths == FlyDirectPaths::Read {
-                    target_abs
-                } else if card.fly_direct_paths && calib.fly_direct_paths == FlyDirectPaths::Client16635ReachPoint {
+                let fly_direct_aim = if card.fly_direct_paths && calib.fly_direct_paths == FlyDirectPaths::Client16635ReachPoint {
                     // client16635_reach_point: the reach point on the goal (client 16.635, parity r90, live15n: the Skeleton
                     // Balloon's steps 355 of 355, the goal's centre 345 of 355; 20261103-224743-A's first divergence grew
                     // from one such step). PLANT (regression) fly_reach_point_centre: the new arm aims at the centre.
@@ -37107,42 +37015,6 @@ impl BattleState {
                     }
                 }
                 spell::Knock::Push { src, strength, caster, now, .. } => {
-                    // knockback.COMBO_PUSHBACK = client15535_ladder_armed_at_hit: a combo hit (the only push landing with
-                    // `now`) landed in the attack pass, before the move: the victim's walk of this tick is undone, and the
-                    // ladder is armed and stepped from its start-of-move point (`Scratch::pre`). The walk's stomp clock
-                    // advance goes with it (`Scratch::pre_stomp`): the victim took no update of its own on the hit's tick,
-                    // so its next pause comes a whole cycle of walk ticks on (client 15.535.29, sp-champ-Monk-recharge-q20-s0's
-                    // Giant: 4 walk ticks before the hit, 9 after the ladder, then its pause, where the engine paused after 8).
-                    // PLANT (regression) combo_push_keeps_clock: the undone walk keeps its clock's advance.
-                    // PLANT (regression) combo_push_after_walk: the new arm pushes from the walked point.
-                    #[cfg(not(clash_plant = "combo_push_after_walk"))]
-                    let at_hit = now && c.combo_pushback == ComboPushback::Client15535LadderArmedAtHit;
-                    #[cfg(clash_plant = "combo_push_after_walk")]
-                    let at_hit = false;
-                    if at_hit {
-                        if let Some(p) = self.scratch.pre.get(i).copied() {
-                            self.ents.pos[i] = p;
-                        }
-                        #[cfg(not(clash_plant = "combo_push_keeps_clock"))]
-                        if let Some((clock, k)) = self.scratch.pre_stomp.get(i).copied() {
-                            self.ents.stomp_clock[i] = clock;
-                            self.ents.move_ticks[i] = k;
-                        }
-                    }
-                    // knockback.COMBO_STEP_OFFSET = client15535_held_offset: the victim's offset goes back to its
-                    // start-of-tick value with its point (the move pass's decay undone with its walk), and the hit tick's
-                    // step turns by it (client 15.535.29: 20 of 20 held-offset ladders; the Monk's t774 Ice Golemite
-                    // stepped (-193, 158) at -170, where the unturned step is (56, 243)).
-                    // PLANT (regression) combo_step_unrotated: the new arm's first step takes no rotation.
-                    #[cfg(not(clash_plant = "combo_step_unrotated"))]
-                    let held = at_hit && c.combo_step_offset == ComboStepOffset::Client15535HeldOffset;
-                    #[cfg(clash_plant = "combo_step_unrotated")]
-                    let held = false;
-                    if held {
-                        if let Some(o) = self.scratch.pre_offset.get(i).copied() {
-                            self.ents.avoid_offset[i] = o;
-                        }
-                    }
                     // knockback.CREATION_STEP_OFFSET = client16635_start_offset: a creation-tick knock's first step (a push
                     // `phase_attack_for` noted in Scratch::creation_steps: a fresh shot's creation-tick hit; not a combo's push, not a
                     // jump blow) turns by the victim's start-of-tick offset, which it keeps (its update of the hit's tick was the
@@ -37157,7 +37029,7 @@ impl BattleState {
                     #[cfg(clash_plant = "creation_turn_unmarked")]
                     let marked = true;
                     #[cfg(not(clash_plant = "creation_step_unturned"))]
-                    let creation_turn = now && !at_hit && marked && c.creation_step_offset == CreationStepOffset::Client16635StartOffset;
+                    let creation_turn = now && marked && c.creation_step_offset == CreationStepOffset::Client16635StartOffset;
                     #[cfg(clash_plant = "creation_step_unturned")]
                     let creation_turn = {
                         let _ = marked;
@@ -39336,7 +39208,7 @@ impl BattleState {
                     let crown = card.death_crown_pct.unwrap_or(card.crown_tower_damage_percent);
                     #[cfg(clash_plant = "death_crown_pct_unread")]
                     let crown = card.crown_tower_damage_percent;
-                    let push = (matches!(self.cfg.calib.troop_death_pushback, TroopDeathPushback::Client15535Ladder | TroopDeathPushback::Client16402WithBlow)
+                    let push = (self.cfg.calib.troop_death_pushback == TroopDeathPushback::Client16402WithBlow
                         && card.death_pushback > 0
                         && self.ents.kind[i] == EntityKind::Troop)
                         .then_some(card.death_pushback);
@@ -39387,7 +39259,7 @@ impl BattleState {
                     // move pass), else on the next. Client 15.535.29: 43 of 43 enemies in reach of a dying Golem or Golemite
                     // pushed (sp-f2-cagefb-s0 t928: a Goblin Brawler 1,342 from the Golem stepped 248, 249, 223 ... away).
                     #[cfg(not(clash_plant = "troop_death_pushback_unread"))]
-                    if matches!(self.cfg.calib.troop_death_pushback, TroopDeathPushback::Client15535Ladder | TroopDeathPushback::Client16402WithBlow)
+                    if self.cfg.calib.troop_death_pushback == TroopDeathPushback::Client16402WithBlow
                         && card.death_pushback > 0
                         && self.ents.kind[i] == EntityKind::Troop
                     {

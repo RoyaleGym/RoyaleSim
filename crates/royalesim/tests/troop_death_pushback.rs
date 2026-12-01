@@ -6,17 +6,16 @@
 //! Brawler 1,342 from the Golem stepped 248, 249, 223 ... away). The first step comes on the death tick when a unit struck
 //! the troop down in the sequential pass (27 of 29), on the next tick when a shot killed it (14 of 14).
 //!
-//! WHAT IS PINNED, on a Red Golem of 1 hitpoint standing in deploy state, under match.TICK_ORDER = client_sequential_strike:
-//!   1. a Blue Knight that strikes it dead is pushed on the death tick, straight out of the death point, a ladder step
-//!      (more than 200), and again on the next;
-//!   2. a Blue Musketeer whose shot kills it is not moved on the death tick and pushed from the next, straight out;
-//!   3. under not_read neither moves on either tick;
+//! WHAT IS PINNED, on a Red Golem of 1 hitpoint standing in deploy state (the death-tick and next-tick first steps above
+//! were client 15.535.29's arm, removed in RoyaleSim 0.1.62):
+//!   3. under not_read neither a Blue Knight that strikes it dead nor a Blue Musketeer whose shot kills it moves on either
+//!      tick;
 //!   4. under client16402_with_blow (client 16.402: armed with the blow at the next tick's Resolve) every first step on
 //!      T + 2, the Knight's (struck down in the pass) as the Musketeer's (a shot kill).
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! troop_death_pushback`):
-//!   * `troop_death_pushback_unread` -- no dying troop pushes under the new arm: (1) and (2) go red.
+//!   * `troop_death_pushback_unread` -- no dying troop pushes under the new arm: (4) goes red.
 //!   * `troop_death_push_armed_in_reap` -- client16402_with_blow arms the pushes on the death tick: (4) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
@@ -81,19 +80,12 @@ fn scene3(arm: TroopDeathPushback, attacker: &str, at: (i32, i32)) -> (i32, i32,
     (out(p0, p1), out(p1, p2), out(p2, p3))
 }
 
+/// (3) not_read: neither the Knight (struck down in the pass) nor the Musketeer (a shot kill) moves on T or T + 1 (the
+/// Golemites laid on the death point may nudge the Knight by contact: 3 native on T).
 #[test]
-fn a_golem_struck_down_in_the_pass_pushes_on_its_death_tick() {
-    let (t, t1) = scene(TroopDeathPushback::Client15535Ladder, "Knight", (9000, 18300));
-    assert!(t > 200 && t1 > 200, "client15535_ladder: the Knight's moves out of the death point on T and T + 1: {t}, {t1}");
-    // not_read: no ladder step (the Golemites laid on the death point may nudge it by contact: 3 native on T)
+fn under_not_read_a_dying_golem_pushes_nobody() {
     let (ot, ot1) = scene(TroopDeathPushback::NotRead, "Knight", (9000, 18300));
     assert!(ot < 50 && ot1 < 50, "not_read: the Knight was pushed: {ot}, {ot1}");
-}
-
-#[test]
-fn a_golem_shot_dead_pushes_from_the_next_tick() {
-    let (t, t1) = scene(TroopDeathPushback::Client15535Ladder, "Musketeer", (9000, 17500));
-    assert!(t == 0 && t1 > 200, "client15535_ladder: the Musketeer's moves out of the death point on T and T + 1: {t}, {t1}");
     let (ot, ot1) = scene(TroopDeathPushback::NotRead, "Musketeer", (9000, 17500));
     assert!(ot <= 0 && ot1 <= 0, "not_read: the Musketeer was pushed: {ot}, {ot1}");
 }
@@ -107,7 +99,4 @@ fn under_client16402_with_blow_every_first_step_comes_on_t_plus_2() {
     assert!(t == 0 && t1.abs() < 100 && t2 > 200, "client16402_with_blow: the Musketeer's moves out on T, T + 1, T + 2: {t}, {t1}, {t2}");
     let (k, k1, k2) = scene3(TroopDeathPushback::Client16402WithBlow, "Knight", (9000, 18300));
     assert!(k < 50 && k1.abs() < 100 && k2 > 200, "client16402_with_blow: the Knight's moves out on T, T + 1, T + 2: {k}, {k1}, {k2}");
-    // the old arm on the same scenes: the Musketeer from T + 1 (the vacuity check)
-    let (_, o1, _) = scene3(TroopDeathPushback::Client15535Ladder, "Musketeer", (9000, 17500));
-    assert!(o1 > 200, "client15535_ladder: the Musketeer's move out on T + 1: {o1}");
 }

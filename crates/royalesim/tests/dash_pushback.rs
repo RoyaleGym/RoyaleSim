@@ -213,14 +213,12 @@ fn scene_held_offset(turn: CreationStepOffset) -> (Vec<Row>, i32) {
 /// Plant: creation_turn_unmarked.
 #[test]
 fn under_client16635_start_offset_the_jump_blows_first_step_is_not_turned() {
-    let (old, b0) = scene_held_offset(CreationStepOffset::Unrotated);
-    let bo = blow_tick(&old, b0);
-    assert!((199..=201).contains(&old[bo].1), "the scene drifted: the Knight made after him does not step on B: {:?}", &old[bo..bo + 3]);
     let (new, b1) = scene_held_offset(CreationStepOffset::Client16635StartOffset);
     let bn = blow_tick(&new, b1);
-    assert_eq!(
-        (bn, &new[bn..bn + 3]),
-        (bo, &old[bo..bo + 3]),
-        "client16635_start_offset: the jump blow's first step turned (the Knight holds +100)"
-    );
+    assert!(bn > 0 && (199..=201).contains(&new[bn].1), "the scene drifted: the Knight made after him does not step on B: {:?}", &new[bn..bn + 3]);
+    // unturned: the step runs straight out from the Mega Knight's landing point (a +100 offset's turn is some 20 degrees)
+    let (m, k0, k1) = (new[bn].2, new[bn - 1].3, new[bn].3);
+    let (d, r) = ((k1.0 - k0.0, k1.1 - k0.1), (k0.0 - m.0, k0.1 - m.1));
+    let off_line = (d.0 * r.1 - d.1 * r.0).abs() / isqrt(r.0 * r.0 + r.1 * r.1).max(1);
+    assert!(off_line <= 4, "client16635_start_offset: the jump blow's first step turned (the Knight holds +100): {:?}", &new[bn - 1..bn + 2]);
 }

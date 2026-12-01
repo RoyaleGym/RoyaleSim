@@ -9,7 +9,7 @@
 //! three units smaller on the first ticks.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
-//! fly_direct_paths`): fly_direct_paths_ignored -> `a_skeleton_barrel_faces_the_towers_centre_on_every_tick_it_flies` red.
+//! fly_direct_paths`): fly_direct_paths_ignored -> `under_client16635_reach_point_a_skeleton_barrel_faces_the_reach_point_on_its_tower` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -44,15 +44,6 @@ fn flight(arm: FlyDirectPaths) -> Vec<((i32, i32), (i32, i32))> {
         out.push(((e.facing.x, e.facing.y), ((256 * dx / len) as i32, (256 * dy / len) as i32)));
     }
     out
-}
-
-#[test]
-fn a_skeleton_barrel_faces_the_towers_centre_on_every_tick_it_flies() {
-    let f = flight(FlyDirectPaths::Read);
-    assert!(f.len() >= 40, "the scene drifted: the barrel flew {} ticks", f.len());
-    for (k, (got, want)) in f.iter().enumerate() {
-        assert!((got.0 - want.0).abs() <= 1 && (got.1 - want.1).abs() <= 1, "flying tick {k}: facing {got:?}, the tower's centre gives {want:?}");
-    }
 }
 
 #[test]

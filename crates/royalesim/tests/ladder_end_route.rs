@@ -58,10 +58,7 @@ fn ladder(arm: LadderEndRoute) -> (Vec<Vec2>, Vec<Vec2>) {
 }
 
 #[test]
-fn a_knockback_ladder_leaves_the_route_under_the_15535_arm() {
-    let (before, after) = ladder(LadderEndRoute::Client15535Kept);
-    assert!(!before.is_empty(), "the scene drifted: the Knight held no route when the ladder began");
-    assert_eq!(after, before, "client15535_kept: the route on the tick the ladder ended");
+fn a_knockback_ladder_drops_the_route_at_its_end() {
     let (before, after) = ladder(LadderEndRoute::Client16402Dropped);
     assert!(!before.is_empty(), "the scene drifted under client16402_dropped");
     assert!(after.is_empty(), "client16402_dropped (shipped): the route is dropped the tick the ladder ends ({} nodes)", after.len());

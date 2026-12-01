@@ -74,17 +74,17 @@ fn knight_pushes(arm: JumpLandingContact) -> (Vec2, Vec2) {
 }
 
 #[test]
-fn a_lander_is_no_contact_body_on_its_landing_tick_under_client_next_tick() {
-    let (new_l, new_next) = knight_pushes(JumpLandingContact::NextTick);
-    assert_eq!(new_l, Vec2::default(), "client_next_tick: the Knight is pushed on the landing tick");
+fn a_lander_is_no_contact_body_to_a_ground_unit_on_its_landing_tick() {
+    let (new_l, new_next) = knight_pushes(JumpLandingContact::Client16635AirBodyOnLandingTick);
+    assert_eq!(new_l, Vec2::default(), "client16635_air_body_on_landing_tick: the Knight is pushed on the landing tick");
     // NOT VACUOUS: the old arm pushes the Knight on L, so the Knight stands inside the lander's contact.
     let (old_l, _) = knight_pushes(JumpLandingContact::LandingTick);
     assert_ne!(old_l, Vec2::default(), "landing_tick: the Knight takes no push on L; the scene does not overlap");
     // And under the new arm the pair do meet, one tick later.
-    assert_ne!(new_next, Vec2::default(), "client_next_tick: the Knight takes no push on L + 1 either");
+    assert_ne!(new_next, Vec2::default(), "client16635_air_body_on_landing_tick: the Knight takes no push on L + 1 either");
 }
 
-/// Since parity r90 (client_next_tick before it; client 15.535.29 keeps client_next_tick).
+/// Since parity r90.
 #[test]
 fn client16635_air_body_on_landing_tick_ships() {
     assert_eq!(Calib::shipped().jump_landing_contact, JumpLandingContact::Client16635AirBodyOnLandingTick, "movement.JUMP_LANDING_CONTACT ships client16635_air_body_on_landing_tick");
@@ -110,12 +110,10 @@ fn pushed_on_landing(arm: JumpLandingContact, card: &str) -> Vec2 {
 
 /// movement.JUMP_LANDING_CONTACT = client16635_air_body_on_landing_tick (client 16.635, parity r90, live15n: 6 of 6 fliers made
 /// after a lander and overlapping it were pushed on L, 0 of 5 made before it): a Bat put on the landing point is pushed on L,
-/// where under client_next_tick (the vacuity check) it is not; a Knight there is not pushed on L under either. Plant:
-/// lander_air_body_unbuilt.
+/// and a Knight there is not. Plant: lander_air_body_unbuilt (the Bat is not pushed on L).
 #[test]
 fn under_client16635_air_body_on_landing_tick_a_bat_on_the_landing_point_is_pushed_on_the_landing_tick() {
     let new = JumpLandingContact::Client16635AirBodyOnLandingTick;
     assert_ne!(pushed_on_landing(new, "Bat"), Vec2::default(), "client16635_air_body_on_landing_tick: the Bat takes no push on L");
-    assert_eq!(pushed_on_landing(JumpLandingContact::NextTick, "Bat"), Vec2::default(), "client_next_tick: the Bat is pushed on L");
     assert_eq!(pushed_on_landing(new, "Knight"), Vec2::default(), "client16635_air_body_on_landing_tick: a Knight is pushed on L");
 }

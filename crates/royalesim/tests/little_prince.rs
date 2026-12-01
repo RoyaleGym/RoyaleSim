@@ -702,15 +702,12 @@ fn pushed_swing(arm: GuardPushAttackReset) -> ((AttackPhase, i32), (AttackPhase,
 
 /// knockback.GUARD_PUSH_ATTACK_RESET = client16402_reset (client 16.402, parity's r65 census over the ob5 live set: 143 of
 /// 147 attacking ground troops lost their swing): the Knight swinging at the Golem goes Idle at 0 on the push's frame;
-/// under frozen its swing stands (the vacuity check). Plant: guard_push_swing_frozen.
+/// Plant: guard_push_swing_frozen (the swing stands).
 #[test]
 fn under_client16402_reset_his_guards_push_resets_the_pushed_swing() {
     let (was, now) = pushed_swing(GuardPushAttackReset::Client16402Reset);
     assert!(was.0 != AttackPhase::Idle, "precondition: the Knight was swinging before the push: {was:?}");
     assert_eq!(now, (AttackPhase::Idle, 0), "client16402_reset: the swing on the push's frame (before {was:?})");
-    let (was, now) = pushed_swing(GuardPushAttackReset::Frozen);
-    assert!(was.0 != AttackPhase::Idle, "precondition (frozen): the Knight was swinging before the push: {was:?}");
-    assert!(now.0 != AttackPhase::Idle && now.1 > 0, "frozen (the vacuity check): the swing stands on the push's frame: {now:?} (before {was:?})");
 }
 
 /// The guard charging with a red Knight held 8000 left of the Little Prince and 3000 ahead (out of the guard's reach all
@@ -1497,9 +1494,6 @@ fn under_client16402_unpushed_while_immune_a_log_does_not_push_his_charging_guar
     let (logged, lost) = guard_track(DashImmunePush::Client16402UnpushedWhileImmune, Some(10));
     assert!(!lost, "precondition: the Log landed inside the guard's immunity");
     assert_eq!(logged, bare, "client16402_unpushed_while_immune: the Log moved the charging guard");
-    let (old, old_lost) = guard_track(DashImmunePush::Pushed, Some(10));
-    assert!(!old_lost, "precondition (pushed): the Log landed inside the guard's immunity");
-    assert_ne!(old, guard_track(DashImmunePush::Pushed, None).0, "pushed (the vacuity check): the Log did not move the guard");
 }
 
 /// Under spells.STRIKE_DASH_IMMUNE = `arm`: he presses, held at AT; on the tick after his guard's first frame a Red Lightning is

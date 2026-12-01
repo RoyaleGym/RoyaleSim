@@ -22,23 +22,14 @@
 //!      starts where it did;
 //!   4. the shipped values are the measured arms: the combo's since the round-12 flip, the walking reach's
 //!      client16402_ground_entry_from_walk_or_deploy (the every-row arm's walking reach) since parity r80;
-//!   5. knockback.COMBO_PUSHBACK = client15535_ladder_armed_at_hit: a Red Giant walking past the Monk (to Blue's left
-//!      princess tower, which stands in this scene) takes the third hit's first step, about 250, straight away from the
-//!      Monk out of its point before the tick, and no walk; client15535_ladder_from_attacker_hit_tick (the vacuity check)
-//!      moves it otherwise on that tick (its walk and a step off its walked point). Measured on client 15.535.29
-//!      (sp-champ-Monk-recharge-q20-s0 t302 and t831: 2 of 2 walking victims). The undone walk takes its stomp clock's
-//!      advance with it: the Giant's clock reads on the hit's tick what it read before it (the old arm's advanced 50).
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test monk_combo`):
 //!   combo_unread                       every hit deals Damage under the new arm: (1) goes red.
 //!   combo_push_next_tick               the push's first step is the next tick's: (2) goes red.
 //!   walk_reach_every_row_flyers_only   the every-row arm reads flyers alone: (3) goes red.
-//!   combo_push_after_walk              the new arm pushes from the walked point: (5) goes red.
-//!   combo_push_keeps_clock             the new arm's undone walk keeps its stomp clock's advance: (5)'s clock check goes red.
 //!   reach_loss_combo_unread            combat.RETARGET_WAIT_REACH_LOSS's new arm reads the inferno's ramp alone: (6) goes red.
 //!   reach_loss_combo_kept              the new arm counts a re-picked or held knocked target as kept: (6) goes red.
 //!   reach_loss_combo_in_reach_taken    the new arm takes an enemy already in the Monk's reach at once: (7) goes red.
-//!   combo_step_unrotated               knockback.COMBO_STEP_OFFSET's new arm takes no rotation on the hit's tick: (8) goes red.
 //!   creation_turn_unmarked             knockback.CREATION_STEP_OFFSET's new arm turns the combo push too: (9) goes red.
 mod common;
 
@@ -220,46 +211,6 @@ fn the_shipped_values_are_the_measured_arms_since_the_round_12_flip() {
     assert_eq!(c.variable_damage_walk_reach, VariableDamageWalkReach::Client16402EntryWalksGroundAndFlyer);
 }
 
-/// The Giant's points per tick under `push`: Blue's Monk at (3586, 12375), towers standing, a Red Giant put down at
-/// (2200, 12800) walking to Blue's left princess tower past him; the tick rows of the Monk's hits on it; and the Giant's
-/// stomp clock per tick.
-fn giant_walking_past_clocked(push: ComboPushback) -> (Vec<Vec2>, Vec<Vec2>, Vec<i32>) {
-    let cfg = cfg_with(AttackCombo::SequenceAcrossTargets, push, DRAGON_ONLY_REACH);
-    let mut s = BattleState::try_new(0, cfg).expect("the battle");
-    past_deploy_lockout(&mut s);
-    let monk = s.scenario_spawn_now(Team::Blue, "Monk", n((3586, 12375)), None).expect("the Monk");
-    let giant = s.scenario_spawn_now(Team::Red, "Giant", n((2200, 12800)), None).expect("the Giant");
-    let (mut g, mut m, mut c) = (Vec::new(), Vec::new(), Vec::new());
-    for _ in 0..140 {
-        let e = s.entity(giant).expect("the Giant lives");
-        g.push(e.pos);
-        c.push(e.stomp_clock);
-        m.push(s.entity(monk).expect("the Monk lives").pos);
-        s.tick();
-    }
-    (g, m, c)
-}
-
-/// Plants: combo_push_after_walk, combo_push_keeps_clock.
-#[test]
-fn a_walking_victim_takes_the_combo_push_from_its_point_before_the_tick_under_client15535_ladder_armed_at_hit() {
-    let (old, _, old_clock) = giant_walking_past_clocked(ComboPushback::LadderFromAttackerHitTick);
-    let (new, monk, new_clock) = giant_walking_past_clocked(ComboPushback::Client15535LadderArmedAtHit);
-    // the first tick the arms part: the third hit's (row t moves from new[t] to new[t + 1])
-    let t = (0..new.len() - 1).find(|&t| new[t + 1] != old[t + 1]).expect("NOT VACUOUS: the arms never part (no third hit on a walking Giant)");
-    assert_eq!(new[t], old[t], "the arms part before the hit's tick");
-    // the Giant walked into the hit (a walk step on the tick before)
-    let walk = dist(new[t - 1], new[t]);
-    assert!((20..=80).contains(&walk), "the scene drifted: the Giant was not walking into the hit ({walk})");
-    let step = dist(new[t], new[t + 1]);
-    assert!((240..=255).contains(&step), "client15535_ladder_armed_at_hit: the hit tick's move is not a first ladder step alone ({step})");
-    let away = dist(monk[t], new[t + 1]) - dist(monk[t], new[t]);
-    assert!((step - 2..=step + 2).contains(&away), "client15535_ladder_armed_at_hit: the step is not straight away from the Monk ({away} of {step})");
-    // NOT VACUOUS: the old arm's Giant walked on the hit's tick, its stomp clock with it.
-    assert_ne!(old_clock[t + 1], old_clock[t], "the scene drifted: the old arm's clock did not move on the hit's tick");
-    assert_eq!(new_clock[t + 1], new_clock[t], "client15535_ladder_armed_at_hit: the undone walk kept its stomp clock's advance");
-}
-
 /// (6) combat.RETARGET_WAIT_REACH_LOSS = client15535_after_reach_loss_combo (client 15.535.29: 7 of 7 Monk knocks): the
 /// Knight scene's third hit pushes the Knight out of his reach; under the new arm he holds no target for five ticks and
 /// takes the Knight again on the sixth; under client_after_reach_loss (the inferno's scope alone) he never lets it go.
@@ -344,47 +295,9 @@ fn the_monk_waits_after_a_reach_loss_with_an_enemy_in_his_reach_under_client1553
     assert!(old.is_empty() && took_old == Some(b_old), "client_after_reach_loss: he did not take the Knight in his reach at once ({old:?}, {took_old:?})");
 }
 
-/// (8) knockback.COMBO_STEP_OFFSET (client 15.535.29: 20 of 20 held-offset ladders; sp-champ-Monk-recharge-q20-s0 t774,
-/// a deploying Ice Golemite at -170 stepped (-193, 158) where the unturned step is (56, 243)): the Knight scene under
-/// COMBO_PUSHBACK's at-hit arm, the Knight's avoidance offset held at -170 at every tick's start until the third hit (a
-/// deploying unit's, put by hand): the hit tick's step, native.
-fn third_hit_step(arm: ComboStepOffset) -> (i64, i64) {
-    let mut cfg = cfg_with(AttackCombo::SequenceAcrossTargets, ComboPushback::Client15535LadderArmedAtHit, DRAGON_ONLY_REACH);
-    cfg.calib.combo_step_offset = arm;
-    let (mut s, _monk, reds) = scene(cfg, "Monk", &[("Knight", (3500, 11000))]);
-    let knight = reds[0];
-    for _ in 0..160 {
-        assert!(s.debug_set_avoid_offset(knight, -170));
-        let (hp, at) = {
-            let k = s.entity(knight).expect("the Knight lives");
-            (k.hp, k.pos)
-        };
-        s.tick();
-        let k = s.entity(knight).expect("the Knight lives");
-        if hp - k.hp == 422 {
-            return (((k.pos.x - at.x) / K) as i64, ((k.pos.y - at.y) / K) as i64);
-        }
-    }
-    panic!("{arm:?}: the scene drifted: no third hit");
-}
-
-/// Plant: combo_step_unrotated.
-#[test]
-fn a_combo_hits_first_step_turns_by_the_victims_held_offset_under_client15535_held_offset() {
-    // The Knight stands up the lane from the Monk: straight away is +y.
-    let (dx, dy) = third_hit_step(ComboStepOffset::Client15535HeldOffset);
-    let len = isqrt(dx * dx + dy * dy);
-    assert!((240..=252).contains(&len), "client15535_held_offset: the hit tick's step is not a first ladder step ({dx}, {dy})");
-    // offset -170 turns (0, 250) to (-170, 86) / 256 normalized: (-223, 112), within the truncations.
-    assert!(dx <= -215 && (100..=120).contains(&dy), "client15535_held_offset: the step did not turn by -170 ({dx}, {dy})");
-    // NOT VACUOUS: unrotated steps straight away.
-    let (dx, dy) = third_hit_step(ComboStepOffset::Unrotated);
-    assert!(dx.abs() <= 3 && (240..=252).contains(&dy), "unrotated: the step is not straight away from the Monk ({dx}, {dy})");
-}
-
 /// (9) knockback.CREATION_STEP_OFFSET = client16635_start_offset turns a fresh shot's creation-tick knock alone (state.rs
 /// Scratch::creation_steps): the Knight scene under the shipped COMBO_PUSHBACK (client15535_ladder_from_attacker_hit_tick, the
-/// push stepped on the hit's tick) and COMBO_STEP_OFFSET's old arm, the Knight's avoidance offset held at -170 at every tick's
+/// push stepped on the hit's tick) and COMBO_STEP_OFFSET = unrotated, the Knight's avoidance offset held at -170 at every tick's
 /// start until the third hit, CREATION_STEP_OFFSET = `turn`: the hit tick's move, native.
 fn third_hit_step_under_creation_turn(turn: CreationStepOffset) -> (i64, i64) {
     let mut cfg = cfg_with(AttackCombo::SequenceAcrossTargets, ComboPushback::LadderFromAttackerHitTick, DRAGON_ONLY_REACH);
@@ -410,12 +323,9 @@ fn third_hit_step_under_creation_turn(turn: CreationStepOffset) -> (i64, i64) {
 /// Plant: creation_turn_unmarked.
 #[test]
 fn under_client16635_start_offset_the_monks_combo_push_is_not_turned() {
-    let (dx, dy) = third_hit_step_under_creation_turn(CreationStepOffset::Unrotated);
+    let (dx, dy) = third_hit_step_under_creation_turn(CreationStepOffset::Client16635StartOffset);
     let len = isqrt(dx * dx + dy * dy);
     assert!((200..=300).contains(&len), "the scene drifted: the hit tick's move is not a first ladder step ({dx}, {dy})");
-    assert_eq!(
-        third_hit_step_under_creation_turn(CreationStepOffset::Client16635StartOffset),
-        (dx, dy),
-        "client16635_start_offset: the combo push's first step turned (the Knight holds -170)"
-    );
+    // straight away from the Monk (+y): a turn by the Knight's -170 would put the step's x near -215
+    assert!(dx.abs() <= 3, "client16635_start_offset: the combo push's first step turned (the Knight holds -170): ({dx}, {dy})");
 }

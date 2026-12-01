@@ -508,11 +508,10 @@ fn caught_over_a_knight(arm: GroundedFlierBody) -> i64 {
 }
 
 /// movement.GROUNDED_FLIER_BODY = client16635_ground_body (client 16.635, parity r95, the oracle's il-mg-16635 set: 2 of 2 caught
-/// fliers pushed the deploying ground units under them): the deploying Knight under the caught Balloon is pushed; under
-/// air_layer (the vacuity check) it stays where it was put down. Plant: grounded_flier_air_body.
+/// fliers pushed the deploying ground units under them): the deploying Knight under the caught Balloon is pushed. Plant:
+/// grounded_flier_air_body (it stays where it was put down).
 #[test]
 fn under_client16635_ground_body_a_caught_balloon_pushes_the_knight_deploying_under_it() {
-    assert_eq!(caught_over_a_knight(GroundedFlierBody::AirLayer), 0, "air_layer (the vacuity check): the deploying Knight moved");
     assert!(caught_over_a_knight(GroundedFlierBody::Client16635GroundBody) > 0, "client16635_ground_body: the caught Balloon pushed nothing");
 }
 

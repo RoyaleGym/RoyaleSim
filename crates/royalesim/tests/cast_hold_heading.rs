@@ -58,9 +58,9 @@ fn scene(arm: CastHoldHeading) -> (i32, i32) {
 /// Plant: cast_heading_counted.
 #[test]
 fn a_walker_turns_at_a_cast_beside_it() {
-    let (before, after) = scene(CastHoldHeading::Client15535NotCounted);
+    let (before, after) = scene(CastHoldHeading::Client16402ThroughStand);
     assert_eq!(before, 0, "the scene drifted: the Knight turned before the press");
-    assert!(after >= 150, "client15535_not_counted: the Knight did not turn at her cast ({after})");
+    assert!(after >= 150, "client16402_through_stand: the Knight did not turn at her cast ({after})");
 }
 
 #[test]
@@ -123,12 +123,9 @@ fn stand_scene(arm: CastHoldHeading) -> i32 {
 
 /// movement.CAST_HOLD_HEADING = client16402_through_stand (client 16.402, parity's r73 census: every walker whose look circle
 /// reached a Little Prince standing after his press turned, 3 of 3, exact): the Knight walking up behind him through his
-/// stand turns; under client15535_not_counted (the vacuity check) his heading, the Knight's way, counts and it walks on.
-/// Plant: stand_heading_counted.
+/// stand turns. Plant: stand_heading_counted (his heading, the Knight's way, counts and it walks on).
 #[test]
 fn under_client16402_through_stand_a_walker_turns_at_a_little_prince_standing_after_his_press() {
     let new = stand_scene(CastHoldHeading::Client16402ThroughStand);
-    let old = stand_scene(CastHoldHeading::Client15535NotCounted);
     assert!(new >= 150, "client16402_through_stand: the Knight did not turn at the standing Little Prince ({new})");
-    assert_eq!(old, 0, "client15535_not_counted (the vacuity check): the Knight turned ({old}; the new arm's {new})");
 }

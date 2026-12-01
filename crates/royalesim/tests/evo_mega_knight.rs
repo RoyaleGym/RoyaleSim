@@ -17,9 +17,8 @@
 //!   - uppercut_aims_king -> `under_client16402_nearest_own_tower_the_throw_runs_at_its_nearest_tower` red;
 //!   - copy_form_unstarted -> `under_client16402_deploy_blow_not_dash_a_copys_knight_counts_as_a_played_one` red.
 //!
-//! knockback.UPPERCUT_THROW_AIM: these scenes are client 15.535.29's, so they run its own_king (two equidistant princess
-//! towers would make the old scene a tie); client 16.402 throws at the thrown unit's nearest standing crown tower (parity
-//! r75, live13: 78 of 78 throws).
+//! knockback.UPPERCUT_THROW_AIM: a throw runs at the thrown unit's nearest standing crown tower (client 16.402, parity r75,
+//! live13: 78 of 78 throws); these scenes were read on client 15.535.29 under its own_king, removed in RoyaleSim 0.1.62.
 //!
 //! targeting.UPPERCUT_FLIGHT_TARGETABILITY = client15535_airborne (item 309) and combat.UPPERCUT_STAND =
 //! client15535_until_load_100 (item 315), client 15.535.29, sp-form-MegaKnight-evo-s0 t1078-1100: his uppercut's Knight
@@ -43,7 +42,7 @@ fn n(x: i32, y: i32) -> Vec2 {
 }
 
 fn battle() -> BattleState {
-    battle_aim(UppercutThrowAim::OwnKing)
+    battle_aim(UppercutThrowAim::Client16402NearestOwnTower)
 }
 
 fn battle_aim(aim: UppercutThrowAim) -> BattleState {
@@ -56,9 +55,8 @@ fn battle_with(tweak: impl FnOnce(&mut BattleConfig)) -> BattleState {
     // the scenes count his hits as the engine did before parity r82 (combat.UPPERCUT_COUNT = hits_and_dash_blows: his
     // second hit throws); client16402_deploy_blow_not_dash's own scenes below set their count
     cfg.calib.uppercut_count = UppercutCount::HitsAndDashBlows;
-    // and root the thrown unit as the engine did before parity r83 (knockback.UPPERCUT_ROOT_WINDOW = on_delay: rooted
-    // from 1000 ms after the hit); client16402_after_a_free_step's own scenes below set their window
-    cfg.calib.uppercut_root_window = UppercutRootWindow::OnDelay;
+    // and root the thrown unit after a free step (knockback.UPPERCUT_ROOT_WINDOW, shipped since parity r83)
+    cfg.calib.uppercut_root_window = UppercutRootWindow::Client16402AfterAFreeStep;
     tweak(&mut cfg);
     cfg.decks = [vec!["MegaKnight".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
@@ -132,7 +130,7 @@ fn musketeer_in_the_throw(arm: UppercutFlightContact) -> Vec<(i32, i32)> {
     // the scenes count his hits as the engine did before parity r82 (combat.UPPERCUT_COUNT = hits_and_dash_blows: his
     // second hit throws); client16402_deploy_blow_not_dash's own scenes below set their count
     cfg.calib.uppercut_count = UppercutCount::HitsAndDashBlows;
-    cfg.calib.uppercut_throw_aim = UppercutThrowAim::OwnKing;
+    cfg.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
     let towers: Vec<_> = s.entities().filter(|e| e.team == Team::Blue && e.kind == royalesim::entity::EntityKind::PrincessTower).map(|e| e.id).collect();
@@ -197,7 +195,7 @@ fn after_the_uppercut(flight: UppercutFlightTargetability, stand: UppercutStand)
     // the scenes count his hits as the engine did before parity r82 (combat.UPPERCUT_COUNT = hits_and_dash_blows: his
     // second hit throws); client16402_deploy_blow_not_dash's own scenes below set their count
     cfg.calib.uppercut_count = UppercutCount::HitsAndDashBlows;
-    cfg.calib.uppercut_throw_aim = UppercutThrowAim::OwnKing;
+    cfg.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
     let towers: Vec<_> = s.entities().filter(|e| e.team == Team::Blue && e.kind == royalesim::entity::EntityKind::PrincessTower).map(|e| e.id).collect();
@@ -295,12 +293,10 @@ fn first_throw_step(aim: UppercutThrowAim) -> (i32, i32) {
 }
 
 /// knockback.UPPERCUT_THROW_AIM = client16402_nearest_own_tower (client 16.402, parity r75, live13: 78 of 78 throws at the
-/// thrown unit's nearest standing crown tower): the throw runs at the right princess tower (x up a little), where own_king's
-/// runs at the king (x down; the vacuity check). Plant: uppercut_aims_king.
+/// thrown unit's nearest standing crown tower): the throw runs at the right princess tower (x up a little). Plant:
+/// uppercut_aims_king (at the king, x down).
 #[test]
 fn under_client16402_nearest_own_tower_the_throw_runs_at_its_nearest_tower() {
-    let old = first_throw_step(UppercutThrowAim::OwnKing);
-    assert!(old.0 < -60 && old.1 > 200, "the scene: own_king throws at the king ({old:?})");
     let new = first_throw_step(UppercutThrowAim::Client16402NearestOwnTower);
     assert!(new.0 > 0 && new.0 < 30 && new.1 > 240, "client16402_nearest_own_tower: not at the right princess tower ({new:?})");
 }
@@ -316,7 +312,7 @@ fn throws(arm: UppercutCount, played: bool) -> Vec<bool> {
 /// `throws`, the setup spawn a copy's (`copy`: state.rs `scenario_spawn_copy`) when not `played`.
 fn throws_put(arm: UppercutCount, played: bool, copy: bool) -> Vec<bool> {
     let mut s = battle_with(|c| {
-        c.calib.uppercut_throw_aim = UppercutThrowAim::OwnKing;
+        c.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
         c.calib.uppercut_count = arm;
     });
     let (at, kn_at) = if played { (n(9000, 12500), n(9000, 13900)) } else { (n(9000, 8500), n(9000, 13700)) };
@@ -393,7 +389,7 @@ fn under_client16402_deploy_blow_not_dash_a_copys_knight_counts_as_a_played_one(
 /// Knight is gone to his first step, his load timer on the tick before that step).
 fn walk_after_kill(stand: UppercutStand) -> (usize, i32) {
     let mut s = battle_with(|c| {
-        c.calib.uppercut_throw_aim = UppercutThrowAim::OwnKing;
+        c.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
         c.calib.uppercut_count = UppercutCount::Client16402DeployBlowNotDash;
         c.calib.uppercut_stand = stand;
     });
@@ -468,7 +464,7 @@ fn retake(flight: UppercutFlightTargetability) -> Vec<(bool, i64)> {
     cfg.calib.uppercut_flight_targetability = flight;
     cfg.calib.uppercut_stand = UppercutStand::None;
     cfg.calib.uppercut_count = UppercutCount::HitsAndDashBlows;
-    cfg.calib.uppercut_throw_aim = UppercutThrowAim::OwnKing;
+    cfg.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
     let towers: Vec<_> = s.entities().filter(|e| e.team == Team::Blue && e.kind == royalesim::entity::EntityKind::PrincessTower).map(|e| e.id).collect();
@@ -544,7 +540,7 @@ fn under_client16402_out_of_pass_from_hit_plus_1_the_thrown_knight_meets_no_body
 /// victim's move (native) on the hit + 1, before its first flight step (it attacks him: it takes no walking step).
 fn victim_pushed_on_hit_plus_1(arm: UppercutFlightContact) -> i64 {
     let mut s = battle_with(|c| {
-        c.calib.uppercut_throw_aim = UppercutThrowAim::OwnKing;
+        c.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
         c.calib.uppercut_flight_contact = arm;
     });
     let (at, kn_at) = (n(9000, 12500), n(9000, 13900));
@@ -599,7 +595,7 @@ type ThrownRow = ((i32, i32), (i32, i32));
 /// tick), the victim's (attack_ms, attack_load_ms) and its point (native).
 fn thrown_rows(victim: &str, hold: UppercutFlightHold, root: UppercutRootWindow) -> Vec<ThrownRow> {
     let mut s = battle_with(|c| {
-        c.calib.uppercut_throw_aim = UppercutThrowAim::OwnKing;
+        c.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
         c.calib.uppercut_flight_hold = hold;
         c.calib.uppercut_root_window = root;
     });
@@ -638,7 +634,7 @@ fn thrown_rows(victim: &str, hold: UppercutFlightHold, root: UppercutRootWindow)
 /// swings instead), until then on Red's side: the step's length, native.
 fn free_step(arm: UppercutFlightContact, neighbour: bool) -> i64 {
     let mut s = battle_with(|c| {
-        c.calib.uppercut_throw_aim = UppercutThrowAim::OwnKing;
+        c.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
         c.calib.uppercut_flight_hold = UppercutFlightHold::Client16402ResetFromHitPlus1;
         c.calib.uppercut_root_window = UppercutRootWindow::Client16402AfterAFreeStep;
         c.calib.uppercut_flight_contact = arm;
@@ -701,11 +697,11 @@ fn under_client16402_out_of_pass_through_free_step_the_landed_unit_walks_its_fre
 /// reads 0, so this scene cannot show the timer running through the flight.) Plant: uppercut_hold_from_first_step.
 #[test]
 fn under_client16402_reset_from_hit_plus_1_the_thrown_swing_resets_and_re_enters_fresh() {
-    let new = thrown_rows("Musketeer", UppercutFlightHold::Client16402ResetFromHitPlus1, UppercutRootWindow::OnDelay);
+    let new = thrown_rows("Musketeer", UppercutFlightHold::Client16402ResetFromHitPlus1, UppercutRootWindow::Client16402AfterAFreeStep);
     assert!(new[1].0 .0 > 0, "the scene drifted: the Musketeer was not swinging on the hit + 1: {new:?}");
     assert_eq!(new[2].0 .0, 0, "client16402_reset_from_hit_plus_1: its swing reset on the hit + 2: {new:?}");
     // NOT VACUOUS: stun_from_first_step pauses its swing through the flight and resumes it
-    let old = thrown_rows("Musketeer", UppercutFlightHold::StunFromFirstStep, UppercutRootWindow::OnDelay);
+    let old = thrown_rows("Musketeer", UppercutFlightHold::StunFromFirstStep, UppercutRootWindow::Client16402AfterAFreeStep);
     assert!(old[3].0 .0 > 0, "stun_from_first_step: the swing was reset: {old:?}");
     assert!(old[3..=6].windows(2).all(|w| w[0].0 == w[1].0), "stun_from_first_step: its swing moved in the flight: {old:?}");
     let resumed = |r: &[ThrownRow]| r.iter().skip(20).map(|x| x.0 .0).find(|&p| p > 0);
@@ -717,8 +713,8 @@ fn under_client16402_reset_from_hit_plus_1_the_thrown_swing_resets_and_re_enters
 /// and the flight's hold ends on the same tick under both arms (its first own move after the flight on the same tick).
 #[test]
 fn under_client16402_reset_from_hit_plus_1_the_flight_ends_as_before() {
-    let new = thrown_rows("Knight", UppercutFlightHold::Client16402ResetFromHitPlus1, UppercutRootWindow::OnDelay);
-    let old = thrown_rows("Knight", UppercutFlightHold::StunFromFirstStep, UppercutRootWindow::OnDelay);
+    let new = thrown_rows("Knight", UppercutFlightHold::Client16402ResetFromHitPlus1, UppercutRootWindow::Client16402AfterAFreeStep);
+    let old = thrown_rows("Knight", UppercutFlightHold::StunFromFirstStep, UppercutRootWindow::Client16402AfterAFreeStep);
     let pts = |r: &[ThrownRow]| r.iter().map(|x| x.1).collect::<Vec<_>>();
     assert_eq!(pts(&new)[..28], pts(&old)[..28], "the same flight and root under both arms");
     assert_eq!(pts(&new)[2].1 - pts(&new)[1].1, 250, "the first flight step: {:?}", pts(&new));
@@ -734,10 +730,6 @@ fn under_client16402_after_a_free_step_the_thrown_knight_steps_once_then_is_root
     assert_ne!(new[21], new[20], "client16402_after_a_free_step: its own step on H + 21: {new:?}");
     assert!(new[22..=30].iter().all(|p| *p == new[21]), "client16402_after_a_free_step: kept H + 22 .. H + 30: {new:?}");
     assert_ne!(new[31], new[30], "client16402_after_a_free_step: it walks again on H + 31: {new:?}");
-    // NOT VACUOUS: on_delay roots it from H + 20 and lets it walk on H + 28
-    let old: Vec<(i32, i32)> = thrown_rows("Knight", UppercutFlightHold::Client16402ResetFromHitPlus1, UppercutRootWindow::OnDelay).iter().map(|x| x.1).collect();
-    assert_eq!(old[21], old[20], "on_delay: rooted on H + 21: {old:?}");
-    assert_ne!(old[28], old[27], "on_delay: it walks on H + 28: {old:?}");
 }
 
 /// One tick of `throw_rows`, from the second hit (index 0, the hit's tick): the knight's (attack_ms, attack_phase, point, load,
@@ -764,8 +756,8 @@ fn throw_rows_holding(tweak: impl FnOnce(&mut BattleConfig), other: Option<Other
     cfg.tower_level = [11, 11];
     cfg.calib.uppercut_stand = UppercutStand::Client16402AfterAThrow;
     cfg.calib.uppercut_count = UppercutCount::HitsAndDashBlows;
-    cfg.calib.uppercut_throw_aim = UppercutThrowAim::OwnKing;
-    cfg.calib.uppercut_root_window = UppercutRootWindow::OnDelay;
+    cfg.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
+    cfg.calib.uppercut_root_window = UppercutRootWindow::Client16402AfterAFreeStep;
     // and the flight targetable as before parity r84 (client15535_airborne, the arm these scenes were read under): the shipped
     // client16402_from_hit_plus_2 lets him retake the landed Knight on the hit + 19, which hands his jump stand to it
     cfg.calib.uppercut_flight_targetability = UppercutFlightTargetability::Client15535Airborne;

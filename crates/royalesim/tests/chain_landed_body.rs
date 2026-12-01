@@ -9,10 +9,10 @@
 //! (3420, 14000); pressed, he dashes at the Giant and lands his blow (L: the Giant's hitpoints fall); on L a blue Knight
 //! is put down 300 beside him (overlapping him by 1,000; an ally: no hop takes it) and held there. WHAT IS PINNED, each
 //! with its precondition (the blow lands):
-//!   1. client15535_no_body_to_end: he does not move on L + 1 nor on L + 2, and the Knight pushes him on L + 3 (a body
-//!      again once the chain has ended);
+//!   1. client16402_no_body_in_poise (as the older client's no_body_to_end, which it extends to the Poise): he does not
+//!      move on L + 1 nor on L + 2, and the Knight pushes him on L + 3 (a body again once the chain has ended);
 //!   2. landed_body (the old arm, the vacuity check): the Knight pushes him on one of them;
-//!   3. the shipped value is landed_body (a 15.535.29 replay runs the new arm: tests/replay_parity.rs pins it).
+//!   3. the shipped value is client16402_no_body_in_poise.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test chain_landed_body`):
 //!   * `chain_landed_is_body` -- the new arm's landed champion is a body at once: (1) goes red.
@@ -81,9 +81,9 @@ fn after_landing(arm: ChainLandedBody) -> [(i32, i32); 3] {
 
 #[test]
 fn a_landed_champion_is_no_body_to_his_chains_end() {
-    let moves = after_landing(ChainLandedBody::Client15535NoBodyToEnd);
-    assert_eq!(moves[..2], [(0, 0), (0, 0)], "new: the landed Golden Knight moved by contact on L + 1 or L + 2: {moves:?}");
-    assert_ne!(moves[2], (0, 0), "new: the Knight did not push him on L + 3, after his chain's end: {moves:?}");
+    let moves = after_landing(ChainLandedBody::Client16402NoBodyInPoise);
+    assert_eq!(moves[..2], [(0, 0), (0, 0)], "the landed Golden Knight moved by contact on L + 1 or L + 2: {moves:?}");
+    assert_ne!(moves[2], (0, 0), "the Knight did not push him on L + 3, after his chain's end: {moves:?}");
 }
 
 #[test]
@@ -159,12 +159,10 @@ fn poise_moves(arm: ChainLandedBody) -> Vec<(i32, i32)> {
 }
 
 /// movement.CHAIN_LANDED_BODY = client16402_no_body_in_poise (client 16.402, parity's r74 census: unmoved on 135 of 135 Poise
-/// ticks with an overlapping unit): between his first blow and his next hop the held Knight never moves him; under
-/// client15535_no_body_to_end (the vacuity check) it pushes him in his Poise. Plant: chain_poise_is_body.
+/// ticks with an overlapping unit): between his first blow and his next hop the held Knight never moves him. Plant:
+/// chain_poise_is_body (it pushes him in his Poise).
 #[test]
 fn under_client16402_no_body_in_poise_he_is_no_body_between_hops() {
-    let old = poise_moves(ChainLandedBody::Client15535NoBodyToEnd);
-    assert!(old.iter().any(|m| *m != (0, 0)), "client15535_no_body_to_end (the vacuity check): the Knight never moved him between hops: {old:?}");
     let new = poise_moves(ChainLandedBody::Client16402NoBodyInPoise);
     assert!(!new.is_empty() && new.iter().all(|m| *m == (0, 0)), "client16402_no_body_in_poise: he moved between hops: {new:?}");
 }

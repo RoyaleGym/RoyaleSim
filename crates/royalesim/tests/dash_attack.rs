@@ -840,20 +840,15 @@ fn stand_walker(arm: DashStandHeading, kill: bool) -> (u32, Vec<(i64, i64)>) {
 
 /// movement.DASH_STAND_HEADING = client16402_attack_stand_uncounted (client 16.402, parity r83, live13: a stand out of a post-kill
 /// wait read state 2 on every tick, 63 of 63; 3 of 3 walkers meeting one with a like heading turned): a Knight walking up behind a
-/// Mega Knight standing out of his wait steers round him under the new arm and walks straight into him under counted; the same
-/// stand from a walk (no Skeleton) leaves the Knight straight under both. Plant: attack_stand_heading_counted.
+/// Mega Knight standing out of his wait steers round him, more sideways than past the same stand from a walk (no Skeleton),
+/// which leaves the Knight straight. Plant: attack_stand_heading_counted (he walks straight into him).
 #[test]
 fn under_client16402_attack_stand_uncounted_a_walker_steers_round_a_mega_knight_standing_out_of_his_wait() {
     let lateral = |v: &[(i64, i64)]| v.iter().map(|s| s.0.abs()).sum::<i64>();
-    let (s_new, new) = stand_walker(DashStandHeading::Client16402AttackStandUncounted, true);
-    let (s_old, old) = stand_walker(DashStandHeading::Counted, true);
-    assert_eq!(s_new, s_old, "the same stand under both arms");
-    // NOT VACUOUS: counted passes the standing Mega Knight over, the new arm steers round him (more sideways)
-    assert!(lateral(&new) >= lateral(&old) + 20, "client16402_attack_stand_uncounted: no steer round him: new {new:?}, counted {old:?}");
-    // control: a stand from a walk keeps its heading under both arms
-    let (_, walk_new) = stand_walker(DashStandHeading::Client16402AttackStandUncounted, false);
-    let (_, walk_old) = stand_walker(DashStandHeading::Counted, false);
-    assert_eq!(walk_new, walk_old, "a stand from a walk: the same steps under both arms");
+    let (_, new) = stand_walker(DashStandHeading::Client16402AttackStandUncounted, true);
+    // control: a stand from a walk keeps its heading, and the walker passes it straight
+    let (_, walk) = stand_walker(DashStandHeading::Client16402AttackStandUncounted, false);
+    assert!(lateral(&new) >= lateral(&walk) + 20, "client16402_attack_stand_uncounted: no steer round him: {new:?}, past a stand from a walk {walk:?}");
 }
 
 /// A Blue Bandit at BANDIT_AT walking at a red Knight at KNIGHT_AT (her trigger, her stand, her dash), and a Blue Skeleton made

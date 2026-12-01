@@ -46,14 +46,11 @@ fn pushed_at_the_river(card: &str, pusher: &str, arm: DeployWaterEdge) -> (i32, 
 }
 
 /// client16402_ground_only: a deploying Baby Dragon pushed north by a Mega Minion overlapping it from the south crosses
-/// the river's first row; under every_deploying_unit (the vacuity check) it stops on the bank, and so does a deploying
-/// Knight pushed by a Giant under the new arm (a pusher of another card, so the scene reads the played unit). Plant: deploy_flyer_clamped.
+/// the river's first row; a deploying Knight pushed by a Giant stops on the bank (a pusher of another card, so the scene reads the played unit). Plant: deploy_flyer_clamped.
 #[test]
 fn under_client16402_ground_only_a_deploying_flyer_pushed_at_the_river_crosses_it() {
     let (top, river) = pushed_at_the_river("BabyDragon", "MegaMinion", DeployWaterEdge::Client16402GroundOnly);
     assert!(top >= river, "client16402_ground_only: the deploying Baby Dragon stopped short of the river ({top} < {river})");
-    let (top, river) = pushed_at_the_river("BabyDragon", "MegaMinion", DeployWaterEdge::EveryDeployingUnit);
-    assert!(top < river, "every_deploying_unit (the vacuity check): the deploying Baby Dragon crossed ({top} >= {river})");
     let (top, river) = pushed_at_the_river("Knight", "Giant", DeployWaterEdge::Client16402GroundOnly);
     assert!(top < river, "client16402_ground_only: a deploying Knight crossed onto the water ({top} >= {river})");
 }

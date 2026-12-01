@@ -151,7 +151,7 @@ fn axe_rows(arm: PingpongWaitReset, cast: Option<usize>) -> Vec<(i32, i32)> {
 /// (his hitpoints drop) on K in T + 2 ..= T + 20. Plant: pingpong_wait_knock_resets.
 #[test]
 fn under_client16402_wait_kept_a_knock_leaves_the_executioners_wait() {
-    let base = axe_rows(PingpongWaitReset::Reset, None);
+    let base = axe_rows(PingpongWaitReset::Client16402WaitKept, None);
     let t = (1..base.len()).find(|&k| base[k].0 > 0 && base[k].0 == base[k - 1].0).expect("the scene drifted: no wait") - 1;
     let landing = |rows: &[(i32, i32)], c: usize| (c.max(1)..rows.len()).find(|&k| rows[k].1 < rows[k - 1].1);
     let (c, k) = (t.saturating_sub(70)..t)
@@ -164,12 +164,9 @@ fn under_client16402_wait_kept_a_knock_leaves_the_executioners_wait() {
     let w = new[k - 1].0;
     assert!(w > 0 && new[t].0 == w, "the scene drifted: he was not in his wait before the landing: {:?}", &new[t..=k]);
     assert!(new[k..=t + 25].iter().all(|r| r.0 == w), "client16402_wait_kept: his progress stood through the knock: {:?}", &new[t..=t + 26]);
-    // NOT VACUOUS: reset zeroes his wait on the landing tick
-    let old = axe_rows(PingpongWaitReset::Reset, Some(c));
-    assert_eq!(old[k].0, 0, "reset: the knock left his wait: {:?}", &old[t..=k + 1]);
 }
 
-/// Since parity r85 (reset before it; client 15.535.29 keeps reset).
+/// Since parity r85.
 #[test]
 fn the_shipped_knock_keeps_the_wait() {
     assert_eq!(royalesim::state::Calib::shipped().pingpong_wait_reset, PingpongWaitReset::Client16402WaitKept);
