@@ -661,6 +661,12 @@ pub struct Entities {
     pub hide: Vec<HideState>,
     /// The hide timer; its meaning per state is on `HideState`.
     pub hide_ms: Vec<i32>,
+    /// The hide counter of a hiding building (target.rs `hide_counter_visit`, state.rs `hide_pass`): 0 while it is up, its
+    /// HideTimeMs once it is fully under (target.rs `fully_under`). Empty until a hiding building first runs the hide pass
+    /// (sized then), `default` and skipped when empty, so a battle with none saves and hashes as before; hashed per unit
+    /// only when not 0.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hide_ctr_ms: Vec<i32>,
     /// PERIODIC SPAWNER (card.rs `SpawnerDef`; state.rs `spawner_pass`): ms until
     /// this entity's next emission. Decremented by TICK_MS once per tick in the
     /// SPAWN phase, after the queue drains, only while the entity is past its deploy
@@ -1148,6 +1154,9 @@ impl Entities {
             self.jumping[i] = false;
             self.hide[i] = HideState::Up;
             self.hide_ms[i] = 0;
+            if let Some(v) = self.hide_ctr_ms.get_mut(i) {
+                *v = 0;
+            }
             self.spawn_ms[i] = 0;
             self.spawn_wave_left[i] = 0;
             self.spawned_by[i] = None;
@@ -1369,6 +1378,9 @@ impl Entities {
         self.special_on[i] = None;
         self.hide[i] = HideState::Up;
         self.hide_ms[i] = 0;
+        if let Some(v) = self.hide_ctr_ms.get_mut(i) {
+            *v = 0;
+        }
         self.spawn_ms[i] = 0;
         self.spawn_wave_left[i] = 0;
         self.spawn_waves[i] = 0;

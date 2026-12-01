@@ -30,7 +30,7 @@ type Frame = ((i32, i32), i32, Option<EntityId>, usize);
 
 /// A Blue `who` held on (9000, 14000), a Red Skeleton held 4000 north of it (its first target) and a Red Knight held on
 /// (12000, 18000) (5000 off). When `who`'s first attack at the Skeleton reads its LoadTime + 250 (the full-credit entry,
-/// progress + load timer = 2 x LoadTime within a tick), the Skeleton is set to 0 hp and `who` let go, under
+/// progress + load timer = 2 x LoadTime + 50), the Skeleton is set to 0 hp and `who` let go, under
 /// combat.LOST_TARGET_SHOT = `arm`: its next 24 frames and the Knight.
 fn lost(arm: LostTargetShot, who: &str) -> (Vec<Frame>, EntityId) {
     let mut cfg = config();

@@ -11412,9 +11412,10 @@ calib_enum!(
         /// charge's clock runs on from where it stood (`GuardRun::ghost`), so it lands when that charge would have, and its
         /// charge hit and push run from where it stands.
         Client16635KnockReplacesCharge = "client16635_knock_replaces_charge",
-        /// Client 16.635 (parity r94, live15n 20261103-174413-A; 20261012-002126-A on 16.402): as
-        /// client16635_knock_replaces_charge, but it lands 3 ticks after the last tick its knockback holds it (freed 2 later),
-        /// not when the ghost charge would have (`GuardRun::knock_last`).
+        /// Client 16.635 (parity r94 and r103, live15n 20261103-174413-A; 20261012-002126-A on 16.402): as
+        /// client16635_knock_replaces_charge, but it lands on the tick after its knockback's closing step, 2 ticks after
+        /// the last tick the knockback holds it (freed 2 later), not when the ghost charge would have
+        /// (`GuardRun::knock_last`).
         Client16635LandsAfterLadder = "client16635_lands_after_ladder",
     }
 );
@@ -16467,8 +16468,8 @@ pub struct RampRun {
 }
 
 /// A LITTLE PRINCE'S GUARD UNDER WAY (card.rs `GuardDef`; `guard_release`, `guard_bind`, `guard_moves`): his side, card
-/// and level, the trigger's tick, his point then, the guard once made (and its first frame), its charge's end, and the
-/// enemies its charge has hit.
+/// and level, the trigger's tick, his point after that tick's moves (`guard_moves`), the guard once made (and its first
+/// frame), its charge's end, and the enemies its charge has hit.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GuardRun {
     pub team: Team,
@@ -16485,8 +16486,9 @@ pub struct GuardRun {
     /// Absent in older snapshots; serialized only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ghost: Option<Vec2>,
-    /// combat.GUARD_KNOCKED_CHARGE = client16635_lands_after_ladder: the last tick its knockback held it (`guard_moves`); it lands
-    /// 3 ticks after. Absent in older snapshots; serialized only when set.
+    /// combat.GUARD_KNOCKED_CHARGE = client16635_lands_after_ladder: the last tick its knockback held it (`guard_moves`);
+    /// it lands 2 ticks after, on the tick after the knockback's closing step. Absent in older snapshots; serialized only
+    /// when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub knock_last: Option<u32>,
 }
@@ -24523,6 +24525,8 @@ impl BattleState {
     fn hide_pass(&mut self, nb: &mut Vec<u32>) {
         let dt = self.cfg.calib.tick_ms;
         let mut next: Vec<(usize, HideState, i32)> = Vec::new();
+        // THE HIDE COUNTER's new values (target.rs `hide_counter_visit`, Entities::hide_ctr_ms), written after the loop.
+        let mut hide_counts: Vec<(usize, i32)> = Vec::new();
         {
             let ctx = TargetCtx {
                 ents: &self.ents,
@@ -24547,6 +24551,14 @@ impl BattleState {
                     continue;
                 }
                 let Some(h) = self.hides(i) else { continue };
+                // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+                // (CharacterEntity.hideVisit; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+                // THE HIDE COUNTER's visit (target.rs `hide_counter_visit`), on the start-of-phase state: attacking
+                // while it is up or rising; a step of the tick's ms through its speed buffs (`stomp_advance`: 50
+                // unbuffed, 0 frozen), none while stunned. A holder reads it in this tick's decisions (`fully_under`).
+                let hide_step = if e.stun_ms[i] > 0 { 0 } else { self.stomp_advance(i) };
+                let hide_count = e.hide_ctr_ms.get(i).copied().unwrap_or(0);
+                hide_counts.push((i, target::hide_counter_visit(hide_count, e.hide[i] != HideState::Hidden, hide_step, h.hide_time_ms, h.up_time_ms)));
                 // hide.RISE_LAW: the rise's length (one surfacing tick under
                 // client16402_surface_attacking), and the countdown an Up building restarts.
                 // Under the old arm these are UpTimeMs and HideTimeMs, as before the key.
@@ -24633,6 +24645,16 @@ impl BattleState {
                         next.push((i, st, ms));
                     }
                 }
+            }
+        }
+        // THE HIDE COUNTER (Entities::hide_ctr_ms), sized on its first write: with no hiding building it stays empty.
+        if !hide_counts.is_empty() {
+            let cap = self.ents.capacity();
+            if self.ents.hide_ctr_ms.len() < cap {
+                self.ents.hide_ctr_ms.resize(cap, 0);
+            }
+            for (i, hide_count) in hide_counts {
+                self.ents.hide_ctr_ms[i] = hide_count;
             }
         }
         for (i, st, ms) in next {
@@ -25060,11 +25082,28 @@ impl BattleState {
                 if let Some(t) = e.target[i].filter(|t| !e.standing(*t, struck) || e.hp[t.index as usize] <= 0) {
                     let c = cards.get(e.card[i]);
                     let lt = c.load_time_ms.max(0);
+                    // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/AttackTimerAdvance.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+                    // (AttackTimerAdvance.advance; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+                    // THE FULL-CREDIT ENTRY: only a swing whose load timer had run out when it started (its progress
+                    // credited the whole LoadTime, so progress + load timer = 2 x LoadTime + a tick while the timer runs)
+                    // goes on with no target; one entered a tick or two short (the sum at 2 x LoadTime, or a tick under)
+                    // serves the post-kill wait below as a kill's. Measured on client 16.635 (parity r103, Live's 16.635
+                    // battles and the oracle's il-mg-16635 set, read on the loss frame): an Elite Archer whose first swing
+                    // entered two ticks short and lost its target on the swing's second tick held its progress and zeroed
+                    // it on the loss + 5, where the engine ran the swing on to a shot; the full-credit entries at
+                    // 2 x LoadTime + a tick ran on, 17 of 18. The sum cannot place a swing whose load timer ran out before
+                    // the loss (it then reads the progress alone: an Elite Archer entered two ticks short, its timer out,
+                    // waited, and this test runs it on) nor one whose advance a buff scaled. PLANT (regression)
+                    // lost_shot_partial_credit: a swing within a tick of the full credit runs on too.
+                    #[cfg(not(clash_plant = "lost_shot_partial_credit"))]
+                    let entry_low = calib.tick_ms;
+                    #[cfg(clash_plant = "lost_shot_partial_credit")]
+                    let entry_low = -calib.tick_ms;
                     let first = e.attack_phase[i] == AttackPhase::Windup
                         && lt > 0
                         && lt <= c.hit_speed_ms
                         && e.attack_ms[i] < c.hit_speed_ms
-                        && (e.attack_ms[i] + e.attack_load_ms[i] - 2 * lt).abs() <= calib.tick_ms;
+                        && (entry_low..=calib.tick_ms).contains(&(e.attack_ms[i] + e.attack_load_ms[i] - 2 * lt));
                     let point = c.projectile.is_some() && !c.projectile_homing && !c.kamikaze && c.attack_select.is_none();
                     let finish = override_units.contains(&c.unit_name) || c.override_attack_finish || wears_finish_override(cards, e, i);
                     let corpse = e.generation[t.index as usize] == t.generation;
@@ -27801,6 +27840,27 @@ impl BattleState {
         let mut moved = false;
         for mut r in runs {
             let Some(gid) = r.guard else {
+                // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+                // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/BattleWorld.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+                // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterSpawns.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+                // (CharacterEntity.abilityFired, BattleWorld.abilityAreaEffect, CharacterSpawns.spawnGuard; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+                // THE GUARD'S BIRTH POINT: his point after the moves of the tick his press fires on (a knockback's step
+                // that tick included), not his point as the press fired. Measured on client 16.635 (parity r103, Live's
+                // 16.635 battles): the 6 guards whose Little Prince moved on his cast frame were all born 2000 behind his
+                // point after that frame's move (then a birth step of 59 or 0), none behind his point before it
+                // (20261103-210129-A: a knockback's step of (+32, +94) on t2993, the guard born on t3010 one step from 2000
+                // behind the stepped point). PLANT (regression) guard_birth_before_move: the guard is still born behind his
+                // point as the press fired.
+                #[cfg(not(clash_plant = "guard_birth_before_move"))]
+                if r.made == tick {
+                    let e = &self.ents;
+                    let hero = (0..e.capacity())
+                        .filter(|&j| e.alive[j] && e.team[j] == r.team && e.card[j] == r.card)
+                        .min_by_key(|&j| (e.pos[j].dist2(r.from), j));
+                    if let Some(j) = hero {
+                        r.from = e.pos[j];
+                    }
+                }
                 keep.push(r);
                 continue;
             };
@@ -28087,20 +28147,32 @@ impl BattleState {
                     r.arrived = Some(tick);
                 }
             }
-            // combat.GUARD_KNOCKED_CHARGE = client16635_lands_after_ladder: a knocked guard's landing is its knockback's, 3 ticks
-            // after the last tick the knockback holds it, whatever its ghost charge reached. Measured on client 16.635 (parity r94,
-            // live15n 20261103-174413-A: the slide's last step t345, freed t350; and 20261012-002126-A on 16.402, t3530 -> t3535):
-            // 2 of 2 freed 5 ticks after the slide's last step; the ghost landing freed them 3 and 5 ticks late. PLANT
-            // (regression) ladder_landing_unread: the new arm still lands with the ghost charge.
+            // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/MovementVisit.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+            // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/RouteFollower.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+            // (MovementVisit.pushbackVisit, RouteFollower.dashVisit; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+            // combat.GUARD_KNOCKED_CHARGE = client16635_lands_after_ladder: a knocked guard's charge ends with its
+            // knockback, whatever its ghost charge reached. The knockback's closing step (its ladder's step back, the tick
+            // after the last tick it holds the guard) drops the charge's route, and the charge lands on the next tick with
+            // nothing left to step: GUARD_LADDER_LANDING_TICKS after that last tick. Measured on client 16.635 (parity r94
+            // and r103, live15n 20261103-174413-A: the slide's last step t345, its closing step t347, freed t350, its first
+            // walk step t351; and 20261012-002126-A on 16.402: t3530, t3532, t3535, t3536): 2 of 2 freed 5 ticks after the
+            // slide's last step, their first walk step 4 after the closing step; the ghost landing freed them 3 and 5 ticks
+            // late. PLANT (regression) ladder_landing_unread: the new arm still lands with the ghost charge.
             #[cfg(not(clash_plant = "ladder_landing_unread"))]
             let ladder_landing = self.cfg.calib.guard_knocked_charge == GuardKnockedCharge::Client16635LandsAfterLadder;
             #[cfg(clash_plant = "ladder_landing_unread")]
             let ladder_landing = false;
+            // PLANT (regression) ladder_landing_late: the guard still lands a tick later, 3 ticks after the last tick its
+            // knockback holds it.
+            #[cfg(not(clash_plant = "ladder_landing_late"))]
+            let ladder_after = crate::card::GUARD_LADDER_LANDING_TICKS;
+            #[cfg(clash_plant = "ladder_landing_late")]
+            let ladder_after = crate::card::GUARD_LADDER_LANDING_TICKS + 1;
             if ladder_landing && r.ghost.is_some() {
                 if self.ents.knocked(gi) {
                     r.knock_last = Some(tick);
                 }
-                let landed = !self.ents.knocked(gi) && r.knock_last.is_some_and(|k| tick >= k + crate::card::GUARD_LADDER_LANDING_TICKS);
+                let landed = !self.ents.knocked(gi) && r.knock_last.is_some_and(|k| tick >= k + ladder_after);
                 r.arrived = landed.then_some(tick);
             }
             // combat.GUARD_LANDING_AREA = client16402_bodiless_passed_over: area tests pass over the landed guard through its
@@ -29724,6 +29796,14 @@ impl BattleState {
             let i = *i;
             let Some(t) = self.taunts.taunted.iter().find(|t| t.victim == e.id_of(i) && t.until > self.tick && e.is_alive(t.by)) else { continue };
             let k = t.by.index as usize;
+            // AN ENEMY MADE BEFORE THE AREA (`taken_after_update`) runs the take tick untaunted; it is held from the next.
+            // PLANT (regression) taunt_takes_older_at_once: it is held from the take tick, as one made after the area is.
+            #[cfg(not(clash_plant = "taunt_takes_older_at_once"))]
+            if self.taken_after_update(t, i) {
+                continue;
+            }
+            #[cfg(clash_plant = "taunt_takes_older_at_once")]
+            let _ = Self::taken_after_update;
             if e.deploy_ms[i] > 0 || e.stun_ms[i] > 0 || e.knocked(i) || e.underground(i) {
                 continue;
             }
@@ -29751,6 +29831,33 @@ impl BattleState {
             let _ = d; // PLANT: a taunted enemy decides as if untaunted.
         }
         turned
+    }
+
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/action/Taunt.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/TauntRun.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+    // (Taunt, TauntRun.arm, CharacterEntity.taunt; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    /// TAKEN AFTER ITS OWN UPDATE (`taunt_override`): is `t`, enemy `i`'s taunt, one its area took on this tick
+    /// (`taunt_pass`) of an enemy made before the area (its spawn tick before the area's)? Such an enemy runs the take tick
+    /// untaunted, its own target and its own step, swing or post-kill wait, and the taunt holds it from the next Target
+    /// phase, where targeting.TAUNT_ENDS_WAIT = client16402_taunt_ends_wait ends that wait. An enemy made after the area is
+    /// still held from the take tick (unmeasured: the set's 5 such enemies were taken as they deployed, and turned as their
+    /// deploy ended, with the engine). The take tick is read back off the hold's end (`Taunted::until`: the take tick plus
+    /// the hold). Measured on client 16.635 (parity r103): on the oracle's il-mg-16635 set the enemies made before the
+    /// area and taken as they walked or swung kept their own step, or stood, on the take tick and turned on the hero from
+    /// the next (883c1ff8 t2324: a Knight and a Barbarian walked on along their line, where the engine had turned both on
+    /// the hero; e42fa5d4 t1434: two Bats in their swing stood, where the engine flew them 119 toward him), and those taken
+    /// in their post-kill wait walked from the next tick, where the engine waited a tick more (0f933aff t1664: two Bats);
+    /// on Live's 16.635 battles two Evo Bats in their swing held on the take tick (20261103-174813-A t2498). The client's
+    /// target reads the hero from the take tick itself; the engine's, from the next.
+    fn taken_after_update(&self, t: &Taunted, i: usize) -> bool {
+        let e = &self.ents;
+        let Some(r) = self.taunts.areas.iter().find(|a| a.by == t.by && a.taken.contains(&t.victim)) else { return false };
+        let Some(d) = taunt_of(&self.cfg.cards, e.card[t.by.index as usize]) else { return false };
+        let tick_ms = self.cfg.calib.tick_ms.max(1);
+        let ms = if matches!(e.kind[i], EntityKind::KingTower | EntityKind::PrincessTower) { d.tower_ms } else { d.troop_ms };
+        let taken = t.until.saturating_sub((whole_ticks_ms(ms, tick_ms) / tick_ms) as u32);
+        taken == self.tick && e.spawn_tick[i] < r.made
     }
 
     /// THE EVOLVED FLIERS THAT FALL (card.rs `FallDef`, `FallRun`), in the Status phase: a flier still in the air whose
@@ -30956,6 +31063,28 @@ impl BattleState {
         };
         #[cfg(clash_plant = "uppercut_stand_unread")]
         let uppercut_stand: Vec<bool> = vec![false; cap];
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/GroundToAirRun.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/TargetingVisit.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+        // (GroundToAirRun.descend, TargetingVisit.attack; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        // THE LIFT'S DESCENT WALK: the descent's hold (`lift_descending`, its NO_ATTACK: T + total / tick - 1 through
+        // T + (total + transition) / tick - 2) clears a Hero Wizard's attack and leaves his walk on. With no swing under
+        // way his reach does not stop him (the in-reach test below, `lift_walks`): he walks on, his route kept, to the
+        // hold's end or into his goal cell. Measured on client 16.635 (parity r103), Live's 16.635 battles:
+        // 20261103-175403-A, the press on 1998, walking at his descent toward a tower, in reach from P + 74, walked on
+        // P + 75 and P + 76 ((5, -59) and (10, -59)) and stood on P + 77 to swing; the engine stood from P + 75, 118
+        // short. No descent against it there or in the oracle's il-mg-16635 set (its two walking descents never came
+        // into reach). PLANT (regression) lift_descent_walk_stands: he still stands in his reach through the hold.
+        #[cfg(not(clash_plant = "lift_descent_walk_stands"))]
+        let lift_walk: Vec<bool> = {
+            let mut v = vec![false; cap];
+            for l in self.lifts.iter().filter(|l| self.ents.is_alive(l.id) && self.lift_descending(l)) {
+                let i = l.id.index as usize;
+                v[i] = self.ents.attack_phase[i] == AttackPhase::Idle;
+            }
+            v
+        };
+        #[cfg(clash_plant = "lift_descent_walk_stands")]
+        let lift_walk: Vec<bool> = vec![false; cap];
         // collision.GUARD_PRESS_CONTACT = client16402_unpushed: a Little Prince under his press's hold (`guard_hold_on`) takes
         // no held unit's contact update (`held_walk` below).
         // PLANT (regression) press_contact_pushed: the new arm still pushes him in his press.
@@ -33338,7 +33467,15 @@ impl BattleState {
                     let spin_chase = false;
                     let spin_once = spin_once && !spin_chase;
                     let in_reach = in_reach && !spin_chase;
-                    if in_reach && (hold_walks || spin_once) && !goal_stand {
+                    // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/TargetingVisit.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+                    // (TargetingVisit.attack; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+                    // THE LIFT'S DESCENT WALK (`lift_walk` above): a Hero Wizard holding a walking goal as his
+                    // descent's hold runs walks on into and past his reach, as an enchant hold's walker does, until the
+                    // hold ends or he stands in his goal cell. One who was in his attack holds none: he takes the
+                    // descent's step (`lift_descent_step`) and stands.
+                    let lift_walks = lift_walk[i]
+                        && goals[i].is_some_and(|g| (actor.0 / path16402::CELL, actor.1 / path16402::CELL) != (g.x, g.y));
+                    if in_reach && (hold_walks || spin_once || lift_walks) && !goal_stand {
                         if spin_once {
                             routes[i].clear();
                             goals[i] = None;
@@ -45575,6 +45712,11 @@ impl BattleState {
                 h.u32(e.move_ticks[i]);
                 h.u32(e.hide[i] as u32);
                 h.i32(e.hide_ms[i]);
+                // The hide counter (Entities::hide_ctr_ms), only when not 0: with no hiding building the hash is as before.
+                if let Some(&hide_count) = e.hide_ctr_ms.get(i).filter(|v| **v != 0) {
+                    h.u32(0x4843_5452);
+                    h.i32(hide_count);
+                }
                 h.i32(e.spawn_ms[i]);
                 h.i32(e.spawn_wave_left[i]);
                 // A second periodic unit's wave count, only on a spawner that carries one: a battle with none hashes as
@@ -48646,6 +48788,9 @@ impl BattleState {
 ///    November 16.635 table's card fingerprint.
 /// 20, unchanged (placement.TAP_REFUSAL): Calib gained tap_refusal (serde default the old arm, touched_cells), no new
 ///    state, so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, parity r103 (the hide counter): Entities gained hide_ctr_ms (serde default empty, skipped when empty,
+///    written by the hide pass for a hiding building, hashed per unit only when not 0), so a blob saved before it loads and
+///    hashes as it did.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {

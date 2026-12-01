@@ -518,6 +518,90 @@ pub fn held_through_hide(calib: &Calib) -> bool {
     on
 }
 
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/state/HideHandler.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+// (HideHandler.visit, HideHandler.goingDown, HideHandler.step; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+/// THE HIDE COUNTER of a hiding building (the Tesla; Entities::hide_ctr_ms): one visit a tick from its deploy's end
+/// (state.rs `hide_pass`), `step` the tick's ms through its speed buffs (0 holds it). 0 is up. While it does not attack it
+/// climbs to `hide_ms`, its HideTimeMs, and stays there, fully under (`fully_under`). While it attacks it climbs on from
+/// there through `hide_ms + up_ms` and wraps to 0, and stays at 0; attacking while still going down, it turns back into a
+/// negative count that climbs to 0. A count past `hide_ms` when its attack ends runs on round to 0 before it goes down
+/// again, so a building that goes back under within its UpTimeMs of rising is fully under `hide_ms + up_ms + hide_ms` after
+/// the rise.
+pub fn hide_counter_visit(counter: i32, attacking: bool, step: i32, hide_ms: i32, up_ms: i32) -> i32 {
+    if step == 0 {
+        return counter;
+    }
+    let mut start = counter;
+    let mut stored = counter;
+    let period = hide_ms + up_ms;
+    let mut next = start + step;
+    // Coming up from part-way down and past 0: counted again from 0, a whole period on.
+    if start < 0 && next >= 0 {
+        start = 0;
+        next += period;
+        stored = 0;
+    }
+    if next < 0 {
+        if attacking {
+            return next;
+        }
+        let up = -next;
+        return hide_counter_going_down((up - step).max(0), up, period, hide_ms);
+    }
+    // Going down and attacking: it turns back up, a negative count climbing to 0.
+    if attacking && start < hide_ms && stored >= 1 {
+        return -next;
+    }
+    if !attacking {
+        return hide_counter_going_down(stored, next, period, hide_ms);
+    }
+    if stored == 0 {
+        return 0;
+    }
+    if next <= period {
+        return hide_counter_wrap(next, period);
+    }
+    0
+}
+
+/// `hide_counter_visit` going down: the count stops at the hide time.
+fn hide_counter_going_down(stored: i32, next: i32, period: i32, hide_ms: i32) -> i32 {
+    if next < hide_ms || stored > hide_ms {
+        hide_counter_wrap(next, period)
+    } else {
+        hide_ms
+    }
+}
+
+/// `hide_counter_visit`'s new count, round its period.
+fn hide_counter_wrap(next: i32, period: i32) -> i32 {
+    if period == 0 {
+        next
+    } else {
+        next % period
+    }
+}
+
+// Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/ReferenceValidator.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+// (CharacterEntity.hidden, ReferenceValidator.accepted; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+/// Is `c` a hiding building (the Tesla, card.rs `HideDef`) fully under: its hide counter (`hide_counter_visit`) at its
+/// HideTimeMs, as this tick's hide pass left it? The pass counts on the tick's starting state, so a building that rises on
+/// this tick from fully under still reads it. Then no holder keeps it (`can_target`), whatever hide.HELD_THROUGH_HIDE says;
+/// while it is still going under that key decides. Measured on client 16.635 (parity r103, Live's 16.635 battles and the
+/// oracle's il-mg-16635 set): 10 of 10 holders let it go on the Target phase its count first stood at its HideTimeMs (the
+/// 16th tick after it went under, or the 32nd after its rise when it went back under within its UpTimeMs: Live's
+/// 213423 t1068; one on the tick it rose, 95de05e8 t5162), none kept one fully under; the engine kept it to its rise.
+/// PLANT (regression) hide_counter_unread: the count is not read, so a holder still keeps it fully under.
+#[inline]
+pub fn fully_under(ctx: &TargetCtx, c: usize) -> bool {
+    #[cfg(not(clash_plant = "hide_counter_unread"))]
+    let on = ctx.ents.kind[c] == EntityKind::Building;
+    #[cfg(clash_plant = "hide_counter_unread")]
+    let on = false;
+    on && ctx.cards.get(ctx.ents.card[c]).hide.is_some_and(|h| ctx.ents.hide_ctr_ms.get(c).copied().unwrap_or(0) == h.hide_time_ms)
+}
+
 /// hide.DRILL_UNDER_HELD = client16635_dropped: is `c` an Evo Goblin Drill's building under ground, which no holder keeps?
 /// Measured on client 16.635 (parity r98, the oracle's il-mg-16635 set: 62 of 62 holders had let it go by the under tick + 1,
 /// 34 on it exactly; the engine kept 62 of 62: 883c1ff8 t2292, 5a9ad3e2 t1768, 2ae53297 t1956 its first divergences). The hide
@@ -556,10 +640,10 @@ pub fn can_target(ctx: &TargetCtx, a: usize, c: usize, keeping: bool) -> bool {
     if !e.alive[c] || e.team[c] == e.team[a] || e.hp[c] <= 0 {
         return false;
     }
-    // hide.HELD_THROUGH_HIDE = client16402_kept: a kept target that goes under stays one (`decide` says who keeps it); a
-    // scan's candidate under ground never is.
+    // hide.HELD_THROUGH_HIDE = client16402_kept: a kept target that goes under stays one (`decide` says who keeps it) until
+    // it is fully under (`fully_under`); a scan's candidate under ground never is.
     #[cfg(not(clash_plant = "hidden_targetable"))]
-    if hidden_from_targeting(ctx.calib, e, c) && !(keeping && held_through_hide(ctx.calib) && !drill_under_dropped(ctx, c)) {
+    if hidden_from_targeting(ctx.calib, e, c) && !(keeping && held_through_hide(ctx.calib) && !drill_under_dropped(ctx, c) && !fully_under(ctx, c)) {
         return false;
     }
     // targeting.INVISIBILITY = client_until_hit: an invisible unit (the Royal Ghost) is nobody's target, a kept one

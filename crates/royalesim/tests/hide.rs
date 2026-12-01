@@ -1049,32 +1049,33 @@ fn holder_on_a_hiding_tesla(arm: HeldThroughHide, card: &str) -> Vec<(bool, bool
 }
 
 /// hide.HELD_THROUGH_HIDE = client16402_kept (client 16.402, parity's r67 census of the ob6 live set: 16 of 21 holders kept
-/// it, buildings-only walkers 7 of 9): the Giant keeps the Tesla on every tick it is under; under dropped it lets it go
-/// (the vacuity check). Plant: held_tesla_dropped.
+/// it, buildings-only walkers 7 of 9): the Giant keeps the Tesla on every tick it goes under (its first 16 ticks under;
+/// fully under, no holder keeps it: tests/hide_counter.rs); under dropped it lets it go (the vacuity check). Plant:
+/// held_tesla_dropped.
 #[test]
 fn under_client16402_kept_a_giant_keeps_a_tesla_that_goes_under() {
     let kept = giant_on_a_hiding_tesla(HeldThroughHide::Client16402Kept);
     assert!(kept.iter().any(|r| r.0), "precondition: the Tesla went under: {kept:?}");
-    assert!(kept.iter().filter(|r| r.0).all(|r| r.1), "client16402_kept: the Giant let the Tesla go under ground: {kept:?}");
+    assert!(kept.iter().filter(|r| r.0).take(16).all(|r| r.1), "client16402_kept: the Giant let the Tesla go under ground: {kept:?}");
     let dropped = giant_on_a_hiding_tesla(HeldThroughHide::Dropped);
     assert!(dropped.iter().any(|r| r.0 && !r.1), "dropped (the vacuity check): the Giant kept it: {dropped:?}");
 }
 
 /// hide.HELD_THROUGH_HIDE = client16635_buildings_only_kept (client 16.635, parity r98, the oracle's il-mg-16635 set: 95de05e8
 /// t500, a Minion Giant 7673 off kept a Tesla all 15 hidden frames): a Royal Giant held 7000 below the Tesla (its keep reach
-/// 5000 + 25 + its radius and the Tesla's, 6275, short of it) keeps the Tesla on every tick it is under; under
-/// client16402_kept (the vacuity check) it lets it go on some hidden tick; the Giant (a melee walker) keeps it under both.
-/// Plant: bonly_shooter_drops_hidden_tesla.
+/// 5000 + 25 + its radius and the Tesla's, 6275, short of it) keeps the Tesla on every tick it goes under (its first 16
+/// ticks under; fully under, no holder keeps it: tests/hide_counter.rs); under client16402_kept (the vacuity check) it lets
+/// it go on some hidden tick; the Giant (a melee walker) keeps it under both. Plant: bonly_shooter_drops_hidden_tesla.
 #[test]
 fn under_client16635_buildings_only_kept_a_royal_giant_keeps_a_tesla_that_goes_under() {
     let new = holder_on_a_hiding_tesla(HeldThroughHide::Client16635BuildingsOnlyKept, "RoyalGiant");
     assert!(new.iter().any(|r| r.0), "precondition: the Tesla went under: {new:?}");
-    assert!(new.iter().filter(|r| r.0).all(|r| r.1), "client16635_buildings_only_kept: the Royal Giant let the Tesla go: {new:?}");
+    assert!(new.iter().filter(|r| r.0).take(16).all(|r| r.1), "client16635_buildings_only_kept: the Royal Giant let the Tesla go: {new:?}");
     let old = holder_on_a_hiding_tesla(HeldThroughHide::Client16402Kept, "RoyalGiant");
     assert!(old.iter().any(|r| r.0 && !r.1), "client16402_kept (the vacuity check): the Royal Giant kept it: {old:?}");
     for arm in [HeldThroughHide::Client16402Kept, HeldThroughHide::Client16635BuildingsOnlyKept] {
         let g = holder_on_a_hiding_tesla(arm, "Giant");
-        assert!(g.iter().filter(|r| r.0).all(|r| r.1), "{arm:?}: the Giant keeps it: {g:?}");
+        assert!(g.iter().filter(|r| r.0).take(16).all(|r| r.1), "{arm:?}: the Giant keeps it: {g:?}");
     }
 }
 

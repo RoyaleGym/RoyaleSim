@@ -257,7 +257,8 @@ fn under_client16402_taunt_ends_wait_a_taunt_ends_a_post_kill_wait() {
     assert!(sooner > 0, "NOT VACUOUS: no press reached the Knight inside its post-kill wait");
 }
 
+/// Since parity r103 for client 16.635 (newest client only; waits before it).
 #[test]
-fn the_shipped_taunt_ends_wait_is_waits() {
-    assert_eq!(royalesim::state::Calib::shipped().taunt_ends_wait, TauntEndsWait::Waits);
+fn the_shipped_taunt_ends_wait_is_client16402_taunt_ends_wait() {
+    assert_eq!(royalesim::state::Calib::shipped().taunt_ends_wait, TauntEndsWait::Client16402TauntEndsWait);
 }

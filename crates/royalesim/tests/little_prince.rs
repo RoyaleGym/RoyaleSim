@@ -2474,10 +2474,10 @@ fn under_client16635_knock_replaces_charge_a_guard_knocked_back_into_its_charge_
     );
 }
 
-/// Since parity r93 (charges before it; client 15.535.29 keeps charges).
+/// Since parity r103 (client16635_knock_replaces_charge from parity r93, charges before it; client 15.535.29 keeps charges).
 #[test]
-fn the_shipped_arm_is_client16635_knock_replaces_charge() {
+fn the_shipped_arm_is_client16635_lands_after_ladder() {
     use royalesim::state::{Calib, GuardKnockedCharge};
-    assert_eq!(Calib::shipped().guard_knocked_charge, GuardKnockedCharge::Client16635KnockReplacesCharge);
-    assert_eq!(config().calib.guard_knocked_charge, GuardKnockedCharge::Client16635KnockReplacesCharge);
+    assert_eq!(Calib::shipped().guard_knocked_charge, GuardKnockedCharge::Client16635LandsAfterLadder);
+    assert_eq!(config().calib.guard_knocked_charge, GuardKnockedCharge::Client16635LandsAfterLadder);
 }

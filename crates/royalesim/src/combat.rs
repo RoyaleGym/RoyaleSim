@@ -2626,6 +2626,14 @@ fn step_straight(
         let hit = straight_hits(ents, hash, cards, calib, p, here, dmg, fx, nb, tick);
         return !(hit && stop);
     }
+    // A hero Magic Archer's shot tests the segment from its firer to its point before the step that takes it off its launch
+    // point (`first_step_segment_hits`). PLANT (regression) first_step_segment_unread: it tests no segment.
+    #[cfg(not(clash_plant = "first_step_segment_unread"))]
+    if segment_first_step(cards, p) {
+        first_step_segment_hits(ents, hash, cards, calib, p, dmg, fx, nb, tick);
+    }
+    #[cfg(clash_plant = "first_step_segment_unread")]
+    let _ = (segment_first_step, first_step_segment_hits);
     let np = projectile_advance(calib.projectile_step, p.pos, p.aim, p.speed, &mut p.frac, p.team);
     if np == p.aim {
         // combat.STRAIGHT_SHOT_RANGE_END = client16402_aim_point_tested: the last step reaches the aim and tests there (a shot
@@ -2649,6 +2657,122 @@ fn step_straight(
         false
     };
     !(hit && stop)
+}
+
+/// THE FIRERS WHOSE STRAIGHT SHOTS TEST A SEGMENT ON THEIR FIRST STEP (`first_step_segment_hits`), by unit name: the hero
+/// Magic Archer, whose three shot rows (its arrow, its power shot's middle and the middle's side copies) carry client
+/// 16.635's initial collision check against enemy troops. The check reads the shot's firer, and the side copies have
+/// none of their own (the middle makes them, `power_copies`), so only the arrow and the middle test a segment. Kept here,
+/// not on `CardDef`, whose Debug is the card fingerprint.
+pub const SEGMENT_SHOT_FIRERS: [&str; 1] = ["EliteArcherHero"];
+
+/// Is one-way straight shot `p`, fired by one of `SEGMENT_SHOT_FIRERS` from its start radius, still on its launch point,
+/// its first step to come? A power shot's side copy (`power_copies`: made by the middle, from its own point, start 0)
+/// never is. Its distance to its aim is then its whole flight's to within half a step: the aim's distance from its
+/// firer's centre at launch less `Straight::start`. Each step takes a whole step off it.
+fn segment_first_step(cards: &CardDb, p: &Projectile) -> bool {
+    let Some(s) = p.straight.as_ref() else { return false };
+    if s.period > 0 || s.start <= 0 {
+        return false;
+    }
+    if !p.firer_card.is_some_and(|c| SEGMENT_SHOT_FIRERS.contains(&cards.get(c).unit_name.as_str())) {
+        return false;
+    }
+    let flight = isqrt(s.origin.dist2(p.aim)) - i64::from(s.start);
+    isqrt(p.pos.dist2(p.aim)) + i64::from(p.speed) / 2 > flight
+}
+
+// Ported from crforge core/src/main/java/org/crforge/core/battle/unit/BattleWorld.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+// (BattleWorld.initialCollisionCheck; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+/// THE FIRST STEP'S SEGMENT TEST of a `SEGMENT_SHOT_FIRERS` shot (`step_straight`, before the step that takes it off its
+/// launch point, `segment_first_step`): every enemy troop whose circle meets the segment from its live firer's centre to
+/// the shot's point (`circle_meets_segment`) takes the shot's hit, once: it joins the shot's hit set, so the steps after
+/// pass it. The hit lands as `straight_hits` lands one, a pushback measured from the shot's point; a building or a crown
+/// tower is not tested, a troop in its dash immunity is passed without joining the set, and nothing is tested once the
+/// firer is gone. Measured on client 16.635 (parity r103, Live's 16.635 battles): a Bat 262 behind a hero Magic Archer's
+/// centre died on the arrow's first step (20261103-205701-A t1267), 2,180 from the arrow's launch point, where the engine
+/// had passed it by. The oracle's il-mg-16635 set (4 battles with the hero) has no troop within its radius of a segment
+/// short of the launch point's reach: its 30 losses on the arrows' launch ticks all lay within that reach.
+#[allow(clippy::too_many_arguments)]
+fn first_step_segment_hits(
+    ents: &Entities,
+    hash: &SpatialHash,
+    cards: &CardDb,
+    calib: &Calib,
+    p: &mut Projectile,
+    dmg: &mut DamageBuffer,
+    fx: &mut EffectBuffer,
+    nb: &mut Vec<u32>,
+    tick: u32,
+) {
+    let Some(firer) = p.firer.filter(|f| ents.is_alive(*f)) else { return };
+    let (from, to) = (ents.pos[firer.index as usize], p.pos);
+    let (team, damage, crown_pct, hits_air, hits_ground, buff, pulse) = (p.team, p.damage, p.crown_pct, p.hits_air, p.hits_ground, p.buff, p.pulse);
+    let (src_level, before_damage) = (p.src_level, p.buff_first);
+    let bonus = Bonus { hit: p.bonus, crown: p.bonus_crown };
+    let Some(s) = p.straight.as_mut() else { return };
+    let ctx = SpellCtx { ents, hash, cards, calib, steps: &[], tick };
+    // What `straight_hits` passes over, read from the same keys.
+    let bodiless = calib.guard_landing_straight_shot == crate::state::GuardLandingStraightShot::Client16635BodilessPassedOver;
+    let underground_immune = calib.spawn_pathfind_body == SpawnPathfindBody::Untouchable;
+    let hidden_immune = calib.hide_hidden_immune;
+    // The broad phase: every centre within half the segment and the largest radius of its middle.
+    let mid = Vec2::new(from.x + (to.x - from.x) / 2, from.y + (to.y - from.y) / 2);
+    let half = i32::try_from(isqrt(from.dist2(to)) / 2 + 1).unwrap_or(i32::MAX / 2);
+    hash.neighbours_within(ents, mid, half.saturating_add(hash.max_radius()), nb);
+    for &w in nb.iter() {
+        let v = w as usize;
+        if !ents.alive[v] || ents.hp[v] <= 0 || ents.kind[v].is_building() || (s.only_enemies && ents.team[v] == team) {
+            continue;
+        }
+        if if ents.in_air(v) { !hits_air } else { !hits_ground } {
+            continue;
+        }
+        if crate::target::rider_untouchable(calib, ents, v) || ents.passes_over(v) || ents.dash_immune(v, tick) {
+            continue;
+        }
+        if bodiless && (ents.strike_skip.get(v).copied().unwrap_or(false) || ents.landing_unscanned(v, tick, false)) {
+            continue;
+        }
+        if untouchable_now(ents, v, hidden_immune, underground_immune, false) || stagger_untouchable(calib, ents, v) {
+            continue;
+        }
+        if !circle_meets_segment(ents.pos[v], ents.radius[v], from, to) {
+            continue;
+        }
+        let id = ents.id_of(v);
+        match s.hit.binary_search(&id) {
+            Ok(_) => continue,
+            Err(k) => s.hit.insert(k, id),
+        }
+        dmg.hits.push(Hit { target: id, amount: damage_against(ents.kind[v], damage, crown_pct, calib.crown_rounding) + bonus.on(ents.kind[v]), ignores_hide: false, own: false, shot: false });
+        if let Some(b) = buff {
+            fx.buffs.push(BuffHit { by_hit: true, src_level, before_damage, ..BuffHit::plain(id, b.buff, b.time_ms, pulse) });
+        }
+        if s.push > 0 {
+            push_from(&ctx, team, v, to, &KnockbackDef { distance: s.push, all: s.push_all }, false, fx);
+        }
+    }
+}
+
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/index/SegmentTests.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+// (SegmentTests.circleNearSegment; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+/// Does the circle of centre `c` and radius `r` meet the segment from `a` to `b` (SUBTILES)? Read in native units: the
+/// segment's point nearest the centre, its projection clamped to the segment's ends and each axis truncated toward zero,
+/// within the radius of the centre, the edge included.
+fn circle_meets_segment(c: Vec2, r: i32, a: Vec2, b: Vec2) -> bool {
+    let k = i64::from(K);
+    let (ax, ay, bx, by) = (i64::from(a.x) / k, i64::from(a.y) / k, i64::from(b.x) / k, i64::from(b.y) / k);
+    let (cx, cy, rn) = (i64::from(c.x) / k, i64::from(c.y) / k, i64::from(r) / k);
+    let (dx, dy) = (bx - ax, by - ay);
+    let len2 = dx * dx + dy * dy;
+    let (nx, ny) = if len2 == 0 {
+        (ax, ay)
+    } else {
+        let t = (dx * (cx - ax) + dy * (cy - ay)).clamp(0, len2);
+        (t * dx / len2 + ax, t * dy / len2 + ay)
+    };
+    (cx - nx) * (cx - nx) + (cy - ny) * (cy - ny) <= rn * rn
 }
 
 /// combat.DEFLECT_RETURN_TOWER_SHARE: DEFLECTED_PRJ_TOWERS_DMG_MUL, the share in percent of its crown-tower damage a shot
