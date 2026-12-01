@@ -1540,14 +1540,25 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
     // out) decides its target below as one off the ladder would. Measured on client 16.402 (parity r81, live13): with a nearer
     // enemy in sight and the held target past the keep reach, 89 of 102 clean ladders took the nearest, 84 on the first such
     // tick; the engine held its target 12 of 12. PLANT (regression) knocked_ladder_holds: the new arm still holds.
+    // A crown tower held is decided the same way (client 16.635, parity r103, the oracle's il-mg-16635 set: of 18 ladders
+    // attacking a crown tower where this predicts a switch, 14 switched on the predicted tick to the predicted enemy, 1 a tick
+    // later, 2 to another enemy, none kept the tower). PLANT (regression) knocked_crown_tower_held: a held crown tower is
+    // kept to the ladder's end, as before.
+    // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/TargetingVisit.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+    // (TargetingVisit.targetingVisit, checkReferenceStillReachable, reselect; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+    // (CharacterEntity.TargetingComponent.visit; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    #[cfg(not(clash_plant = "knocked_crown_tower_held"))]
+    let crown_kept = false;
+    #[cfg(clash_plant = "knocked_crown_tower_held")]
+    let crown_kept = cur.filter(|t| e.is_alive(*t)).is_some_and(|t| e.kind[t.index as usize].is_crown_tower());
     #[cfg(not(clash_plant = "knocked_ladder_holds"))]
     let decides = ctx.calib.knocked_target_hold == KnockedTargetHold::Client16402DecidesOnLadder
         && e.stun_ms[a] == 0
         && !sliding
         && e.hooked_by[a].is_none()
         && (e.push_active[a] || e.knock_ms[a] > 0)
-        // a crown tower held is kept as under client15535_sight_keep (the census measured other targets)
-        && !cur.filter(|t| e.is_alive(*t)).is_some_and(|t| e.kind[t.index as usize].is_crown_tower());
+        && !crown_kept;
     #[cfg(clash_plant = "knocked_ladder_holds")]
     let decides = false;
     if (e.stun_ms[a] > 0 || e.knocked(a) || sliding) && !decides {
