@@ -187,20 +187,13 @@ fn under_client16635_lifetime_kept_a_musketeer_keeps_a_doomed_ice_cube() {
     assert!(cube_held(DoomedLifetimeTarget::Client16635LifetimeKept), "client16635_lifetime_kept: B let go of the doomed cube");
 }
 
-/// doomed (the old arm, the vacuity check): B lets go of the doomed cube on the next tick.
-#[test]
-fn under_doomed_a_musketeer_lets_go_of_a_doomed_ice_cube() {
-    assert!(!cube_held(DoomedLifetimeTarget::Doomed), "doomed: B kept the doomed cube");
-}
-
 /// A Knight, which has no LifeTime, is let go of under both arms.
 #[test]
 fn a_doomed_knight_is_let_go_of_under_both_arms() {
     assert!(!knight_held(DoomedLifetimeTarget::Client16635LifetimeKept), "client16635_lifetime_kept: B kept the doomed Knight");
-    assert!(!knight_held(DoomedLifetimeTarget::Doomed), "doomed: B kept the doomed Knight");
 }
 
-/// Since parity r102 for clients 16.402 and 16.635 (doomed before it; client 15.535.29 keeps doomed).
+/// Since parity r102 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_lifetime_kept() {
     assert_eq!(

@@ -54,7 +54,7 @@ fn tick_held(s: &mut BattleState, k: EntityId, at: Vec2) {
 fn scene(arm: ChaseHoldScope) -> (Option<EntityId>, EntityId) {
     let mut cfg = config();
     cfg.calib.chase_hold_scope = arm;
-    cfg.calib.chase_hold_past_limit = ChaseHoldPastLimit::Client15535TroopsKept;
+    cfg.calib.chase_hold_past_limit = ChaseHoldPastLimit::InsideOnly;
     let mut s = BattleState::new(0, cfg);
     let m = s.scenario_spawn_now(Team::Red, "Musketeer", n(MUSKETEER_AT.0, MUSKETEER_AT.1), None).expect("a red Musketeer");
     let (near, far) = (n(MUSKETEER_AT.0, MUSKETEER_AT.1 - NEAR), n(MUSKETEER_AT.0, MUSKETEER_AT.1 - FAR));

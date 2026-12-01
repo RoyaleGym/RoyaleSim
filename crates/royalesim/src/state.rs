@@ -4268,10 +4268,6 @@ calib_enum!(
     /// targeting.DOOMED_ETA -- the ETA of a shot in flight that the doomed set reads (combat.rs `shots_in_flight_at`,
     /// `doom_eta_ms`; state.rs `doom_eta_pass`)
     DoomedEta {
-        /// The engine's: the ETA of a shot in flight that the doomed set reads (combat.rs `shots_in_flight_at`) is the
-        /// whole steps it still takes toward its target as the target stands now, re-read each tick (`ticks_to_land`),
-        /// times the tick.
-        Steps = "steps",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set: 24 of 24 projectile-attacker rows where it parts from
         /// the step count, 767 of 767 keeps where it reads above 600): a homing shot registers its ETA on its target once,
         /// on the first Target phase it stands through: its native distance to the target over its native step, in whole ms
@@ -4285,10 +4281,6 @@ calib_enum!(
     /// targeting.DOOMED_LIFETIME_TARGET -- whether a troop with a LifeTime is in the doomed set of
     /// targeting.DOOMED_TARGET_DROP (state.rs `lifetime_troops_undoomed`, `phase_target_with`)
     DoomedLifetimeTarget {
-        /// The engine's: a troop with a LifeTime (a Hero Ice Wizard's ice cube, the Goblin Demolisher's kamikaze form) is
-        /// doomed like any other unit, so a projectile attacker that has not shot at it lets go of it, and does not take
-        /// it, while the shots in flight at it will kill it (targeting.DOOMED_TARGET_DROP).
-        Doomed = "doomed",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set: an ice cube so doomed, 29 of 29 kept on the next tick,
         /// 0 let go, in 19 battles): a troop with a LifeTime is never in that doomed set, so every attacker keeps and takes
         /// it as it does an undoomed unit; buildings, crown towers and every other troop are read as under doomed.
@@ -4377,10 +4369,6 @@ calib_enum!(
     /// targeting.GHOST_PAIR_HIDDEN -- when an Evo Royal Ghost's hit counts as made while hidden, so that it puts its pair
     /// down (state.rs `evo_after_fire`, card.rs `GhostDef`)
     GhostPairHidden {
-        /// The engine's: a hit is made while hidden when it is the Ghost's first, or lands INVIS_VISIBLE_AFTER_HIT_EXTRA
-        /// ticks or more past its idle time after the tick its last hit revealed it from, whatever targeting.INVISIBILITY
-        /// says.
-        HitWindow = "hit_window",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set: every hit of an Evo Royal Ghost, 112 hits of 34 Ghosts
         /// in 21 battles, 112 of 112 where hit_window misses 10): under targeting.INVISIBILITY =
         /// client16402_hit_reveal_idle_after_attack, a hit is made while hidden when the swing it ends began while
@@ -4840,8 +4828,6 @@ calib_enum!(
     /// targeting.CONTAINER_RING_RANK -- a container death-spawn ring member's target rank (target.rs `key`,
     /// Entities::ring_rank, written by `release_fuse_end` through PendingSpawn::ring_rank).
     ContainerRingRank {
-        /// The engine's: a target scan ranks a container ring's members by their plain centre distance.
-        None = "none",
         /// Client 16.635 (parity r98, the oracle's il-mg-16635 set: 13 of 13 picks where the client took a farther Skeleton
         /// Barrel ring member than the engine took the higher-index one, as d^2 - (80 i)^2 orders them; 0 of 856 agreed
         /// picks against): member i of a container's death-spawn ring (0..6 in its ring's creation order, each container's
@@ -5030,8 +5016,6 @@ calib_enum!(
     /// targeting.LANE_SWITCH_TARGET -- what a Mighty Miner's lane switch does with his target while he tunnels (target.rs
     /// `lane_tunnel_held`).
     LaneSwitchTarget {
-        /// The engine's: his target is cleared when he goes under, and his own scan runs while he tunnels.
-        Rescans = "rescans",
         /// Client 16.635 (parity r97, the oracle's il-mg-16635 set: 30 of 30 lane switches held their target through the
         /// tunnel, none on the surfacing frame, the next on the surfacing + 20): no target decision and no attack update
         /// while he tunnels; his target is kept (dropped if dead) and cleared on his surfacing.
@@ -5983,10 +5967,6 @@ calib_enum!(
     KnockedTargetHold {
         /// A unit in a knockback keeps whatever target it had and scans nothing (the engine's).
         HeldWhileKnocked = "held_while_knocked",
-        /// It keeps a target that is not a crown tower only within its SightRange + both radii +
-        /// LOGIC_RANGE_EXTENSION_TO_KEEP_TARGET; past that it lets go and rescans. Client 15.535.29: 9 of 9 let go past
-        /// it, none within it.
-        Client15535SightKeep = "client15535_sight_keep",
         /// Client 16.402 (parity r81, live13): a unit on a knock ladder (not stunned, hooked or sliding out) decides its target
         /// as one off the ladder would: it keeps one within its keep reach, else it takes the nearest enemy in sight. A
         /// stunned, hooked or sliding unit, and one holding a crown tower, as client15535_sight_keep.
@@ -6099,11 +6079,6 @@ calib_enum!(
         /// its reach is Range + both radii again, as for every other unit. "Walking" is the state the previous
         /// tick's Path phase left: a unit that holds a walking goal (entity.rs `route_goal`).
         Client16402NoOwnRadiusWalking = "client16402_no_own_radius_walking",
-        /// Measured on client 15.535.29: the same law for EVERY row that sets VariableDamage2, ground or flying -- a
-        /// ramp (the Inferno Dragon, the Mighty Miner) or a combo (the Monk, the Mega Monk). A walking Monk's attack
-        /// starts within Range + the target's radius (1,575, 1,652, 1,696 against 1,700), a Mighty Miner's too (2,050
-        /// against 2,100), where every other walker measured starts at Range + both radii.
-        Client15535NoOwnRadiusWalkingEveryRow = "client15535_no_own_radius_walking_every_row",
         /// Client 16.402 (parity r79, live13): as client15535_no_own_radius_walking_every_row, and a row it covers counts as
         /// walking from its deploy end until it first walks, a flying row alone (target.rs `walks_for_reach`): an Inferno Dragon deployed with
         /// its target only within Range + both radii walks until the target is within Range + the target's radius.
@@ -6237,11 +6212,6 @@ calib_enum!(
     FallenLaneTowerPick {
         /// Today's engine: the princess tower of the troop's current x, the king once that one is down.
         CurrentX = "current_x",
-        /// Measured on the 16.402 corpus (5 of 5 default picks that separate the arms, 5 troops in 3 battles, 3
-        /// independent events: 3 of the 5 are Skeletons of one Tombstone): a troop whose spawn lane's enemy princess
-        /// tower is down walks to the king, wherever it stands, even when the other princess tower stands on its side
-        /// of the centre. A troop whose spawn-lane tower stands takes the tower of its current x, as today.
-        Client16402SpawnLaneKing = "client16402_spawn_lane_king",
         /// Measured on client 16.635 (parity r100, the oracle's il-mg-16635 set: the 12 troops that separate it from
         /// client16402_spawn_lane_king took their lane's tower, 259 ticks against 0): after the window, with ONE enemy
         /// princess tower standing, a troop with no target walks to it when it is its spawn lane's and its octagonal length
@@ -7354,9 +7324,6 @@ calib_enum!(
     /// targeting.INVISIBILITY -- whether an invisible-when-idle unit (the Royal Ghost) can be targeted (target.rs
     /// `invisible`).
     Invisibility {
-        /// Measured on client 15.535.29: invisible from its deploy until its own hit, visible from the next tick,
-        /// hidden again after its idle time, the lock dropped; area damage lands on it throughout.
-        ClientUntilHit = "client_until_hit",
         /// The idle buff is not read: always targetable.
         NotRead = "not_read",
         /// Client 16.402 (parity r75, live13): revealed from its hit + 1 as client_until_hit; visible while it attacks, and
@@ -8319,15 +8286,6 @@ calib_enum!(
     LaunchBeyondPosition {
         /// The engine's: on the launch tick's start positions (Attack runs before Move).
         StartOfTick = "start_of_tick",
-        /// On the next tick's start positions: the target as the launch tick's move left it. Measured on client
-        /// 15.535.29 (parity's tower_band_census.py, every crown tower fire tick whose target stood past the tower's
-        /// reach, Range + both radii, by at most 500 at the tick's end): the tower let go on the next tick 59 of 59,
-        /// the 8 whose target was inside reach at the tick's start among them (the engine kept those, holding to reach
-        /// + 500); none beyond at the start came back inside. sp-esk-bank-16500-s1 t953: Blue's right tower shot a
-        /// Skeleton 8,971 off (reach 9,000) that stepped to 9,003; the client's tower took an Evo Skeleton on t954 with
-        /// its progress running on, the engine's kept the Skeleton, idled 3 ticks and loosed its next arrow 3 ticks late
-        /// (the scene's 514 lost).
-        Client15535AfterMove = "client15535_after_move",
         /// client15535_after_move for a building too (client 16.402, parity's r70 reading of the ob6 live set's attack
         /// divergences: a target beyond Range + both radii at the end of the fire tick let go and rescanned on the next
         /// Target phase, crown towers 129 of 134 fire ticks, buildings 10 of 14, switching to an enemy in reach with the
@@ -8534,14 +8492,6 @@ calib_enum!(
         /// t3823). sweep-RoyalHogs t354: the Knight walking for its tower after letting Hog 7 go passes over Hog 8,
         /// 6,071 -> 6,245, where the engine took it and turned back 4,000 off.
         Client15535RecedingLaneWalk = "client15535_receding_lane_walk",
-        /// client15535_receding_lane_walk, and also every rescan that is not a chase drop's own passes over every troop
-        /// past the limit that stands BEHIND the unit (toward its own side, along y), whatever either does
-        /// (target.rs `behind_on_rescan`). Measured on client 15.535.29 (receding_behind_census.py): a troop behind
-        /// past the limit was taken in 0 of 1,326 rescans, 497 of them where its |dy| fell or held (sp-il-04cb t1222:
-        /// Skeleton Army skeletons whose target died passed over the Ice Golem behind them at |dy| 5,865, limit 5,700,
-        /// and took it at 5,693; t2931, skeletons out of their deploy, took a Hog Rider behind at 5,160 to 5,492, limit
-        /// 5,600, and passed over it at 5,660 to 6,164).
-        Client15535RecedingOrBehind = "client15535_receding_or_behind",
         /// client15535_receding_or_behind, its behind rule on EVERY rescan, the chase drop's own included. Measured
         /// (parity's r63 drop-tick census over every fixture's truth, the nearest other enemy troop in round sight past
         /// the limit on a drop tick's rescan): behind the unit passed over 4 of 4 (Oracle's 160402017 sp-hogs-cannon-s0
@@ -9528,11 +9478,6 @@ calib_enum!(
     UppercutFlightTargetability {
         /// The engine's: it stays a ground target for every attacker.
         Ground = "ground",
-        /// From its first flight step to its last it is a target only for an attacker that attacks air, as a slap's flight
-        /// under targeting.SLAP_FLIGHT_TARGETABILITY = client15535_airborne. Measured on client 15.535.29
-        /// (sp-form-MegaKnight-evo-s0): the evolved Mega Knight's hit on t1078, the Knight's first flight step on t1080,
-        /// and the Mega Knight (ground only) holding it on t1080 and on the Musketeer on t1081.
-        Client15535Airborne = "client15535_airborne",
         /// Client 16.402 (parity r83, live13): as client15535_airborne to the flight's last forward step (k = last - 2); a
         /// ground target again from its zero step (the tick after).
         Client16402GroundAfterLastStep = "client16402_ground_after_last_step",
@@ -10459,8 +10404,6 @@ calib_enum!(
     /// targeting.TAUNT_ENDS_WAIT -- whether a taunt (`taunt_override`) that turns a unit on its hero ends the unit's post-kill
     /// retarget wait (`retarget_wait`).
     TauntEndsWait {
-        /// The engine's: the wait runs out first; the unit takes the hero when it ends.
-        Waits = "waits",
         /// Client 16.402 (parity r89, the oracle's replays of 100 battles): the taunt ends the wait, so the unit takes the hero
         /// on the taunt's tick (24649b88: three Royal Recruits whose Goblin died the tick before took the Hero Knight on the
         /// taunt's first tick with the rest, the engine's 5 ticks later).
@@ -11228,14 +11171,6 @@ calib_enum!(
         /// every building (`delay_acquisition`). Area damage still lands on the unit meanwhile,
         /// because it is not a target scan; that is the engine's reading, not a measurement.
         Client8thFrame = "client_8th_frame",
-        /// Shipped since the 2026-09-28 round 9 flip.
-        /// client_8th_frame, and a BUILDING an action makes waits too: the unit a hero's button puts down (the Hero
-        /// Musketeer's turret, whose PendingSpawn carries `action_made`) is nobody's target before F + 7. A played
-        /// building and a death-spawned one stay exempt. Measured on client 15.535.29: in the 4 hero scenes where an
-        /// enemy targets a turret, its first targeting is on F + 7 (4 of 4), where a played Cannon, Inferno Tower, Bomb
-        /// Tower, Tombstone, Goblin Cage, Goblin Hut and Barbarian Hut are first targeted on F + 0 (a Tesla, which comes
-        /// up out of its hide, on F + 9) in the client and the engine alike.
-        Client8thFrameActionBuildings = "client_8th_frame_action_buildings",
         /// Client 16.402 (parity r88, the oracle's replays of 100 battles): client_8th_frame_action_buildings, and a unit a
         /// DEATH projectile releases (the Phoenix's egg) waits too: six enemies (both towers, two Royal Recruits, a Goblin
         /// Brawler, the Dart Barrell) first took an egg on its F + 7, the engine's on F + 1.
@@ -11767,8 +11702,6 @@ calib_enum!(
     /// targeting.SUMMON_LANE_FLIP_SCOPE -- the members targeting.FIRST_TOWER_PICK's spawn-lane flip reaches (state.rs
     /// `formation_members_with`'s summon_x, `summon_lane_flip`).
     SummonLaneFlipScope {
-        /// The engine's: every troop card of two or more members, a line's too.
-        EverySummon = "every_summon",
         /// Client 16.402: a line card's members (`lays_a_line`) keep their own lane.
         Client16402RingsOnly = "client16402_rings_only",
     }
@@ -11895,8 +11828,6 @@ calib_enum!(
 calib_enum!(
     /// targeting.THROW_PICK -- the Hero Balloon's throw's pick (state.rs `throw_pick`).
     ThrowPick {
-        /// The engine's: an enemy ground troop whose centre lies within the radius.
-        GroundTroopsCentreInRadius = "ground_troops_centre_in_radius",
         /// Client 16.402: an enemy ground troop or building (not a crown tower) whose edge lies within the radius.
         Client16402GroundTargetsEdgeInRadius = "client16402_ground_targets_edge_in_radius",
     }
@@ -11924,8 +11855,6 @@ calib_enum!(
     /// targeting.DOOMED_ENCHANT_BONUS -- the shots in flight at a unit, summed for its doom (state.rs phase_target's
     /// post-kill doomed test; combat.rs `shots_in_flight_at`, read by targeting.DOOMED_TARGET_DROP and `doom_reading`).
     DoomedEnchantBonus {
-        /// The engine's: a shot's enchant bonus (Projectile::bonus, bonus_crown) is part of what it deals.
-        Counted = "counted",
         /// Client 16.402: each shot counts its own damage alone; the bonus still lands when it hits.
         Client16402BaseDamageOnly = "client16402_base_damage_only",
     }
@@ -11934,8 +11863,6 @@ calib_enum!(
     /// targeting.SNIPE_TOWER_FILTER -- the Evo Musketeer's snipe targets and crown towers (card.rs `SnipeDef::skip_towers`,
     /// `no_towers_filter`; state.rs `snipe_pass`).
     SnipeTowerFilter {
-        /// The engine's: the row's FilterTowers alone (blank reads false).
-        FilterTowersColumn = "filter_towers_column",
         /// Client 16.402: a target filter that leaves towers out (default_targets_no_towers) keeps them out too.
         Client16402NoTowersFilter = "client16402_no_towers_filter",
     }
@@ -12231,8 +12158,6 @@ calib_enum!(
     /// targeting.TOWER_HOLD_HIT_STARTED -- a LoadTime-0 princess tower's hold past its reach early in its cycle, and under
     /// client16635_king_too the King tower's (target.rs `decide`, the projectile-hold branch).
     TowerHoldHitStarted {
-        /// The engine's: to Range + both radii + 500 on every Target phase but the one after a launch beyond reach.
-        EveryTick = "every_tick",
         /// Client 16.402: while its cycle has not passed its first tick it keeps only within Range + both radii.
         Client16402AfterFirstTick = "client16402_after_first_tick",
         /// Client 16.635: client16402_after_first_tick, and the King tower too, whatever its LoadTime: while its cycle has
@@ -12285,8 +12210,6 @@ calib_enum!(
     /// targeting.LEAP_TARGET_SCAN -- a troop in its river leap (`Entities::jumping`, set by the previous tick's move) at the
     /// Target phase (target.rs `decide`).
     LeapTargetScan {
-        /// The engine's: a leaping troop decides as a walker on every Target phase.
-        Scans = "scans",
         /// Client 16.402 (parity r80, live13): on every Target phase whose start-of-tick state is the leap (J + 1 through the
         /// landing tick L) it keeps a live target, lets a dead one go and scans nothing; its first scan is on L + 1.
         Client16402HeldMidLeap = "client16402_held_mid_leap",
@@ -12401,9 +12324,6 @@ calib_enum!(
     /// targeting.VARIABLE_DAMAGE_LADDER_WALK -- what `Entities::walked_prev` reads for a ladder tick (state.rs
     /// `phase_path16402_for`, target.rs `walks_for_reach`).
     VariableDamageLadderWalk {
-        /// The engine's: a ladder tick is no walking step (its back-step hands the walk step -25), so on the tick after a
-        /// ladder the unit is a standing one.
-        StandsAfterLadder = "stands_after_ladder",
         /// Client 16.402 (parity r81, live13): a tick on which a knock ladder moved the unit, its back-step included, counts
         /// as a walking one.
         Client16402WalksAfterLadder = "client16402_walks_after_ladder",
@@ -12437,8 +12357,6 @@ calib_enum!(
     /// targeting.BUILDING_KEEP_REACH -- a building with no projectile (the Tesla, the Inferno Tower) keeping a unit target
     /// (target.rs `decide`, the plain keep).
     BuildingKeepReach {
-        /// The engine's: within Range + both radii + LOGIC_RANGE_EXTENSION_TO_KEEP_TARGET, as a troop.
-        RangePlusExtension = "range_plus_extension",
         /// Client 16.402 (parity r82, live13): within Range + both radii only; past it, a rescan.
         Client16402RangeOnly = "client16402_range_only",
     }
@@ -12493,8 +12411,6 @@ calib_enum!(
     /// targeting.VARIABLE_DAMAGE_IMMUNE_TARGET -- a variable-damage row (the Inferno Tower, the Inferno Dragon, the Mighty
     /// Miner) scanning a dash-immune unit (a charging Little Prince guard; target.rs `can_target`).
     VariableDamageImmuneTarget {
-        /// The engine's: it takes it like any enemy.
-        Taken = "taken",
         /// Client 16.402 (parity r82, live13): its scan does not take a unit dash-immune on this tick; a kept target is
         /// unchanged.
         Client16402NotWhileImmune = "client16402_not_while_immune",
@@ -12529,8 +12445,6 @@ calib_enum!(
     /// targeting.DASH_TARGET_SCAN -- a unit in its dash (Entities::dash_state Dashing: the Bandit, the Boss Bandit's dash, the
     /// Mega Knight's jump; target.rs `decide`).
     DashTargetScan {
-        /// The engine's: it decides its target as a walker would, so a nearer enemy takes over mid-dash.
-        Scans = "scans",
         /// Client 16.402 (parity r83, live13): with a live target it keeps it and scans nothing until the dash ends; a dead
         /// target is left to combat.DASH_KILL_RETARGET.
         Client16402HeldMidDash = "client16402_held_mid_dash",
@@ -12677,8 +12591,6 @@ calib_enum!(
     /// flight at it only when they also cover its maximum hitpoints (combat.rs `doomed_by_shots_in_flight`, state.rs
     /// `phase_target_with`'s post-kill doomed test).
     DoomedHealBuff {
-        /// The engine's: the doomed test reads no buff.
-        Ignored = "ignored",
         /// Client 16.402 (parity r85, live14): a healing target is doomed only when the pending damage covers its maximum
         /// hitpoints too, in both doomed sets (the targeting drop and keep, the post-kill wait's clause (c)).
         Client16402MaxHpWhileHealing = "client16402_max_hp_while_healing",
@@ -12742,9 +12654,6 @@ calib_enum!(
     /// finds nothing (target.rs `decide`; the flag `Entities::path_backwards`, written by state.rs `phase_path16402_for` and
     /// `phase_path_2026` through `write_backwards_flags`).
     ChaseHoldBackwards {
-        /// The engine's: held while its |dy| stays inside the chase-drop limit (targeting.CHASE_HOLD_PAST_LIMIT
-        /// decides past it), for every holder.
-        ChaseLimit = "chase_limit",
         /// Client 16.402 (parity r86, live14; and 16.635): a melee ground walker holds it only while its path to it goes
         /// backwards (a waypoint farther from the target than the walker at planning; kept from the replan that found it until a
         /// route of under 2 waypoints); without it, and for every flyer, the lane tower. Projectile holders keep chase_limit.
@@ -19376,7 +19285,7 @@ impl BattleState {
         let troop = true; // PLANT: a death-spawned building waits too.
         // targeting.SPAWNED_UNIT_ACQUIRE_DELAY = client_8th_frame_action_buildings: an action's building waits too.
         #[cfg(not(clash_plant = "action_building_acquired_at_once"))]
-        let action_building = action_made && matches!(arm, SpawnedUnitAcquireDelay::Client8thFrameActionBuildings | SpawnedUnitAcquireDelay::Client16402DeathShots);
+        let action_building = action_made && matches!(arm, SpawnedUnitAcquireDelay::Client16402DeathShots);
         #[cfg(clash_plant = "action_building_acquired_at_once")]
         let action_building = false; // PLANT (regression): the new arm exempts the turret, as client_8th_frame does.
         if on && (troop || action_building) {
@@ -23540,7 +23449,7 @@ impl BattleState {
             // that walked into it (`chase_walked`) and leaves it holding no target.
             let lane = matches!(
                 self.cfg.calib.chase_rescan_pass_over,
-                ChaseRescanPassOver::Client15535RecedingLaneWalk | ChaseRescanPassOver::Client15535RecedingOrBehind | ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan
+                ChaseRescanPassOver::Client15535RecedingLaneWalk | ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan
             );
             for (i, p) in self.scratch.chase_start_pos.iter().enumerate() {
                 if self.ents.alive[i] {
@@ -23796,7 +23705,7 @@ impl BattleState {
             // 16.402 (parity r85, live14): crown towers that killed a heal-buffed Evo Bat whose maximum one arrow does not
             // cover waited 192 of 208; the engine freed them 20 of 22. PLANT (regression) doom_heal_clause_unread: no buff read.
             #[cfg(not(clash_plant = "doom_heal_clause_unread"))]
-            let heal_arm = calib.doomed_heal_buff != DoomedHealBuff::Ignored;
+            let heal_arm = true;
             #[cfg(clash_plant = "doom_heal_clause_unread")]
             let heal_arm = false;
             (0..self.ents.capacity())
@@ -25045,8 +24954,7 @@ impl BattleState {
         #[cfg(not(clash_plant = "uppercut_flight_ground_target"))]
         let on = matches!(
             self.cfg.calib.uppercut_flight_targetability,
-            UppercutFlightTargetability::Client15535Airborne
-                | UppercutFlightTargetability::Client16402GroundAfterLastStep
+            UppercutFlightTargetability::Client16402GroundAfterLastStep
                 | UppercutFlightTargetability::Client16402FromHitPlus2
         );
         #[cfg(clash_plant = "uppercut_flight_ground_target")]
@@ -44418,7 +44326,7 @@ impl BattleState {
                     // that arm alone.
                     if matches!(
                         self.cfg.calib.chase_rescan_pass_over,
-                        ChaseRescanPassOver::Client15535RecedingLaneWalk | ChaseRescanPassOver::Client15535RecedingOrBehind | ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan
+                        ChaseRescanPassOver::Client15535RecedingLaneWalk | ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan
                     ) {
                         h.bool(e.chase_lane_walk[i]);
                     }

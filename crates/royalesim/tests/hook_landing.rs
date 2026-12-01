@@ -44,7 +44,7 @@ fn steps(arm: HookLanding) -> Vec<i64> {
     // under which a victim's step is its Speed x 850 / 100).
     cfg.calib.hook_drag_speed = HookDragSpeed::Constant510;
     cfg.calib.hook_landing = arm;
-    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::ChaseLimit;
+    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::Client16402BackwardsPathStoredAll;
     let mut s = BattleState::new(0, cfg);
     s.scenario_spawn_now(Team::Blue, "Fisherman", at((9000, 11000)), None).expect("the Fisherman");
     let k = s.scenario_spawn_now(Team::Red, "Knight", at((9000, 17500)), None).expect("the Knight");

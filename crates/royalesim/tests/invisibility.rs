@@ -243,9 +243,6 @@ fn under_client16402_idle_after_attack_the_tower_holds_the_ghost_40_ticks_past_i
     assert!(held.len() > e + 41, "the scene drifted: the run ended on {}", held.len());
     assert!((e + 1..=e + 40).all(|k| held[k]), "client16402_idle_after_attack: the tower let the Ghost go before its attack's end + 40 ({h}, {e}): {:?}", &held[e..]);
     assert!(!held[e + 41], "client16402_idle_after_attack: the tower held the Ghost on its attack's end + 41");
-    // NOT VACUOUS: client_until_hit drops it on the hit + 46, before the attack's end + 41.
-    let (h0, e0, old) = lost_swing(Invisibility::ClientUntilHit);
-    assert!(h0 + 46 < e0 + 41 && old[h0 + 45] && !old[h0 + 46], "client_until_hit: the tower's hold ({h0}, {e0})");
 }
 
 /// Under targeting.INVISIBILITY = `arm`: the 46-tick scene; after the Ghost's first hit h it is held still (no red unit in its

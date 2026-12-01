@@ -116,21 +116,14 @@ fn under_client16635_launch_floor_a_musketeer_lets_go_on_the_shots_first_tick() 
     assert!(!b_keeps(DoomedEta::Client16635LaunchFloor), "client16635_launch_floor: B kept V, doomed at 600 ms");
 }
 
-/// steps (the old arm, the vacuity check): B keeps V on that tick, its shot 13 steps out.
-#[test]
-fn under_steps_a_musketeer_keeps_it_on_that_tick() {
-    assert!(b_keeps(DoomedEta::Steps), "steps: B let go of V with the shot 650 ms out");
-}
-
 /// The registered ETA counts down whatever the target does (client16635_launch_floor); the step count follows the
 /// distance (steps). Plant: doomed_eta_steps.
 #[test]
 fn the_registered_eta_counts_down_where_the_step_count_follows_the_distance() {
     assert_eq!(readings(DoomedEta::Client16635LaunchFloor), [600, 550], "client16635_launch_floor");
-    assert_eq!(readings(DoomedEta::Steps), [650, 650], "steps");
 }
 
-/// Since parity r102 for clients 16.402 and 16.635 (steps before it; client 15.535.29 keeps steps).
+/// Since parity r102 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_launch_floor() {
     assert_eq!(royalesim::state::Calib::shipped().doomed_eta, royalesim::state::DoomedEta::Client16635LaunchFloor);

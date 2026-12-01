@@ -275,14 +275,11 @@ fn building_band(arm: BuildingKeepReach, building: &str, knight: bool, past: i64
 fn under_client16402_range_only_a_tesla_lets_a_target_10_past_its_reach_go() {
     let (t, _, k) = building_band(BuildingKeepReach::Client16402RangeOnly, "Tesla", true, 10);
     assert_eq!(t, k, "client16402_range_only: the Tesla takes the Knight in its reach");
-    // NOT VACUOUS: range_plus_extension keeps the Giant inside the 25 band
-    let (t0, g0, _) = building_band(BuildingKeepReach::RangePlusExtension, "Tesla", true, 10);
-    assert_eq!(t0, Some(g0), "range_plus_extension: the Tesla keeps the Giant");
-    // controls: 10 inside its reach both keep; 40 past it both let go
+    // controls: 10 inside its reach it keeps; 40 past it it lets go
     let (ti, gi, _) = building_band(BuildingKeepReach::Client16402RangeOnly, "Tesla", true, -10);
     assert_eq!(ti, Some(gi), "client16402_range_only: the Tesla keeps the Giant inside its reach");
-    let (tf, _, kf) = building_band(BuildingKeepReach::RangePlusExtension, "Tesla", true, 40);
-    assert_eq!(tf, kf, "range_plus_extension: past the band the Tesla lets go");
+    let (tf, _, kf) = building_band(BuildingKeepReach::Client16402RangeOnly, "Tesla", true, 40);
+    assert_eq!(tf, kf, "client16402_range_only: past the band the Tesla lets go");
 }
 
 /// targeting.BUILDING_KEEP_REACH = client16402_range_only: an Inferno Tower with nothing else in sight holds none 10 past its
@@ -291,11 +288,9 @@ fn under_client16402_range_only_a_tesla_lets_a_target_10_past_its_reach_go() {
 fn under_client16402_range_only_an_inferno_tower_holds_none_past_its_reach() {
     let (t, _, _) = building_band(BuildingKeepReach::Client16402RangeOnly, "InfernoTower", false, 10);
     assert_eq!(t, None, "client16402_range_only: the Inferno Tower holds none");
-    let (t0, g0, _) = building_band(BuildingKeepReach::RangePlusExtension, "InfernoTower", false, 10);
-    assert_eq!(t0, Some(g0), "range_plus_extension: the Inferno Tower keeps the Giant");
 }
 
-/// Since parity r82 (range_plus_extension before it; client 15.535.29 keeps range_plus_extension).
+/// Since parity r82.
 #[test]
 fn the_shipped_building_keep_reach_is_client16402_range_only() {
     assert_eq!(Calib::shipped().building_keep_reach, BuildingKeepReach::Client16402RangeOnly);

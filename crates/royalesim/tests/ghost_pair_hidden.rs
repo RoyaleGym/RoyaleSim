@@ -90,17 +90,6 @@ fn third_hit(arm: GhostPairHidden, away: u32) -> (usize, bool, bool) {
     (h2 - h1, made, hidden_at_start)
 }
 
-/// (1) Plant: ghost_pair_hit_window.
-#[test]
-fn under_client16635_swing_start_a_swing_begun_while_visible_makes_no_pair() {
-    let split = (20..=60).any(|away| {
-        let (gap, old, _) = third_hit(GhostPairHidden::HitWindow, away);
-        let (_, new, hidden) = third_hit(GhostPairHidden::Client16635SwingStart, away);
-        old && !new && !hidden && gap >= 46
-    });
-    assert!(split, "no hold gave a third hit 46 or more ticks after the second, from a swing begun while visible, that hit_window paired and client16635_swing_start did not");
-}
-
 /// (2) Plant: ghost_pair_hit_window.
 #[test]
 fn under_client16635_swing_start_the_pair_follows_the_swings_start() {
@@ -113,13 +102,11 @@ fn under_client16635_swing_start_the_pair_follows_the_swings_start() {
 /// (3)
 #[test]
 fn after_a_long_hold_both_arms_make_the_pair() {
-    for arm in [GhostPairHidden::HitWindow, GhostPairHidden::Client16635SwingStart] {
-        let (gap, made, _) = third_hit(arm, 60);
-        assert!(gap > 45 && made, "{arm:?}: the third hit {gap} ticks after the second made no pair");
-    }
+    let (gap, made, _) = third_hit(GhostPairHidden::Client16635SwingStart, 60);
+    assert!(gap > 45 && made, "client16635_swing_start: the third hit {gap} ticks after the second made no pair");
 }
 
-/// Since parity r102 for clients 16.402 and 16.635 (hit_window before it; client 15.535.29 keeps hit_window).
+/// Since parity r102 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_swing_start() {
     assert_eq!(

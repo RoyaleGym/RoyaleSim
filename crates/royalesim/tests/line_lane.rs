@@ -92,15 +92,12 @@ fn leftmost_recruit_walk(arm: SummonLaneFlipScope) -> (i32, i32) {
 
 /// targeting.SUMMON_LANE_FLIP_SCOPE = client16402_rings_only (client 16.402, parity's r71 census: the line members the flip
 /// rule names kept their own lane, 3 of 3; 1,031 of the other 1,041 too): the Royal Recruit of a line centred on x 10500
-/// that stands just right of the middle (x 9100) walks to its own right lane; under every_summon (the vacuity check)
-/// its lane is flipped and it walks left. Plant: line_members_flipped.
+/// that stands just right of the middle (x 9100) walks to its own right lane. Plant: line_members_flipped (it walks left).
 #[test]
 fn under_client16402_rings_only_a_line_member_keeps_its_own_lane() {
     let (x0, x_new) = leftmost_recruit_walk(SummonLaneFlipScope::Client16402RingsOnly);
     assert!((9050..=9150).contains(&x0), "the scene: the recruit nearest x 9100 stands at x {x0}");
     assert!(x_new > x0 + 500, "client16402_rings_only: the recruit from x {x0} walked to x {x_new}, not to its own right lane");
-    let (_, x_old) = leftmost_recruit_walk(SummonLaneFlipScope::EverySummon);
-    assert!(x_old < x0 - 500, "every_summon (the vacuity check): the recruit from x {x0} walked to x {x_old}, not to the left lane");
 }
 
 /// Blue's Royal Hogs played on `at` (native) with Red's engine-left princess down (Blue's pocket open on that side), under

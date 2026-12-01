@@ -43,7 +43,7 @@ use royalesim::{EntityId, Team};
 
 const ME_AT: (i32, i32) = (3500, 9000);
 const DRAGON_ONLY_REACH: VariableDamageWalkReach = VariableDamageWalkReach::Client16402NoOwnRadiusWalking;
-const EVERY_ROW: VariableDamageWalkReach = VariableDamageWalkReach::Client15535NoOwnRadiusWalkingEveryRow;
+const EVERY_ROW: VariableDamageWalkReach = VariableDamageWalkReach::Client16402EntryWalksGroundAndFlyer;
 
 fn n(p: (i32, i32)) -> Vec2 {
     Vec2::new(p.0 * K, p.1 * K)

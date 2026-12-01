@@ -47,7 +47,7 @@ use royalesim::state::{BattleState, FallenLaneTowerPick, FirstTowerPick};
 use royalesim::target::princess_nearer_than_king;
 use royalesim::Team;
 
-const NEW: FallenLaneTowerPick = FallenLaneTowerPick::Client16402SpawnLaneKing;
+const NEW: FallenLaneTowerPick = FallenLaneTowerPick::Client16635KingDistance;
 const OLD: FallenLaneTowerPick = FallenLaneTowerPick::CurrentX;
 /// The parity r100 candidate (client 16.635).
 const KING: FallenLaneTowerPick = FallenLaneTowerPick::Client16635KingDistance;

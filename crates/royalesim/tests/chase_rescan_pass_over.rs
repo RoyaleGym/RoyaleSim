@@ -129,16 +129,16 @@ fn a_rescan_passes_over_a_troop_behind_past_the_limit_under_client15535_receding
     let (old, giant) = held_at(ChaseRescanPassOver::Client15535RecedingLaneWalk, true);
     // NOT VACUOUS: the receding arm takes a troop behind whose |dy| did not grow.
     assert_eq!(old, Some(giant), "client15535_receding_lane_walk: the Knight does not take the Giant behind it");
-    let (new, _) = held_at(ChaseRescanPassOver::Client15535RecedingOrBehind, true);
-    assert_eq!(new, None, "client15535_receding_or_behind: the Knight took the Giant behind it");
-    let (ahead, giant) = held_at(ChaseRescanPassOver::Client15535RecedingOrBehind, false);
-    assert_eq!(ahead, Some(giant), "client15535_receding_or_behind: the Knight passed over the Giant ahead of it");
+    let (new, _) = held_at(ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan, true);
+    assert_eq!(new, None, "client16402_receding_or_behind_every_rescan: the Knight took the Giant behind it");
+    let (ahead, giant) = held_at(ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan, false);
+    assert_eq!(ahead, Some(giant), "client16402_receding_or_behind_every_rescan: the Knight passed over the Giant ahead of it");
 }
 
 #[test]
 fn the_receding_cases_hold_under_client15535_receding_or_behind() {
-    let (new, _, _) = rescan(ChaseRescanPassOver::Client15535RecedingOrBehind, false);
-    assert_eq!(new, None, "client15535_receding_or_behind: the Knight took the receding Giant");
+    let (new, _, _) = rescan(ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan, false);
+    assert_eq!(new, None, "client16402_receding_or_behind_every_rescan: the Knight took the receding Giant");
 }
 
 /// (5) The walking Red Knight's target after the decisive tick, a Blue Giant AHEAD of it (Red walks to -y) past its limit,
@@ -170,7 +170,7 @@ fn ahead_rescan(arm: ChaseRescanPassOver, newborn: bool) -> (Option<EntityId>, E
 /// Plant: recede_reads_newborn.
 #[test]
 fn a_troop_born_the_tick_before_never_recedes() {
-    for arm in [ChaseRescanPassOver::Client15535RecedingLaneWalk, ChaseRescanPassOver::Client15535RecedingOrBehind] {
+    for arm in [ChaseRescanPassOver::Client15535RecedingLaneWalk, ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan] {
         // NOT VACUOUS: the same Giant on the board from before the hold recedes and is passed over.
         let (old, _) = ahead_rescan(arm, false);
         assert_eq!(old, None, "{arm:?}: the Knight took a receding Giant ahead of it");
@@ -210,9 +210,9 @@ fn drop_tick_rescan(arm: ChaseRescanPassOver) -> (Option<EntityId>, EntityId, En
 /// Plant: rescan_behind_drop_tick_taken.
 #[test]
 fn on_the_drop_ticks_own_rescan_a_troop_behind_past_the_limit_is_passed_over_under_the_every_rescan_arm() {
-    let (old, giant, archer) = drop_tick_rescan(ChaseRescanPassOver::Client15535RecedingOrBehind);
-    // NOT VACUOUS: the drop tick's own rescan takes the Giant behind under the 15.535.29 arm.
-    assert_eq!(old, Some(giant), "client15535_receding_or_behind: the Knight did not take the Giant behind on the drop tick");
+    let (old, giant, archer) = drop_tick_rescan(ChaseRescanPassOver::Client16402RecedingOrBehind);
+    // NOT VACUOUS: the drop tick's own rescan takes the Giant behind under client16402_receding_or_behind.
+    assert_eq!(old, Some(giant), "client16402_receding_or_behind: the Knight did not take the Giant behind on the drop tick");
     let (new, giant, archer2) = drop_tick_rescan(ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan);
     assert!(new != Some(giant) && new != Some(archer2), "client16402_receding_or_behind_every_rescan: the Knight took {new:?}");
     let _ = archer;

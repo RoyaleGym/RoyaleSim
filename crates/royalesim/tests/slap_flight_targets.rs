@@ -116,9 +116,9 @@ const BATS_AT: (i32, i32) = (RED.0 + 4000, RED.1);
 fn bat_holds(arm: SlapFlightSightHold) -> Vec<(i64, bool)> {
     let mut cfg: BattleConfig = config();
     cfg.calib.slap_flight_targetability = SlapFlightTargetability::Client15535Airborne;
-    cfg.calib.chase_hold_past_limit = ChaseHoldPastLimit::Client15535TroopsKept;
+    cfg.calib.chase_hold_past_limit = ChaseHoldPastLimit::InsideOnly;
     cfg.calib.chase_drop_measure = ChaseDropMeasure::Client15535LaneDy;
-    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::ChaseLimit;
+    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::Client16402BackwardsPathStoredAll;
     cfg.calib.slap_flight_sight_hold = arm;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];

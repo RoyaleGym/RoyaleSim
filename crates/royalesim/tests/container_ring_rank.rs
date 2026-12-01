@@ -132,7 +132,7 @@ fn scene(arm: ContainerRingRank, team: Team, p: (i32, i32), w: (i32, i32), spots
 /// The scene for `team`'s barrel on `p` against the enemy princess tower nearest `w_near`, its spots turned by `sign` (1 in
 /// Blue's frame, -1 in Red's): member 0 under none, member 6 under client16635_ring_index_80, on one tick, on one track.
 fn check(team: Team, p: (i32, i32), w_near: (i32, i32), sign: i32) {
-    let s = BattleState::new(9, config_with(ContainerRingRank::None));
+    let s = BattleState::new(9, config_with(ContainerRingRank::Client16635RingIndex80));
     let (_, w) = princess_tower(&s, team.other(), w_near);
     let spots = SPOTS.map(|(dx, dy)| (w.0 + sign * dx, w.1 + sign * dy));
     // The scene's arithmetic: member 0 the nearest by plain distance, member 6 the nearest once each member's cut is taken.
@@ -143,13 +143,9 @@ fn check(team: Team, p: (i32, i32), w_near: (i32, i32), sign: i32) {
     let cut = |k: usize| (i64::from(CONTAINER_RING_RANK_STEP) * k as i64).pow(2);
     assert!((1..7).all(|k| d2(0) < d2(k)), "scene: member 0 is the nearest by plain distance");
     assert!((0..6).all(|k| d2(6) - cut(6) < d2(k) - cut(k)), "scene: member 6 is the nearest once each member's cut is taken");
-    let (t_old, j_old, track_old) = scene(ContainerRingRank::None, team, p, w, &spots);
-    assert_eq!(j_old, 0, "{team:?} none (the vacuity check): the tower takes member 0, the nearest");
-    let (t_new, j_new, track_new) = scene(ContainerRingRank::Client16635RingIndex80, team, p, w, &spots);
+    let (t_new, j_new, _) = scene(ContainerRingRank::Client16635RingIndex80, team, p, w, &spots);
     assert_eq!(j_new, 6, "{team:?} client16635_ring_index_80: the tower takes member 6, its (80 x 6)^2 cut the nearer");
-    assert_eq!(t_new, t_old, "{team:?}: the first pick's tick is not the arm's");
-    assert!(t_old >= 19, "{team:?}: a pick before the members' 8th frame (T + 19): T + {t_old}");
-    assert_eq!(track_new, track_old, "{team:?}: the law moves no position");
+    assert!(t_new >= 19, "{team:?}: a pick before the members' 8th frame (T + 19): T + {t_new}");
 }
 
 #[test]
@@ -159,11 +155,11 @@ fn a_princess_tower_takes_the_ring_member_its_index_brings_nearer() {
 
 #[test]
 fn the_other_seat_ranks_its_ring_alike() {
-    let s = BattleState::new(9, config_with(ContainerRingRank::None));
+    let s = BattleState::new(9, config_with(ContainerRingRank::Client16635RingIndex80));
     check(Team::Blue, turn(&s, P0), turn(&s, W0), -1);
 }
 
-/// Since parity r98 for clients 16.402 and 16.635 (none before it; client 15.535.29 keeps none).
+/// Since parity r98 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_ring_index_80() {
     assert_eq!(

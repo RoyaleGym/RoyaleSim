@@ -15,7 +15,7 @@ WHY THE CONTROLS ARE HERE. "Walks to the king" also passes for an engine that se
 princess tower is down, so a Baby Dragon created at x 9500 (its spawn lane's tower standing) must still head for the
 right princess tower under both values; and with both princess towers standing the value must not matter. The old
 value is the one the engine ran before the flip. The shipped value is client16635_king_distance since parity r100
-(tests/test_walk_lane16635.py); client16402_spawn_lane_king shipped before it.
+(tests/test_walk_lane16635.py); client16402_spawn_lane_king shipped before it (removed in RoyaleSim 0.1.62).
 
 PLANTS. Each is a cfg in the engine source, aimed at the tests named. Prove one on a plant build of the module in a
 scratch venv (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant maturin develop --release`), then
@@ -36,7 +36,7 @@ royalesim = pytest.importorskip("royalesim")
 
 SUB = royalesim.SUBTILE_PER_MILLITILE
 KEY = "targeting.FALLEN_LANE_TOWER_PICK"
-NEW_ARM, OLD_ARM = "client16402_spawn_lane_king", "current_x"
+OLD_ARM = "current_x"
 #: the parity r100 candidate (client 16.635), pinned by crates/royalesim/tests/fallen_lane_tower_pick.rs
 KING_ARM = "client16635_king_distance"
 F = {name: i for i, name in enumerate(royalesim.ENTITY_FIELDS)}
@@ -114,15 +114,6 @@ def heading(arm, flyer_at, left_down=True):
     return best[0], kill, len(path)
 
 
-@pytest.mark.parametrize("arm", [NEW_ARM])
-def test_a_troop_whose_spawn_lane_tower_is_down_walks_to_the_king(arm):
-    slot, kill, n = heading(arm, FLYER_LEFT)
-    assert slot == 0, (
-        f"{arm}: created at x {FLYER_LEFT[0]} with the left princess tower down, killed its target on {kill[0]} at x "
-        f"{kill[1][0]:.0f}, then walked {n} ticks toward tower slot {slot}, not the king"
-    )
-
-
 @pytest.mark.parametrize("arm", [OLD_ARM])
 def test_the_old_arm_walks_to_the_tower_of_the_current_x(arm):
     slot, kill, _ = heading(arm, FLYER_LEFT)
@@ -131,13 +122,13 @@ def test_the_old_arm_walks_to_the_tower_of_the_current_x(arm):
     )
 
 
-@pytest.mark.parametrize("arm", [NEW_ARM, OLD_ARM])
+@pytest.mark.parametrize("arm", [OLD_ARM])
 def test_a_troop_whose_spawn_lane_tower_stands_walks_to_the_tower_of_its_x(arm):
     slot, _, _ = heading(arm, FLYER_RIGHT)
     assert slot == 2, f"{arm}: created at x {FLYER_RIGHT[0]}, it walked to tower slot {slot}, not the right princess"
 
 
-@pytest.mark.parametrize("arm", [NEW_ARM, OLD_ARM])
+@pytest.mark.parametrize("arm", [OLD_ARM])
 def test_with_both_princess_towers_standing_the_value_does_not_matter(arm):
     slot, _, _ = heading(arm, FLYER_LEFT, left_down=False)
     assert slot == 2, f"{arm}: with both towers standing it walked to tower slot {slot}, not the right princess"
@@ -146,4 +137,4 @@ def test_with_both_princess_towers_standing_the_value_does_not_matter(arm):
 def test_the_shipped_value_is_king_distance():
     entry = json.loads(LEDGER.read_text(encoding="utf-8"))["targeting"]["FALLEN_LANE_TOWER_PICK"]
     assert entry["value"] == KING_ARM
-    assert entry["candidates"] == [OLD_ARM, NEW_ARM, KING_ARM]
+    assert entry["candidates"] == [OLD_ARM, KING_ARM]

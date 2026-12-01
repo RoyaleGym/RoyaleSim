@@ -14,8 +14,7 @@ count for nothing. Under client16635_king_distance all five follow from one comp
 tower's distance against the king's (tests/test_fallen_lane_tower_pick.py and
 crates/royalesim/tests/fallen_lane_tower_pick.rs pin the comparison itself).
 
-WHY THE CONTROL IS HERE. The old arm client16402_spawn_lane_king sends the Knight elsewhere in two of the scenes, so
-the tracks are not vacuous.
+(The older arm client16402_spawn_lane_king, removed in RoyaleSim 0.1.62, sent the Knight elsewhere in two of the scenes.)
 """
 
 from __future__ import annotations
@@ -93,13 +92,6 @@ def test_the_knight_walks_as_in_the_client(path):
     fx = json.loads(path.read_text())
     split = first_split(fx["knight"], knight_track(fx, KING_DISTANCE))
     assert split is None, f"{fx['why']}: first split at tick {split[0]}: client {split[1]}, RoyaleSim {split[2]}"
-
-
-@pytest.mark.parametrize("stem", ["lane_ownR_x8000_c12500_19500", "lane3_kingH_x10000_y26000_t300"])
-def test_the_16402_arm_misses_the_cases_that_separate_them(stem):
-    """The fixtures are not vacuous: client16402_spawn_lane_king sends the Knight elsewhere in these two."""
-    fx = json.loads((DATA / f"{stem}.json").read_text())
-    assert first_split(fx["knight"], knight_track(fx, {KEY: json.dumps("client16402_spawn_lane_king")})) is not None
 
 
 def test_there_are_five_fixtures():

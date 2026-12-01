@@ -69,7 +69,4 @@ fn under_client16402_held_mid_leap_a_leaping_hog_takes_its_building_on_the_tick_
     assert!(l >= 2, "the scene drifted: the leap ended {l} ticks after the Cannon came");
     assert!(rows[..=l].iter().all(|r| r.1 != Some(cannon)), "a target in the air or on the landing tick: {:?}", &rows[..=l]);
     assert_eq!(rows[l + 1].1, Some(cannon), "its first scan on L + 1: {:?}", &rows[..l + 3]);
-    // NOT VACUOUS: scans takes the Cannon while it is in the air
-    let (c0, old) = hog_rows(LeapTargetScan::Scans);
-    assert!(old.iter().any(|r| r.0 && r.1 == Some(c0)), "scans: no target in the air: {old:?}");
 }

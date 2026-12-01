@@ -1949,12 +1949,9 @@ fn under_client16402_not_while_immune_an_inferno_tower_waits_out_his_guards_char
     let (first, l) = vd_pick(VariableDamageImmuneTarget::Client16402NotWhileImmune);
     let f = first.expect("client16402_not_while_immune: it never takes the guard");
     assert!(f >= l + 2 && f <= l + 5, "client16402_not_while_immune: taken on {f}, the charge ending {l}");
-    // NOT VACUOUS: taken takes it in its charge
-    let (old, l0) = vd_pick(VariableDamageImmuneTarget::Taken);
-    assert!(old.is_some_and(|f| f <= l0), "taken: not taken in the charge ({old:?}, the charge ending {l0})");
 }
 
-/// Since parity r83 (client16402_not_while_immune from parity r82, taken before it; client 15.535.29 keeps taken).
+/// Since parity r83 (client16402_not_while_immune from parity r82).
 #[test]
 fn the_shipped_variable_damage_immune_target_is_client16402_not_while_immune_plus_1() {
     assert_eq!(royalesim::state::Calib::shipped().variable_damage_immune_target, VariableDamageImmuneTarget::Client16402NotWhileImmunePlus1);

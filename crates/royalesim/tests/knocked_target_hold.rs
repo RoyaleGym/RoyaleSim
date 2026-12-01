@@ -62,15 +62,6 @@ fn ladder(arm: KnockedTargetHold) -> Vec<(i64, bool)> {
     out
 }
 
-/// Plant: knocked_target_held.
-#[test]
-fn a_recoiling_sparky_lets_a_target_past_its_sight_go() {
-    let out = ladder(KnockedTargetHold::Client15535SightKeep);
-    let first = out.iter().position(|&(p, _)| p > 0).expect("a tick past the keep reach");
-    assert!(out[..first].iter().all(|&(_, held)| held), "let go within its keep reach: {out:?}");
-    assert!(!out[first].1, "kept the Knight on the first tick past its keep reach: {out:?}");
-}
-
 #[test]
 fn the_old_arm_keeps_a_knocked_units_target() {
     // since parity r82 client 16.402 ships client16402_decides_on_ladder; client 15.535.29 keeps client15535_sight_keep
@@ -88,7 +79,7 @@ const SECOND_AT: (i32, i32) = (SPARKY_AT.0 + 3000, SPARKY_AT.1);
 /// targeting.KNOCKED_LOST_TARGET = `arm` (KNOCKED_TARGET_HOLD at the measured arm).
 fn ladder_after_kill(arm: KnockedLostTarget) -> Vec<bool> {
     let mut cfg = config();
-    cfg.calib.knocked_target_hold = KnockedTargetHold::Client15535SightKeep;
+    cfg.calib.knocked_target_hold = KnockedTargetHold::Client16402DecidesOnLadder;
     cfg.calib.knocked_lost_target = arm;
     let mut s = BattleState::new(3, cfg);
     let sparky = s.scenario_spawn_now(Team::Blue, "ZapMachine", at(SPARKY_AT), None).expect("the Sparky");
@@ -173,12 +164,7 @@ fn recoil_switch(arm: KnockedTargetHold, ahead: i32) -> Vec<bool> {
 fn under_client16402_decides_on_ladder_a_recoiling_firecracker_takes_the_nearer_knight() {
     let new = recoil_switch(KnockedTargetHold::Client16402DecidesOnLadder, 7600);
     assert!(new.iter().any(|&b| b), "client16402_decides_on_ladder: never took the nearer Knight: {new:?}");
-    // NOT VACUOUS: the sight keep holds the first Knight, inside its sight
-    let old = recoil_switch(KnockedTargetHold::Client15535SightKeep, 7600);
-    assert!(old.iter().all(|&b| !b), "client15535_sight_keep: took the nearer Knight: {old:?}");
-    // the control: inside its keep reach both arms keep the first Knight
-    for arm in [KnockedTargetHold::Client16402DecidesOnLadder, KnockedTargetHold::Client15535SightKeep] {
-        let kept = recoil_switch(arm, 6500);
-        assert!(kept.iter().all(|&b| !b), "{arm:?}: let the Knight inside its keep reach go: {kept:?}");
-    }
+    // the control: inside its keep reach it keeps the first Knight
+    let kept = recoil_switch(KnockedTargetHold::Client16402DecidesOnLadder, 6500);
+    assert!(kept.iter().all(|&b| !b), "client16402_decides_on_ladder: let the Knight inside its keep reach go: {kept:?}");
 }

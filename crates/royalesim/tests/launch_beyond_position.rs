@@ -48,7 +48,7 @@ fn tower_holds(arm: LaunchBeyondPosition) -> bool {
     cfg.calib.launch_beyond_position = arm;
     // The launch's judgement alone: targeting.TOWER_HOLD_HIT_STARTED's every_tick (the shipped client16402_after_first_tick
     // also lets go on the cycle's first ticks, `held_at_cycle` below).
-    cfg.calib.tower_hold_hit_started = TowerHoldHitStarted::EveryTick;
+    cfg.calib.tower_hold_hit_started = TowerHoldHitStarted::Client16635KingToo;
     cfg.calib.chase_hold_scope = ChaseHoldScope::Client15535WalkersOnly;
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
@@ -76,12 +76,6 @@ fn tower_holds(arm: LaunchBeyondPosition) -> bool {
         }
     }
     panic!("{arm:?}: the scene drifted: the tower never fired at the Knight");
-}
-
-/// Plant: launch_judged_on_launch_tick.
-#[test]
-fn a_tower_lets_go_of_a_target_past_reach_after_its_launch_under_client15535_after_move() {
-    assert!(!tower_holds(LaunchBeyondPosition::Client15535AfterMove), "new: the tower held the Knight past its reach");
 }
 
 #[test]
@@ -125,12 +119,10 @@ fn cannon_holds(arm: LaunchBeyondPosition) -> bool {
 }
 
 /// targeting.LAUNCH_BEYOND_POSITION = client16402_after_move_buildings_and_towers: the Cannon lets the Knight go after its
-/// launch, as a crown tower does; under client15535_after_move (towers only, the vacuity check) it holds it; and the tower's
-/// scene is the same under both. Plant: launch_judged_towers_only.
+/// launch, as a crown tower does. Plant: launch_judged_towers_only (it holds it).
 #[test]
 fn a_building_lets_go_of_a_target_past_reach_after_its_launch_under_client16402_after_move_buildings_and_towers() {
     assert!(!cannon_holds(LaunchBeyondPosition::Client16402AfterMoveBuildingsAndTowers), "new: the Cannon held the Knight past its reach");
-    assert!(cannon_holds(LaunchBeyondPosition::Client15535AfterMove), "towers only: the Cannon let the Knight go (vacuous otherwise)");
     assert!(!tower_holds(LaunchBeyondPosition::Client16402AfterMoveBuildingsAndTowers), "new: the tower held the Knight past its reach");
 }
 
@@ -176,13 +168,10 @@ fn held_at_cycle(arm: TowerHoldHitStarted, extra: u32) -> bool {
 
 /// targeting.TOWER_HOLD_HIT_STARTED = client16402_after_first_tick: past the reach on the tick after the launch both arms let
 /// the Knight go (the shipped targeting.LAUNCH_BEYOND_POSITION judges the launch there); on the cycle's next tick the new arm
-/// lets it go, where every_tick (the vacuity check) holds it; from the one after both hold. Plant:
-/// tower_hold_ignores_cycle_start.
+/// lets it go; from the one after it holds. Plant: tower_hold_ignores_cycle_start (it holds it on the cycle's next tick).
 #[test]
 fn under_client16402_after_first_tick_a_princess_tower_lets_go_early_in_its_cycle() {
-    assert!(!held_at_cycle(TowerHoldHitStarted::EveryTick, 0), "every_tick: the launch's judgement held the Knight");
     assert!(!held_at_cycle(TowerHoldHitStarted::Client16402AfterFirstTick, 0), "client16402_after_first_tick: the tower held the Knight on the launch's next tick");
-    assert!(held_at_cycle(TowerHoldHitStarted::EveryTick, 1), "every_tick: the tower let the Knight go one tick into its cycle");
     assert!(!held_at_cycle(TowerHoldHitStarted::Client16402AfterFirstTick, 1), "client16402_after_first_tick: the tower held the Knight past its reach one tick into its cycle");
     assert!(held_at_cycle(TowerHoldHitStarted::Client16402AfterFirstTick, 2), "client16402_after_first_tick: a started cycle let the Knight go");
 }

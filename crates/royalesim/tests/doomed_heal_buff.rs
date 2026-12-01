@@ -99,7 +99,7 @@ fn scene(arm: DoomedHealBuff, knight: bool, kill: Option<usize>, ticks: usize) -
 /// The probe: an arrow's landing tick past 60 (in flight at its start, gone from the next tick's start) with the bat's heal
 /// on at its start and the tick before it under `knight`, off without.
 fn probe(knight: bool) -> usize {
-    let r = scene(DoomedHealBuff::Ignored, knight, None, 400);
+    let r = scene(DoomedHealBuff::Client16402MaxHpWhileHealing, knight, None, 400);
     let n = &r.arrows;
     assert!(n.iter().all(|&c| c <= 1), "the scene drifted: two tower arrows in flight at once: {n:?}");
     assert!(n.contains(&1), "the scene drifted: the tower never shot the bat");
@@ -128,18 +128,15 @@ fn under_client16402_max_hp_while_healing_a_tower_waits_after_killing_a_healing_
     assert_eq!(t, None, "client16402_max_hp_while_healing: the tower was freed though its 109 arrow is short of the healing bat's 122");
     let (t, _) = after(DoomedHealBuff::Client16402MaxHpWhileHealingWaitOnly, true, l);
     assert_eq!(t, None, "client16402_max_hp_while_healing_wait_only: the tower was freed");
-    // NOT VACUOUS: ignored frees it on L + 1
-    let (t, bk) = after(DoomedHealBuff::Ignored, true, l);
-    assert_eq!(t, Some(bk), "ignored: the tower waited though its arrow covers the bat's 1 hitpoint");
     // a bat without its heal (no hit) is doomed by the arrow under every arm
     let l0 = probe(false);
-    for arm in [DoomedHealBuff::Ignored, DoomedHealBuff::Client16402MaxHpWhileHealing, DoomedHealBuff::Client16402MaxHpWhileHealingWaitOnly] {
+    for arm in [DoomedHealBuff::Client16402MaxHpWhileHealing, DoomedHealBuff::Client16402MaxHpWhileHealingWaitOnly] {
         let (t, bk) = after(arm, false, l0);
         assert_eq!(t, Some(bk), "{arm:?}: a bat without its heal was not doomed by the arrow");
     }
 }
 
-/// Since parity r85 (ignored before it; client 15.535.29 keeps ignored).
+/// Since parity r85.
 #[test]
 fn the_shipped_doomed_heal_buff_is_client16402_max_hp_while_healing() {
     assert_eq!(Calib::shipped().doomed_heal_buff, DoomedHealBuff::Client16402MaxHpWhileHealing);

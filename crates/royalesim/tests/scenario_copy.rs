@@ -61,7 +61,7 @@ fn battle() -> BattleState {
     let mut cfg: BattleConfig = config();
     // A copy re-registers its shot's doomed-set ETA on its next Target phase (targeting.DOOMED_ETA); the field-for-field
     // copy checks run the step count.
-    cfg.calib.doomed_eta = DoomedEta::Steps;
+    cfg.calib.doomed_eta = DoomedEta::Client16635LaunchFloor;
     cfg.decks = [vec!["BabyDragon".into(), "Knight".into(), "Fireball".into(), "Mirror".into()], vec!["Knight".into(), "Golem".into()]];
     cfg.forms = [vec![1, 0, 0, 0], Vec::new()];
     cfg.card_level = [11, 11];

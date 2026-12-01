@@ -72,7 +72,4 @@ fn dash_targets(arm: DashTargetScan) -> (EntityId, EntityId, Vec<Option<EntityId
 fn under_client16402_held_mid_dash_a_dashing_bandit_keeps_its_target() {
     let (knight, _, rows) = dash_targets(DashTargetScan::Client16402HeldMidDash);
     assert!(rows.iter().all(|t| *t == Some(knight)), "client16402_held_mid_dash: the Bandit let its Knight go mid-dash: {rows:?}");
-    // NOT VACUOUS: scans takes the nearer Skeleton mid-dash
-    let (_, skel, old) = dash_targets(DashTargetScan::Scans);
-    assert!(old.contains(&Some(skel)), "scans: the Bandit never took the Skeleton mid-dash: {old:?}");
 }

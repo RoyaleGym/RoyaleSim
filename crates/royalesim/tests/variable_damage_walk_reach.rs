@@ -250,9 +250,6 @@ fn under_client16402_deploy_end_walks_a_just_deployed_inferno_dragon_walks_to_ra
     let (moved, d, r) = deploy_end(VariableDamageWalkReach::Client16402DeployEndWalksEveryRow);
     assert!(r.short() < 4250 && 4250 <= r.long(), "precondition: the Knight in the band ({} .. {})", r.short(), r.long());
     assert!(moved && d <= r.short(), "client16402_deploy_end_walks_every_row: moved {moved}, its attack started {d} from the Knight (Range + its radius {})", r.short());
-    // NOT VACUOUS: under the every-row arm it attacks from its deploy end, the Knight still in the band.
-    let (moved0, d0, _) = deploy_end(VariableDamageWalkReach::Client15535NoOwnRadiusWalkingEveryRow);
-    assert!(!moved0 && d0 > r.short(), "client15535_no_own_radius_walking_every_row: moved {moved0}, its attack started {d0} from the Knight");
 }
 
 /// (9) targeting.VARIABLE_DAMAGE_WALK_REACH = client16402_deploy_end_walks_until_attack (parity r80, live13: 6 of 6 Inferno
@@ -261,9 +258,6 @@ fn under_client16402_deploy_end_walks_a_just_deployed_inferno_dragon_walks_to_ra
 fn under_client16402_deploy_end_walks_until_attack_a_just_deployed_inferno_dragon_walks_to_range_plus_the_targets_radius() {
     let (moved, d, r) = deploy_end(VariableDamageWalkReach::Client16402DeployEndWalksUntilAttack);
     assert!(moved && d <= r.short(), "client16402_deploy_end_walks_until_attack: moved {moved}, its attack started {d} (Range + the Knight's radius {})", r.short());
-    // NOT VACUOUS: the every-row arm (shipped before r80) attacks from its deploy end
-    let (moved0, d0, _) = deploy_end(VariableDamageWalkReach::Client15535NoOwnRadiusWalkingEveryRow);
-    assert!(!moved0 && d0 > r.short(), "client15535_no_own_radius_walking_every_row: moved {moved0}, its attack started {d0}");
 }
 
 /// A played `card` under `arm` with the Knight held `inside` ahead (in its reach under every arm: it attacks from its deploy end
@@ -332,8 +326,8 @@ fn under_client16402_ground_entry_from_walk_or_deploy_a_just_deployed_monk_walks
         assert!(r.short() < 1950 && 1950 <= r.long(), "precondition: the Knight in the band ({} .. {})", r.short(), r.long());
         assert!(moved && d <= r.short(), "{arm:?}: moved {moved}, its attack started {d} (Range + the Knight's radius {})", r.short());
     }
-    // NOT VACUOUS: the every-row arm (shipped before r80) and the flyers' arm attack from the deploy end
-    for arm in [VariableDamageWalkReach::Client15535NoOwnRadiusWalkingEveryRow, VariableDamageWalkReach::Client16402DeployEndWalksUntilAttack] {
+    // NOT VACUOUS: the flyers' arm attacks from the deploy end
+    for arm in [VariableDamageWalkReach::Client16402DeployEndWalksUntilAttack] {
         let (moved0, d0, r) = deploy_end_of("Monk", arm, 1950);
         assert!(!moved0 && d0 > r.short(), "{arm:?}: moved {moved0}, its attack started {d0}");
     }
@@ -404,7 +398,4 @@ fn under_client16402_walks_after_ladder_a_knocked_monk_walks_to_range_plus_the_t
     assert!(ladder >= 3, "the scene drifted: a ladder of {ladder} ticks");
     assert!(r.short() < 1950 && 1950 <= r.long(), "precondition: the Knight in the band ({} .. {})", r.short(), r.long());
     assert!(moved && d <= r.short(), "client16402_walks_after_ladder: moved {moved}, his swing started {d} (Range + the Knight's radius {})", r.short());
-    // NOT VACUOUS: the engine's arm swings at once from the band
-    let (moved0, d0, _, _) = ladder_then_band(VariableDamageLadderWalk::StandsAfterLadder);
-    assert!(!moved0 && d0 > r.short(), "stands_after_ladder: moved {moved0}, his swing started {d0}");
 }

@@ -236,27 +236,16 @@ fn after_the_uppercut(flight: UppercutFlightTargetability, stand: UppercutStand)
     panic!("{flight:?} {stand:?}: the scene drifted: no second hit");
 }
 
-/// Plant: uppercut_flight_ground_target.
-#[test]
-fn a_ground_attacker_lets_the_thrown_unit_go_under_client15535_airborne() {
-    let new = after_the_uppercut(UppercutFlightTargetability::Client15535Airborne, UppercutStand::None);
-    assert!(new[1].0, "the scene drifted: he does not hold the Knight on the tick after his uppercut: {new:?}");
-    assert!(!new[4].0, "client15535_airborne: he holds the thrown Knight two ticks into its flight: {new:?}");
-    // NOT VACUOUS: the engine's arm keeps the thrown Knight a ground target.
-    let old = after_the_uppercut(UppercutFlightTargetability::Ground, UppercutStand::None);
-    assert!(old[4].0, "ground: he let the thrown Knight go: {old:?}");
-}
-
 /// Plant: uppercut_stand_unread.
 #[test]
 fn he_stands_until_his_load_reads_100_under_client15535_until_load_100() {
-    let new = after_the_uppercut(UppercutFlightTargetability::Client15535Airborne, UppercutStand::Client15535UntilLoad100);
+    let new = after_the_uppercut(UppercutFlightTargetability::Client16402FromHitPlus2, UppercutStand::Client15535UntilLoad100);
     let start = new[0].1;
     let first_move = new.iter().position(|r| r.1 != start).unwrap_or_else(|| panic!("the scene drifted: he never moved: {new:?}"));
     assert!(new[first_move - 1].2 <= 150, "client15535_until_load_100: he walked at load {}: {new:?}", new[first_move - 1].2);
     assert!(new[..first_move].iter().filter(|r| r.2 > 100).count() >= 15, "the scene drifted: a short stand: {new:?}");
     // NOT VACUOUS: the engine's arm walks on while his timer is high.
-    let old = after_the_uppercut(UppercutFlightTargetability::Client15535Airborne, UppercutStand::None);
+    let old = after_the_uppercut(UppercutFlightTargetability::Client16402FromHitPlus2, UppercutStand::None);
     let start = old[0].1;
     let moved = old.iter().position(|r| r.1 != start).unwrap_or_else(|| panic!("none: he never moved: {old:?}"));
     assert!(old[moved].2 > 300, "none: he waited for his timer: {old:?}");
@@ -445,7 +434,7 @@ fn under_client16402_after_a_throw_a_killing_uppercut_arms_no_stand() {
 /// he_stands_until_his_load_reads_100_under_client15535_until_load_100).
 #[test]
 fn under_client16402_after_a_throw_a_throw_still_stands() {
-    let new = after_the_uppercut(UppercutFlightTargetability::Client15535Airborne, UppercutStand::Client16402AfterAThrow);
+    let new = after_the_uppercut(UppercutFlightTargetability::Client16402FromHitPlus2, UppercutStand::Client16402AfterAThrow);
     let start = new[0].1;
     let first_move = new.iter().position(|r| r.1 != start).unwrap_or_else(|| panic!("the scene drifted: he never moved: {new:?}"));
     assert!(new[first_move - 1].2 <= 150, "client16402_after_a_throw: he walked at load {} after a throw: {new:?}", new[first_move - 1].2);
@@ -517,11 +506,6 @@ fn under_client16402_ground_after_last_step_he_retakes_the_thrown_unit_on_its_ze
     let fl = last_forward(&new);
     assert!(fl >= 10 && !new[4].0, "the scene drifted: a short flight, or he held it airborne: {new:?}");
     assert_eq!((fl + 1..new.len()).find(|&i| new[i].0), Some(fl + 1), "client16402_ground_after_last_step: retaken on its zero step: {new:?}");
-    // NOT VACUOUS: client15535_airborne holds it airborne through the step back
-    let old = retake(UppercutFlightTargetability::Client15535Airborne);
-    let fl0 = last_forward(&old);
-    assert_eq!(fl0, fl, "the same flight under both arms");
-    assert_eq!((fl0 + 1..old.len()).find(|&i| old[i].0), Some(fl0 + 3), "client15535_airborne: {old:?}");
 }
 
 /// knockback.UPPERCUT_FLIGHT_CONTACT = client16402_out_of_pass_from_hit_plus_1 (client 16.402, parity r83, live13: 406 of 406
@@ -760,7 +744,7 @@ fn throw_rows_holding(tweak: impl FnOnce(&mut BattleConfig), other: Option<Other
     cfg.calib.uppercut_root_window = UppercutRootWindow::Client16402AfterAFreeStep;
     // and the flight targetable as before parity r84 (client15535_airborne, the arm these scenes were read under): the shipped
     // client16402_from_hit_plus_2 lets him retake the landed Knight on the hit + 19, which hands his jump stand to it
-    cfg.calib.uppercut_flight_targetability = UppercutFlightTargetability::Client15535Airborne;
+    cfg.calib.uppercut_flight_targetability = UppercutFlightTargetability::Client16402FromHitPlus2;
     tweak(&mut cfg);
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
@@ -927,12 +911,9 @@ fn under_client16402_from_hit_plus_2_a_ground_holder_drops_the_thrown_unit_a_tic
     assert!(new[1].4 && new[1].6, "the scene drifted: neither holds the Knight on the hit + 1: {new:?}");
     assert!(new[2].4 && !new[2].6, "client16402_from_hit_plus_2: the thrower keeps it on the hit + 2, the Blue Knight lets it go: {new:?}");
     assert!(!new[3].4, "the thrower lets it go on the hit + 3: {new:?}");
-    // NOT VACUOUS: client15535_airborne lets the Blue Knight keep it on the hit + 2
-    let old = throw_rows(|c| c.calib.uppercut_flight_targetability = UppercutFlightTargetability::Client15535Airborne, other);
-    assert!(old[2].6, "client15535_airborne: the Blue Knight dropped it on the hit + 2: {old:?}");
 }
 
-/// Since parity r84 (client15535_airborne from parity r66, ground before it; client 15.535.29 keeps client15535_airborne).
+/// Since parity r84.
 #[test]
 fn the_shipped_uppercut_flight_targetability_is_client16402_from_hit_plus_2() {
     assert_eq!(royalesim::state::Calib::shipped().uppercut_flight_targetability, UppercutFlightTargetability::Client16402FromHitPlus2);

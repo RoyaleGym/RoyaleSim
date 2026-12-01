@@ -72,7 +72,7 @@ const BLOW: i32 = 204;
 const OLD_UPDATE: AbilityUnitFirstUpdate = AbilityUnitFirstUpdate::CreationTick;
 const NEW_UPDATE: AbilityUnitFirstUpdate = AbilityUnitFirstUpdate::NextTick;
 const OLD_DELAY: SpawnedUnitAcquireDelay = SpawnedUnitAcquireDelay::Client8thFrame;
-const NEW_DELAY: SpawnedUnitAcquireDelay = SpawnedUnitAcquireDelay::Client8thFrameActionBuildings;
+const NEW_DELAY: SpawnedUnitAcquireDelay = SpawnedUnitAcquireDelay::Client16402DeathShots;
 
 fn at(p: (i32, i32)) -> Vec2 {
     Vec2::new(p.0 * K, p.1 * K)

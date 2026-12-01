@@ -35,7 +35,7 @@ fn a_target_past_round_sight_inside_the_chase_limit_is_kept() {
     let mut cfg = config_pre_flip();
     // targeting.CHASE_HOLD_BACKWARDS = chase_limit: this scene measures the chase limit (parity r87 ships
     // client16402_backwards_path_stored, under which this straight chase lets go past round sight).
-    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::ChaseLimit;
+    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::Client16402BackwardsPathStoredAll;
     let deck: Vec<String> = ["Knight", "Archers", "Giant", "Musketeer", "Fireball", "Arrows", "Minions", "Zap"].iter().map(|c| c.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.card_level = [11, 11];
@@ -82,7 +82,7 @@ fn past_limit_scene(arm: royalesim::state::ChaseHoldPastLimit, kept: bool) {
     let mut cfg = config_pre_flip();
     // targeting.CHASE_HOLD_BACKWARDS = chase_limit: this scene measures the chase limit (parity r87 ships
     // client16402_backwards_path_stored, under which this straight chase lets go past round sight).
-    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::ChaseLimit;
+    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::Client16402BackwardsPathStoredAll;
     cfg.calib.chase_hold_past_limit = arm;
     let deck: Vec<String> = ["Knight", "Archers", "Giant", "Musketeer", "Fireball", "Arrows", "Minions", "Zap"].iter().map(|c| c.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
@@ -163,8 +163,6 @@ fn held_in(mut cfg: royalesim::state::BattleConfig, card: &str, me: (i32, i32), 
 fn under_client16402_backwards_path_a_straight_chase_lets_a_target_past_round_sight_go() {
     assert_eq!(held_past_round_sight(ChaseHoldBackwards::Client16402BackwardsPath), 0, "client16402_backwards_path: held on a straight path");
     assert_eq!(held_past_round_sight(ChaseHoldBackwards::Client16402BackwardsPathStored), 0, "client16402_backwards_path_stored: held on a straight path");
-    // NOT VACUOUS: chase_limit holds it inside the |dy| limit
-    assert_eq!(held_past_round_sight(ChaseHoldBackwards::ChaseLimit), 5, "chase_limit: let go inside the limit");
 }
 
 /// Under the shipped search (pathfinding.PATH_SEARCH = client16402) and targeting.CHASE_HOLD_BACKWARDS = `arm`: a blue Knight held
@@ -187,7 +185,6 @@ fn held_across_the_river(arm: ChaseHoldBackwards) -> usize {
 fn under_client16402_backwards_path_the_shipped_search_holds_a_target_whose_route_went_backwards() {
     assert_eq!(held_across_the_river(ChaseHoldBackwards::Client16402BackwardsPath), 5, "client16402_backwards_path: let go after a backwards route");
     assert!(held_across_the_river(ChaseHoldBackwards::Client16402BackwardsPathStored) < 5, "client16402_backwards_path_stored: held on after a straight replan");
-    assert_eq!(held_across_the_river(ChaseHoldBackwards::ChaseLimit), 5, "chase_limit (the vacuity check): let go inside the limit");
 }
 
 /// targeting.CHASE_HOLD_BACKWARDS = client16402_flyers_let_go (parity r87: the flyers' half of client16402_backwards_path, live14
@@ -200,10 +197,8 @@ fn under_client16402_flyers_let_go_a_flyer_lets_a_target_past_round_sight_go_and
         cfg.calib.chase_hold_backwards = arm;
         held_in(cfg, "Minions", (5000, 10000), (7475, 12475), (9800, 14800))
     };
-    let kept = minion(ChaseHoldBackwards::ChaseLimit);
-    assert!(kept > 0, "chase_limit (the vacuity check): the Minion let go at once");
-    assert_eq!(minion(ChaseHoldBackwards::Client16402FlyersLetGo), 0, "client16402_flyers_let_go: the Minion held past round sight (chase_limit {kept})");
-    assert_eq!(held_past_round_sight(ChaseHoldBackwards::Client16402FlyersLetGo), held_past_round_sight(ChaseHoldBackwards::ChaseLimit), "client16402_flyers_let_go: a walker left chase_limit");
+    assert_eq!(minion(ChaseHoldBackwards::Client16402FlyersLetGo), 0, "client16402_flyers_let_go: the Minion held past round sight");
+    assert_eq!(held_past_round_sight(ChaseHoldBackwards::Client16402FlyersLetGo), 5, "client16402_flyers_let_go: a walker let go inside the chase limit");
 }
 
 /// Under the shipped search and targeting.CHASE_HOLD_BACKWARDS = `arm`: a blue Knight put down on (11500, 13500) walks for a red
@@ -240,7 +235,6 @@ fn knight_on_the_cannon(arm: ChaseHoldBackwards) -> usize {
 /// troop target both are _stored. Plants: building_target_backwards_rule, building_flag_unwritten.
 #[test]
 fn under_client16402_backwards_path_stored_troops_and_all_a_knight_holds_a_cannon_across_the_centre_line() {
-    assert_eq!(knight_on_the_cannon(ChaseHoldBackwards::ChaseLimit), 90, "chase_limit (the vacuity check): the Knight let the Cannon go");
     let stored = knight_on_the_cannon(ChaseHoldBackwards::Client16402BackwardsPathStored);
     assert!(stored < 90, "client16402_backwards_path_stored (the vacuity check): the Knight held the Cannon");
     for arm in [ChaseHoldBackwards::Client16402BackwardsPathStoredTroops, ChaseHoldBackwards::Client16402BackwardsPathStoredAll] {

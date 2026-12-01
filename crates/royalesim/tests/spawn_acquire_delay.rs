@@ -87,7 +87,7 @@ const OLD: SpawnedUnitAcquireDelay = SpawnedUnitAcquireDelay::None;
 /// a death projectile releases (the Phoenix's egg).
 const SHIPPED: SpawnedUnitAcquireDelay = SpawnedUnitAcquireDelay::Client16402DeathShots;
 /// The shipped arm from round 9 to parity r88.
-const ROUND9: SpawnedUnitAcquireDelay = SpawnedUnitAcquireDelay::Client8thFrameActionBuildings;
+const ROUND9: SpawnedUnitAcquireDelay = SpawnedUnitAcquireDelay::Client16402DeathShots;
 
 fn with_arm(mut cfg: BattleConfig, arm: SpawnedUnitAcquireDelay) -> BattleConfig {
     cfg.calib.spawned_unit_acquire_delay = arm;

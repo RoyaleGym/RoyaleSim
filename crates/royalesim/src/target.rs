@@ -367,7 +367,7 @@ pub fn invisible_at(calib: &Calib, cards: &CardDb, ents: &Entities, tick: u32, c
         return true;
     }
     use crate::state::Invisibility;
-    if !matches!(calib.invisibility, Invisibility::ClientUntilHit | Invisibility::Client16402IdleAfterAttack | Invisibility::Client16402HitRevealIdleAfterAttack) {
+    if !matches!(calib.invisibility, Invisibility::Client16402IdleAfterAttack | Invisibility::Client16402HitRevealIdleAfterAttack) {
         return false;
     }
     let Some(idle_ms) = cards.get(ents.card[c]).invisible_when_idle else { return false };
@@ -1057,7 +1057,7 @@ fn recedes_from_lane_walk(ctx: &TargetCtx, a: usize, c: usize) -> bool {
         let seen_before = true;
         matches!(
             ctx.calib.chase_rescan_pass_over,
-            ChaseRescanPassOver::Client15535RecedingLaneWalk | ChaseRescanPassOver::Client15535RecedingOrBehind | ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan
+            ChaseRescanPassOver::Client15535RecedingLaneWalk | ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan
         ) && e.chase_lane_walk.get(a).copied().unwrap_or(false)
             && seen_before
             && chase_measure(ctx.calib, e.pos[c].sub(e.pos[a])) > chase_measure(ctx.calib, e.chase_last_pos[c].sub(e.chase_last_pos[a]))
@@ -1085,7 +1085,7 @@ fn behind_on_rescan(ctx: &TargetCtx, a: usize, c: usize, dropped: Option<EntityI
         let every = ctx.calib.chase_rescan_pass_over == ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan;
         #[cfg(clash_plant = "rescan_behind_drop_tick_taken")]
         let every = false;
-        let old = matches!(ctx.calib.chase_rescan_pass_over, ChaseRescanPassOver::Client15535RecedingOrBehind | ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan);
+        let old = ctx.calib.chase_rescan_pass_over == ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan;
         behind && (every || (old && dropped.is_none() && !after_drop))
     }
 }
@@ -1137,7 +1137,6 @@ pub fn chase_inside(calib: &Calib, cards: &CardDb, e: &Entities, a: usize, targe
 pub fn launch_judged_after_move(calib: &Calib, e: &Entities, a: usize) -> bool {
     #[cfg(not(clash_plant = "launch_judged_on_launch_tick"))]
     let on = match calib.launch_beyond_position {
-        crate::state::LaunchBeyondPosition::Client15535AfterMove => e.kind[a].is_crown_tower(),
         // PLANT (regression) launch_judged_towers_only: the new arm still leaves a building out.
         #[cfg(not(clash_plant = "launch_judged_towers_only"))]
         crate::state::LaunchBeyondPosition::Client16402AfterMoveBuildingsAndTowers => {
@@ -1185,7 +1184,7 @@ fn locked_hold_beyond(ctx: &TargetCtx, a: usize) -> i32 {
 fn knocked_lets_go(ctx: &TargetCtx, a: usize, ti: usize) -> bool {
     let e = ctx.ents;
     #[cfg(not(clash_plant = "knocked_target_held"))]
-    let arm = matches!(ctx.calib.knocked_target_hold, KnockedTargetHold::Client15535SightKeep | KnockedTargetHold::Client16402DecidesOnLadder);
+    let arm = ctx.calib.knocked_target_hold == KnockedTargetHold::Client16402DecidesOnLadder;
     #[cfg(clash_plant = "knocked_target_held")]
     let arm = false; // PLANT (regression): the new arm still keeps a knocked unit's target at any distance.
     arm && (e.knock_ms[a] > 0 || e.push_active[a])
@@ -1845,7 +1844,6 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
                 #[cfg(not(clash_plant = "chase_hold_backwards_unread"))]
                 // client16402_flyers_let_go (parity r87): the flyers' half alone; every walker keeps chase_limit.
                 let holds = match ctx.calib.chase_hold_backwards {
-                    crate::state::ChaseHoldBackwards::ChaseLimit => holds,
                     // client16402_backwards_path_stored_troops (parity r87): a building target keeps chase_limit (the oracle's
                     // sp-side-Knight-11500-s0: a Knight holds a Cannon across the centre line round by the bridge). PLANT
                     // (regression) building_target_backwards_rule: the building target still under the backwards rule.
@@ -1964,24 +1962,6 @@ pub fn default_tower(ctx: &TargetCtx, a: usize) -> Option<EntityId> {
                     }
                 }
                 return Some(king);
-            }
-        }
-        // targeting.FALLEN_LANE_TOWER_PICK = client16402_spawn_lane_king: after the window, a troop whose SPAWN lane's
-        // enemy princess tower is down walks to the king, wherever it stands; one whose spawn-lane tower stands takes
-        // the tower of its current x below, as today. Read under both of FIRST_TOWER_PICK's spawn-lane arms, the ones
-        // that keep `spawn_lane`. Measured on the 16.402 corpus (one seat per battle): 5 default picks, by 5 troops in
-        // 3 battles, made with one enemy princess tower down while the troop stood on the other side of the centre
-        // from its spawn lane, took the king, 0 the princess tower of their x (20260920-082459 tick 2635: an Inferno
-        // Dragon created at x 8500, at x 9460 after a chase, flew to the king past a standing right princess tower).
-        // No client 15.535.29 run separates the rules (10 default picks with one tower down, all where they agree).
-        #[cfg(not(clash_plant = "fallen_lane_by_x"))]
-        let fallen_lane_king = ctx.calib.fallen_lane_tower_pick == crate::state::FallenLaneTowerPick::Client16402SpawnLaneKing;
-        #[cfg(clash_plant = "fallen_lane_by_x")]
-        let fallen_lane_king = false; // PLANT (regression): the new arm still takes the tower of the current x.
-        if fallen_lane_king && ctx.calib.first_tower_pick.spawn_lane() && e.spawn_lane[a] != 0 {
-            let lane = if e.spawn_lane[a] & ctx.arena.bit_lane_left != 0 { Lane::Left } else { Lane::Right };
-            if live(ctx.towers[enemy][1 + lane as usize]).is_none() && live(ctx.towers[enemy][0]).is_some() {
-                return live(ctx.towers[enemy][0]);
             }
         }
         // THE LANE IS DECIDED IN THE ATTACKER'S OWN FRAME, with the centre line going
