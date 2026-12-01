@@ -22,8 +22,9 @@ use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{BattleState, HitStunSpan, ReflectRanged};
 use royalesim::Team;
 
-/// Under `arm`: the consecutive ticks, from the first on which the Knight's stun timer is set, on which it is above 0.
-fn held_ticks(arm: HitStunSpan) -> u32 {
+/// Under `arm`: the consecutive ticks, from the first on which the Knight's stun timer is set, on which it is above 0, and
+/// the timer's value on that first tick (the stun's BuffTime, ms).
+fn held_ticks(arm: HitStunSpan) -> (u32, i32) {
     let mut cfg = config();
     cfg.calib.hit_stun_span = arm;
     let mut s = BattleState::new(0, cfg);
@@ -34,29 +35,33 @@ fn held_ticks(arm: HitStunSpan) -> u32 {
         let (hw, hk) = (s.entity(wiz).expect("him").max_hp, s.entity(knight).expect("the Knight").max_hp);
         assert!(s.debug_set_pos(wiz, w_at) && s.debug_set_hp(wiz, hw) && s.debug_set_pos(knight, k_at) && s.debug_set_hp(knight, hk));
     };
-    let mut n = 0;
+    let (mut n, mut first) = (0, 0);
     let mut started = false;
     for _ in 0..200 {
         hold(&mut s);
         s.tick();
         let st = s.entity(knight).expect("the Knight").stun_ms;
         if st > 0 {
+            if !started {
+                first = st;
+            }
             started = true;
             n += 1;
         } else if started {
-            return n;
+            return (n, first);
         }
     }
     panic!("the scene drifted: the Knight was never stunned, or never freed");
 }
 
-/// status.HIT_STUN_SPAN = client16402_full_span_from_next_tick: the Electro Wizard's stun holds one tick longer than under
-/// from_landing_tick (the vacuity check: its BuffTime's ticks). Plant: hit_stun_from_landing.
+/// status.HIT_STUN_SPAN = client16402_full_span_from_next_tick: the Electro Wizard's stun holds one tick longer than its
+/// BuffTime's ticks. Plant: hit_stun_from_landing (its BuffTime's ticks).
 #[test]
 fn under_client16402_full_span_from_next_tick_an_electro_wizard_stun_holds_a_tick_longer() {
-    let old = held_ticks(HitStunSpan::FromLandingTick);
-    assert!(old >= 5, "the scene drifted: the stun held {old} ticks");
-    assert_eq!(held_ticks(HitStunSpan::Client16402FullSpanFromNextTick), old + 1, "client16402_full_span_from_next_tick: not one tick longer than {old}");
+    let (n, buff_ms) = held_ticks(HitStunSpan::Client16402FullSpanFromNextTick);
+    let span = (buff_ms / config().calib.tick_ms) as u32;
+    assert!(span >= 5, "the scene drifted: the stun's BuffTime is {buff_ms} ms");
+    assert_eq!(n, span + 1, "client16402_full_span_from_next_tick: not one tick longer than its BuffTime's {span}");
 }
 
 /// Under `arm`: the consecutive ticks, from the first on which the Cannon's stun timer is set, on which it is above 0 (the
@@ -96,7 +101,6 @@ fn landed_reflect_held_ticks(arm: HitStunSpan) -> u32 {
 fn under_client16402_full_span_landed_reflect_a_landed_shots_reflect_holds_a_tick_longer() {
     let old = landed_reflect_held_ticks(HitStunSpan::Client16402FullSpanFromNextTick);
     assert!(old >= 5, "the scene drifted: the reflect's stun held {old} ticks");
-    assert_eq!(landed_reflect_held_ticks(HitStunSpan::FromLandingTick), old, "the shipped arm moved the landed reflect");
     assert_eq!(
         landed_reflect_held_ticks(HitStunSpan::Client16402FullSpanLandedReflect),
         old + 1,

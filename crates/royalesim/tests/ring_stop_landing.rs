@@ -79,13 +79,9 @@ fn under_client16635_stun_the_ring_clears_the_target_for_its_stop() {
     assert!(f[h].2 >= 148, "the target goes on the ring's own tick, its 148 landing then: {:?}", &f[up..]);
     assert!(f[h..h + 10].iter().all(|r| !r.1), "no target through the stop's 500 ms: {:?}", &f[h..]);
     assert!(f[h + 10].1, "a target again on the 11th tick, the stop over: {:?}", &f[h..]);
-    // Vacuity: the old arm holds the red Knight through the same ring and leaves it its target.
-    let old = run(RingStopLanding::BuffOnly);
-    let up = old.iter().position(|r| r.0).expect("the Tesla comes up");
-    assert!(old[up..up + 40].iter().all(|r| r.1), "buff_only: the red Knight keeps its target: {:?}", &old[up..]);
 }
 
-/// Since parity r102 for clients 16.402 and 16.635 (buff_only before it; client 15.535.29 keeps buff_only).
+/// Since parity r102 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_stun() {
     assert_eq!(

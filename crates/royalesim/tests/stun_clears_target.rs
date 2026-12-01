@@ -46,15 +46,6 @@ fn zapped_knight(arm: StunClearsTarget) -> (EntityId, Vec<(Option<EntityId>, boo
 }
 
 #[test]
-fn a_landing_stun_clears_the_target_under_client_cleared() {
-    let (giant, rows) = zapped_knight(StunClearsTarget::ClientCleared);
-    let landed = rows.iter().position(|r| r.1).expect("the scene drifted: the Zap never held the Knight");
-    let resumed = (landed..rows.len()).find(|&k| !rows[k].1).expect("the scene drifted: the stun never ended");
-    assert!(rows[landed..resumed].iter().all(|r| r.0.is_none()), "client_cleared: the Knight held a target through its stun: {:?}", &rows[landed..resumed]);
-    assert!(rows[resumed..].iter().any(|r| r.0 == Some(giant)), "client_cleared: the resume rescan did not take the Giant back");
-}
-
-#[test]
 fn the_old_arm_keeps_the_target_through_the_stun() {
     let (giant, rows) = zapped_knight(StunClearsTarget::Kept);
     let landed = rows.iter().position(|r| r.1).expect("the scene drifted: the Zap never held the Knight");
@@ -100,10 +91,6 @@ fn under_client16402_hit_hold_next_tick_a_hit_freeze_clears_the_target_a_tick_la
     let h = rows.iter().position(|r| r.1).expect("the scene drifted: the Ice Spirit never froze the Valkyrie");
     assert_eq!(rows[h].0, Some(golem), "client16402_hit_hold_next_tick: she holds the Golem on the freeze's first tick");
     assert_eq!(rows[h + 1].0, None, "client16402_hit_hold_next_tick: cleared on H + 1");
-    // NOT VACUOUS: client_cleared drops it on H
-    let (_, old) = hit_frozen(StunClearsTarget::ClientCleared);
-    let h0 = old.iter().position(|r| r.1).expect("the scene drifted: no freeze");
-    assert_eq!(old[h0].0, None, "client_cleared: cleared on landing");
 }
 
 /// status.STUN_CLEARS_TARGET = client16402_hit_hold_next_tick: an area's hold (the Zap's) still clears on landing (live13: 40 of

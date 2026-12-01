@@ -14,13 +14,10 @@
 //! reads the Blue Knight's strike ticks with the Red Knight's hitpoints put back each tick; the scene is run again with them
 //! set to 1 before a strike tick D past the curse, or to 0 before a tick on which nothing hits it (not doomed).
 //!
-//! WHAT IS PINNED, under movement.DYING_UNIT_VISIBILITY = client_doomed_static: (1) killed by the strike, the hog's avoidance
-//! offset on D is not 0 under client15535_doomed_parent, and is 0 under the shipped next_tick; (2) set to 0, it is 0 on D
-//! under client15535_doomed_parent too.
+//! WHAT IS PINNED: (3) and (4) below (the older client's doomed-parent arm, (1) and (2), was removed in RoyaleSim 0.1.62).
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test buff_death_spawn_first_update`):
-//!   * `buff_spawn_first_update_next_tick` -- the hog first moves on the next tick: (1) goes red;
-//!   * `buff_spawn_first_update_any_parent` -- the hog steps on its birth tick whatever killed its parent: (2) goes red;
+//!   * `buff_spawn_first_update_next_tick` -- the hog first moves on the next tick: (3) goes red;
 //!   * `buff_spawn_first_update_doomed_only` -- client16402_creation_tick still needs the doomed mask: (3) goes red;
 //!   * `hog_parent_blocker_doomed_only` -- client16635_parent_blocker_always still needs the doomed mask for the blocker: (4) goes red.
 //!
@@ -88,43 +85,13 @@ fn scene(arm: BuffDeathSpawnFirstUpdate, kill: Option<(usize, i32)>) -> (Vec<(i3
     (rows, None)
 }
 
-/// The probe: a tick D past tick 100, the Red Knight cursed before it, on which the Blue Knight's strike lands alone
-/// (the drop equal to a Knight's damage).
-fn strike_tick() -> usize {
-    let (rows, _) = scene(BuffDeathSpawnFirstUpdate::NextTick, None);
-    let s = BattleState::new(0, cfg(BuffDeathSpawnFirstUpdate::NextTick));
-    let dmg = s.cards().scaled(s.cards().index("Knight").expect("the Knight"), s.config().card_level[0], card_stat(&s, "Knight").damage).expect("a valid level");
-    (101..rows.len()).find(|&k| rows[k].0 == dmg && rows[k - 1].1).unwrap_or_else(|| panic!("the scene drifted: no strike of {dmg} on the cursed Knight: {:?}", &rows[100..]))
-}
-
 /// A tick past tick 100, the Red Knight cursed before it, on which nothing hits it (no hit in the buffer: not doomed).
 fn quiet_tick() -> usize {
     let (rows, _) = scene(BuffDeathSpawnFirstUpdate::NextTick, None);
     (101..rows.len()).find(|&k| rows[k].0 == 0 && rows[k - 1].1).expect("the scene drifted: no quiet tick on the cursed Knight")
 }
 
-/// (1) Plant: buff_spawn_first_update_next_tick.
-#[test]
-fn a_hog_whose_parent_a_strike_killed_steps_on_its_birth_tick() {
-    let d = strike_tick();
-    let (_, new) = scene(BuffDeathSpawnFirstUpdate::Client15535DoomedParent, Some((d, 1)));
-    let off = new.expect("the scene drifted: the struck Knight left no hog");
-    assert_ne!(off, 0, "client15535_doomed_parent: the hog took no avoidance offset off its dying parent on its birth tick");
-    // NOT VACUOUS: the shipped arm leaves its first update to the next tick.
-    let (_, old) = scene(BuffDeathSpawnFirstUpdate::NextTick, Some((d, 1)));
-    assert_eq!(old, Some(0), "next_tick: the hog's offset on its birth tick");
-}
-
-/// (2) Plant: buff_spawn_first_update_any_parent.
-#[test]
-fn a_hog_whose_parent_died_of_no_hit_waits_for_the_next_tick() {
-    let d = quiet_tick();
-    let (_, new) = scene(BuffDeathSpawnFirstUpdate::Client15535DoomedParent, Some((d, 0)));
-    assert_eq!(new, Some(0), "client15535_doomed_parent: a hog whose parent the doomed mask did not hold stepped on its birth tick");
-}
-
-/// Since parity r96 for clients 16.402 and 16.635 (client16402_creation_tick for client 16.402 from parity r81 to r95;
-/// client 15.535.29 keeps client15535_doomed_parent).
+/// Since parity r96 for clients 16.402 and 16.635 (client16402_creation_tick for client 16.402 from parity r81 to r95).
 #[test]
 fn the_shipped_arm_is_client16635_parent_blocker_always() {
     assert_eq!(
@@ -170,7 +137,7 @@ fn under_client16402_creation_tick_a_hog_whose_parent_died_of_no_hit_is_pushed_o
     let (alone, crowded) = (birth_point(arm, d, 0, false), birth_point(arm, d, 0, true));
     assert_ne!(crowded, alone, "client16402_creation_tick: the pusher moved no hog on its creation tick ({alone:?})");
     // NOT VACUOUS: the shipped 16.402 arm (client15535_doomed_parent) leaves a not-doomed parent's hog unpushed on that tick.
-    let old = BuffDeathSpawnFirstUpdate::Client15535DoomedParent;
+    let old = BuffDeathSpawnFirstUpdate::Client16635ParentBlockerAlways;
     assert_eq!(birth_point(old, d, 0, true), birth_point(old, d, 0, false), "client15535_doomed_parent: the hog was pushed");
 }
 
@@ -218,15 +185,12 @@ fn facing_scene(facing: BuffDeathSpawnFacing, kill: Option<usize>) -> FacingScen
 /// turn 23 of 24). Plant: buff_spawn_faces_own_forward.
 #[test]
 fn under_client16402_victim_facing_the_hog_scans_along_its_victims_facing() {
-    let (rows, _) = facing_scene(BuffDeathSpawnFacing::OwnSideForward, None);
+    let (rows, _) = facing_scene(BuffDeathSpawnFacing::Client16402VictimFacing, None);
     let d = (101..rows.len()).find(|&k| rows[k].0 == 0 && rows[k - 1].1).expect("the scene drifted: no quiet tick on the cursed Knight");
     let (_, new) = facing_scene(BuffDeathSpawnFacing::Client16402VictimFacing, Some(d));
     let (off, f) = new.expect("the scene drifted: the Red Knight left no hog");
     assert!(f.x < 0 && f.y < 0, "the scene drifted: the Red Knight faced {f:?}, not the Golem south-west of it");
     assert_ne!(off, 0, "client16402_victim_facing: the hog found no body along its victim's facing");
-    // NOT VACUOUS: along Blue's forward (+y) nothing stands, so own_side_forward takes no offset
-    let (_, old) = facing_scene(BuffDeathSpawnFacing::OwnSideForward, Some(d));
-    assert_eq!(old.map(|o| o.0), Some(0), "own_side_forward: the hog took an offset");
 }
 
 /// Since parity r81 (with status.BUFF_DEATH_SPAWN_FIRST_UPDATE's client16402_creation_tick).

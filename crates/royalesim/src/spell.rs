@@ -993,7 +993,7 @@ pub fn area_life_floor(calib: &crate::state::Calib, cards: &CardDb, hit: &SpellH
 }
 
 fn attract_lags(ctx: &SpellCtx, hit: &SpellHit) -> bool {
-    matches!(ctx.calib.attract_onset, crate::state::AttractOnset::ClientNextTick | crate::state::AttractOnset::Client16402AreaPlus1)
+    ctx.calib.attract_onset == crate::state::AttractOnset::Client16402AreaPlus1
         && [hit.buff, hit.buff2].into_iter().flatten().any(|b| ctx.cards.buffs.get(b.buff as usize).is_some_and(|d| d.attract_pct != 0))
 }
 

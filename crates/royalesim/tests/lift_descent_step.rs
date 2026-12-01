@@ -96,24 +96,16 @@ fn steps_once_to(at: (i32, i32), to: (i32, i32)) {
     assert!(f[k..].iter().all(|p| *p == to), "client16635_goal_cell_step: he did not stand after the step: {:?}", &f[k..]);
 }
 
-/// The old arm's: never a step.
-fn never_moves(at: (i32, i32)) {
-    let f = descent(LiftDescentStep::Stands, at);
-    assert!(f.iter().all(|p| *p == at), "stands: the Wizard moved from {at:?}: {f:?}");
-}
-
 /// (1) Plant: lift_descent_stands.
 #[test]
 fn under_client16635_goal_cell_step_he_steps_toward_his_cells_centre() {
     steps_once_to((7163, 7836), (7226, 7773));
-    never_moves((7163, 7836));
 }
 
 /// (2) Plant: lift_descent_stands.
 #[test]
 fn under_client16635_goal_cell_step_a_cell_corner_takes_the_first_scanned_cell() {
     steps_once_to((11500, 9500), (11563, 9437));
-    never_moves((11500, 9500));
 }
 
 /// Since parity r102 for clients 16.402 and 16.635 (stands before it; client 15.535.29 keeps stands).

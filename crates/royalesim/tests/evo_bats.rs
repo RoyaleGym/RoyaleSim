@@ -26,12 +26,6 @@ fn n(x: i32, y: i32) -> Vec2 {
     Vec2::new(x * K, y * K)
 }
 
-/// One Evo Bat held at (9000, 12500) on `hp` hitpoints until its first hit on a red Knight held 1200 ahead (topped up;
-/// a Knight cannot hit a flier), then let be: (the first hit's frame, its hitpoints on every frame).
-fn after_a_hit(hp: i32) -> (usize, Vec<i32>) {
-    after_a_hit_under(AfterHitsHealPulse::FrequencyLessTick, hp)
-}
-
 /// As `after_a_hit`, under status.AFTER_HITS_HEAL_PULSE = `arm`.
 fn after_a_hit_under(arm: AfterHitsHealPulse, hp: i32) -> (usize, Vec<i32>) {
     let mut cfg: BattleConfig = config();
@@ -80,27 +74,9 @@ fn after_a_hit_under(arm: AfterHitsHealPulse, hp: i32) -> (usize, Vec<i32>) {
     (first.expect("a hit on the Knight"), hps)
 }
 
-#[test]
-fn each_hit_heals_it_38_nine_and_nineteen_ticks_on_past_its_maximum() {
-    // BatsEV1_Heal's 30 a second: 76 at level 11, half of it every 500 ms for 1000 ms. From 100: 138 on the hit + 9,
-    // 176 on the hit + 19, over its 122; its next hit is the hit + 24.
-    let (h, hps) = after_a_hit(100);
-    let want = |k: usize| if k < h + 9 { 100 } else if k < h + 19 { 138 } else { 176 };
-    for k in h..=h + 23 {
-        assert_eq!(hps[k], want(k), "frame {k} (the hit on {h}): {:?}", &hps[h..]);
-    }
-}
-
-#[test]
-fn the_heal_stops_at_twice_its_maximum() {
-    // From 230: 244 (twice 122) on the hit + 9, and no more on the hit + 19.
-    let (h, hps) = after_a_hit(230);
-    assert_eq!((hps[h + 8], hps[h + 9], hps[h + 19], hps[h + 23]), (230, 244, 244, 244), "the hit on {h}: {:?}", &hps[h..]);
-}
-
-/// status.AFTER_HITS_HEAL_PULSE = client16402_a_period_out: from 100, 138 on the hit + 10 and 176 on the hit + 20; the
-/// vacuity check: frequency_less_tick has healed by the hit + 9. From 230: 244 (the cap) on the hit + 10. Plant:
-/// hit_heal_pulse_15535.
+/// status.AFTER_HITS_HEAL_PULSE = client16402_a_period_out: BatsEV1_Heal's 30 a second, 76 at level 11, half of it every
+/// 500 ms: from 100, 138 on the hit + 10 and 176 on the hit + 20, over its 122; from 230, 244 (twice its maximum, the cap)
+/// on the hit + 10. Plant: hit_heal_pulse_15535 (healed by the hit + 9).
 #[test]
 fn under_client16402_a_period_out_each_hit_heals_it_ten_and_twenty_ticks_on() {
     let (h, hps) = after_a_hit_under(AfterHitsHealPulse::Client16402APeriodOut, 100);
@@ -108,8 +84,6 @@ fn under_client16402_a_period_out_each_hit_heals_it_ten_and_twenty_ticks_on() {
     for k in h..=h + 23 {
         assert_eq!(hps[k], want(k), "frame {k} (the hit on {h}): {:?}", &hps[h..]);
     }
-    let (h0, old) = after_a_hit_under(AfterHitsHealPulse::FrequencyLessTick, 100);
-    assert_eq!(old[h0 + 9], 138, "frequency_less_tick: the heal on the hit + 9");
     let (hc, cap) = after_a_hit_under(AfterHitsHealPulse::Client16402APeriodOut, 230);
     assert_eq!((cap[hc + 9], cap[hc + 10], cap[hc + 23]), (230, 244, 244), "client16402_a_period_out: the cap, the hit on {hc}: {:?}", &cap[hc..]);
 }

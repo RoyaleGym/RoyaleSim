@@ -4253,9 +4253,6 @@ calib_enum!(
     /// status.LIFT_DESCENT_STEP -- whether a Hero Wizard in his attack steps on his lift's descent tick (state.rs
     /// `lift_pass`, `lift_descent_step`)
     LiftDescentStep {
-        /// The engine before this key: a Hero Wizard in his attack as his descent begins stands on its tick (his attack
-        /// reset, `lift_pass`), as he stands on the ticks after it.
-        Stands = "stands",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set and Live's 16.635 battles): under status.LIFT_TIMING =
         /// client_next_tick_late_descent, on the descent's tick (his attack reset) a Hero Wizard who was in his attack, his
         /// live target in his reach and nothing holding him, takes one walking step toward the centre of his goal cell
@@ -4329,9 +4326,6 @@ calib_enum!(
     /// status.RING_STOP_LANDING -- how an Evo Tesla ring's stop lands on what it takes (state.rs `ring_pass`: `land_buff`
     /// alone, or `land_stun` after it for a full-stop row).
     RingStopLanding {
-        /// The engine's: an Evo Tesla ring's stop lands as a buff alone (`land_buff`): the unit stands and its attack clock
-        /// pauses for the buff's time, and it keeps its target.
-        BuffOnly = "buff_only",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set: 69 of 69 ring victims that held a target had none on
         /// the ring's tick, 65 of 65 still alive had none 9 ticks on, 63 of 64 alive took one again 10 ticks after the
         /// ring, 12 of them a new one): a full-stop stop lands as a stun (`land_stun`, an area's hold): the target is
@@ -4447,10 +4441,6 @@ calib_enum!(
     /// pulses once a second (the Poison, the Earthquake) deals the same under both arms; the Tornado's 550 ms pulse is
     /// where they part.
     CrownPulseShare {
-        /// The engine's: one pulse of a damage-over-time buff whose row sets no CrownTowerDamagePerHit deals a crown tower
-        /// the crown-tower percent of the pulse (the level-scaled per-second figure's HitFrequency share), rounded by
-        /// combat.CROWN_TOWER_DAMAGE_ROUNDING (state.rs `buff_pulse_pass`).
-        PulsePercent = "pulse_percent",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set: 75 of 75 Tornado casts that reached a princess tower
         /// took 40 off it at level 16, where the percent of the 134 pulse is 41; the Poison's and the Earthquake's towers
         /// agree under both arms): the crown-tower percent is taken of the level-scaled per-second figure, rounded by
@@ -4649,9 +4639,6 @@ calib_enum!(
     /// status.ATTRACT_VICTIM_ONSET -- which units a pulling area's pull moves on a tick (`phase_path16402_for`'s attract
     /// pre-pass; status.ATTRACT_LAW's sources: the Tornado, the Evo Valkyrie's riding tornado, the Hero Wizard's lift).
     AttractVictimOnset {
-        /// Today's engine: every live unit in reach, one made this tick (its creation tick's first update included) and a
-        /// member waiting out its stagger included (the move pass's waiting branch moves it by the pull).
-        SameTick = "same_tick",
         /// Client 16.635 (parity r100, the oracle's il-mg-16635 set: 21 of 21 waiting Bats first pulled on their creation
         /// tick b + 2m + 1, 10 of 10 deploys on b + 1, 6 of 6 Barbarian Barrel Barbarians on their release + 2): only the
         /// units the area's update on the tick before saw, alive and not waiting at that tick's move pass. A unit made this
@@ -4817,9 +4804,6 @@ calib_enum!(
     /// (`fire_scheduled`), read where WarpBoard::ice_freed is written (status.ICE_RELEASE_TARGET =
     /// client16635_target_next_tick). A press already started before the hold is not this key's.
     IceReleasePress {
-        /// The engine's: a waiting press starts on the let-go tick G (the cube's last frame + 2) with the walk, its cast
-        /// hold after G's move (status.WAITED_PRESS_CAST).
-        WithTheWalk = "with_the_walk",
         /// Client 16.635 (parity r99, the oracle's il-mg-16635 set: 7 of 7 presses waiting through a cube's hold did
         /// nothing on the let-go tick G; 4 casts entered their cast state on G + 1, and 3 Golden Knight chains took their
         /// target on G + 1 and chained on G + 2): the hero is not free on G, so its press starts on G + 1, its cast hold
@@ -4911,8 +4895,6 @@ calib_enum!(
     /// last frame + 2 (state.rs `phase_path16402_for`'s goal), read under status.ICE_RELEASE_TARGET =
     /// client16635_target_next_tick.
     IceReleaseWalk {
-        /// The engine's: holding no target on its let-go tick, it plans toward its default tower and walks that route.
-        Replans = "replans",
         /// Client 16.635 (parity r98, the oracle's il-mg-16635 set: 107 of 107 ground units let go with a route stepped at
         /// its next waypoint, 125 with none stood; 64 of 64 where the engine replanned walked the route they held): on its
         /// let-go tick it asks for no path; a ground unit walks the route it held (its next waypoint) or stands with none;
@@ -4927,8 +4909,6 @@ calib_enum!(
     /// status.ICE_CUBE_ATTRACT -- what a pulling area does to a Hero Ice Wizard's cube (state.rs `phase_path16402_for`'s
     /// attract pre-pass).
     IceCubeAttract {
-        /// The engine's: the cube's Speed is zeroed at load, so a pull's base is 0 and nothing pulls it.
-        Unpulled = "unpulled",
         /// Client 16.635 (parity r98, the oracle's il-mg-16635 set: 10 of 10 cubes inside a Tornado pulled 142 to 146 a
         /// tick, 40 x 360 / 100; 2 born inside first pulled on their first frame + 2): a pull's base is the cube's row
         /// Speed (IceCubeDef::pull_speed), from its first frame + 2; the cube still never walks.
@@ -5012,9 +4992,6 @@ calib_enum!(
     /// status.SHOT_AREA_ATTRACT_ONSET -- when a pulling area a shot leaves where it lands (card.rs `projectile_area`, the
     /// Hero Wizard's lift) starts pulling (state.rs's attract pre-pass).
     ShotAreaAttractOnset {
-        /// The engine's: a shot's pulling area starts pulling as a cast one does under status.ATTRACT_ONSET (under
-        /// client16402_area_plus_1, after its second update).
-        AsCastArea = "as_cast_area",
         /// Client 16.635 (parity r97: Live's 2 Hero Wizard lifts and the oracle's il-mg-16635 set's 5 in sync pulled from
         /// the shot's hit + 2, the engine's from + 3): under client16402_area_plus_1 a shot's pulling area pulls from the
         /// tick after its first update; its late tick holds its life, not its first pull.
@@ -5043,8 +5020,6 @@ calib_enum!(
 calib_enum!(
     /// status.ICE_FIND_OWN_MARK -- whose shot slow a Hero Ice Wizard's find reads (state.rs `ice_pick`).
     IceFindOwnMark {
-        /// The engine's: any Hero Ice Wizard's shot slow on an enemy marks it for every hero of the side.
-        AnyHero = "any_hero",
         /// Client 16.635 (parity r97, the oracle's il-mg-16635 set: 5 first divergences, each a press that waited for its
         /// own hero's first shot landing + 1 with another hero's slow on the found enemy; 0 against): only this hero's own
         /// shot slow marks an enemy for its find (WarpBoard::ice_marks).
@@ -5287,8 +5262,6 @@ calib_enum!(
     /// status.ICE_RELEASE_TARGET -- when a unit a Hero Ice Wizard's dead cube lets go (state.rs `ice_let_go`, the Reap of
     /// the cube's death tick D) takes its next target (`phase_target_with`'s decide loop).
     IceReleaseTarget {
-        /// The engine's: its target pass decides on D + 1 with its walk (the cube's last frame + 2).
-        WithTheWalk = "with_the_walk",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): it makes no target decision on D + 1 and takes its
         /// next target on D + 2, with its attack update under status.ICE_RELEASE_ATTACK = client16635_attack_next_tick: 101
         /// of 107 let-go units' re-acquisitions came one tick after the engine's, both units on the same points.
@@ -6979,11 +6952,6 @@ calib_enum!(
         /// Today's engine: a unit is pulled on every tick the area lives, from the area's first tick (its cast tick D):
         /// 21 moves, D..D + 20.
         AreaFirstTick = "area_first_tick",
-        /// The pull is written on one tick and moves the unit on the next: each of the area's ticks moves its victims one
-        /// tick later, D + 1..D + 21, the same 21 moves. Read off client 15.535.29's sweep-Tornado (a Knight pulled on
-        /// D + 1..D + 21, damage on D + 11 in both engines) and the two casts of the 16.402 corpus's 20260920-081819,
-        /// where the client's collision accumulator holds the pull a tick before the unit moves by it.
-        ClientNextTick = "client_next_tick",
         /// Client 16.402: client_next_tick, and the pulling area's whole clock starts a tick after its first frame: pulls
         /// D + 2..D + 22, damage from D + 12, the same number of each (parity's r74 census of the live11 set (client 16.402): over 177 Tornado casts the victims' first pulled tick was the cast D + 2 in 467 of 538 detected (the engine's D + 1 in 86 of 91; paired, truth = engine + 1 in 83 of 89), and their first hp drop D + 12 in 30 of 36 (the engine's D + 11 in 29 of 36)).
         Client16402AreaPlus1 = "client16402_area_plus_1",
@@ -9506,15 +9474,6 @@ calib_enum!(
     BuffDeathSpawnFirstUpdate {
         /// The engine's: never; its first update is the next tick's.
         NextTick = "next_tick",
-        /// When its parent died of the damage the move pass's doomed mask read (movement.DYING_UNIT_VISIBILITY; empty
-        /// under whole_tick): it takes its first update on its creation tick, with the dying parent a static blocker in its
-        /// avoidance scan, as a unit's own death spawn does. Measured on client 15.535.29 (sp-event-SuperWitch-s0 t408): a
-        /// Knight cursed by the Super Witch and killed by a Bat's direct hit left a Voodoo Hog 1100 ahead of it whose first
-        /// frame took its separation push off the Witch and an avoidance offset of -200 off the Knight dead ahead (its walk
-        /// t413..t427 fits the offset decaying -140..0, 15 of 15 steps); the engine's hog first moved a tick later at
-        /// offset 0 and attacked the tower 501 off. A Knight killed by a princess tower's arrow after the move pass
-        /// (sweep-WitchMother) left its hog at offset 0, as under the old arm.
-        Client15535DoomedParent = "client15535_doomed_parent",
         /// Client 16.402 (parity r75, live13): its first update, contact push included, on its creation tick whatever
         /// killed its parent; the dying parent a static blocker in its avoidance scan only when the doomed mask held it.
         /// The 7 hogs born overlapping a body were pushed on their first frame in 7 of 7; the engine's in 0 of 7.
@@ -10021,12 +9980,6 @@ calib_enum!(
         /// Today's engine (shipped): the unit keeps its target through the hold, so the target's death while it is held
         /// is its kill (the post-kill wait follows, combat.POST_KILL_RETARGET_WAIT).
         Kept = "kept",
-        /// The target is cleared on the landing tick: the unit holds no target through the hold, so nothing it
-        /// targeted dies as its kill, and the resume rescan takes a fresh one. Read on client 15.535.29 (parity, round
-        /// 9 item 30): 23 of 24 Zap hits on a unit holding a live target read no target on the hit tick; sp-m4-towerhit-s0,
-        /// a princess tower frozen by an Ice Spirit from t320, reads no target from t320 though its Fire Spirit lives to
-        /// t332.
-        ClientCleared = "client_cleared",
         /// Client 16.402 (parity r82, live13): a hold delivered by a hit (BuffHit::by_hit) or the Electro Giant's reflect clears
         /// the target on the victim's next Target phase (H + 1), its lock at once; an area's hold clears on landing.
         Client16402HitHoldNextTick = "client16402_hit_hold_next_tick",
@@ -10082,11 +10035,6 @@ calib_enum!(
     IdleBuffLaw {
         /// The column is not read: the unit runs without its idle buff, as the engine ran before the key.
         NotRead = "not_read",
-        /// SHIPPED. On from the unit's deploy end; its own hit takes it off from the next tick; it stays off while
-        /// the unit keeps attacking, and is on again BuffWhenNotAttackingTime after the unit stops (entity.rs
-        /// `idle_back`). Measured on client 15.535.29 (sweep-SuperKnight): the hit that lands on the Super Knight's
-        /// own first-hit tick takes 1, the three while it attacks take 202 each, the three after it walks on take 1.
-        OffAfterHitWhileAttacking = "off_after_hit_while_attacking",
         /// Client 16.402 (parity r76, live13): as off_after_hit_while_attacking, and a unit whose idle buff is its own
         /// (IdleBuffDef::own: the Evo Knight's) carries it through its deploy: 8 of 8 deploy-window hits at 40 %.
         Client16402OnThroughDeploy = "client16402_on_through_deploy",
@@ -10411,8 +10359,6 @@ calib_enum!(
     /// status.LIFT_CAST_END_SHOT -- the Hero Wizard's swing primed at his lift's trigger (its target in his instant range: set
     /// one tick short of his HitSpeed, `start_ability`) when that target is lost inside his cast (`phase_target_with`).
     LiftCastEndShot {
-        /// The engine's: the loss cancels the primed swing as any windup's; he loads afresh at the target he takes.
-        Dropped = "dropped",
         /// Client 16.635 (parity r93, live15n 20261103-183005-A): a target held at the press and gone by the trigger primes
         /// the swing too, and the primed swing survives the loss through his cast (the cancel and the post-kill wait's last
         /// tick), so he fires on its end at the target he then holds.
@@ -10448,8 +10394,6 @@ calib_enum!(
     /// status.ICE_FIND_MARKS -- which marks a Hero Ice Wizard's waiting press finds an enemy by (state.rs `ice_pick`; card.rs
     /// `IceCubeDef::marks`: [its deploy chill, its shot slow]).
     IceFindMarks {
-        /// The engine's: either mark (measured on client 16.402: the closest marked enemy in 34 of 34 live cubes).
-        EitherMark = "either_mark",
         /// Client 16.635 (parity r95, the oracle's il-mg-16635 set): the shot slow alone. A press 20-30 ticks after the
         /// hero's deploy with an enemy inside the deploy chill found on the hero's first shot's landing + 1 (cube on + 6),
         /// where the engine found at once (cube on the press + 5): 11 of 11 at gap 30, every press with no chilled enemy and
@@ -10461,8 +10405,6 @@ calib_enum!(
     /// status.ICE_RELEASE_ATTACK -- when a unit a Hero Ice Wizard's dead cube lets go (state.rs `ice_let_go`, the Reap of the
     /// cube's death tick D) runs its attack update again.
     IceReleaseAttack {
-        /// The engine's: on D + 1 with its walk (the cube's last frame + 2).
-        WithTheWalk = "with_the_walk",
         /// Client 16.635 (parity r95, the oracle's il-mg-16635 set): on D + 2 (the cube's last frame + 3), its walk still on D + 1:
         /// 37 victims' attack clocks resumed one tick later than the engine's, 31 of them attacking when frozen; their holds'
         /// starts the same in all 37.
@@ -11853,8 +11795,6 @@ calib_enum!(
     /// status.WARP_BACK_CLOAK -- when the Boss Bandit's cloak (card.rs `WarpBackDef::buff`) lands (state.rs `fire_ability`,
     /// `magic_pass`); her warp keeps the trigger's clock either way.
     WarpBackCloak {
-        /// The engine's: on her trigger (EARLY_TRIGGER_TICKS before the other heroes').
-        WithTheTrigger = "with_the_trigger",
         /// Client 16.402: a tick after her trigger; her warp as before.
         Client16402TriggerPlus1 = "client16402_trigger_plus_1",
         /// Client 16.402: on her trigger, as the engine's; but a unit holding her keeps her through the cloak's first Target
@@ -11940,8 +11880,6 @@ calib_enum!(
     /// status.GUARD_PRESS_ATTRACT -- the Tornado's pull on a Little Prince from his press to the end of its hold (state.rs
     /// `phase_path16402_for`'s attract pre-pass; `guard_hold_on`).
     GuardPressAttract {
-        /// The engine's: status.ATTRACT_WHILE_HELD's rule, so a pull still moves him.
-        Pulled = "pulled",
         /// Client 16.402: no pull moves him from his press's cast to the end of its hold.
         Client16402UnpulledThroughHold = "client16402_unpulled_through_hold",
     }
@@ -12124,8 +12062,6 @@ calib_enum!(
     /// status.HIT_STUN_SPAN -- a stun from a unit's direct hit (combat.rs `fire`, BuffHit::hit_span: the Electro Wizard's) or
     /// a reflect (state.rs `reflect_melee_hit`: the Electro Giant's), in state.rs `apply_effects` and `reflect_melee_hit`.
     HitStunSpan {
-        /// The engine's: its BuffTime from the landing tick, as any stun.
-        FromLandingTick = "from_landing_tick",
         /// Client 16.402: its whole BuffTime from the next tick, one tick longer; a chain's stun and an area's unchanged.
         Client16402FullSpanFromNextTick = "client16402_full_span_from_next_tick",
         /// Client 16.402 (parity r75, live13): as client16402_full_span_from_next_tick, and the reflect answered on a landed
@@ -12279,8 +12215,6 @@ calib_enum!(
     /// status.AFTER_HITS_HEAL_PULSE -- the first pulse of a heal after hits (card.rs `HitRageDef`; state.rs
     /// `evo_after_fire`).
     AfterHitsHealPulse {
-        /// The engine's and client 15.535.29's (sp-form-Bats-evo-s0): HitFrequency less a tick after the hit (+ 9, + 19).
-        FrequencyLessTick = "frequency_less_tick",
         /// Client 16.402: a whole HitFrequency after the hit, the buff a tick longer: + 10 and + 20, two pulses.
         Client16402APeriodOut = "client16402_a_period_out",
     }
@@ -12362,8 +12296,6 @@ calib_enum!(
     /// status.BUFF_DEATH_SPAWN_FACING -- the facing of a buff's death spawn (the Voodoo Hog, the curse goblin) at its
     /// release (state.rs `phase_reap`, the buff death-spawn loop; entity.rs `initial_facing`).
     BuffDeathSpawnFacing {
-        /// The engine's: released with no facing, it takes its own side's forward, which points back at the dead victim.
-        OwnSideForward = "own_side_forward",
         /// Client 16.402 (parity r80, live13): it takes its victim's facing (its heading, or toward its target when it died
         /// attacking: movement.ATTACK_FACING), so its first avoidance scan looks where the victim looked.
         Client16402VictimFacing = "client16402_victim_facing",
@@ -12515,8 +12447,6 @@ calib_enum!(
     /// status.DASH_IMMUNE_BUFFS -- a hold (a stun, or a full-stop buff) reaching a Little Prince guard on a tick its charge
     /// immunity drops damage (state.rs `apply_effects`, entity.rs `dash_immune`).
     DashImmuneBuffs {
-        /// The engine's: it lands as on any survivor, so the guard stands after its arrival for the rest of the hold.
-        Landed = "landed",
         /// Client 16.402 (parity r82, live13): it does not land (no slot, no stun timer, none of land_stun's resets).
         Client16402GuardChargeUnheld = "client16402_guard_charge_unheld",
         /// Client 16.402 (parity r83, live13): client16402_guard_charge_unheld, and a slow (a buff whose speed multiplier is
@@ -17179,7 +17109,7 @@ fn land_stun(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, ms: i32, by_
     #[cfg(not(clash_plant = "stun_keeps_target"))]
     if matches!(
         c.stun_clears_target,
-        StunClearsTarget::ClientCleared | StunClearsTarget::Client16402HitHoldNextTick | StunClearsTarget::Client16635KillBeforeLateClear | StunClearsTarget::Client16635TroopKillBeforeLateClear
+        StunClearsTarget::Client16402HitHoldNextTick | StunClearsTarget::Client16635KillBeforeLateClear | StunClearsTarget::Client16635TroopKillBeforeLateClear
     ) {
         if late {
             e.target_locked[i] = false;
@@ -30110,7 +30040,7 @@ impl BattleState {
         // when spell.rs `step_spells` has kept it with its life at 0 (`attract_lags`). area_first_tick (today's engine)
         // takes it from its first tick through its last.
         #[cfg(not(clash_plant = "attract_onset_area_first_tick"))]
-        let lag = matches!(self.cfg.calib.attract_onset, AttractOnset::ClientNextTick | AttractOnset::Client16402AreaPlus1);
+        let lag = self.cfg.calib.attract_onset == AttractOnset::Client16402AreaPlus1;
         #[cfg(clash_plant = "attract_onset_area_first_tick")]
         let lag = false; // PLANT (regression): the new arm pulls from the area's first tick.
         // status.SHOT_AREA_ATTRACT_ONSET = client16635_first_update: under client16402_area_plus_1 a shot's pulling area (the Hero
@@ -38907,20 +38837,13 @@ impl BattleState {
                     // blocker only when doomed. PLANT (regression) buff_spawn_first_update_doomed_only: the new arm still
                     // needs the doomed mask.
                     let doomed = self.scratch.doomed.get(i).copied().unwrap_or(false);
-                    #[cfg(not(any(
-                        clash_plant = "buff_spawn_first_update_next_tick",
-                        clash_plant = "buff_spawn_first_update_any_parent",
-                        clash_plant = "buff_spawn_first_update_doomed_only"
-                    )))]
+                    #[cfg(not(any(clash_plant = "buff_spawn_first_update_next_tick", clash_plant = "buff_spawn_first_update_doomed_only")))]
                     let first_update = match self.cfg.calib.buff_death_spawn_first_update {
                         BuffDeathSpawnFirstUpdate::NextTick => false,
-                        BuffDeathSpawnFirstUpdate::Client15535DoomedParent => doomed,
                         BuffDeathSpawnFirstUpdate::Client16402CreationTick | BuffDeathSpawnFirstUpdate::Client16635ParentBlockerAlways => true,
                     };
                     #[cfg(clash_plant = "buff_spawn_first_update_next_tick")]
                     let first_update = false; // PLANT: the unit first moves on the next tick, whatever the key.
-                    #[cfg(clash_plant = "buff_spawn_first_update_any_parent")]
-                    let first_update = self.cfg.calib.buff_death_spawn_first_update == BuffDeathSpawnFirstUpdate::Client15535DoomedParent; // PLANT: doomed or not.
                     #[cfg(clash_plant = "buff_spawn_first_update_doomed_only")]
                     let first_update = self.cfg.calib.buff_death_spawn_first_update != BuffDeathSpawnFirstUpdate::NextTick && doomed;
                     // client16635_parent_blocker_always: the dying parent a blocker whatever killed it. Measured on client 16.635
@@ -39775,15 +39698,11 @@ impl BattleState {
     /// they held; 40f4ed9b t849 roots that battle's first divergence). PLANT (regression) ice_release_replans: the new arms
     /// still plan toward the default tower.
     fn ice_route_kept(&self) -> Option<bool> {
-        #[cfg(not(clash_plant = "ice_release_replans"))]
-        let arm = self.cfg.calib.ice_release_walk;
-        #[cfg(clash_plant = "ice_release_replans")]
-        let arm = IceReleaseWalk::Replans;
-        if !self.ice_target_next() {
+        // PLANT (regression) ice_release_replans: None, as the engine before this key.
+        if !self.ice_target_next() || cfg!(clash_plant = "ice_release_replans") {
             return None;
         }
-        match arm {
-            IceReleaseWalk::Replans => None,
+        match self.cfg.calib.ice_release_walk {
             IceReleaseWalk::Client16635RouteKept => Some(false),
             IceReleaseWalk::Client16635RouteKeptFliersToo => Some(true),
         }

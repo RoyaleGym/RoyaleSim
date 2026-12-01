@@ -35,7 +35,7 @@ fn battle() -> BattleState {
     cfg.tower_level = [11, 11];
     // status.ATTRACT_ONSET = client_next_tick, the client's reading (the shipped area_first_tick pulls a tick early, as
     // it does the Tornado's).
-    cfg.calib.attract_onset = AttractOnset::ClientNextTick;
+    cfg.calib.attract_onset = AttractOnset::Client16402AreaPlus1;
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
     s

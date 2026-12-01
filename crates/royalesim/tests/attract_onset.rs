@@ -14,9 +14,8 @@
 //!
 //! WHAT IS PINNED (k counts the ticks from the one whose Spawn phase casts the Tornado, D = k 0):
 //!   1. area_first_tick: pulled steps on k 0..20, 21 of them;
-//!   2. client_next_tick: pulled steps on k 1..21, 21 of them;
-//!   3. both arms: the Knight's hp drops on the same tick (the pulse is the area's, not the pull's);
-//!   4. the shipped value is area_first_tick.
+//!   2. client16402_area_plus_1 (shipped): pulled steps on k 2..22, hit on k 12 (client 15.535.29's client_next_tick,
+//!      k 1..21, was removed in RoyaleSim 0.1.62).
 //!
 //! PLANT (regression):
 //!   * `attract_onset_area_first_tick` -- the new arm pulls from the area's first tick: (2) goes red.
@@ -70,33 +69,16 @@ fn the_old_arm_pulls_from_the_areas_first_tick() {
     assert_eq!(steps, (0..=20).collect::<Vec<u32>>(), "area_first_tick: the pulled steps");
 }
 
-/// Plant: attract_onset_area_first_tick.
-#[test]
-fn the_new_arm_pulls_one_tick_later_for_the_same_21_moves() {
-    let (steps, _) = pulled(AttractOnset::ClientNextTick);
-    assert_eq!(steps, (1..=21).collect::<Vec<u32>>(), "client_next_tick: the pulled steps");
-}
-
-#[test]
-fn the_pulse_lands_on_the_same_tick_under_both_arms() {
-    let (_, old) = pulled(AttractOnset::AreaFirstTick);
-    let (_, new) = pulled(AttractOnset::ClientNextTick);
-    assert_eq!(old, vec![11], "the scene drifted: the Tornado's one pulse");
-    assert_eq!(old, new, "the pulse moved with the pull");
-}
-
 #[test]
 fn the_shipped_value_is_client16402_area_plus_1() {
     assert_eq!(Calib::shipped().attract_onset, AttractOnset::Client16402AreaPlus1);
 }
 
 /// status.ATTRACT_ONSET = client16402_area_plus_1 (client 16.402, parity's r74 census of 177 Tornado casts: first pull D + 2,
-/// first damage D + 12, each the engine's + 1): the Knight is pulled on k 2..22, the same 21 moves, and hit on k 12, each a
-/// tick after client_next_tick's (the vacuity check: k 1..21 and 11). Plant: attract_area_on_first_frame.
+/// first damage D + 12, each the engine's + 1): the Knight is pulled on k 2..22, the same 21 moves, and hit on k 12. Plants:
+/// attract_area_on_first_frame, attract_onset_area_first_tick.
 #[test]
 fn under_client16402_area_plus_1_the_tornado_pulls_and_hits_a_tick_later() {
-    let (steps, drops) = pulled(AttractOnset::ClientNextTick);
-    assert_eq!((steps, drops), ((1..=21).collect::<Vec<u32>>(), vec![11]), "client_next_tick: the pulled steps and the pulse");
     let (steps, drops) = pulled(AttractOnset::Client16402AreaPlus1);
     assert_eq!((steps, drops), ((2..=22).collect::<Vec<u32>>(), vec![12]), "client16402_area_plus_1: the pulled steps and the pulse");
 }

@@ -97,6 +97,4 @@ fn under_client16402_on_through_deploy_a_deploying_evo_knight_takes_80_of_a_202_
     let during: Vec<i32> = new.iter().filter(|(d, l)| *d && *l > 0).map(|x| x.1).collect();
     assert!(!during.is_empty(), "the scene drifted: no hit landed while the Evo Knight deployed: {new:?}");
     assert!(during.iter().all(|l| *l == 80), "client16402_on_through_deploy: 202 x 40 / 100 while deploying: {new:?}");
-    let old = deploy_losses(IdleBuffLaw::OffAfterHitWhileAttacking);
-    assert!(old.iter().any(|(d, l)| *d && *l == 202), "off_after_hit_while_attacking: the whole 202 while deploying: {old:?}");
 }

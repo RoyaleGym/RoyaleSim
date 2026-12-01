@@ -43,7 +43,7 @@ thread_local! {
 fn battle() -> BattleState {
     let mut cfg: BattleConfig = config();
     // Client 15.535.29's pull onset (this file's measurements; client 16.402's client16402_area_plus_1 ships).
-    cfg.calib.attract_onset = AttractOnset::ClientNextTick;
+    cfg.calib.attract_onset = AttractOnset::Client16402AreaPlus1;
     if let Some((a, sh)) = SHOT_ONSET.with(|c| c.get()) {
         cfg.calib.attract_onset = a;
         cfg.calib.shot_area_attract_onset = sh;
@@ -245,7 +245,7 @@ fn under_client_next_tick_late_descent_the_knight_keeps_it_through_p_plus_4() {
 /// frame.
 fn primed_run(arm: royalesim::state::LiftCastEndShot, kill: usize, wait: usize, low: bool) -> (Option<usize>, Option<usize>, Option<usize>) {
     let mut cfg: BattleConfig = config();
-    cfg.calib.attract_onset = AttractOnset::ClientNextTick;
+    cfg.calib.attract_onset = AttractOnset::Client16402AreaPlus1;
     cfg.calib.lift_cast_end_shot = arm;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
@@ -364,17 +364,14 @@ fn lift_onset(arm: ShotAreaAttractOnset) -> (i32, i32) {
 
 /// status.SHOT_AREA_ATTRACT_ONSET = client16635_first_update (client 16.635, parity r97: Live's 2 lifts and the oracle's
 /// il-mg-16635 set's 5 in sync pulled from the hit + 2): under client16402_area_plus_1 the lift pulls the Knight up on its first
-/// free frame, P + 27; under as_cast_area (the vacuity check) it walks on P + 27 and is pulled from P + 28. Plant:
-/// shot_area_pull_late.
+/// free frame, P + 27. Plant: shot_area_pull_late (it walks on P + 27 and is pulled from P + 28).
 #[test]
 fn under_client16635_first_update_the_lift_area_pulls_from_the_hit_plus_2_under_area_plus_1() {
-    let (a27, a28) = lift_onset(ShotAreaAttractOnset::AsCastArea);
-    assert!(a27 <= 0 && a28 > 0, "as_cast_area (the vacuity check): the Knight's steps {a27}, {a28}");
     let (b27, b28) = lift_onset(ShotAreaAttractOnset::Client16635FirstUpdate);
     assert!(b27 > 0 && b28 > 0, "client16635_first_update: the Knight's steps {b27}, {b28}");
 }
 
-/// Since parity r97 for clients 16.402 and 16.635 (as_cast_area before it; client 15.535.29 keeps as_cast_area).
+/// Since parity r97 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_first_update() {
     assert_eq!(

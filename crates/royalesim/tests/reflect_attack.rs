@@ -70,7 +70,7 @@ fn duel(card: &str, arm: ReflectAttack, ticks: u32) -> (Vec<(u32, i32)>, Vec<(u3
     cfg.calib.reflect_attack = arm;
     // Client 15.535.29's stun span (this file's measurements; client 16.402's reflect stun holds a tick more, tests/
     // electro_wizard_stun_span.rs).
-    cfg.calib.hit_stun_span = HitStunSpan::FromLandingTick;
+    cfg.calib.hit_stun_span = HitStunSpan::Client16402FullSpanLandedReflect;
     let mut s = BattleState::new(0, cfg);
     s.scenario_set_tick(200);
     let ids = s

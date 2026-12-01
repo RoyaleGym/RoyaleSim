@@ -144,11 +144,6 @@ fn the_new_arm_pulls_a_deploy_from_its_first_frame_plus_1_and_each_waiting_bat_f
         assert_eq!(row[0], ctl[0], "client16635_seen_last_update: member {m} pulled on its creation tick {b}");
         assert_eq!(first_pull(b, row), Some(b + 2 * m as u32 + 1), "client16635_seen_last_update: member {m}'s first pull (b {b})");
     }
-    let (_, _, old) = bats(AttractVictimOnset::SameTick, true);
-    let (_, _, old_control) = bats(AttractVictimOnset::SameTick, false);
-    for (m, (row, ctl)) in old.iter().zip(&old_control).enumerate() {
-        assert_ne!(row[0], ctl[0], "same_tick (the vacuity check): member {m} not pulled on its creation tick {b}");
-    }
 }
 
 /// Scene 2: one blue Barbarian Barrel cast at (9000, 6000) before the first tick, and when `tornado` is Some((D, p)) a red
@@ -190,9 +185,6 @@ fn a_released_barbarian_is_pulled_from_its_release_plus_2() {
     let (r1, new) = barbarian(AttractVictimOnset::Client16635SeenLastUpdate, Some((d, centre)));
     assert_eq!(r1, r, "the scene: one release tick");
     assert_eq!(parted(&new), Some(r + 2), "client16635_seen_last_update: the Barbarian's first pull (released on {r}, the Tornado cast on {d})");
-    let (r2, old) = barbarian(AttractVictimOnset::SameTick, Some((d, centre)));
-    assert_eq!(r2, r, "the scene: one release tick");
-    assert_eq!(parted(&old), Some(r), "same_tick (the vacuity check): the Barbarian's first pull (released on {r})");
 }
 
 /// Scene 1 under the new arm, saved after the tick b + 1 (member 1's wait ended in its Reap, so its attract_from is set),
@@ -218,18 +210,12 @@ fn a_battle_under_the_new_arm_resumes_identically_after_a_save() {
             assert_eq!(back.entity(*id).map(|e| e.pos), s.entity(*id).map(|e| e.pos), "member {id:?} on tick {t}");
         }
     }
-    let (mut old, _) = bats_battle(AttractVictimOnset::SameTick, true);
-    let (b_old, _) = until_born(&mut old);
-    while old.tick_count() < b_old + 2 {
-        old.tick();
-    }
-    assert!(!String::from_utf8_lossy(&old.save()).contains("attract_from"), "same_tick saved an attract_from");
 }
 
 // status.ATTRACT_VICTIM_ONSET ships client16635_seen_last_update since parity r100 (same_tick before it): its pin is the
 // last test, the_shipped_arm_is_client16635_seen_last_update.
 
-/// Since parity r100 for clients 16.402 and 16.635 (same_tick before it; client 15.535.29 keeps same_tick).
+/// Since parity r100 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_seen_last_update() {
     assert_eq!(

@@ -191,26 +191,21 @@ fn holder_lets_go(arm: WarpBackCloak) -> (u32, u32) {
 }
 
 /// status.WARP_BACK_CLOAK = client16402_trigger_plus_1 (client 16.402, parity's r71 census: her holders let her go on the
-/// press + 4, 19 of 21, the engine's on + 3; her warp on + 17 in both): the Knight holding her lets her go a tick later
-/// than under with_the_trigger, and she warps on the same tick. Plant: warp_cloak_on_trigger.
+/// press + 4, 19 of 21, the engine's on + 3; her warp on + 17 in both): the Knight holding her lets her go 13 ticks before
+/// she warps. Plant: warp_cloak_on_trigger (14 before).
 #[test]
 fn under_client16402_trigger_plus_1_her_holder_lets_her_go_a_tick_later() {
-    let (old_go, old_warp) = holder_lets_go(WarpBackCloak::WithTheTrigger);
     let (new_go, new_warp) = holder_lets_go(WarpBackCloak::Client16402TriggerPlus1);
-    assert_eq!(new_go, old_go + 1, "client16402_trigger_plus_1: the holder lets her go a tick later ({old_go} -> {new_go})");
-    assert_eq!(new_warp, old_warp, "the warp's tick is the same under both arms");
-    assert!(new_go < new_warp, "the cloak drops the holder before the warp ({new_go}, {new_warp})");
+    assert_eq!(new_warp - new_go, 13, "client16402_trigger_plus_1: the holder lets her go on the press + 4, her warp on + 17 ({new_go}, {new_warp})");
 }
 
 /// status.WARP_BACK_CLOAK = client16402_holders_drop_plus_1 (client 16.402, parity's r73 census: her holders let her go on the
-/// press + 4, 10 of 10, the engine's on + 3): the Knight holding her lets her go a tick later than under with_the_trigger,
-/// and she warps on the same tick. Plant: cloak_holders_drop_now.
+/// press + 4, 10 of 10, the engine's on + 3): the Knight holding her lets her go 13 ticks before she warps. Plant:
+/// cloak_holders_drop_now.
 #[test]
 fn under_client16402_holders_drop_plus_1_her_holder_lets_her_go_a_tick_later() {
-    let (old_go, old_warp) = holder_lets_go(WarpBackCloak::WithTheTrigger);
     let (new_go, new_warp) = holder_lets_go(WarpBackCloak::Client16402HoldersDropPlus1);
-    assert_eq!(new_go, old_go + 1, "client16402_holders_drop_plus_1: the holder lets her go a tick later ({old_go} -> {new_go})");
-    assert_eq!(new_warp, old_warp, "the warp's tick is the same under both arms");
+    assert_eq!(new_warp - new_go, 13, "client16402_holders_drop_plus_1: the holder lets her go on the press + 4, her warp on + 17 ({new_go}, {new_warp})");
 }
 
 /// The Boss Bandit put at `me` with a Red Knight held 1,200 behind her (her target, so she never dashes at a Red princess

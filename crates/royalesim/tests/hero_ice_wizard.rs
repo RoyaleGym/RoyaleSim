@@ -419,25 +419,23 @@ fn chilled_press(arm: IceFindMarks) -> (u32, u32) {
 
 /// status.ICE_FIND_MARKS = client16635_shot_slow_only (client 16.635, parity r95, the oracle's il-mg-16635 set: 11 of 11 presses 30
 /// ticks after the deploy with an enemy inside the deploy chill found on the hero's first shot's landing + 1): the press finds
-/// the chilled Knight later than under either_mark (the vacuity check: found at once, the cube on the press + 5). Plant:
-/// ice_find_reads_chill.
+/// the chilled Knight only after the shot, its cube past the press + 5 (where a find at once would put it). Plant:
+/// ice_find_reads_chill (found at once).
 #[test]
 fn under_client16635_shot_slow_only_a_press_inside_the_deploy_chill_waits_for_the_shot() {
-    let (p_old, c_old) = chilled_press(IceFindMarks::EitherMark);
-    assert_eq!(c_old, p_old + 5, "either_mark (the vacuity check): the chilled Knight is found at once");
     let (p_new, c_new) = chilled_press(IceFindMarks::Client16635ShotSlowOnly);
-    assert_eq!(p_new, p_old, "the scene: one press tick");
-    assert!(c_new > c_old, "client16635_shot_slow_only: the cube came on {c_new}, not after either_mark's {c_old}");
+    assert!(c_new > p_new + 5, "client16635_shot_slow_only: the cube came on {c_new}, the press on {p_new}");
 }
 
 /// A red Knight held on AT + (0, 4000) striking a blue Giant held 1000 behind it (its hitpoints kept), marked by the hero's
 /// shots, frozen by the press's cube (the hero killed after the find), under status.ICE_RELEASE_ATTACK = `arm` and
 /// status.ICE_RELEASE_TARGET = with_the_walk (the scene isolates the attack arm; the shipped client16635_target_next_tick moves
-/// the retake too): (the cube's last frame, the Knight's first strike on the Giant after it).
-fn released_strike(arm: IceReleaseAttack) -> (u32, u32) {
+/// the retake too): (the cube's last frame, the Knight's first strike on the Giant after it, the first tick after the last
+/// frame on which its attack clock moved).
+fn released_strike(arm: IceReleaseAttack) -> (u32, u32, u32) {
     let mut s = battle_with(|c| {
         c.calib.ice_release_attack = arm;
-        c.calib.ice_release_target = IceReleaseTarget::WithTheWalk;
+        c.calib.ice_release_target = IceReleaseTarget::Client16635TargetNextTick;
     });
     let (kat, gat) = (n(AT.0, AT.1 + 4000), n(AT.0, AT.1 + 3000));
     let knight = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight");
@@ -448,11 +446,12 @@ fn released_strike(arm: IceReleaseAttack) -> (u32, u32) {
     s.press_ability_button(Team::Blue, 0).expect("the press");
     s.tick();
     assert!(s.debug_set_hp(hero, 0), "the hero killed after the find");
-    let (mut seen, mut last) = (false, None);
+    let (mut seen, mut last, mut resume, mut prev) = (false, None, None, None);
     for _ in 0..200 {
         assert!(s.debug_set_pos(knight, kat) && s.debug_set_pos(giant, gat) && s.debug_set_hp(giant, gmax));
         s.tick();
         let t = s.tick_count() - 1;
+        let clock = s.entity(knight).expect("the Knight").attack_ms;
         let here = cube(&s).is_some();
         if here {
             seen = true;
@@ -460,23 +459,26 @@ fn released_strike(arm: IceReleaseAttack) -> (u32, u32) {
             last = Some(t - 1);
         }
         if let Some(l) = last {
+            if resume.is_none() && t > l && prev.is_some_and(|p| p != clock) {
+                resume = Some(t);
+            }
             if s.entity(giant).expect("the Giant").hp < gmax {
-                return (l, t);
+                return (l, t, resume.unwrap_or(t));
             }
         }
+        prev = Some(clock);
     }
     panic!("the scene drifted: no cube came and went, or no strike after it (seen {seen}, last frame {last:?})");
 }
 
 /// status.ICE_RELEASE_ATTACK = client16635_attack_next_tick (client 16.635, parity r95, the oracle's il-mg-16635 set: 37 let-go
 /// victims' attack clocks resumed on the cube's last frame + 3, the engine's on + 2): the Knight frozen mid-attack strikes the
-/// Giant one tick later after the cube than under with_the_walk (the vacuity check). Plant: ice_release_attack_now.
+/// Giant with its attack clock resumed on the cube's last frame + 3. Plant: ice_release_attack_now (on + 2).
 #[test]
 fn under_client16635_attack_next_tick_a_let_go_knight_strikes_a_tick_later() {
-    let (l_old, h_old) = released_strike(IceReleaseAttack::WithTheWalk);
-    let (l_new, h_new) = released_strike(IceReleaseAttack::Client16635AttackNextTick);
-    assert_eq!(l_new, l_old, "the scene: one cube life under both arms");
-    assert_eq!(h_new, h_old + 1, "client16635_attack_next_tick: the first strike after the cube's last frame {l_new} on {h_new}, not with_the_walk's {h_old} + 1");
+    let (l, h, r) = released_strike(IceReleaseAttack::Client16635AttackNextTick);
+    assert_eq!(r, l + 3, "client16635_attack_next_tick: the attack clock resumed on {r}, the cube's last frame {l}");
+    assert!(h >= r, "client16635_attack_next_tick: the first strike on {h} before the clock resumed on {r}");
 }
 
 /// `released_strike`'s scene under status.ICE_RELEASE_ATTACK = client16635_attack_next_tick and status.ICE_RELEASE_TARGET =
@@ -520,12 +522,9 @@ fn released_target(arm: IceReleaseTarget) -> (Option<EntityId>, Option<EntityId>
 
 /// status.ICE_RELEASE_TARGET = client16635_target_next_tick (client 16.635, parity r96, the oracle's il-mg-16635 set: 101 of 107
 /// units a cube let go took their next target one tick after the engine's): the Knight frozen mid-attack has no target on the
-/// cube's last frame + 2 and takes the Giant on + 3; under with_the_walk (the vacuity check) it has taken the Giant on + 2.
-/// Plant: ice_release_target_now.
+/// cube's last frame + 2 and takes the Giant on + 3. Plant: ice_release_target_now (taken on + 2).
 #[test]
 fn under_client16635_target_next_tick_a_let_go_knight_retakes_its_target_a_tick_later() {
-    let (old2, _, giant) = released_target(IceReleaseTarget::WithTheWalk);
-    assert_eq!(old2, Some(giant), "with_the_walk (the vacuity check): the Knight's target on the last frame + 2");
     let (new2, new3, giant) = released_target(IceReleaseTarget::Client16635TargetNextTick);
     assert_eq!(new2, None, "client16635_target_next_tick: the Knight decided on the cube's last frame + 2");
     assert_eq!(new3, Some(giant), "client16635_target_next_tick: the Knight's target on the last frame + 3");
@@ -678,12 +677,10 @@ fn own_mark_cube(arm: IceFindOwnMark) -> (u32, Option<u32>) {
 }
 
 /// status.ICE_FIND_OWN_MARK = client16635_own_shot (client 16.635, parity r97, the oracle's il-mg-16635 set: 5 first
-/// divergences, 0 against): hero B's press finds nothing on a Knight only dead hero A's shot slowed; under any_hero (the vacuity
-/// check) it fires on it. Plant: ice_find_any_hero.
+/// divergences, 0 against): hero B's press finds nothing on a Knight only dead hero A's shot slowed. Plant: ice_find_any_hero
+/// (it fires on it).
 #[test]
 fn under_client16635_own_shot_a_mark_by_the_dead_first_hero_is_not_found() {
-    let (_, old) = own_mark_cube(IceFindOwnMark::AnyHero);
-    assert!(old.is_some(), "any_hero (the vacuity check): no cube on A's mark");
     let (_, new) = own_mark_cube(IceFindOwnMark::Client16635OwnShot);
     assert_eq!(new, None, "client16635_own_shot: B's press fired on A's mark");
 }
@@ -866,12 +863,10 @@ fn len(v: (i32, i32)) -> i64 {
 
 /// status.ICE_CUBE_ATTRACT = client16635_row_speed (client 16.635, parity r98, the oracle's il-mg-16635 set: 10 of 10 cubes
 /// inside a Tornado pulled 142 to 146 a tick): a Tornado cast 25 ticks after the cube's first frame pulls it 144 a tick (its
-/// row Speed 40 x the Tornado's 360 %) toward the Tornado's centre from the cast + 2 to + 22, and not after; under unpulled
-/// (the vacuity check) the cube never moves. Plant: ice_cube_unpulled.
+/// row Speed 40 x the Tornado's 360 %) toward the Tornado's centre from the cast + 2 to + 22, and not after. Plant:
+/// ice_cube_unpulled (the cube never moves).
 #[test]
 fn under_client16635_row_speed_a_tornado_pulls_the_cube_144_a_tick() {
-    let (_, _, old) = pulled_cube(IceCubeAttract::Unpulled, 30);
-    assert!(old.iter().all(|(_, v)| *v == (0, 0)), "unpulled (the vacuity check): the cube moved: {old:?}");
     let (c, d, new) = pulled_cube(IceCubeAttract::Client16635RowSpeed, 30);
     assert_eq!(d, c + 25, "the scene drifted: the cast is not on the cube's first frame + 25");
     let at = |t: u32| new.iter().find(|(x, _)| *x == t).map(|(_, v)| *v).expect("a cube frame");
@@ -888,18 +883,16 @@ fn under_client16635_row_speed_a_tornado_pulls_the_cube_144_a_tick() {
 
 /// status.ICE_CUBE_ATTRACT = client16635_row_speed (2 of 2 cubes born inside a live Tornado first pulled on their first
 /// frame + 2): a cube put down inside a Tornado cast on the press's tick + 1 takes no step on its first frame + 1 and a pull
-/// on + 2; under unpulled (the vacuity check) it takes none. Plant: ice_cube_pulled_at_birth.
+/// on + 2. Plant: ice_cube_pulled_at_birth.
 #[test]
 fn under_client16635_row_speed_a_cube_born_in_a_tornado_is_first_pulled_on_its_first_frame_plus_2() {
-    let (_, _, old) = pulled_cube(IceCubeAttract::Unpulled, 1);
-    assert!(old.iter().all(|(_, v)| *v == (0, 0)), "unpulled (the vacuity check): the cube moved: {old:?}");
     let (c, _, new) = pulled_cube(IceCubeAttract::Client16635RowSpeed, 1);
     let at = |t: u32| new.iter().find(|(x, _)| *x == t).map(|(_, v)| *v).expect("a cube frame");
     assert_eq!(at(c + 1), (0, 0), "no pull on the cube's first frame + 1");
     assert!((142..=144).contains(&len(at(c + 2))), "a pull on the cube's first frame + 2: {:?}", at(c + 2));
 }
 
-/// Since parity r98 for clients 16.402 and 16.635 (unpulled before it; client 15.535.29 keeps unpulled).
+/// Since parity r98 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_row_speed() {
     assert_eq!(
@@ -960,19 +953,14 @@ fn let_go(arm: IceReleaseWalk, gat: (i32, i32), kill_giant: bool) -> (Vec<Vec2>,
 
 /// status.ICE_RELEASE_WALK = client16635_route_kept (client 16.635, parity r98, the oracle's il-mg-16635 set: 107 of 107 ground
 /// units let go with a route stepped at its next waypoint; 64 of 64 whose engine replanned walked the route they held): on
-/// the cube's last frame + 2 the Knight walks the route it held toward the Giant (-x, its route's goal unchanged); under
-/// replans (the vacuity check) it plans afresh toward blue's King at (9000, 3000) (-y). Plant: ice_release_replans.
+/// the cube's last frame + 2 the Knight walks the route it held toward the Giant (-x, its route's goal unchanged). Plant:
+/// ice_release_replans (it plans afresh toward blue's King at (9000, 3000), -y).
 #[test]
 fn under_client16635_route_kept_a_let_go_knight_walks_its_held_route() {
     let step = |a: Vec2, b: Vec2| (native(b).0 - native(a).0, native(b).1 - native(a).1);
-    let (held, l0, l1, g, route_g) = let_go(IceReleaseWalk::Replans, (6000, 13000), false);
-    assert!(!held.is_empty(), "the scene drifted: the frozen Knight holds no route");
-    assert_eq!(l1, l0, "the Knight still stands on the cube's last frame + 1");
-    let v = step(l1, g);
-    assert!(v.1 <= -30 && v.0.abs() < v.1.abs(), "replans (the vacuity check): toward the King, not the held route: {v:?}");
-    assert_ne!(route_g.last(), held.last(), "replans: a fresh plan (another goal)");
     for arm in [IceReleaseWalk::Client16635RouteKept, IceReleaseWalk::Client16635RouteKeptFliersToo] {
         let (held, l0, l1, g, route_g) = let_go(arm, (6000, 13000), false);
+        assert!(!held.is_empty(), "the scene drifted: the frozen Knight holds no route");
         assert_eq!(l1, l0, "{arm:?}: the Knight still stands on the cube's last frame + 1");
         let v = step(l1, g);
         assert!(v.0 <= -30 && v.1.abs() < v.0.abs(), "{arm:?}: along the held route toward the Giant: {v:?}");
@@ -980,7 +968,7 @@ fn under_client16635_route_kept_a_let_go_knight_walks_its_held_route() {
     }
 }
 
-/// Since parity r98 for clients 16.402 and 16.635 (replans before it; client 15.535.29 keeps replans).
+/// Since parity r98 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_route_kept() {
     assert_eq!(
@@ -1173,14 +1161,9 @@ fn held_press(arm: IceReleasePress) -> (u32, TickRows) {
 /// status.ICE_RELEASE_PRESS = client16635_press_next_tick (client 16.635, parity r99, the oracle's il-mg-16635 set: 7 of 7
 /// presses waiting through a cube's hold did nothing on the let-go tick G, the cube's last frame + 2; a Hero Mini PEKKA's
 /// stood from G + 2 and healed on G + 4): the Mini PEKKA steps on G + 1, stands from G + 2, and its level set lands on
-/// G + 4; under with_the_walk (the vacuity check) its press starts on G, it stands from G + 1, and the level set lands on
-/// G + 3. Plant: ice_press_on_let_go.
+/// G + 4. Plant: ice_press_on_let_go (its press starts on G, it stands from G + 1, the level set lands on G + 3).
 #[test]
 fn under_client16635_press_next_tick_a_press_waiting_through_the_hold_starts_a_tick_after_the_let_go() {
-    let (l, old) = held_press(IceReleasePress::WithTheWalk);
-    let g = l + 2;
-    assert_eq!(first_level(&old, 12), Some(g + 3), "with_the_walk (the vacuity check): the level set on G + 3 (G {g})");
-    assert_eq!(row_on(&old, g + 2).1, row_on(&old, g + 1).1, "with_the_walk: in its cast hold from G + 1");
     let (l, new) = held_press(IceReleasePress::Client16635PressNextTick);
     let g = l + 2;
     assert_eq!(first_level(&new, 12), Some(g + 4), "client16635_press_next_tick: the level set on G + 4 (G {g})");
@@ -1188,7 +1171,7 @@ fn under_client16635_press_next_tick_a_press_waiting_through_the_hold_starts_a_t
     assert_eq!(row_on(&new, g + 2).1, row_on(&new, g + 1).1, "client16635_press_next_tick: in its cast hold from G + 2");
 }
 
-/// Since parity r99 for clients 16.402 and 16.635 (with_the_walk before it; client 15.535.29 keeps with_the_walk).
+/// Since parity r99 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_press_next_tick() {
     assert_eq!(

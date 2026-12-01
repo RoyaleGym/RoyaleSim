@@ -90,25 +90,10 @@ fn under_client16635_per_second_percent_a_tornado_pulse_takes_the_share_of_the_s
     let got = tower_losses(CrownPulseShare::Client16635PerSecondPercent, "Tornado", level);
     assert!(!got.is_empty(), "client16635_per_second_percent: the Tornado never reached the tower");
     assert!(got.iter().all(|&(_, loss)| loss == new), "client16635_per_second_percent at level {level}: every pulse deals {new}, got {got:?}");
-    // Vacuity: the old arm deals the percent of the pulse.
-    let was = tower_losses(CrownPulseShare::PulsePercent, "Tornado", level);
-    assert!(!was.is_empty(), "pulse_percent: the Tornado never reached the tower");
-    assert!(was.iter().all(|&(_, loss)| loss == old), "pulse_percent at level {level}: every pulse deals {old}, got {was:?}");
+    assert_ne!(new, old, "data guard: the two readings part at level {level}");
 }
 
-#[test]
-fn a_poison_pulse_on_a_crown_tower_is_the_same_under_both_arms() {
-    let s = BattleState::new(0, config());
-    let d = area_buff(&s, "Poison");
-    assert_eq!(d.hit_frequency_ms, 1000, "data guard: the Poison row pulses once a second");
-    let level = [16, 15, 14, 13, 11].into_iter().find(|&l| readings(&s, "Poison", l).is_some()).expect("a Poison level");
-    let old = tower_losses(CrownPulseShare::PulsePercent, "Poison", level);
-    let new = tower_losses(CrownPulseShare::Client16635PerSecondPercent, "Poison", level);
-    assert!(!old.is_empty(), "the Poison never reached the tower");
-    assert_eq!(old, new, "a once-a-second pulse deals a crown tower the same under both arms");
-}
-
-/// Since parity r102 for clients 16.402 and 16.635 (pulse_percent before it; client 15.535.29 keeps pulse_percent).
+/// Since parity r102 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_per_second_percent() {
     assert_eq!(

@@ -1740,17 +1740,12 @@ fn under_client16402_guard_charge_unheld_a_zap_in_his_guards_charge_does_not_hol
     assert_eq!(a1, a, "the scene drifted: the Zap moved his arrival: {rows:?}");
     assert_eq!(row(&rows, a + 2).2, row(&rows, z - 1).2, "precondition: the Zap in the charge took no hp: {rows:?}");
     assert!((a + 2..=a + 8).all(|k| row(&rows, k).1 == 0), "client16402_guard_charge_unheld: the Zap in the charge holds the guard: {rows:?}");
-    // NOT VACUOUS: landed keeps the Zap's hold past his arrival
-    let (old, _) = guard_zap_hold(DashImmuneBuffs::Landed, Some(z));
-    assert!((a + 2..=a + 4).any(|k| row(&old, k).1 > 0), "landed: the Zap in the charge did not hold the guard past its arrival: {old:?}");
-    // control: a Zap after the arrival + 5 holds it under both
-    for arm in [DashImmuneBuffs::Client16402GuardChargeUnheld, DashImmuneBuffs::Landed] {
-        let (c, _) = guard_zap_hold(arm, Some(a + 5));
-        assert!((a + 5..=a + 8).any(|k| row(&c, k).1 > 0), "{arm:?}: a Zap after the charge holds the guard: {c:?}");
-    }
+    // control: a Zap after the arrival + 5 holds it
+    let (c, _) = guard_zap_hold(DashImmuneBuffs::Client16402GuardChargeUnheld, Some(a + 5));
+    assert!((a + 5..=a + 8).any(|k| row(&c, k).1 > 0), "a Zap after the charge holds the guard: {c:?}");
 }
 
-/// Since parity r83 (client16402_guard_charge_unheld from parity r82, landed before it; client 15.535.29 keeps landed).
+/// Since parity r83 (client16402_guard_charge_unheld from parity r82).
 #[test]
 fn the_shipped_dash_immune_buffs_is_client16402_guard_charge_unslowed() {
     assert_eq!(royalesim::state::Calib::shipped().dash_immune_buffs, DashImmuneBuffs::Client16402GuardChargeUnslowed);
