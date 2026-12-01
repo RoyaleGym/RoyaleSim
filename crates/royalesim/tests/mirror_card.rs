@@ -28,6 +28,8 @@
 //!      the recorded form of a hero-only target and spends only its own charge on a successful play. A table without
 //!      the evolution's offset, or with one below 1, refuses the Mirror's evolution (synthetic edits of the November
 //!      table). An uncharged Mirror after a hero play copies the hero.
+//!  10. under a command delay, with either match.DELAYED_PLAY_HAND arm, the Mirror's play counts its charge at its run
+//!      exactly as a play at once does: a charged Mirror's copy of a card without an evolution spends the charge too.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test mirror_card`):
 //!   * `mirror_flat_cost` -- the Mirror's own cost alone: (2) goes red.
@@ -36,13 +38,15 @@
 //!   * `save_drops_last_play` -- the record is lost across a save: (8) goes red.
 //!   * `hash_skips_last_play` -- the record is not hashed: (8) goes red.
 //!   * `mirror_evolution_ignored` -- the charged Mirror never evolves its target: (9) and its offset test go red.
+//!   * `delayed_mirror_charge_kept` -- a delayed play's run counts a charged Mirror's copy of a card without an
+//!     evolution as a basic play: (10) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::card::{CardDb, CardSource, SpellShape, EMBEDDED_CARDS_160635007_20261103_JSON, FORM_EVOLUTION, FORM_HERO};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CardTable, DeployError, Play};
+use royalesim::state::{BattleConfig, BattleState, CardTable, DelayedPlayHand, DeployError, Play};
 use royalesim::Team;
 
 fn at(p: (i32, i32)) -> Vec2 {
@@ -203,6 +207,47 @@ fn the_charged_mirror_evolves_the_target_and_spends_only_its_own_cycle() {
                 assert_eq!(hero.len(), 1);
                 assert_eq!(s.ability_buttons(Team::Blue)[0].hero, Some(hero[0].id));
             }
+        }
+    }
+}
+
+/// Plant: delayed_mirror_charge_kept.
+#[test]
+fn under_a_command_delay_the_mirror_counts_its_charge_at_the_run_as_a_play_at_once_does() {
+    const DELAY: u32 = 20;
+    for arm in [DelayedPlayHand::Client16635CyclesAtTouch, DelayedPlayHand::CyclesAtRun] {
+        for (first, target_form, counter) in
+            [("Golem", 0, 2), ("Knight", 0, 2), ("Knight", 0, 1), ("Knight", FORM_HERO, 0), ("Zap", 0, 2)]
+        {
+            let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).unwrap());
+            cfg.decks = [deck(first), deck(first)];
+            cfg.forms[0] = vec![target_form, 0, 0, 0, FORM_EVOLUTION, 0, 0, 0];
+            cfg.shuffle_decks = false;
+            cfg.card_level = [11, 11];
+            cfg.deck_levels[0] = vec![11, 11, 11, 11, 11, 11, 11, 11];
+            cfg.command_delay_ticks = [DELAY, DELAY];
+            cfg.calib.delayed_play_hand = arm;
+            let mut s = BattleState::new(7, cfg);
+            past_deploy_lockout(&mut s);
+            let case = format!("{arm:?}, {first} form {target_form}, count {counter}");
+            s.scenario_set_elixir_milli(Team::Blue, 10000);
+            s.deploy_slot(Team::Blue, 0, at(OWN)).unwrap_or_else(|e| panic!("{case}: play the {first}: {e:?}"));
+            for _ in 0..=DELAY {
+                s.tick();
+            }
+            let mirror = idx(&s, "Mirror");
+            let target = s.mirror_target(Team::Blue).unwrap_or_else(|| panic!("{case}: the {first} ran"));
+            assert_eq!(s.hand(Team::Blue)[0], "Mirror", "{case}: the Mirror came up from the queue");
+            s.scenario_set_evo_plays(Team::Blue, "Mirror", counter).unwrap();
+            s.scenario_set_elixir_milli(Team::Blue, 10000);
+            s.deploy_slot(Team::Blue, 0, at(OWN2)).unwrap_or_else(|e| panic!("{case}: the Mirror's touch: {e:?}"));
+            let plays = |s: &BattleState| s.evo_counters(Team::Blue).iter().find(|k| k.card == mirror).unwrap().plays;
+            assert_eq!(plays(&s), counter, "{case}: nothing is counted at the touch");
+            for _ in 0..=DELAY {
+                s.tick();
+            }
+            assert_eq!(plays(&s), if counter == 2 { 0 } else { counter + 1 }, "{case}: counted at the run");
+            assert_eq!(s.mirror_target(Team::Blue), Some(target), "{case}: the Mirror's play is not recorded");
         }
     }
 }

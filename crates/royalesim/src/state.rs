@@ -15544,6 +15544,16 @@ impl EvoCounter {
         let cycles = EVO_BASIC_PLAYS; // PLANT (regression): every form evolves on the third play, as before the column.
         self.plays >= cycles
     }
+
+    /// COUNT ONE ACCEPTED PLAY of this counter's hand card (`deploy_slot` for a play at once, `deploy_touched` for a
+    /// delayed play's run): a play that used the charge starts the count again, any other adds one. A Mirror's charge
+    /// is used whenever it was charged, whether or not the copied card has an evolution (match.MIRROR_EVOLUTION); any
+    /// other card's when it put down its evolved form. PLANT delayed_mirror_charge_kept: a delayed play's run counts a
+    /// charged Mirror's copy of a card without an evolution as a basic play.
+    pub(crate) fn count_play(&mut self, mirror: bool, evolved: bool) {
+        let used_charge = if mirror { self.next_evolved() } else { evolved };
+        self.plays = if used_charge { 0 } else { self.plays.saturating_add(1) };
+    }
 }
 
 /// THE EVOLVED UNITS' OWN STATE: Evo Skeletons' groups and Evo Musketeer's snipes. Saved with the battle and hashed only
@@ -43933,11 +43943,9 @@ impl BattleState {
         let p = &mut self.players[t];
         p.mana -= need;
         // THE HAND CARD'S EVOLUTION COUNTER: a basic play adds one, the evolved play starts the count again.
+        // The counter belongs to the hand slot's card (`EvoCounter::count_play`).
         if let Some(k) = p.evo.iter_mut().find(|k| k.card == play.in_slot) {
-            // The counter belongs to the hand slot's card. A charged Mirror also
-            // completes its cycle when the copied card has no evolution.
-            let used_charge = if mirror { k.next_evolved() } else { evolved };
-            k.plays = if used_charge { 0 } else { k.plays.saturating_add(1) };
+            k.count_play(mirror, evolved);
         }
         // THE HAND CARD cycles (a Mirror, a variant card), not the card it put down.
         p.queue.push_back(play.in_slot);
@@ -44032,8 +44040,12 @@ impl BattleState {
         let evolved = play.card != play.in_slot && self.cfg.cards.is_form(play.card);
         let p = &mut self.players[team as usize];
         p.mana -= need;
+        // The same count as a play at once (`EvoCounter::count_play`): a charged Mirror spends its charge here too.
         if let Some(k) = p.evo.iter_mut().find(|k| k.card == play.in_slot) {
-            k.plays = if evolved { 0 } else { k.plays.saturating_add(1) };
+            #[cfg(not(clash_plant = "delayed_mirror_charge_kept"))]
+            k.count_play(mirror, evolved);
+            #[cfg(clash_plant = "delayed_mirror_charge_kept")]
+            k.count_play(false, evolved); // PLANT: the run counts a Mirror's copy as the copied card's own play.
         }
         if !mirror {
             p.last_played = Some(if evolved { play.in_slot } else { play.card });
