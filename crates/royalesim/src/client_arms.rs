@@ -509,8 +509,6 @@ pub const CARD_VALUES_KEY: &str = "cards.CLIENT16402_VALUES";
 ///   combat.GUARD_LANDING_STRAIGHT_SHOT = met: unread on client 15.535.29 (no boulder met a landed guard in its scenes).
 ///   spawner.DEATH_PROJECTILE_WATER_POINT = half_cell_centre: unread on client 15.535.29 (its Phoenix scenarios died over
 ///   land).
-///   match.DELAYED_PLAY_HAND = cycles_at_run: unread on client 15.535.29 (no play stream with a command delay was read
-///   there).
 ///   combat.DEFLECT_CATCH = flat_edge: measured on client 15.535.29 at this arm only (sp-champ-Monk-s0: three Musketeer
 ///   shots of three caught at the area's edge); its flight heights are unread.
 ///   combat.DIRECT_NON_HOMING_SHOT = follows_target: unread on client 15.535.29 (no Furnace shot at a near or moving target
@@ -941,7 +939,6 @@ pub const CLIENT15535_ARMS: &[(&str, &str)] = &[
     ("combat.CHAIN_HOP_REACH", "\"inclusive\""),
     ("combat.DIRECT_NON_HOMING_SHOT", "\"follows_target\""),
     ("combat.DEFLECT_CATCH", "\"flat_edge\""),
-    ("match.DELAYED_PLAY_HAND", "\"cycles_at_run\""),
     ("spawner.DEATH_PROJECTILE_WATER_POINT", "\"half_cell_centre\""),
     ("combat.GUARD_LANDING_STRAIGHT_SHOT", "\"met\""),
     ("enchant.LAUNCH_TARGETS", "\"picked_at_look\""),

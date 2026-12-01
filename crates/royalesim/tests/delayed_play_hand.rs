@@ -107,12 +107,13 @@ fn under_cycles_at_run_the_card_holds_its_slot_until_its_play_runs() {
     );
 }
 
-/// Since parity r102 for clients 16.402 and 16.635 (cycles_at_run before it; client 15.535.29 keeps cycles_at_run).
+/// Held at cycles_at_run (parity r102, 2026-12-01): client16635_cycles_at_touch waits for RoyaleGym, which reads a play's
+/// card and elixir from the card leaving the hand; it ships once Gym reads them from the engine's run reports.
 #[test]
-fn the_shipped_arm_is_client16635_cycles_at_touch() {
+fn the_shipped_arm_is_cycles_at_run() {
     assert_eq!(
         royalesim::state::Calib::shipped().delayed_play_hand,
-        royalesim::state::DelayedPlayHand::Client16635CyclesAtTouch
+        royalesim::state::DelayedPlayHand::CyclesAtRun
     );
-    assert_eq!(config().calib.delayed_play_hand, royalesim::state::DelayedPlayHand::Client16635CyclesAtTouch);
+    assert_eq!(config().calib.delayed_play_hand, royalesim::state::DelayedPlayHand::CyclesAtRun);
 }
