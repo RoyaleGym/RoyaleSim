@@ -66,15 +66,19 @@ fn swing_after_kill(ready: i32) -> (i32, i32, Vec<i32>) {
     let b = s.scenario_spawn_now(Team::Red, "Skeleton", n(OUT_AT), None).expect("the second target");
     let lt = card_stat(&s, "Firecracker").load_time_ms;
     let hs = card_stat(&s, "Firecracker").hit_speed_ms;
-    // 1. S's first swing at A, to its shot; then A gone.
+    // 1. S's first swing at A, to its shot; then A gone. The attack clock never reads HitSpeed at a tick's end: the shot
+    // is its wrap (HitSpeed - 50, then 0 on the next tick).
     let mut shot = false;
+    let mut was = 0;
     for _ in 0..300 {
         hold(&mut s, fc, a, b, n(OUT_AT));
         s.tick();
-        if s.entity(fc).expect("the shooter").attack_ms >= hs {
+        let now = s.entity(fc).expect("the shooter").attack_ms;
+        if was == hs - 50 && now == 0 {
             shot = true;
             break;
         }
+        was = now;
     }
     assert!(shot, "the scene drifted: S never shot at A");
     if s.entity(a).is_some() {
@@ -129,11 +133,12 @@ fn a_first_swing_entered_short_of_the_full_credit_waits_with_no_shot() {
     assert!(r[..12].contains(&0), "the progress zeroed in the post-kill wait: {r:?}");
 }
 
-/// (2) A swing entered on the full credit runs on to its shot at the corpse.
+/// (2) A swing entered on the full credit runs on to its shot at the corpse: its clock reaches HitSpeed - 50, its last
+/// tick before the shot's wrap.
 #[test]
 fn a_first_swing_entered_on_the_full_credit_runs_on_to_its_shot() {
     let (entry, at_kill, r) = swing_after_kill(0);
     assert_eq!(entry, 50, "the scene drifted: the swing did not enter on the full credit: {r:?}");
     let peak = r.iter().copied().max().unwrap_or(0);
-    assert!(peak >= 3000 && at_kill < 3000, "the swing ran on to its HitSpeed (3000) from {at_kill}: {r:?}");
+    assert!(peak >= 2950 && at_kill < 2950, "the swing ran on to its last tick before the shot (2950) from {at_kill}: {r:?}");
 }
