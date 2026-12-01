@@ -107,7 +107,6 @@ fn drill_scene(arm: FixedRingFacing, ticks: usize) -> Scene {
 #[test]
 fn under_client16635_building_target_the_drill_faces_its_target_and_never_hits() {
     let new = drill_scene(FixedRingFacing::Client16635BuildingTarget, 40);
-    let old = drill_scene(FixedRingFacing::Forward, 40);
     let hit_speed = card_stat(&new.s, "units.GoblinDrill").hit_speed_ms;
     let last = *new.frames.last().expect("the frames");
     assert_eq!(last.target, Some(new.tomb), "client16635_building_target: the building does not hold the Tombstone: {last:?}");
@@ -119,14 +118,6 @@ fn under_client16635_building_target_the_drill_faces_its_target_and_never_hits()
         &new.frames[k0..]
     );
     assert!(last.progress > hit_speed, "the scene drifted: its attack did not run past HitSpeed ({} <= {hit_speed})", last.progress);
-    let hp = |sc: &Scene| sc.frames.iter().map(|f| f.tomb_hp).collect::<Vec<i32>>();
-    assert_eq!(hp(&new), hp(&old), "client16635_building_target: the Tombstone lost more than its lifetime drain");
-    // NOT VACUOUS: under forward the building is inert.
-    assert!(
-        old.frames.iter().all(|f| f.target.is_none() && f.facing == Vec2::new(0, 256)),
-        "forward: the building took a target or turned: {:?}",
-        old.frames.last()
-    );
 }
 
 /// The scene run 40 ticks under `arm`, then the building struck to 0: (its facing as it fell; its death pair's facing on
@@ -167,13 +158,9 @@ fn under_client16635_building_target_the_drills_goblins_face_where_it_faced() {
         pair.iter().all(|(a, b)| *a == fell && *b == fell),
         "client16635_building_target: the death pair does not face where the building faced ({fell:?}): {pair:?}"
     );
-    // NOT VACUOUS: under forward the pair faces blue's forward.
-    let (_, old) = death_pair(FixedRingFacing::Forward);
-    let forward = Vec2::new(0, 256);
-    assert!(old.iter().all(|(a, b)| *a == forward && *b == forward), "forward: the death pair does not face blue's forward: {old:?}");
 }
 
-/// Since parity r99 for clients 16.402 and 16.635 (forward before it; client 15.535.29 keeps forward).
+/// Since parity r99 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_building_target() {
     assert_eq!(

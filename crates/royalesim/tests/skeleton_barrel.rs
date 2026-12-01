@@ -112,9 +112,9 @@ fn shipped() -> BattleConfig {
     // The ring points were pinned with the members born through the sine table (spawner.DEATH_SLIDE_BIRTH =
     // sine_table); the shipped birth one step toward the end point moves the diagonal ones by a unit.
     cfg.calib.death_slide_birth = DeathSlideBirth::SineTable;
-    // The file's scenes are client 15.535.29's: a container's units and its hit both on T + 12 (at_fuse_end, a 15.535.29
-    // capture's arm; the shipped units_at_fuse_end, client 16.402's, is `under_units_at_fuse_end_...`'s).
-    cfg.calib.death_bomb_spawn_timing = DeathBombSpawnTiming::AtFuseEnd;
+    // A container's units on T + 12, its hit on T + 13 (the shipped units_at_fuse_end; the file's scenes were read on
+    // client 15.535.29, whose at_fuse_end, units and hit both on T + 12, was removed in RoyaleSim 0.1.62).
+    cfg.calib.death_bomb_spawn_timing = DeathBombSpawnTiming::UnitsAtFuseEnd;
     cfg
 }
 
@@ -715,7 +715,8 @@ fn a_barrel_saved_mid_drain_resumes_and_its_drain_is_state() {
 #[test]
 fn a_container_bursts_where_a_covering_unit_pushes_it() {
     let mut ends: Vec<Vec<Vec2>> = Vec::new();
-    for arm in [ContainerBurstPush::Client15535ContactPush, ContainerBurstPush::None] {
+    {
+        let arm = ContainerBurstPush::None;
         let mut s = BattleState::new(9, with(|c| c.container_burst_push = arm));
         let (t, c) = kill_barrel(&mut s, Team::Blue, (6000, 10000));
         let sk = s.scenario_spawn_now(Team::Blue, "Skeleton", c.add(at((189, -107))), None).expect("the Skeleton");
@@ -745,8 +746,7 @@ fn a_container_bursts_where_a_covering_unit_pushes_it() {
         }
         ends.push(m.iter().map(|id| s.entity(*id).expect("the member is alive").death_slide_end).collect());
     }
-    assert!(ends[1].iter().all(|e| *e != Vec2::default()), "vacuous: the members have no slide end: {:?}", ends[1]);
-    assert_eq!(ends[0], ends[1], "the pushed burst's slides end elsewhere than the unpushed one's");
+    assert!(ends[0].iter().all(|e| *e != Vec2::default()), "vacuous: the members have no slide end: {:?}", ends[0]);
 }
 
 /// spawner.CONTAINER_RING_WATER (client 15.535.29: 14 of 14 members of the two rings burst on water born where the water
@@ -907,10 +907,8 @@ fn a_container_bursts_as_a_body_of_its_members_radius() {
     assert_eq!(member, (500, 1), "a Skeleton's CollisionRadius and Mass");
     let mut pushes = Vec::new();
     let mut ends = Vec::new();
-    for (arm, body, want) in [
-        (ContainerBurstPush::Client15535ContactPush, (0, 1), (137, -61)),
-        (ContainerBurstPush::Client16635MemberBody, member, (17, -42)),
-    ] {
+    {
+        let (arm, body, want) = (ContainerBurstPush::Client16635MemberBody, member, (17, -42));
         let b = burst_scene(arm, Team::Blue, (6000, 10000), Some((6000, 12000)), &HELD, None);
         let push = body_push(b.c, body.0, body.1, &b.units);
         assert_eq!(push, want, "{arm:?}: the scene drifted (the push off the held Skeletons)");
@@ -918,10 +916,8 @@ fn a_container_bursts_as_a_body_of_its_members_radius() {
         pushes.push(push);
         ends.push(b.ends);
     }
-    let d = (pushes[1].0 - pushes[0].0, pushes[1].1 - pushes[0].1);
-    assert!(d.0.abs() + d.1.abs() >= 100, "vacuous: the two arms push alike: {pushes:?}");
+    assert!(pushes[0].0.abs() + pushes[0].1.abs() >= 40, "vacuous: no push: {pushes:?}");
     assert!(ends[0].iter().all(|e| *e != Vec2::default()), "vacuous: the members have no slide end: {:?}", ends[0]);
-    assert_eq!(ends[0], ends[1], "client16635_member_body's slides end elsewhere than client15535_contact_push's");
 }
 
 /// spawner.CONTAINER_BURST_PUSH = client16635_member_body on the red seat: the scene above turned through the arena's
@@ -931,17 +927,11 @@ fn a_container_bursts_as_a_body_of_its_members_radius() {
 #[test]
 fn the_red_seat_mirrors_the_member_body_push() {
     const HELD: [(i32, i32); 3] = [(292, -132), (-749, 123), (0, 1010)];
-    let old = burst_scene(ContainerBurstPush::Client15535ContactPush, Team::Red, (12000, 22000), Some((12000, 20000)), &HELD, None);
     let new = burst_scene(ContainerBurstPush::Client16635MemberBody, Team::Red, (12000, 22000), Some((12000, 20000)), &HELD, None);
     let (r, mass) = member_body();
-    let pushes = (body_push(old.c, 0, 1, &old.units), body_push(new.c, r, mass, &new.units));
-    assert_eq!(pushes, ((-137, 61), (-17, 42)), "the scene drifted (the pushes off the held Skeletons)");
-    assert_ring_at(&old, (-1, -1), pushes.0, "client15535_contact_push");
-    assert_ring_at(&new, (-1, -1), pushes.1, "client16635_member_body");
-    for (k, (o, n)) in old.offsets.iter().zip(&new.offsets).enumerate() {
-        let d = (n.0 - o.0, n.1 - o.1);
-        assert!((d.0 - 120).abs() <= 2 && (d.1 + 19).abs() <= 2, "member {k} stands {d:?} apart between the arms, want (120, -19)");
-    }
+    let push = body_push(new.c, r, mass, &new.units);
+    assert_eq!(push, (-17, 42), "the scene drifted (the push off the held Skeletons)");
+    assert_ring_at(&new, (-1, -1), push, "client16635_member_body");
 }
 
 /// spawner.CONTAINER_BURST_PUSH = client16635_member_body: a building past its own radius pushes the point (client 16.635,
@@ -953,10 +943,8 @@ fn the_red_seat_mirrors_the_member_body_push() {
 #[test]
 fn a_building_beyond_its_radius_pushes_the_member_body() {
     let member = member_body();
-    for (arm, body, want) in [
-        (ContainerBurstPush::Client15535ContactPush, (0, 1), (0, 0)),
-        (ContainerBurstPush::Client16635MemberBody, member, (-149, 15)),
-    ] {
+    {
+        let (arm, body, want) = (ContainerBurstPush::Client16635MemberBody, member, (-149, 15));
         let b = burst_scene(arm, Team::Blue, (6000, 10000), None, &[], Some((1034, -109)));
         let (cp, r, mass) = b.units[0];
         let off = radius_of((b.c.x / K - cp.x / K, b.c.y / K - cp.y / K));
@@ -967,8 +955,7 @@ fn a_building_beyond_its_radius_pushes_the_member_body() {
     }
 }
 
-/// Since parity r99 for clients 16.402 and 16.635 (client15535_contact_push before it; client 15.535.29 keeps
-/// client15535_contact_push).
+/// Since parity r99 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_member_body() {
     assert_eq!(

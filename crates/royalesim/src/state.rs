@@ -3271,10 +3271,6 @@ fn building_territory_default() -> BuildingTerritory {
 
 
 
-fn release_water_point_default() -> ReleaseWaterPoint {
-    ReleaseWaterPoint::NearestPassableGround
-}
-
 
 
 
@@ -4348,10 +4344,6 @@ calib_enum!(
     /// arena edge, and how many moves it makes there (state.rs `slide_end_points`, `slide_end_inset_on`,
     /// `troop_inset_moves`, `phase_reap`); a container's ring is spawner.CONTAINER_SLIDE_END's.
     TroopSlideEnd {
-        /// The engine's: a dying troop's slide-ring member (a Lava Pup, a Golemite) aims its birth step and its slide at
-        /// its bare ring point at DeathSpawnRadius, and makes spawner.DEATH_SLIDE_STOP's count of moves, so one beside a
-        /// side edge slides on to the arena's own clamp.
-        RingPoint = "ring_point",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set and Live's 16.635 battles: 30 of 30 Lava Pups whose
         /// ring point lay past 250 from a side edge, 0 against): the ring point is kept CONTAINER_END_INSET (250) native
         /// inside every arena edge, as a container's is (`container_end_inset`); the member is born one step toward it, and
@@ -4364,9 +4356,6 @@ calib_enum!(
     /// spawner.ICE_KILL_LAUNCH -- whether a kamikaze's own launch death counts as the Hero Ice Wizard's kill when the
     /// hero's shot lands on it on that tick (combat.rs `step_projectiles`, `launched_kamikaze`; state.rs `ice_kills`).
     IceKillLaunch {
-        /// The engine's: every unit a Hero Ice Wizard shot's splash reaches on the tick it dies is the hero's kill
-        /// (`DamageBuffer::firers`, state.rs `ice_kills`), a kamikaze whose own launch killed it that tick too.
-        Counted = "counted",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set: 2054d4dc t474, an Electro Spirit launched on the tick
         /// the waiting hero's first shot landed on it and on a Rage Barbarian; the client's cube came on the landing + 6
         /// behind the Rage Barbarian, found by its shot slow, where the engine fired behind the spirit on the landing + 2;
@@ -4517,9 +4506,6 @@ calib_enum!(
     /// `death_projectile`, the Phoenix's PhoenixEgg) stands when its death point is on water (state.rs
     /// `death_shot_land_point`, read after `release_ring_points`)
     DeathProjectileWaterPoint {
-        /// The engine's: a death projectile's single unit released on water stands on the nearest dry half-cell's centre,
-        /// as spells.ROLL_RELEASE_WATER_POINT places a single released unit (state.rs `release_ring_points`).
-        HalfCellCentre = "half_cell_centre",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set and Live's 16.635 battles: 2 of 2 Phoenix eggs dropped
         /// on the river, 0 against): a death projectile's single ground unit (the Phoenix's egg) whose death point's own
         /// half-cell is water stands on the water ejection's nearest land of that point (move16402.rs `nearest_land`: the
@@ -4611,9 +4597,6 @@ calib_enum!(
     /// `buffed_spawn_step`, `spawner_clock_correction`), read only under status.BUFF_EXPIRY_TICK_ALIGNMENT =
     /// ceil_from_next_tick. The attack clock reads the start of the tick under both arms.
     SpawnSpeedRead {
-        /// The engine's: a periodic spawner's clock steps in Move at the SpawnSpeed its buffs compose to as the tick
-        /// starts, so a slow landing on T slows its steps from the next tick through the tick after its last.
-        MovePhase = "move_phase",
         /// Client 16.635 (parity r100, the oracle's il-mg-16635 set: inside an Ice Wizard slow's window on a base Witch,
         /// Night Witch or Tombstone 8 releases came a tick early in the engine and 21 matched, none late; a 50 ms clock
         /// slowed from the hit tick through the 49 after it gives the truth's tick on 18 of 18 modelled releases): the
@@ -4723,9 +4706,6 @@ calib_enum!(
     /// targets, its facing and its fixed death ring's facing (target.rs `fixed_ring_attacker`, state.rs `phase_attack_for`,
     /// `phase_reap`).
     FixedRingFacing {
-        /// The engine's: a building row with no damage source is inert (no target, its side's forward), and the fixed death
-        /// ring's members face their side's forward.
-        Forward = "forward",
         /// Client 16.635 (parity r99, the oracle's il-mg-16635 set: 208 of 222 Goblin Drill death ring members faced the
         /// dying building's last facing, the rest within a few units; the building faced its held target on 126 of 126
         /// attack ticks and its side's forward when idle; its attack progress ran past HitSpeed with no hit): a building on
@@ -4769,9 +4749,6 @@ calib_enum!(
     /// spawner.THROWN_UNIT_FIRST_UPDATE -- when the SkeletonTrooper a Hero Balloon's throw puts down takes its first update
     /// (state.rs `throw_pass`, `first_update`).
     ThrownUnitFirstUpdate {
-        /// The engine's: the SkeletonTrooper a Hero Balloon's throw puts down takes its first update on the next tick, so
-        /// on its landing frame it stands on the landing point.
-        NextTick = "next_tick",
         /// Client 16.635 (parity r99, the oracle's il-mg-16635 set: 14 of 14 landings onto or beside a unit stood 150 off
         /// the landing point on their first frame, the pick unmoved; the engine's moved a tick later in all 11 in sync):
         /// the trooper takes its first update on its landing tick, at the end of `throw_pass` (`first_update`: its target
@@ -4868,9 +4845,6 @@ calib_enum!(
     /// spawner.CONTAINER_SLIDE_END -- where a container ring member's birth step aims and its slide ends, and how many
     /// steps it makes (state.rs `slide_end_points`, `container_end_inset`, `release_fuse_end`).
     ContainerSlideEnd {
-        /// The engine's: a container member's birth step and slide aim at its ring point at DeathSpawnRadius, and every
-        /// member slides CONTAINER_SLIDE_TICKS (4) ticks, so one beside a side edge slides on to the arena's own clamp.
-        RingPoint = "ring_point",
         /// Client 16.635 (parity r98, the oracle's il-mg-16635 set: 6 of 6 step counts and 4 of 4 birth directions of the
         /// Skeleton Barrel members whose ring point lay past 250 from a side edge, 0 against): the ring point is kept
         /// CONTAINER_END_INSET (250) native inside every arena edge (`container_end_inset`); the member is born one step
@@ -5028,9 +5002,6 @@ calib_enum!(
     /// spawner.DEATH_SLIDE_TARGET -- whether a troop death's slide-ring member (a Golemite, a Lava Pup) makes target
     /// decisions while it slides (target.rs `slide_decides`).
     DeathSlideTarget {
-        /// The engine's: a sliding member keeps what it holds, scans nothing until its slide ends, and keeps its birth
-        /// route through the slide.
-        HeldToSlideEnd = "held_to_slide_end",
         /// Client 16.635 (parity r97, the oracle's il-mg-16635 set and live14: every Golemite pair whose birth building
         /// died during the slide re-selected and re-planned on the birth + 2, still sliding): a troop death's slide-ring
         /// member decides on every Target phase of its slide, and a changed target re-plans its route from where it stands.
@@ -5054,8 +5025,6 @@ calib_enum!(
     /// spawner.ICE_CUBE_HERO_DEATH -- what a Hero Ice Wizard's death between its find and its cube does (state.rs
     /// `ice_reap`).
     IceCubeHeroDeath {
-        /// The engine's: a found cube comes on the find + 5 whatever its hero does.
-        CubeComes = "cube_comes",
         /// Client 16.635 (parity r97, the oracle's il-mg-16635 set: 5 heroes dead on the find or the find + 1 put the cube
         /// down on their death tick; 2 dead on the find + 3 or + 4 put none down): a hero dying on its find or the find + 1
         /// puts the cube down on its death tick behind the closest mark found afresh; one dying on the find + 2 to + 4 puts
@@ -5066,9 +5035,6 @@ calib_enum!(
 calib_enum!(
     /// spawner.ICE_KILL_CUBE_TICK -- when a Hero Ice Wizard's kill-fired cube comes (state.rs `ice_kills`).
     IceKillCubeTick {
-        /// The engine's (the table's reading, unmeasured on client 16.402): a kill-fired cube's first frame on the kill's
-        /// tick + 3, its bridge on + 2.
-        KillPlus3 = "kill_plus_3",
         /// Client 16.635 (parity r97, the oracle's il-mg-16635 set: 5 of 5 kill-fired cubes in sync came on the kill's tick
         /// + 2, the engine's on + 3): its first frame on the kill's tick + 2, its bridge on + 1.
         Client16635KillPlus2 = "client16635_kill_plus_2",
@@ -5111,8 +5077,6 @@ calib_enum!(
     /// spawner.SPAWN_CHARACTER_WITH_DEPLOY -- how long a unit made by a periodic spawner whose row sets
     /// SpawnCharacterWithDeploy (the Phoenix egg rows) deploys (state.rs `spawner_pass`).
     SpawnCharacterWithDeploy {
-        /// The engine's: the unit deploys as spawner.SPAWNED_DEPLOY_TIME says (zero: born walking).
-        SpawnedDeployTime = "spawned_deploy_time",
         /// Client 16.635 (parity r97, the oracle's il-mg-16635 set: 5 of 5 reborn Phoenixes deployed on their first 15
         /// frames): a periodic spawner row that sets SpawnCharacterWithDeploy has its unit deploy for its own DeployTime.
         Client16635OwnDeployTime = "client16635_own_deploy_time",
@@ -5122,8 +5086,6 @@ calib_enum!(
     /// spawner.DESTROY_AT_LIMIT -- what a spawner with SpawnLimit and DestroyAtLimit (the Phoenix egg rows) does once its
     /// SpawnLimit's firings are spent (state.rs `spawner_pass`).
     DestroyAtLimit {
-        /// The engine's: a DestroyAtLimit spawner stands until it is killed.
-        Stays = "stays",
         /// Client 16.635 (parity r97, the oracle's il-mg-16635 set: 5 of 5 hatched Phoenix eggs gone on the tick after the
         /// hatch): a spawner with SpawnLimit and DestroyAtLimit leaves without a death on the tick after its last firing.
         Client16635LeavesAfterLastFiring = "client16635_leaves_after_last_firing",
@@ -5174,9 +5136,6 @@ calib_enum!(
     /// spawner.DEATH_SPAWN_BIRTH_TARGET -- the target a slide ring's death-spawned member is born holding (state.rs
     /// `phase_reap`, `materialise_released`, Scratch::birth_targets; the at-birth plan in `phase_path16402`).
     DeathSpawnBirthTarget {
-        /// The engine's: a slide ring's death-spawned member (a Golem's Golemite) is born holding no target, so its
-        /// at-birth plan falls back to the default tower.
-        None = "none",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): it is born holding its dying parent's live target
         /// (Scratch::birth_targets, `materialise_released`), so its birth route goes to that target: 34 of 36 Golemites
         /// held their Golem's target on their birth frame; 16 of 16 whose target was a non-tower building routed to it,
@@ -5192,9 +5151,6 @@ calib_enum!(
     /// spawner.RELEASE_WATER_POINT -- where three kinds of ground release on river water stand (state.rs `spawner_pass`'s
     /// to-location wave, `death_spawn_points`, `phase_reap`'s buff death spawn; `releases_keep_water`).
     ReleaseWaterPoint {
-        /// The engine's: a ground unit released on river water is put on the nearest land along an axis (arena.rs
-        /// `nearest_passable_ground`).
-        NearestPassableGround = "nearest_passable_ground",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): three releases keep their point on the water and walk
         /// off it: an interval spawner's SpawnToLocation unit (the Furnace's Fire Spirit), a ground member of a death ring
         /// that neither slides nor bursts from a container (the Battle Ram's Barbarians), and a buff's death spawn (a
@@ -5217,9 +5173,6 @@ calib_enum!(
     /// spawner.EVO_WITCH_WAVE_SPAWN_SPEED -- how an Evo Witch's interval wave clock runs (state.rs `witch_wave_pass`,
     /// EvoBoard::witch_waves and witch_wave_ms).
     EvoWitchWaveSpawnSpeed {
-        /// The engine's: an Evo Witch's interval waves fall on fixed ticks, every_ms / TICK_MS apart (`witch_wave_pass`,
-        /// EvoBoard::witch_waves).
-        TickMs = "tick_ms",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): her interval clock runs at her composed SpawnSpeed
         /// (EvoBoard::witch_wave_ms: TICK_MS x SpawnSpeed / 100 off it a tick, a wave when it reaches 0, the overshoot
         /// carried): a chill slows it, a freeze or stun stops it, Rage speeds it: 22 of 22 gaps with a spawn-speed change
@@ -5298,9 +5251,6 @@ calib_enum!(
     /// spawner.EVO_BARREL_EXTRA_AT_DEATH -- an Evo Skeleton Barrel that dies before its health line's container has fallen
     /// (state.rs `phase_reap`'s death bomb, `barrel_pass`, EvoBoard::barrel_drops).
     EvoBarrelExtraAtDeath {
-        /// The engine's: the health line's container falls only from the line's crossing (`barrel_pass`, skipped while the
-        /// barrel dives); a barrel that dies before it drops its death container alone.
-        LineOnly = "line_only",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): a barrel that dies before its line's container has
         /// fallen drops it on its death tick beside the death container, at the death point plus the extra offset, on the
         /// same fuse, created first: 19 of 19 (16 crossed the line in their dive, 3 killed from above it by one blow).
@@ -5325,8 +5275,6 @@ calib_enum!(
     /// spawner.AREA_SPAWN_FACING -- the facing a unit an area places is born with (state.rs the scheduled loop of
     /// `phase_spell`, `release_fuse_end`; move16402.rs `avoidance_scan`'s look point, the unit's point plus its facing).
     AreaSpawnFacing {
-        /// The engine's: every spawned unit starts facing its side's forward, length 256 (entity.rs `initial_facing`).
-        SideForward = "side_forward",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): a unit a spell's scheduled area places (the
         /// Graveyard's Skeletons) or an Evo Skeleton Barrel's drop releases starts facing its side's forward at length 1,
         /// (0, 1) for Blue, (0, -1) for Red, and keeps it to its first step, so that step's avoidance look point is its own
@@ -7248,10 +7196,6 @@ calib_enum!(
     SpawnPoint {
         InFrontAtOwnRadius = "in_front_toward_enemy_at_own_radius",
         AtCentre = "at_centre",
-        /// client16402_measured with one change: a set SpawnAngleShift's ring turns at the spawner's facing ROUNDED
-        /// to a whole degree (formation.rs `rounded_degree`), where the measured arm takes the 1024 table's argmax.
-        /// Measured on client 15.535.29: 7 of 7 Night Witch two-Bat emissions exact, against 6 of 7.
-        ClientRoundedFacingDegree = "client_rounded_facing_degree",
         /// THE MEASURED LAW, and it splits on whether the card sets SpawnRadius.
         ///
         /// BLANK SpawnRadius: the emission is FORWARD, at the two circles' TANGENT,
@@ -9550,9 +9494,6 @@ calib_enum!(
     /// spawner.EVO_COPY_TICK -- see `evo_after_fire` and `evo_copies`: the tick an Evo Skeletons copy a hit earned is
     /// made on.
     EvoCopyTick {
-        /// The engine before this key: in the hit's own Reap (client 15.535.29: sp-scene-b-s0, the hit on t796, the copy's
-        /// first frame t796).
-        HitTick = "hit_tick",
         /// In the Reap of the tick after (`EvoBoard::copies_due`), ahead of its hitter's point after that tick's move.
         /// Client 16.402 (Oracle's 160402017 scenes): the copies' first frames the hit + 1, 15 of 15 (sp-scene-b-s0 and s1
         /// 5 each, sp-m5-clone-s0 3 + 2), each 1000 ahead of its hitter where it stands on that tick (then pushed).
@@ -11052,10 +10993,6 @@ calib_enum!(
     ContainerBurstPush {
         /// A container's members are laid around the point it fell on (the engine's: it has no body).
         None = "none",
-        /// On its burst tick it is a body of no radius and no mass: every unit whose circle covers its point pushes it
-        /// as the separation scan pushes (the mean, capped at 150), and its members are laid around the pushed point.
-        /// Client 15.535.29: sp-form-SkeletonBalloon-evo-s0 t368, (-130, +73) off a Skeleton 217 away, exact.
-        Client15535ContactPush = "client15535_contact_push",
         /// On its burst tick it is one of its own members standing on its point: the separation scan's push on a body of
         /// the member's CollisionRadius and Mass (a Skeleton's 500 and 1), every ground unit within its radius and the
         /// member's reaching it, the mean capped at 150. Client 16.635 (parity r99, the oracle's il-mg-16635 set): 38 of 38
@@ -11079,10 +11016,6 @@ calib_enum!(
     DeathRingAxis {
         /// The engine's: the raw direction from the death point to the dying unit's target (else its facing).
         RawDirection = "raw_direction",
-        /// That direction normalized to 256 native units per axis, truncated (the heading its members start with), and
-        /// the ring's degree read off that. Client 15.535.29: 7 of 7 Battle Ram deaths where the two round apart
-        /// (sp-ram-w-Knight-3500-s0 t308: (-287, 2146) at 97.62 degrees, (-33, 253) at 97.43, the ring at 97).
-        Client15535UnitHeading = "client15535_unit_heading",
         /// That heading, its degree read through the octant table of step 128 (formation.rs `octant_degree`), not rounded.
         /// Client 16.402 (parity's r63 census: the ob3 live set and the 160402017 scenes, every Battle Ram death ring laid
         /// by a standing Ram): 97 of 97 (70 live), client15535_unit_heading's rounding 72; the heading (-29, 254) at 96.51
@@ -11203,8 +11136,6 @@ calib_enum!(
     /// (a container, the Skeleton Barrel's) hits and releases its units, against its fuse. A plain bomb (the
     /// Balloon's) is not read.
     DeathBombSpawnTiming {
-        /// Both on the tick the fuse runs out: T + 12 for a 600 ms fuse left on T. Measured on client 15.535.29.
-        AtFuseEnd = "at_fuse_end",
         /// The units on the tick the fuse runs out, the hit on the next.
         UnitsAtFuseEnd = "units_at_fuse_end",
         /// Both on the tick after the fuse runs out, as a plain bomb lands (the engine before the key).
@@ -11620,9 +11551,6 @@ calib_enum!(
     /// spawner.EVO_BARREL_DROP_TICK -- see `barrel_pass` and `phase_reap`'s death bomb (card.rs `BarrelDef`): when the
     /// Evo Skeleton Barrel's two drops (at its health line, at its death) land.
     EvoBarrelDropTick {
-        /// The engine before this key: the health line's on its fuse + a tick (13 frames from the hit), the death's on its
-        /// fuse (12 frames from its last). Client 15.535.29, sp-form-SkeletonBalloon-evo-s0: t974 -> t987, t1033 -> t1045.
-        Client15535Fuse = "client15535_fuse",
         /// Each a tick later (14 and 13 frames). Client 16.402 (Oracle's 160402017 sp-form-SkeletonBalloon-evo-s0): the
         /// line crossed on t974, its Skeletons on t988; the barrel gone on t1033, its Skeletons on t1046; the base
         /// Skeleton Barrel's container unchanged (12 frames).
@@ -19619,7 +19547,7 @@ impl BattleState {
             // the two circles. The SpawnRadius case does not go through here at all,
             // because it is a ring over the whole wave rather than one point the
             // formation is laid out around (`measured_ring_points`).
-            SpawnPoint::Client16402Measured | SpawnPoint::ClientRoundedFacingDegree | SpawnPoint::Client16402OctantFacingDegree => {
+            SpawnPoint::Client16402Measured | SpawnPoint::Client16402OctantFacingDegree => {
                 let unit_r = self.cfg.cards.get(sp.unit).collision_radius;
                 let d = self.ents.radius[i] + unit_r;
                 let ahead = Vec2::new(c.x, c.y + spell::forward_dy(self.ents.team[i]) * d);
@@ -19702,8 +19630,6 @@ impl BattleState {
             #[cfg(clash_plant = "ring_facing_rounded")]
             let d = crate::formation::rounded_degree(self.ents.facing[i]);
             d
-        } else if self.cfg.calib.spawner_spawn_point == SpawnPoint::ClientRoundedFacingDegree {
-            crate::formation::rounded_degree(self.ents.facing[i])
         } else {
             let f = self.ents.facing[i];
             // The facing as a whole number of degrees, in the same convention the ring
@@ -19733,9 +19659,9 @@ impl BattleState {
             (0..n.max(1))
                 .map(|k| {
                     let a = facing_deg + shift + step * k;
-                    // The rounded arm lays the offset in whole native units (formation.rs `ring_offset_native`);
+                    // The octant arm lays the offset in whole native units (formation.rs `ring_offset_native`);
                     // the measured arm keeps its subtile arithmetic.
-                    if matches!(self.cfg.calib.spawner_spawn_point, SpawnPoint::ClientRoundedFacingDegree | SpawnPoint::Client16402OctantFacingDegree) {
+                    if self.cfg.calib.spawner_spawn_point == SpawnPoint::Client16402OctantFacingDegree {
                         return bound(c.add(crate::formation::ring_offset_native(radius, a)));
                     }
                     let x = c.x + (radius as i64 * crate::formation::sin1024(a + 90) as i64 / 1024) as i32;
@@ -19935,7 +19861,7 @@ impl BattleState {
             // with the new forward point.
             let ring = if matches!(
                 self.cfg.calib.spawner_spawn_point,
-                SpawnPoint::Client16402Measured | SpawnPoint::ClientRoundedFacingDegree | SpawnPoint::Client16402OctantFacingDegree
+                SpawnPoint::Client16402Measured | SpawnPoint::Client16402OctantFacingDegree
             ) {
                 self.measured_ring_points(i, &sp, sp.number)
             } else {
@@ -38715,7 +38641,7 @@ impl BattleState {
                 // degrees, its Barbarians' heading (-33, 253) at 97.43, the ring at 97, where the raw direction rounds to 98).
                 #[cfg(not(clash_plant = "death_ring_axis_raw"))]
                 let axis = match heading256 {
-                    Some(h) if matches!(self.cfg.calib.death_ring_axis, DeathRingAxis::Client15535UnitHeading | DeathRingAxis::Client16402HeadingOctant128) => h,
+                    Some(h) if self.cfg.calib.death_ring_axis == DeathRingAxis::Client16402HeadingOctant128 => h,
                     _ => facing,
                 };
                 #[cfg(clash_plant = "death_ring_axis_raw")]

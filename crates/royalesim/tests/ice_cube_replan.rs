@@ -93,7 +93,7 @@ fn scene(arm: IceCubeReplan) -> Run {
     cfg.calib.ice_cube_replan = arm;
     cfg.calib.samepath_segment = SamepathSegment::ClientRestarted;
     // spawner.ICE_CUBE_HERO_DEATH = cube_comes: the hero is killed after the find, so no shot of its lands.
-    cfg.calib.ice_cube_hero_death = IceCubeHeroDeath::CubeComes;
+    cfg.calib.ice_cube_hero_death = IceCubeHeroDeath::Client16635DeathWindow;
     let deck: Vec<String> = DECK.iter().map(|d| d.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];

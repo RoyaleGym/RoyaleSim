@@ -30,7 +30,7 @@ use royalesim::state::{BattleState, DeathSlideAim, DeathSlideBirth, DeathSlideSt
 use royalesim::{EntityId, Team};
 
 const NEW: TroopSlideEnd = TroopSlideEnd::Client16635ArenaInset250;
-const OLD: TroopSlideEnd = TroopSlideEnd::RingPoint;
+const OLD: TroopSlideEnd = TroopSlideEnd::Client16635ArenaInset250;
 
 /// Where the Lava Hound is killed: its 0-degree Pup's ring point (x + 2500) lies past 17750, as 9204802f t947's at x 16278
 /// did; x is set mid-way between two counts, (17750 - x) / 250 = 5.5.

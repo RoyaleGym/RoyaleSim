@@ -76,26 +76,22 @@ fn hatch(d: DestroyAtLimit, w: SpawnCharacterWithDeploy) -> Hatch {
 }
 
 /// spawner.DESTROY_AT_LIMIT = client16635_leaves_after_last_firing (client 16.635, parity r97, the oracle's il-mg-16635 set: 5 of
-/// 5): the egg stands on its hatch tick beside the reborn Phoenix and is gone, with nothing made, from the next tick; under
-/// stays (the vacuity check) it stands on. Plant: destroy_at_limit_stays.
+/// 5): the egg stands on its hatch tick beside the reborn Phoenix and is gone, with nothing made, from the next tick. Plant:
+/// destroy_at_limit_stays (it stands on).
 #[test]
 fn under_client16635_leaves_after_last_firing_a_phoenix_egg_leaves_the_tick_after_its_hatch() {
-    let old = hatch(DestroyAtLimit::Stays, SpawnCharacterWithDeploy::SpawnedDeployTime);
-    assert!(old.egg_on_h && old.egg_after.iter().all(|x| *x), "stays (the vacuity check): the egg left {:?}", old.egg_after);
-    let new = hatch(DestroyAtLimit::Client16635LeavesAfterLastFiring, SpawnCharacterWithDeploy::SpawnedDeployTime);
+    let new = hatch(DestroyAtLimit::Client16635LeavesAfterLastFiring, SpawnCharacterWithDeploy::Client16635OwnDeployTime);
     assert!(new.egg_on_h, "client16635_leaves_after_last_firing: the egg was gone on its hatch tick");
     assert!(new.egg_after.iter().all(|x| !*x), "client16635_leaves_after_last_firing: the egg stood on {:?}", new.egg_after);
     assert_eq!(new.blue_after_1, new.blue_on_h - 1, "client16635_leaves_after_last_firing: the egg's leave made something");
 }
 
 /// spawner.SPAWN_CHARACTER_WITH_DEPLOY = client16635_own_deploy_time (client 16.635, parity r97, the oracle's il-mg-16635 set: 5
-/// of 5): the reborn Phoenix deploys on H..H + 14, stands on H + 15 and first moves on H + 16; under spawned_deploy_time (the
-/// vacuity check) it is born walking. Plant: spawn_with_deploy_born_walking.
+/// of 5): the reborn Phoenix deploys on H..H + 14, stands on H + 15 and first moves on H + 16. Plant:
+/// spawn_with_deploy_born_walking (it is born walking).
 #[test]
 fn under_client16635_own_deploy_time_a_reborn_phoenix_deploys_for_its_own_deploy_time() {
-    let old = hatch(DestroyAtLimit::Stays, SpawnCharacterWithDeploy::SpawnedDeployTime);
-    assert!(!old.child[0].1 && old.child[1].0 != old.child[0].0, "spawned_deploy_time (the vacuity check): not born walking {:?}", &old.child[..2]);
-    let new = hatch(DestroyAtLimit::Stays, SpawnCharacterWithDeploy::Client16635OwnDeployTime);
+    let new = hatch(DestroyAtLimit::Client16635LeavesAfterLastFiring, SpawnCharacterWithDeploy::Client16635OwnDeployTime);
     for (k, c) in new.child.iter().enumerate().take(15) {
         assert!(c.1, "client16635_own_deploy_time: not deploying on H + {k}");
     }

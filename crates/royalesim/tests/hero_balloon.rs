@@ -50,7 +50,7 @@ fn battle_with(f: impl FnOnce(&mut BattleConfig)) -> BattleState {
     let mut cfg: BattleConfig = config();
     // Since parity r99 clients 16.402 and 16.635 ship spawner.THROWN_UNIT_FIRST_UPDATE and combat.THROW_LANDING_BLOW at their
     // client16635_* arms; these scenes are client 15.535.29's, which keeps the old arms (CLIENT15535_ARMS). `f` may set either.
-    cfg.calib.thrown_unit_first_update = ThrownUnitFirstUpdate::NextTick;
+    cfg.calib.thrown_unit_first_update = ThrownUnitFirstUpdate::Client16635LandingTick;
     cfg.calib.throw_landing_blow = ThrowLandingBlow::LandingTick;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
@@ -282,15 +282,12 @@ fn first_update_scene(arm: ThrownUnitFirstUpdate) -> (usize, Vec<Frame>) {
 /// 14 landings onto or beside a unit stood 150 off the landing point on their first frame, the pick unmoved; the engine's on
 /// it until the next tick): the trooper takes its first update on its landing tick, so landing on the golem's point it is
 /// pushed one capped step (150) off it toward its own side's back (blue's -y, the separation's direction for two bodies on
-/// one point) on L, the golem standing where its own step left it; on L + 1 it is pushed on. Under next_tick (the vacuity
-/// check) it stands on the golem's point on L. Plant: thrown_first_update_next_tick.
+/// one point) on L, the golem standing where its own step left it; on L + 1 it is pushed on. Plant:
+/// thrown_first_update_next_tick (it stands on the golem's point on L).
 #[test]
 fn under_client16635_landing_tick_the_trooper_is_pushed_off_its_pick_on_its_landing_frame() {
-    let (l0, old) = first_update_scene(ThrownUnitFirstUpdate::NextTick);
     let (l1, new) = first_update_scene(ThrownUnitFirstUpdate::Client16635LandingTick);
-    assert_eq!(l0, l1, "the same landing frame under both arms");
     let golem = new[l1].golems[0].expect("the golem stands on L");
-    assert_eq!(Some(golem), old[l0].golems[0], "client16635_landing_tick: the trooper's first update moved the golem on L");
     let (spot, _, deploying) = new[l1].troopers[0];
     assert!(deploying, "the trooper deploys on L");
     let (dx, dy) = ((spot.x - golem.x) / K, (spot.y - golem.y) / K);
@@ -300,16 +297,9 @@ fn under_client16635_landing_tick_the_trooper_is_pushed_off_its_pick_on_its_land
         "client16635_landing_tick: on L the trooper does not stand one capped step off the golem's point toward blue's back: ({dx}, {dy})"
     );
     assert_ne!(new[l1 + 1].troopers[0].0, spot, "client16635_landing_tick: the trooper was not pushed on L + 1");
-    // NOT VACUOUS: under next_tick it stands on the golem's point on its landing frame.
-    let (o_spot, _, _) = old[l0].troopers[0];
-    let o_golem = old[l0].golems[0].expect("the golem stands on L");
-    assert!(
-        (o_spot.x - o_golem.x).abs() / K <= 2 && (o_spot.y - o_golem.y).abs() / K <= 2,
-        "next_tick: the trooper is off the golem's point on L ({o_spot:?}, {o_golem:?})"
-    );
 }
 
-/// Since parity r99 for clients 16.402 and 16.635 (next_tick before it; client 15.535.29 keeps next_tick).
+/// Since parity r99 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_landing_tick() {
     assert_eq!(

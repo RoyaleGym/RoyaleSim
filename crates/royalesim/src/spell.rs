@@ -2372,8 +2372,6 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                             *delay_ms = FUSE_RELEASED;
                             return true;
                         }
-                        // Both now: the arrival below runs on this tick.
-                        DeathBombSpawnTiming::AtFuseEnd => {}
                     }
                 }
                 // combat.PROJECTILE_STEP: exact steps with the remainder carried, or the

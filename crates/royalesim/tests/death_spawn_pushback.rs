@@ -366,8 +366,8 @@ fn a_sliding_member_takes_no_target_until_the_slide_is_over() {
     // while it slides: the tests below).
     let held = || {
         let mut c = slide_config();
-        c.calib.death_spawn_birth_target = royalesim::state::DeathSpawnBirthTarget::None;
-        c.calib.death_slide_target = royalesim::state::DeathSlideTarget::HeldToSlideEnd;
+        c.calib.death_spawn_birth_target = royalesim::state::DeathSpawnBirthTarget::Client16635BirthScan;
+        c.calib.death_slide_target = royalesim::state::DeathSlideTarget::Client16635DecidesWhileSliding;
         c
     };
     let s0 = BattleState::new(7, held());

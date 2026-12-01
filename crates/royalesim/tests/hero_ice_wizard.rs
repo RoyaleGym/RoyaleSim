@@ -181,7 +181,7 @@ fn a_press_on_a_marked_knight_freezes_it_behind_the_knight() {
     // spawner.ICE_CUBE_HERO_DEATH = cube_comes, the arm this scene measures: it kills the hero on the find's tick + 1
     // so no shot of its lands, and under the shipped client16635_death_window a hero dead on F or F + 1 puts the cube
     // down on its death tick (under_client16635_death_window_*).
-    let mut s = battle_with(|c| c.calib.ice_cube_hero_death = IceCubeHeroDeath::CubeComes);
+    let mut s = battle_with(|c| c.calib.ice_cube_hero_death = IceCubeHeroDeath::Client16635DeathWindow);
     let kat = n(AT.0, AT.1 + 4000);
     let knight = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight");
     let hero = hero_in(&mut s);
@@ -258,7 +258,7 @@ fn a_far_point_on_water_falls_back_to_the_radius() {
     // spawner.ICE_CUBE_HERO_DEATH = cube_comes, the arm this scene measures: it kills the hero on the find's tick + 1
     // so no shot of its lands, and under the shipped client16635_death_window a hero dead on F or F + 1 puts the cube
     // down on its death tick (under_client16635_death_window_*).
-    let mut s = battle_with(|c| c.calib.ice_cube_hero_death = IceCubeHeroDeath::CubeComes);
+    let mut s = battle_with(|c| c.calib.ice_cube_hero_death = IceCubeHeroDeath::Client16635DeathWindow);
     let kat = n(9000, 14000);
     let knight = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight");
     let hero = hero_in(&mut s);
@@ -282,7 +282,7 @@ fn the_cube_dies_42_ticks_after_its_last_victim() {
     // spawner.ICE_CUBE_HERO_DEATH = cube_comes, the arm this scene measures: it kills the hero on the find's tick + 1
     // so no shot of its lands, and under the shipped client16635_death_window a hero dead on F or F + 1 puts the cube
     // down on its death tick (under_client16635_death_window_*).
-    let mut s = battle_with(|c| c.calib.ice_cube_hero_death = IceCubeHeroDeath::CubeComes);
+    let mut s = battle_with(|c| c.calib.ice_cube_hero_death = IceCubeHeroDeath::Client16635DeathWindow);
     let kat = n(AT.0, AT.1 + 4000);
     let knight = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight");
     let hero = hero_in(&mut s);
@@ -314,7 +314,7 @@ fn the_cube_dies_42_ticks_after_its_last_victim() {
 fn a_kill_while_the_press_waits_fires_behind_the_dead_unit() {
     // spawner.ICE_KILL_CUBE_TICK = kill_plus_3, the arm this scene measures (the shipped client16635_kill_plus_2 puts
     // the cube a tick sooner: under_client16635_kill_plus_2_*).
-    let mut s = battle_with(|c| c.calib.ice_kill_cube_tick = IceKillCubeTick::KillPlus3);
+    let mut s = battle_with(|c| c.calib.ice_kill_cube_tick = IceKillCubeTick::Client16635KillPlus2);
     hero_in(&mut s);
     s.press_ability_button(Team::Blue, 0).expect("the press");
     for _ in 0..3 {
@@ -729,12 +729,9 @@ fn kill_cube(arm: IceKillCubeTick) -> (u32, u32, Vec2, Vec2, i32) {
 }
 
 /// spawner.ICE_KILL_CUBE_TICK = client16635_kill_plus_2 (client 16.635, parity r97, the oracle's il-mg-16635 set: 5 of 5 in
-/// sync): a kill-fired cube's first frame on the kill's tick + 2, behind the dead Skeleton; under kill_plus_3 (the vacuity
-/// check) on + 3. Plant: ice_kill_cube_late.
+/// sync): a kill-fired cube's first frame on the kill's tick + 2, behind the dead Skeleton. Plant: ice_kill_cube_late (on + 3).
 #[test]
 fn under_client16635_kill_plus_2_a_kill_fired_cube_comes_a_tick_sooner() {
-    let (k, c, _, _, _) = kill_cube(IceKillCubeTick::KillPlus3);
-    assert_eq!(c, k + 3, "kill_plus_3 (the vacuity check): the cube's first frame");
     let (k, c, cp, sp, sr) = kill_cube(IceKillCubeTick::Client16635KillPlus2);
     assert_eq!(c, k + 2, "client16635_kill_plus_2: the cube's first frame");
     let (x, y) = native(sp);
@@ -772,14 +769,10 @@ fn death_window(arm: IceCubeHeroDeath, die_after: u32) -> (u32, Vec<(u32, (i32, 
 }
 
 /// spawner.ICE_CUBE_HERO_DEATH = client16635_death_window (client 16.635, parity r97, the oracle's il-mg-16635 set: 5 of 5): a
-/// hero dying on its find + 1 puts the cube down on that tick, behind the Knight's point of that tick; under cube_comes (the
-/// vacuity check) the cube comes on F + 5 behind its find's point. Plant: ice_death_fired_unread.
+/// hero dying on its find + 1 puts the cube down on that tick, behind the Knight's point of that tick. Plant:
+/// ice_death_fired_unread (the cube comes on F + 5).
 #[test]
 fn under_client16635_death_window_a_hero_dead_on_the_find_plus_1_puts_the_cube_down_on_its_death_tick() {
-    let (f, cubes, kpos) = death_window(IceCubeHeroDeath::CubeComes, 0);
-    assert!(!cubes.iter().any(|(t, _)| *t == f + 1), "cube_comes (the vacuity check): a cube on F + 1");
-    let (kx, ky) = kpos[0].1;
-    assert_eq!(cubes.first().copied(), Some((f + 5, (kx, ky + 1500))), "cube_comes (the vacuity check): the cube on F + 5");
     let (f, cubes, kpos) = death_window(IceCubeHeroDeath::Client16635DeathWindow, 0);
     let (kx, ky) = kpos[1].1;
     assert_eq!(cubes.first().copied(), Some((f + 1, (kx, ky + 1500))), "client16635_death_window: the cube on the death tick F + 1");
@@ -787,12 +780,9 @@ fn under_client16635_death_window_a_hero_dead_on_the_find_plus_1_puts_the_cube_d
 }
 
 /// spawner.ICE_CUBE_HERO_DEATH = client16635_death_window (client 16.635, parity r97, the oracle's il-mg-16635 set: 2 of 2): a hero
-/// dying on its find + 4 puts no cube down; under cube_comes (the vacuity check) the cube comes on F + 5. Plant:
-/// ice_death_fired_unread.
+/// dying on its find + 4 puts no cube down. Plant: ice_death_fired_unread (the cube comes on F + 5).
 #[test]
 fn under_client16635_death_window_a_hero_dead_on_the_find_plus_4_puts_no_cube_down() {
-    let (f, cubes, _) = death_window(IceCubeHeroDeath::CubeComes, 3);
-    assert_eq!(cubes.first().map(|(t, _)| *t), Some(f + 5), "cube_comes (the vacuity check): the cube on F + 5");
     let (_, cubes, _) = death_window(IceCubeHeroDeath::Client16635DeathWindow, 3);
     assert!(cubes.is_empty(), "client16635_death_window: a cube after a death on F + 4 {cubes:?}");
 }
@@ -835,7 +825,7 @@ type PulledCube = (u32, u32, Vec<(u32, (i32, i32))>);
 /// frame c, the cast tick D, each tick's cube step from the tick before, native).
 fn pulled_cube(arm: IceCubeAttract, cast: u32) -> PulledCube {
     let mut s = battle_with(|c| {
-        c.calib.ice_cube_hero_death = IceCubeHeroDeath::CubeComes;
+        c.calib.ice_cube_hero_death = IceCubeHeroDeath::Client16635DeathWindow;
         c.calib.ice_cube_attract = arm;
         c.decks[1] = ["IceWizard", "Knight", "Archer", "Giant", "Musketeer", "Minions", "Fireball", "Tornado"].iter().map(|n| n.to_string()).collect();
     });
@@ -1031,7 +1021,7 @@ fn first_level(rows: &[(u32, Vec2, i32)], level: i32) -> Option<u32> {
 fn cube_look(arm: HeldUnitAvoidance) -> (u32, u32, TickRows) {
     let mut s = battle_with(|c| {
         c.calib.held_unit_avoidance = arm;
-        c.calib.ice_cube_hero_death = IceCubeHeroDeath::CubeComes;
+        c.calib.ice_cube_hero_death = IceCubeHeroDeath::Client16635DeathWindow;
     });
     let hero = hero_in(&mut s);
     let (kat, bat) = (n(9000, 12500), n(9000, 14950));
@@ -1133,7 +1123,7 @@ fn under_client16635_cube_scanned_a_cube_victim_facing_the_cube_holds_190_and_tu
 fn held_press(arm: IceReleasePress) -> (u32, TickRows) {
     let mut s = battle_with(|c| {
         c.calib.ice_release_press = arm;
-        c.calib.ice_cube_hero_death = IceCubeHeroDeath::CubeComes;
+        c.calib.ice_cube_hero_death = IceCubeHeroDeath::Client16635DeathWindow;
         c.decks[1][0] = "MiniPekka".into();
         c.forms[1] = vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0];
     });

@@ -50,10 +50,10 @@ fn battle() -> BattleState {
 }
 
 fn battle_with(arm: royalesim::state::BarrelDropPoint) -> BattleState {
-    battle_at(arm, royalesim::state::EvoBarrelDropTick::Client15535Fuse)
+    battle_at(arm, royalesim::state::EvoBarrelDropTick::Client16402TickLater)
 }
 
-/// `battle_with` under spawner.EVO_BARREL_DROP_TICK = `drop` (the 15.535.29 scenes run client15535_fuse).
+/// `battle_with` under spawner.EVO_BARREL_DROP_TICK = `drop`.
 fn battle_at(arm: royalesim::state::BarrelDropPoint, drop: royalesim::state::EvoBarrelDropTick) -> BattleState {
     let mut cfg: BattleConfig = config();
     cfg.calib.barrel_drop_point = arm;
@@ -215,7 +215,7 @@ fn red_drops(arm: royalesim::state::EvoBarrelOffsetFrame) -> (Vec<Vec2>, Vec<Vec
     use royalesim::state::{BarrelDropPoint, EvoBarrelDropTick};
     let mut cfg: BattleConfig = config();
     cfg.calib.barrel_drop_point = BarrelDropPoint::StatusPhase;
-    cfg.calib.evo_barrel_drop_tick = EvoBarrelDropTick::Client15535Fuse;
+    cfg.calib.evo_barrel_drop_tick = EvoBarrelDropTick::Client16402TickLater;
     cfg.calib.evo_barrel_offset_frame = arm;
     cfg.decks = [vec!["Knight".into()], vec!["SkeletonBalloon".into(), "Knight".into()]];
     cfg.forms = [Vec::new(), vec![1, 0]];
@@ -331,7 +331,7 @@ fn one_blow(arm: royalesim::state::EvoBarrelExtraAtDeath) -> Vec<Vec2> {
     use royalesim::state::{BarrelDropPoint, EvoBarrelDropTick};
     let mut cfg: BattleConfig = config();
     cfg.calib.barrel_drop_point = BarrelDropPoint::StatusPhase;
-    cfg.calib.evo_barrel_drop_tick = EvoBarrelDropTick::Client15535Fuse;
+    cfg.calib.evo_barrel_drop_tick = EvoBarrelDropTick::Client16402TickLater;
     cfg.calib.evo_barrel_extra_at_death = arm;
     cfg.decks = [vec!["SkeletonBalloon".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];

@@ -78,23 +78,19 @@ fn under_client16635_nearest_land_an_egg_dropped_on_the_river_stands_on_the_near
         if new.death == at {
             assert_eq!(new.egg, measured, "client16635_nearest_land: the egg of a death on {at:?} is not on the client's point");
         }
-        let old = egg_drop(DeathProjectileWaterPoint::HalfCellCentre, at);
-        assert_eq!(old.death, new.death, "the scene drifted: the arms moved the death point");
-        assert_ne!(old.egg, new.egg, "half_cell_centre (the vacuity check): its egg stands on the nearest land too, {:?}", old.egg);
     }
 }
 
 #[test]
 fn an_egg_dropped_on_land_stands_on_its_death_point_under_both_arms() {
-    for arm in [DeathProjectileWaterPoint::HalfCellCentre, DeathProjectileWaterPoint::Client16635NearestLand] {
+    for arm in [DeathProjectileWaterPoint::Client16635NearestLand] {
         let d = egg_drop(arm, (9000, 11000));
         assert!(d.death_dry, "the scene drifted: the death point {:?} is on water", d.death);
         assert_eq!(d.egg, d.death, "{arm:?}: the egg of a death on land moved off its death point");
     }
 }
 
-/// Since parity r102 for clients 16.402 and 16.635 (half_cell_centre before it; client 15.535.29 keeps
-/// half_cell_centre).
+/// Since parity r102 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_nearest_land() {
     assert_eq!(

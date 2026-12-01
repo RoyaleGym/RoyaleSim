@@ -325,7 +325,7 @@ fn the_plain_bombs_keep_their_fuse_under_every_container_timing() {
     // Plant bomb_timing_reaches_plain_bombs: under at_fuse_end every bomb lands a tick early.
     let db = cards();
     let calib = Calib::shipped();
-    for arm in [DeathBombSpawnTiming::AtFuseEnd, DeathBombSpawnTiming::UnitsAtFuseEnd, DeathBombSpawnTiming::WithTheHit] {
+    for arm in [DeathBombSpawnTiming::UnitsAtFuseEnd, DeathBombSpawnTiming::WithTheHit] {
         for card in BOMB_CARDS {
             let (_, bomb) = bomb_of(&db, card).unwrap_or_else(|| panic!("{card}: no bomb"));
             assert!(bomb.death_spawn.is_none(), "{card}: its bomb carries a death spawn, so it is a container");

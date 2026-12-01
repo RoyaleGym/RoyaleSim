@@ -179,12 +179,6 @@ fn under_client16402_octant_facing_degree_the_bat_ring_turns_at_the_octant_degre
         assert_eq!(bats.len(), 2, "the scene: a two-Bat wave");
         bats.sort_by_key(|p| (p.x, p.y));
         assert_eq!(bats, ring_at(&s, w, d), "client16402_octant_facing_degree: the ring at the octant degree {d} of {f:?}");
-        // NOT VACUOUS: the rounded arm lays the ring a degree round, the same witch on the same facing
-        let (w0, f0, mut old) = witch_wave(SpawnPoint::ClientRoundedFacingDegree, giant);
-        assert_eq!((w0, f0), (w, f), "the same witch, the same facing");
-        old.sort_by_key(|p| (p.x, p.y));
-        assert_eq!(old, ring_at(&s, w0, r), "client_rounded_facing_degree: the ring at the rounded degree {r}");
-        assert_ne!(old, bats, "the two rings differ");
         return;
     }
     panic!("the scene drifted: no Giant on the row gave a facing whose octant and rounded degrees differ");

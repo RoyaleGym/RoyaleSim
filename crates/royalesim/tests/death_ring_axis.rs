@@ -100,40 +100,6 @@ fn sorted(kids: &[(Vec2, Vec2)]) -> Vec<Vec2> {
     v
 }
 
-#[test]
-fn a_death_ring_lies_at_its_members_heading_degree() {
-    let s = BattleState::new(0, config_pre_flip());
-    let ram = card_stat(&s, "BattleRam");
-    let ds = ram.death_spawn.as_ref().expect("data: the Battle Ram has a death spawn");
-    let r = ds.radius.expect("data: the Battle Ram's DeathSpawnRadius") as i64;
-    let shift = ram.formation.spawn_angle_shift_deg;
-    assert_eq!(ds.count, 2, "data: the Battle Ram releases two");
-
-    let (mut apart, mut agree) = (0, 0);
-    for k in 0..41 {
-        let start = (14200 + 20 * k, 22800);
-        let (death, raw, kids) = ram_death(DeathRingAxis::Client15535UnitHeading, start);
-        let mut h = (raw.x / K, raw.y / K);
-        normalize_to(&mut h, 256);
-        let heading = Vec2::new(h.0, h.1);
-        let (a_raw, a_head) = (rounded_degree(raw), rounded_degree(heading));
-        let (death_raw, raw_again, old) = ram_death(DeathRingAxis::RawDirection, start);
-        assert_eq!((death_raw, raw_again), (death, raw), "scene: the arms moved the Ram before its death from {start:?}");
-        for (_, f) in kids.iter().chain(old.iter()) {
-            assert_eq!(*f, heading, "a Barbarian from {start:?} does not start with the heading {heading:?}");
-        }
-        if a_raw == a_head {
-            agree += 1;
-            assert_eq!(sorted(&kids), sorted(&old), "the arms lay different rings from {start:?} where both directions round to {a_raw}");
-            continue;
-        }
-        apart += 1;
-        assert_eq!(sorted(&kids), ring(death, a_head, r, shift), "client15535_unit_heading from {start:?}: the ring is not at the heading {heading:?}'s degree {a_head} (the raw direction {raw:?} rounds to {a_raw})");
-        assert_eq!(sorted(&old), ring(death, a_raw, r, shift), "raw_direction from {start:?}: the ring is not at the raw direction {raw:?}'s degree {a_raw}");
-    }
-    assert!(apart > 0, "precondition: no start point puts the Ram's death where the raw direction and the heading round apart");
-    assert!(agree > 0, "precondition: every start point rounds apart");
-}
 
 /// A Blue Battle Ram started at `start`, a Blue Knight held on `knight` in its way, killed `walk` ticks after it has
 /// taken the red right princess tower, under spawner.DEATH_RING_DIRECTION = `dir`: the death point, its death tick's
@@ -165,7 +131,7 @@ fn walking_heading(start: (i32, i32), knight: (i32, i32), walk: u32) -> (Vec2, V
 fn walking_scene(dir: DeathRingDirection, start: (i32, i32), knight: (i32, i32), walk: u32) -> (BattleState, EntityId) {
     let mut cfg = config_pre_flip();
     cfg.calib.death_spawn_layout = DeathSpawnLayout::FacingRingRounded;
-    cfg.calib.death_ring_axis = DeathRingAxis::Client15535UnitHeading;
+    cfg.calib.death_ring_axis = DeathRingAxis::Client16402HeadingOctant128;
     cfg.calib.death_ring_direction = dir;
     cfg.calib.spawned_first_step = SpawnedFirstStep::None;
     let mut s = BattleState::new(0, cfg);

@@ -3,11 +3,11 @@
 //!
 //! THE READING (client 16.635, parity r102, the oracle's il-mg-16635 set): a press waits; the hero's first shot lands on
 //! the tick an Electro Spirit inside its splash launches. The client's cube does not come behind the spirit on the
-//! landing + 2 (the kill branch): the spirit died by its own launch. The old arm, counted, fires behind it.
+//! landing + 2 (the kill branch): the spirit died by its own launch.
 //!
 //! THE SCENE: the hero put down at AT and its press made with no enemy on the board, then a red Electro Spirit put down
 //! `d` ahead of it, walking at it. Over a sweep of `d` the hero's first landing and the spirit's launch fall on one tick
-//! somewhere; the two arms part only there.
+//! somewhere (the shot's landing read off the hero's projectile leaving the board).
 //!
 //! PLANTS:
 //!   * `ice_kill_launch_counted` -- the new arm still counts the launch as the hero's kill:
@@ -32,11 +32,6 @@ const AT: (i32, i32) = (9000, 9000);
 
 fn n(x: i32, y: i32) -> Vec2 {
     Vec2::new(x * K, y * K)
-}
-
-/// A point's native millitiles.
-fn native(p: Vec2) -> (i32, i32) {
-    (p.x.div_euclid(K), p.y.div_euclid(K))
 }
 
 /// A battle on the current client's table under spawner.ICE_KILL_LAUNCH = `arm` (and the shipped kill-fired cube tick):
@@ -81,7 +76,7 @@ fn cube(s: &BattleState) -> Option<Vec2> {
 
 /// One run of the scene: (the spirit's death tick L, its last point and radius, the first cube's first frame and point
 /// up to L + 8, if any).
-fn launch_cube(arm: IceKillLaunch, d: i32) -> (u32, Vec2, i32, Option<(u32, Vec2)>) {
+fn launch_cube(arm: IceKillLaunch, d: i32) -> (u32, Vec2, i32, Option<(u32, Vec2)>, Option<u32>) {
     let mut s = battle(arm);
     hero_in(&mut s);
     s.press_ability_button(Team::Blue, 0).expect("the press");
@@ -90,9 +85,13 @@ fn launch_cube(arm: IceKillLaunch, d: i32) -> (u32, Vec2, i32, Option<(u32, Vec2
     }
     assert!(cube(&s).is_none(), "no cube before an enemy comes");
     let spirit = s.scenario_spawn_now(Team::Red, "ElectroSpirit", n(AT.0, AT.1 + d), None).expect("the Electro Spirit");
-    let (mut last, mut died, mut seen) = (None, None, None);
+    let (mut last, mut died, mut seen, mut landed) = (None, None, None, None);
     for _ in 0..120 {
+        let shot = s.projectiles().iter().any(|p| p.team == Team::Blue);
         s.tick();
+        if landed.is_none() && shot && !s.projectiles().iter().any(|p| p.team == Team::Blue) {
+            landed = Some(s.tick_count() - 1);
+        }
         if seen.is_none() {
             seen = cube(&s).map(|p| (s.tick_count() - 1, p));
         }
@@ -112,34 +111,27 @@ fn launch_cube(arm: IceKillLaunch, d: i32) -> (u32, Vec2, i32, Option<(u32, Vec2
             seen = cube(&s).map(|p| (s.tick_count() - 1, p));
         }
     }
-    (l, sp, sr, seen)
+    (l, sp, sr, seen, landed)
 }
 
 /// spawner.ICE_KILL_LAUNCH = client16635_launch_not_a_kill (client 16.635, parity r102, the oracle's il-mg-16635 set):
-/// where the hero's first shot lands on the spirit's launch tick L, no cube comes; under counted (the vacuity check) the
-/// kill branch puts it behind the spirit on L + 2. Plant: ice_kill_launch_counted.
+/// where the hero's first shot lands on the spirit's launch tick L, no cube comes. Plant: ice_kill_launch_counted (the kill
+/// branch puts it behind the spirit on L + 2).
 #[test]
 fn under_client16635_launch_not_a_kill_a_spirit_launching_on_the_landing_tick_fires_no_cube() {
-    let mut parted = 0;
+    let mut on_l = 0;
     for d in (3400..=5600).step_by(50) {
-        let old = launch_cube(IceKillLaunch::Counted, d);
-        let new = launch_cube(IceKillLaunch::Client16635LaunchNotAKill, d);
-        assert_eq!(old.0, new.0, "d {d}: the spirit's launch does not read the arm");
-        if old.3 == new.3 {
+        let (l, _, _, seen, landed) = launch_cube(IceKillLaunch::Client16635LaunchNotAKill, d);
+        if landed != Some(l) {
             continue;
         }
-        parted += 1;
-        let (l, (x, y), r) = (old.0, native(old.1), old.2 / K);
-        let (c, cp) = old.3.unwrap_or_else(|| panic!("d {d}: counted (the vacuity check) fires a cube where the arms part"));
-        assert_eq!(c, l + 2, "d {d}: counted (the vacuity check): the kill-fired cube's first frame on the launch + 2");
-        let (cx, cy) = native(cp);
-        assert!((cx - x).abs() <= 150 && (cy - (y + r + 1000)).abs() <= 150, "d {d}: counted: the cube {:?} behind the spirit {:?}", (cx, cy), (x, y));
-        assert!(new.3.is_none(), "d {d}: client16635_launch_not_a_kill: no cube behind the launched spirit, {:?}", new.3);
+        on_l += 1;
+        assert!(seen.is_none(), "d {d}: client16635_launch_not_a_kill: a cube behind the spirit launched on the landing tick, {seen:?}");
     }
-    assert!(parted > 0, "the scene drifted: no distance put the hero's first landing on the spirit's launch tick");
+    assert!(on_l > 0, "the scene drifted: no distance put the hero's first landing on the spirit's launch tick");
 }
 
-/// Since parity r102 for clients 16.402 and 16.635 (counted before it; client 15.535.29 keeps counted).
+/// Since parity r102 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_launch_not_a_kill() {
     assert_eq!(

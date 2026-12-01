@@ -47,11 +47,9 @@ fn wet_barbarians(arm: ReleaseWaterPoint) -> usize {
 }
 
 /// spawner.RELEASE_WATER_POINT = client16635_kept_on_water (client 16.635, parity r96, the oracle's il-mg-16635 set: 11 of 11,
-/// 2 of them Battle Ram Barbarians): the Barbarian laid ahead stands on the water; under nearest_passable_ground (the vacuity
-/// check) on land. Plant: release_water_to_bank.
+/// 2 of them Battle Ram Barbarians): the Barbarian laid ahead stands on the water. Plant: release_water_to_bank (on land).
 #[test]
 fn under_client16635_kept_on_water_a_battle_rams_barbarian_stands_on_the_river() {
-    assert_eq!(wet_barbarians(ReleaseWaterPoint::NearestPassableGround), 0, "nearest_passable_ground (the vacuity check): a Barbarian on water");
     assert_eq!(wet_barbarians(ReleaseWaterPoint::Client16635KeptOnWater), 1, "client16635_kept_on_water: the Barbarians on water");
 }
 

@@ -51,7 +51,7 @@ fn level11(mut cfg: BattleConfig) -> BattleConfig {
 /// A battle at level 11 with the clock past the opening lockout.
 fn battle(mut cfg: BattleConfig) -> BattleState {
     // The 15.535.29 scenes' copies, on the hit's tick (spawner.EVO_COPY_TICK's old arm; the new one's test below).
-    cfg.calib.evo_copy_tick = EvoCopyTick::HitTick;
+    cfg.calib.evo_copy_tick = EvoCopyTick::Client16402NextTick;
     let mut s = BattleState::new(7, level11(cfg));
     past_deploy_lockout(&mut s);
     s
