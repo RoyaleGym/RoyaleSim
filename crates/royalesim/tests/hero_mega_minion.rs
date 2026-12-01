@@ -46,8 +46,8 @@ const AT: (i32, i32) = (9000, 9000);
 
 fn battle() -> BattleState {
     let mut cfg: BattleConfig = config();
-    // The 15.535.29 scene's warp (combat.WARP_LAW's old arm; the new one below), and its first step the warp's alone
-    // (combat.WARP_WALK_STEP = warp_only, the arm client 15.535.29 keeps; client 16.402's walk step is that key's tests').
+    // combat.WARP_LAW = client16402_brake_and_return, and combat.WARP_WALK_STEP = client16402_walk_to_scanned_target (the
+    // walk step that rides on the warp: that key's tests below).
     cfg.calib.warp_law = WarpLaw::Client16402BrakeAndReturn;
     cfg.calib.warp_walk_step = WarpWalkStep::Client16402WalkToScannedTarget;
     battle_on(cfg)
@@ -102,12 +102,18 @@ fn start_in(mut s: BattleState, units: &[(&str, (i32, i32))]) -> (BattleState, E
 
 #[test]
 fn the_warp_steps_up_to_its_speed_and_stands_on_its_pick() {
-    // A red Knight 3000 ahead (1766 max hitpoints) and a red Skeleton (81) held 7200 off on the ground, as the client's
-    // (a flier would share the hero's air and push it off its centre): the pick is the Skeleton. After the cast and the trigger's tick the hero steps 343, then 400 more a tick while under 1500 and 400
-    // less while over: 343, 743, 1143, 1543, 1143, 1543, and a last step onto the Minion's centre (where the move pass has
-    // it, after its own step). It swings on the next tick, and the Minion is gone on the one after.
+    // A red Knight 1200 ahead (1766 max hitpoints), in the hero's reach so it is attacking at the press and no walk step
+    // rides on the warp (combat.WARP_WALK_STEP = client16402_walk_added: none while its swing is under way), and a red
+    // Skeleton (81) held 7200 off on the ground, as the client's (a flier would share the hero's air and push it off its
+    // centre): the pick is the Skeleton. After the cast and the trigger's tick the hero steps by combat.WARP_LAW =
+    // client16402_brake_and_return: 400, 800, 1200, 1500, then 1100 (braking), 1500, and a last step onto the Minion's
+    // centre (where the move pass has it, after its own step). It swings on the next tick, and the Minion is gone on the
+    // one after.
+    let mut cfg: BattleConfig = config();
+    cfg.calib.warp_law = WarpLaw::Client16402BrakeAndReturn;
+    cfg.calib.warp_walk_step = WarpWalkStep::Client16402WalkAdded;
     let minion = (AT.0 - 4320, AT.1 + 5760);
-    let (mut s, hero, reds) = start(&[("Knight", (AT.0, AT.1 + 3000)), ("Skeleton", minion)]);
+    let (mut s, hero, reds) = start_in(battle_on(cfg), &[("Knight", (AT.0, AT.1 + 1200)), ("Skeleton", minion)]);
     let target = reds[1].0;
     s.press_ability_button(Team::Blue, 0).expect("the press");
     let mut steps = Vec::new();
@@ -132,7 +138,7 @@ fn the_warp_steps_up_to_its_speed_and_stands_on_its_pick() {
         }
     }
     let first = steps.iter().position(|d| *d > 0).expect("the hero warps");
-    let want = [343, 743, 1143, 1543, 1143, 1543];
+    let want = [400, 800, 1200, 1500, 1100, 1500];
     for (k, w) in want.iter().enumerate() {
         // Each step truncated to whole native units on each axis: a few units short of the law along a diagonal.
         assert!((steps[first + k] - w).abs() <= 3, "step {k}: {} for {w}: {steps:?}", steps[first + k]);
@@ -233,10 +239,11 @@ fn run_warp(s: &mut BattleState, hero: EntityId, reds: &[(EntityId, Vec2)], targ
 fn under_client16402_brake_and_return_the_warp_brakes_before_its_pick() {
     let mut cfg: BattleConfig = config();
     cfg.calib.warp_law = WarpLaw::Client16402BrakeAndReturn;
-    // the law's steps alone: the shipped combat.WARP_WALK_STEP adds the hero's walk step to its first (that key's tests)
-    cfg.calib.warp_walk_step = WarpWalkStep::Client16402WalkToScannedTarget;
+    // the law's steps alone: client16402_walk_added with the Knight 1200 ahead, in reach, so the hero is attacking at the
+    // press and no walk step rides on the warp (under_client16402_walk_added_*)
+    cfg.calib.warp_walk_step = WarpWalkStep::Client16402WalkAdded;
     let minion = (AT.0 - 4320, AT.1 + 5760);
-    let (mut s, hero, reds) = start_in(battle_on(cfg), &[("Knight", (AT.0, AT.1 + 3000)), ("Skeleton", minion)]);
+    let (mut s, hero, reds) = start_in(battle_on(cfg), &[("Knight", (AT.0, AT.1 + 1200)), ("Skeleton", minion)]);
     let target = reds[1].0;
     s.press_ability_button(Team::Blue, 0).expect("the press");
     let (steps, _, arrived, _) = run_warp(&mut s, hero, &reds, target, 30);

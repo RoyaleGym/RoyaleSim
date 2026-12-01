@@ -3,7 +3,8 @@
 WHAT THIS PINS. On client 15.535.29 (the Electro Giant sweep scenario) every hit a Knight lands on the Electro Giant
 is answered in the same tick by 192 damage to the Knight (ReflectedAttackDamage 75 at level 11) and a ZapFreeze stun of
 ReflectedAttackBuffDuration 500 ms that holds the Knight's attack progress without resetting it, so the Knight hits
-every 33 ticks instead of 24. Today's engine reads none of the ReflectedAttack columns.
+every 33 ticks instead of 24. Client 16.402 holds a reflect's stun a tick past its BuffTime (status.HIT_STUN_SPAN,
+the shipped arms), so this file pins 34. Today's engine reads none of the ReflectedAttack columns.
 
 WHY THE CONTROLS ARE HERE. "The Knight lost hp" could come from anything near it, so each reflected hit must fall on the
 same tick as a Knight hit on the Giant, and a plain Giant in the same place must reflect nothing. The period pins the
@@ -29,15 +30,16 @@ KEY = "combat.REFLECT_ATTACK"
 NEW_ARM, OLD_ARM = "client_reflect_stun", "not_read"
 # ENTITY_FIELDS: 1 team, 4 tower_slot, 7 hp
 TEAM, SLOT, HP = 1, 4, 7
-REFLECT, PERIOD_STUNNED, PERIOD_FREE = 192, 33, 24
+REFLECT, PERIOD_STUNNED, PERIOD_FREE = 192, 34, 24
 
 
 def run(card: str, arm: str, ticks: int = 110):
     """A blue `card` at (9000, 13500) and a red Knight at (9000, 14700), out of every tower's reach for 110 ticks (a
     tower arrow reaches the Knight on tick 147). Returns the hp
     drops (tick, amount) of the blue giant and of the Knight."""
-    # Client 15.535.29's stun span (status.HIT_STUN_SPAN = from_landing_tick; this file's 33): client 16.402's reflect
-    # stun holds a tick more (crates/royalesim/tests/electro_wizard_stun_span.rs).
+    # status.HIT_STUN_SPAN = client16402_full_span_from_next_tick: the reflect's stun holds a tick past its BuffTime
+    # (crates/royalesim/tests/electro_wizard_stun_span.rs), so the period is 34 (client 15.535.29 measured 33 under
+    # from_landing_tick, removed in RoyaleSim 0.1.62).
     ov = {KEY: json.dumps(arm), "status.HIT_STUN_SPAN": json.dumps("client16402_full_span_from_next_tick")}
     b = royalesim.Battle([card, "Knight"], [[0, 1, 2], [0, 1, 2]], calibration_overrides=ov)
     units = [(0, 0, 9000 * SUB, 13500 * SUB, -1), (1, 1, 9000 * SUB, 14700 * SUB, -1)]

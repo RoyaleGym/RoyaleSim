@@ -1,28 +1,30 @@
 //! THE ROYAL DELIVERY: a centre-aimed strike (card.rs `StrikePick::AreaCentre`, `centre_strike_shape`; spell.rs
 //! `step_spells`, the Strikes and Flight arms).
 //!
-//! THE LAW, measured on client 15.535.29 (7 casts), C the cast tick (k = 0 below, the first tick run after the play):
+//! THE LAW, measured on client 15.535.29 (7 casts) and, for its timing, on client 16.402 (parity r74, ob13), C the cast
+//! tick (k = 0 below, the first tick run after the play):
 //!   - the area (RoyalDeliveryArea: HitSpeed 2000, LifeDuration 2000, Radius 3000) strikes once, on the update whose
-//!     clock reaches zero (spells.STRIKE_DUE = clock_at_or_below_zero): its crate is made on C + 39 and lands on C + 40;
+//!     clock falls below zero (spells.STRIKE_DUE = clock_below_zero; 15.535.29's clock_at_or_below_zero, a tick earlier,
+//!     was removed in RoyaleSim 0.1.62): its crate is made on C + 40 and lands on C + 41;
 //!   - the crate hits every enemy, air and ground, whose edge is within 3000 of the tap, for the PROJECTILE row's
 //!     damage (150, 384 at level 11), and it hits an enemy building although the area row sets IgnoreBuildings
 //!     (spells.AREA_PROJECTILE_IGNORE_BUILDINGS = projectile_row, one run);
-//!   - it releases one DeliveryRecruit for the caster on the tap, deploying 250 ms (C + 40 to C + 44), first step C + 46.
+//!   - it releases one DeliveryRecruit for the caster on the tap, deploying 250 ms (C + 41 to C + 45), first step C + 47.
 //!
 //! WHAT IS PINNED, each with its precondition:
 //!   1. the loader reads the card as a centre-aimed strike of the rows' numbers, and refuses the shapes it does not
 //!      read; the area's SpawnInitialDelay (2050) agrees with the modelled landing tick;
-//!   2. the crate exists after C + 39 only, and its damage lands on C + 40;
+//!   2. the crate exists after C + 40 only, and its damage lands on C + 41;
 //!   3. it hits by the edge, air and ground, and not its own side;
 //!   4. it hits an enemy building under projectile_row and not under area_row;
-//!   5. one Recruit for the caster on the tap, at the caster's level, deploying C + 40 to C + 44, first step C + 46,
+//!   5. one Recruit for the caster on the tap, at the caster's level, deploying C + 41 to C + 45, first step C + 47,
 //!      facing its side's forward; the Red cast is the rotation of the Blue one; it reports the card's catalogue id;
 //!   6. a crate in the air is state: a save edited only in its chain depth fails the load's hash self-check, and an
 //!      unedited save resumes it.
 //!
 //! THE SCENE. The tap is the middle of the arena a tile north of the river, where no crown tower reaches a unit of
 //! radius 500 (the Red princess towers' reach is 7500 + 1000 + 500 = 9000, and the tap is 9301 from each). The victims
-//! are deployed from hand 15 ticks before the landing, so each stands still (a deploying unit does) and each is an
+//! are deployed from hand 16 ticks before the landing, so each stands still (a deploying unit does) and each is an
 //! area's victim (a deploying unit is). Every loss is read against a control battle run without the cast.
 //!
 //! No measurement on disk: crown towers, the Recruit's shield, levels other than 11, a tap on the enemy half (the scene
@@ -30,11 +32,8 @@
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test royal_delivery`):
 //!   * `delivery_spawn_time_unchecked` -- the area's SpawnTime is not held against the projectile's: (1) goes red.
-//!   * `strike_due_below_zero` -- the strike waits for the clock to fall below zero: (2) and (3) go red.
-//!   * `strike_due_at_zero` -- client 16.402's shipped clock_below_zero reads the 15.535.29 clock:
-//!     `under_clock_below_zero_the_crate_lands_on_c_plus_41` goes red.
-//!     tests/strikes.rs and tests/strike_timing16402.rs stay green under it (a strike that picks the highest hp,
-//!     the Lightning's, does not read spells.STRIKE_DUE).
+//!   No plant guards (2), (3) or `under_clock_below_zero_the_crate_lands_on_c_plus_41`: spells.STRIKE_DUE has one arm
+//!   since RoyaleSim 0.1.62, and its plants went with the other.
 //!   * `area_projectile_reads_area_row` -- the delivery reads the area row's IgnoreBuildings: (4) goes red.
 //!   * `delivery_release_dropped` -- the delivery releases nothing: (5) goes red.
 //!   * `hash_skips_spell_depth` (tests/spell_summon.rs's) -- the chain depth is not hashed: (6) goes red.
@@ -68,8 +67,9 @@ fn delivery_damage(s: &BattleState, level: i32) -> i32 {
     s.cards().scaled(idx, level, 150).expect("a valid level")
 }
 
-/// `config_pre_flip()` with client 15.535.29's spells.STRIKE_DUE (clock_at_or_below_zero, the 15.535.29 arm list, retired in RoyaleSim 0.1.62): this file is
-/// that client's measurement, and client 16.402's arm ships (`under_clock_below_zero_the_crate_lands_on_c_plus_41`).
+/// `config_pre_flip()` with spells.STRIKE_DUE at its only arm, client 16.402's clock_below_zero
+/// (`under_clock_below_zero_the_crate_lands_on_c_plus_41`; client 15.535.29's clock_at_or_below_zero, which this file
+/// was written on, was removed in RoyaleSim 0.1.62).
 fn pre_flip_15535() -> BattleConfig {
     let mut c = config_pre_flip();
     c.calib.strike_due = StrikeDue::ClockBelowZero;
@@ -145,7 +145,8 @@ fn royal_delivery_loads_as_a_centre_strike_that_releases_one_recruit() {
     let unit = s.cards().get(sp.unit);
     assert_eq!((unit.name.as_str(), unit.summon_only), ("DeliveryRecruit", true), "the released unit");
     // The data against the model: the area row's SpawnInitialDelay says when the unit comes out, and the model's
-    // landing tick (the strike on update HitSpeed / TICK_MS, the crate one tick later) must agree with it.
+    // landing tick (C + HitSpeed / TICK_MS + 1: the crate made on the update that takes the clock below zero, C + 40,
+    // and landing a tick later) must agree with it.
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/derived/cards.json")).expect("cards.json");
     let doc: serde_json::Value = serde_json::from_str(&text).expect("cards.json parses");
     let row = doc["cards"].as_array().unwrap().iter().find(|c| c["name"] == "RoyalDelivery").expect("the RoyalDelivery row");
@@ -171,15 +172,15 @@ fn royal_delivery_loads_as_a_centre_strike_that_releases_one_recruit() {
 type Victim<'a> = (Team, &'a str, (i32, i32));
 
 /// A battle in `cfg`, the Royal Delivery cast by Blue at the tap when `cast` (the control otherwise), and the victims
-/// deployed from hand after tick 24 (they appear on C + 25 and deploy for 20 ticks, through the landing on C + 40).
-/// Runs to C + 40 and returns the battle and each victim's id, found by the point it appeared on.
+/// deployed from hand after tick 24 (they appear on C + 25 and deploy for 20 ticks, through the landing on C + 41).
+/// Runs to C + 41 and returns the battle and each victim's id, found by the point it appeared on.
 fn scene(cfg: BattleConfig, cast: bool, victims: &[Victim]) -> (BattleState, Vec<EntityId>) {
     let mut s = BattleState::new(0, cfg);
     if cast {
         s.spawn_unit(Team::Blue, "RoyalDelivery", at(TAP), None).expect("cast RoyalDelivery");
     }
     let mut ids = Vec::new();
-    for k in 0..41u32 {
+    for k in 0..42u32 {
         s.tick();
         if k == 24 {
             for &(team, card, p) in victims {
@@ -205,9 +206,9 @@ fn scene(cfg: BattleConfig, cast: bool, victims: &[Victim]) -> (BattleState, Vec
 // ---------------------------------------------------------------------------
 // (2)
 
-/// Plant: strike_due_below_zero.
+/// No plant: spells.STRIKE_DUE has one arm.
 #[test]
-fn the_crate_lands_on_c_plus_40() {
+fn the_crate_lands_on_c_plus_41() {
     let (tx, ty) = TAP;
     let mut s = BattleState::new(0, shipped());
     let mut control = BattleState::new(0, shipped());
@@ -237,16 +238,15 @@ fn the_crate_lands_on_c_plus_40() {
         }
     }
     assert!(knight.is_some(), "the scene drifted: the Knight did not appear");
-    assert_eq!(seen, vec![39], "the crate stands after C + 39 only");
+    assert_eq!(seen, vec![40], "the crate stands after C + 40 only");
     let dmg = delivery_damage(&s, s.config().card_level[0]);
-    // the loss is the landing's, and stays: one entry per tick from C + 40 on, all of it the delivery's
-    assert_eq!(lost.first(), Some(&(40, dmg)), "the delivery's damage lands on C + 40, against the control: {lost:?}");
+    // the loss is the landing's, and stays: one entry per tick from C + 41 on, all of it the delivery's
+    assert_eq!(lost.first(), Some(&(41, dmg)), "the delivery's damage lands on C + 41, against the control: {lost:?}");
 }
 
 // ---------------------------------------------------------------------------
 // (3)
 
-/// Plant: strike_due_below_zero.
 #[test]
 fn it_hits_by_the_edge_air_and_ground_and_not_its_own_side() {
     let (tx, ty) = TAP;
@@ -296,7 +296,7 @@ fn it_hits_by_the_edge_air_and_ground_and_not_its_own_side() {
 #[test]
 fn it_hits_an_enemy_building() {
     let (tx, ty) = TAP;
-    // The Red Cannon's hp after C + 39 and after C + 40.
+    // The Red Cannon's hp after C + 40 and after C + 41.
     let run = |cfg: BattleConfig, cast: bool| -> (i32, i32) {
         let mut s = BattleState::new(0, cfg);
         let c = s.scenario_spawn_now(Team::Red, "Cannon", at((tx + 2550, ty)), None).expect("spawn a Red Cannon");
@@ -304,13 +304,13 @@ fn it_hits_an_enemy_building() {
             s.spawn_unit(Team::Blue, "RoyalDelivery", at(TAP), None).expect("cast RoyalDelivery");
         }
         let mut hp = (0, 0);
-        for k in 0..41u32 {
+        for k in 0..42u32 {
             s.tick();
             let now = s.entity(c).map_or(0, |v| v.hp);
-            if k == 39 {
+            if k == 40 {
                 hp.0 = now;
             }
-            if k == 40 {
+            if k == 41 {
                 hp.1 = now;
             }
         }
@@ -329,19 +329,16 @@ fn it_hits_an_enemy_building() {
 // ---------------------------------------------------------------------------
 // (5)
 
-/// The one Recruit's (pos, deploying, hp, max hp, facing, team) after each tick from C + 40 to C + 46, a cast by
+/// The one Recruit's (pos, deploying, hp, max hp, facing, team) after each tick from C + 41 to C + 47, a cast by
 /// `team` at `tap` in `cfg`.
 fn recruit_track(cfg: BattleConfig, team: Team, tap: Vec2) -> Vec<(Vec2, bool, i32, i32, Vec2, Team)> {
-    // Client 15.535.29's due (this section's measurement, the Recruit from C + 40; 16.402's ships, the crate test above).
-    let mut cfg = cfg;
-    cfg.calib.strike_due = StrikeDue::ClockBelowZero;
     let mut s = BattleState::new(0, cfg);
     s.spawn_unit(team, "RoyalDelivery", tap, None).expect("cast RoyalDelivery");
     let mut out = Vec::new();
-    for k in 0..47u32 {
+    for k in 0..48u32 {
         s.tick();
         let got: Vec<_> = s.entities().filter(|e| e.card == "DeliveryRecruit").collect();
-        if k < 40 {
+        if k < 41 {
             assert!(got.is_empty(), "a Recruit before the landing, on C + {k}");
             continue;
         }
@@ -373,16 +370,16 @@ fn one_recruit_for_the_caster_on_the_landing_point() {
     assert_eq!((hp0, max0), (hp, hp), "the Recruit at the cast's level");
     assert_eq!(facing0, Vec2::new(0, 256), "facing the Blue side's forward");
     let deploying: Vec<bool> = blue.iter().map(|b| b.1).collect();
-    assert_eq!(deploying, vec![true, true, true, true, true, false, false], "deploying on C + 40 to C + 44");
-    assert!(blue[..6].iter().all(|b| b.0 == pos0), "the Recruit stands through C + 45: {:?}", blue.iter().map(|b| b.0).collect::<Vec<_>>());
-    assert_ne!(blue[6].0, pos0, "the Recruit's first step is on C + 46");
+    assert_eq!(deploying, vec![true, true, true, true, true, false, false], "deploying on C + 41 to C + 45");
+    assert!(blue[..6].iter().all(|b| b.0 == pos0), "the Recruit stands through C + 46: {:?}", blue.iter().map(|b| b.0).collect::<Vec<_>>());
+    assert_ne!(blue[6].0, pos0, "the Recruit's first step is on C + 47");
     // The Red cast is the rotation of the Blue one, under the seat-symmetric config.
     let blue_sym = recruit_track(symmetric_config(), Team::Blue, at(TAP));
     let red_sym = recruit_track(symmetric_config(), Team::Red, mirror(&s, at(TAP)));
     assert_eq!(red_sym[0].5, Team::Red, "the Red cast's Recruit is Red's");
     assert_eq!(red_sym[0].4, Vec2::new(0, -256), "facing the Red side's forward");
     for (k, (b, r)) in blue_sym.iter().zip(&red_sym).enumerate() {
-        assert_eq!((mirror(&s, b.0), b.1, b.2), (r.0, r.1, r.2), "C + {}: the Red Recruit is not the rotation of the Blue one", 40 + k);
+        assert_eq!((mirror(&s, b.0), b.1, b.2), (r.0, r.1, r.2), "C + {}: the Red Recruit is not the rotation of the Blue one", 41 + k);
     }
     // The Recruit reports the card that released it (py.rs `ids_of_indices`), never -1.
     let db = s.cards();
@@ -399,10 +396,10 @@ fn one_recruit_for_the_caster_on_the_landing_point() {
 fn a_battle_saved_with_the_crate_in_the_air_resumes_it() {
     let mut s = BattleState::new(0, shipped());
     s.spawn_unit(Team::Blue, "RoyalDelivery", at(TAP), None).expect("cast RoyalDelivery");
-    for _ in 0..40u32 {
+    for _ in 0..41u32 {
         s.tick();
     }
-    assert!(crate_of(&s).is_some(), "the scene drifted: no crate after C + 39");
+    assert!(crate_of(&s).is_some(), "the scene drifted: no crate after C + 40");
     let hashed = edit_is_hashed(&s, |v| {
         let spells = v["spells"].as_array_mut().expect("the snapshot lists its spells");
         let sp = spells.iter_mut().find(|sp| sp["depth"].as_u64() == Some(1)).expect("the crate is saved");
@@ -419,7 +416,7 @@ fn a_battle_saved_with_the_crate_in_the_air_resumes_it() {
 
 /// spells.STRIKE_DUE = clock_below_zero, shipped for client 16.402 (parity's r74 census of ob13: the crate's first frame on
 /// C + 40 in 108 of 112, the delivery's hit on C + 41 for 107 of 107 victims; the engine's a tick earlier): under the shipped
-/// config the crate stands after C + 40 only and its damage lands on C + 41. Plant: strike_due_at_zero.
+/// config the crate stands after C + 40 only and its damage lands on C + 41. No plant: STRIKE_DUE has one arm.
 #[test]
 fn under_clock_below_zero_the_crate_lands_on_c_plus_41() {
     let c = config();

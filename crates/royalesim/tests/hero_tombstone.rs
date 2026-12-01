@@ -11,8 +11,8 @@
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! hero_tombstone`): tomb_monster_never, tomb_never, tomb_never_killed, tomb_window_unread, tomb_play_ignored,
-//! tomb_monster_unstepped, ability_available_ignores_windows (the no-press test: the row reads the button available
-//! after the tomb's window closes, while the monster waits), tomb_step_every_press (transform.TOMB_MONSTER_STEP_SCOPE's new
+//! tomb_monster_unstepped, ability_available_ignores_windows (the through-fade test's client16402_through_fade scenes: the
+//! row reads the button available after the tomb's window closes, while the monster waits), tomb_step_every_press (transform.TOMB_MONSTER_STEP_SCOPE's new
 //! arm steps a monster pressed after its tomb's death), tomb_press_spawn_reads_moved (spawner.TOMB_PRESS_SPAWN_FIRST_UPDATE's
 //! new arm's death spawn reads the moved board), hero_tomb_emission_radial (spawner.HERO_TOMB_EMISSION_NUDGE's new arm keeps
 //! the radial push alone), tomb_box_leaves_at_death (pathfinding.HERO_TOMB_DUMMY_OBSTACLE's new arm takes the dead tomb out
@@ -25,7 +25,7 @@ mod common;
 use common::*;
 use royalesim::card::FORM_HERO;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, FlagPressWindow, HeroTombDummyObstacle, HeroTombEmissionNudge, TombMonsterStepScope, TombPressSpawnFirstUpdate};
+use royalesim::state::{BattleState, HeroTombDummyObstacle, HeroTombEmissionNudge, TombMonsterStepScope, TombPressSpawnFirstUpdate};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -44,8 +44,6 @@ fn battle() -> BattleState {
 fn battle_with(scope: TombMonsterStepScope) -> BattleState {
     let mut cfg = config();
     cfg.calib.tomb_monster_step_scope = scope;
-    // Client 15.535.29's window (this file's measurements; client 16.402's through_fade_with_tomb ships, `pressed_late`).
-    cfg.calib.flag_press_window = FlagPressWindow::Client16402ThroughFadeWithTomb;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0]];
@@ -151,16 +149,6 @@ fn with_no_press_its_monster_dies_50_ticks_after_its_tomb_and_a_press_20_ticks_a
     s.tick();
     let e = s.entity(m).expect("the monster");
     assert!(e.card == ACTIVE && e.hp == 4224, "active at full hitpoints: {} {}", e.card, e.hp);
-    // A press 31 ticks after the tomb: refused.
-    let mut s = battle();
-    let (tomb, _) = play(&mut s, Team::Blue, n(14500, 11500));
-    assert!(s.debug_set_hp(tomb, 0));
-    for _ in 0..32 {
-        s.tick();
-    }
-    s.scenario_set_elixir_milli(Team::Blue, 10_000);
-    assert!(!s.ability_buttons(Team::Blue)[0].available, "the row reads the closed window as the check does");
-    assert!(s.press_ability_button(Team::Blue, 0).is_err(), "the press 31 ticks after the tomb refused");
 }
 
 #[test]

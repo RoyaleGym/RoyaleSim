@@ -10,14 +10,15 @@
 //! timer over the five ticks after the loss, standing under client15535_stands_after_walk_loss, falling 250 under
 //! runs_on.
 //!
-//! client15535_stands_while_held (client 15.535.29: 10-tick stuns 33 of 33, 22-tick freezes 39 of 39 held the timer;
-//! every unheld loss ran on): the scene's Valkyrie, walking to the Red Knight, is Zapped; her timer stands through the
-//! stun under the new arm and falls 50 a tick under runs_on; the Red Knight carried off alive (no hold) runs it on.
+//! A hold (client 15.535.29's client15535_stands_while_held, removed in RoyaleSim 0.1.62: 10-tick stuns 33 of 33, 22-tick
+//! freezes 39 of 39 held the timer; every unheld loss ran on; the shipped client16402_hit_hold_lag holds it so too, a hit's
+//! hold a tick late): the scene's Valkyrie, walking to the Red Knight, is Zapped; her timer stands through the stun under
+//! client16402_hit_hold_lag and falls 50 a tick under runs_on; the Red Knight carried off alive (no hold) runs it on.
 //!
 //! PLANT (regression): load_hold_unread -> `the_timer_stands_after_a_walking_loss` red.
 //!   RUSTFLAGS='--cfg clash_plant="load_hold_unread"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //!   load_timer_target_loss
-//! PLANT (regression): held_load_runs_on -> `a_stunned_unit_keeps_its_load_timer` red.
+//! PLANT (regression): held_load_runs_on -> `under_client16402_hit_hold_lag_a_freeze_runs_the_timer_once_more` red.
 //! PLANT (regression): hit_hold_lag_unread -> `under_client16402_hit_hold_lag_a_freeze_runs_the_timer_once_more` red.
 #![allow(unexpected_cfgs)]
 mod common;
@@ -154,7 +155,7 @@ fn the_shipped_arm_client16402_hit_hold_lag() {
 }
 
 /// The blue Knight's load timer on each tick of the ladder a red Fireball knocks it on, cast `d` ticks after it has fought
-/// a red Knight 60 ticks (its last swing's timer running), under client15535_stands_while_held: (the timer before the
+/// a red Knight 60 ticks (its last swing's timer running), under client16402_hit_hold_lag: (the timer before the
 /// ladder, its values through the ladder).
 fn ladder_timer(d: u32) -> Option<(i32, Vec<i32>)> {
     use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};

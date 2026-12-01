@@ -284,15 +284,17 @@ pub fn walking_own_radius(calib: &Calib, card: &CardDef, own: i32) -> i32 {
         W::RangePlusBothRadii => false,
         W::Client16402NoOwnRadiusWalking => card.variable_damage.is_some() && card.is_flying(),
         #[cfg(not(clash_plant = "walk_reach_every_row_flyers_only"))]
-        W::Client15535NoOwnRadiusWalkingEveryRow => card.variable_damage.is_some() || card.combo.is_some(),
         W::Client16402DeployEndWalksEveryRow
         | W::Client16402DeployEndWalksUntilAttack
         | W::Client16402GroundEntryFromWalkOrDeploy
         | W::Client16402EntryWalksGroundAndFlyer => card.variable_damage.is_some() || card.combo.is_some(),
-        // PLANT (regression): the every-row arm still reads flyers alone, so the Monk and the Mighty Miner walk to
+        // PLANT (regression): the every-row arms still read flyers alone, so the Monk and the Mighty Miner walk to
         // Range + both radii.
         #[cfg(clash_plant = "walk_reach_every_row_flyers_only")]
-        W::Client15535NoOwnRadiusWalkingEveryRow => card.variable_damage.is_some() && card.is_flying(),
+        W::Client16402DeployEndWalksEveryRow
+        | W::Client16402DeployEndWalksUntilAttack
+        | W::Client16402GroundEntryFromWalkOrDeploy
+        | W::Client16402EntryWalksGroundAndFlyer => card.variable_damage.is_some() && card.is_flying(),
     };
     #[cfg(clash_plant = "walk_reach_keeps_own_radius")]
     let no_own = {

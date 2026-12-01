@@ -40,9 +40,11 @@ START = (9 * TILE, 10 * TILE)
 def battle_with_a_knight_in_the_tornado():
     # CAST is a tile corner and every distance is read from it, an exact point: placement.TAP_SNAP's old arm, none
     # (the shipped tile-centre snap takes the cast to the tile's centre, 707 native away).
-    # Client 15.535.29's pull onset (status.ATTRACT_ONSET = client_next_tick), this file's measurements: client 16.402's
-    # client16402_area_plus_1 ships (crates/royalesim/tests/attract_onset.rs).
-    overrides = {"placement.TAP_SNAP": json.dumps("none"), "status.ATTRACT_ONSET": json.dumps("client16402_area_plus_1")}
+    # status.ATTRACT_ONSET = client16402_area_plus_1 (crates/royalesim/tests/attract_onset.rs): pulls on D + 2..D + 22,
+    # D the cast tick (client 15.535.29's client_next_tick, this file's measurements, pulled on D + 1..D + 21 and was
+    # removed in RoyaleSim 0.1.62).
+    onset = json.dumps("client16402_area_plus_1")
+    overrides = {"placement.TAP_SNAP": json.dumps("none"), "status.ATTRACT_ONSET": onset}
     b = royalesim.Battle(card_names=DECK, slot_of_k=[[0, 1, 2], [0, 1, 2]], calibration_overrides=overrides)
     ids = list(range(len(DECK)))
     # start_tick past match.DEPLOY_LOCKOUT_TICKS, or the cast is refused for its timing
@@ -63,12 +65,13 @@ def distance_native(e):
 
 def test_the_tornado_pulls_its_victim_against_its_own_walk():
     b = battle_with_a_knight_in_the_tornado()
-    before = distance_native(knight_of(b))
     b.step([(0, 0, *CAST)], 1)
+    b.step([], 1)  # status.ATTRACT_ONSET = client16402_area_plus_1: nothing pulls on the cast tick D or on D + 1
+    before = distance_native(knight_of(b))
     track = []
     for _ in range(10):
-        track.append(distance_native(knight_of(b)))
         b.step([], 1)
+        track.append(distance_native(knight_of(b)))
 
     assert track[0] < before, (
         "the knight did not move toward the cast point on the first tick: "
@@ -88,7 +91,7 @@ def test_the_tornado_overshoots_the_centre_rather_than_parking_on_it():
     b = battle_with_a_knight_in_the_tornado()
     b.step([(0, 0, *CAST)], 1)
     seen = []
-    for _ in range(14):
+    for _ in range(18):  # the pulls start on D + 2 (status.ATTRACT_ONSET = client16402_area_plus_1)
         seen.append(distance_native(knight_of(b)))
         b.step([], 1)
 

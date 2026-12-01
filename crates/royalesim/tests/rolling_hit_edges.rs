@@ -12,17 +12,15 @@
 //! roll's hit set is read after every tick. WHAT IS PINNED:
 //!   1. client16635_troop_strict_building_square: a Blue Knight held on a Red Log's axis where, after N steps, the box's
 //!      front (min-y) edge exactly meets it is hit on step N + 1;
-//!   2. client15535_max_y_edge_open (the old, shipped arm; the vacuity check): it is hit on step N;
-//!   3. a Red Knight where a Blue Log's front (max-y) edge meets it after N steps, and either Knight one native farther,
-//!      are hit on step N + 1 under both arms;
-//!   4. Blue's left princess tower, its centre 50 native beside a Red Log's box and its top edge on the box's front edge
-//!      after TOWER_N steps, is hit on step TOWER_N under the new arm (its square) and a step later under the old (its
-//!      circle);
-//!   5. the shipped arm is client15535_max_y_edge_open.
+//!   2. a Red Knight where a Blue Log's front (max-y) edge meets it after N steps, and either Knight one native farther,
+//!      are hit on step N + 1;
+//!   3. Blue's left princess tower, its centre 50 native beside a Red Log's box and its top edge on the box's front edge
+//!      after TOWER_N steps, is hit on step TOWER_N (its square);
+//!   4. the shipped arm is client16635_troop_strict_building_square.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test rolling_hit_edges`):
-//!   * `roll_troop_edge_closed` -- the new arm hits a troop the box only meets: (1) and (3) go red;
-//!   * `roll_building_circle` -- the new arm tests a building by its circle: (4) goes red.
+//!   * `roll_troop_edge_closed` -- the new arm hits a troop the box only meets: (1) and (2) go red;
+//!   * `roll_building_circle` -- the new arm tests a building by its circle: (3) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -35,7 +33,6 @@ use royalesim::state::{BattleConfig, BattleState, RollHitShape, TapSnap};
 use royalesim::{EntityId, Team};
 
 const NEW: RollHitShape = RollHitShape::Client16635TroopStrictBuildingSquare;
-const OLD: RollHitShape = RollHitShape::Client16635TroopStrictBuildingSquare;
 /// The troop scenes' touch: the box's front edge meets the held Knight after this many steps.
 const N: i32 = 6;
 /// The tower scene's touch (a Red Log tapped on Red's bank, 45 steps short of the tower's top edge).
@@ -145,28 +142,20 @@ fn under_client16635_troop_strict_building_square_a_minus_y_roll_misses_a_troop_
 }
 
 #[test]
-fn under_client15535_max_y_edge_open_a_minus_y_roll_hits_a_troop_its_front_edge_meets() {
-    assert_eq!(troop_hit_step(OLD, Team::Red, RED_TAP, 0), N, "the old arm (the vacuity check) missed the touch");
-}
-
-#[test]
-fn a_plus_y_touch_and_a_native_farther_are_hit_a_step_later_under_both_arms() {
-    for arm in [NEW, OLD] {
-        assert_eq!(troop_hit_step(arm, Team::Blue, BLUE_TAP, 0), N + 1, "{arm:?}: a +y roll's front edge meeting a troop");
-        assert_eq!(troop_hit_step(arm, Team::Red, RED_TAP, 1), N + 1, "{arm:?}: a Blue Knight one native past a -y roll's touch");
-        assert_eq!(troop_hit_step(arm, Team::Blue, BLUE_TAP, 1), N + 1, "{arm:?}: a Red Knight one native past a +y roll's touch");
-    }
+fn a_plus_y_touch_and_a_native_farther_are_hit_a_step_later() {
+    let arm = NEW;
+    assert_eq!(troop_hit_step(arm, Team::Blue, BLUE_TAP, 0), N + 1, "{arm:?}: a +y roll's front edge meeting a troop");
+    assert_eq!(troop_hit_step(arm, Team::Red, RED_TAP, 1), N + 1, "{arm:?}: a Blue Knight one native past a -y roll's touch");
+    assert_eq!(troop_hit_step(arm, Team::Blue, BLUE_TAP, 1), N + 1, "{arm:?}: a Red Knight one native past a +y roll's touch");
 }
 
 /// Plant: roll_building_circle.
 #[test]
 fn under_client16635_troop_strict_building_square_a_tower_beside_the_box_is_hit_by_its_square_on_the_touch() {
     assert_eq!(tower_hit_step(NEW), TOWER_N, "the new arm: the tower's square meets the box on the touch");
-    assert_eq!(tower_hit_step(OLD), TOWER_N + 1, "the old arm (the vacuity check): its circle is reached a step later");
 }
 
-/// Since parity r102 for clients 16.402 and 16.635 (client15535_max_y_edge_open before it; client 15.535.29 keeps
-/// client15535_max_y_edge_open).
+/// Since parity r102 for clients 16.402 and 16.635 (client15535_max_y_edge_open before it).
 #[test]
 fn the_shipped_arm_is_client16635_troop_strict_building_square() {
     assert_eq!(

@@ -7,13 +7,11 @@
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! evo_bats`):
-//!   - hit_heal_no_pulse -> both tests red;
-//!   - hit_heal_a_period_out -> both tests red;
-//!   - overheal_capped_at_max -> `each_hit_heals_it_38_nine_and_nineteen_ticks_on_past_its_maximum` red;
-//!   - hit_heal_pulse_15535 -> `under_client16402_a_period_out_each_hit_heals_it_ten_and_twenty_ticks_on` red.
+//!   - hit_heal_no_pulse, hit_heal_a_period_out, overheal_capped_at_max (138 is over the 122) and hit_heal_pulse_15535 ->
+//!     `under_client16402_a_period_out_each_hit_heals_it_ten_and_twenty_ticks_on` red.
 //!
-//! status.AFTER_HITS_HEAL_PULSE: the 15.535.29 tests above run its frequency_less_tick; client 16.402 (parity r75, live13:
-//! the heal on the hit + 10 in 294 fires and + 20 in 51, never + 9 or + 19) heals a tick later, client16402_a_period_out.
+//! status.AFTER_HITS_HEAL_PULSE: client 16.402 (parity r75, live13: the heal on the hit + 10 in 294 fires and + 20 in 51,
+//! never + 9 or + 19) heals a tick later than the 15.535.29 measurements above, client16402_a_period_out.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -26,7 +24,9 @@ fn n(x: i32, y: i32) -> Vec2 {
     Vec2::new(x * K, y * K)
 }
 
-/// As `after_a_hit`, under status.AFTER_HITS_HEAL_PULSE = `arm`.
+/// Under status.AFTER_HITS_HEAL_PULSE = `arm`: one Evo Bat held at (9000, 12500) on a red Knight held 1,200 ahead (topped up),
+/// the bat at `hp` until its first hit lands (Blue's princess towers down): (the frame of that hit, the bat's hitpoints by
+/// frame).
 fn after_a_hit_under(arm: AfterHitsHealPulse, hp: i32) -> (usize, Vec<i32>) {
     let mut cfg: BattleConfig = config();
     cfg.calib.after_hits_heal_pulse = arm;

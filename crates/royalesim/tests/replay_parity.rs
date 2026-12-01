@@ -1324,10 +1324,10 @@ fn a_15535_capture_replays_on_the_modelled_clients_mechanics() {
     }
     assert_eq!(a, b, "a 15.535.29 capture's mechanics are not the ledger's");
     let mut ov = std::collections::BTreeMap::new();
-    ov.insert("movement.DYING_UNIT_VISIBILITY".to_string(), "\"whole_tick\"".to_string());
+    ov.insert("movement.DYING_UNIT_VISIBILITY".to_string(), "\"creation_order_before_victim\"".to_string());
     assert_eq!(
         config_for_with(&old, common::cards(), None, &ov).unwrap().0.calib.dying_unit_visibility,
-        DyingUnitVisibility::WholeTick,
+        DyingUnitVisibility::CreationOrderBeforeVictim,
         "a run that overrides the key runs its override, whatever the fixture's client"
     );
 }

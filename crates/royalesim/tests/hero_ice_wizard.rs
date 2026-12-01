@@ -173,14 +173,15 @@ fn the_form_and_its_cube_load_on_the_current_clients_table() {
 /// (F, after the move); the Knight stands from F + 5 (the bridge), the cube's first frame is F + 5 at the Knight's x and its y + 1500
 /// (its radius 500 + 1000, toward red's king); the freeze takes 46 on F + 7; the cube never moves nor takes a target and
 /// is gone on its creation + 100; the Knight's first step comes on the cube's last frame + 2, slower than its walk
-/// later. The hero is killed after the find: the flight comes whatever it does, and no shot of its lands after.
+/// later. The hero is killed on the cube's first frame F + 5, before its next shot: the flight comes whatever it does,
+/// and no shot of its lands after.
 /// Plants: ice_cube_never, ice_bridge_never, ice_ahead_unread, ice_life_unread, ice_freeze_kept, ice_after_slow_never,
 /// ice_cube_walks, ice_cube_attacks.
 #[test]
 fn a_press_on_a_marked_knight_freezes_it_behind_the_knight() {
-    // spawner.ICE_CUBE_HERO_DEATH = cube_comes, the arm this scene measures: it kills the hero on the find's tick + 1
-    // so no shot of its lands, and under the shipped client16635_death_window a hero dead on F or F + 1 puts the cube
-    // down on its death tick (under_client16635_death_window_*).
+    // spawner.ICE_CUBE_HERO_DEATH = client16635_death_window: a hero dead on F or F + 1 puts the cube down on its death
+    // tick and one dead on F + 2 to F + 4 puts none down (under_client16635_death_window_*), so the hero is killed on the
+    // cube's first frame F + 5, which keeps the cube, and no shot of its lands after.
     let mut s = battle_with(|c| c.calib.ice_cube_hero_death = IceCubeHeroDeath::Client16635DeathWindow);
     let kat = n(AT.0, AT.1 + 4000);
     let knight = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight");
@@ -191,13 +192,15 @@ fn a_press_on_a_marked_knight_freezes_it_behind_the_knight() {
     s.press_ability_button(Team::Blue, 0).expect("the press");
     s.tick(); // F: the press is debited, fires and finds in the tick it lands in
     let at_find = s.entity(knight).expect("the Knight").pos;
-    assert!(s.debug_set_hp(hero, 0), "the hero killed after the find");
     let mut pos = Vec::new();
     let mut hp = Vec::new();
     let mut seen: Option<u32> = None;
     let mut cube_at = None;
     let mut cube_pos = Vec::new();
     for _ in 0..170 {
+        if s.tick_count() == f + 5 {
+            assert!(s.debug_set_hp(hero, 0), "the hero killed on the cube's first frame F + 5, past spawner.ICE_CUBE_HERO_DEATH's window F .. F + 4");
+        }
         s.tick();
         let t = s.tick_count() - 1;
         let k = s.entity(knight).expect("the Knight lives");
@@ -255,9 +258,9 @@ fn an_unmarked_enemy_is_not_found_and_the_press_waits() {
 /// point y 15500 is in the river, so the cube stands on y 14500. Plant: ice_valid_position_unread.
 #[test]
 fn a_far_point_on_water_falls_back_to_the_radius() {
-    // spawner.ICE_CUBE_HERO_DEATH = cube_comes, the arm this scene measures: it kills the hero on the find's tick + 1
-    // so no shot of its lands, and under the shipped client16635_death_window a hero dead on F or F + 1 puts the cube
-    // down on its death tick (under_client16635_death_window_*).
+    // spawner.ICE_CUBE_HERO_DEATH = client16635_death_window: the hero is killed on the cube's first frame F + 5, past the
+    // window F .. F + 4 that moves or drops the cube (under_client16635_death_window_*), so the cube comes behind the
+    // find's point and no shot of the hero's lands after.
     let mut s = battle_with(|c| c.calib.ice_cube_hero_death = IceCubeHeroDeath::Client16635DeathWindow);
     let kat = n(9000, 14000);
     let knight = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight");
@@ -267,8 +270,10 @@ fn a_far_point_on_water_falls_back_to_the_radius() {
     s.press_ability_button(Team::Blue, 0).expect("the press");
     s.tick();
     let (kx, ky) = native(s.entity(knight).expect("the Knight").pos);
-    assert!(s.debug_set_hp(hero, 0));
-    for _ in 0..8 {
+    for k in 1..=8 {
+        if k == 5 {
+            assert!(s.debug_set_hp(hero, 0), "the hero killed on the cube's first frame F + 5");
+        }
         s.tick();
     }
     let (_, cp) = cube(&s).expect("a cube");
@@ -279,9 +284,8 @@ fn a_far_point_on_water_falls_back_to_the_radius() {
 /// Plant: ice_linger_unread.
 #[test]
 fn the_cube_dies_42_ticks_after_its_last_victim() {
-    // spawner.ICE_CUBE_HERO_DEATH = cube_comes, the arm this scene measures: it kills the hero on the find's tick + 1
-    // so no shot of its lands, and under the shipped client16635_death_window a hero dead on F or F + 1 puts the cube
-    // down on its death tick (under_client16635_death_window_*).
+    // spawner.ICE_CUBE_HERO_DEATH = client16635_death_window: the hero is killed on the cube's first frame F + 5, past the
+    // window F .. F + 4 that moves or drops the cube (under_client16635_death_window_*), and no shot of its lands after.
     let mut s = battle_with(|c| c.calib.ice_cube_hero_death = IceCubeHeroDeath::Client16635DeathWindow);
     let kat = n(AT.0, AT.1 + 4000);
     let knight = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight");
@@ -289,8 +293,10 @@ fn the_cube_dies_42_ticks_after_its_last_victim() {
     first_hit(&mut s, knight, kat, 120);
     assert!(s.debug_set_pos(knight, kat));
     s.press_ability_button(Team::Blue, 0).expect("the press");
-    s.tick();
-    s.tick();
+    // F .. F + 4: the hero set to 0 after them dies on F + 5, the cube's first frame
+    for _ in 0..5 {
+        s.tick();
+    }
     assert!(s.debug_set_hp(hero, 0));
     for _ in 0..10 {
         s.tick();
@@ -309,11 +315,11 @@ fn the_cube_dies_42_ticks_after_its_last_victim() {
 }
 
 /// THE KILL BRANCH (read off the table): no mark at the press; the hero's shot kills a red Skeleton (81, a shot is 89)
-/// on K; the cube's first frame is K + 3, behind the dead Skeleton (its radius + 1000). Plant: ice_kill_unread.
+/// on K; the cube's first frame is K + 2 (spawner.ICE_KILL_CUBE_TICK = client16635_kill_plus_2), behind the dead Skeleton
+/// (its radius + 1000). Plant: ice_kill_unread.
 #[test]
 fn a_kill_while_the_press_waits_fires_behind_the_dead_unit() {
-    // spawner.ICE_KILL_CUBE_TICK = kill_plus_3, the arm this scene measures (the shipped client16635_kill_plus_2 puts
-    // the cube a tick sooner: under_client16635_kill_plus_2_*).
+    // spawner.ICE_KILL_CUBE_TICK = client16635_kill_plus_2 (under_client16635_kill_plus_2_*).
     let mut s = battle_with(|c| c.calib.ice_kill_cube_tick = IceKillCubeTick::Client16635KillPlus2);
     hero_in(&mut s);
     s.press_ability_button(Team::Blue, 0).expect("the press");
@@ -349,7 +355,7 @@ fn a_kill_while_the_press_waits_fires_behind_the_dead_unit() {
         }
     }
     let (c, cp) = seen.expect("a kill fires the cube");
-    assert_eq!(c, k + 3, "the cube's first frame on the kill's tick + 3");
+    assert_eq!(c, k + 2, "the cube's first frame on the kill's tick + 2 (spawner.ICE_KILL_CUBE_TICK = client16635_kill_plus_2)");
     let (x, y) = native(sp);
     assert_eq!(native(cp), (x, y + sr / K + 1000), "behind the dead Skeleton");
 }
@@ -832,9 +838,11 @@ fn pulled_cube(arm: IceCubeAttract, cast: u32) -> PulledCube {
     let f = s.tick_count();
     s.press_ability_button(Team::Blue, 0).expect("the press");
     s.tick();
-    assert!(s.debug_set_hp(hero, 0), "the hero killed after the find");
     let (mut c, mut d, mut last, mut steps) = (None, None, None, Vec::new());
     for _ in 0..90 {
+        if s.tick_count() == f + 5 {
+            assert!(s.debug_set_hp(hero, 0), "the hero killed on the cube's first frame F + 5");
+        }
         if s.tick_count() == f + cast {
             s.spawn_unit(Team::Red, "Tornado", n(9500, 10500), None).expect("the Tornado");
             d = Some(s.tick_count());
@@ -996,8 +1004,8 @@ fn first_level(rows: &[(u32, Vec2, i32)], level: i32) -> Option<u32> {
 }
 
 /// A HERO ICE WIZARD CUBE'S VICTIM FACING THE CUBE, under collision.HELD_UNIT_AVOIDANCE = `arm` (every other ice key at its
-/// shipped arm; spawner.ICE_CUBE_HERO_DEATH = cube_comes, the arm a_press_on_a_marked_knight_freezes_it_behind_the_knight
-/// measures, so the hero killed after the find leaves the cube's first frame on F + 5). The hero is put down first; then
+/// shipped arm; the hero killed on the cube's first frame F + 5, past spawner.ICE_CUBE_HERO_DEATH = client16635_death_window's
+/// window F .. F + 4, as in a_press_on_a_marked_knight_freezes_it_behind_the_knight). The hero is put down first; then
 /// red Knight A on (9000, 12500), the find's target, held there until the hero's shot marks it, and red Knight B on
 /// (9000, 14950), 2,450 behind it (outside the shot's 1,500 splash, so unmarked; out of the hero's sight; on dry ground
 /// short of the river's bank on y 15000), walking -y. B is put back on its point before every tick through F + 4, so its
@@ -1031,7 +1039,6 @@ fn cube_look(arm: HeldUnitAvoidance) -> (u32, u32, TickRows) {
     s.press_ability_button(Team::Blue, 0).expect("the press");
     s.tick(); // F: the press is debited, fires and finds in the tick it lands in
     let at_find = native(s.entity(a).expect("Knight A").pos);
-    assert!(s.debug_set_hp(hero, 0), "the hero killed after the find");
     let (mut c, mut last): (Option<u32>, Option<u32>) = (None, None);
     let mut cube_at: Option<(i32, i32)> = None;
     let mut rows: TickRows = Vec::new();
@@ -1039,6 +1046,9 @@ fn cube_look(arm: HeldUnitAvoidance) -> (u32, u32, TickRows) {
     for _ in 0..150 {
         if s.tick_count() <= f + 4 {
             assert!(s.debug_set_pos(b, bat));
+        }
+        if s.tick_count() == f + 5 {
+            assert!(s.debug_set_hp(hero, 0), "the hero killed on the cube's first frame F + 5");
         }
         s.tick();
         let t = s.tick_count() - 1;
@@ -1102,9 +1112,9 @@ fn under_client16635_cube_scanned_a_cube_victim_facing_the_cube_holds_190_and_tu
 }
 
 /// A HERO'S PRESS WAITING THROUGH A CUBE'S HOLD, under status.ICE_RELEASE_PRESS = `arm` (every other ice key at its
-/// shipped arm; spawner.ICE_CUBE_HERO_DEATH = cube_comes, as in `cube_look`): red's deck holds the Hero Mini PEKKA. The
-/// Ice Wizard hero is put down first; then the Mini PEKKA on (9000, 13000), held there until the hero's shot marks it; the
-/// press finds it on F (the hero killed after) and the cube holds it; red presses its button on the cube's first frame
+/// shipped arm; the hero killed on the cube's first frame F + 5, as in `cube_look`): red's deck holds the Hero Mini PEKKA.
+/// The Ice Wizard hero is put down first; then the Mini PEKKA on (9000, 13000), held there until the hero's shot marks it;
+/// the press finds it on F and the cube holds it; red presses its button on the cube's first frame
 /// c + 10, inside the hold. (the cube's last frame L, and per tick from F + 1: (tick, the Mini PEKKA's point, its level)).
 fn held_press(arm: IceReleasePress) -> (u32, TickRows) {
     let mut s = battle_with(|c| {
@@ -1124,10 +1134,12 @@ fn held_press(arm: IceReleasePress) -> (u32, TickRows) {
     let f = s.tick_count();
     s.press_ability_button(Team::Blue, 0).expect("the press");
     s.tick(); // F
-    assert!(s.debug_set_hp(hero, 0), "the hero killed after the find");
     let (mut c, mut last): (Option<u32>, Option<u32>) = (None, None);
     let mut rows: TickRows = Vec::new();
     for _ in 0..160 {
+        if s.tick_count() == f + 5 {
+            assert!(s.debug_set_hp(hero, 0), "the hero killed on the cube's first frame F + 5");
+        }
         if c.is_some_and(|c0| s.tick_count() == c0 + 10) {
             s.press_ability_button(Team::Red, 0).expect("the Mini PEKKA's press, inside the hold");
         }

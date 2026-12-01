@@ -131,7 +131,8 @@ fn under_75_percent_it_drops_seven_skeletons_13_ticks_on() {
     });
     assert!(hp.iter().all(|h| h.is_some()), "the barrel lives");
     let first = skel.iter().position(|v| !v.is_empty()).expect("a drop");
-    assert_eq!(first, 5 + 12, "the Skeletons on the 13th frame from the hit's (t974 -> t987)");
+    // spawner.EVO_BARREL_DROP_TICK = client16402_tick_later: a tick after client 15.535.29's 13th frame (t974 -> t987)
+    assert_eq!(first, 5 + 13, "the Skeletons on the 14th frame from the hit's (client 16.402: t974 -> t988)");
     assert_eq!(skel[first].len(), 7, "seven");
     // A ring about 250 around the drop point, (-350, 450) from the barrel in the owner's frame: the client's seven of the
     // death drop stood 249-250 from their centre (sp-form-SkeletonBalloon-evo-s0 t1045).
@@ -157,7 +158,8 @@ fn its_death_drops_seven_more_12_ticks_after() {
     let gone = hp.iter().position(|h| h.is_none()).expect("the barrel dies");
     assert_eq!(gone, 20, "gone on the killing frame");
     let more = (gone..skel.len()).find(|&k| skel[k].len() > skel[k - 1].len()).expect("the death drop");
-    assert_eq!(more, gone + 12, "its Skeletons 12 frames after (t1033 -> t1045)");
+    // spawner.EVO_BARREL_DROP_TICK = client16402_tick_later: a tick after client 15.535.29's 12 (t1033 -> t1045)
+    assert_eq!(more, gone + 13, "its Skeletons 13 frames after (client 16.402: t1033 -> t1046)");
     assert_eq!(skel[more].len() - skel[more - 1].len(), 7, "seven more");
 }
 

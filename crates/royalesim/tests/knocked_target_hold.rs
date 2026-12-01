@@ -9,9 +9,8 @@
 //! The scene: a blue Sparky fires at a red Knight held still 6,000 away (its round sight 5,000 + 1,000 + 500 = 6,500); its
 //! recoil ladder carries it back past 6,525.
 //!
-//! PLANT (regression): knocked_target_held -> `a_recoiling_sparky_lets_a_target_past_its_sight_go` red.
 //! PLANT (regression): knocked_lost_target_held -> `a_recoiling_sparky_whose_target_dies_takes_the_next_under_client15535_rescans` red.
-//!   RUSTFLAGS='--cfg clash_plant="knocked_target_held"' CARGO_TARGET_DIR=target/plant cargo test --profile gate
+//!   RUSTFLAGS='--cfg clash_plant="knocked_lost_target_held"' CARGO_TARGET_DIR=target/plant cargo test --profile gate
 //!   --test knocked_target_hold
 //!
 //! targeting.KNOCKED_LOST_TARGET = client15535_rescans (client 15.535.29: 28 of 28 ladders whose unit's target was gone
@@ -76,10 +75,12 @@ const SECOND_AT: (i32, i32) = (SPARKY_AT.0 + 3000, SPARKY_AT.1);
 
 /// The Sparky's ladder ticks after its first shot's recoil: on the ladder's first tick its Knight is killed and a second
 /// red Knight is put down at SECOND_AT; whether it held the second Knight after each later ladder tick, under
-/// targeting.KNOCKED_LOST_TARGET = `arm` (KNOCKED_TARGET_HOLD at the measured arm).
+/// targeting.KNOCKED_LOST_TARGET = `arm` (KNOCKED_TARGET_HOLD = held_while_knocked, whose knocked block reads
+/// KNOCKED_LOST_TARGET; under the shipped client16402_decides_on_ladder a unit on a ladder decides as one off it would,
+/// whatever KNOCKED_LOST_TARGET says).
 fn ladder_after_kill(arm: KnockedLostTarget) -> Vec<bool> {
     let mut cfg = config();
-    cfg.calib.knocked_target_hold = KnockedTargetHold::Client16402DecidesOnLadder;
+    cfg.calib.knocked_target_hold = KnockedTargetHold::HeldWhileKnocked;
     cfg.calib.knocked_lost_target = arm;
     let mut s = BattleState::new(3, cfg);
     let sparky = s.scenario_spawn_now(Team::Blue, "ZapMachine", at(SPARKY_AT), None).expect("the Sparky");

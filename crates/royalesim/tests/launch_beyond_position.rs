@@ -6,20 +6,19 @@
 //!
 //! THE SCENE: a red Knight held at (8500, 13100), 8,920 from Blue's right princess tower (reach 7,500 + 1,000 + 500 =
 //! 9,000), until the tower fires at it; then put at (8400, 13180), 9,046 off (past reach, inside reach + 500), and one
-//! tick run. The scene runs targeting.CHASE_HOLD_SCOPE at its 15.535.29 arm (client15535_walkers_only, what a 15.535.29
-//! replay runs with this key): under the shipped every_holder the chase hold keeps a target past the tower's round sight
-//! within the chase limit (here 6,680 on max(|dx|, |dy|), under 8,000) on both arms, so neither would part.
-//! WHAT IS PINNED (the tower's target after that tick):
-//!   1. client15535_after_move: the tower has let the Knight go (its launch judged on the Knight's new point);
-//!   2. start_of_tick (the old arm, the vacuity check): it holds the Knight (launched inside reach, held to reach + 500);
-//!   3. the shipped value is start_of_tick (a 15.535.29 replay runs the new arm: tests/replay_parity.rs pins it).
+//! tick run. The scene runs targeting.CHASE_HOLD_SCOPE at client15535_walkers_only: under every_holder the chase hold
+//! keeps a target past the tower's round sight within the chase limit (here 6,680 on max(|dx|, |dy|), under 8,000) on
+//! both arms, so neither would part. Under the shipped targeting.TOWER_HOLD_HIT_STARTED (client16635_king_too) the
+//! tower lets the Knight go on its cycle's first tick whatever this key says, so the tower's scene no longer separates
+//! the arms (start_of_tick's hold is the Cannon's vacuity check below).
 //!
-//! A BUILDING (client16402_after_move_buildings_and_towers, a candidate): a Blue Cannon fires at a red Knight held 80 inside
-//! its reach (Range + both radii), the Knight then put 40 past it and one tick run: the new arm lets it go;
-//! client15535_after_move (towers only, the vacuity check) holds it.
+//! A BUILDING (client16402_after_move_buildings_and_towers, the shipped value): a Blue Cannon fires at a red Knight held 80
+//! inside its reach (Range + both radii), the Knight then put 40 past it and one tick run: the shipped arm lets it go;
+//! start_of_tick (the vacuity check) holds it.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test launch_beyond_position`):
-//!   * `launch_judged_on_launch_tick` -- the new arm still judges the launch on the launch tick: (1) goes red.
+//!   * `launch_judged_on_launch_tick` -- the new arm still judges the launch on the launch tick: the Cannon's test goes
+//!     red.
 //!   * `launch_judged_towers_only` -- client16402_after_move_buildings_and_towers still leaves a building out: the Cannon's
 //!     test goes red.
 //!   * `tower_hold_ignores_cycle_start` -- targeting.TOWER_HOLD_HIT_STARTED = client16402_after_first_tick still holds to
@@ -46,9 +45,8 @@ fn n(x: i32, y: i32) -> Vec2 {
 fn tower_holds(arm: LaunchBeyondPosition) -> bool {
     let mut cfg: BattleConfig = config();
     cfg.calib.launch_beyond_position = arm;
-    // The launch's judgement alone: targeting.TOWER_HOLD_HIT_STARTED's every_tick (the shipped client16402_after_first_tick
-    // also lets go on the cycle's first ticks, `held_at_cycle` below).
-    cfg.calib.tower_hold_hit_started = TowerHoldHitStarted::Client16635KingToo;
+    // targeting.TOWER_HOLD_HIT_STARTED at its shipped client16635_king_too: the princess tower lets go past its bare reach
+    // on its cycle's first ticks whatever this key says (`held_at_cycle` below), so the tower's scene is arm-blind.
     cfg.calib.chase_hold_scope = ChaseHoldScope::Client15535WalkersOnly;
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
@@ -76,11 +74,6 @@ fn tower_holds(arm: LaunchBeyondPosition) -> bool {
         }
     }
     panic!("{arm:?}: the scene drifted: the tower never fired at the Knight");
-}
-
-#[test]
-fn the_old_value_holds_it() {
-    assert!(tower_holds(LaunchBeyondPosition::StartOfTick), "old: the tower let the Knight go (vacuous otherwise)");
 }
 
 #[test]
@@ -119,10 +112,12 @@ fn cannon_holds(arm: LaunchBeyondPosition) -> bool {
 }
 
 /// targeting.LAUNCH_BEYOND_POSITION = client16402_after_move_buildings_and_towers: the Cannon lets the Knight go after its
-/// launch, as a crown tower does. Plant: launch_judged_towers_only (it holds it).
+/// launch, as a crown tower does; under start_of_tick (the vacuity check) it holds it. Plants: launch_judged_towers_only,
+/// launch_judged_on_launch_tick (it holds it).
 #[test]
 fn a_building_lets_go_of_a_target_past_reach_after_its_launch_under_client16402_after_move_buildings_and_towers() {
     assert!(!cannon_holds(LaunchBeyondPosition::Client16402AfterMoveBuildingsAndTowers), "new: the Cannon held the Knight past its reach");
+    assert!(cannon_holds(LaunchBeyondPosition::StartOfTick), "start_of_tick: the Cannon let the Knight go (vacuous otherwise)");
     assert!(!tower_holds(LaunchBeyondPosition::Client16402AfterMoveBuildingsAndTowers), "new: the tower held the Knight past its reach");
 }
 

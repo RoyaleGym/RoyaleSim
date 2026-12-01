@@ -64,9 +64,6 @@ fn battle() -> (BattleState, EntityId) {
 fn battle_arm(arm: CageReleaseScan) -> (BattleState, EntityId) {
     let mut cfg: BattleConfig = config();
     cfg.calib.cage_release_scan = arm;
-    // Client 15.535.29's take and hold (this file's measurements; client 16.402's ship, `cage_battle`).
-    cfg.calib.cage_deploy_take = CageDeployTake::Client16402AfterDeployTick;
-    cfg.calib.cage_hold_start = CageHoldStart::Client16402TakePlus2;
     cfg.decks = [vec!["GoblinCage".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];
@@ -123,18 +120,19 @@ fn grabbed_arm(arm: CageReleaseScan) -> Grab {
 #[test]
 fn a_knight_is_grabbed_3_ticks_after_it_comes_in_reach_held_dragged_and_hit_every_20_ticks() {
     let (_, _, _, pts, hps, g) = grabbed();
-    // First within 3000 + 500 of the centre on G - 3; walks on through G.
-    assert!(g >= 4 && d(pts[g - 3]) <= GRAB2 && d(pts[g - 4]) > GRAB2, "grabbed on {g}: {:?}", &pts[..=g]);
-    assert!((g - 2..=g).all(|k| pts[k] != pts[k - 1]), "walks on through G: {:?}", &pts[..=g]);
-    // Stands through G + 10.
-    assert!(pts[g..=g + 10].iter().all(|p| *p == pts[g]), "stands through G + 10: {:?}", &pts[g..g + 12]);
-    // Five steps closer, then on the cage's point on G + 16, and there after.
-    assert!((g + 11..=g + 15).all(|k| d(pts[k]) < d(pts[k - 1])), "the drag: {:?}", &pts[g + 10..g + 17]);
-    assert!(pts[g + 16..=g + 45].iter().all(|p| *p == CAGE), "on the point from G + 16: {:?}", &pts[g + 14..g + 20]);
-    // 366 on G + 20 and G + 40, nothing between.
+    // G, the Knight's last step, is the take + 1 (combat.CAGE_HOLD_START = client16402_take_plus_2); the grab is the take + 3.
+    // First within 3000 + 500 of the centre on G - 1 (the take); walks on through G.
+    assert!(g >= 2 && d(pts[g - 1]) <= GRAB2 && d(pts[g - 2]) > GRAB2, "last step on {g}: {:?}", &pts[..=g]);
+    assert!((g - 1..=g).all(|k| pts[k] != pts[k - 1]), "walks on through G: {:?}", &pts[..=g]);
+    // Stands through G + 12 (the grab + 10).
+    assert!(pts[g..=g + 12].iter().all(|p| *p == pts[g]), "stands through G + 12: {:?}", &pts[g..g + 14]);
+    // Five steps closer, then on the cage's point on G + 18 (the grab + 16), and there after.
+    assert!((g + 13..=g + 17).all(|k| d(pts[k]) < d(pts[k - 1])), "the drag: {:?}", &pts[g + 12..g + 19]);
+    assert!(pts[g + 18..=g + 45].iter().all(|p| *p == CAGE), "on the point from G + 18: {:?}", &pts[g + 16..g + 22]);
+    // 366 on G + 22 and G + 42 (the grab + 20 and + 40), nothing between.
     let top = hps[g];
-    assert!(hps[..g + 20].iter().all(|h| *h == top), "no hit before G + 20: {:?}", &hps[..g + 22]);
-    assert_eq!((hps[g + 20], hps[g + 39], hps[g + 40]), (top - 366, top - 366, top - 732), "the cage's hits: {:?}", &hps[g + 18..g + 42]);
+    assert!(hps[..g + 22].iter().all(|h| *h == top), "no hit before G + 22: {:?}", &hps[..g + 24]);
+    assert_eq!((hps[g + 22], hps[g + 41], hps[g + 42]), (top - 366, top - 366, top - 732), "the cage's hits: {:?}", &hps[g + 20..g + 44]);
 }
 
 #[test]

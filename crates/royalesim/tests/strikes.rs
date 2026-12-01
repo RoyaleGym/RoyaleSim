@@ -5,9 +5,10 @@
 //!   - strike k falls on D + floor(k x HitSpeed / 50): D + 9, D + 18, D + 27 for HitSpeed 460, at most 3
 //!     (spells.STRIKE_TIMER_LEFTOVER = carried);
 //!   - each strike picks the eligible enemy with the highest CURRENT hp (spells.STRIKE_HP_RANK), ties to the earliest
-//!     created, never one the cast has already struck;
-//!   - reach: the centre distance minus the target's radius at most Radius + 170 (3670; spells.STRIKE_REACH, an
-//!     interim inside the measured [3642.6, 3702.6)), now and on the predicted next position;
+//!     created (client 16.402 ties to the nearest first, spells.STRIKE_TIE_BREAK), never one the cast has already struck;
+//!   - reach: the centre distance minus the target's radius at most Radius + 170 (3670, an interim inside the measured
+//!     [3642.6, 3702.6)), now and on the predicted next position (client 16.635's spells.STRIKE_REACH ships: a troop within
+//!     Radius + its radius, a building by its square);
 //!   - the damage (the PROJECTILE row's, level-scaled) and its ZapFreeze land on the tick after the strike;
 //!   - a crown tower takes the projectile's 25 %, ceil (265 of 1057 at level 11); the area's own 100 is never read.
 //!
@@ -15,16 +16,14 @@
 //!   1. the loader reads Lightning as a striking area of the rows' numbers;
 //!   2. three Knights of distinct hp each lose one strike's damage, on D + 10, D + 19 and D + 28, the highest hp
 //!      first;
-//!   3. two Knights of equal hp: the earlier created is struck first;
+//!   3. two Knights of equal hp at one distance from the strike's centre: the earlier created is struck first;
 //!   4. a princess tower alone loses 25 % of one strike, once, over the whole cast;
-//!   5. a target just beyond Radius + its radius, within the + 170, is struck;
-//!   6. a striking area's clock is state: a save edited only in it fails the load's hash self-check.
-//!   7. a Knight walking out of reach, inside it on the strike tick and outside it on the predicted next position, is
-//!      not struck.
-//!   8. client 16.402 (STRIKE_REACH = radius_plus_target_radius, shipped for it from parity r73 to r93): test 5's Cannon,
-//!      within the + 170 but past Radius + its radius, is not struck.
+//!   5. a striking area's clock is state: a save edited only in it fails the load's hash self-check.
+//!   6. client 16.402 (STRIKE_REACH = radius_plus_target_radius, shipped for it from parity r73 to r93): a Cannon within the
+//!      + 170 but past Radius + its radius is not struck.
 //!
-//! Tests 3, 5 and 7 run client 15.535.29's spells.STRIKE_TIE_BREAK and STRIKE_REACH (`client15535`, the 15.535.29 arm list, retired in RoyaleSim 0.1.62).
+//! Client 15.535.29's spells.STRIKE_TIE_BREAK and STRIKE_REACH arms (earliest_created, edge_within_radius_plus_170_now_and_next)
+//! and their tests were removed in RoyaleSim 0.1.62.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test strikes`):
 //!   * `strike_timer_restarts` -- the leftover dropped: (2) goes red on D + 19.
@@ -33,9 +32,9 @@
 //!     creation: `under_client16402_nearest_centre_a_tie_goes_to_the_nearer_knight` goes red.
 //!   * `strike_crown_from_area` -- the area's 100 %: (4) goes red.
 //!   * `strike_repeats_target` -- the struck set is not read: (4) goes red (the tower is struck three times).
-//!   * `strike_reach_bare` -- Radius + r (refuted on 15.535.29) on every arm: (5) goes red.
-//!   * `strike_ignores_next_position` -- no test of the next position: (7) goes red.
-//!   * `hash_skips_strikes` -- the motion is not hashed: (6) goes red.
+//!   * `strike_reach_bare` -- Radius + r (refuted on 15.535.29) on every arm:
+//!     `under_client16635_building_square_strict_a_cannon_inside_its_square_is_struck` goes red.
+//!   * `hash_skips_strikes` -- the motion is not hashed: (5) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -55,14 +54,6 @@ fn at(p: (i32, i32)) -> Vec2 {
 fn unsnapped() -> BattleConfig {
     let mut c = config();
     c.calib.placement_tap_snap = TapSnap::None;
-    c
-}
-
-/// `c` with client 15.535.29's Lightning pick (the 15.535.29 arm list, retired in RoyaleSim 0.1.62): spells.STRIKE_REACH = edge_within_radius_plus_170_now_and_next
-/// and spells.STRIKE_TIE_BREAK = earliest_created, the arms its 28 casts measured. The ledger ships client 16.402's.
-fn client15535(mut c: BattleConfig) -> BattleConfig {
-    c.calib.strike_reach = StrikeReach::Client16635BuildingSquareStrict;
-    c.calib.strike_tie_break = StrikeTieBreak::Client16402NearestCentreThenEarliest;
     c
 }
 
@@ -118,18 +109,37 @@ fn three_strikes_land_on_d_plus_10_19_and_28_the_highest_hp_first() {
     assert_eq!(got, vec![(10, ids[1], dmg), (19, ids[2], dmg), (28, ids[0], dmg)], "the strikes (tick, target, loss)");
 }
 
-/// Plant: strike_tie_by_slot.
+/// An exact distance tie (spells.STRIKE_TIE_BREAK = client16402_nearest_centre_then_earliest: the hp, then the nearer, then
+/// the earlier created): two Red Knights of one hp, 600 either side of an unsnapped tap, put back on their points before
+/// every tick and swinging at a Blue Golem 1,500 north of them, in their reach, so neither walks off its point inside a
+/// tick. Plant: strike_tie_by_slot.
 #[test]
 fn a_tie_goes_to_the_earlier_created() {
-    let mut s = BattleState::new(0, client15535(config()));
+    let mut s = BattleState::new(0, unsnapped());
     // One at a time, so the call order is the creation order. A batch creates in its own order, by the Red frame,
-    // which is rotated: it would create the Knight at x 9500 first.
-    let first = s.scenario_spawn_now(Team::Red, "Knight", at((8500, 22000)), Some(1300)).expect("spawn");
-    let second = s.scenario_spawn_now(Team::Red, "Knight", at((9500, 22000)), Some(1300)).expect("spawn");
+    // which is rotated: it would create the Knight at x 9600 first.
+    let (pa, pb) = ((8400, 22000), (9600, 22000));
+    let first = s.scenario_spawn_now(Team::Red, "Knight", at(pa), Some(1300)).expect("spawn");
+    let second = s.scenario_spawn_now(Team::Red, "Knight", at(pb), Some(1300)).expect("spawn");
+    s.scenario_spawn_now(Team::Blue, "Golem", at((9000, 23500)), None).expect("the Golem");
     assert!(s.entity(first).unwrap().team_seq < s.entity(second).unwrap().team_seq, "the scene drifted: the first spawn is not the earlier created");
     let ids = [first, second];
-    let got = losses(&mut s, &ids, at((9000, 22000)), 12);
-    assert_eq!(got.first().map(|g| (g.0, g.1)), Some((10, ids[0])), "the first strike: {got:?}");
+    s.spawn_unit(Team::Blue, "Lightning", at((9000, 22000)), None).expect("cast Lightning");
+    let mut got = Vec::new();
+    for k in 0..12u32 {
+        assert!(s.debug_set_pos(first, at(pa)) && s.debug_set_pos(second, at(pb)));
+        let before = ids.map(|id| s.entity(id).map_or(0, |v| v.hp));
+        s.tick();
+        let now = ids.map(|id| s.entity(id).map_or(0, |v| v.hp));
+        // the strike's pick (D + 9) reads the points after the tick's move: both still 600 from the centre
+        if k == 9 {
+            for (id, p) in [(first, pa), (second, pb)] {
+                assert_eq!(s.entity(id).map(|v| v.pos), Some(at(p)), "the scene drifted: a Knight left its point on the strike's tick (no exact tie)");
+            }
+        }
+        got.extend((0..2).filter(|&j| now[j] < before[j]).map(|j| (k, ids[j])));
+    }
+    assert_eq!(got.first().copied(), Some((10, ids[0])), "the first strike: {got:?}");
 }
 
 /// Plants: strike_crown_from_area, strike_repeats_target.
@@ -146,8 +156,8 @@ fn a_princess_tower_alone_loses_a_quarter_of_one_strike_once() {
     assert_eq!(got, vec![(10, tower.0, want)], "one strike, 25 % of it, ceil");
 }
 
-/// Test 5's scene under `cfg`: the tick (k) the Cannon first loses a strike, if it does, and its distance from the strike
-/// centre and Radius + its radius, native.
+/// A Red Cannon and a Blue Lightning tapped south of it, 80 past Radius + its radius, under `cfg`: the tick (k) the Cannon
+/// first loses a strike, if it does, and its distance from the strike centre and Radius + its radius, native.
 fn margin_cannon(cfg: BattleConfig) -> (Option<u32>, i64, i64) {
     let mut s = BattleState::new(0, cfg);
     let c = s.scenario_spawn_now(Team::Red, "Cannon", at((9000, 22000)), None).expect("spawn");
@@ -181,17 +191,9 @@ fn margin_cannon(cfg: BattleConfig) -> (Option<u32>, i64, i64) {
     (hit, d, (3500 + r) as i64)
 }
 
-/// Plant: strike_reach_bare.
-#[test]
-fn a_target_within_the_170_margin_is_struck() {
-    let (hit, d, bare) = margin_cannon(client15535(unsnapped()));
-    assert!(d > bare && d <= bare + 170, "the scene drifted: the Cannon stands {d} from the strike centre, not in ({bare}, {}]", bare + 170);
-    assert_eq!(hit, Some(10), "a Cannon {d} away (Radius + r = {bare}) is struck on D + 9, its loss on D + 10");
-}
-
 /// spells.STRIKE_REACH = radius_plus_target_radius, shipped for client 16.402 from parity r73 to r93 (r73's census of the live9 set: a troop
-/// counts only within Radius + its collision radius, no + 170): test 5's Cannon, within the + 170 but past Radius + its
-/// radius, is not struck; under client 15.535.29's arm (test 5) it is.
+/// counts only within Radius + its collision radius, no + 170): `margin_cannon`'s Cannon, within the + 170 but past Radius +
+/// its radius, is not struck (client 15.535.29's arm, removed in RoyaleSim 0.1.62, struck it).
 #[test]
 fn under_radius_plus_target_radius_a_target_in_the_170_margin_is_not_struck() {
     let mut cfg = unsnapped();
@@ -219,61 +221,6 @@ fn a_striking_areas_clock_is_state() {
     assert!(hashed, "a save edited only in a striking area's clock loads under the old hash: the clock is not hashed");
 }
 
-/// Plant: strike_ignores_next_position.
-#[test]
-fn a_knight_about_to_leave_reach_is_not_struck() {
-    // A red Knight walks south and east, away from a Lightning cast north of it. It gains about 40 on the edge each
-    // tick, so it starts from a band of edges (3070 to 3670): on some of them the strike tick finds it inside reach
-    // and its next step outside. The tap is 6000 from the Red king tower (radius 1400), out of its reach: a tower in
-    // reach outranks the Knight and takes the strike, whatever the Knight does.
-    let (mut found, mut control) = (false, false);
-    for off in (0..=600).step_by(10) {
-        let tap = at((9000, 23000));
-        let r = card_stat(&BattleState::new(0, config()), "Knight").collision_radius / K;
-        let start = Vec2::new(tap.x, tap.y - (3500 + 170 + r - 600 + off) * K);
-        let mut s = BattleState::new(0, client15535(unsnapped()));
-        let k = s.scenario_spawn_now(Team::Red, "Knight", start, None).expect("spawn");
-        s.spawn_unit(Team::Blue, "Lightning", tap, None).expect("cast Lightning");
-        let mut centre = None;
-        let (mut at9, mut lost10) = (None, false);
-        for t in 0..11u32 {
-            let before = s.entity(k).map(|v| (v.pos, v.hp));
-            s.tick();
-            if centre.is_none() {
-                centre = s.spells().iter().find_map(|sp| match &sp.motion {
-                    SpellMotion::Strikes { pos, .. } => Some(*pos),
-                    _ => None,
-                });
-            }
-            let now = s.entity(k).map(|v| (v.pos, v.hp));
-            if t == 9 {
-                at9 = now.map(|n| (n.0, before.map_or(n.0, |b| b.0)));
-            }
-            if t == 10 {
-                lost10 = matches!((before, now), (Some(b), Some(n)) if n.1 < b.1);
-            }
-        }
-        let (Some(c), Some((p9, p8))) = (centre, at9) else { continue };
-        let edge = |p: Vec2| {
-            let (dx, dy) = ((p.x / K - c.x / K) as i64, (p.y / K - c.y / K) as i64);
-            isqrt(dx * dx + dy * dy) - r as i64
-        };
-        let next = Vec2::new(p9.x + (p9.x - p8.x), p9.y + (p9.y - p8.y));
-        if edge(p9) <= 3670 && edge(next) > 3670 {
-            found = true;
-            assert!(!lost10, "offset {off}: the Knight, {} inside the edge now and {} outside next, was struck", 3670 - edge(p9), edge(next) - 3670);
-        }
-        // The control: inside reach now and next, the Knight is struck. Without it, a strike taken by something else
-        // would pass the case above.
-        if edge(p9) <= 3670 && edge(next) <= 3670 {
-            control = true;
-            assert!(lost10, "offset {off}: the Knight, inside reach now and next, was not struck");
-        }
-    }
-    assert!(found, "the scene drifted: no start put the walking Knight inside reach on the strike tick and outside next");
-    assert!(control, "the scene drifted: no start kept the walking Knight inside reach now and next");
-}
-
 /// Two Red Knights of one hp, the earlier created 2,000 from a Blue Lightning's centre and the later 500 from it, under
 /// spells.STRIKE_TIE_BREAK = `arm`: the first strike's victim, by its creation (0 the earlier, 1 the later).
 fn tie_by_distance(arm: StrikeTieBreak) -> usize {
@@ -298,8 +245,7 @@ fn under_client16402_nearest_centre_a_tie_goes_to_the_nearer_knight() {
 }
 
 /// Since parity r96 for clients 16.402 and 16.635 (edge_within_radius_plus_170_now_and_next since parity r94,
-/// radius_plus_target_radius for client 16.402 from parity r73 to r93; client 15.535.29 keeps
-/// edge_within_radius_plus_170_now_and_next).
+/// radius_plus_target_radius for client 16.402 from parity r73 to r93).
 #[test]
 fn the_shipped_arm_is_client16635_building_square_strict() {
     assert_eq!(

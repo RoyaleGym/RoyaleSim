@@ -12,7 +12,9 @@
 //! PLANT (regression): slap_flight_ground_target -> `a_ground_only_holder_lets_a_thrown_unit_go` red.
 //!   RUSTFLAGS='--cfg clash_plant="slap_flight_ground_target"' CARGO_TARGET_DIR=target/plant cargo test --profile gate
 //!   --test slap_flight_targets
-//! PLANT (regression): slap_flight_held_past_sight -> `a_chasing_bat_lets_a_thrown_unit_go_past_its_sight_under_client15535_let_go` red.
+//! PLANT (regression): slap_flight_held_past_sight turns no test here red. Every targeting.CHASE_HOLD_BACKWARDS arm left
+//! since RoyaleSim 0.1.62 (chase_limit was removed) lets a flyer go past round sight, so the Bats' scene reads the same
+//! under either SLAP_FLIGHT_SIGHT_HOLD arm; telling them apart needs a holder that does not fly.
 //!
 //! targeting.SLAP_FLIGHT_SIGHT_HOLD = client15535_let_go (client 15.535.29, sp-il-04cb t1885-t1899: 4 of 4 Bats chasing a
 //! thrown Ice Golemite let it go on the first tick past SightRange + both radii): a thrown target is not held past it.
@@ -109,10 +111,11 @@ const BATS_AT: (i32, i32) = (RED.0 + 4000, RED.1);
 
 /// From the throw on, every flight frame and every blue Bat holding the red Knight on the frame before: (its start-of-tick
 /// centre distance to the red Knight less its round sight, SightRange 5,500 + both radii, native; whether it still held the
-/// red Knight after the tick), under targeting.SLAP_FLIGHT_SIGHT_HOLD = `arm` and the client's chase arms
-/// (SLAP_FLIGHT_TARGETABILITY airborne, CHASE_HOLD_PAST_LIMIT troops kept, CHASE_DROP_MEASURE lane |dy|, CHASE_HOLD_BACKWARDS
-/// chase_limit: client 15.535.29's, under which a flyer holds past round sight). The Bats wait
-/// held at BATS_AT and chase from the throw, falling back 130 a tick on the 250 a tick flight.
+/// red Knight after the tick), under targeting.SLAP_FLIGHT_SIGHT_HOLD = `arm` and the chase arms (SLAP_FLIGHT_TARGETABILITY
+/// airborne, CHASE_HOLD_PAST_LIMIT inside_only, CHASE_DROP_MEASURE lane |dy|, CHASE_HOLD_BACKWARDS
+/// client16402_backwards_path_stored_all, under which a flyer never holds past round sight: client 15.535.29's troops_kept
+/// and chase_limit, under which it did, were removed in RoyaleSim 0.1.62). The Bats wait held at BATS_AT and chase from the
+/// throw, falling back 130 a tick on the 250 a tick flight.
 fn bat_holds(arm: SlapFlightSightHold) -> Vec<(i64, bool)> {
     let mut cfg: BattleConfig = config();
     cfg.calib.slap_flight_targetability = SlapFlightTargetability::Client15535Airborne;
@@ -175,13 +178,11 @@ fn bat_holds(arm: SlapFlightSightHold) -> Vec<(i64, bool)> {
     out
 }
 
-/// Plant: slap_flight_held_past_sight.
+/// No plant: under every CHASE_HOLD_BACKWARDS arm left a flyer lets go past round sight, so `held` reads the same here
+/// (see the header).
 #[test]
 fn a_chasing_bat_lets_a_thrown_unit_go_past_its_sight_under_client15535_let_go() {
     let new = bat_holds(SlapFlightSightHold::Client15535LetGo);
     assert!(new.iter().any(|&(past, _)| past > 0), "vacuous: no Bat held the thrown Knight past its sight: {new:?}");
     assert!(new.iter().all(|&(past, held)| past <= 0 || !held), "client15535_let_go: a Bat held the thrown Knight past its sight: {new:?}");
-    // NOT VACUOUS: held keeps it past sight.
-    let old = bat_holds(SlapFlightSightHold::Held);
-    assert!(old.iter().any(|&(past, held)| past > 0 && held), "held: no Bat held the thrown Knight past its sight: {old:?}");
 }

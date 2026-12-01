@@ -5,11 +5,10 @@
 //! does not separate the arms).
 //!
 //! The scene: a blue Knight walking its route on red's half toward the princess tower; a red Fireball knocks it back.
-//! On the tick its ladder ends its route is the one it held when the ladder began under client15535_kept, and empty
-//! under client16402_dropped.
+//! On the tick its ladder ends its route is empty (client16402_dropped).
 //!
-//! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
-//! ladder_end_route`): ladder_end_route_dropped -> `a_knockback_ladder_leaves_the_route_under_the_15535_arm` red.
+//! No plant: the kept arm and its plant were removed in RoyaleSim 0.1.62; the route-dropping code is unconditional
+//! (state.rs `phase_path16402_for`, the pushback tick).
 #![allow(unexpected_cfgs)]
 mod common;
 

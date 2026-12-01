@@ -519,10 +519,10 @@ fn a_press_under_a_freeze_waits_for_the_thaw() {
 #[test]
 fn a_cast_keeps_her_target_and_restarts_her_attack_clock() {
     // sp-h2 in miniature (client 15.535.29): she holds a far Knight when pressed and a nearer Knight stands in sight;
-    // she comes out of the 950 ms cast still on the far Knight, her attack progress and load timer 0 through the cast,
-    // and enters a fresh cycle on it (progress LoadTime + 50 = 350, load 300). The plant cast_releases_target (the lock
-    // let go for a rescan at the hold's end) turns this red. Under combat.PRESS_LOAD_TIMER = zeroed, the arm client 15.535.29
-    // runs (the 15.535.29 arm list, retired in RoyaleSim 0.1.62); the shipped client16402_runs_every_cast leaves her load timer running through the cast.
+    // she comes out of the 950 ms cast still on the far Knight, her attack progress 0 through the cast, and enters a fresh
+    // cycle on it (progress LoadTime + 50 = 350, load 300). The plant cast_releases_target (the lock let go for a rescan at
+    // the hold's end) turns this red. Under the shipped combat.PRESS_LOAD_TIMER = client16402_runs_every_cast her load timer
+    // runs down through the cast (client 15.535.29's zeroed, removed in RoyaleSim 0.1.62, zeroed it at the press).
     let mut cfg = config();
     cfg.calib.press_load_timer = PressLoadTimer::Client16402RunsEveryCast;
     let (mut s, hid) = hero_on_first_frame(cfg, vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], "Musketeer", "Musketeer_hero", t(900, 800));
@@ -548,7 +548,7 @@ fn a_cast_keeps_her_target_and_restarts_her_attack_clock() {
         assert_eq!(h.target, Some(far), "she keeps the far Knight through the cast and after it");
         if h.stun_ms > 0 {
             held += 1;
-            assert_eq!((h.attack_ms, h.attack_load_ms), (0, 0), "the cast restarts her attack clock");
+            assert_eq!(h.attack_ms, 0, "the cast restarts her attack progress (her load timer runs through it: client16402_runs_every_cast)");
         } else if held > 0 && h.attack_ms > 0 {
             first_attack = Some((h.attack_ms, h.attack_load_ms));
             break;

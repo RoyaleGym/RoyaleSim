@@ -7,6 +7,9 @@
 //!   - each of them lost 42 on H+9 (the buff's 400 ms HitFrequency from its first application on H+1) and nothing more
 //!     from that area.
 //!
+//! Under the shipped status.ATTRACT_ONSET = client16402_area_plus_1 (client 16.635, parity r103: 6 of 6 first pulls on H+3,
+//! 7 of 7 pulses on H+10) the riding area's whole clock runs a tick later: pulls on H+3 through H+12, the pulse on H+10.
+//!
 //! Read off the table, not measured: her own buff after each hit (Valkyrie_NotPushed_BUF, NO_PUSHED_BY_ENEMY, 500 ms).
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
@@ -33,8 +36,8 @@ fn battle() -> BattleState {
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
-    // status.ATTRACT_ONSET = client_next_tick, the client's reading (the shipped area_first_tick pulls a tick early, as
-    // it does the Tornado's).
+    // status.ATTRACT_ONSET = client16402_area_plus_1, the shipped arm: the riding area's clock a tick after client
+    // 15.535.29's (spell.rs `riding_late`).
     cfg.calib.attract_onset = AttractOnset::Client16402AreaPlus1;
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
@@ -84,7 +87,7 @@ fn each_hit_pulls_the_enemies_around_her_from_the_second_tick_for_ten() {
     let toward = n(9000, 13500).sub(n(6000, 14500));
     for (k, p) in pull.iter().enumerate().take(h + 26).skip(h.saturating_sub(5)) {
         let pulled = *p != Vec2::default();
-        assert_eq!(pulled, (h + 2..=h + 11).contains(&k), "frame H{:+}: pull {p:?}", k as i64 - h as i64);
+        assert_eq!(pulled, (h + 3..=h + 12).contains(&k), "frame H{:+}: pull {p:?}", k as i64 - h as i64);
         if pulled {
             let dot = i64::from(p.x) * i64::from(toward.x) + i64::from(p.y) * i64::from(toward.y);
             let cross = (i64::from(p.x) * i64::from(toward.y) - i64::from(p.y) * i64::from(toward.x)).abs();
@@ -99,8 +102,8 @@ fn the_tornado_pulses_42_once_on_the_ninth_tick() {
     let (_, base_gi) = scene("Valkyrie");
     let h = first_hit(&evo_kn);
     let extra: Vec<i32> = evo_gi.iter().zip(&base_gi).map(|(e, b)| e.1 - b.1).collect();
-    assert_eq!(extra[h + 9], 42, "the buff's pulse on H+9: {:?}", &extra[h..h + 12]);
-    for k in (h..h + 26).filter(|k| *k != h + 9) {
+    assert_eq!(extra[h + 10], 42, "the buff's pulse on H+10: {:?}", &extra[h..h + 12]);
+    for k in (h..h + 26).filter(|k| *k != h + 10) {
         assert_eq!(extra[k], 0, "no other pulse from that area: H{:+}", k as i64 - h as i64);
     }
 }

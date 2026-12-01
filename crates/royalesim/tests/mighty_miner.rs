@@ -291,10 +291,8 @@ fn trigger_hit(arm: royalesim::state::LaneSwitchUnderTick, put_after: u32) -> (i
 #[test]
 fn under_client16635_trigger_tick_a_shot_on_the_trigger_tick_does_not_land() {
     use royalesim::state::LaneSwitchUnderTick as U;
-    for arm in [U::Client16635TriggerTick] {
-        let (a, b, _, _) = trigger_hit(arm, 8);
-        assert!(a > b, "{arm:?}: the shot on P + 9 did not land ({a} -> {b})");
-    }
+    let (a, b, _, _) = trigger_hit(U::Client16635TriggerTick, 8);
+    assert!(a > b, "client16635_trigger_tick: the shot on P + 9 did not land ({a} -> {b})");
     let (a, b, r10, r11) = trigger_hit(U::Client16635TriggerTick, 9);
     assert_eq!(a, b, "client16635_trigger_tick: the shot on the trigger tick landed ({a} -> {b})");
     assert_eq!(r10, (AT, true), "client16635_trigger_tick: P + 10, on his point and under ground");

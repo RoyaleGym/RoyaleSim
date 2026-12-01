@@ -59,8 +59,9 @@ struct Row {
 
 fn scene() -> (BattleState, EntityId, EntityId) {
     let mut cfg = config_pre_flip();
-    // combat.DEFLECT_CATCH: a client 15.535.29 scene runs that client's flat_edge (the 15.535.29 arm list, retired in RoyaleSim 0.1.62; client 16.635's
-    // client16635_flight_height sends a return from the caught shot's own point, a tick nearer her).
+    // combat.DEFLECT_CATCH: the only arm, client 16.635's client16635_flight_height (client 15.535.29's flat_edge, which
+    // these scenes were measured on, was removed in RoyaleSim 0.1.62). A Musketeer has no flight row, so her shot is caught
+    // on the ground plane as under flat_edge, but its return flies from the caught shot's own point, a tick nearer her.
     cfg.calib.deflect_catch = DeflectCatch::Client16635FlightHeight;
     cfg.decks = [DECK.iter().map(|s| s.to_string()).collect(), DECK.iter().map(|s| s.to_string()).collect()];
     cfg.card_level = [11, 11];
@@ -121,13 +122,14 @@ fn the_deflect_holds_the_monk_cuts_every_hit_to_35_percent_and_sends_the_shots_b
     let full: Vec<usize> = on_monk.iter().filter(|d| d.1 == 217).map(|d| d.0).collect();
     assert!(reduced.len() >= 3, "the active window cuts her shots to 75: {on_monk:?}");
     assert!(full.iter().all(|&k| k < reduced[0] || k > *reduced.last().unwrap()), "no full shot inside the active window: {on_monk:?}");
-    // Each reduced shot comes back at her for its full 217 (the last may find less hp left than that), six ticks after
-    // it lands on him, as measured.
+    // Each reduced shot comes back at her for its full 217 (the last may find less hp left than that), five ticks after
+    // it lands on him: from the caught shot's own point (client16635_flight_height), a tick before 15.535.29's six from
+    // his centre.
     let mut left = start.1;
     let back: Vec<(usize, i32)> = on_musk.iter().copied().filter(|d| d.0 > reduced[0]).collect();
     assert_eq!(back.len(), reduced.len(), "each reduced shot comes back at her: on her {on_musk:?}, on him {on_monk:?}");
     for (r, (b, dmg)) in reduced.iter().zip(&back) {
-        assert_eq!(b - r, 6, "her shot comes back six ticks after it lands on him: {r} -> {b}");
+        assert_eq!(b - r, 5, "her shot comes back five ticks after it lands on him (client16635_flight_height: from the caught shot's own point): {r} -> {b}");
         assert_eq!(*dmg, 217.min(left), "the return deals her shot's full damage: {on_musk:?}");
         left -= dmg;
     }

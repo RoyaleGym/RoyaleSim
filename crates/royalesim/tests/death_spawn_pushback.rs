@@ -31,8 +31,8 @@
 //!      -- death_slide_never (and death_slide_unclamped on the last tick, under current_ray);
 //!   4. the clamp, under current_ray by name: six Pups, contact and all, never pass
 //!      DeathSpawnRadius and stop on it -- death_slide_unclamped;
-//!   5. a sliding member takes no target, and takes one once the slide is over
-//!      -- death_slide_targets;
+//!   5. (retired in r104: under the shipped spawner.DEATH_SLIDE_TARGET a sliding member decides, item 16; the scene that
+//!      held its target to the slide's end ran the removed arms);
 //!   6. the control: the Battle Ram's Barbarians keep the facing ring at 600 under the new
 //!      arm -- death_ring_slide_ignores_flag;
 //!   7. the control: the old arm, the engine before the round-6 flip (client_ring_slide
@@ -353,51 +353,6 @@ fn the_pups_never_pass_the_radius_and_stop_on_it() {
         }
     }
     assert!(ended.iter().all(Option::is_some), "a Pup never finished its slide: {ended:?}");
-}
-
-// ---------------------------------------------------------------------------
-// (5) neither walking nor attacking
-
-#[test]
-fn a_sliding_member_takes_no_target_until_the_slide_is_over() {
-    // Plant death_slide_targets: the Pups take the Knight on the first tick.
-    // The engine's arms this scene measures: spawner.DEATH_SPAWN_BIRTH_TARGET = none and spawner.DEATH_SLIDE_TARGET =
-    // held_to_slide_end (under the shipped client16635_birth_scan + client16635_decides_while_sliding a member decides
-    // while it slides: the tests below).
-    let held = || {
-        let mut c = slide_config();
-        c.calib.death_spawn_birth_target = royalesim::state::DeathSpawnBirthTarget::Client16635BirthScan;
-        c.calib.death_slide_target = royalesim::state::DeathSlideTarget::Client16635DecidesWhileSliding;
-        c
-    };
-    let s0 = BattleState::new(7, held());
-    let at = spot(&s0);
-    // A Red Knight 3500 native up the arena from the death point: in every Pup's sight, a
-    // ground unit that cannot hit them and that they can hit, and nothing else of Red's in
-    // sight. It is not in contact with any Pup (air and ground do not touch).
-    let knight_at = Vec2::new(at.x, at.y + 3500 * K);
-    assert!(s0.arena().is_passable_ground(knight_at), "scene: the Knight's spot is dry ground");
-    let (mut s, ids) = kill(held(), "LavaHound", &[(Team::Red, "Knight", knight_at)]);
-    let knight = find_live(&s, Team::Red, "Knight")[0].id;
-    let mut was: Vec<bool> = ids.iter().map(|id| s.entity(*id).unwrap().death_slide_radius > 0).collect();
-    let mut took_it = false;
-    let mut slid = 0;
-    for tick in 1..=20 {
-        s.tick();
-        for (k, id) in ids.iter().enumerate() {
-            let e = s.entity(*id).unwrap();
-            if was[k] {
-                // the Target phase ran while the member was still sliding
-                slid += 1;
-                assert_eq!(e.target, None, "Pup {k} took a target on tick {tick}, mid-slide");
-            } else if e.target == Some(knight) {
-                took_it = true;
-            }
-            was[k] = e.death_slide_radius > 0;
-        }
-    }
-    assert!(slid > 0, "vacuous: no Pup was ever sliding");
-    assert!(took_it, "vacuous: no Pup took the Knight once its slide was over");
 }
 
 // ---------------------------------------------------------------------------

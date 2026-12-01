@@ -15,8 +15,9 @@ on the same tick. The Night Witch walks toward the Giant and emits her first two
 (255, 22). On the client the Bats' first frames are (10825, 13242) and (10599, 16170): each has taken its first
 step (spawner.SPAWNED_FIRST_STEP).
 
-WHICH ARM. client16402_measured is the shipped arm (client_rounded_facing_degree, the 15.535.29 reading, was removed in
-RoyaleSim 0.1.62). The test pins it BY NAME through the battle's calibration.
+WHICH ARM. client16402_measured, a candidate: the ledger ships client16402_octant_facing_degree, which
+crates/royalesim/tests/ring_degree.rs pins (client_rounded_facing_degree, the 15.535.29 reading, was removed in
+RoyaleSim 0.1.62). The test pins client16402_measured BY NAME through the battle's calibration.
 """
 
 from __future__ import annotations
@@ -66,7 +67,7 @@ def first_bats(arm):
     raise AssertionError("the Night Witch emitted no Bats within 200 steps")
 
 
-def test_the_shipped_arm_puts_the_ring_one_degree_short():
+def test_the_measured_arm_puts_the_ring_one_degree_short():
     _, bats, _, witch = first_bats(OLD_ARM)
     assert tuple(witch[F["facing"]]) == (255, 22), f"precondition: the witch faces {witch[F['facing']]}, not (255, 22)"
     assert bats == ENGINE_BATS, f"client16402_measured: the first Bats stand at {bats}, not {ENGINE_BATS}"

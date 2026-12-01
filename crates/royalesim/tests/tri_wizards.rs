@@ -36,10 +36,9 @@
 //!   6. an idle enemy Cannon that reaches one unit alone first targets the TriWizard on C + 6, its next frame, and each
 //!      wizard on C + 8, its next (spells.DEPLOY_AREA_CHARACTER_FIRST_FRAME = client16635_unseen_on_creation_tick,
 //!      shipped by parity r90); none waits for its 8th frame, as a Graveyard's Skeleton does. In the client's own scene
-//!      the Knight takes the TriWizard on C + 6 and the Ice Wizard on C + 8, as the client's did. Under
-//!      seen_on_creation_tick, the arm the 15.535.29 arm list, retired in RoyaleSim 0.1.62 keeps for client 15.535.29, each wizard is taken on C + 7, its
-//!      first frame (a wizard is created in the Spawn phase, before the Target phase of its first tick), a frame before
-//!      the client's Knight.
+//!      the Knight takes the TriWizard on C + 6 and the Ice Wizard on C + 8, as the client's did. (Under
+//!      seen_on_creation_tick, client 15.535.29's arm, retired in RoyaleSim 0.1.62, each wizard was taken on C + 7, its
+//!      first frame: a wizard is created in the Spawn phase, before the Target phase of its first tick.)
 //!
 //! The owner's fast lane for new cards: no ledger arm (one behaviour per card, a plain test that the card puts down
 //! what the client puts down). One plant, for the rule an enemy reads, compiled in with `--cfg clash_plant="..."`
@@ -58,7 +57,7 @@ use common::*;
 use royalesim::card::{CardDb, CardSource, SpawnOffset, SpawnVia, SpellShape, UnitRef};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::spell::SpellMotion;
-use royalesim::state::{BattleConfig, BattleState, DeployAreaCharacterFirstFrame};
+use royalesim::state::{BattleConfig, BattleState};
 use royalesim::{EntityId, Team};
 use std::collections::BTreeMap;
 
@@ -315,15 +314,6 @@ fn first_targeted(cfg: BattleConfig) -> BTreeMap<String, (u32, u32)> {
     taken
 }
 
-/// The shipped config under spells.DEPLOY_AREA_CHARACTER_FIRST_FRAME = seen_on_creation_tick, the arm client 15.535.29
-/// keeps (the 15.535.29 arm list, retired in RoyaleSim 0.1.62).
-fn seen_on_creation_tick() -> BattleConfig {
-    let mut cfg = config();
-    assert_eq!(cfg.calib.deploy_area_character_first_frame, DeployAreaCharacterFirstFrame::Client16635UnseenOnCreationTick, "the shipped arm");
-    cfg.calib.deploy_area_character_first_frame = DeployAreaCharacterFirstFrame::Client16635UnseenOnCreationTick;
-    cfg
-}
-
 /// Plant: deploy_spawn_area_acquire_delayed.
 #[test]
 fn no_unit_of_the_area_waits_for_its_eighth_frame() {
@@ -336,7 +326,6 @@ fn no_unit_of_the_area_waits_for_its_eighth_frame() {
         "(first frame, first frame an idle enemy Cannon targets it), from C: each unit on its next frame; \
          a death spawn's or a Graveyard Skeleton's delay would put each one 7 frames after its first"
     );
-    assert_eq!(first_targeted(seen_on_creation_tick()), want((7, 7)), "under seen_on_creation_tick each wizard on its first frame");
 }
 
 /// The client's scene, sweep-TriWizards (client 15.535.29): a Red Knight played at (9500, 18499) on tick 100 walks the
@@ -376,11 +365,6 @@ fn in_the_clients_scene_the_knight_takes_the_triwizard_on_c_plus_6_and_the_ice_w
         the_knights_targets(config()),
         want(["PrincessTower", "PrincessTower", "TriWizards", "TriWizards", "IceWizard", "IceWizard"]),
         "the Knight's target from C + 4: the TriWizard on C + 6 and the Ice Wizard on C + 8, as the client's Knight"
-    );
-    assert_eq!(
-        the_knights_targets(seen_on_creation_tick()),
-        want(["PrincessTower", "PrincessTower", "TriWizards", "IceWizard", "IceWizard", "IceWizard"]),
-        "under seen_on_creation_tick the Ice Wizard on C + 7, a frame before the client's C + 8"
     );
 }
 

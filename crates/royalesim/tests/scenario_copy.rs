@@ -50,7 +50,7 @@ use common::*;
 use royalesim::combat::Projectile;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::spell::SpellMotion;
-use royalesim::state::{BattleConfig, BattleState, DoomedEta, LevelledSpawn};
+use royalesim::state::{BattleConfig, BattleState, LevelledSpawn};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -59,9 +59,6 @@ fn n(x: i32, y: i32) -> Vec2 {
 
 fn battle() -> BattleState {
     let mut cfg: BattleConfig = config();
-    // A copy re-registers its shot's doomed-set ETA on its next Target phase (targeting.DOOMED_ETA); the field-for-field
-    // copy checks run the step count.
-    cfg.calib.doomed_eta = DoomedEta::Client16635LaunchFloor;
     cfg.decks = [vec!["BabyDragon".into(), "Knight".into(), "Fireball".into(), "Mirror".into()], vec!["Knight".into(), "Golem".into()]];
     cfg.forms = [vec![1, 0, 0, 0], Vec::new()];
     cfg.card_level = [11, 11];
@@ -431,9 +428,11 @@ fn a_unit_put_down_mid_deploy_deploys_as_a_played_one() {
     assert!(format!("{e:?}").contains("no deploy time"), "{instant}: {e:?}");
 }
 
-/// A shot as the copy compares it: its own fields, without the board's ids (target, firer), its point and carry.
+/// A shot as the copy compares it: its own fields, without the board's ids (target, firer), its point and carry, and its
+/// doomed-set ETA (targeting.DOOMED_ETA = client16635_launch_floor: a fired shot registers it on the first Target phase it
+/// stands through; a copy's registers on its next).
 fn shot_fields(p: &Projectile) -> Projectile {
-    Projectile { pos: Vec2::default(), frac: Vec2::default(), fresh: false, target: EntityId::default(), firer: None, ..p.clone() }
+    Projectile { pos: Vec2::default(), frac: Vec2::default(), fresh: false, target: EntityId::default(), firer: None, doom_eta: None, ..p.clone() }
 }
 
 /// The tick, of `ticks`, on which the red Knight `k` held at `p` first loses hitpoints, and that loss.

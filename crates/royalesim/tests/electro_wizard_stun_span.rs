@@ -19,11 +19,11 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, HitStunSpan, ReflectRanged};
+use royalesim::state::{BattleState, DirectHitBuffCountdown, HitStunSpan, ReflectRanged};
 use royalesim::Team;
 
 /// Under `arm`: the consecutive ticks, from the first on which the Knight's stun timer is set, on which it is above 0, and
-/// the timer's value on that first tick (the stun's BuffTime, ms).
+/// the timer's value on that first tick (ms).
 fn held_ticks(arm: HitStunSpan) -> (u32, i32) {
     let mut cfg = config();
     cfg.calib.hit_stun_span = arm;
@@ -54,14 +54,23 @@ fn held_ticks(arm: HitStunSpan) -> (u32, i32) {
     panic!("the scene drifted: the Knight was never stunned, or never freed");
 }
 
-/// status.HIT_STUN_SPAN = client16402_full_span_from_next_tick: the Electro Wizard's stun holds one tick longer than its
-/// BuffTime's ticks. Plant: hit_stun_from_landing (its BuffTime's ticks).
+/// status.HIT_STUN_SPAN = client16402_full_span_from_next_tick: the Electro Wizard's stun holds a tick longer than the
+/// BuffTime its instant hit lands. That hit is counted down on its landing tick (combat.DIRECT_HIT_BUFF_COUNTDOWN =
+/// client15535_landing_tick: BuffTime - TICK_MS) and the span gives the tick back, so the Knight's timer reads BuffTime on
+/// the zap's tick and runs BuffTime / TICK_MS ticks. Plant: hit_stun_from_landing (BuffTime - TICK_MS, a tick fewer).
 #[test]
 fn under_client16402_full_span_from_next_tick_an_electro_wizard_stun_holds_a_tick_longer() {
-    let (n, buff_ms) = held_ticks(HitStunSpan::Client16402FullSpanFromNextTick);
-    let span = (buff_ms / config().calib.tick_ms) as u32;
-    assert!(span >= 5, "the scene drifted: the stun's BuffTime is {buff_ms} ms");
-    assert_eq!(n, span + 1, "client16402_full_span_from_next_tick: not one tick longer than its BuffTime's {span}");
+    let (n, first) = held_ticks(HitStunSpan::Client16402FullSpanFromNextTick);
+    let s = BattleState::new(0, config());
+    assert_eq!(s.config().calib.direct_hit_buff_countdown, DirectHitBuffCountdown::Client15535LandingTick, "the shipped combat.DIRECT_HIT_BUFF_COUNTDOWN this scene reads");
+    let tick = s.config().calib.tick_ms;
+    let buff_ms = card_stat(&s, "ElectroWizard").attack_buff.expect("data: the Electro Wizard's ZapFreeze").time_ms;
+    assert!(buff_ms / tick >= 5, "the scene drifted: the stun's BuffTime is {buff_ms} ms");
+    assert_eq!(
+        (first, n),
+        (buff_ms, (buff_ms / tick) as u32),
+        "client16402_full_span_from_next_tick: the landing tick's BuffTime - TICK_MS and the span's tick back (BuffTime {buff_ms} ms)"
+    );
 }
 
 /// Under `arm`: the consecutive ticks, from the first on which the Cannon's stun timer is set, on which it is above 0 (the

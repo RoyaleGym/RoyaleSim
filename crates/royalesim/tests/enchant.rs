@@ -404,8 +404,13 @@ fn picks_the_nearest_troops_air_in_buildings_out() {
     let knight = the(&s, Team::Blue, "Knight");
     assert_eq!(picks.len(), 2, "two places: {picks:?}");
     assert!(picks.contains(&knight), "the nearest, the Knight, though the Archers were played first: {picks:?}");
-    // enchant.PICK_ORDER = creation, named: the Archers, played first.
-    let (s, picks) = first_picks(with(|c| c.enchant_pick_order = EnchantPickOrder::Creation), &[("Archer", (14500, 8500)), ("Knight", (14500, 11500))]);
+    // enchant.PICK_ORDER = creation, named: the Archers, played first. Launched at the pick (enchant.LAUNCH_DELAY =
+    // at_pick), so no claim (enchant.LAUNCH_TARGETS = client16635_regathered_at_claim, nearest first) replaces the look's.
+    let creation = |c: &mut Calib| {
+        c.enchant_pick_order = EnchantPickOrder::Creation;
+        c.enchant_launch_delay = EnchantLaunchDelay::AtPick;
+    };
+    let (s, picks) = first_picks(with(creation), &[("Archer", (14500, 8500)), ("Knight", (14500, 11500))]);
     assert!(!picks.contains(&the(&s, Team::Blue, "Knight")), "creation: the two Archers, played first: {picks:?}");
     // The filter scene: a Cannon 2000 behind him, Minions 5000 behind: the Minions, air, and never the building.
     let (s, picks) = first_picks(shipped(), &[("Cannon", (14500, 12500)), ("Minions", (14500, 9500))]);

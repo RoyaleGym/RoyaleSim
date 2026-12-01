@@ -4,12 +4,14 @@
 //! THE MEASUREMENTS (client 15.535.29, sp-form-Pekka-evo-s0): a Skeleton she killed on t1305 healed her 168 on t1315, a
 //! Knight she killed on t1376 healed her 320 on t1386, and nothing else moved her hitpoints up.
 //! Oracle's sp-pekka-heal-*: a level-14 Knight healed her 320 (its size at level 10), a P.E.K.K.A. 606, and a Giant
-//! killed at her full hitpoints nothing (no overheal, the rows' 150 notwithstanding).
+//! killed at her full hitpoints nothing (no overheal, the rows' 150 notwithstanding). That heal at the kill (buff_at_kill)
+//! was removed in RoyaleSim 0.1.62: the shipped combat.EVO_KILL_HEAL = client16402_flight_overheal flies the heal the
+//! 160402017 table's flight_ms (700) and lands it once on the kill + 15, up to the rows' overheal, so this file's scenes run
+//! on that table: the heals' sizes as measured, on the kill + 15.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! evo_pekka`):
 //!   - kill_heal_never -> every test red;
-//!   - kill_heal_overheals -> `a_kill_heals_her_no_higher_than_her_maximum` red;
 //!   - kill_size_at_own_level -> `the_victims_size_is_its_hitpoints_at_level_10` red;
 //!   - kill_heal_at_kill, kill_heal_flight_capped -> `under_client16402_flight_overheal_a_kill_heals_her_once_on_the_kill_plus_15`
 //!     red (the first everywhere, the second on the overheal).
@@ -26,8 +28,11 @@ fn n(x: i32, y: i32) -> Vec2 {
 }
 
 fn battle(red_level: u8) -> BattleState {
-    let mut cfg: BattleConfig = config();
-    // Client 15.535.29's heal at the kill (this file's measurements; client 16.402's flight ships, `after_a_kill_16402`).
+    // The 160402017 table, whose kill heal has its flight (flight_ms 700; the 15.535 table has none), under the only
+    // combat.EVO_KILL_HEAL arm (`after_a_kill_16402`'s).
+    let table = royalesim::state::CardTable::Client160402017;
+    let mut cfg = BattleConfig::with_cards(royalesim::card::CardDb::load_table(table).expect("the 160402017 table"));
+    cfg.calib.card_table = table;
     cfg.calib.evo_kill_heal = EvoKillHeal::Client16402FlightOverheal;
     cfg.decks = [vec!["Pekka".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
@@ -76,28 +81,21 @@ fn after_a_kill(red_level: u8, victim: &str, hp: i32) -> Vec<i32> {
     hps
 }
 
-/// Her hitpoints after a kill: unchanged for 9 ticks, `heal` more on the 10th, unchanged again after it.
+/// Her hitpoints after a kill: unchanged for 14 ticks, `heal` more on the 15th, unchanged again after it.
 fn assert_one_heal(victim: &str, hps: &[i32], heal: i32) {
     let k = hps[0];
-    assert!(hps[1..10].iter().all(|h| *h == k), "{victim}: moved before the kill + 10: {hps:?}");
-    assert_eq!(hps[10], k + heal, "{victim}: the heal on the kill + 10: {hps:?}");
-    assert!(hps[11..].iter().all(|h| *h == k + heal), "{victim}: moved after the heal: {hps:?}");
+    assert!(hps[1..15].iter().all(|h| *h == k), "{victim}: moved before the kill + 15: {hps:?}");
+    assert_eq!(hps[15], k + heal, "{victim}: the heal on the kill + 15: {hps:?}");
+    assert!(hps[16..].iter().all(|h| *h == k + heal), "{victim}: moved after the heal: {hps:?}");
 }
 
 #[test]
-fn a_kill_heals_her_by_the_victims_size_one_heal_10_ticks_on() {
+fn a_kill_heals_her_by_the_victims_size_one_heal_15_ticks_on() {
     // A Skeleton (under 990 at level 10): the first heal, 132 a second, 337 at level 11, halved every 500 ms: 168. A
     // Knight (under 1990): 250, 640, 320. A Giant: 474, 1213, 606.
     for (victim, heal) in [("Skeleton", 168), ("Knight", 320), ("Giant", 606)] {
         assert_one_heal(victim, &after_a_kill(11, victim, 2000), heal);
     }
-}
-
-#[test]
-fn a_kill_heals_her_no_higher_than_her_maximum() {
-    // From her maximum, 3760, a Giant's 606 heals nothing; from 3400 it stops at 3760 (360).
-    assert_one_heal("Giant", &after_a_kill(11, "Giant", 3760), 0);
-    assert_one_heal("Giant", &after_a_kill(11, "Giant", 3400), 360);
 }
 
 #[test]

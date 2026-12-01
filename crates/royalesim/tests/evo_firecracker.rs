@@ -2,19 +2,21 @@
 //! EVO_SPARK_FIREWORKS; combat.rs `step_projectiles`; state.rs `phase_projectile`), at level 11.
 //!
 //! THE MEASUREMENTS (client 15.535.29, sp-form-Firecracker-evo-s0): its rocket landed on t964 by a Knight (the five
-//! sparks' 64 each, 320); the Knight lost 12 on t974 and every 5 ticks after while it stood in the area.
+//! sparks' 64 each, 320); the Knight lost 12 on t974 and every 5 ticks after while it stood in the area. Client 16.635's
+//! first pulse is a tick later, on the landing + 11 (spells.FIREWORKS_SCHEDULE, tests/fireworks_schedule.rs), as the
+//! scene runs.
 //! Read off the table, not measured: the sparks' own fireworks, where their flights end.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! evo_firecracker`):
 //!   - fireworks_never -> both tests red;
-//!   - fireworks_at_once -> `the_rockets_fireworks_pulse_12_from_ten_ticks_after_the_landing` red.
+//!   - fireworks_at_once -> `the_rockets_fireworks_pulse_12_from_eleven_ticks_after_the_landing` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, FireworksSchedule};
+use royalesim::state::{BattleConfig, BattleState};
 use royalesim::Team;
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -25,8 +27,6 @@ fn n(x: i32, y: i32) -> Vec2 {
 /// spark's end, 5000 on along the rocket's line: (the landing frame, the first Knight's and the second's hitpoints).
 fn scene() -> (usize, Vec<i32>, Vec<i32>) {
     let mut cfg: BattleConfig = config();
-    // client 15.535.29's measurement: its fireworks schedule (spells.FIREWORKS_SCHEDULE's own tests read both arms).
-    cfg.calib.fireworks_schedule = FireworksSchedule::Client16635ATickLater;
     cfg.decks = [vec!["Firecracker".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];
@@ -59,13 +59,14 @@ fn scene() -> (usize, Vec<i32>, Vec<i32>) {
 }
 
 #[test]
-fn the_rockets_fireworks_pulse_12_from_ten_ticks_after_the_landing() {
+fn the_rockets_fireworks_pulse_12_from_eleven_ticks_after_the_landing() {
     let (l, h1, _) = scene();
     let at_landing = h1[l];
     // Its next rocket comes 3000 ms on: through the landing + 50 the only damage is the fireworks' (12 every 5 ticks
-    // from the landing + 10: the area hangs its buff one HitSpeed after it is made, the buff pulses a period later).
+    // from the landing + 11 under the shipped spells.FIREWORKS_SCHEDULE = client16635_a_tick_later: the area hangs its
+    // buff HitSpeed + a tick after it is made, the buff pulses a period later; client 15.535.29's was the landing + 10).
     for k in l..=l + 50 {
-        let pulses = if k < l + 10 { 0 } else { ((k - l - 10) / 5 + 1) as i32 };
+        let pulses = if k < l + 11 { 0 } else { ((k - l - 11) / 5 + 1) as i32 };
         assert_eq!(h1[k], at_landing - 12 * pulses, "frame {k} (landed on {l}): {:?}", &h1[l..=l + 50]);
     }
 }

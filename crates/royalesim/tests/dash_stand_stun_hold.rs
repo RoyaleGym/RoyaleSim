@@ -9,8 +9,8 @@
 //! WHAT IS PINNED, on tests/dash_stand_clock.rs's scene (a Blue Mega Knight put down inside its trigger of a Red Knight):
 //!   1. a Zap on the standing Mega Knight: under the new arm it jumps 18 counted ticks after its first stand tick, the held
 //!      ticks left out; under ends (the vacuity check) a fresh stand runs from its retake;
-//!   2. a Hero Ice Wizard's cube on a standing Red Mega Knight: under the new arm it jumps sooner after the let-go than a fresh
-//!      stand would;
+//!   2. a Hero Ice Wizard's cube on a standing Red Mega Knight: under the new arm it jumps sooner after its retake than a
+//!      fresh stand of 18 ticks from the retake would (the retake + 17, (1)'s fresh stand under ends);
 //!   3. (1)'s Zap with the Knight brought into the Mega Knight's reach while the stun holds: under the new arm the paused stand
 //!      takes no swing on the first unheld tick and stands again (combat.DASH_STAND_ATTACK = client16635_stand_holds_attack: a
 //!      stand holds the attack); under ends (the vacuity check) he swings at the Knight on that tick.
@@ -125,7 +125,8 @@ fn ice_battle(arm: DashStandStunHold) -> BattleState {
 }
 
 /// What the cube scene gave: the first cube frame, the cube's last frame, whether the Mega Knight stood on the tick before the
-/// cube, its target and step on the last frame + 2 (the let-go tick), and its jump after the let-go.
+/// cube, its target and step on the last frame + 2 (the let-go tick), its jump after the let-go, and the first tick after
+/// the let-go tick it holds a target again (its retake).
 #[derive(Debug, PartialEq)]
 struct Cubed {
     first: u32,
@@ -134,6 +135,7 @@ struct Cubed {
     target2: Option<EntityId>,
     moved2: bool,
     jump: u32,
+    retake: Option<u32>,
 }
 
 /// The cube scene under `arm`, the Red Mega Knight put down at `m` (native millitiles; (9000, 12450) is 5,450 from the hero),
@@ -158,7 +160,7 @@ fn cubed(arm: DashStandStunHold, m: (i32, i32), g: (i32, i32)) -> Option<Cubed> 
     let mk = find_live(&s, Team::Red, "MegaKnight").first().map(|e| e.id).expect("the Mega Knight");
     let hp0 = s.entity(mk).expect("the Mega Knight").max_hp;
     let (mut pressed, mut first, mut last, mut stood) = (false, None, None, false);
-    let (mut target2, mut moved2) = (None, false);
+    let (mut target2, mut moved2, mut retake) = (None, false, None);
     let mut prev_state = 0;
     let mut prev = s.entity(mk).expect("the Mega Knight").pos;
     for _ in 0..260 {
@@ -188,8 +190,11 @@ fn cubed(arm: DashStandStunHold, m: (i32, i32), g: (i32, i32)) -> Option<Cubed> 
                 target2 = target;
                 moved2 = moved;
             }
+            if t > l + 2 && retake.is_none() && target.is_some() {
+                retake = Some(t);
+            }
             if t > l + 2 && step {
-                return Some(Cubed { first: first?, last: l, stood, target2, moved2, jump: t });
+                return Some(Cubed { first: first?, last: l, stood, target2, moved2, jump: t, retake });
             }
         } else if first.is_none() && step {
             return None; // it jumped before the cube came
@@ -199,8 +204,9 @@ fn cubed(arm: DashStandStunHold, m: (i32, i32), g: (i32, i32)) -> Option<Cubed> 
 }
 
 /// combat.DASH_STAND_STUN_HOLD = client16635_stand_kept_while_held, the let-go tick: a Hero Ice Wizard's cube catches a
-/// standing Red Mega Knight; on the cube's last frame + 2 it holds no target and walks. Plants: dash_stand_hold_ends,
-/// dash_hold_no_ice_grace.
+/// standing Red Mega Knight; on the cube's last frame + 2 it holds no target and walks, and the stand it kept jumps sooner
+/// after its retake than a fresh stand would (the retake + 17). Plants: dash_stand_hold_ends, dash_hold_no_ice_grace (a
+/// fresh stand from the retake).
 #[test]
 fn under_client16635_stand_kept_while_held_a_cube_let_go_tick_keeps_the_stand() {
     let g = (14300, 12450);
@@ -214,6 +220,11 @@ fn under_client16635_stand_kept_while_held_a_cube_let_go_tick_keeps_the_stand() 
     }
     let new = found.expect("the scene drifted: no Mega Knight stand caught by the cube");
     assert!(new.target2.is_none() && new.moved2, "client16635_stand_kept_while_held: the let-go tick walks: {new:?}");
+    let r = new.retake.expect("the scene drifted: no retake before the jump");
+    assert!(
+        r < new.jump && new.jump < r + 17,
+        "client16635_stand_kept_while_held: the kept stand jumps before a fresh 18-tick stand from the retake would ({new:?})"
+    );
 }
 
 /// Since parity r98 for clients 16.402 and 16.635 (ends before it; client 15.535.29 keeps ends).

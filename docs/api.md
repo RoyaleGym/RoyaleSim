@@ -146,7 +146,8 @@ current client's table from before its 2026-10-06 update; a wheel has no copy.
 
 **Older clients.** The engine models the current client, 16.635. The older clients' own mechanics were removed in
 RoyaleSim 0.1.62: `client_arms("15.535.29")` and `client_arms("16.402")` raise ValueError, and so does an override
-that names one of their removed values (the error names the value that remains). `client_arms("16.635")` is `{}`.
+that names a removed value whose engine branch is gone (the error names the value that remains).
+`client_arms("16.635")` is `{}`.
 
 ## Module-level helpers
 

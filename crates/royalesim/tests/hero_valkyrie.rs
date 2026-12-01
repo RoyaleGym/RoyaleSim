@@ -41,7 +41,8 @@ const DECK: [&str; 8] = ["Valkyrie", "Knight", "Archer", "Giant", "Musketeer", "
 fn battle() -> BattleState {
     let mut cfg: BattleConfig = config_pre_flip();
     // Since parity r98 clients 16.402 and 16.635 ship combat.SPIN_TARGETS, SPIN_CHAIN_END and SPIN_BLOWS at their
-    // client16635_* arms; these scenes are client 15.535.29's, which keeps the old arms (the 15.535.29 arm list, retired in RoyaleSim 0.1.62).
+    // client16635_* arms, the only ones since RoyaleSim 0.1.62; these scenes were read on client 15.535.29 (its old arms),
+    // and their blows fall on the begin + 1 and the begin + 5k (SPIN_BLOWS = client16635_before_move).
     cfg.calib.spin_targets = SpinTargets::Client16635GroundCharacters;
     cfg.calib.spin_chain_end = SpinChainEnd::Client16635WaitsAgain;
     cfg.calib.spin_blows = SpinBlows::Client16635BeforeMove;
@@ -137,18 +138,18 @@ fn giant_scene(frames: usize) -> (Vec<EntityId>, Vec<Frame>) {
 #[test]
 fn her_blow_falls_fourteen_times_five_ticks_apart_from_p_plus_1() {
     let (_, f) = giant_scene(72);
+    // Frame 0 is P + 1, the spin's begin: under combat.SPIN_BLOWS = client16635_before_move no blow on it, the first on the
+    // begin + 1 (P + 2) and the rest on the begin + 5k (P + 1 + 5k, to P + 66).
     let hp0 = f[0].reds[0].expect("the Giant").1;
-    // Frame 0 is P + 1: the first blow.
-    let before_first = hp0 + 97;
     let giant: Vec<i32> = f.iter().map(|x| x.reds[0].expect("the Giant").1).collect();
-    let mut want = before_first;
+    let mut want = hp0;
     for (k, hp) in giant.iter().enumerate().take(71) {
-        if k % 5 == 0 && k / 5 < 14 {
+        if k == 1 || (k % 5 == 0 && (5..=65).contains(&k)) {
             want -= 97;
         }
-        assert_eq!(*hp, want, "the Giant's hp on P + {} (a blow of 97 on P + 1 + 5k, 14 of them, and nothing else)", k + 1);
+        assert_eq!(*hp, want, "the Giant's hp on P + {} (blows of 97 on P + 2 and P + 1 + 5k, 14 of them, and nothing else)", k + 1);
     }
-    assert_eq!(before_first - giant[70], 14 * 97, "14 blows");
+    assert_eq!(hp0 - giant[70], 14 * 97, "14 blows");
 }
 
 #[test]
@@ -219,24 +220,28 @@ fn after_the_last_blow_she_rests_8_ticks_then_hits_from_her_load() {
 
 #[test]
 fn with_none_in_the_circle_she_waits_then_spins_from_the_tick_one_comes() {
-    // On the red side, out of every blue tower's reach: the hero walks at the red princess tower; a red Giant is held
-    // far behind the red line (out of her 5500 circle) until frame 10, then put 2000 ahead of her.
+    // On the red side, out of every blue tower's reach: the hero walks at the red princess tower on (3500, 25500), 6,500
+    // off, whose centre is no nearer her than 5,780 through frame 5 (combat.SPIN_TARGETS = client16635_ground_characters
+    // counts it from 5,500, around frame 9); a red Giant is held far behind the red line (out of her 5500 circle) until
+    // frame 6, then put 2000 ahead of her.
     let (_, _, f) = scene((3500, 19000), false, false, &[("Giant", (14000, 29000))], 20, |k, homes, at| {
-        if k == 10 {
+        if k == 6 {
             homes[0] = at.add(n(0, 2000));
         }
     });
     // Waiting: no blow, the Giant untouched, and she walks at 120 (the pending buff's 200 %) from P + 2.
     let giant0 = f[0].reds[0].expect("the Giant").1;
-    assert!(f[..10].iter().all(|x| x.reds[0].expect("the Giant").1 == giant0), "no blow while she waits");
-    for k in 2..10 {
+    assert!(f[..6].iter().all(|x| x.reds[0].expect("the Giant").1 == giant0), "no blow while she waits");
+    for k in 2..6 {
         let s = f[k].at.dist(f[k - 1].at) / K;
         assert!((118..=121).contains(&s), "120 a tick while she waits, P + {}: {s}", k + 1);
     }
-    // The Giant put 2000 ahead of her before frame 10's tick: her spin begins on that tick, and its first blow with it.
+    // The Giant put 2000 ahead of her before frame 6's tick: her spin begins on that tick; under combat.SPIN_BLOWS =
+    // client16635_before_move its first blow falls on the begin + 1 and the next on the begin + 5.
     let d = drops(&f, 0);
-    assert_eq!(d[10], 97, "the first blow on the tick one comes into the circle");
-    assert_eq!(d[11..16].iter().sum::<i32>(), 97, "the next 5 ticks on");
+    assert_eq!(d[6], 0, "no blow on the begin under client16635_before_move");
+    assert_eq!(d[7], 97, "the first blow on the tick after one comes into the circle");
+    assert_eq!(d[8..12].iter().sum::<i32>(), 97, "the next on the begin + 5");
 }
 
 #[test]

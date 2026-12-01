@@ -2661,10 +2661,7 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                 *life_ms -= tick;
                 // spells.STRIKE_DUE: client 16.402 strikes on the update that takes the clock below zero (the Royal Delivery's crate
                 // on C + 40, its hit and Recruit on C + 41: parity r74, 107 of 107 hits).
-                #[cfg(not(clash_plant = "strike_due_below_zero"))]
                 let due_rule = ctx.calib.strike_due;
-                #[cfg(clash_plant = "strike_due_below_zero")]
-                let due_rule = StrikeDue::ClockBelowZero; // PLANT: the strike waits for the clock to fall below zero.
                 // A selector's strike (the Vines' catches, the Void's strikes) takes the Lightning's below-zero update:
                 // measured on client 15.535.29, the catches on C + 18, 19 and 21 and the Void's strikes on C + 30, 54
                 // and 78 are the updates that take the clock below zero under STRIKE_TIMER_LEFTOVER = carried.

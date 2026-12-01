@@ -7,7 +7,8 @@
 //! (G + 16); the tower held the captive as its target through G + 17 and let it go on G + 18. So the cages' pass runs
 //! before the shots step, and the hide lands on the tick after the snap.
 //!
-//! WHAT IS PINNED, on that scene (a red Knight played at (14500, 17500)), G its grab's tick (its last walk step):
+//! WHAT IS PINNED, on that scene (a red Knight played at (14500, 17500)), G its grab's tick (the take + 3; its last walk
+//! step G - 2 under the shipped combat.CAGE_HOLD_START = client16402_take_plus_2, G itself on client 15.535.29):
 //!   1. client15535_before_shots_hidden_after_snap: the tower's arrow (109 at level 11) lands on the Knight on G + 15, the
 //!      drag's fifth step, its first loss, as the client's did (drawn after the shots step, it lands on G + 16: the
 //!      plant's tick); after_shots_hidden_on_snap: nothing lands on it before the cage's first hit on G + 20;
@@ -38,7 +39,7 @@ const CAGE: (i32, i32) = (14500, 11500);
 type Scene = (Vec<(i32, i32)>, Vec<i32>, Vec<bool>, usize);
 
 /// The Knight's points, hitpoints and the tower's target by tick, from the tick it is put down, and the index of its
-/// grab's tick G (its last walk step: the first whose point the next tick keeps, once it has walked).
+/// grab's tick G (its last walk step, the first whose point the next tick keeps once it has walked, + 2).
 fn scene(arm: CageCaptiveShots) -> Scene {
     let mut cfg: BattleConfig = config();
     cfg.decks = [vec!["GoblinCage".into(), "Knight".into()], vec!["Knight".into()]];
@@ -46,7 +47,8 @@ fn scene(arm: CageCaptiveShots) -> Scene {
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
     cfg.calib.cage_captive_shots = arm;
-    // Client 15.535.29's take and hold (this file's measurements; client 16.402's ship, tests/evo_goblin_cage.rs).
+    // The shipped take and hold, client 16.402's (tests/evo_goblin_cage.rs; client 15.535.29's on_deploy_end and at_grab,
+    // this file's measurements, were removed in RoyaleSim 0.1.62).
     cfg.calib.cage_deploy_take = CageDeployTake::Client16402AfterDeployTick;
     cfg.calib.cage_hold_start = CageHoldStart::Client16402TakePlus2;
     let mut s = BattleState::new(7, cfg);
@@ -80,6 +82,9 @@ fn scene(arm: CageCaptiveShots) -> Scene {
         held.push(s.entity(tower).expect("the tower").target == Some(knight));
     }
     let g = (2..pts.len() - 1).find(|&k| pts[k - 1] != pts[k - 2] && pts[k] != pts[k - 1] && pts[k + 1] == pts[k]).expect("the Knight was never grabbed");
+    // combat.CAGE_HOLD_START = client16402_take_plus_2: its last walk step is the take + 1, two ticks before the grab (the
+    // take + 3) these offsets count from
+    let g = g + 2;
     assert_eq!(pts[g + 16], CAGE, "the scene drifted: the Knight is not on the cage's point on G + 16: {:?}", &pts[g..g + 18]);
     (pts, hps, held, g)
 }

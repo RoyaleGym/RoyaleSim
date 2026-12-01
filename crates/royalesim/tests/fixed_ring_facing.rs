@@ -14,11 +14,10 @@
 //! (red's towers reach it) before each tick.
 //! WHAT IS PINNED:
 //!   1. client16635_building_target: the building holds the Tombstone, faces it, and stays in its attack's windup past
-//!      HitSpeed with no tick on a hit; the Tombstone's hitpoints are the old arm's tick for tick (its lifetime drain).
-//!      Under forward (the vacuity check) it holds nothing and faces blue's forward;
+//!      HitSpeed with no tick on a hit;
 //!   2. the building struck to 0: under client16635_building_target its death pair faces where it faced, on its first
-//!      frame and its second (they deploy); under forward (the vacuity check) blue's forward;
-//!   3. the shipped value is forward.
+//!      frame and its second (they deploy);
+//!   3. the shipped value is client16635_building_target.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! fixed_ring_facing`):
@@ -48,15 +47,13 @@ fn faces(v: Vec2, want: (i32, i32)) -> bool {
     (v.x - want.0).abs() <= 1 && (v.y - want.1).abs() <= 1
 }
 
-/// One tick of the scene, read after it ran: the building's facing, target, attack phase and progress; the Tombstone's
-/// hitpoints.
+/// One tick of the scene, read after it ran: the building's facing, target, attack phase and progress.
 #[derive(Clone, Copy, Debug)]
 struct Frame {
     facing: Vec2,
     target: Option<EntityId>,
     phase: AttackPhase,
     progress: i32,
-    tomb_hp: i32,
 }
 
 struct Scene {
@@ -97,8 +94,8 @@ fn drill_scene(arm: FixedRingFacing, ticks: usize) -> Scene {
         assert!(s.debug_set_hp(drill, top));
         s.tick();
         let d = s.entity(drill).unwrap_or_else(|| panic!("{arm:?}: the scene drifted: the building fell on tick {k}"));
-        let t = s.entity(tomb).unwrap_or_else(|| panic!("{arm:?}: the scene drifted: the Tombstone fell on tick {k}"));
-        frames.push(Frame { facing: d.facing, target: d.target, phase: d.attack_phase, progress: d.attack_ms, tomb_hp: t.hp });
+        assert!(s.entity(tomb).is_some(), "{arm:?}: the scene drifted: the Tombstone fell on tick {k}");
+        frames.push(Frame { facing: d.facing, target: d.target, phase: d.attack_phase, progress: d.attack_ms });
     }
     Scene { s, drill, tomb, frames }
 }

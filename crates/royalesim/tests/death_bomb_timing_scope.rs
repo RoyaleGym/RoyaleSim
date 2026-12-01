@@ -3,18 +3,18 @@
 //!
 //! THE READING (client 15.535.29): every plain bomb that hit a unit in the captures, 5 of 5 (three Balloons', two Giant
 //! Skeletons'), landed 61 ticks after its parent's last frame: the fuse, 60 ticks, on its last tick, as a container lands
-//! under at_fuse_end (the shipped value). The engine's landed on the tick after.
+//! under at_fuse_end. The engine's landed on the tick after.
+//!
+//! spawner.DEATH_BOMB_SPAWN_TIMING's at_fuse_end was removed in RoyaleSim 0.1.62: under both arms left (units_at_fuse_end,
+//! with_the_hit) a timed bomb's hit lands on the tick after its fuse, as an untimed one's does, so client15535_every_bomb
+//! no longer moves a plain bomb, nor a bomb a button drops: the plants plain_bomb_lands_late and ability_bomb_timed have no
+//! test that can see them.
 //!
 //! The scene: tests/death_bomb.rs's: a Blue Giant Skeleton put down on Red's princess tower and killed. Pinned: the ticks
-//! from the death to the tower's hit, under client15535_every_bomb the fuse's ticks, under containers one more.
+//! from the death to the tower's hit, under containers the fuse's ticks and one more.
 //!
 //! A BOMB A BUTTON DROPS (the Mighty Miner's, `CardDef::dropped_by_ability`) keeps the tick after its fuse under both arms
 //! (client 15.535.29, sp-champ-MightyMiner-s0 t226): tests/mighty_miner.rs's scene, its bomb's 332 on the Knight on P + 30.
-//!
-//! PLANT (regression): plain_bomb_lands_late -> `a_plain_bomb_lands_on_its_fuses_last_tick` red;
-//!   ability_bomb_timed -> `a_bomb_a_button_drops_lands_on_the_tick_after_its_fuse_under_either_arm` red.
-//!   RUSTFLAGS='--cfg clash_plant="plain_bomb_lands_late"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
-//!   death_bomb_timing_scope
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -27,8 +27,8 @@ use royalesim::Team;
 fn scene(arm: DeathBombTimingScope) -> (u32, u32) {
     let mut cfg = config();
     cfg.calib.death_bomb_timing_scope = arm;
-    // The file's scenes are client 15.535.29's: a container's units and its hit on T + 12 (at_fuse_end, the 15.535.29
-    // capture's arm; the shipped units_at_fuse_end is client 16.402's, tests/skeleton_barrel.rs).
+    // The file's scenes are client 15.535.29's, written on at_fuse_end (a container's units and its hit on T + 12), which was
+    // removed in RoyaleSim 0.1.62; they run the shipped units_at_fuse_end, client 16.402's (tests/skeleton_barrel.rs).
     cfg.calib.death_bomb_spawn_timing = royalesim::state::DeathBombSpawnTiming::UnitsAtFuseEnd;
     let tick = cfg.calib.tick_ms;
     let mut s = BattleState::new(11, cfg);
@@ -50,13 +50,6 @@ fn scene(arm: DeathBombTimingScope) -> (u32, u32) {
         waited += 1;
     }
     (s.tick_count() - death, fuse as u32)
-}
-
-/// Plant: plain_bomb_lands_late.
-#[test]
-fn a_plain_bomb_lands_on_its_fuses_last_tick() {
-    let (ticks, fuse) = scene(DeathBombTimingScope::Client15535EveryBomb);
-    assert_eq!(ticks, fuse, "client15535_every_bomb: the bomb landed {ticks} ticks after the death (fuse {fuse} ticks)");
 }
 
 #[test]
@@ -104,7 +97,7 @@ fn miner_bomb_row(arm: DeathBombTimingScope) -> u32 {
     panic!("the scene drifted: the bomb never struck the Knight");
 }
 
-/// Plant: ability_bomb_timed.
+/// No plant (the header: ability_bomb_timed lands it on the same tick).
 #[test]
 fn a_bomb_a_button_drops_lands_on_the_tick_after_its_fuse_under_either_arm() {
     assert_eq!(miner_bomb_row(DeathBombTimingScope::Containers), 30, "containers: the Mighty Miner's bomb on P + 30");

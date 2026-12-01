@@ -8,16 +8,14 @@
 //!
 //! THE SCENE (tests/evo_royal_ghost.rs's): the form held on (3261, 22739) against the red left princess tower, topped up;
 //! after its second hit it is held `away` ticks out of reach on (3261, 17000), then put back, and swings again. WHAT IS
-//! PINNED:
-//!   1. client16635_swing_start: for some `away` the third hit lands 46 or more ticks after the second, from a swing begun
-//!      while the form was visible, and makes no pair, where hit_window (the old arm, the vacuity check) makes one;
+//! PINNED (hit_window, the old arm, was removed in RoyaleSim 0.1.62, and with it the check that the arms part):
 //!   2. client16635_swing_start: over every `away` from 20 to 60, the third hit makes a pair exactly when the form read
 //!      hidden on the frame before a swing between the second hit and the third began;
-//!   3. after a 60-tick hold both arms make the pair;
-//!   4. the shipped arm is hit_window.
+//!   3. after a 60-tick hold it makes the pair;
+//!   4. the shipped arm is client16635_swing_start.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test ghost_pair_hidden`):
-//!   * `ghost_pair_hit_window` -- the new arm keeps the hit's own window: (1) and (2) go red.
+//!   * `ghost_pair_hit_window` -- the new arm keeps the hit's own window: (2) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 

@@ -35,16 +35,17 @@ fn at(p: (i32, i32)) -> Vec2 {
     Vec2::new(p.0 * K, p.1 * K)
 }
 
-/// Per tick after the tick: the Knight's step, native. Under targeting.CHASE_HOLD_BACKWARDS = chase_limit, the arm the scene
-/// was read on: the shipped client16402_backwards_path_stored (parity r87) keeps the Knight's target a tick longer (its
-/// route round by the bridge goes backwards), 574, as client15535_troops_kept does.
+/// Per tick after the tick: the Knight's step, native. Under targeting.CHASE_HOLD_BACKWARDS = client16402_flyers_let_go, which
+/// keeps chase_limit's hold for a walker, the hold the scene was read on: the shipped client16402_backwards_path_stored_all
+/// (parity r87) keeps the Knight's target a tick longer (its route round by the bridge goes backwards), 574, as
+/// client15535_troops_kept did.
 fn steps(arm: HookLanding) -> Vec<i64> {
     let mut cfg = config();
-    // combat.HOOK_DRAG_SPEED = constant_510: this scene was read on the 510 drag (parity r88 ships client16402_victim_speed,
-    // under which a victim's step is its Speed x 850 / 100).
+    // combat.HOOK_DRAG_SPEED = client16402_victim_speed_floor_60: a victim's step is its Speed x 850 / 100, the Knight's
+    // (Speed 60) 510, the drag this scene was read on.
     cfg.calib.hook_drag_speed = HookDragSpeed::Client16402VictimSpeedFloor60;
     cfg.calib.hook_landing = arm;
-    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::Client16402BackwardsPathStoredAll;
+    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::Client16402FlyersLetGo;
     let mut s = BattleState::new(0, cfg);
     s.scenario_spawn_now(Team::Blue, "Fisherman", at((9000, 11000)), None).expect("the Fisherman");
     let k = s.scenario_spawn_now(Team::Red, "Knight", at((9000, 17500)), None).expect("the Knight");

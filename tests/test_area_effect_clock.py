@@ -10,7 +10,9 @@ landing tick (the first tick the spell stands on the board) and a Knight walking
     on L+19, L+39 and L+59, the area's own 1000 ms marks and not a period after the buff's first application; the
     last slowed step is L+61, two ticks after the area's 3000 ms mark, not a BuffTime later.
   * Tornado (area ControlsBuff, buff ControlledByParent): ONE pulse, on L+11. The buff dies with the area, so the
-    second pulse its 550 ms HitFrequency would give on L+22 never falls.
+    second pulse its 550 ms HitFrequency would give on L+22 never falls. Under the shipped status.ATTRACT_ONSET =
+    client16402_area_plus_1 a pulling area's whole clock starts a tick after its first frame, so this file pins the
+    pulse on L+12 and the missing one on L+23.
 Today's engine applies every pulsing area on L, pulses a buff a period after its application, and lets the buff
 outlive the area by its BuffTime.
 
@@ -54,8 +56,9 @@ POISON_PULSE, QUAKE_PULSE, TORNADO_PULSE, ZAP_HIT = 92, 81, 84, 192
 
 
 def overrides(binding: str, pulsing: str) -> dict:
-    # Client 15.535.29's pull onset (status.ATTRACT_ONSET = client_next_tick; this file's measurements): client 16.402's
-    # client16402_area_plus_1 ships (crates/royalesim/tests/attract_onset.rs).
+    # status.ATTRACT_ONSET = client16402_area_plus_1 (crates/royalesim/tests/attract_onset.rs): the Tornado's clock
+    # starts a tick late, its pulse on L + 12 (client 15.535.29's client_next_tick, this file's measurements, pulsed on
+    # L + 11 and was removed in RoyaleSim 0.1.62).
     onset = {"status.ATTRACT_ONSET": json.dumps("client16402_area_plus_1")}
     return {KEY: json.dumps(binding), PULSING: json.dumps(pulsing), **onset}
 
@@ -111,7 +114,7 @@ def assert_earthquake_source_bound(track, landing):
 
 def assert_tornado_one_pulse(track, landing):
     got = pulses(track, landing, TORNADO_PULSE, 40)
-    assert got == [11], f"pulses on L+{got}, not one on L+11"
+    assert got == [12], f"pulses on L+{got}, not one on L+12"
 
 
 def assert_zap_on_landing(track, landing):
@@ -145,5 +148,5 @@ def test_the_old_arms_are_todays_engine():
     assert pulses(quake, LANDING, QUAKE_PULSE, 80) == [20, 40, 60]
     assert slow_span(quake, LANDING, QUAKE_SLOW) == (1, 78)
     tornado = knight_track("Tornado", OLD_ARM, FROM_LANDING)
-    assert pulses(tornado, LANDING, TORNADO_PULSE, 40) == [11, 22]
+    assert pulses(tornado, LANDING, TORNADO_PULSE, 40) == [12, 23]
     assert_zap_on_landing(knight_track("Zap", OLD_ARM, FROM_LANDING, ticks=30), LANDING)

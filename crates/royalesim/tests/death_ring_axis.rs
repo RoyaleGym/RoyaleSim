@@ -7,22 +7,22 @@
 //! heading (-33, 253) at 97.43; the client laid the ring at 97 (7 of 7 such deaths, the seven sp-ram-v and sp-ram-w
 //! scenes), the Barbarians at (-73, +595) and (+73, -595) from the death point, where the raw direction gives 98.
 //!
-//! WHAT IS PINNED, on a Blue Battle Ram heading for the red right princess tower from a row of start points, each killed
-//! once it has taken the tower:
-//!   1. the row holds deaths where the raw direction and the heading round to different degrees, and deaths where they
-//!      agree (or the scene separates nothing);
-//!   2. where they differ, client15535_unit_heading lays the two Barbarians at the heading's degree and raw_direction at
-//!      the raw direction's, each worked here from the sine table; both arms give the members that heading;
-//!   3. where they agree, both arms lay the same points.
-//!
 //! client16402_heading_octant128 (client 16.402, parity's r63 census: 97 of 97 standing Battle Ram rings): the heading's
-//! degree read through the octant table of step 128 (formation.rs `octant_degree`), not rounded.
+//! degree read through the octant table of step 128 (formation.rs `octant_degree`), not rounded (client15535_unit_heading's
+//! rounding was removed in RoyaleSim 0.1.62).
+//!
+//! WHAT IS PINNED, on a Blue Battle Ram heading for the red right princess tower from a row of start points, each killed
+//! once it has taken the tower: client16402_heading_octant128 lays the two Barbarians at the heading's octant degree,
+//! worked here from the sine table, and some of the row's headings round elsewhere; the octant table on the measured
+//! headings; the walking Rams' rings (spawner.DEATH_RING_DIRECTION, below), at the octant degree of their direction.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test death_ring_axis`):
 //!   * `death_ring_octant_unread` -- client16402_heading_octant128 still rounds the heading's degree:
 //!     `a_death_ring_lies_at_its_heading_octant_degree_under_client16402_heading_octant128` goes red.
 //!   * `ring_octant_rounded` -- the octant table's index rounded: `the_octant_degree_is_the_measured_table` goes red.
-//!   * `death_ring_axis_raw` -- the ring's angle off the raw direction under the new arm too: (2) goes red.
+//!   * `death_ring_axis_raw` -- the ring's angle off the raw direction under the new arm too:
+//!     `a_death_ring_lies_at_its_heading_octant_degree_under_client16402_heading_octant128` goes red where a row's raw
+//!     direction and its heading read different octant degrees.
 //!   * `death_ring_step_unread` -- spawner.DEATH_RING_DIRECTION's new arm still lays a walker's ring toward its target:
 //!     `a_ram_dying_on_its_walk_lays_its_ring_on_its_step_under_client15535_walk_step` goes red.
 //!   * `death_ring_facing_unread` -- spawner.DEATH_RING_DIRECTION's client15535_facing lays a walker's ring along its step:
@@ -100,7 +100,6 @@ fn sorted(kids: &[(Vec2, Vec2)]) -> Vec<Vec2> {
     v
 }
 
-
 /// A Blue Battle Ram started at `start`, a Blue Knight held on `knight` in its way, killed `walk` ticks after it has
 /// taken the red right princess tower, under spawner.DEATH_RING_DIRECTION = `dir`: the death point, its death tick's
 /// step (the death point less its point the tick before), the direction to the tower and its two Barbarians.
@@ -156,11 +155,12 @@ fn walking_scene(dir: DeathRingDirection, start: (i32, i32), knight: (i32, i32),
     (s, ram)
 }
 
-/// The whole degree of `v`'s heading (normalized to 256 native units per axis, truncated).
+/// The octant degree of `v`'s heading (normalized to 256 native units per axis, truncated): spawner.DEATH_RING_AXIS =
+/// client16402_heading_octant128.
 fn heading_degree(v: Vec2) -> i32 {
     let mut h = (v.x / K, v.y / K);
     normalize_to(&mut h, 256);
-    rounded_degree(Vec2::new(h.0, h.1))
+    octant_degree(Vec2::new(h.0, h.1))
 }
 
 /// Plant: death_ring_step_unread.
@@ -216,7 +216,7 @@ fn a_ram_dying_on_its_walk_lays_its_ring_on_its_heading_under_client15535_facing
         let mut h = (heading.x, heading.y);
         normalize_to(&mut h, 256);
         let h = Vec2::new(h.0, h.1);
-        let (a_head, a_step, a_raw) = (rounded_degree(h), heading_degree(step), heading_degree(raw));
+        let (a_head, a_step, a_raw) = (octant_degree(h), heading_degree(step), heading_degree(raw));
         for (_, f) in &kids {
             assert_eq!(*f, h, "client15535_facing from {start:?}: a Barbarian does not start with the Ram's heading {h:?} (its step {step:?})");
         }
@@ -258,8 +258,8 @@ fn the_octant_degree_is_the_measured_table() {
     assert_eq!((rounded_degree(Vec2::new(-29, 254)), rounded_degree(Vec2::new(202, 156))), (97, 38), "the rounded degrees");
 }
 
-/// client16402_heading_octant128: on the row of `a_death_ring_lies_at_its_members_heading_degree`, each ring lies at its
-/// heading's octant degree, and some of the row's headings round elsewhere. Plant: death_ring_octant_unread.
+/// client16402_heading_octant128: on a row of start points, each ring lies at its heading's octant degree, and some of the
+/// row's headings round elsewhere. Plant: death_ring_octant_unread.
 #[test]
 fn a_death_ring_lies_at_its_heading_octant_degree_under_client16402_heading_octant128() {
     let s = BattleState::new(0, config_pre_flip());

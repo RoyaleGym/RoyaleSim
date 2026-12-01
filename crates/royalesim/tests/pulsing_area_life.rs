@@ -6,10 +6,13 @@
 //! (22 of 22 clean ends: every unit whose pulses fell on C + 20k); the 3 that took none had walked out. The engine's last application lands on C + 155 (its slow
 //! over from C + 176), the client's on C + 160.
 //!
+//! The Poison tail test compared the shipped arm with life_exclusive, retired in RoyaleSim 0.1.62, and went with it.
+//! What this file pins now is spells.PULSE_EDGE on the same Poison (below).
+//!
 //! PLANTS (regression):
-//!   * `pulsing_area_life_exclusive` -- the new arm still ends the area on its last whole update:
-//!     `under_client16402_last_update_inclusive_a_poison_applies_once_more_and_pulses_on_its_tail` goes red.
-//!     RUSTFLAGS='--cfg clash_plant="pulsing_area_life_exclusive"' CARGO_TARGET_DIR=target/plant cargo test --test pulsing_area_life
+//!   * `pulsing_area_life_exclusive` -- the new arm still ends the area on its last whole update: tests/spell_summon.rs
+//!     `the_rage_buff_ends_sooner_when_bound_to_its_area` goes red (unbound, the Rage's last raged step C + 114, not 120).
+//!   * `pulse_edge_inclusive` -- `under_client16402_exclusive_a_poison_misses_a_unit_on_its_edge` goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 

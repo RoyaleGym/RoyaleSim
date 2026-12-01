@@ -82,12 +82,10 @@ fn under_client16635_nearest_land_an_egg_dropped_on_the_river_stands_on_the_near
 }
 
 #[test]
-fn an_egg_dropped_on_land_stands_on_its_death_point_under_both_arms() {
-    for arm in [DeathProjectileWaterPoint::Client16635NearestLand] {
-        let d = egg_drop(arm, (9000, 11000));
-        assert!(d.death_dry, "the scene drifted: the death point {:?} is on water", d.death);
-        assert_eq!(d.egg, d.death, "{arm:?}: the egg of a death on land moved off its death point");
-    }
+fn an_egg_dropped_on_land_stands_on_its_death_point() {
+    let d = egg_drop(DeathProjectileWaterPoint::Client16635NearestLand, (9000, 11000));
+    assert!(d.death_dry, "the scene drifted: the death point {:?} is on water", d.death);
+    assert_eq!(d.egg, d.death, "client16635_nearest_land: the egg of a death on land moved off its death point");
 }
 
 /// Since parity r102 for clients 16.402 and 16.635.

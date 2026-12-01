@@ -189,9 +189,9 @@ fn calib() -> Calib {
 /// THE ARMS THIS FILE'S SPELL TESTS WERE WRITTEN ON, pinned since the round-12 flip (a test that names one arm
 /// inherits the rest): the Log's first step, push direction and hit shape, and the building reach, over the c4 flip's
 /// old arms. It shadows `common::config_pre_flip`. The tests of the flipped arms name theirs (`log_pair`, the max-y edge test, and
-/// tests/building_spell_reach.rs). spells.ROLLING_HIT_SWEEP keeps client 15.535.29's swept_prev_to_cur (the 15.535.29 arm list, retired in RoyaleSim 0.1.62):
-/// under tick_after_landing a roll's first hit is its first step, and only the box swept from the tap reaches the Knights
-/// the log-behind scenarios (client 15.535.29) measured behind it.
+/// tests/building_spell_reach.rs). spells.ROLLING_HIT_SWEEP runs its only arm, client16402_current_box (client 15.535.29's
+/// swept_prev_to_cur was removed in RoyaleSim 0.1.62): under tick_after_landing a roll's first hit is its first step, whose
+/// box reaches half-depth + radius - one step behind the tap.
 fn config_pre_flip() -> BattleConfig {
     let mut c = common::config_pre_flip();
     c.calib.rolling_hit_sweep = royalesim::state::RollingHitSweep::Client16402CurrentBox;
@@ -1321,10 +1321,13 @@ fn log_travel_arm_never_pushes_backward_or_sideways_in_either_seat() {
     let push = knock_carry(&cfg.calib, milli(int(&log_roll()["pushback_milli"])));
     let hd = milli(int(&log_roll()["projectile_radius_y_milli"]));
     // The deepest a victim can stand behind the tap and still be touched by the
-    // landing log's back edge: half-depth plus its own radius. DERIVED from the data,
+    // roll's back edge: under tick_after_landing its first hit is its first step, and
+    // spells.ROLLING_HIT_SWEEP = client16402_current_box tests that step's box alone, so
+    // the tap plus one step, less half-depth and its own radius. DERIVED from the data,
     // never typed, so a cards.json regeneration moves the boundary with it.
     let giant_r = card_stat(&s0, "Giant").collision_radius;
-    let deepest = -(hd + giant_r);
+    let (_, _, step, _, _, _) = log_numbers(&s0);
+    let deepest = step - (hd + giant_r);
     let blue_tap = t(900, 1100);
     let along = [deepest, -19800, -18000, -9000, -1800, -1, 0, 1800, 18000, 27000];
     let lateral = [-27000, -18000, -1800, 0, 1800, 18000, 27000];
@@ -1370,12 +1373,17 @@ fn log_behind_the_tap_is_pushed_back_toward_the_caster_in_either_seat() {
     // the cases that set it. Measured on client 15.535.29 (the log-behind scenarios,
     // both sides): Knights standing 500 and 1000 behind the Log's tap are pushed BACK
     // toward the caster by the full ladder, and a Knight 1500 behind is not touched.
+    // This scene's roll (tick_after_landing, spells.ROLLING_HIT_SWEEP =
+    // client16402_current_box) first hits on its first step, whose box reaches
+    // half-depth + radius - one step behind the tap (900 native for a Knight, where
+    // 15.535.29's removed swept box reached 1100): the Knights stand 500 and that reach
+    // behind, and the untouched one a native unit past it.
     // The push points from the Log's centre where it touched the Knight, which on the
     // landing tick is the tap, so on the roll axis it is straight back: exactly
     // (0, -own-forward carry), no tolerance. The measured off-axis angles need the tap
     // snapped to its tile centre, which the shipped build does (placement.TAP_SNAP =
     // client16402_tile_centre); this scene runs the old arm, none (`bare`), so every
-    // Knight here stands on the axis, 500 and 1000 behind the tap.
+    // Knight here stands on the axis, 500 and 900 behind the tap.
     // One more axis case, not from the measurement: a Knight half a roll step AHEAD of
     // the tap goes forward. The source is where the Log's centre was when it first
     // touched the Knight (the contact point in spell.rs `roll`), not where the centre
@@ -1387,13 +1395,16 @@ fn log_behind_the_tap_is_pushed_back_toward_the_caster_in_either_seat() {
     let cfg = config_pre_flip();
     let s0 = bare(cfg.clone());
     let push = knock_carry(&cfg.calib, milli(int(&log_roll()["pushback_milli"])));
-    let (_, _, step, _, _, _) = log_numbers(&s0);
+    let (_, _, step, _, _, hd) = log_numbers(&s0);
     // A whole number of native units: the shipped movement law keeps every position on
     // them (see the negative control above).
     let ahead = step / 2;
     assert!(ahead > 0 && ahead % K == 0, "half a roll step ({ahead} subtiles) is not a whole native unit");
-    let behind = [milli(500), milli(1000)];
-    let untouched = milli(1500);
+    // DERIVED from the data: the first step's box reaches half-depth + radius - one step behind the tap.
+    let reach = hd + card_stat(&s0, "Knight").collision_radius - step;
+    assert!(reach > milli(500) && reach % K == 0, "the scene drifted: the reach behind the tap is {reach} subtiles");
+    let behind = [milli(500), reach];
+    let untouched = reach + K;
     let blue_tap = t(900, 1100);
     let mut checked = 0;
     for caster in [Team::Blue, Team::Red] {

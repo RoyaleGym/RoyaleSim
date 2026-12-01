@@ -12,8 +12,7 @@
 //!
 //! PLANTS:
 //!   * `fireworks_a_tick_later_unread` -- the new arm's fireworks still first apply one HitSpeed after they are made:
-//!     `under_client16635_a_tick_later_the_rockets_fireworks_first_pulse_on_the_landing_plus_eleven` and
-//!     `under_one_hit_speed_the_rockets_fireworks_first_pulse_on_the_landing_plus_ten` (its arms-differ check) go red.
+//!     `under_client16635_a_tick_later_the_rockets_fireworks_first_pulse_on_the_landing_plus_eleven` goes red.
 //!
 //!     RUSTFLAGS='--cfg clash_plant="fireworks_a_tick_later_unread"' CARGO_TARGET_DIR=target/plant cargo test --profile
 //!     gate --test fireworks_schedule

@@ -8,8 +8,9 @@
 //! or on its arrival. The height is the arc ProjectileStartZ x (1 less t / total) plus (t less total) t Gravity x -500 /
 //! 1000, each division truncated, t and total whole ticks of flight (the distance from its flight start to its point,
 //! and to his, over its speed). A splash shot is caught too and lands on him alone. The caught shot goes back from its
-//! own point (on an arrival, its point before the step). Under flat_edge (the engine's) a single-target shot is caught
-//! when its ground point comes within 1500 of him and goes back from his centre, and a splash shot lands.
+//! own point (on an arrival, its point before the step). Under flat_edge (the engine's before r101, removed in RoyaleSim
+//! 0.1.62) a single-target shot was caught when its ground point came within 1500 of him and went back from his
+//! centre, and a splash shot landed.
 //!
 //! THE SCENES: 16.635's table, levels 11.
 //!   * The arrows: blue's Monk alone, held on (3500, Y) below red's left princess tower for each Y in YS, pressed after
@@ -20,13 +21,10 @@
 //!     (5,000 up his lane), pressed after LEAD ticks; the first shot at him launched 30 or more ticks after the press.
 //!
 //! WHAT IS PINNED:
-//!   * flat_edge: every point the arrow held after a tick it flew on lies outside 1500 of him on the ground, and B is his
-//!     centre; the Ice Wizard's shot lands on him and splashes the Knight, and nothing goes back.
-//!   * client16635_flight_height: every such point lies outside the sphere at the arrow's height (the PrincessTower row
-//!     of DEFLECT_FLIGHT_ROWS, read off L), and B is the arrow's own point: inside the sphere a step nearer him, or its
-//!     last point on an arrival; C is never before flat_edge's. The Ice Wizard's shot is caught: he loses hp, the
+//!   * client16635_flight_height: every point the arrow held after a tick it flew on lies outside the sphere at the
+//!     arrow's height (the PrincessTower row of DEFLECT_FLIGHT_ROWS, read off L), and B is the arrow's own point: inside
+//!     the sphere a step nearer him, or its last point on an arrival. The Ice Wizard's shot is caught: he loses hp, the
 //!     Knight none, and a shot goes back.
-//!   * The vacuity check: for at least one Y the two arms' C differ.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! deflect_catch`):
@@ -100,13 +98,12 @@ fn arrow_height(l: Vec2, q: Vec2, at: Vec2, speed: i64) -> i64 {
     (t - total) * t * (g * -500 / 1000) + -z0 * t / total + z0
 }
 
-/// One followed arrow: its launch point L, its point after each tick it flew on, the tick C he lost hp to it, the point
-/// B the shot sent back held after C, and its speed (native units a tick).
+/// One followed arrow: its launch point L, its point after each tick it flew on, the point B the shot sent back held
+/// after the tick C he lost hp to it, and its speed (native units a tick).
 #[derive(Debug)]
 struct Followed {
     launch: Vec2,
     path: Vec<Vec2>,
-    caught_on: u32,
     back: Vec2,
     speed: i64,
 }
@@ -156,7 +153,7 @@ fn follow_arrow(arm: DeflectCatch, y: i32) -> Followed {
                         .map(|q| q.pos)
                         .min_by_key(|q| q.dist2(at))
                         .expect("the caught arrow is sent back on its catch tick");
-                    return Followed { launch: *launch, path: path.clone(), caught_on: now, back, speed: *speed };
+                    return Followed { launch: *launch, path: path.clone(), back, speed: *speed };
                 }
                 let &(pos, _) = shots.first().expect("the followed arrow flies on until he loses hp to it");
                 path.push(pos);

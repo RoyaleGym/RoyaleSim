@@ -10,7 +10,7 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! little_prince`): ramp_never, ramp_never_resets, guard_never, guard_never_charges, guard_collides,
 //! early_trigger_late, guard_lands_loaded, guard_push_once (`his_guards_charge_pushes_by_a_ladder_rearmed_every_tick`
-//! red), guard_charge_rescaled (`his_guards_charge_steps_as_the_client_steps_it_under_client15535_substeps_to_aim` red),
+//! red), guard_charge_rescaled (`under_client16402_cell_aim_the_charge_ends_by_the_cell_centre_ahead` red),
 //! ramp_grace_pushed (`his_ramp_holds_through_pushes_while_he_attacks_under_client15535_own_walk` red), ramp_stun_paused
 //! (`a_stun_restarts_his_attack_under_client15535_restart` red), ramp_reset_at_zero
 //! (`his_ramp_holds_through_six_moving_ticks_and_goes_on_the_seventh` red), ramp_press_resets and
@@ -33,8 +33,9 @@
 //! combat.RAMP_GRACE_MOVE = client15535_own_walk (client 15.535.29, every Little Prince scene: 3 of 3 ramps kept through 6
 //! to 8 pushes while he attacked, 6 of 6 reset by a walk): his grace runs down on his own walk alone.
 //!
-//! combat.GUARD_CHARGE_STEP = client15535_substeps_to_aim (client 15.535.29, the six charges, 78 of 78 steps): the charge
-//! in pieces of 250 and 150 re-aimed at his point + (250, 3250); the engine's rescaled line steps (17, 397).
+//! combat.GUARD_CHARGE_STEP: client 15.535.29's charge (the six charges, 78 of 78 steps) in pieces of 250 and 150 re-aimed
+//! at his point + (250, 3250) (client15535_substeps_to_aim, removed in RoyaleSim 0.1.62; the shipped client16402_cell_aim
+//! steps the same pieces on a tile centre); the engine's rescaled line steps (17, 397).
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -60,7 +61,8 @@ fn scene(reds: &[(&str, (i32, i32))]) -> (BattleState, EntityId, Vec<(EntityId, 
 
 /// `scene` under combat.GUARD_CHARGE_STEP = `arm`.
 fn scene_with(arm: GuardChargeStep, reds: &[(&str, (i32, i32))]) -> (BattleState, EntityId, Vec<(EntityId, Vec2)>) {
-    // The 15.535.29 scenes (Oracle's sp-lp-* runs): the guard born at (18, -1944), combat.GUARD_BIRTH_POINT's old arm.
+    // The 15.535.29 scenes (Oracle's sp-lp-* runs) on the shipped birth (2000 behind him and one step: at AT the
+    // 15.535.29 (18, -1944)) and free tick.
     scene_cfg(
         |c| {
             c.calib.guard_charge_step = arm;
@@ -593,9 +595,9 @@ fn under_client16402_tag_held_his_press_keeps_his_ramp() {
 }
 
 /// The guard's hp losses by its age (ticks from its first frame), a red Zap cast on its point at each age in `zaps`,
-/// under combat.GUARD_CHARGE_IMMUNITY = `arm`: the losses and its arrival's age (its last step). The scene lands its Zaps
-/// as the engine did before parity r83 (combat.GUARD_LANDING_AREA = hit: an area hit takes a guard on its first landing
-/// ticks), so it measures the charge immunity alone; client16402_bodiless_passed_over's own scenes set their arm.
+/// under combat.GUARD_CHARGE_IMMUNITY = `arm`: the losses and its arrival's age (its last step). It runs the shipped
+/// combat.GUARD_LANDING_AREA = client16402_bodiless_passed_over (its arm hit was removed in RoyaleSim 0.1.62): a Zap
+/// passes over the landed guard through its arrival + 4, so only a Zap after that reads the guard's hp.
 fn guard_zapped(arm: GuardChargeImmunity, zaps: &[u32]) -> (Vec<(u32, i32)>, u32) {
     let (mut s, lp, _) = scene_cfg(
         |c| {
@@ -939,12 +941,17 @@ fn guard_landing(arm: GuardFreeTick) -> (u32, u32) {
 }
 
 /// combat.GUARD_FREE_TICK = client16402_held_through_arrival_plus_1 (client 16.402, parity's r71 census: the first target on
-/// L + 2 in 621 of 628 landings, never on L + 1; the engine's on L + 1): the guard takes its first target on its arrival + 2.
-/// Plant: guard_free_on_arrival_plus_1.
+/// L + 2 in 621 of 628 landings, never on L + 1; the engine's on L + 1): the guard takes its first target on its arrival + 3
+/// (L + 2, L its last dash frame, the arrival + 1; the removed free_on_arrival_plus_1's on the arrival + 2). Plant:
+/// guard_free_on_arrival_plus_1.
 #[test]
 fn under_client16402_held_through_arrival_plus_1_his_guard_targets_a_tick_later() {
     let (a_new, t_new) = guard_landing(GuardFreeTick::Client16402HeldThroughArrivalPlus1);
-    assert_eq!(t_new, a_new + 2, "client16402_held_through_arrival_plus_1: the first target on {t_new}, the arrival {a_new}");
+    assert_eq!(
+        t_new,
+        a_new + 3,
+        "client16402_held_through_arrival_plus_1: the first target on {t_new}, the arrival {a_new} (L, the last dash frame, is the arrival + 1: L + 2)"
+    );
 }
 
 /// The Little Prince pressed at AT (held there before) with a Red Tornado cast 2,000 to his side on the press's own gap,
@@ -1023,21 +1030,6 @@ fn under_client16402_unpushed_attacking_a_knight_on_him_does_not_move_him_while_
     assert_eq!(new, 0, "client16402_unpushed_attacking: he moved while he attacked in his hold");
 }
 
-/// combat.GUARD_CHARGE_IMMUNITY = client16402_through_last_dash_plus_1 (client 16.402, parity's r74 census: no hit on the frame
-/// after the guard's last dash frame, the engine's 4): a Zap landing on its arrival + 2 takes nothing, one on its arrival + 3
-/// takes hp; under client16402_charge_immune (the vacuity check) the arrival + 2's Zap takes hp. Plant:
-/// guard_immunity_tick_short.
-#[test]
-fn under_client16402_through_last_dash_plus_1_his_guard_is_immune_a_tick_longer() {
-    let (_, a) = guard_zapped(GuardChargeImmunity::Client16402ThroughLastDashPlus1, &[]);
-    let (old, _) = guard_zapped(GuardChargeImmunity::Client16402ChargeImmune, &[a + 2]);
-    assert!(old.iter().any(|l| l.0 == a + 2), "client16402_charge_immune (the vacuity check): the Zap on its arrival + 2 took nothing: {old:?}");
-    let (new, _) = guard_zapped(GuardChargeImmunity::Client16402ThroughLastDashPlus1, &[a + 2]);
-    assert!(!new.iter().any(|l| l.0 == a + 2), "client16402_through_last_dash_plus_1: the Zap on its arrival + 2 took hp: {new:?}");
-    let (later, _) = guard_zapped(GuardChargeImmunity::Client16402ThroughLastDashPlus1, &[a + 3]);
-    assert!(later.iter().any(|l| l.0 == a + 3), "client16402_through_last_dash_plus_1: the Zap on its arrival + 3 took nothing: {later:?}");
-}
-
 /// The Little Prince held on (9000, 11500), pressed after 30 ticks, under combat.DASH_IMMUNE_HITS = `arm`; a red Musketeer put
 /// down (held, its hp kept) `off` from his guard's first point as it appears, behind it, so the guard is its nearest enemy and
 /// its shots fly as the guard charges away: the guard's hp losses (tick from the press, hp) over 70 ticks.
@@ -1114,8 +1106,8 @@ fn under_client16402_last_tick_lands_if_flying_at_guard_charge_start_an_arrow_la
 
 /// The shipped config (the 16.402 charge: cell aim, the birth behind him, held through the arrival + 1) under `arm`: the point
 /// the guard's charge ends on with the Little Prince held on `at` (as `charge_end_at` finds it: after its last step over
-/// 150), and whether that point is off water.
-fn guard_end_live(arm: GuardWaterLanding, at: (i32, i32)) -> ((i32, i32), bool) {
+/// 150), whether that point is off water, and the point that last step started from.
+fn guard_end_live(arm: GuardWaterLanding, at: (i32, i32)) -> ((i32, i32), bool, (i32, i32)) {
     let mut cfg = config();
     cfg.calib.guard_water_landing = arm;
     cfg.decks = [DECK.iter().map(|s| s.to_string()).collect(), DECK.iter().map(|s| s.to_string()).collect()];
@@ -1139,32 +1131,46 @@ fn guard_end_live(arm: GuardWaterLanding, at: (i32, i32)) -> ((i32, i32), bool) 
         }
     }
     let mut end = *pts.first().expect("a guard");
+    let mut before = end;
     let mut charging = false;
     for w in pts.windows(2) {
         let (dx, dy) = ((w[1].0 - w[0].0) as i64, (w[1].1 - w[0].1) as i64);
         if dx * dx + dy * dy > 150 * 150 {
             charging = true;
-            end = w[1];
+            (before, end) = (w[0], w[1]);
         } else if charging {
             break;
         }
     }
-    (end, s.config().arena.is_valid_position(n(end)))
+    (end, s.config().arena.is_valid_position(n(end)), before)
 }
 
 /// combat.GUARD_WATER_LANDING = client16402_nearest_land_lattice (client 16.402, parity r75, live13: 41 of 41 water landings
 /// on the lattice, 1092 of 1092 land landings unmoved): from (6777, 13222) his charge's cell aim, (6750, 16250), lies in the
-/// river; the guard stands on the nearest point of the aim's 250-odd lattice off water (every nearer lattice point water;
+/// river, and so does the charge's stop short of it (its last tick's pieces, state.rs `guard_moves`, from where that tick
+/// began); the guard stands on the nearest point of the stop's 250-odd lattice off water (every nearer lattice point water;
 /// ties to the lower y, then x). From AT (a land aim) it lands on land. Plant: guard_lands_in_water.
 #[test]
 fn under_client16402_nearest_land_lattice_a_guard_landing_in_the_river_stands_on_the_nearest_land_point() {
+    use royalesim::card::{GUARD_CELL_STOP, GUARD_SPEED};
+    use royalesim::move16402::{distance, tunnel_step, TUNNEL_SUBSTEP};
     let at = (6777, 13222);
     // the charge's cell aim, in the river
-    let old = (6750, 16250);
+    let aim = (6750, 16250);
     let s = BattleState::new(0, config());
-    assert!(!s.config().arena.is_valid_position(n(old)), "the scene: the aim {old:?} is not water");
-    let (new, new_land) = guard_end_live(GuardWaterLanding::Client16402NearestLandLattice, at);
+    assert!(!s.config().arena.is_valid_position(n(aim)), "the scene: the aim {aim:?} is not water");
+    let (new, new_land, before) = guard_end_live(GuardWaterLanding::Client16402NearestLandLattice, at);
     assert!(new_land, "client16402_nearest_land_lattice: the guard stands on water ({new:?})");
+    // The charge's stop, the landing lattice's origin: its last tick's pieces from where that tick began.
+    let mut old = before;
+    for piece in [TUNNEL_SUBSTEP, GUARD_SPEED - TUNNEL_SUBSTEP] {
+        if distance(old.0, old.1, aim.0, aim.1) < GUARD_CELL_STOP {
+            break;
+        }
+        old = tunnel_step(old, aim, piece).0;
+    }
+    assert!(distance(old.0, old.1, aim.0, aim.1) < GUARD_CELL_STOP, "the scene drifted: the charge's last tick from {before:?} ends at {old:?}, short of the aim");
+    assert!(!s.config().arena.is_valid_position(n(old)), "the scene: the charge's stop {old:?} is not water");
     let (dx, dy) = (new.0 - old.0, new.1 - old.1);
     assert!(dx % 500 != 0 && dx % 250 == 0 && dy % 500 != 0 && dy % 250 == 0, "not on the landing's lattice: ({dx}, {dy})");
     let d2 = |x: i32, y: i32| i64::from(x) * i64::from(x) + i64::from(y) * i64::from(y);

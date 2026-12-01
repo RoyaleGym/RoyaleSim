@@ -75,7 +75,7 @@ fn cube(s: &BattleState) -> Option<Vec2> {
 }
 
 /// One run of the scene: (the spirit's death tick L, its last point and radius, the first cube's first frame and point
-/// up to L + 8, if any).
+/// up to L + 8, if any, the hero's first shot's landing tick, if it landed).
 fn launch_cube(arm: IceKillLaunch, d: i32) -> (u32, Vec2, i32, Option<(u32, Vec2)>, Option<u32>) {
     let mut s = battle(arm);
     hero_in(&mut s);

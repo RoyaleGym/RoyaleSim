@@ -34,7 +34,8 @@
 //!   3. flat_drain_then_expire gives the same for a full-hp barrel -- kamikaze_time_not_taken,
 //!      kamikaze_drain_carries_remainder;
 //!   4. not_taken, the old arm: the barrel keeps attacking and keeps its hitpoints;
-//!   5. the Skeletons and the hit on T + 12 (shipped at_fuse_end) -- container_release_with_hit, release_deferred;
+//!   5. the Skeletons on T + 12 and the hit on T + 13 (shipped units_at_fuse_end) -- container_release_with_hit,
+//!      release_deferred;
 //!   6. units_at_fuse_end: the Skeletons on T + 12, the hit on T + 13 -- container_release_with_hit, release_deferred;
 //!   7. with_the_hit, the old arm: both on T + 13 -- release_deferred;
 //!   8. the ring on both sides and both halves (client_ring_slide) -- container_ring_no_mirror,
@@ -54,8 +55,8 @@
 //!  18. saved mid-fuse, mid-slide and mid-drain, a battle resumes hash for hash, and the slide's cap and the drain's
 //!      start are state (an edited save fails the load's hash self-check) -- hash_skips_slide_deadline,
 //!      save_drops_death_slide (the mid-slide one), hash_skips_kamikaze (the mid-drain one);
-//!  19. a container a unit covers bursts where the contact law pushes it, its members' slides ending around its own
-//!      point (spawner.CONTAINER_BURST_PUSH = client15535_contact_push) -- container_burst_unpushed,
+//!  19. a container a unit covers bursts where a member's body on its point is pushed, its members' slides ending
+//!      around its own point (spawner.CONTAINER_BURST_PUSH = client16635_member_body) -- container_burst_unpushed,
 //!      container_slide_from_pushed.
 //!  20. under spawner.CONTAINER_BURST_PUSH = client16635_member_body a container bursts as one of its members standing
 //!      on its point (a Skeleton's radius 500 and mass 1): two Skeletons, one past its own radius, average their
@@ -343,8 +344,8 @@ fn release_track(cfg: BattleConfig) -> [(usize, i32); 3] {
 
 #[test]
 fn the_container_releases_its_skeletons_and_hits_on_t_plus_12() {
-    // Shipped at_fuse_end. Plants container_release_with_hit (both on T + 13) and release_deferred (the Skeletons on
-    // T + 13).
+    // Shipped units_at_fuse_end: the Skeletons on T + 12, the hit on T + 13. Plants container_release_with_hit (both on
+    // T + 13) and release_deferred (the Skeletons on T + 13).
     let (mut s, t, knight, full) = release_scene(shipped());
     after(&mut s, t + 11);
     assert!(members(&s, Team::Blue).is_empty(), "a Skeleton before T + 12");
@@ -356,7 +357,9 @@ fn the_container_releases_its_skeletons_and_hits_on_t_plus_12() {
         let v = s.entity(*id).expect("a Skeleton");
         assert_eq!((v.hp, v.max_hp), (81, 81), "a Skeleton at level 11");
     }
-    assert_eq!(full - hp(&s, knight), 145, "the container's hit on T + 12");
+    assert_eq!(hp(&s, knight), full, "no hit on T + 12 under units_at_fuse_end");
+    after(&mut s, t + 13);
+    assert_eq!(full - hp(&s, knight), 145, "the container's hit on T + 13");
 }
 
 #[test]
@@ -477,9 +480,10 @@ fn the_container_hits_to_the_edge_air_and_deploying_units_and_spares_its_ring() 
     for id in [near, far, flier] {
         assert!(s.entity(id).expect("a victim").deploying, "scene: every victim still deploys on T + 11, so none has moved");
     }
-    after(&mut s, t + 12);
+    // the shipped units_at_fuse_end: the hit on T + 13
+    after(&mut s, t + 13);
     let lost: Vec<i32> = [near, far, flier].iter().zip(&full).map(|(id, f)| f - hp(&s, *id)).collect();
-    assert_eq!(lost, vec![145, 0, 145], "the losses on T + 12 of a Knight 2434 from C, one 3086 from C and a deploying Mega Minion 1500 from C");
+    assert_eq!(lost, vec![145, 0, 145], "the losses on T + 13 of a Knight 2434 from C, one 3086 from C and a deploying Mega Minion 1500 from C");
     for id in members(&s, Team::Blue) {
         assert_eq!(hp(&s, id), 81, "the container's own Skeleton lost hitpoints");
     }
@@ -489,7 +493,7 @@ fn the_container_hits_to_the_edge_air_and_deploying_units_and_spares_its_ring() 
 // (12)-(14) the push
 
 /// A Red Mega Minion deploying 2159 below C on the axis (the client's Minion). Returns its distance from C, native,
-/// after each of T + 12 .. T + 22.
+/// after each of T + 13 .. T + 23 (the push rides on the container's hit, on T + 13 under the shipped units_at_fuse_end).
 fn push_track(cfg: BattleConfig) -> Vec<i32> {
     let mut s = BattleState::new(5, cfg);
     s.spawn_unit(Team::Red, "MegaMinion", at((9000, 18500)), None).expect("a Red Mega Minion");
@@ -498,7 +502,7 @@ fn push_track(cfg: BattleConfig) -> Vec<i32> {
     assert!(s.debug_set_pos(flier, c.sub(at((0, 2159)))));
     assert!(!card_stat(&s, "MegaMinion").ignore_pushback, "scene: the victim takes pushes");
     let mut out = Vec::new();
-    for k in 12..=22 {
+    for k in 13..=23 {
         after(&mut s, t + k);
         out.push(radius_of(offset(&s, flier, c)));
     }
@@ -515,8 +519,8 @@ fn the_death_pushback_is_the_knockback_ladder_from_the_death_point() {
     // Shipped every_death_bomb_ladder (a container's push is the same under containers_ladder). Plant death_pushback_unread
     // (it never moves).
     let track = push_track(shipped());
-    assert_eq!(track[0], 2159, "scene: the Mega Minion stands 2159 from C on T + 12");
-    assert_eq!(steps(&track), vec![200, 175, 150, 125, 100, 75, 50, 25, 0, -25], "its steps away from C on T + 13 .. T + 22 (measured 200, 175, ..., 25, 0, then 25 back)");
+    assert_eq!(track[0], 2159, "scene: the Mega Minion stands 2159 from C on T + 13");
+    assert_eq!(steps(&track), vec![200, 175, 150, 125, 100, 75, 50, 25, 0, -25], "its steps away from C on T + 14 .. T + 23 (measured 200, 175, ..., 25, 0, then 25 back)");
 }
 
 #[test]
@@ -706,17 +710,18 @@ fn a_barrel_saved_mid_drain_resumes_and_its_drain_is_state() {
 }
 
 /// spawner.CONTAINER_BURST_PUSH: client 15.535.29 (sp-form-SkeletonBalloon-evo-s0 t368) burst a container with a Skeleton
-/// 217 from it, at (189, -107) after its move, and laid its seven members around (-130, +73) from its point: the
-/// separation scan's push on a body of no radius and no mass. Here a Blue Skeleton is held at that offset from the
-/// container of a Blue barrel through its fuse; it takes its walk step on the burst tick, so the push is computed from where
-/// that step left it, with the scan's arithmetic. The slides still end around the point the container fell on: each
-/// member's end is the same under both arms (client 15.535.29, t372, the slide's last tick: 6 of 7 nearer the ends around
-/// the unpushed point). Plants: container_burst_unpushed, container_slide_from_pushed.
+/// 217 from it, at (189, -107) after its move, and laid its seven members around (-130, +73) from its point. Here a Blue
+/// Skeleton is held at that offset from the container of a Blue barrel through its fuse; it takes its walk step on the
+/// burst tick, so the push is computed from where that step left it: under client16635_member_body a member's body on the
+/// point (`body_push`: a Skeleton's radius 500 and mass 1, the mean capped at 150); under none (the vacuity check) no
+/// push. The slides still end around the point the container fell on: each member's end is the same under both arms
+/// (client 15.535.29, t372, the slide's last tick: 6 of 7 nearer the ends around the unpushed point). Plants:
+/// container_burst_unpushed, container_slide_from_pushed.
 #[test]
 fn a_container_bursts_where_a_covering_unit_pushes_it() {
     let mut ends: Vec<Vec<Vec2>> = Vec::new();
-    {
-        let arm = ContainerBurstPush::None;
+    let (own_r, own_mass) = member_body();
+    for arm in [ContainerBurstPush::Client16635MemberBody, ContainerBurstPush::None] {
         let mut s = BattleState::new(9, with(|c| c.container_burst_push = arm));
         let (t, c) = kill_barrel(&mut s, Team::Blue, (6000, 10000));
         let sk = s.scenario_spawn_now(Team::Blue, "Skeleton", c.add(at((189, -107))), None).expect("the Skeleton");
@@ -724,18 +729,14 @@ fn a_container_bursts_where_a_covering_unit_pushes_it() {
             assert!(s.debug_set_pos(sk, c.add(at((189, -107)))), "the held Skeleton died");
             s.tick();
         }
-        // The push the scan gives a body of no radius and no mass at C from the Skeleton (radius 500, mass 1).
-        let (dx, dy) = native(c.sub(s.entity(sk).expect("the held Skeleton").pos));
+        // The push a member's body at C takes from the Skeleton, where its walk step on the burst tick left it.
+        let v = s.entity(sk).expect("the held Skeleton");
+        let (dx, dy) = native(c.sub(v.pos));
         let dist = isqrt((dx * dx + dy * dy) as i64).max(1) as i32;
         assert!(dist < 500, "the scene drifted: the Skeleton does not cover the point ({dist})");
-        let mag = (500 - dist).clamp(0, 300).min(299) + 1;
-        let (mut px, mut py) = (dx * mag / dist, dy * mag / dist);
-        let len = isqrt((px * px + py * py) as i64) as i32;
-        if px * px + py * py >= 22501 {
-            px = px * 150 / len;
-            py = py * 150 / len;
-        }
-        let shift = if arm == ContainerBurstPush::None { (0, 0) } else { (px, py) };
+        let r = v.radius / K;
+        let mass = royalesim::move16402::loaded_mass(s.cards().get(v.card_idx).mass.unwrap_or(0), r);
+        let shift = if arm == ContainerBurstPush::None { (0, 0) } else { body_push(c, own_r, own_mass, &[(v.pos, r, mass)]) };
         assert!(arm == ContainerBurstPush::None || shift.0.abs() + shift.1.abs() >= 100, "vacuous: no push ({shift:?})");
         let m: Vec<EntityId> = members(&s, Team::Blue).into_iter().filter(|id| *id != sk).collect();
         assert_eq!(m.len(), 7, "{arm:?}: the seven Skeletons on T + 12");
@@ -746,7 +747,8 @@ fn a_container_bursts_where_a_covering_unit_pushes_it() {
         }
         ends.push(m.iter().map(|id| s.entity(*id).expect("the member is alive").death_slide_end).collect());
     }
-    assert!(ends[0].iter().all(|e| *e != Vec2::default()), "vacuous: the members have no slide end: {:?}", ends[0]);
+    assert!(ends[1].iter().all(|e| *e != Vec2::default()), "vacuous: the members have no slide end: {:?}", ends[1]);
+    assert_eq!(ends[0], ends[1], "client16635_member_body's slides end elsewhere than the unpushed burst's");
 }
 
 /// spawner.CONTAINER_RING_WATER (client 15.535.29: 14 of 14 members of the two rings burst on water born where the water

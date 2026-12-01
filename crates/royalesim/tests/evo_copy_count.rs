@@ -8,8 +8,9 @@
 //! where the dying member still counts, not after the tick's deaths.
 //!
 //! The scene is tests/evolution.rs's: blue Evo Skeletons on a red Giant (made too strong to die). Each time the group holds
-//! 8, a member that has just hit (it cannot hit again on the next tick) is put to 0 hp before the tick, so it is reaped at
-//! the tick's end; on such a tick that brings a hit, the copies made are counted.
+//! 8 with no copy due (spawner.EVO_COPY_TICK = client16402_next_tick: no member hit on the tick before), a member is put to 0
+//! hp before the tick, so it is reaped at the tick's end; on such a tick that brings a hit, the copies those hits make on the
+//! next tick are counted.
 //!
 //! PLANT (regression): evo_copy_counted_after_reap -> `a_hit_on_a_full_group_with_a_member_dying_makes_no_copy` red.
 //!   RUSTFLAGS='--cfg clash_plant="evo_copy_counted_after_reap"' CARGO_TARGET_DIR=target/plant cargo test --profile gate
@@ -27,11 +28,11 @@ fn n(x: i32, y: i32) -> Vec2 {
     Vec2::new(x * K, y * K)
 }
 
-/// The copies made on each tick that a group of 8 took a hit while a member (put to 0 hp before it) died, up to three.
+/// The copies made for each tick that a group of 8 took a hit while a member (put to 0 hp before it) died, up to three.
 fn trials(arm: EvoCopyCount) -> Vec<usize> {
     let mut cfg = config();
     cfg.calib.evo_copy_count = arm;
-    // the 15.535.29 scenes' copies, on the hit's tick (spawner.EVO_COPY_TICK's old arm)
+    // the shipped copy tick (spawner.EVO_COPY_TICK = client16402_next_tick): a hit's copy appears in the next tick's Reap
     cfg.calib.evo_copy_tick = royalesim::state::EvoCopyTick::Client16402NextTick;
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
@@ -47,7 +48,8 @@ fn trials(arm: EvoCopyCount) -> Vec<usize> {
     for _ in 0..1200 {
         assert!(s.debug_set_hp(giant, 1_000_000));
         let before = members(&s);
-        let victim = if before.len() == 8 { before.iter().find(|(_, p)| *p == AttackPhase::Cooldown).map(|(id, _)| *id) } else { None };
+        // a full group with no copy due this tick (no member hit on the tick before)
+        let victim = if before.len() == 8 && !before.iter().any(|(_, p)| *p == AttackPhase::Cooldown) { before.first().map(|(id, _)| *id) } else { None };
         if let Some(v) = victim {
             assert!(s.debug_set_hp(v, 0));
         }
@@ -57,7 +59,11 @@ fn trials(arm: EvoCopyCount) -> Vec<usize> {
         if let Some(v) = victim {
             assert!(s.entity(v).is_none(), "the member put to 0 hp was not reaped on its tick");
             if hits > 0 {
-                out.push(after.iter().filter(|(id, _)| !before.iter().any(|(b, _)| b == id)).count());
+                // spawner.EVO_COPY_TICK = client16402_next_tick: this tick's hits make their copies in the next tick's Reap
+                assert!(s.debug_set_hp(giant, 1_000_000));
+                s.tick();
+                let next = members(&s);
+                out.push(next.iter().filter(|(id, _)| !after.iter().any(|(a, _)| a == id)).count());
                 if out.len() == 3 {
                     break;
                 }

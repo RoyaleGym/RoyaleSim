@@ -26,7 +26,7 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test monk_combo`):
 //!   combo_unread                       every hit deals Damage under the new arm: (1) goes red.
 //!   combo_push_next_tick               the push's first step is the next tick's: (2) goes red.
-//!   walk_reach_every_row_flyers_only   the every-row arm reads flyers alone: (3) goes red.
+//!   walk_reach_every_row_flyers_only   the every-row arms read flyers alone: (3) goes red.
 //!   reach_loss_combo_unread            combat.RETARGET_WAIT_REACH_LOSS's new arm reads the inferno's ramp alone: (6) goes red.
 //!   reach_loss_combo_kept              the new arm counts a re-picked or held knocked target as kept: (6) goes red.
 //!   reach_loss_combo_in_reach_taken    the new arm takes an enemy already in the Monk's reach at once: (7) goes red.

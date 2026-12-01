@@ -20,7 +20,7 @@
 //!                           a_barrage_bomb_lands_before_the_move_pass goes red.
 //!   evo_copy_stands         an Evo Skeletons copy is made ahead of its hitter's point at its hit and takes no first
 //!                           update: evo_skeletons_copy_on_every_group_hit and
-//!                           an_evo_copy_is_made_exactly_ahead_of_its_hitter_after_the_move go red.
+//!                           under_client16402_next_tick_an_evo_copy_is_made_the_tick_after_its_hit go red.
 //!   evo_copy_ahead_only     spawner.EVO_COPY_POINT = client15535_ahead_outward_behind still makes every copy ahead:
 //!                           an_evo_copy_on_the_river_bank_goes_outward_then_behind_under_client15535_ahead_outward_behind
 //!                           goes red.
@@ -50,7 +50,8 @@ fn level11(mut cfg: BattleConfig) -> BattleConfig {
 
 /// A battle at level 11 with the clock past the opening lockout.
 fn battle(mut cfg: BattleConfig) -> BattleState {
-    // The 15.535.29 scenes' copies, on the hit's tick (spawner.EVO_COPY_TICK's old arm; the new one's test below).
+    // The shipped copy tick (spawner.EVO_COPY_TICK = client16402_next_tick): a hit's copy appears on the tick after it. The
+    // 15.535.29 scenes' copies came on the hit's tick (hit_tick, removed in RoyaleSim 0.1.62).
     cfg.calib.evo_copy_tick = EvoCopyTick::Client16402NextTick;
     let mut s = BattleState::new(7, level11(cfg));
     past_deploy_lockout(&mut s);
@@ -295,36 +296,40 @@ fn evo_skeletons_copy_on_every_group_hit() {
     let mut hits = 0u32;
     let mut first_copy: Option<(Vec2, Vec<Vec2>, Vec<Vec2>)> = None;
     let mut capped_hits = 0;
+    // spawner.EVO_COPY_TICK = client16402_next_tick: a hit's copy appears on the tick after it, so this tick's copies are the
+    // last tick's hitters' (each with its point at its hit)
+    let mut last: Vec<(royalesim::EntityId, Vec2)> = Vec::new();
     for _ in 0..400 {
         let before: Vec<_> = s.entities().filter(|e| e.card_idx == form).map(|e| (e.id, e.pos)).collect();
         s.tick();
         let hitters: Vec<_> = s.entities().filter(|e| e.card_idx == form && e.attack_phase == AttackPhase::Cooldown).map(|e| e.id).collect();
-        hits += hitters.len() as u32;
         let alive = skeletons(&s);
-        assert_eq!(alive, (3 + hits).min(8), "after {hits} group hits");
+        assert_eq!(alive, (3 + hits).min(8), "after {hits} group hits before this tick");
         for e in s.entities().filter(|e| e.card_idx == form) {
             assert_eq!(e.status_flags & 8, 8, "an evolved skeleton reports status bit 3");
             if !before.iter().any(|(id, _)| *id == e.id) && s.tick_count() > 1 && hits >= 1 {
                 assert_eq!(e.hp, e.max_hp, "a copy starts at full hp");
                 assert!(e.target.is_some(), "a copy has a target on its first frame");
                 if first_copy.is_none() {
-                    let at_hit: Vec<Vec2> = before.iter().filter(|(id, _)| hitters.contains(id)).map(|(_, p)| *p).collect();
-                    let moved: Vec<Vec2> = hitters.iter().filter_map(|id| s.entity(*id)).map(|h| h.pos).collect();
+                    let at_hit: Vec<Vec2> = last.iter().map(|(_, p)| *p).collect();
+                    let moved: Vec<Vec2> = last.iter().filter_map(|(id, _)| s.entity(*id)).map(|h| h.pos).collect();
                     first_copy = Some((e.pos, at_hit, moved));
                 }
             }
         }
+        hits += hitters.len() as u32;
         if alive == 8 {
             capped_hits += hitters.len();
         }
         if capped_hits >= 4 {
             break;
         }
+        last = before.iter().filter(|(id, _)| hitters.contains(id)).copied().collect();
     }
     assert!(capped_hits >= 4, "the group never held 8 through four more hits ({hits} hits)");
     // The first copy is made 1000 ahead (toward side 1) of the skeleton whose hit made it, where that skeleton stands
-    // after the tick's move pass, and takes its first update on its creation tick: attacking the Giant, it is pushed by
-    // the contact law, at most the 150 cap (sp-scene-b-s0 t796: 150 out of a Giant 524 away). So it stands within one
+    // after the move pass of the tick after the hit, and takes its first update on its creation tick: attacking the
+    // Giant, it is pushed by the contact law, at most the 150 cap (sp-scene-b-s0 t796: 150 out of a Giant 524 away). So it stands within one
     // push of that point and off the point 1000 ahead of the hitter at its hit. The plant evo_copy_stands (the earlier
     // reading: at the hitter's point at its hit, and no step) turns this red.
     let (at, at_hit, moved) = first_copy.expect("a copy was made");
@@ -332,38 +337,6 @@ fn evo_skeletons_copy_on_every_group_hit() {
     let (dx, dy) = ((at.x - made.x) / K, (at.y - made.y) / K);
     assert!(dx * dx + dy * dy <= 150 * 150 + 2, "copy at {at:?}, made at {made:?}: its first update moved it ({dx}, {dy})");
     assert!(at_hit.iter().all(|p| *p != Vec2::new(at.x, at.y - 1000 * K)), "the copy stands where the hitter was at its hit plus 1000: {at:?}, {at_hit:?}");
-}
-
-#[test]
-fn an_evo_copy_is_made_exactly_ahead_of_its_hitter_after_the_move() {
-    // The point the copy is MADE at, exactly: evo_skeletons_copy_on_every_group_hit reads it through the copy's first
-    // update, so within one push. Under spawner.SPAWNED_FIRST_STEP = none no first update runs (a target, no step,
-    // no push), and the first copy stands exactly 1000 ahead (toward side 1) of where a hitter stands after the
-    // tick's move pass; the scene is the same Giant and group, and the hitter's point at its hit is elsewhere.
-    let mut cfg = config_pre_flip();
-    cfg.calib.spawned_first_step = SpawnedFirstStep::None;
-    let mut s = battle(cfg);
-    let form = idx(&s, "Skeletons_EV1");
-    s.spawn_unit(Team::Red, "Giant", n(9000, 13500), None).unwrap();
-    s.spawn_unit(Team::Blue, "Skeletons_EV1", n(9000, 12000), None).unwrap();
-    let (mut copies, mut moved) = (0, 0);
-    for _ in 0..400 {
-        let before: Vec<_> = s.entities().filter(|e| e.card_idx == form).map(|e| (e.id, e.pos)).collect();
-        s.tick();
-        if before.is_empty() {
-            continue;
-        }
-        let hitters: Vec<_> = s.entities().filter(|e| e.card_idx == form && e.attack_phase == AttackPhase::Cooldown).map(|e| e.id).collect();
-        let made: Vec<Vec2> = hitters.iter().filter_map(|id| s.entity(*id)).map(|h| Vec2::new(h.pos.x, h.pos.y + 1000 * K)).collect();
-        let at_hit: Vec<Vec2> = before.iter().filter(|(id, _)| hitters.contains(id)).map(|(_, p)| Vec2::new(p.x, p.y + 1000 * K)).collect();
-        for copy in s.entities().filter(|e| e.card_idx == form && !before.iter().any(|(id, _)| *id == e.id)) {
-            assert!(made.contains(&copy.pos), "a copy stands at {:?}, not 1000 ahead of a hitter after the move: {made:?}", copy.pos);
-            copies += 1;
-            moved += usize::from(!at_hit.contains(&copy.pos));
-        }
-    }
-    // Not vacuous: some copy's hitter was moved on its hit's tick, so the point at its hit would miss.
-    assert!(copies >= 5 && moved >= 1, "{copies} copies, {moved} of them where the hitter moved on its hit's tick");
 }
 
 /// Evo Skeletons swarming a Red Cannon held on Blue's river bank between the bridges, under spawner.EVO_COPY_POINT
@@ -378,13 +351,16 @@ fn copies_on_the_bank(arm: EvoCopyPoint) -> (usize, usize, usize) {
     s.scenario_spawn_now(Team::Red, "Cannon", n(6000, 14400), None).unwrap();
     s.spawn_unit(Team::Blue, "Skeletons_EV1", n(6000, 12600), None).unwrap();
     let (mut copies, mut off_ahead, mut wet) = (0, 0, 0);
+    // spawner.EVO_COPY_TICK = client16402_next_tick: this tick's copies are the last tick's hitters', made from where they
+    // stand after this tick's move
+    let mut last: Vec<royalesim::EntityId> = Vec::new();
     for _ in 0..400 {
         let before: Vec<_> = s.entities().filter(|e| e.card_idx == form).map(|e| e.id).collect();
         s.tick();
         if before.is_empty() {
             continue;
         }
-        let hitters: Vec<Vec2> = s.entities().filter(|e| before.contains(&e.id) && e.attack_phase == AttackPhase::Cooldown).map(|e| e.pos).collect();
+        let hitters: Vec<Vec2> = last.iter().filter_map(|id| s.entity(*id)).map(|e| e.pos).collect();
         let made: Vec<Vec2> = hitters.iter().map(|p| s.evo_copy_point(*p, Team::Blue)).collect();
         let ahead: Vec<Vec2> = hitters.iter().map(|p| Vec2::new(p.x, p.y + 1000 * K)).collect();
         for copy in s.entities().filter(|e| e.card_idx == form && !before.contains(&e.id)) {
@@ -393,6 +369,7 @@ fn copies_on_the_bank(arm: EvoCopyPoint) -> (usize, usize, usize) {
             off_ahead += usize::from(!ahead.contains(&copy.pos));
             wet += usize::from(!s.arena().is_passable_ground(copy.pos));
         }
+        last = s.entities().filter(|e| before.contains(&e.id) && e.attack_phase == AttackPhase::Cooldown).map(|e| e.id).collect();
     }
     (copies, off_ahead, wet)
 }
@@ -693,15 +670,16 @@ fn an_evo_copy_point_past_the_last_rows_centre_is_clamped_to_it_under_client1553
 }
 
 /// spawner.EVO_COPY_TICK = client16402_next_tick (client 16.402, Oracle's 160402017 scenes: the copies' first frames the
-/// hit + 1, 15 of 15, 1000 ahead of the hitter where it stands then): `an_evo_copy_is_made_exactly_ahead_of_its_hitter_
-/// after_the_move`'s scene; every copy appears on the tick after a hit, none on a tick with no hit before it, exactly
-/// 1000 ahead of a hitter of the tick before, at its point after this tick's move. Plant: evo_copy_on_hit_tick.
+/// hit + 1, 15 of 15, 1000 ahead of the hitter where it stands then): `evo_skeletons_copy_on_every_group_hit`'s scene with
+/// no first update (spawner.SPAWNED_FIRST_STEP = none: a copy stands where it is made); every copy appears on the tick after
+/// a hit, none on a tick with no hit before it, exactly 1000 ahead of a hitter of the tick before, at its point after this
+/// tick's move. Plants: evo_copy_on_hit_tick, evo_copy_stands.
 #[test]
 fn under_client16402_next_tick_an_evo_copy_is_made_the_tick_after_its_hit() {
     let mut cfg = config_pre_flip();
     cfg.calib.spawned_first_step = SpawnedFirstStep::None;
     cfg.calib.evo_copy_tick = EvoCopyTick::Client16402NextTick;
-    // `battle`'s scene with the arm kept (`battle` pins the old one)
+    // `battle`'s scene, the arm set here too
     let mut s = BattleState::new(7, level11(cfg));
     past_deploy_lockout(&mut s);
     assert_eq!(s.config().calib.evo_copy_tick, EvoCopyTick::Client16402NextTick, "the scene's arm");

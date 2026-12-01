@@ -3214,7 +3214,6 @@ pub fn step_projectiles(
                     hit.push(next);
                     let n = e.n.saturating_add(1);
                     // combat.EVO_CHAIN_HOP_WAIT = client16402_every_hop: every hop, the first too, waits on the unit hit.
-                    #[cfg(not(clash_plant = "evo_hop_at_once"))]
                     // PLANT (regression) evo_first_hop_unwaited: the new arm's first hop still flies at once.
                     #[cfg(not(clash_plant = "evo_first_hop_unwaited"))]
                     let every = calib.evo_chain_hop_wait == crate::state::EvoChainHopWait::Client16402EveryHop;

@@ -14,14 +14,14 @@
 //!   4. a Fireball on a hidden Tesla changes nothing; the same Fireball on an up
 //!      Tesla deals the data's damage;
 //!   5. a hidden Tesla still dies at its lifetime expiry;
-//!   6. a Knight mid-swing on a deploying Tesla drops it the tick it goes under and
-//!      re-acquires it when it is up again (the rising-phase arm; under the shipped rise
-//!      law the Tesla surfaces short of fully under, and the Knight keeps it);
+//!   6. (retired in r104: a Tesla whose deploy ends with the Knight mid-swing on it took it on its deploy's last tick and
+//!      stayed up under both remaining combat.BUILDING_DEPLOY_LAST_TICK arms, so it never went under in that scene;
+//!      tests/building_deploy_last_tick.rs pins that);
 //!   7. mirror symmetry of a two-seat hide scene, every tick;
 //!   8. a snapshot taken mid-rise resumes hash-for-hash;
 //!   9. every calibration hide.* candidate moves a measurable behaviour.
 //!
-//! hide.RISE_LAW, BY NAME. Items 2, 3, 6 and 8, the TARGETABLE_WHILE_RISING tests and the
+//! hide.RISE_LAW, BY NAME. Items 2, 3 and 8, the TARGETABLE_WHILE_RISING tests and the
 //! HIDE_DELAY_MEANING test were written for the old arm, engine_rising_phase: a Rising phase of
 //! UpTimeMs with no target and no attack, then Up with a HideTimeMs countdown. The shipped arm
 //! since the 2026-09-26 loader2 flip is client16402_surface_attacking, measured on client
@@ -47,8 +47,7 @@
 //! held_tesla_dropped -> `under_the_rising_phase_arm_client16402_kept_a_giant_keeps_a_tesla_rising_from_part_way_down` red.
 //! bonly_shooter_drops_hidden_tesla ->
 //! `under_the_rising_phase_arm_client16635_buildings_only_kept_a_royal_giant_keeps_a_tesla_rising_from_part_way_down` red.
-//! going_under_unseen -> `under_every_held_through_hide_arm_a_holder_keeps_a_tesla_going_under` and
-//! `under_the_shipped_rise_law_a_knight_mid_swing_on_a_deploying_tesla_keeps_it_through_its_surfacing_tick` red (and
+//! going_under_unseen -> `under_every_held_through_hide_arm_a_holder_keeps_a_tesla_going_under` red (and
 //! tests/hide_seen_going_under.rs).
 
 mod common;
@@ -130,15 +129,6 @@ fn shipped_rise_law() -> BattleConfig {
     let cfg = config();
     assert_eq!(cfg.calib.hide_rise_law, RiseLaw::Client16402SurfaceAttacking, "the shipped hide.RISE_LAW this test pins");
     cfg
-}
-
-/// Tick calls from the wake to Up: ceil(UpTimeMs / TICK_MS) under engine_rising_phase, the one
-/// surfacing tick under client16402_surface_attacking.
-fn rise_ticks(s: &BattleState) -> u32 {
-    match s.config().calib.hide_rise_law {
-        RiseLaw::EngineRisingPhase => ticks_of(tesla_hide(s).up_time_ms),
-        RiseLaw::Client16402SurfaceAttacking => 1,
-    }
 }
 
 /// The countdown an Up Tesla holds while it has a live target, and so how long it stays up once
@@ -565,136 +555,6 @@ fn a_hidden_tesla_still_dies_at_lifetime_expiry() {
     assert!(s.entity(tesla).is_some(), "died before its lifetime");
     s.tick();
     assert!(s.entity(tesla).is_none(), "a hidden Tesla outlived its LifeTime ({life} ms = {n} tick calls)");
-}
-
-// ---------------------------------------------------------------------------
-// (6) a locked attacker drops the building the tick it goes under
-
-#[test]
-fn a_knight_mid_swing_on_a_deploying_tesla_drops_it_when_it_goes_under_and_reacquires_it_when_up() {
-    // The rise the Knight waits out is hide.RISE_LAW = engine_rising_phase's, run by name.
-    knight_mid_swing_on_a_deploying_tesla(RiseLaw::EngineRisingPhase);
-}
-
-#[test]
-fn under_the_shipped_rise_law_a_knight_mid_swing_on_a_deploying_tesla_keeps_it_through_its_surfacing_tick() {
-    // client16402_surface_attacking and the hide count (target.rs `seen_going_under`): the Tesla goes under at its deploy's
-    // end and surfaces on the same tick, its count short of its HideTimeMs, so every enemy sees it there. The Knight keeps
-    // it on its surfacing tick and the tick after, and lands its hits. Before parity r103 the Knight dropped it on the
-    // surfacing tick and locked on again the tick after.
-    assert_eq!(config().calib.hide_rise_law, RiseLaw::Client16402SurfaceAttacking, "the shipped hide.RISE_LAW this test pins");
-    let (mut s, tesla, knight) = knight_windup_on_a_deploying_tesla(RiseLaw::Client16402SurfaceAttacking);
-    let hp_before = s.entity(tesla).unwrap().hp;
-    s.tick();
-    let e = s.entity(tesla).unwrap();
-    assert!(!e.deploying, "post-tick {}: the deploy timer should have ended", s.tick_count());
-    assert_eq!(e.hide_state, HideState::Rising, "under at deploy end and, with the Knight in sight, surfacing in the same Target phase");
-    assert_eq!(s.entity(knight).unwrap().target, Some(tesla), "the Knight let go of the Tesla surfacing short of fully under");
-    let drain = s.lifetime_drain(tesla);
-    s.tick();
-    assert_eq!(hide_of(&s, tesla).0, HideState::Up, "not up the tick after its surfacing");
-    assert_eq!(s.entity(knight).unwrap().target, Some(tesla), "the Knight does not hold the Tesla the tick after its surfacing");
-    // Past the drain: a Knight's hit, not 62 more ticks of LifeTime.
-    let hit = run_until(&mut s, 60, |s| hp_before - s.entity(tesla).unwrap().hp > 62 * (drain + 99) / 100);
-    assert!(hit < 60, "the Knight never landed a hit on the Tesla");
-}
-
-/// The mid-swing scene up to the deploy's end: the Tesla deploying, the Knight beside it in a locked windup on it that
-/// spans the deploy's end. (state, Tesla, Knight).
-fn knight_windup_on_a_deploying_tesla(law: RiseLaw) -> (BattleState, EntityId, EntityId) {
-    // hide.HELD_THROUGH_HIDE = dropped, the arm this scene was written on: the shipped client16402_kept has the Knight keep
-    // the Tesla that goes under (tests below), where this scene measures the drop, the cancelled windup and the reacquire.
-    // The Tesla is deployed WITH its deploy time (spawn_unit), and is Up -- targetable
-    // -- while deploying, like any deploying building. The adjacent Knight locks on and
-    // starts swinging. On the tick the deploy timer ends the Tesla goes under
-    // (hide.STARTS_HIDDEN); the Knight's windup is cancelled and it rescans in the same
-    // Target phase. The Knight is in the Tesla's sight, so the rise starts on that same
-    // tick and the Knight re-acquires it when it is up (`rise_ticks` later).
-    //
-    // TIMING: the Knight is placed LATE enough that its windup
-    // (LoadTime) spans the deploy end -- placed at tick 0 it fires at tick 13 and is
-    // in COOLDOWN at deploy end, and the lock-drop path (target.rs decide's
-    // `target_locked` cancel; phase_target's cancel of a hidden target) is never
-    // exercised. ~~`if in_windup { .. }`~~: the windup is asserted, not tested for.
-    let mut cfg = with_rise_law(law, rising_untargetable());
-    // hide.HELD_THROUGH_HIDE = client16635_buildings_only_kept: the Knight (no buildings-only attacker) lets the Tesla go.
-    cfg.calib.hide_held_through = HeldThroughHide::Client16635BuildingsOnlyKept;
-    // combat.BUILDING_DEPLOY_LAST_TICK = after_countdown: under the shipped arm the Tesla takes the Knight on its deploy's
-    // last tick and stays up (tests/building_deploy_last_tick.rs), where this scene measures it going under.
-    cfg.calib.building_deploy_last_tick = royalesim::state::BuildingDeployLastTick::Client16402HidersOnly;
-    let mut s = bare(cfg);
-    let tesla_at = t(900, 1400);
-    let knight_at = Vec2::new(tesla_at.x, tesla_at.y - 3 * SUBTILE / 2);
-    s.spawn_unit(Team::Blue, "Tesla", tesla_at, None).unwrap();
-    s.tick(); // Spawn phase: the Tesla materialises, deploying and Up.
-    let tesla = find_live(&s, Team::Blue, "Tesla")[0].id;
-    let deploy = card_stat(&s, "Tesla").deploy_time_ms;
-    let load = card_stat(&s, "Knight").load_time_ms;
-    let hit_speed = card_stat(&s, "Knight").hit_speed_ms;
-    assert!(deploy > 0 && s.entity(tesla).unwrap().deploying);
-    assert_eq!(hide_of(&s, tesla).0, HideState::Up, "a deploying Tesla is Up (targetable) until its deploy time ends");
-    // Deploy ends in the Upkeep of tick index ceil(DeployTime / TICK_MS) (the spawn
-    // tick's Upkeep ran before the Spawn phase). A windup started in tick index W
-    // fires in tick index W + ceil(windup / TICK_MS) - 1 -- the windup being HitSpeed -
-    // LoadTime under the shipped cycle (combat.ATTACK_CYCLE = progress_credit) and
-    // LoadTime under the old one -- so a Knight placed at tick index
-    // `end - ticks_of(windup) + 1` (>= 1: the data guard) is still winding up when
-    // the deploy ends.
-    let end = ticks_of(deploy);
-    let windup = match s.config().calib.attack_cycle {
-        royalesim::state::AttackCycle::ProgressCredit => hit_speed - load,
-        royalesim::state::AttackCycle::WindupLoadTime => load,
-    };
-    let windup_ticks = ticks_of(windup);
-    assert!(windup > 0 && windup_ticks >= 2 && end > windup_ticks, "data: windup {windup} / DeployTime {deploy} cannot stage a windup across the deploy end");
-    let place = end - windup_ticks + 1;
-    while s.tick_count() < place {
-        s.tick();
-    }
-    let knight = s.scenario_spawn_now(Team::Red, "Knight", knight_at, None).unwrap();
-    for _ in place..end {
-        s.tick();
-        let k = s.entity(knight).unwrap();
-        assert_eq!(k.target, Some(tesla), "the Knight did not lock on the deploying Tesla");
-        assert_eq!(k.attack_phase, AttackPhase::Windup, "post-tick {}: the Knight is not winding up on the deploying Tesla", s.tick_count());
-    }
-    let k = s.entity(knight).unwrap();
-    assert!(k.target_locked && k.attack_phase == AttackPhase::Windup, "vacuous: no locked windup at deploy end ({:?}, locked {})", k.attack_phase, k.target_locked);
-    (s, tesla, knight)
-}
-
-/// The rising-phase arm's mid-swing scene: the Knight drops the Tesla the tick it goes under and takes it again when it is
-/// up.
-fn knight_mid_swing_on_a_deploying_tesla(law: RiseLaw) {
-    let (mut s, tesla, knight) = knight_windup_on_a_deploying_tesla(law);
-    let hp_before = s.entity(tesla).unwrap().hp;
-    s.tick();
-    let e = s.entity(tesla).unwrap();
-    assert!(!e.deploying, "post-tick {}: the deploy timer should have ended", s.tick_count());
-    assert_eq!(e.hide_state, HideState::Rising, "under at deploy end and, with the Knight in sight, rising in the same Target phase");
-    let k = s.entity(knight).unwrap();
-    assert_ne!(k.target, Some(tesla), "the Knight kept a building that went under");
-    assert_eq!(k.attack_phase, AttackPhase::Idle, "the cancelled windup should be Idle");
-    assert!(!k.target_locked, "the lock survived the building going under");
-    // Not equal: the Tesla's deploy ended last tick, so the lifetime drain has started
-    // (lifetime.HP_DECAY). One tick of drain, never a Knight's hit.
-    let drain = s.lifetime_drain(tesla);
-    assert!(hp_before - e.hp <= (drain + 99) / 100, "the cancelled swing landed ({} lost)", hp_before - e.hp);
-    let hp_before = e.hp;
-    // Rising: not targetable; up after the rise (UpTimeMs under engine_rising_phase, the one
-    // surfacing tick under client16402_surface_attacking); then the Knight has it again and
-    // lands hits on it -- the building takes damage when it is up.
-    let rise = rise_ticks(&s);
-    for _ in 1..rise {
-        s.tick();
-        assert_ne!(s.entity(knight).unwrap().target, Some(tesla));
-    }
-    s.tick();
-    assert_eq!(hide_of(&s, tesla).0, HideState::Up);
-    assert_eq!(s.entity(knight).unwrap().target, Some(tesla), "the Knight did not re-acquire the Tesla when it came up");
-    // Past the drain: a Knight's hit, not one more tick of LifeTime.
-    let hit = run_until(&mut s, 60, |s| hp_before - s.entity(tesla).unwrap().hp > 60 * (drain + 99) / 100);
-    assert!(hit < 60, "the Knight never landed a hit on the up Tesla");
 }
 
 // ---------------------------------------------------------------------------

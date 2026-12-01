@@ -24,7 +24,7 @@
 //!      H + 3 still none, and on H + 4 he takes one by the ordinary rule; keep_last_target keeps the Knight;
 //!   6. combat.DASH_CHAIN_PENDING = client15535_run_to_current_target: alone on the field, pressed with nothing in
 //!      the charge's circle, he runs 2 x his walk toward his target (a princess tower) and dashes from the tick after
-//!      the one whose run brings its centre within DashRange + its radius; wait_for_ground_character never dashes;
+//!      the one whose run brings its centre within DashRange + its radius;
 //!   7. the same arm re-decides his target while he runs: a Knight put down near him mid-run becomes his target, and
 //!      his dash goes at it;
 //!   8. and the trigger reads the target he held at the end of the last tick: on the tick the Knight, in reach, is
@@ -255,11 +255,6 @@ fn under_the_measured_end_he_holds_no_target_for_two_ticks_then_takes_one_by_the
 fn lone_press(pending: DashChainPending) -> (Vec<(i64, i64)>, i64) {
     let mut cfg = cfg_with(Some(11_000));
     cfg.calib.dash_chain_pending = pending;
-    // The old pending arm is the engine before both keys: its wait is for a ground CHARACTER, which
-    // combat.DASH_CHAIN_TARGETS = client16402_ground_targetable widens to the tower he runs at.
-    if pending == DashChainPending::WaitForGroundCharacter {
-        cfg.calib.dash_chain_targets = DashChainTargets::Client16402GroundTargetable;
-    }
     let mut s = BattleState::try_new(0, cfg).expect("the decks load");
     past_deploy_lockout(&mut s);
     s.scenario_set_elixir_milli(Team::Blue, 10_000);
@@ -293,8 +288,6 @@ fn a_press_with_nothing_in_reach_runs_him_at_twice_his_walk_and_dashes_at_his_ta
     assert!(d >= 3, "the scene drifted: he dashed within two ticks of the press ({rows:?})");
     assert!(rows[d - 1].1 <= reach && rows[d - 2].1 > reach, "the dash starts the tick after his run brings the target within {reach}: {rows:?}");
     assert!(rows[1..d].iter().all(|r| (115..=125).contains(&r.0)), "he runs 2 x his walk until the dash: {rows:?}");
-    let (rows, _) = lone_press(DashChainPending::WaitForGroundCharacter);
-    assert!(rows.iter().all(|r| r.0 < 390), "wait_for_ground_character dashed at a tower: {rows:?}");
 }
 
 /// Measured on client 15.535.29 (sp-champ-GK-empty-s0, pressed on P = t161, nothing in reach): his step on P + 1 is his

@@ -7,11 +7,9 @@
 //! The scene: a red Golem at its last hitpoint beside a blue Knight on blue's half, out of every tower's reach; the
 //! Golem is set to 0 before a tick, so it dies on that tick.
 //!
-//! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
-//! death_damage_tick`): death_blow_victims_next_tick -> `a_unit_the_blow_kills_leaves_on_the_death_tick_under_client15535_same_reap` red.
-//!
-//! combat.DEATH_BLOW_VICTIM_REAP = client15535_same_reap (client 15.535.29: 15 of 16 enemies a dying Golem's or Ice
-//! Golemite's blow killed left on the death frame): a unit the blow takes to 0 dies in that Reap.
+//! combat.DEATH_BLOW_VICTIM_REAP is not pinned here: its client15535_same_reap reads the victims a blow landed in its Reap
+//! (client15535_death_tick, removed in RoyaleSim 0.1.62), so under next_tick a unit the blow takes to 0 dies in the next
+//! tick's Reap under either arm.
 //!
 //! combat.DEATH_BLOW_VICTIM_POINT = client16402_landing_tick (client 16.402, parity r75, live13: 4 of 4 units inside the
 //! blow's disc on one frame only followed the landing frame, the engine's the death frame): under next_tick the disc is
@@ -23,7 +21,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, DeathBlowVictimPoint, DeathBlowVictimReap, DeathDamageTick};
+use royalesim::state::{BattleState, DeathBlowVictimPoint, DeathDamageTick};
 use royalesim::{EntityId, Team};
 
 const DECK: [&str; 8] = ["Knight", "Golem", "Archers", "Musketeer", "Fireball", "Arrows", "Minions", "Zap"];
@@ -60,36 +58,6 @@ fn the_shipped_arm_lands_it_on_the_tick_after() {
     let (on, after, _) = knight_after_death(DeathDamageTick::NextTick);
     assert_eq!(on, 0, "next_tick (16.402's): the Knight lost {on} on the Golem's death tick");
     assert!(after > 0, "next_tick: the Knight lost nothing on the tick after the Golem's death");
-}
-
-/// The Knight at 1 hitpoint when the Golem falls (DEATH_DAMAGE_TICK at the measured arm): whether it is still on the board
-/// at the end of the Golem's death tick and of the tick after, under combat.DEATH_BLOW_VICTIM_REAP = `arm`.
-fn knight_left(arm: DeathBlowVictimReap) -> (bool, bool) {
-    let mut cfg = config();
-    cfg.decks = [DECK.iter().map(|c| c.to_string()).collect(), DECK.iter().map(|c| c.to_string()).collect()];
-    cfg.card_level = [11, 11];
-    cfg.tower_level = [11, 11];
-    cfg.calib.death_damage_tick = DeathDamageTick::NextTick;
-    cfg.calib.death_blow_victim_reap = arm;
-    let mut s = BattleState::try_new(0, cfg).expect("the decks load");
-    past_deploy_lockout(&mut s);
-    let golem: EntityId = s.scenario_spawn_now(Team::Red, "Golem", at(9000, 13500), None).expect("the Golem");
-    let knight = s.scenario_spawn_now(Team::Blue, "Knight", at(9000, 12000), None).expect("the Knight");
-    assert!(s.debug_set_hp(knight, 1));
-    assert!(s.debug_set_hp(golem, 0));
-    s.tick();
-    assert!(s.entity(golem).is_none(), "the scene drifted: the Golem did not die on the tick");
-    let on = s.entity(knight).is_some();
-    s.tick();
-    (on, s.entity(knight).is_some())
-}
-
-/// Plant: death_blow_victims_next_tick.
-#[test]
-fn a_unit_the_blow_kills_leaves_on_the_death_tick_under_client15535_same_reap() {
-    assert_eq!(knight_left(DeathBlowVictimReap::Client15535SameReap), (false, false), "client15535_same_reap: the Knight outlived the Golem's death tick");
-    // NOT VACUOUS: next_tick leaves it on the board through the death tick.
-    assert_eq!(knight_left(DeathBlowVictimReap::NextTick), (true, false), "next_tick: the Knight did not stand out the death tick");
 }
 
 /// Under combat.DEATH_BLOW_VICTIM_POINT = `arm` (DEATH_DAMAGE_TICK = next_tick): the Golem set to 0 before tick D, the Knight

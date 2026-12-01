@@ -6,12 +6,13 @@
 //! (targeting.CHASE_HOLD_PAST_LIMIT's measurements). sp-form-RoyalHogs-evo-s0 t1268: a Musketeer whose shot at an Evo
 //! Royal Hog left from beyond reach took Blue's tower.
 //!
-//! Read under targeting.CHASE_HOLD_PAST_LIMIT = client15535_troops_kept, the hold's 15.535.29 arm (under the shipped
-//! inside_only every holder lets a troop past the chase-drop limit go, so the arms would not part).
+//! Read under targeting.CHASE_HOLD_PAST_LIMIT = inside_only, under which every holder lets a troop past the chase-drop
+//! limit go (the Musketeer's: SightRange 6,000 + both radii 1,000 - 1,000 = 6,000 on |dy|), so the Knight is held inside it.
 //!
 //! The scene: a Red Musketeer on (9000, 20000) and a Blue Knight held 6,900 below it (inside its reach, 7,000); once the
-//! Musketeer is in its attack the Knight is held 7,250 below (past reach and round sight, inside the projectile hold,
-//! 7,500), and the Musketeer's next shot leaves from beyond reach. WHAT IS PINNED, each with its preconditions (the
+//! Musketeer is in its attack the Knight is held on (5000, 14100), (-4,000, -5,900) from it, 7,128 off (past reach and
+//! round sight, inside the projectile hold, 7,500, and inside the chase-drop limit, |dy| 5,900), and the Musketeer's next
+//! shot leaves from beyond reach. WHAT IS PINNED, each with its preconditions (the
 //! Musketeer is in its attack on the Knight when it is moved, and launches at it from there):
 //!   1. client15535_walkers_only: on the tick after that launch the Musketeer holds anything but the Knight;
 //!   2. every_holder: it holds the Knight (the old arm);
@@ -30,7 +31,8 @@ use royalesim::{EntityId, Team};
 
 const MUSKETEER_AT: (i32, i32) = (9000, 20000);
 const NEAR: i32 = 6900;
-const FAR: i32 = 7250;
+/// The Knight's offset from the Musketeer once it is in its attack: 7,128 off, |dy| 5,900.
+const FAR: (i32, i32) = (-4000, -5900);
 /// The ticks allowed for each step of the scene.
 const STEP: u32 = 80;
 
@@ -57,7 +59,7 @@ fn scene(arm: ChaseHoldScope) -> (Option<EntityId>, EntityId) {
     cfg.calib.chase_hold_past_limit = ChaseHoldPastLimit::InsideOnly;
     let mut s = BattleState::new(0, cfg);
     let m = s.scenario_spawn_now(Team::Red, "Musketeer", n(MUSKETEER_AT.0, MUSKETEER_AT.1), None).expect("a red Musketeer");
-    let (near, far) = (n(MUSKETEER_AT.0, MUSKETEER_AT.1 - NEAR), n(MUSKETEER_AT.0, MUSKETEER_AT.1 - FAR));
+    let (near, far) = (n(MUSKETEER_AT.0, MUSKETEER_AT.1 - NEAR), n(MUSKETEER_AT.0 + FAR.0, MUSKETEER_AT.1 + FAR.1));
     let k = s.scenario_spawn_now(Team::Blue, "Knight", near, None).expect("a blue Knight");
     let mut attacking = false;
     for _ in 0..STEP {

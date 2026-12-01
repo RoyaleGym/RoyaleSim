@@ -327,10 +327,8 @@ fn under_client16402_ground_entry_from_walk_or_deploy_a_just_deployed_monk_walks
         assert!(moved && d <= r.short(), "{arm:?}: moved {moved}, its attack started {d} (Range + the Knight's radius {})", r.short());
     }
     // NOT VACUOUS: the flyers' arm attacks from the deploy end
-    for arm in [VariableDamageWalkReach::Client16402DeployEndWalksUntilAttack] {
-        let (moved0, d0, r) = deploy_end_of("Monk", arm, 1950);
-        assert!(!moved0 && d0 > r.short(), "{arm:?}: moved {moved0}, its attack started {d0}");
-    }
+    let (moved0, d0, r) = deploy_end_of("Monk", VariableDamageWalkReach::Client16402DeployEndWalksUntilAttack, 1950);
+    assert!(!moved0 && d0 > r.short(), "client16402_deploy_end_walks_until_attack: moved {moved0}, its attack started {d0}");
 }
 
 /// (12) Under client16402_ground_entry_from_walk_or_deploy a Monk that attacked from its deploy end without a step is a standing

@@ -17,7 +17,7 @@
 //! reach. It kills it at x 9800 or so, long after the window, and then walks to its default tower. The heading from the
 //! kill to the first tick it names a target says which one. WHAT IS PINNED, each with its precondition (the kill after
 //! the window, at x > W/2, and at least 20 walked ticks):
-//!   1. client16402_spawn_lane_king and client16635_king_distance: it heads for the king, under both of
+//!   1. client16635_king_distance: it heads for the king (its lane's tower is the one down), under both of
 //!      FIRST_TOWER_PICK's spawn-lane arms (client_spawn_lane, the shipped one, and client_spawn_lane_own_frame, which
 //!      agrees with it on every Blue unit);
 //!   2. current_x: it heads for the right princess tower (the old arm);
@@ -30,14 +30,14 @@
 //!   6. the shipped value is client16635_king_distance (client16402_spawn_lane_king from parity r4 to r100);
 //!   7. client16635_king_distance: with the RIGHT princess tower down, the Baby Dragon created at 8500 (spawn lane left)
 //!      heads for the left princess tower from its kill at x 9800 or so (the tower's octagonal length about 12,900, the
-//!      king's distance about 13,800); client16402_spawn_lane_king and current_x send it to the king (the vacuity check);
+//!      king's distance about 13,800); current_x sends it to the king (the vacuity check);
 //!   8. `princess_nearer_than_king` on the measured 1-unit margins: a troop at (5068, 10196) or (4290, 14142) keeps the
 //!      Red right princess tower (14500, 25500), one at (5032, 10243) or (4292, 14082) takes the king (9000, 29000); the
 //!      exact distance on both sides would give the tower at the last two (the vacuity check).
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test fallen_lane_tower_pick`):
-//!   * `fallen_lane_by_x` -- the new value still takes the tower of the current x: (1) goes red.
-//!   * `king_distance_by_x` -- client16635_king_distance falls through to the pick by x: (7) goes red (slot 0, not 1).
+//!   * `king_distance_by_x` -- client16635_king_distance falls through to the pick by x: (1) goes red (slot 2, not 0)
+//!     and (7) goes red (slot 0, not 1).
 //!   * `king_distance_true_metric` -- `princess_nearer_than_king` reads the tower's exact distance: (8) goes red.
 mod common;
 
@@ -176,18 +176,16 @@ fn with_both_princess_towers_standing_the_value_does_not_matter() {
 /// targeting.FALLEN_LANE_TOWER_PICK = client16635_king_distance (client 16.635, parity r100, the oracle's il-mg-16635 set:
 /// the 12 troops that separate it from client16402_spawn_lane_king took their lane's tower): with the Red RIGHT princess
 /// tower down, the Baby Dragon created at (8500, 13000), spawn lane left, kills the Cannon at x 9800 or so and heads for
-/// the left princess tower, nearer it than the king; under client16402_spawn_lane_king and current_x (the vacuity check)
-/// the pick by its x sends it to the king. Plant: king_distance_by_x.
+/// the left princess tower, nearer it than the king; under current_x (the vacuity check) the pick by its x sends it to
+/// the king. Plant: king_distance_by_x.
 #[test]
 fn under_client16635_king_distance_a_troop_nearer_its_lane_tower_than_the_king_walks_to_it() {
     let first = FirstTowerPick::ClientSpawnLane;
     let (slot, t, x, n) = heading_down(KING, first, FLYER_LEFT, Some(2));
     assert_eq!(slot, 1, "client16635_king_distance: with the right tower down it killed its target on {t} at x {x} and walked {n} ticks toward tower slot {slot}, not the left princess");
-    // NOT VACUOUS: the other values take the king by its x.
-    for arm in [NEW, OLD] {
-        let (slot, _, x, _) = heading_down(arm, first, FLYER_LEFT, Some(2));
-        assert_eq!(slot, 0, "{arm:?} (the vacuity check): with the right tower down, after the kill at x {x} it walked toward tower slot {slot}, not the king");
-    }
+    // NOT VACUOUS: current_x takes the king by its x.
+    let (slot, _, x, _) = heading_down(OLD, first, FLYER_LEFT, Some(2));
+    assert_eq!(slot, 0, "current_x (the vacuity check): with the right tower down, after the kill at x {x} it walked toward tower slot {slot}, not the king");
 }
 
 /// targeting.FALLEN_LANE_TOWER_PICK = client16635_king_distance's metric (client 16.635, parity r100: an Ice Wizard of

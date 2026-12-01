@@ -46,7 +46,7 @@
 //!      test and the Zap test's pause-off run go red;
 //!  18. spawner.SPAWN_SPEED_READ = client16635_end_of_tick (client 16.635, parity r100): that slowed Tombstone's clock
 //!      steps at the slow's rate on the tick the slow lands and at TICK_MS on its last tick, a tick before move_phase's
-//!      window, which keeps its length; a Red Ice Wizard's shot landing on a release tick holds that release a tick.
+//!      window, which keeps its length.
 //!
 //! TICK ALIGNMENT (state.rs `spawner_pass`; spawner.EMISSION_TIMING =
 //! move_phase_immediate, measured): the timer is decremented in the MOVE phase, right
@@ -72,9 +72,7 @@
 //! Witch's wave one post-tick late, the SpawnLimit refill at 62 instead of 61, and
 //! the candidate sweep's first_wave_after_one_pause row at 70 instead of 71.
 //! spawn_speed_read_move_phase -- (18)'s
-//! `under_client16635_end_of_tick_a_slow_steps_the_clock_on_its_landing_tick_and_not_on_its_last` goes red;
-//! spawn_speed_landing_unpredicted -- `under_client16635_end_of_tick_a_shot_slow_on_the_release_tick_holds_the_release`
-//! goes red (the slow's own test stays green: the end-of-tick correction alone sets its clock).
+//! `under_client16635_end_of_tick_a_slow_steps_the_clock_on_its_landing_tick_and_not_on_its_last` goes red.
 
 // THE c4 FLIP (parity r66): this file's scenes were written on the engine before it, so they run its old arms
 // (common::config_pre_flip); each flipped key's own tests read both arms.
@@ -1697,9 +1695,10 @@ fn hut_under_poison(arm: royalesim::state::LiveSpawnAreaBirth, off: u32) -> Vec<
 }
 
 /// spells.LIVE_SPAWN_AREA_BIRTH = client16402_unseen_on_birth_tick (client 16.402, parity's r73 census: a live spawn born on a
-/// Poison's scan tick took its first pulse on its birth + 25, 59 of 63; the engine's on + 20): over five cast offsets every
-/// hut-made unit's first loss is on its birth + 20 or (born on a scan tick) + 25; at least one on + 25. Plant:
-/// live_spawn_seen_on_birth (none on + 25).
+/// Poison's scan tick took its first pulse on its birth + 25, 59 of 63; the engine's on + 20): over five cast offsets no
+/// hut-made unit born after the cast takes its first loss on its birth + 20 (the Poison scans every 5 ticks and its buff
+/// pulses 20 ticks after it lands, so a birth between scans takes it on + 21 .. + 24, a birth on a scan tick on + 25); at
+/// least one on + 25. Plant: live_spawn_seen_on_birth (a birth on a scan tick on + 20).
 #[test]
 fn under_client16402_unseen_on_birth_tick_a_live_spawn_born_on_a_scan_tick_takes_its_first_pulse_a_scan_later() {
     use royalesim::state::LiveSpawnAreaBirth;
@@ -1707,8 +1706,9 @@ fn under_client16402_unseen_on_birth_tick_a_live_spawn_born_on_a_scan_tick_takes
     for off in 0..5 {
         let new = hut_under_poison(LiveSpawnAreaBirth::Client16402UnseenOnBirthTick, off);
         assert!(!new.is_empty(), "off {off}: the scene drifted: the hut made no unit in the cloud's life");
-        for n in &new {
-            assert!(n.1 == 20 || n.1 == 25, "off {off}: born {}, first loss + {}", n.0, n.1);
+        // A unit the hut made before the cast is first seen (and recorded as born) on the loop's first tick, 60 + off.
+        for n in new.iter().filter(|n| n.0 > 60 + off) {
+            assert!(n.1 > 20, "off {off}: born {}, first loss + {} (a unit seen by the pulse on its birth tick)", n.0, n.1);
             late += usize::from(n.1 == 25);
         }
     }

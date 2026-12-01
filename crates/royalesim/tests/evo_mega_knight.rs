@@ -12,8 +12,8 @@
 //!   - uppercut_never -> `every_second_hit_throws_its_target_toward_its_king` red;
 //!   - uppercut_throw_never -> the same red;
 //!   - uppercut_flight_collides -> `a_thrown_unit_meets_no_body_in_its_flight_under_client15535_out_of_pass` red;
-//!   - uppercut_flight_ground_target -> `a_ground_attacker_lets_the_thrown_unit_go_under_client15535_airborne` red (309);
-//!   - uppercut_stand_unread -> `he_stands_until_his_load_reads_100_under_client15535_until_load_100` red (315);
+//!   - uppercut_flight_ground_target -> `under_client16402_from_hit_plus_2_a_ground_holder_drops_the_thrown_unit_a_tick_before_the_thrower` red;
+//!   - uppercut_stand_unread -> `under_client16402_after_a_throw_a_throw_still_stands` red;
 //!   - uppercut_aims_king -> `under_client16402_nearest_own_tower_the_throw_runs_at_its_nearest_tower` red;
 //!   - copy_form_unstarted -> `under_client16402_deploy_blow_not_dash_a_copys_knight_counts_as_a_played_one` red.
 //!
@@ -21,9 +21,12 @@
 //! live13: 78 of 78 throws); these scenes were read on client 15.535.29 under its own_king, removed in RoyaleSim 0.1.62.
 //!
 //! targeting.UPPERCUT_FLIGHT_TARGETABILITY = client15535_airborne (item 309) and combat.UPPERCUT_STAND =
-//! client15535_until_load_100 (item 315), client 15.535.29, sp-form-MegaKnight-evo-s0 t1078-1100: his uppercut's Knight
-//! thrown from the hit's tick + 2, he held it on t1080 and the red Musketeer from t1081, stood with 1,150 on his load
-//! timer and walked on the tick it read 100.
+//! client15535_until_load_100 (item 315), client 15.535.29, sp-form-MegaKnight-evo-s0 t1078-1100 (both arms removed in
+//! RoyaleSim 0.1.62): his uppercut's Knight thrown from the hit's tick + 2, he held it on t1080 and the red Musketeer from
+//! t1081, stood with 1,150 on his load timer and walked on the tick it read 100.
+//!
+//! combat.UPPERCUT_COUNT = client16402_deploy_blow_not_dash: the throw scenes play him (his deploy blow cast), so his first
+//! hit throws and his second throws nothing; the scenes hold the thrown unit until that first hit.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -52,8 +55,7 @@ fn battle_aim(aim: UppercutThrowAim) -> BattleState {
 /// `battle` with `tweak` applied to its config.
 fn battle_with(tweak: impl FnOnce(&mut BattleConfig)) -> BattleState {
     let mut cfg: BattleConfig = config();
-    // the scenes count his hits as the engine did before parity r82 (combat.UPPERCUT_COUNT = hits_and_dash_blows: his
-    // second hit throws); client16402_deploy_blow_not_dash's own scenes below set their count
+    // the shipped count (combat.UPPERCUT_COUNT = client16402_deploy_blow_not_dash): a played knight's first hit throws
     cfg.calib.uppercut_count = UppercutCount::Client16402DeployBlowNotDash;
     // and root the thrown unit after a free step (knockback.UPPERCUT_ROOT_WINDOW, shipped since parity r83)
     cfg.calib.uppercut_root_window = UppercutRootWindow::Client16402AfterAFreeStep;
@@ -76,11 +78,13 @@ fn battle_with(tweak: impl FnOnce(&mut BattleConfig)) -> BattleState {
 
 #[test]
 fn every_second_hit_throws_its_target_toward_its_king() {
-    // The form held at (9000, 12500), a red Knight 1400 ahead in his reach and clear of his body (750 + 500; its king
-    // straight ahead at (9000, 29000)), held and topped up until his second hit, then let go (topped up still). No dash:
-    // the Knight is inside his jump's minimum range.
+    // The form held at (14500, 12500), a red Knight 1400 ahead in his reach and clear of his body (750 + 500; its nearest
+    // crown tower, Red's right princess tower, straight ahead at (14500, 25500): knockback.UPPERCUT_THROW_AIM =
+    // client16402_nearest_own_tower), held and topped up until his first hit (a played knight's first hit throws:
+    // combat.UPPERCUT_COUNT = client16402_deploy_blow_not_dash), then let go (topped up still). No dash: the Knight is
+    // inside his jump's minimum range.
     let mut s = battle();
-    let (at, kn_at) = (n(9000, 12500), n(9000, 13900));
+    let (at, kn_at) = (n(14500, 12500), n(14500, 13900));
     s.spawn_unit(Team::Blue, "MegaKnight_EV1", at, None).expect("the Mega Knight");
     let knight = s.scenario_spawn_now(Team::Red, "Knight", kn_at, None).expect("a red Knight");
     s.tick();
@@ -89,7 +93,7 @@ fn every_second_hit_throws_its_target_toward_its_king() {
     for k in 0..200 {
         assert!(s.debug_set_pos(mk, at));
         let top = s.entity(knight).expect("the Knight").max_hp;
-        if hits.len() < 2 {
+        if hits.is_empty() {
             assert!(s.debug_set_pos(knight, kn_at));
         }
         assert!(s.debug_set_hp(knight, top));
@@ -100,26 +104,23 @@ fn every_second_hit_throws_its_target_toward_its_king() {
         }
         ys.push((e.pos.x / K, e.pos.y / K));
     }
-    assert!(hits.len() >= 2, "two hits of 268: {hits:?}");
-    let (h1, h2) = (hits[0], hits[1]);
-    assert!(ys[h1 + 1..h2].iter().all(|p| *p == (9000, 13900)), "no throw after the first hit: {:?}", &ys[h1 + 1..h2]);
-    // From h2 + 2: 8 steps of 250, then 225 down to 25, 0, and the step back of 25, straight at its king (x unchanged).
+    let h = hits.first().copied().expect("a hit of 268");
+    // From h + 2: 8 steps of 250, then 225 down to 25, 0, and the step back of 25, straight at the tower (x unchanged).
     let mut want: Vec<i32> = vec![250; 8];
     want.extend((1..=9).map(|j| 250 - 25 * j));
     want.extend([0, -25]);
     for (j, w) in want.iter().enumerate() {
-        let k = h2 + 2 + j;
+        let k = h + 2 + j;
         let (dx, dy) = (ys[k].0 - ys[k - 1].0, ys[k].1 - ys[k - 1].1);
-        assert_eq!((dx, dy), (0, *w), "step {j} (frame {k}): {:?}", &ys[h2..h2 + 24]);
+        assert_eq!((dx, dy), (0, *w), "step {j} (frame {k}): {:?}", &ys[h..h + 24]);
     }
-    // The root: from 1000 ms after the hit, 400 ms, its point kept.
-    let root = h2 + 20;
-    assert!(ys[root..root + 8].iter().all(|p| *p == ys[root]), "rooted h2 + 20 .. h2 + 27: {:?}", &ys[root..root + 10]);
+    // The root (knockback.UPPERCUT_ROOT_WINDOW = client16402_after_a_free_step): free on h + 21, its point kept h + 22 .. h + 30.
+    assert!(ys[h + 22..=h + 30].iter().all(|p| *p == ys[h + 21]), "rooted h + 22 .. h + 30: {:?}", &ys[h + 20..h + 32]);
 }
 
 /// knockback.UPPERCUT_FLIGHT_CONTACT (client 15.535.29, sp-form-MegaKnight-evo-s0: the thrown Knight crossed an attacking
 /// Musketeer, which moved 0 of 12 overlap ticks): the throw scene with a red Musketeer standing 445 to the side of the
-/// throw line, 1,000 up it: its points from the second hit to 20 ticks on.
+/// throw line, 1,000 up it: its points from the first hit (the throw) to 20 ticks on.
 fn musketeer_in_the_throw(arm: UppercutFlightContact) -> Vec<(i32, i32)> {
     let mut cfg: BattleConfig = config();
     cfg.decks = [vec!["MegaKnight".into(), "Knight".into()], vec!["Knight".into(), "Musketeer".into()]];
@@ -127,8 +128,7 @@ fn musketeer_in_the_throw(arm: UppercutFlightContact) -> Vec<(i32, i32)> {
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
     cfg.calib.uppercut_flight_contact = arm;
-    // the scenes count his hits as the engine did before parity r82 (combat.UPPERCUT_COUNT = hits_and_dash_blows: his
-    // second hit throws); client16402_deploy_blow_not_dash's own scenes below set their count
+    // the shipped count (combat.UPPERCUT_COUNT = client16402_deploy_blow_not_dash): a played knight's first hit throws
     cfg.calib.uppercut_count = UppercutCount::Client16402DeployBlowNotDash;
     cfg.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
     let mut s = BattleState::new(7, cfg);
@@ -149,7 +149,7 @@ fn musketeer_in_the_throw(arm: UppercutFlightContact) -> Vec<(i32, i32)> {
     for _ in 0..200 {
         assert!(s.debug_set_pos(mk, at));
         let top = s.entity(knight).expect("the Knight").max_hp;
-        if hits < 2 {
+        if hits == 0 {
             assert!(s.debug_set_pos(knight, kn_at));
             assert!(s.debug_set_pos(musk, mu_at));
         }
@@ -160,7 +160,7 @@ fn musketeer_in_the_throw(arm: UppercutFlightContact) -> Vec<(i32, i32)> {
         if top - s.entity(knight).expect("the Knight").hp == 268 {
             hits += 1;
         }
-        if hits >= 2 {
+        if hits >= 1 {
             let m = s.entity(musk).expect("the Musketeer").pos;
             out.push((m.x / K, m.y / K));
             if out.len() > 20 {
@@ -168,7 +168,7 @@ fn musketeer_in_the_throw(arm: UppercutFlightContact) -> Vec<(i32, i32)> {
             }
         }
     }
-    panic!("{arm:?}: the scene drifted: no second hit");
+    panic!("{arm:?}: the scene drifted: no first hit");
 }
 
 /// Plant: uppercut_flight_collides.
@@ -182,8 +182,8 @@ fn a_thrown_unit_meets_no_body_in_its_flight_under_client15535_out_of_pass() {
 }
 
 /// Items 309 and 315: the throw scene with a red Musketeer 2,500 to his side (in his sight, out of his reach, inside his
-/// jump's minimum range), the Mega Knight held until his second hit (his uppercut) and let go then; per tick from that
-/// hit (h2 = index 0): whether he holds the Knight, his point (native), his load timer.
+/// jump's minimum range), the Mega Knight held until his first hit (his uppercut) and let go then; per tick from that
+/// hit (index 0): whether he holds the Knight, his point (native), his load timer.
 fn after_the_uppercut(flight: UppercutFlightTargetability, stand: UppercutStand) -> Vec<(bool, (i32, i32), i32)> {
     let mut cfg: BattleConfig = config();
     cfg.decks = [vec!["MegaKnight".into(), "Knight".into()], vec!["Knight".into(), "Musketeer".into()]];
@@ -192,8 +192,7 @@ fn after_the_uppercut(flight: UppercutFlightTargetability, stand: UppercutStand)
     cfg.tower_level = [11, 11];
     cfg.calib.uppercut_flight_targetability = flight;
     cfg.calib.uppercut_stand = stand;
-    // the scenes count his hits as the engine did before parity r82 (combat.UPPERCUT_COUNT = hits_and_dash_blows: his
-    // second hit throws); client16402_deploy_blow_not_dash's own scenes below set their count
+    // the shipped count (combat.UPPERCUT_COUNT = client16402_deploy_blow_not_dash): a played knight's first hit throws
     cfg.calib.uppercut_count = UppercutCount::Client16402DeployBlowNotDash;
     cfg.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
     let mut s = BattleState::new(7, cfg);
@@ -212,7 +211,7 @@ fn after_the_uppercut(flight: UppercutFlightTargetability, stand: UppercutStand)
     let mk = find_live(&s, Team::Blue, "MegaKnight_EV1").first().expect("the Mega Knight").id;
     let (mut hits, mut out) = (0, Vec::new());
     for _ in 0..300 {
-        if hits < 2 {
+        if hits == 0 {
             assert!(s.debug_set_pos(mk, at) && s.debug_set_pos(knight, kn_at));
         }
         assert!(s.debug_set_pos(musk, mu_at));
@@ -222,10 +221,10 @@ fn after_the_uppercut(flight: UppercutFlightTargetability, stand: UppercutStand)
         }
         let top = s.entity(knight).unwrap().max_hp;
         s.tick();
-        if hits < 2 && top - s.entity(knight).expect("the Knight").hp == 268 {
+        if hits == 0 && top - s.entity(knight).expect("the Knight").hp == 268 {
             hits += 1;
         }
-        if hits >= 2 {
+        if hits >= 1 {
             let m = s.entity(mk).expect("the Mega Knight");
             out.push((m.target == Some(knight), (m.pos.x / K, m.pos.y / K), m.attack_load_ms));
             if out.len() > 40 {
@@ -233,11 +232,11 @@ fn after_the_uppercut(flight: UppercutFlightTargetability, stand: UppercutStand)
             }
         }
     }
-    panic!("{flight:?} {stand:?}: the scene drifted: no second hit");
+    panic!("{flight:?} {stand:?}: the scene drifted: no first hit");
 }
 
-/// Under `aim`: the Evo Mega Knight held at (14000, 14600), a red Knight 1400 ahead (held and topped up until his second
-/// hit, then let go, topped up still): the Knight's first throw step (the hit + 2). Its nearest red crown tower is the right
+/// Under `aim`: the Evo Mega Knight held at (14000, 14600), a red Knight 1400 ahead (held and topped up until his first
+/// hit, the throw, then let go, topped up still): the Knight's first throw step (the hit + 2). Its nearest red crown tower is the right
 /// princess tower (14500, 25500), about 9,500 away; its king (9000, 29000) about 13,900.
 fn first_throw_step(aim: UppercutThrowAim) -> (i32, i32) {
     let mut s = battle_aim(aim);
@@ -250,7 +249,7 @@ fn first_throw_step(aim: UppercutThrowAim) -> (i32, i32) {
     for k in 0..200 {
         assert!(s.debug_set_pos(mk, at));
         let top = s.entity(knight).expect("the Knight").max_hp;
-        if hits.len() < 2 {
+        if hits.is_empty() {
             assert!(s.debug_set_pos(knight, kn_at));
         }
         assert!(s.debug_set_hp(knight, top));
@@ -261,8 +260,8 @@ fn first_throw_step(aim: UppercutThrowAim) -> (i32, i32) {
         }
         ys.push((e.pos.x / K, e.pos.y / K));
     }
-    assert!(hits.len() >= 2, "two hits of 268: {hits:?}");
-    let k = hits[1] + 2;
+    assert!(!hits.is_empty(), "a hit of 268: {hits:?}");
+    let k = hits[0] + 2;
     (ys[k].0 - ys[k - 1].0, ys[k].1 - ys[k - 1].1)
 }
 
@@ -408,8 +407,8 @@ fn under_client16402_after_a_throw_a_killing_uppercut_arms_no_stand() {
     assert!(dt <= 8 && load >= 500, "client16402_after_a_throw: he walks after the post-kill wait: {dt} ticks, load {load}");
 }
 
-/// combat.UPPERCUT_STAND = client16402_after_a_throw: an uppercut that threw still holds him to his load's 100 (the scene of
-/// he_stands_until_his_load_reads_100_under_client15535_until_load_100).
+/// combat.UPPERCUT_STAND = client16402_after_a_throw: an uppercut that threw still holds him to his load's 100
+/// (`after_the_uppercut`'s scene). Plant: uppercut_stand_unread.
 #[test]
 fn under_client16402_after_a_throw_a_throw_still_stands() {
     let new = after_the_uppercut(UppercutFlightTargetability::Client16402FromHitPlus2, UppercutStand::Client16402AfterAThrow);
@@ -419,7 +418,7 @@ fn under_client16402_after_a_throw_a_throw_still_stands() {
     assert!(new[..first_move].iter().filter(|r| r.2 > 100).count() >= 15, "the scene drifted: a short stand: {new:?}");
 }
 
-/// The throw scene of `after_the_uppercut` (his count under hits_and_dash_blows: his second hit throws) with the red Musketeer out
+/// The throw scene of `after_the_uppercut` (his first hit throws) with the red Musketeer out
 /// of his sight, held at (16500, 4500), and no stand, under targeting.UPPERCUT_FLIGHT_TARGETABILITY = `flight`: per tick from his
 /// uppercut (index 0, the hit's tick), whether he holds the Knight, and the Knight's step (native).
 fn retake(flight: UppercutFlightTargetability) -> Vec<(bool, i64)> {
@@ -448,7 +447,7 @@ fn retake(flight: UppercutFlightTargetability) -> Vec<(bool, i64)> {
     let mk = find_live(&s, Team::Blue, "MegaKnight_EV1").first().expect("the Mega Knight").id;
     let (mut hits, mut out) = (0, Vec::new());
     for _ in 0..300 {
-        if hits < 2 {
+        if hits == 0 {
             assert!(s.debug_set_pos(mk, at) && s.debug_set_pos(knight, kn_at));
         }
         assert!(s.debug_set_pos(musk, mu_at));
@@ -459,10 +458,10 @@ fn retake(flight: UppercutFlightTargetability) -> Vec<(bool, i64)> {
         let (top, before) = (s.entity(knight).unwrap().max_hp, s.entity(knight).unwrap().pos);
         s.tick();
         let kv = s.entity(knight).expect("the Knight");
-        if hits < 2 && top - kv.hp == 268 {
+        if hits == 0 && top - kv.hp == 268 {
             hits += 1;
         }
-        if hits >= 2 {
+        if hits >= 1 {
             let (dx, dy) = (i64::from((kv.pos.x - before.x) / K), i64::from((kv.pos.y - before.y) / K));
             let held: Option<EntityId> = s.entity(mk).expect("the Mega Knight").target;
             out.push((held == Some(knight), royalesim::fixed::isqrt(dx * dx + dy * dy)));
@@ -471,7 +470,7 @@ fn retake(flight: UppercutFlightTargetability) -> Vec<(bool, i64)> {
             }
         }
     }
-    panic!("{flight:?}: the scene drifted: no second hit");
+    panic!("{flight:?}: the scene drifted: no first hit");
 }
 
 /// targeting.UPPERCUT_FLIGHT_TARGETABILITY = client16402_ground_after_last_step (client 16.402, parity r83, live13: ground
@@ -519,14 +518,14 @@ fn victim_pushed_on_hit_plus_1(arm: UppercutFlightContact) -> i64 {
             assert!(s.debug_set_hp(id, top));
         }
         let top = s.entity(knight).expect("the Knight").max_hp;
-        if hits < 2 {
+        if hits == 0 {
             assert!(s.debug_set_pos(knight, kn_at));
         }
         let before = s.entity(knight).expect("the Knight").pos;
         assert!(s.debug_set_pos(pusher, Vec2::new(before.x, before.y + 800 * K)));
         s.tick();
         let after = s.entity(knight).expect("the Knight");
-        if hits >= 2 {
+        if hits >= 1 {
             let (dx, dy) = (i64::from((after.pos.x - before.x) / K), i64::from((after.pos.y - before.y) / K));
             return royalesim::fixed::isqrt(dx * dx + dy * dy);
         }
@@ -534,7 +533,7 @@ fn victim_pushed_on_hit_plus_1(arm: UppercutFlightContact) -> i64 {
             hits += 1;
         }
     }
-    panic!("{arm:?}: the scene drifted: no second hit");
+    panic!("{arm:?}: the scene drifted: no first hit");
 }
 
 /// knockback.UPPERCUT_FLIGHT_CONTACT = client16402_out_of_pass_from_hit_plus_1 on the hit + 1 (client 16.402, parity r83, live13:
@@ -553,8 +552,8 @@ fn under_client16402_out_of_pass_from_hit_plus_1_the_thrown_knight_takes_no_push
 type ThrownRow = ((i32, i32), (i32, i32));
 
 /// The throw scene of every_second_hit_throws_its_target_toward_its_king with a red `victim` (attacking him) for the Knight, under
-/// knockback.UPPERCUT_FLIGHT_HOLD = `hold` and UPPERCUT_ROOT_WINDOW = `root`: per tick from his second hit (index 0, the hit's
-/// tick), the victim's (attack_ms, attack_load_ms) and its point (native).
+/// knockback.UPPERCUT_FLIGHT_HOLD = `hold` and UPPERCUT_ROOT_WINDOW = `root`: per tick from his first hit (the throw; index 0,
+/// the hit's tick), the victim's (attack_ms, attack_load_ms) and its point (native).
 fn thrown_rows(victim: &str, hold: UppercutFlightHold, root: UppercutRootWindow) -> Vec<ThrownRow> {
     let mut s = battle_with(|c| {
         c.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
@@ -570,23 +569,23 @@ fn thrown_rows(victim: &str, hold: UppercutFlightHold, root: UppercutRootWindow)
     for _ in 0..300 {
         assert!(s.debug_set_pos(mk, at));
         let top = s.entity(v).expect("the victim").max_hp;
-        if hits < 2 {
+        if hits == 0 {
             assert!(s.debug_set_pos(v, v_at));
         }
         assert!(s.debug_set_hp(v, top));
         s.tick();
         let e = s.entity(v).expect("the victim");
-        if hits < 2 && top - e.hp == 268 {
+        if hits == 0 && top - e.hp == 268 {
             hits += 1;
         }
-        if hits >= 2 {
+        if hits >= 1 {
             out.push(((e.attack_ms, e.attack_load_ms), (e.pos.x / K, e.pos.y / K)));
             if out.len() > 40 {
                 return out;
             }
         }
     }
-    panic!("{victim} {hold:?}: the scene drifted: no second hit");
+    panic!("{victim} {hold:?}: the scene drifted: no first hit");
 }
 
 /// The thrown red Knight's free step (the hit + 21, under knockback.UPPERCUT_FLIGHT_HOLD = client16402_reset_from_hit_plus_1 and
@@ -611,7 +610,7 @@ fn free_step(arm: UppercutFlightContact, neighbour: bool) -> i64 {
     for _ in 0..300 {
         assert!(s.debug_set_pos(mk, at));
         let top = s.entity(v).expect("the victim").max_hp;
-        if hits < 2 {
+        if hits == 0 {
             assert!(s.debug_set_pos(v, v_at));
         }
         assert!(s.debug_set_hp(v, top));
@@ -623,10 +622,10 @@ fn free_step(arm: UppercutFlightContact, neighbour: bool) -> i64 {
         }
         s.tick();
         let e = s.entity(v).expect("the victim");
-        if hits < 2 && top - e.hp == 268 {
+        if hits == 0 && top - e.hp == 268 {
             hits += 1;
         }
-        if hits >= 2 {
+        if hits >= 1 {
             out.push(e.pos);
             if out.len() > 21 {
                 let (dx, dy) = (i64::from((out[21].x - out[20].x) / K), i64::from((out[21].y - out[20].y) / K));
@@ -634,7 +633,7 @@ fn free_step(arm: UppercutFlightContact, neighbour: bool) -> i64 {
             }
         }
     }
-    panic!("{arm:?}: the scene drifted: no second hit");
+    panic!("{arm:?}: the scene drifted: no first hit");
 }
 
 /// knockback.UPPERCUT_FLIGHT_CONTACT = client16402_out_of_pass_through_free_step (client 16.402 / 16.635, parity r86: attacking
@@ -672,14 +671,18 @@ fn under_client16402_reset_from_hit_plus_1_the_thrown_swing_resets_and_re_enters
 }
 
 /// knockback.UPPERCUT_FLIGHT_HOLD = client16402_reset_from_hit_plus_1: a thrown Knight's first flight step is the throw's 250 alone,
-/// and the flight's hold ends on the same tick under both arms (its first own move after the flight on the same tick).
+/// and its flight runs as under stun_from_first_step through its last step (H + 20). (From H + 21 the arms part under
+/// UPPERCUT_ROOT_WINDOW = client16402_after_a_free_step: the reset Knight takes its free step, a paused swing runs on.)
 #[test]
 fn under_client16402_reset_from_hit_plus_1_the_flight_ends_as_before() {
     let new = thrown_rows("Knight", UppercutFlightHold::Client16402ResetFromHitPlus1, UppercutRootWindow::Client16402AfterAFreeStep);
     let old = thrown_rows("Knight", UppercutFlightHold::StunFromFirstStep, UppercutRootWindow::Client16402AfterAFreeStep);
     let pts = |r: &[ThrownRow]| r.iter().map(|x| x.1).collect::<Vec<_>>();
-    assert_eq!(pts(&new)[..28], pts(&old)[..28], "the same flight and root under both arms");
-    assert_eq!(pts(&new)[2].1 - pts(&new)[1].1, 250, "the first flight step: {:?}", pts(&new));
+    assert_eq!(pts(&new)[..21], pts(&old)[..21], "the same flight under both arms");
+    // knockback.UPPERCUT_THROW_AIM = client16402_nearest_own_tower: toward Red's right princess tower, (107, 225) from (9000, 13900)
+    let (a, b) = (pts(&new)[1], pts(&new)[2]);
+    let first = royalesim::fixed::isqrt(i64::from(b.0 - a.0).pow(2) + i64::from(b.1 - a.1).pow(2));
+    assert!((248..=250).contains(&first), "the first flight step (250 toward the tower, each axis truncated): {:?}", pts(&new));
 }
 
 /// knockback.UPPERCUT_ROOT_WINDOW = client16402_after_a_free_step (client 16.402, parity r83, live13: free on H + 21, kept H + 22 ..
@@ -694,14 +697,14 @@ fn under_client16402_after_a_free_step_the_thrown_knight_steps_once_then_is_root
     assert_ne!(new[31], new[30], "client16402_after_a_free_step: it walks again on H + 31: {new:?}");
 }
 
-/// One tick of `throw_rows`, from the second hit (index 0, the hit's tick): the knight's (attack_ms, attack_phase, point, load,
+/// One tick of `throw_rows`, from the first hit (the throw; index 0, the hit's tick): the knight's (attack_ms, attack_phase, point, load,
 /// holds the Knight), the red Knight's step, and the other unit's (holds the Knight).
 type ThrowRow = (i32, AttackPhase, (i32, i32), i32, bool, i64, bool);
 
 /// The other unit of `throw_rows`: (side, card, point, held each tick at the knight's point + this offset from the hit on).
 type Other = (Team, &'static str, (i32, i32), Option<(i32, i32)>);
 
-/// The throw scene of `after_the_uppercut` (his second hit throws; UPPERCUT_STAND = client16402_after_a_throw) under `tweak`, with
+/// The throw scene of `after_the_uppercut` (his first hit throws; UPPERCUT_STAND = client16402_after_a_throw) under `tweak`, with
 /// `other` put down first: (side, card, point, held each tick at the knight's point + this offset from the hit on, else held at
 /// its point until the hit). 60 rows from the hit.
 fn throw_rows(tweak: impl FnOnce(&mut BattleConfig), other: Option<Other>) -> Vec<ThrowRow> {
@@ -720,8 +723,8 @@ fn throw_rows_holding(tweak: impl FnOnce(&mut BattleConfig), other: Option<Other
     cfg.calib.uppercut_count = UppercutCount::Client16402DeployBlowNotDash;
     cfg.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
     cfg.calib.uppercut_root_window = UppercutRootWindow::Client16402AfterAFreeStep;
-    // and the flight targetable as before parity r84 (client15535_airborne, the arm these scenes were read under): the shipped
-    // client16402_from_hit_plus_2 lets him retake the landed Knight on the hit + 19, which hands his jump stand to it
+    // and the shipped flight targetability (client16402_from_hit_plus_2: he may retake the landed Knight on the hit + 19); these
+    // scenes were read under client15535_airborne, removed in RoyaleSim 0.1.62
     cfg.calib.uppercut_flight_targetability = UppercutFlightTargetability::Client16402FromHitPlus2;
     tweak(&mut cfg);
     let mut s = BattleState::new(7, cfg);
@@ -740,20 +743,20 @@ fn throw_rows_holding(tweak: impl FnOnce(&mut BattleConfig), other: Option<Other
     let mk = find_live(&s, Team::Blue, "MegaKnight_EV1").first().expect("the Mega Knight").id;
     let (mut hits, mut out) = (0, Vec::new());
     for _ in 0..300 {
-        if hits < 2 {
+        if hits == 0 {
             assert!(s.debug_set_pos(mk, at) && s.debug_set_pos(knight, kn_at));
         }
-        if let Some((_, p)) = knight_at.iter().rev().find(|(k0, _)| hits >= 2 && out.len() >= *k0) {
+        if let Some((_, p)) = knight_at.iter().rev().find(|(k0, _)| hits >= 1 && out.len() >= *k0) {
             assert!(s.debug_set_pos(knight, n(p.0, p.1)));
         }
         if let Some((id, p, follow)) = o {
             if let Some(full) = s.entity(id).map(|v| v.max_hp) {
                 match follow {
-                    Some(d) if hits >= 2 => {
+                    Some(d) if hits >= 1 => {
                         let m = s.entity(mk).expect("the Mega Knight").pos;
                         assert!(s.debug_set_pos(id, Vec2::new(m.x + d.0 * K, m.y + d.1 * K)));
                     }
-                    _ if hits < 2 => assert!(s.debug_set_pos(id, p)),
+                    _ if hits == 0 => assert!(s.debug_set_pos(id, p)),
                     _ => {}
                 }
                 assert!(s.debug_set_hp(id, full));
@@ -766,10 +769,10 @@ fn throw_rows_holding(tweak: impl FnOnce(&mut BattleConfig), other: Option<Other
         let (top, before) = (s.entity(knight).unwrap().max_hp, s.entity(knight).unwrap().pos);
         s.tick();
         let kv = s.entity(knight).expect("the Knight");
-        if hits < 2 && top - kv.hp == 268 {
+        if hits == 0 && top - kv.hp == 268 {
             hits += 1;
         }
-        if hits >= 2 {
+        if hits >= 1 {
             let (dx, dy) = (i64::from((kv.pos.x - before.x) / K), i64::from((kv.pos.y - before.y) / K));
             let m = s.entity(mk).expect("the Mega Knight");
             let other_holds = o.is_some_and(|(id, _, _)| s.entity(id).is_some_and(|v| v.target == Some(knight)));
@@ -779,7 +782,7 @@ fn throw_rows_holding(tweak: impl FnOnce(&mut BattleConfig), other: Option<Other
             }
         }
     }
-    panic!("the scene drifted: no second hit");
+    panic!("the scene drifted: no first hit");
 }
 
 /// combat.UPPERCUT_FINISH = client16402_finish_on_hit_plus_1 (client 16.402, parity r84, live14: state 0 with progress 0 on the
@@ -888,13 +891,13 @@ fn the_shipped_uppercut_flight_targetability_is_client16402_from_hit_plus_2() {
     assert_eq!(royalesim::state::Calib::shipped().uppercut_flight_targetability, UppercutFlightTargetability::Client16402FromHitPlus2);
 }
 
-/// `victim_entry`'s run: per tick (his attack_ms, his target), the second hit's tick h2, the red Knight.
+/// `victim_entry`'s run: per tick (his attack_ms, his target), the first hit's tick (the throw), the red Knight.
 type VictimEntry = (Vec<(i32, Option<EntityId>)>, usize, EntityId);
 
 /// The throw scene of `every_second_hit_throws_its_target_toward_its_king` under combat.UPPERCUT_STAND =
-/// client16402_after_a_throw and combat.UPPERCUT_STAND_VICTIM = `arm`: the red Knight held 1400 ahead until his second hit,
-/// let fly, and held there again from the hit + 19 (in his reach); per tick (his attack_ms, his target) and the second hit's
-/// tick h2.
+/// client16402_after_a_throw and combat.UPPERCUT_STAND_VICTIM = `arm`: the red Knight held 1400 ahead until his first hit
+/// (the throw), let fly, and held there again from the hit + 19 (in his reach); per tick (his attack_ms, his target) and the
+/// hit's tick.
 fn victim_entry(arm: UppercutStandVictim) -> VictimEntry {
     let mut s = battle_with(|c| {
         c.calib.uppercut_stand = UppercutStand::Client16402AfterAThrow;
@@ -909,7 +912,7 @@ fn victim_entry(arm: UppercutStandVictim) -> VictimEntry {
     for k in 0..200 {
         assert!(s.debug_set_pos(mk, at));
         let top = s.entity(knight).expect("the Knight").max_hp;
-        if hits.len() < 2 || hits.get(1).is_some_and(|h2: &usize| k >= h2 + 19) {
+        if hits.is_empty() || hits.first().is_some_and(|h: &usize| k >= h + 19) {
             assert!(s.debug_set_pos(knight, kn_at));
         }
         assert!(s.debug_set_hp(knight, top));
@@ -919,22 +922,22 @@ fn victim_entry(arm: UppercutStandVictim) -> VictimEntry {
         }
         let m = s.entity(mk).expect("the Mega Knight");
         rows.push((m.attack_ms, m.target));
-        if hits.len() >= 2 && k > hits[1] + 30 {
+        if !hits.is_empty() && k > hits[0] + 30 {
             break;
         }
     }
-    assert!(hits.len() >= 2, "the scene drifted: two hits of 268: {hits:?}");
-    (rows, hits[1], knight)
+    assert!(!hits.is_empty(), "the scene drifted: no hit of 268: {hits:?}");
+    (rows, hits[0], knight)
 }
 
 /// combat.UPPERCUT_STAND_VICTIM = client16402_held_to_stand_end (client 16.402, parity r85, live14: 14 of 14 retaken victims in
 /// reach on the hit + 19 entered on the hit + 22, none of 30 earlier). Plant: uppercut_stand_enters_victim.
 #[test]
 fn under_client16402_held_to_stand_end_he_attacks_his_thrown_victim_when_his_load_reads_100() {
-    let (r, h2, knight) = victim_entry(UppercutStandVictim::Client16402HeldToStandEnd);
-    assert_eq!(r[h2 + 19].1, Some(knight), "the scene drifted: he did not retake the Knight on the hit + 19: {:?}", &r[h2..h2 + 24]);
-    assert!(r[h2 + 19..=h2 + 21].iter().all(|x| x.0 == 0), "client16402_held_to_stand_end: he entered inside his stand: {:?}", &r[h2..h2 + 24]);
-    assert!(r[h2 + 22].0 > 0, "client16402_held_to_stand_end: no entry on the hit + 22: {:?}", &r[h2..h2 + 24]);
+    let (r, h, knight) = victim_entry(UppercutStandVictim::Client16402HeldToStandEnd);
+    assert_eq!(r[h + 19].1, Some(knight), "the scene drifted: he did not retake the Knight on the hit + 19: {:?}", &r[h..h + 24]);
+    assert!(r[h + 19..=h + 21].iter().all(|x| x.0 == 0), "client16402_held_to_stand_end: he entered inside his stand: {:?}", &r[h..h + 24]);
+    assert!(r[h + 22].0 > 0, "client16402_held_to_stand_end: no entry on the hit + 22: {:?}", &r[h..h + 24]);
     // NOT VACUOUS: enters on the hit + 19
     let (o, h0, _) = victim_entry(UppercutStandVictim::Enters);
     assert!(o[h0 + 19].0 > 0, "enters: no entry on the hit + 19: {:?}", &o[h0..h0 + 24]);

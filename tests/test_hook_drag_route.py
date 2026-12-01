@@ -40,7 +40,8 @@ TICKS = 140
 
 
 def overrides(arm: str) -> dict:
-    # The scene was read on the 510 drag: the shipped combat.HOOK_DRAG_SPEED drags a Giant (Speed 45, floored at 60) 510.
+    # The scene was read on the 510 drag: the shipped combat.HOOK_DRAG_SPEED drags a Giant (Speed 45, floored at 60)
+    # 510.
     return {KEY: json.dumps(arm)}
 
 

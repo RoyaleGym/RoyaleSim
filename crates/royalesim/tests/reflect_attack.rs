@@ -14,8 +14,10 @@
 //! answer resolved in one tick fall on the same index.
 //!
 //! WHAT IS PINNED
-//!   1. each answer falls on the tick of the hit it answers, and the stunned period is 33 -- which is
-//!      the Knight's HitSpeed / TICK_MS plus the buff's ticks less the hit's own, read from the data;
+//!   1. each answer falls on the tick of the hit it answers, and the stunned period is 34 -- which is
+//!      the Knight's HitSpeed / TICK_MS plus the buff's ticks less the hit's own, read from the data, plus the tick
+//!      status.HIT_STUN_SPAN = client16402_full_span_landed_reflect adds to a reflect's stun (client 15.535.29's 33,
+//!      measured under the removed from_landing_tick);
 //!   2. each answer is 192, and 192 is ReflectedAttackDamage scaled at the battle's level;
 //!   3. a princess tower's shot at him from beyond the reach is not answered (the measured case);
 //!      3, 4 and 5 run under combat.REFLECT_RANGED = melee_only, the engine before it: client 16.402 answers a shot on its
@@ -34,7 +36,7 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test
 //! reflect_attack`), each aimed at one gate:
 //!   * `reflect_stun_buffered` -- the stun goes through the effect buffer and lands in Resolve: the
-//!     period is 34 and (1) goes red.
+//!     period was 34 under from_landing_tick, where (1) went red; under the shipped span the period is 34 either way.
 //!   * `reflect_damage_unscaled` -- the level-1 column, 75: (2) goes red.
 //!   * `reflect_every_attack` -- every attack on him is answered, a shot from any distance included:
 //!     (3) goes red, and (4) and (5) with it.
@@ -55,9 +57,9 @@ use royalesim::status::{compose, Sel};
 use royalesim::Team;
 
 /// Measured on client 15.535.29: the answer on a level-11 Knight, and its hit period with and
-/// without the stun.
+/// without the stun (with it, 33 there; 34 under the shipped status.HIT_STUN_SPAN, whose reflect stun holds a tick more).
 const REFLECT: i32 = 192;
-const PERIOD_STUNNED: u32 = 33;
+const PERIOD_STUNNED: u32 = 34;
 const PERIOD_FREE: u32 = 24;
 
 const REGENERATE: &str = "cards.json carries no reflected_attack on the Electro Giant: regenerate it with tools/extract_cards.py";
@@ -68,8 +70,8 @@ const REGENERATE: &str = "cards.json carries no reflected_attack on the Electro 
 fn duel(card: &str, arm: ReflectAttack, ticks: u32) -> (Vec<(u32, i32)>, Vec<(u32, i32)>) {
     let mut cfg = config();
     cfg.calib.reflect_attack = arm;
-    // Client 15.535.29's stun span (this file's measurements; client 16.402's reflect stun holds a tick more, tests/
-    // electro_wizard_stun_span.rs).
+    // The shipped stun span, client 16.402's: its reflect stun holds a tick more than client 15.535.29's (this file's
+    // measurements, read under the removed from_landing_tick; tests/electro_wizard_stun_span.rs).
     cfg.calib.hit_stun_span = HitStunSpan::Client16402FullSpanLandedReflect;
     let mut s = BattleState::new(0, cfg);
     s.scenario_set_tick(200);
@@ -104,13 +106,13 @@ fn gaps(ticks: &[u32]) -> Vec<u32> {
 fn each_hit_on_the_electro_giant_is_answered_in_its_tick_and_the_stun_stretches_the_period_to_33() {
     // The period's operands, from the data: the cycle is HitSpeed / TICK_MS ticks, and the stun
     // holds the buff's ticks less one, because the hit's own tick is the first of them and its
-    // attack pass has already run.
+    // attack pass has already run, plus the span's tick (status.HIT_STUN_SPAN: BuffTime + TICK_MS).
     let s = BattleState::new(0, config());
     let tick = s.config().calib.tick_ms;
     let cycle = card_stat(&s, "Knight").hit_speed_ms / tick;
     let stun = card_stat(&s, "ElectroGiant").reflect.expect(REGENERATE).buff.expect("the reflect carries its stun").time_ms;
     assert_eq!(cycle, PERIOD_FREE as i32, "the Knight's cycle this file was measured on");
-    assert_eq!(cycle + stun / tick - 1, PERIOD_STUNNED as i32, "33 = the cycle + the held ticks");
+    assert_eq!(cycle + stun / tick, PERIOD_STUNNED as i32, "34 = the cycle + the held ticks (status.HIT_STUN_SPAN = client16402_full_span_landed_reflect: the buff's whole time from the next tick)");
 
     let (on_giant, on_knight) = duel("ElectroGiant", ReflectAttack::ClientReflectStun, 110);
     // THE FIRST TWO HITS ONLY: both land in reach. The third lands with the Giant 3117 away (it walks on
@@ -119,7 +121,7 @@ fn each_hit_on_the_electro_giant_is_answered_in_its_tick_and_the_stun_stretches_
     assert!(on_giant.len() >= 2, "the Knight landed fewer than two hits: {on_giant:?}");
     let hits = ticks_of(&on_giant, 2);
     assert_eq!(ticks_of(&on_knight, 2), hits, "each answer falls on the tick of the hit it answers: {on_knight:?}");
-    assert_eq!(gaps(&hits), vec![PERIOD_STUNNED; 1], "the stunned Knight hits 33 ticks later: {on_giant:?}");
+    assert_eq!(gaps(&hits), vec![PERIOD_STUNNED; 1], "the stunned Knight hits 34 ticks later: {on_giant:?}");
 }
 
 #[test]

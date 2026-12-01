@@ -441,10 +441,8 @@ fn under_client16635_princess_ring_the_building_walks_its_towers_ring() {
     }
     let (_, a, _) = walk(P::Client16635PrincessRing, (5000, 5000));
     assert_eq!(a, (5000, 5000), "client16635_princess_ring: a building on no ring point moved");
-    for arm in [P::Client16635KeepsTowerDistance] {
-        let (_, a, _) = walk(arm, (6000, 8000));
-        assert_eq!(a, (6000, 8000), "{arm:?} (the vacuity check): the off-2,550 start moved");
-    }
+    let (_, a, _) = walk(P::Client16635KeepsTowerDistance, (6000, 8000));
+    assert_eq!(a, (6000, 8000), "client16635_keeps_tower_distance (the vacuity check): the off-2,550 start moved");
 }
 
 /// Since parity r97 for clients 16.402 and 16.635 (stays before it; client 15.535.29 keeps stays).

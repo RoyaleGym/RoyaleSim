@@ -1,13 +1,14 @@
 """A pulsing area's first application waits its own HitSpeedOffset, and an area with none applies on its landing
-tick (spells.PULSING_AREA_EFFECT = hit_speed_offset).
+tick (spells.PULSING_AREA_EFFECT = hit_speed_offset_full_wait).
 
 WHAT THIS PINS. Measured on the 16.402 corpus. L is the landing tick, the first tick an area stands on the board. C is
 the tick a Rage's bottle first stands on the board; the bottle releases the Rage's area on C + 9 and it first acts on
 C + 10 (spells.SUMMON_FUSE_START), so for a Rage L = C + 10.
   * Rage (HitSpeed 300, no HitSpeedOffset): an own unit's first raged step is the step into C + 11, in 5 of 5 casts
     (9 units). The area buffs on L. hit_speed_period_delayed, the client 15.535.29 law, gives C + 16.
-  * Poison (HitSpeed 250, HitSpeedOffset 250): the first pulse on a Knight at the tap falls in (L+22, L+24], one cast.
-    The landing arm gives L + 20. The offset arm gives L + 24, and the first slowed step L + 5.
+  * Poison (HitSpeed 250, HitSpeedOffset 250): parity r63's census of 161 Poison casts in the live set pulsed on
+    L + 25 + 20k, 161 of 161 (an older one-cast reading put the first pulse in (L+22, L+24]). The landing arm gives
+    L + 20. The offset arm, the offset waited in full, gives L + 25, and the first slowed step L + 6.
   * Earthquake (HitSpeed 100, no HitSpeedOffset): pulses in (L+18, L+20] and (L+38, L+40], one cast on a building.
     With status.AREA_BUFF_SOURCE_BINDING at not_read the offset arm gives L + 20 and L + 40, and the delayed arm
     L + 21 and L + 41. With client_source_bound both give L + 19 and L + 39, so that arm cannot tell them apart here.
@@ -29,6 +30,8 @@ this file: the named tests go red and the rest stay green.
     test_a_rage_buffs_on_its_landing_tick, test_an_earthquake_pulses_on_its_landing_clock.
   * `pulsing_area_applies_on_landing` -- every arm applies on the landing tick:
     test_a_poison_waits_its_hit_speed_offset, test_the_other_arms_still_run.
+  * `pulsing_offset_full_wait_unread` -- the offset arm waits a tick less than the offset:
+    test_a_poison_waits_its_hit_speed_offset.
 """
 
 from __future__ import annotations
@@ -44,7 +47,8 @@ royalesim = pytest.importorskip("royalesim")
 SUB = royalesim.SUBTILE_PER_MILLITILE
 F = {name: i for i, name in enumerate(royalesim.ENTITY_FIELDS)}
 PULSING, BINDING = "spells.PULSING_AREA_EFFECT", "status.AREA_BUFF_SOURCE_BINDING"
-OFFSET, DELAYED, FROM_LANDING = "hit_speed_offset_full_wait", "hit_speed_period_delayed", "hit_speed_period_from_landing"
+OFFSET = "hit_speed_offset_full_wait"
+DELAYED, FROM_LANDING = "hit_speed_period_delayed", "hit_speed_period_from_landing"
 CAST_STEP = 10
 #: the first tick a cast object stands on the board: a Poison's or an Earthquake's L, a Rage bottle's C
 FIRST = CAST_STEP + 1
@@ -107,13 +111,13 @@ def test_a_rage_buffs_on_its_landing_tick():
 
 
 def test_a_poison_waits_its_hit_speed_offset():
-    """16.402 corpus: the first pulse falls in (L+22, L+24]; HitSpeedOffset 250 puts the application on L + 4."""
+    """hit_speed_offset_full_wait (parity r63, 161 Poison casts on client 16.402): HitSpeedOffset 250, waited in full,
+    puts the application on L + 5 and the pulses on L + 25 + 20k."""
     track = knight_track("Poison", OFFSET, own=False)
     got = pulses(track, POISON_PULSE, 45)
     assert got, "no Poison pulse by L+45"
-    assert 22 < got[0] <= 24, f"first pulse on L+{got[0]}, outside the corpus's (L+22, L+24]"
-    assert got == [24, 44], f"pulses on L+{got}, not L+[24, 44]"
-    assert first_slowed(track, POISON_SLOW) == 5, "the slow shows on the step after the application on L+4"
+    assert got == [25, 45], f"pulses on L+{got}, not L+[25, 45]"
+    assert first_slowed(track, POISON_SLOW) == 6, "the slow shows on the step after the application on L+5"
 
 
 @pytest.mark.parametrize("binding", ["not_read", "client_source_bound"])

@@ -32,9 +32,9 @@ fn at(x: i32, y: i32) -> Vec2 {
 #[test]
 fn a_target_past_round_sight_inside_the_chase_limit_is_kept() {
     let mut cfg = config_pre_flip();
-    // targeting.CHASE_HOLD_BACKWARDS = chase_limit: this scene measures the chase limit (parity r87 ships
-    // client16402_backwards_path_stored, under which this straight chase lets go past round sight).
-    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::Client16402BackwardsPathStoredAll;
+    // targeting.CHASE_HOLD_BACKWARDS = client16402_flyers_let_go: this scene measures the chase limit, which that arm keeps
+    // for a walker (the shipped client16402_backwards_path_stored_all lets this straight chase go past round sight).
+    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::Client16402FlyersLetGo;
     let deck: Vec<String> = ["Knight", "Archers", "Giant", "Musketeer", "Fireball", "Arrows", "Minions", "Zap"].iter().map(|c| c.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.card_level = [11, 11];
@@ -74,9 +74,10 @@ fn the_shipped_arm_lets_a_never_inside_target_go_past_the_limit() {
 /// 6,700 off (past both) for 5 ticks: is it kept every tick (`kept`) or let go on the first?
 fn past_limit_scene(arm: royalesim::state::ChaseHoldPastLimit, kept: bool) {
     let mut cfg = config_pre_flip();
-    // targeting.CHASE_HOLD_BACKWARDS = chase_limit: this scene measures the chase limit (parity r87 ships
-    // client16402_backwards_path_stored, under which this straight chase lets go past round sight).
-    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::Client16402BackwardsPathStoredAll;
+    // targeting.CHASE_HOLD_BACKWARDS = client16402_flyers_let_go: this scene measures the chase limit, which that arm keeps
+    // for a walker (the shipped client16402_backwards_path_stored_all lets this straight chase go past round sight whatever
+    // the limit says).
+    cfg.calib.chase_hold_backwards = ChaseHoldBackwards::Client16402FlyersLetGo;
     cfg.calib.chase_hold_past_limit = arm;
     let deck: Vec<String> = ["Knight", "Archers", "Giant", "Musketeer", "Fireball", "Arrows", "Minions", "Zap"].iter().map(|c| c.to_string()).collect();
     cfg.decks = [deck.clone(), deck];

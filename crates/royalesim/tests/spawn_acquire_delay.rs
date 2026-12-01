@@ -86,8 +86,6 @@ const OLD: SpawnedUnitAcquireDelay = SpawnedUnitAcquireDelay::None;
 /// The shipped arm since parity r88: NEW, an action-made building waits too (the 2026-09-28 round 9 flip), and so does a unit
 /// a death projectile releases (the Phoenix's egg).
 const SHIPPED: SpawnedUnitAcquireDelay = SpawnedUnitAcquireDelay::Client16402DeathShots;
-/// The shipped arm from round 9 to parity r88.
-const ROUND9: SpawnedUnitAcquireDelay = SpawnedUnitAcquireDelay::Client16402DeathShots;
 
 fn with_arm(mut cfg: BattleConfig, arm: SpawnedUnitAcquireDelay) -> BattleConfig {
     cfg.calib.spawned_unit_acquire_delay = arm;
@@ -249,8 +247,8 @@ fn death_scene(cfg: BattleConfig, side: Team, parent: &str) -> Scene {
 /// targeting.SPAWNED_UNIT_ACQUIRE_DELAY = client16402_8th_frame_death_shots (parity r88, the oracle's replays of 100 battles on
 /// client 16.402: six enemies, both towers among them, first took a Phoenix's egg on its F + 7, the engine's on F + 1): the
 /// egg a Blue Phoenix's death projectile releases at the death point is first taken by the idle Red Cannon on its F + 7, and
-/// by nobody before; under client_8th_frame_action_buildings the Cannon takes it earlier. Plant:
-/// death_shot_unit_acquired_at_once.
+/// by nobody before; under client_8th_frame (which, as the removed client_8th_frame_action_buildings did, leaves a death
+/// projectile's unit undelayed) the Cannon takes it earlier. Plant: death_shot_unit_acquired_at_once.
 #[test]
 fn under_client16402_8th_frame_death_shots_a_phoenix_egg_is_first_targeted_on_its_8th_frame() {
     let egg = |arm: SpawnedUnitAcquireDelay| {
@@ -267,9 +265,9 @@ fn under_client16402_8th_frame_death_shots_a_phoenix_egg_is_first_targeted_on_it
     let (early, first) = egg(SpawnedUnitAcquireDelay::Client16402DeathShots);
     assert!(early.is_empty(), "client16402_8th_frame_death_shots: the egg was targeted before its 8th frame: {early:?}");
     assert_eq!(first, Some(EIGHTH), "client16402_8th_frame_death_shots: the idle Cannon's first look at the egg, as F + k");
-    // NOT VACUOUS: the shipped arm leaves the egg a target before its 8th frame
-    let (_, old) = egg(ROUND9);
-    assert!(old.is_some_and(|k| k < EIGHTH), "the scene drifted: under client_8th_frame_action_buildings the Cannon took the egg at {old:?}");
+    // NOT VACUOUS: client_8th_frame leaves the egg a target before its 8th frame
+    let (_, old) = egg(NEW);
+    assert!(old.is_some_and(|k| k < EIGHTH), "the scene drifted: under client_8th_frame the Cannon took the egg at {old:?}");
 }
 
 #[test]

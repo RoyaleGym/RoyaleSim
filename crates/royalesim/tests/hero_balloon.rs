@@ -7,7 +7,9 @@
 //!   - it moves from P + 4 at 201 native a tick for 12 ticks, then 243, 274, 299 and 320 for 3 ticks each, each step
 //!     truncated in native units ((10186, 9251) on P + 4);
 //!   - it lands on P + 27 there (5,990 away): the Skeletrooper appears on the golem's point, hp 473, deploying 10
-//!     frames, and the golem loses 263 on that frame (the trooper's landing area, 103 at level 1);
+//!     frames, and the golem loses 263 on that frame (the trooper's landing area, 103 at level 1); on client 16.635 the
+//!     trooper is pushed 150 off the point on that frame and the blow lands two frames later (spawner.THROWN_UNIT_FIRST_UPDATE,
+//!     combat.THROW_LANDING_BLOW), as the scenes run;
 //!   - a pick killed in flight leaves its last point as the aim (g2500d: the trooper there on schedule);
 //!   - with no enemy ground troop within 6500 one throw appears on P + 4 on the Balloon's own point and the trooper
 //!     lands there on P + 5 (failsafe).
@@ -48,10 +50,6 @@ fn battle() -> BattleState {
 /// `battle()` with `f` applied to its config first.
 fn battle_with(f: impl FnOnce(&mut BattleConfig)) -> BattleState {
     let mut cfg: BattleConfig = config();
-    // Since parity r99 clients 16.402 and 16.635 ship spawner.THROWN_UNIT_FIRST_UPDATE and combat.THROW_LANDING_BLOW at their
-    // client16635_* arms; these scenes are client 15.535.29's, which keeps the old arms (the 15.535.29 arm list, retired in RoyaleSim 0.1.62). `f` may set either.
-    cfg.calib.thrown_unit_first_update = ThrownUnitFirstUpdate::Client16635LandingTick;
-    cfg.calib.throw_landing_blow = ThrowLandingBlow::Client16635LandingPlus2;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
@@ -138,8 +136,15 @@ fn the_throw_lands_on_the_golem_on_p_plus_27() {
     // attacking; here it walks a step each tick before it is put back).
     let at = f[land].golems[0].expect("the golem stands");
     assert!(at.dist(n(GOLEM.0, GOLEM.1)) < 100 * K, "one golem step from its point");
-    assert_eq!(f[land].troopers, vec![(at, 473, true)], "the Skeletrooper on the golem's point, deploying");
-    assert_eq!(f[land - 1].golem.unwrap() - f[land].golem.unwrap(), 263, "the landing blow on its own frame");
+    assert_eq!(f[land].troopers.len(), 1, "one Skeletrooper on L");
+    let (spot, hp, deploying) = f[land].troopers[0];
+    assert_eq!((hp, deploying), (473, true), "the Skeletrooper at 473, deploying");
+    // spawner.THROWN_UNIT_FIRST_UPDATE = client16635_landing_tick: landed on the golem's point, it is pushed one capped step
+    // (150) off it toward blue's back on L; combat.THROW_LANDING_BLOW = client16635_landing_plus_2: the blow (263) on L + 2.
+    let (dx, dy) = ((spot.x - at.x) / K, (spot.y - at.y) / K);
+    assert!((145 * 145..=155 * 155).contains(&(dx * dx + dy * dy)) && dy < 0, "on L one capped step off the golem's point toward blue's back: ({dx}, {dy})");
+    let lost = |k: usize| f[k - 1].golem.unwrap() - f[k].golem.unwrap();
+    assert!(lost(land) < 263 && lost(land + 2) >= 263, "the landing blow (263) on L + 2, not L: L {}, L + 2 {}", lost(land), lost(land + 2));
     for (k, fr) in f.iter().enumerate().skip(land).take(10) {
         assert!(fr.troopers[0].2, "deploying on its frame {}", k - land + 1);
     }
@@ -160,7 +165,9 @@ fn the_nearer_troop_is_picked() {
     let near = (GOLEM.0 - 2000, GOLEM.1 - 1500);
     let f = scene(BALLOON, &[GOLEM, near], 45, None);
     let k = f.iter().position(|x| !x.troopers.is_empty()).expect("a landing");
-    assert_eq!(Some(f[k].troopers[0].0), f[k].golems[1], "on the nearer golem");
+    let (g, t) = (f[k].golems[1].expect("the nearer golem stands"), f[k].troopers[0].0);
+    let (dx, dy) = ((t.x - g.x) / K, (t.y - g.y) / K);
+    assert!((145 * 145..=155 * 155).contains(&(dx * dx + dy * dy)), "on the nearer golem (one capped step off its point on L): ({dx}, {dy})");
     assert!(k < at(27), "sooner than the far one's P + 27: frame {k}");
 }
 

@@ -11,10 +11,10 @@ for tick, and the Knight must live on the same ticks. The five cases, one per fi
 strips on its own half it keeps its spawn lane's tower; over the other lane's bridge or its lane strip, that tower
 down, the king; its spawn lane's tower down, the king, whatever it walked over; the lane cells around its own king
 count for nothing. Under client16635_king_distance all five follow from one comparison, the standing princess
-tower's distance against the king's (tests/test_fallen_lane_tower_pick.py and
-crates/royalesim/tests/fallen_lane_tower_pick.rs pin the comparison itself).
+tower's distance against the king's (crates/royalesim/tests/fallen_lane_tower_pick.rs pins the comparison itself).
 
-(The older arm client16402_spawn_lane_king, removed in RoyaleSim 0.1.62, sent the Knight elsewhere in two of the scenes.)
+(The older arm client16402_spawn_lane_king, removed in RoyaleSim 0.1.62, sent the Knight elsewhere in two of the
+scenes.)
 """
 
 from __future__ import annotations

@@ -11,7 +11,7 @@
 //! hero_goblins`): flag_never, flag_spawns_never, flag_play_ignored, flag_never_dies, flag_birth_full_hp,
 //! no_damage_blocks_drain, flag_spawn_acquired_at_once (targeting.SPAWNED_UNIT_ACQUIRE_DELAY: the dummies are targets
 //! from their 8th frame; client 15.535.29, sp-form-Goblins-hero-s0's first dummy taken by an idle tower on F + 7),
-//! ability_available_ignores_windows (`the_last_goblins_death_leaves_the_flag_and_its_button_for_5000_ms`: the row
+//! ability_available_ignores_windows (`the_last_goblins_death_leaves_the_flag_and_its_button_through_its_fade`: the row
 //! reads the button available after the flag's window closes).
 #![allow(unexpected_cfgs)]
 mod common;
@@ -33,7 +33,8 @@ const FLAG: &str = "GoblinHero_Flag_Building";
 
 fn battle() -> BattleState {
     let mut cfg = config();
-    // Client 15.535.29's flag window (this file's measurements; client 16.402's ships, `flag_press_window`).
+    // The shipped flag window, client 16.402's (`flag_press_window`; client 15.535.29's window_only, this file's
+    // measurements, was removed in RoyaleSim 0.1.62).
     cfg.calib.flag_press_window = FlagPressWindow::Client16402ThroughFadeWithTomb;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
@@ -77,7 +78,7 @@ fn flag(s: &BattleState) -> Option<(EntityId, Vec2)> {
 }
 
 #[test]
-fn the_last_goblins_death_leaves_the_flag_and_its_button_for_5000_ms() {
+fn the_last_goblins_death_leaves_the_flag_and_its_button_through_its_fade() {
     let mut s = battle();
     let d = goblins_killed(&mut s);
     let (fid, at) = flag(&s).expect("the flag on the death tick");
@@ -108,9 +109,9 @@ fn the_last_goblins_death_leaves_the_flag_and_its_button_for_5000_ms() {
             gone = Some(now - d);
         }
     }
-    // A check after tick X runs as a press on X + 1: the last press taken is on the flag's tick + 99.
-    assert_eq!(ready_until, Some(99), "the button gone its 5000 ms after the flag");
-    assert_eq!(gone, Some(130), "the flag gone 1500 ms after that");
+    // A check after tick X runs as a press on X + 1: the last press taken is on the flag's tick + 129.
+    assert_eq!(ready_until, Some(129), "the button ready through the flag's fade (combat.FLAG_PRESS_WINDOW = client16402_through_fade_with_tomb)");
+    assert_eq!(gone, Some(130), "the flag gone 6500 ms after its first frame");
 }
 
 #[test]

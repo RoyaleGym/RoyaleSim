@@ -55,7 +55,7 @@ fn a_saved_battle_carrying_a_removed_arm_is_refused_by_name() {
     let field = v["calib"].get_mut("charged_hit_timing").expect("the save carries charge.CHARGED_HIT_TIMING's field");
     assert!(field.is_string(), "the field is not a variant name: {field}");
     *field = serde_json::Value::String(VARIANT.to_string());
-    let e = BattleState::load(&serde_json::to_vec(&v).unwrap()).err().expect("a save carrying a removed arm loaded");
+    let e = BattleState::load(&serde_json::to_vec(&v).unwrap()).expect_err("a save carrying a removed arm loaded");
     names_all_four(&e);
 }
 
@@ -67,7 +67,7 @@ fn a_save_made_before_a_removed_arms_key_was_saved_is_refused_by_name() {
     s.tick();
     let mut v: serde_json::Value = serde_json::from_slice(&s.save()).expect("a save is JSON");
     assert!(v["calib"].as_object_mut().expect("the calib").remove("guard_press_contact").is_some(), "the save has no guard_press_contact");
-    let e = BattleState::load(&serde_json::to_vec(&v).unwrap()).err().expect("a save missing a removed arm's field loaded");
+    let e = BattleState::load(&serde_json::to_vec(&v).unwrap()).expect_err("a save missing a removed arm's field loaded");
     for want in ["collision.GUARD_PRESS_CONTACT", "pushed", ARMS_REMOVED_IN, "client16402_unpushed_attacking"] {
         assert!(e.contains(want), "the refusal does not name {want:?}: {e}");
     }

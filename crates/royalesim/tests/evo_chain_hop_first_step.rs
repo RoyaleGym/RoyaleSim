@@ -8,8 +8,7 @@
 //! him and a second 1,200 west of it, both held at full hitpoints. WHAT IS PINNED (the ticks each Knight is first hit):
 //!   1. client15535_creation_tick: the second Knight is hit on the tick the first is;
 //!   2. next_tick (the old arm, the vacuity check): a tick later;
-//!   3. the shipped value is next_tick (a 15.535.29 replay runs the new arm: tests/replay_parity.rs pins it).
-
+//!   3. the shipped value is client15535_creation_tick (combat.EVO_CHAIN_HOP_WAIT = client16402_every_hop's pair).
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test evo_chain_hop_first_step`):
 //!   * `evo_hop_steps_next_tick` -- the new arm's hops still first step next tick: (1) goes red.
@@ -39,9 +38,10 @@ fn first_hits_at(arm: EvoChainHopFirstStep, dy: i32) -> (u32, u32) {
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
     cfg.calib.evo_chain_hop_first_step = arm;
-    // The scenes were written on combat.EVO_CHAIN_HOP_WAIT = client15535_two_ticks (the first hop flies at once); the
-    // shipped client16402_every_hop makes it wait too (tests/evo_chain_hop_wait.rs).
-    cfg.calib.evo_chain_hop_wait = EvoChainHopWait::Client16402EveryHop;
+    // The scenes were written on combat.EVO_CHAIN_HOP_WAIT = client15535_two_ticks, whose first hop flies at once as
+    // at_once's does (two_ticks was removed in RoyaleSim 0.1.62); the shipped client16402_every_hop makes it wait too
+    // (tests/evo_chain_hop_wait.rs).
+    cfg.calib.evo_chain_hop_wait = EvoChainHopWait::AtOnce;
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
     let towers: Vec<_> = s.entities().filter(|e| e.team == Team::Blue && e.kind == EntityKind::PrincessTower).map(|e| e.id).collect();

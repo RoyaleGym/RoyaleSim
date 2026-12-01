@@ -1,7 +1,8 @@
 //! movement.JUMP_LANDING_CONTACT, read off the engine: whether a unit landing from a river jump is a contact body for
 //! the units the move pass updates after it on its landing tick L (state.rs `phase_path16402_for`, the leap's landing).
-//! client_next_tick, shipped since the 2026-09-28 round 9 flip, keeps the lander out of L's contact pass; landing_tick
-//! is the engine before the flip.
+//! client16635_air_body_on_landing_tick, shipped since parity r90, makes the lander an air body on L (a ground unit's scan
+//! skips it; client_next_tick, shipped from the 2026-09-28 round 9 flip to parity r90 and removed in RoyaleSim 0.1.62, kept
+//! it out of L's contact pass); landing_tick is the engine before the flip.
 //!
 //! THE EVIDENCE (the ledger has the rows): on client 15.535.29 (sweep-RoyalHogs t291) and client 16.402
 //! (20260920-002736, both seats, t545) a Hog lands overlapping or beside another; neither is pushed on L and the pair
@@ -15,10 +16,10 @@
 //!
 //! WHAT IS PINNED, and the plant that turns it red (`RUSTFLAGS='--cfg clash_plant="lander_collides_on_landing"'
 //! CARGO_TARGET_DIR=target/plant cargo test --profile gate --test jump_landing_contact`):
-//!   1. `a_lander_is_no_contact_body_on_its_landing_tick_under_client_next_tick`: under client_next_tick the Knight
-//!      takes no push on L and the pair touch on L + 1; under landing_tick the Knight is pushed on L
-//!      -- lander_collides_on_landing (the lander is a contact body on L under both arms);
-//!   2. `client_next_tick_ships`.
+//!   1. `a_lander_is_no_contact_body_to_a_ground_unit_on_its_landing_tick`: under client16635_air_body_on_landing_tick the
+//!      Knight takes no push on L and the pair touch on L + 1; under landing_tick the Knight is pushed on L
+//!      -- lander_collides_on_landing (the lander is a ground contact body on L under every arm);
+//!   2. `client16635_air_body_on_landing_tick_ships`.
 #![allow(unexpected_cfgs)]
 mod common;
 

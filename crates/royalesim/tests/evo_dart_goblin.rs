@@ -3,7 +3,8 @@
 //!
 //! THE MEASUREMENTS (client 15.535.29; Oracle's sp-f4-dart-s0 and sp-f4-dart2-s0): the first poison 25 ticks after the
 //! first dart, then every 20: 64, then 128 from the 4th dart and 307 from the 7th; a unit 1000 beside the darted one
-//! lost the same on the same ticks.
+//! lost the same on the same ticks. Client 16.635 (combat.DART_POISON_PULSE = client16635_pulses_tick_later): each a
+//! tick later, the first 26 ticks after the first dart.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! evo_dart_goblin`):
@@ -28,7 +29,8 @@ fn his_darts_poison_their_target_and_its_neighbour_every_20_ticks_by_the_stack()
     // The form at (4000, 12500), blue's princess towers down; a red Golem held 5000 ahead (his target) and a red Ice Golem
     // held 1000 beside it, both topped up: the Golem's first loss (a dart) and the Ice Golem's losses (poison alone).
     let mut cfg: BattleConfig = config();
-    // client 15.535.29's measurement: its pulse arm (combat.DART_POISON_PULSE's own test reads both).
+    // combat.DART_POISON_PULSE's only pulse arm, client16635_pulses_tick_later (client 15.535.29's
+    // client15535_pulses_singleton, a tick sooner, was removed in RoyaleSim 0.1.62).
     cfg.calib.dart_poison_pulse = DartPoisonPulse::Client16635PulsesTickLater;
     cfg.decks = [vec!["BlowdartGoblin".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
@@ -64,7 +66,7 @@ fn his_darts_poison_their_target_and_its_neighbour_every_20_ticks_by_the_stack()
     }
     let d0 = first_dart.expect("a dart lands");
     assert!(poison.len() >= 8, "poison on the neighbour: {poison:?}");
-    assert_eq!(poison[0], (d0 + 25, 64), "the first poison 25 ticks after the first dart: {d0} {poison:?}");
+    assert_eq!(poison[0], (d0 + 26, 64), "the first poison 26 ticks after the first dart (client16635_pulses_tick_later; 15.535.29's 25): {d0} {poison:?}");
     assert!(poison.windows(2).all(|w| w[1].0 - w[0].0 == 20), "every 20 ticks: {poison:?}");
     let amounts: Vec<i32> = poison.iter().map(|p| p.1).collect();
     assert!(amounts.windows(2).all(|w| w[1] >= w[0]) && amounts.contains(&128) && amounts.last() == Some(&307), "64, 128, 307: {amounts:?}");

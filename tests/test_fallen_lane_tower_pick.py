@@ -1,11 +1,13 @@
-"""A troop whose spawn lane's princess tower is down walks to the king (targeting.FALLEN_LANE_TOWER_PICK).
+"""Where a troop walks once a princess tower is down, under the old arm of targeting.FALLEN_LANE_TOWER_PICK.
 
-WHAT THIS PINS. On the 16.402 corpus, with one enemy princess tower down, a troop that picks a crown tower to walk to
-(no crown tower in sight) takes the king when the princess tower of its SPAWN lane is the one down, wherever it stands:
-5 of 5 such picks, by troops standing on the other side of the centre, beside the standing princess tower. In
-20260920-082459 an Inferno Dragon created at x 8500, with the left tower down, chased a Giant to x 9460 and then flew
-to the king for 282 ticks. The old arm takes the tower of the troop's current x after the first-pick window, so it
-sent that Dragon to the right princess tower.
+WHAT THIS PINS. The old arm, current_x: after the first-pick window a troop takes the tower of its current x. The
+measurement it was the control for (client16402_spawn_lane_king, removed in RoyaleSim 0.1.62): on the 16.402 corpus,
+with one enemy princess tower down, a troop that picks a crown tower to walk to (no crown tower in sight) takes the
+king when the princess tower of its SPAWN lane is the one down, wherever it stands: 5 of 5 such picks, by troops
+standing on the other side of the centre, beside the standing princess tower. In 20260920-082459 an Inferno Dragon
+created at x 8500, with the left tower down, chased a Giant to x 9460 and then flew to the king for 282 ticks. The old
+arm takes the tower of the troop's current x after the first-pick window, so it sent that Dragon to the right princess
+tower.
 
 The scene: the red left princess tower is down; a blue Baby Dragon created at x 8500 (spawn lane left) chases a red
 Cannon (60 hp) to x 9800 on its own half and kills it, long after the first-pick window. From there it walks to its
@@ -17,11 +19,8 @@ right princess tower under both values; and with both princess towers standing t
 value is the one the engine ran before the flip. The shipped value is client16635_king_distance since parity r100
 (tests/test_walk_lane16635.py); client16402_spawn_lane_king shipped before it (removed in RoyaleSim 0.1.62).
 
-PLANTS. Each is a cfg in the engine source, aimed at the tests named. Prove one on a plant build of the module in a
-scratch venv (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant maturin develop --release`), then
-run this file: the named tests go red and the rest stay green.
-  * `fallen_lane_by_x` -- the new value still takes the tower of the current x:
-    test_a_troop_whose_spawn_lane_tower_is_down_walks_to_the_king.
+PLANTS. None here: the shipped client16635_king_distance is pinned, with its plant king_distance_by_x, by
+crates/royalesim/tests/fallen_lane_tower_pick.rs; this file keeps the old arm current_x and the ledger entry.
 """
 
 from __future__ import annotations

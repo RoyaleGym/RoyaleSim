@@ -36449,7 +36449,7 @@ impl BattleState {
                     if self.arm_ladder(i, src, strength, caster, sum[i].is_some()) {
                         sum[i] = Some(None);
                         if now {
-                            step_now.push((i, held || creation_turn));
+                            step_now.push((i, creation_turn));
                         }
                     }
                 }
@@ -38383,11 +38383,10 @@ impl BattleState {
                     let acquire_delay = false;
                     #[cfg(clash_plant = "buff_death_spawn_acquire_delayed")]
                     let acquire_delay = true; // PLANT: the curse's unit waits out the death spawn's acquire delay.
-                    // status.BUFF_DEATH_SPAWN_FIRST_UPDATE = client15535_doomed_parent: a parent the move pass's doomed mask
-                    // held gives the unit its first update on this tick, the parent a static blocker in its avoidance scan.
-                    // client16402_creation_tick: the first update on this tick whatever killed the parent, the parent a
-                    // blocker only when doomed. PLANT (regression) buff_spawn_first_update_doomed_only: the new arm still
-                    // needs the doomed mask.
+                    // status.BUFF_DEATH_SPAWN_FIRST_UPDATE = client16402_creation_tick: the unit's first update on this tick
+                    // whatever killed the parent, the parent a static blocker in its avoidance scan only when the move pass's
+                    // doomed mask held it. PLANT (regression) buff_spawn_first_update_doomed_only: the new arm still needs the
+                    // doomed mask.
                     let doomed = self.scratch.doomed.get(i).copied().unwrap_or(false);
                     #[cfg(not(any(clash_plant = "buff_spawn_first_update_next_tick", clash_plant = "buff_spawn_first_update_doomed_only")))]
                     let first_update = match self.cfg.calib.buff_death_spawn_first_update {
@@ -38402,12 +38401,10 @@ impl BattleState {
                     // (parity r95, the oracle's il-mg-16635 set: 3 of 3 cursed hogs born with their dying parent in their look circle
                     // started at offset +-190, the engine's at 0). PLANT (regression) hog_parent_blocker_doomed_only: the new arm
                     // still needs the doomed mask.
-                    #[cfg(not(any(clash_plant = "buff_spawn_first_update_any_parent", clash_plant = "hog_parent_blocker_doomed_only")))]
+                    #[cfg(not(clash_plant = "hog_parent_blocker_doomed_only"))]
                     let blocks = doomed || self.cfg.calib.buff_death_spawn_first_update == BuffDeathSpawnFirstUpdate::Client16635ParentBlockerAlways;
                     #[cfg(clash_plant = "hog_parent_blocker_doomed_only")]
                     let blocks = doomed;
-                    #[cfg(clash_plant = "buff_spawn_first_update_any_parent")]
-                    let blocks = true; // PLANT: the parent a blocker, doomed or not.
                     if first_update && blocks {
                         use crate::fixed::SUBTILE_PER_MILLITILE as K;
                         let p = self.ents.pos[i];
@@ -45595,7 +45592,10 @@ impl BattleState {
 /// before a key whose arm then was one (the field missing), the refusal names it (removed_arms.rs `snapshot_refusal`,
 /// `missing_field_refusal`); otherwise serde's error.
 fn snapshot_error(bytes: &[u8], e: serde_json::Error) -> String {
-    serde_json::from_slice::<Value>(bytes).map_or_else(|_| format!("snapshot: {e}"), |v| snapshot_value_error(&v, e, "snapshot"))
+    match serde_json::from_slice::<Value>(bytes) {
+        Ok(v) => snapshot_value_error(&v, e, "snapshot"),
+        Err(_) => format!("snapshot: {e}"),
+    }
 }
 
 /// `snapshot_error` on the parsed save (`what` names it in serde's error).

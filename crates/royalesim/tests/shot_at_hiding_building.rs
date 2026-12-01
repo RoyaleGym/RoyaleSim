@@ -8,9 +8,10 @@
 //! The scene: a blue Tesla, a red Bomber walking in; on the tick its first bomb at the Tesla is in flight the Bomber is
 //! put at 0 hitpoints, so the Tesla's target is gone and it goes under while the bomb flies.
 //!
-//! PLANT (regression): hiding_shot_dropped -> `a_bomb_in_flight_lands_on_the_tesla_gone_under` red.
-//!   RUSTFLAGS='--cfg clash_plant="hiding_shot_dropped"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
-//!   shot_at_hiding_building
+//! The bomb lands inside the shipped hide.HIDING_DAMAGE_WINDOW = client16402_hide_time (every hit lands for HideTimeMs after
+//! the hide), so this scene pins the landing and not the key: the plant hiding_shot_dropped (the shot dropped on the hidden
+//! building) changes only a shot landing past that window, and leaves this test green (the old shut_at_hide window, under
+//! which it went red, was removed in RoyaleSim 0.1.62).
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -61,7 +62,7 @@ fn scene(arm: ShotAtHidingBuilding) -> (i32, bool) {
     panic!("the scene drifted: the bomb never landed");
 }
 
-/// Plant: hiding_shot_dropped.
+/// Inside the hide window (see the module doc): no plant turns it red.
 #[test]
 fn a_bomb_in_flight_lands_on_the_tesla_gone_under() {
     let (loss, under) = scene(ShotAtHidingBuilding::Client15535Lands);

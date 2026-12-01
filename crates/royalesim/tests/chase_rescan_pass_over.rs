@@ -210,9 +210,10 @@ fn drop_tick_rescan(arm: ChaseRescanPassOver) -> (Option<EntityId>, EntityId, En
 /// Plant: rescan_behind_drop_tick_taken.
 #[test]
 fn on_the_drop_ticks_own_rescan_a_troop_behind_past_the_limit_is_passed_over_under_the_every_rescan_arm() {
-    let (old, giant, archer) = drop_tick_rescan(ChaseRescanPassOver::Client16402RecedingOrBehind);
-    // NOT VACUOUS: the drop tick's own rescan takes the Giant behind under client16402_receding_or_behind.
-    assert_eq!(old, Some(giant), "client16402_receding_or_behind: the Knight did not take the Giant behind on the drop tick");
+    let (old, giant, archer) = drop_tick_rescan(ChaseRescanPassOver::Client15535RecedingLaneWalk);
+    // NOT VACUOUS: the drop tick's own rescan takes the Giant behind under client15535_receding_lane_walk (no behind rule
+    // on a drop tick).
+    assert_eq!(old, Some(giant), "client15535_receding_lane_walk: the Knight did not take the Giant behind on the drop tick");
     let (new, giant, archer2) = drop_tick_rescan(ChaseRescanPassOver::Client16402RecedingOrBehindEveryRescan);
     assert!(new != Some(giant) && new != Some(archer2), "client16402_receding_or_behind_every_rescan: the Knight took {new:?}");
     let _ = archer;
