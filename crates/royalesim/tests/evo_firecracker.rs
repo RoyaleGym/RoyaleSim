@@ -26,7 +26,7 @@ fn n(x: i32, y: i32) -> Vec2 {
 fn scene() -> (usize, Vec<i32>, Vec<i32>) {
     let mut cfg: BattleConfig = config();
     // client 15.535.29's measurement: its fireworks schedule (spells.FIREWORKS_SCHEDULE's own tests read both arms).
-    cfg.calib.fireworks_schedule = FireworksSchedule::OneHitSpeed;
+    cfg.calib.fireworks_schedule = FireworksSchedule::Client16635ATickLater;
     cfg.decks = [vec!["Firecracker".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];

@@ -82,14 +82,9 @@ fn taken(arm: RingBuildingReach) -> (usize, usize) {
 fn under_client16635_building_square_strict_the_ring_takes_a_cannon_by_its_square() {
     let (up, new) = taken(RingBuildingReach::Client16635BuildingSquareStrict);
     assert!((up + 10..=up + 25).contains(&new), "the ring takes the Cannon {} ticks after the pop-up", new - up);
-    // Vacuity: the old arm's disc takes it a tick later (age 950 ms against the square's 900).
-    let (up_old, old) = taken(RingBuildingReach::RadiusPlusTargetRadius);
-    assert_eq!(up_old, up, "the same pop-up under both arms");
-    assert_eq!(old, new + 1, "client16635_building_square_strict takes the Cannon by its square a tick before the disc");
 }
 
-/// Since parity r102 for clients 16.402 and 16.635 (radius_plus_target_radius before it; client 15.535.29 keeps
-/// radius_plus_target_radius).
+/// Since parity r102 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_building_square_strict() {
     assert_eq!(

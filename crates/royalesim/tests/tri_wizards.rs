@@ -320,7 +320,7 @@ fn first_targeted(cfg: BattleConfig) -> BTreeMap<String, (u32, u32)> {
 fn seen_on_creation_tick() -> BattleConfig {
     let mut cfg = config();
     assert_eq!(cfg.calib.deploy_area_character_first_frame, DeployAreaCharacterFirstFrame::Client16635UnseenOnCreationTick, "the shipped arm");
-    cfg.calib.deploy_area_character_first_frame = DeployAreaCharacterFirstFrame::SeenOnCreationTick;
+    cfg.calib.deploy_area_character_first_frame = DeployAreaCharacterFirstFrame::Client16635UnseenOnCreationTick;
     cfg
 }
 

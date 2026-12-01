@@ -32,7 +32,7 @@ fn n(x: i32, y: i32) -> Vec2 {
 fn tower_loss(arm: CrownTowerSpellReach, card: &str, tower: (i32, i32), off: (i32, i32)) -> i32 {
     let mut cfg = config();
     cfg.calib.crown_tower_spell_reach = arm;
-    cfg.calib.crown_square_half_side = CrownSquareHalfSide::Fixed1000;
+    cfg.calib.crown_square_half_side = CrownSquareHalfSide::Client16635CollisionRadius;
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
     let at = n(tower.0, tower.1);

@@ -91,14 +91,14 @@ use royalesim::{EntityId, Team};
 /// pulse numbers were measured under; client 16.402 ships hit_speed_offset_full_wait, `the_shipped_pulsing_arm_waits_in_full`).
 fn calib() -> Calib {
     let mut c = Calib::shipped();
-    c.pulsing_area_effect = PulsingArea::HitSpeedOffset;
+    c.pulsing_area_effect = PulsingArea::HitSpeedOffsetFullWait;
     c
 }
 
 /// `common::config_pre_flip` (the c4 flip's old arms) under the file's arms (`calib`).
 fn config_pre_flip() -> BattleConfig {
     let mut cfg = common::config_pre_flip();
-    cfg.calib.pulsing_area_effect = PulsingArea::HitSpeedOffset;
+    cfg.calib.pulsing_area_effect = PulsingArea::HitSpeedOffsetFullWait;
     cfg
 }
 
@@ -130,7 +130,7 @@ fn assert_shipped_arms() {
     assert_eq!(c.buff_pulse_amount, PulseAmount::ScaledPerSecondTimesFrequency, "the shipped arm this file pins");
     assert_eq!(c.buff_pulse_timing, PulseTiming::AfterFirstPeriod, "the shipped arm this file pins");
     assert_eq!(c.target_buff_on_splash, TargetBuffScope::WholeSplash, "the shipped arm this file pins");
-    assert_eq!(c.pulsing_area_effect, PulsingArea::HitSpeedOffset, "the shipped arm this file pins");
+    assert_eq!(c.pulsing_area_effect, PulsingArea::HitSpeedOffsetFullWait, "the shipped arm this file pins");
     assert_eq!(c.buff_expiry, BuffExpiry::CeilFromNextTick, "the shipped alignment this file pins");
     assert_eq!(c.same_buff_reapply, BuffReapply::RefreshMax, "the shipped reapply rule this file pins");
 }
@@ -928,14 +928,9 @@ fn the_offset_arm_waits_the_listed_value_not_one_hit_speed() {
     };
     // The landing arm, the control: the area applies on L.
     assert_eq!(after(PulsingArea::FromLanding, None), 0, "hit_speed_period_from_landing applies on L");
-    // The ledger's 250: L + 4, where one HitSpeed would put it too.
-    assert_eq!(after(PulsingArea::HitSpeedOffset, None), 4, "the ledger's offset 250");
-    // Values off the HitSpeed: L + 1 and L + 9. One HitSpeed would give L + 4 for both.
-    assert_eq!(after(PulsingArea::HitSpeedOffset, Some(100)), 1, "an offset of 100");
-    assert_eq!(after(PulsingArea::HitSpeedOffset, Some(500)), 9, "an offset of 500");
     // A card the list leaves out applies on L.
     let unlisted = poison_application_after_landing(with_calib(|c| {
-        c.pulsing_area_effect = PulsingArea::HitSpeedOffset;
+        c.pulsing_area_effect = PulsingArea::HitSpeedOffsetFullWait;
         c.pulsing_area_offsets = vec![("Tornado".to_string(), 50)];
     }));
     assert_eq!(unlisted, 0, "a Poison the list leaves out applies on L");

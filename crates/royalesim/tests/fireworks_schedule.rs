@@ -78,17 +78,7 @@ fn under_client16635_a_tick_later_the_rockets_fireworks_first_pulse_on_the_landi
     pulses_from(l, &h, 11, "client16635_a_tick_later");
 }
 
-#[test]
-fn under_one_hit_speed_the_rockets_fireworks_first_pulse_on_the_landing_plus_ten() {
-    // Vacuity: the old arm, client 15.535.29's measured timing, a tick earlier on the same landing.
-    let (l, h) = scene(FireworksSchedule::OneHitSpeed);
-    pulses_from(l, &h, 10, "one_hit_speed");
-    let (l_new, h_new) = scene(FireworksSchedule::Client16635ATickLater);
-    assert_eq!(l_new, l, "the arm moves the fireworks, not the rocket's landing");
-    assert_ne!(h_new[l + 10], h[l + 10], "the arms differ on the landing + 10");
-}
-
-/// Since parity r102 for clients 16.402 and 16.635 (one_hit_speed before it; client 15.535.29 keeps one_hit_speed).
+/// Since parity r102 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_a_tick_later() {
     assert_eq!(

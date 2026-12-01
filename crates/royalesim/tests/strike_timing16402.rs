@@ -312,14 +312,11 @@ fn the_lightning_does_not_read_spells_strike_due() {
         cfg.calib.strike_due = due;
         three_with(cfg)
     };
-    let (s, ids, at_zero) = under(StrikeDue::ClockAtOrBelowZero);
-    let (_, _, below) = under(StrikeDue::ClockBelowZero);
+    let (s, ids, below) = under(StrikeDue::ClockBelowZero);
     let (_, _, dmg, _) = lightning(&s);
     assert_eq!(
-        at_zero.lost,
+        below.lost,
         vec![(11, ids[1], dmg), (21, ids[2], dmg), (31, ids[0], dmg)],
-        "clock_at_or_below_zero: the Lightning's strikes wait for the clock to fall below zero, D + 10, D + 20 and D + 30"
+        "the Lightning's strikes wait for the clock to fall below zero, D + 10, D + 20 and D + 30"
     );
-    assert_eq!((&at_zero.lost, &at_zero.standing), (&below.lost, &below.standing), "the same strikes and the same end under either arm");
-    assert_eq!(at_zero.hashes, below.hashes, "the same state after every tick under either arm");
 }

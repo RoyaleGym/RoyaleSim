@@ -9,9 +9,8 @@
 //!
 //! WHAT IS PINNED, on tests/barrage_reach.rs's Blue Evo Cannon barrage (a bomb on (9000, 18000), landing I + 26): a Red
 //! Skeleton held at (9000, 17900), striking a Blue Golem held at (9000, 17200) (it strikes nothing back), set down at the
-//! offset whose strike, under after_attack_before_move, lands on the bomb's tick L:
-//!   1. under client16635_before_attack the Golem loses nothing on L; under after_attack_before_move (the vacuity check) it
-//!      loses the Skeleton's hit; the bomb kills the Skeleton on L under both.
+//! offsets whose Skeleton the bomb kills on its tick L:
+//!   1. under client16635_before_attack the Golem loses nothing on L at any of them.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! barrage_landing_phase`):
@@ -70,22 +69,23 @@ fn landing(arm: BarrageLandingPhase, off: u32) -> Option<(i32, u32)> {
 }
 
 /// spells.BARRAGE_LANDING_PHASE = client16635_before_attack (client 16.635, parity r96, the oracle's il-mg-16635 set: 22 of 22
-/// barrage-killed units with a hit due did not strike on their death tick): the Skeleton the bomb kills does not strike the
-/// Golem on the bomb's tick; under after_attack_before_move (the vacuity check) it does. Plant: barrage_kill_after_attack.
+/// barrage-killed units with a hit due did not strike on their death tick): at every offset whose Skeleton the bomb kills on
+/// its tick L, the Golem loses nothing on L. Plant: barrage_kill_after_attack (the Skeleton whose strike is due on L lands it).
 #[test]
 fn under_client16635_before_attack_a_unit_a_barrage_bomb_kills_does_not_strike_on_its_death_tick() {
-    let off = (0..30)
-        .find(|&o| landing(BarrageLandingPhase::AfterAttackBeforeMove, o).is_some_and(|(lost, at)| lost > 0 && (24..=30).contains(&at)))
-        .expect("the scene drifted: no offset puts the Skeleton's strike on the bomb's tick under after_attack_before_move");
-    let (old, l_old) = landing(BarrageLandingPhase::AfterAttackBeforeMove, off).expect("the bomb kills the Skeleton");
-    let (new, l_new) = landing(BarrageLandingPhase::Client16635BeforeAttack, off).expect("the bomb kills the Skeleton");
-    assert_eq!(l_new, l_old, "the scene: the bomb's tick under both arms");
-    assert!(old > 0, "after_attack_before_move (the vacuity check): no strike on the bomb's tick");
-    assert_eq!(new, 0, "client16635_before_attack: the Skeleton struck {new} on the bomb's tick I + {l_new}");
+    let mut killed = 0;
+    for off in 0..30 {
+        let Some((lost, at)) = landing(BarrageLandingPhase::Client16635BeforeAttack, off) else { continue };
+        if !(24..=30).contains(&at) {
+            continue;
+        }
+        killed += 1;
+        assert_eq!(lost, 0, "client16635_before_attack: the Skeleton set down at offset {off} struck {lost} on the bomb's tick I + {at}");
+    }
+    assert!(killed >= 5, "the scene drifted: the bomb killed the Skeleton on its tick at {killed} offsets");
 }
 
-/// Since parity r96 for clients 16.402 and 16.635 (after_attack_before_move before it; client 15.535.29 keeps
-/// after_attack_before_move).
+/// Since parity r96 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_before_attack() {
     assert_eq!(

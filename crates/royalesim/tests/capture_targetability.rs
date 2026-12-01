@@ -79,12 +79,9 @@ fn under_client16635_hidden_after_join_the_tower_lets_the_captive_go_on_the_join
     let ride: Vec<bool> = f[j + 2..].iter().take_while(|x| x.1).map(|x| x.0).collect();
     assert!(ride.len() >= 3, "the scene drifted: the ride after the join + 2 is {} frames", ride.len());
     assert!(ride.iter().all(|h| !h), "client16635_hidden_after_join: the tower held the captive on its ride: {ride:?}");
-    // NOT VACUOUS: the engine's arm keeps it on the join + 2 and later, in reach.
-    let (j0, f0) = scene(CaptureTargetability::Targetable);
-    assert!(f0[j0 + 2].0 && f0[j0 + 4].0, "targetable: the tower let the captive go: {:?}", &f0[j0..j0 + 5]);
 }
 
-/// Since parity r102 for clients 16.402 and 16.635 (targetable before it; client 15.535.29 keeps targetable).
+/// Since parity r102 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_hidden_after_join() {
     assert_eq!(

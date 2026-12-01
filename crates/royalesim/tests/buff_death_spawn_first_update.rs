@@ -136,9 +136,9 @@ fn under_client16402_creation_tick_a_hog_whose_parent_died_of_no_hit_is_pushed_o
     let arm = BuffDeathSpawnFirstUpdate::Client16402CreationTick;
     let (alone, crowded) = (birth_point(arm, d, 0, false), birth_point(arm, d, 0, true));
     assert_ne!(crowded, alone, "client16402_creation_tick: the pusher moved no hog on its creation tick ({alone:?})");
-    // NOT VACUOUS: the shipped 16.402 arm (client15535_doomed_parent) leaves a not-doomed parent's hog unpushed on that tick.
-    let old = BuffDeathSpawnFirstUpdate::Client16635ParentBlockerAlways;
-    assert_eq!(birth_point(old, d, 0, true), birth_point(old, d, 0, false), "client15535_doomed_parent: the hog was pushed");
+    // NOT VACUOUS: next_tick leaves the hog to its next tick, unpushed on its creation tick.
+    let old = BuffDeathSpawnFirstUpdate::NextTick;
+    assert_eq!(birth_point(old, d, 0, true), birth_point(old, d, 0, false), "next_tick: the hog was pushed on its creation tick");
 }
 
 /// South-west of the hog's birth point, 922 from it: a Blue Golem held here is the Red Knight's target, so the Knight faces it

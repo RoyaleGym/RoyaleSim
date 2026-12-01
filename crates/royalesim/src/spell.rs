@@ -682,7 +682,7 @@ pub(crate) fn objects_for(cards: &CardDb, calib: &Calib, arena: Option<&Arena>, 
             let wait_ms = match arm {
                 PulsingArea::FromLanding => 0,
                 PulsingArea::Delayed => *hit_speed_ms,
-                PulsingArea::HitSpeedOffset | PulsingArea::HitSpeedOffsetFullWait => offset_of(cards.get(card).name.as_str()),
+                PulsingArea::HitSpeedOffsetFullWait => offset_of(cards.get(card).name.as_str()),
             };
             // hit_speed_offset_full_wait: an offset above a tick waited in full (its first application on L + offset / TICK_MS).
             // PLANT (regression) pulsing_offset_full_wait_unread: the new arm still waits a tick less.
@@ -1393,10 +1393,6 @@ fn impact(ctx: &SpellCtx, team: Team, card: u16, level: i32, centre: Vec2, hit: 
     }
 }
 
-/// spells.STRIKE_REACH = edge_within_radius_plus_170_now_and_next: the reach beyond the Radius, native (the interim
-/// 3670 for Lightning's 3500; measured within [3642.6, 3702.6) on client 15.535.29).
-pub const STRIKE_REACH_EXTRA: i32 = 170;
-
 /// ONE STRIKE of a striking area at `pos` (`SpellShape::Strikes`; Lightning). Measured on client 15.535.29 (28 casts,
 /// 40 strikes):
 /// - the candidates are the enemies `eligible` admits within spells.STRIKE_REACH of `pos` (on this tick's post-move
@@ -1414,10 +1410,6 @@ fn strike(ctx: &SpellCtx, team: Team, card: u16, level: i32, damage: i32, def: &
     let reach_rule = ctx.calib.strike_reach;
     #[cfg(clash_plant = "strike_reach_bare")]
     let reach_rule = StrikeReach::RadiusPlusTarget; // PLANT: the refuted Radius + r.
-    let extra = match reach_rule {
-        StrikeReach::EdgeNowAndNext => STRIKE_REACH_EXTRA * K,
-        StrikeReach::RadiusPlusTarget | StrikeReach::Client16635BuildingSquareStrict => 0,
-    };
     // spells.STRIKE_REACH = client16635_building_square_strict: an ordinary building is in reach by its square (half-side its
     // collision radius, strictly inside Radius: `in_square`), whose corner stands its radius x 1.415 from its centre (the
     // query's reach); every other target by Radius + its radius. Measured on client 16.635 (parity r95, the oracle's il-mg-16635 set:
@@ -1429,7 +1421,7 @@ fn strike(ctx: &SpellCtx, team: Team, card: u16, level: i32, damage: i32, def: &
     #[cfg(clash_plant = "strike_building_disc")]
     let square = false;
     let broad = if square { ctx.hash.max_radius() * 1415 / 1000 + 1 } else { ctx.hash.max_radius() };
-    ctx.hash.neighbours_within(e, pos, def.hit.radius + extra + broad, nb);
+    ctx.hash.neighbours_within(e, pos, def.hit.radius + broad, nb);
     // (rank hp, -distance to the centre under STRIKE_TIE_BREAK's nearest arm, -team_seq, index): the greatest wins
     // spells.STRIKE_TIE_BREAK = client16402_nearest_centre_then_earliest: an hp tie goes to the nearest candidate, an exact
     // distance tie to the earliest created. Measured on client 16.402 (parity r73): the strictly nearest in 16 of 20 ties, the
@@ -1465,7 +1457,7 @@ fn strike(ctx: &SpellCtx, team: Team, card: u16, level: i32, damage: i32, def: &
         if struck.binary_search(&id).is_ok() {
             continue;
         }
-        let reach = ((def.hit.radius + e.radius[v] + extra) / K) as i64;
+        let reach = ((def.hit.radius + e.radius[v]) / K) as i64;
         let within = |p: Vec2| {
             let (dx, dy) = ((p.x / K - pos.x / K) as i64, (p.y / K - pos.y / K) as i64);
             dx * dx + dy * dy <= reach * reach
@@ -1475,11 +1467,6 @@ fn strike(ctx: &SpellCtx, team: Team, card: u16, level: i32, damage: i32, def: &
                 continue;
             }
         } else if !within(e.pos[v]) {
-            continue;
-        }
-        // ...and on the predicted next position, under the measured arm: a target about to leave is not picked
-        #[cfg(not(clash_plant = "strike_ignores_next_position"))]
-        if reach_rule == StrikeReach::EdgeNowAndNext && !within(e.pos[v].add(ctx.steps.get(v).copied().unwrap_or_default())) {
             continue;
         }
         let hp = match ctx.calib.strike_hp_rank {
@@ -1829,20 +1816,6 @@ fn laser(ctx: &SpellCtx, team: Team, card: u16, level: i32, damage: i32, def: &S
     }
 }
 
-/// spells.ROLLING_HIT_SHAPE = client15535_max_y_edge_open: `Shape::covers_disc` on the swept rectangle `b`, except that
-/// its max-y edge is exclusive -- a disc whose centre is at or beyond that edge is hit only when strictly within its
-/// radius of the rectangle. So a roll toward +y (side 0) misses a victim its front edge only touches, and a roll
-/// toward -y (side 1), whose front is the min-y edge, hits it.
-fn covers_disc_max_y_open(b: Rect, p: Vec2, r: i32) -> bool {
-    let q = Vec2::new(p.x.clamp(b.min.x, b.max.x), p.y.clamp(b.min.y, b.max.y));
-    let (d2, r2) = (p.dist2(q), (r as i64) * (r as i64));
-    if p.y >= b.max.y {
-        d2 < r2
-    } else {
-        d2 <= r2
-    }
-}
-
 /// spells.ROLLING_HIT_SHAPE = client16635_troop_strict_building_square: does the roll's box `b` reach the unit at `p`,
 /// radius `r`? A troop when the box's nearest point lies strictly within `r`: a box whose edge only meets its circle
 /// misses it, on every edge and whichever way the roll goes. A building, a crown tower too, when its square of half-side
@@ -1962,10 +1935,6 @@ fn roll(ctx: &SpellCtx, team: Team, card: u16, damage: i32, pos: &mut Vec2, trav
         let hit_shape = RollHitShape::RectContainsCentre; // PLANT: the victim's centre must be inside.
         let touched = match hit_shape {
             RollHitShape::RectVsCircleEdge => shape.covers_disc(e.pos[v], e.radius[v]),
-            #[cfg(not(clash_plant = "rolling_max_y_edge_closed"))]
-            RollHitShape::ClientMaxYEdgeOpen => covers_disc_max_y_open(rect, e.pos[v], e.radius[v]),
-            #[cfg(clash_plant = "rolling_max_y_edge_closed")]
-            RollHitShape::ClientMaxYEdgeOpen => shape.covers_disc(e.pos[v], e.radius[v]), // PLANT: the max-y edge closed.
             RollHitShape::RectContainsCentre => rect.contains_closed(e.pos[v]),
             RollHitShape::Client16635TroopStrictBuildingSquare => roll_touch_client16635(rect, e.pos[v], e.radius[v], e.kind[v].is_building()),
         };
@@ -1998,7 +1967,7 @@ fn roll(ctx: &SpellCtx, team: Team, card: u16, damage: i32, pos: &mut Vec2, trav
                 // log_behind_the_tap_is_pushed_back_toward_the_caster_in_either_seat (its
                 // Knight half a roll step ahead of the tap).
                 let edge = match hit_shape {
-                    RollHitShape::RectVsCircleEdge | RollHitShape::ClientMaxYEdgeOpen | RollHitShape::Client16635TroopStrictBuildingSquare => e.radius[v],
+                    RollHitShape::RectVsCircleEdge | RollHitShape::Client16635TroopStrictBuildingSquare => e.radius[v],
                     RollHitShape::RectContainsCentre => 0,
                 };
                 let (a_prev, a_cur, a_v) = (prev.y * fwd, cur.y * fwd, e.pos[v].y * fwd);
@@ -2691,20 +2660,15 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                 *next_ms -= tick;
                 *life_ms -= tick;
                 // spells.STRIKE_DUE: client 16.402 strikes on the update that takes the clock below zero (the Royal Delivery's crate
-                // on C + 40, its hit and Recruit on C + 41: parity r74, 107 of 107 hits); 15.535.29 on the one that brings it to
-                // zero (CLIENT15535_ARMS).
-                // PLANT (regression) strike_due_at_zero: the 15.535.29 clock on every client.
-                #[cfg(not(any(clash_plant = "strike_due_below_zero", clash_plant = "strike_due_at_zero")))]
+                // on C + 40, its hit and Recruit on C + 41: parity r74, 107 of 107 hits).
+                #[cfg(not(clash_plant = "strike_due_below_zero"))]
                 let due_rule = ctx.calib.strike_due;
-                #[cfg(clash_plant = "strike_due_at_zero")]
-                let due_rule = StrikeDue::ClockAtOrBelowZero;
                 #[cfg(clash_plant = "strike_due_below_zero")]
                 let due_rule = StrikeDue::ClockBelowZero; // PLANT: the strike waits for the clock to fall below zero.
                 // A selector's strike (the Vines' catches, the Void's strikes) takes the Lightning's below-zero update:
                 // measured on client 15.535.29, the catches on C + 18, 19 and 21 and the Void's strikes on C + 30, 54
                 // and 78 are the updates that take the clock below zero under STRIKE_TIMER_LEFTOVER = carried.
                 let due = match (def.pick, due_rule) {
-                    (StrikePick::AreaCentre, StrikeDue::ClockAtOrBelowZero) => *next_ms <= 0,
                     (StrikePick::HighestHp | StrikePick::RankedCatches | StrikePick::CountTiers, _) | (StrikePick::AreaCentre, StrikeDue::ClockBelowZero) => *next_ms < 0,
                 };
                 if due && (*k as usize) < def.gaps_ms.len() {

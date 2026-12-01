@@ -40,7 +40,7 @@ const HERO: &str = "BarbLogBarbarianHero";
 
 /// The hero Barbarian Barrel played at (3500, 9000) and its Barbarian stood up: the battle and the Barbarian.
 fn barbarian() -> (BattleState, EntityId) {
-    barbarian_under(RerollHideWindow::AtTrigger)
+    barbarian_under(RerollHideWindow::Client16635HoldersLetGoNextTick)
 }
 
 /// As `barbarian`, under spells.REROLL_HIDE_WINDOW = `arm`.
@@ -149,9 +149,6 @@ fn under_client16402_log_tick_to_land_plus_2_the_barbarian_is_hittable_on_its_sl
     assert!(row(9).1, "client16402_log_tick_to_land_plus_2: not hidden the tick after the heal's, P + 9: {rows:?}");
     let land = rows.iter().find(|r| r.2).expect("the scene drifted: it never stood up").0;
     assert!(!row(land).3 && !row(land + 1).3 && row(land + 2).3, "client16402_log_tick_to_land_plus_2: acquirable from the landing + 2 (landing P + {land}): {rows:?}");
-    // NOT VACUOUS: the old arm hides it on its slide
-    let old = hide_rows(RerollHideWindow::AtTrigger);
-    assert!(old.iter().find(|r| r.0 == 2).is_some_and(|r| r.1), "at_trigger: not hidden on P + 2: {old:?}");
 }
 
 // spells.REROLL_HIDE_WINDOW ships client16635_holders_let_go_next_tick since parity r99 (client16402_log_tick_to_land_plus_2
@@ -245,15 +242,13 @@ fn log_start_victim(arm: RerollLogFirstHit) -> (bool, bool) {
 
 /// spells.REROLL_LOG_FIRST_HIT = client16635_log_tick (client 16.635, parity r98, the oracle's il-mg-16635 set: 4 hits in 2
 /// re-rolls on the log's tick, the engine's a tick later): the log, put down before the log tick's spell pass, sweeps its first
-/// point there, so the Knight beside it falls on P + 8; under next_tick (the vacuity check) it stands through P + 8 and falls on
-/// P + 9. Plant: reroll_log_hits_next_tick.
+/// point there, so the Knight beside it falls on P + 8. Plant: reroll_log_hits_next_tick (it falls on P + 9).
 #[test]
 fn under_client16635_log_tick_the_reroll_log_hits_on_its_own_tick() {
-    assert_eq!(log_start_victim(RerollLogFirstHit::NextTick), (true, false), "next_tick (the vacuity check): it falls on P + 9");
     assert_eq!(log_start_victim(RerollLogFirstHit::Client16635LogTick), (false, false), "client16635_log_tick: it falls on the log's tick, P + 8");
 }
 
-/// Since parity r98 for clients 16.402 and 16.635 (next_tick before it; client 15.535.29 keeps next_tick).
+/// Since parity r98 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_log_tick() {
     assert_eq!(

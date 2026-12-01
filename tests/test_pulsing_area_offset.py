@@ -44,7 +44,7 @@ royalesim = pytest.importorskip("royalesim")
 SUB = royalesim.SUBTILE_PER_MILLITILE
 F = {name: i for i, name in enumerate(royalesim.ENTITY_FIELDS)}
 PULSING, BINDING = "spells.PULSING_AREA_EFFECT", "status.AREA_BUFF_SOURCE_BINDING"
-OFFSET, DELAYED, FROM_LANDING = "hit_speed_offset", "hit_speed_period_delayed", "hit_speed_period_from_landing"
+OFFSET, DELAYED, FROM_LANDING = "hit_speed_offset_full_wait", "hit_speed_period_delayed", "hit_speed_period_from_landing"
 CAST_STEP = 10
 #: the first tick a cast object stands on the board: a Poison's or an Earthquake's L, a Rage bottle's C
 FIRST = CAST_STEP + 1

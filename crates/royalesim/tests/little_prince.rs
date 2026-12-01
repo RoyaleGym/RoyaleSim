@@ -1539,10 +1539,6 @@ fn under_client16402_charge_skipped_a_strike_passes_over_his_charging_guard() {
     let (lp, g) = charge_strike(StrikeDashImmune::Client16402ChargeSkipped);
     assert_eq!(lp.first(), Some(&10), "client16402_charge_skipped: his first loss is not the first strike's: {lp:?} (guard {g:?})");
     assert!(!g.contains(&10), "client16402_charge_skipped: the guard lost hp to the first strike: {g:?}");
-    // NOT VACUOUS: picked strikes the guard first (immune: the strike is wasted), so his first loss is the second strike's
-    let (lp0, g0) = charge_strike(StrikeDashImmune::Picked);
-    assert_eq!(lp0.first(), Some(&19), "picked: his first loss: {lp0:?} (guard {g0:?})");
-    assert!(!g0.contains(&10), "picked: the charging guard lost hp: {g0:?}");
 }
 
 /// guard_birth_at's scene at AT under combat.GUARD_BIRTH_POINT = client16402_behind_2000_first_step and GUARD_BIRTH_GOAL = `arm`,

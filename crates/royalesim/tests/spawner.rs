@@ -1698,25 +1698,21 @@ fn hut_under_poison(arm: royalesim::state::LiveSpawnAreaBirth, off: u32) -> Vec<
 
 /// spells.LIVE_SPAWN_AREA_BIRTH = client16402_unseen_on_birth_tick (client 16.402, parity's r73 census: a live spawn born on a
 /// Poison's scan tick took its first pulse on its birth + 25, 59 of 63; the engine's on + 20): over five cast offsets every
-/// hut-made unit's first loss is the same under both arms, or moves from its birth + 20 to + 25; at least one moves. Plant:
-/// live_spawn_seen_on_birth.
+/// hut-made unit's first loss is on its birth + 20 or (born on a scan tick) + 25; at least one on + 25. Plant:
+/// live_spawn_seen_on_birth (none on + 25).
 #[test]
 fn under_client16402_unseen_on_birth_tick_a_live_spawn_born_on_a_scan_tick_takes_its_first_pulse_a_scan_later() {
     use royalesim::state::LiveSpawnAreaBirth;
-    let mut moved = 0;
+    let mut late = 0;
     for off in 0..5 {
-        let old = hut_under_poison(LiveSpawnAreaBirth::SeenOnBirthTick, off);
-        assert!(!old.is_empty(), "off {off}: the scene drifted: the hut made no unit in the cloud's life");
         let new = hut_under_poison(LiveSpawnAreaBirth::Client16402UnseenOnBirthTick, off);
-        assert_eq!(old.iter().map(|r| r.0).collect::<Vec<_>>(), new.iter().map(|r| r.0).collect::<Vec<_>>(), "off {off}: the births differ ({old:?}, {new:?})");
-        for (o, n) in old.iter().zip(new.iter()) {
-            if o.1 != n.1 {
-                assert_eq!((o.1, n.1), (20, 25), "off {off}: born {}, first loss + {} -> + {}", o.0, o.1, n.1);
-                moved += 1;
-            }
+        assert!(!new.is_empty(), "off {off}: the scene drifted: the hut made no unit in the cloud's life");
+        for n in &new {
+            assert!(n.1 == 20 || n.1 == 25, "off {off}: born {}, first loss + {}", n.0, n.1);
+            late += usize::from(n.1 == 25);
         }
     }
-    assert!(moved > 0, "vacuous: no hut-made unit was born on a scan tick over five offsets");
+    assert!(late > 0, "vacuous: no hut-made unit was born on a scan tick over five offsets");
 }
 
 // ---------------------------------------------------------------------------

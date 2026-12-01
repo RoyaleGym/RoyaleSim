@@ -55,16 +55,14 @@ fn cast(arm: CrownSquareHalfSide, spell: &str, team: Team) -> (i32, i32) {
 }
 
 /// spells.CROWN_SQUARE_HALF_SIDE = client16635_collision_radius (client 16.635, parity r97, il-mg d6fe1c0f t3431, 6bd1b5b5
-/// t3371): a Zap or a Snowball 2550 from the King's 1000-square takes the King, on both seats; under fixed_1000 (the vacuity
-/// check) it misses. Plant: king_square_1000.
+/// t3371): a Zap or a Snowball 2550 from the King's 1000-square takes the King, on both seats. Plant: king_square_1000 (it
+/// misses).
 #[test]
 fn under_client16635_collision_radius_a_spell_beside_the_king_reaches_its_square() {
     for spell in ["Zap", "Snowball"] {
         for team in [Team::Red, Team::Blue] {
-            let (k_old, n_old) = cast(CrownSquareHalfSide::Fixed1000, spell, team);
-            assert!(n_old > 0, "the scene drifted: {spell} by {team:?} never landed on the Knight");
-            assert_eq!(k_old, 0, "fixed_1000 (the vacuity check): {spell} by {team:?} took the King");
-            let (k_new, _) = cast(CrownSquareHalfSide::Client16635CollisionRadius, spell, team);
+            let (k_new, n_new) = cast(CrownSquareHalfSide::Client16635CollisionRadius, spell, team);
+            assert!(n_new > 0, "the scene drifted: {spell} by {team:?} never landed on the Knight");
             assert!(k_new > 0, "client16635_collision_radius: {spell} by {team:?} missed the King");
         }
     }
@@ -100,11 +98,9 @@ fn splash_beside_king(arm: CrownSquareHalfSide) -> i32 {
 }
 
 /// spells.CROWN_SQUARE_HALF_SIDE = client16635_collision_radius with combat.TROOP_SPLASH_CROWN_REACH = client16635_crown_square_strict:
-/// an Ice Wizard's splash 1250 from the King's 1400-square takes the King; under fixed_1000 (the vacuity check) it does not.
-/// Plant: king_square_1000.
+/// an Ice Wizard's splash 1250 from the King's 1400-square takes the King. Plant: king_square_1000 (it does not).
 #[test]
 fn under_client16635_collision_radius_an_ice_wizard_splash_beside_the_king_reaches_it() {
-    assert_eq!(splash_beside_king(CrownSquareHalfSide::Fixed1000), 0, "fixed_1000 (the vacuity check): the King lost hitpoints");
     assert!(splash_beside_king(CrownSquareHalfSide::Client16635CollisionRadius) > 0, "client16635_collision_radius: the King lost none");
 }
 

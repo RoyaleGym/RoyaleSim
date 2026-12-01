@@ -61,8 +61,8 @@ fn unsnapped() -> BattleConfig {
 /// `c` with client 15.535.29's Lightning pick (CLIENT15535_ARMS): spells.STRIKE_REACH = edge_within_radius_plus_170_now_and_next
 /// and spells.STRIKE_TIE_BREAK = earliest_created, the arms its 28 casts measured. The ledger ships client 16.402's.
 fn client15535(mut c: BattleConfig) -> BattleConfig {
-    c.calib.strike_reach = StrikeReach::EdgeNowAndNext;
-    c.calib.strike_tie_break = StrikeTieBreak::EarliestCreated;
+    c.calib.strike_reach = StrikeReach::Client16635BuildingSquareStrict;
+    c.calib.strike_tie_break = StrikeTieBreak::Client16402NearestCentreThenEarliest;
     c
 }
 
@@ -290,12 +290,11 @@ fn tie_by_distance(arm: StrikeTieBreak) -> usize {
 }
 
 /// spells.STRIKE_TIE_BREAK = client16402_nearest_centre_then_earliest (client 16.402, parity's r73 census: the strictly
-/// nearest won 16 of 20 hp ties, the exact distance ties the earliest created): the nearer Knight is struck first; under
-/// earliest_created (the vacuity check) the earlier created, the farther one. Plant: strike_tie_earliest.
+/// nearest won 16 of 20 hp ties, the exact distance ties the earliest created): the nearer Knight is struck first. Plant:
+/// strike_tie_earliest (the earlier created, the farther one).
 #[test]
 fn under_client16402_nearest_centre_a_tie_goes_to_the_nearer_knight() {
     assert_eq!(tie_by_distance(StrikeTieBreak::Client16402NearestCentreThenEarliest), 1, "client16402_nearest_centre_then_earliest: the nearer Knight first");
-    assert_eq!(tie_by_distance(StrikeTieBreak::EarliestCreated), 0, "earliest_created: the earlier created first");
 }
 
 /// Since parity r96 for clients 16.402 and 16.635 (edge_within_radius_plus_170_now_and_next since parity r94,

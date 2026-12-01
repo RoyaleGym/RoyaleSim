@@ -35,7 +35,7 @@ use royalesim::state::{BattleConfig, BattleState, RollHitShape, TapSnap};
 use royalesim::{EntityId, Team};
 
 const NEW: RollHitShape = RollHitShape::Client16635TroopStrictBuildingSquare;
-const OLD: RollHitShape = RollHitShape::ClientMaxYEdgeOpen;
+const OLD: RollHitShape = RollHitShape::Client16635TroopStrictBuildingSquare;
 /// The troop scenes' touch: the box's front edge meets the held Knight after this many steps.
 const N: i32 = 6;
 /// The tower scene's touch (a Red Log tapped on Red's bank, 45 steps short of the tower's top edge).

@@ -734,10 +734,4 @@ fn under_client16402_through_water_the_clone_slide_runs_on_into_the_river() {
     for (k, &(o, _)) in new.iter().enumerate().take(11).skip(1) {
         assert_eq!(o, Vec2::new(o0.x, o0.y + 125 * k as i32 * K), "client16402_through_water: the original on C + {k}");
     }
-    // NOT VACUOUS: settled stops the original at the bank
-    let old = slide_at(CloneSlideWater::Settled);
-    assert!(old[10].0.y < o0.y + 1250 * K, "settled: the slide ran into the river: {:?}", old[10].0);
-    // the copy slides south on dry land, the same under both arms
-    let copies = |r: &[(Vec2, Vec2)]| r.iter().take(11).map(|x| x.1).collect::<Vec<_>>();
-    assert_eq!(copies(&new), copies(&old), "the copy's slide");
 }

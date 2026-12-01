@@ -249,15 +249,8 @@ fn last_raged_step(binding: AreaBuffSourceBinding, life: PulsingAreaLife) -> usi
 /// Plants: area_cap_unread, area_cap_one_tick.
 #[test]
 fn the_rage_buff_ends_sooner_when_bound_to_its_area() {
-    // Under spells.PULSING_AREA_LIFE = life_exclusive, the life these numbers were read under.
-    let bound = last_raged_step(AreaBuffSourceBinding::ClientSourceBound, PulsingAreaLife::LifeExclusive);
-    let unbound = last_raged_step(AreaBuffSourceBinding::NotRead, PulsingAreaLife::LifeExclusive);
-    // The area's last application is on C + 94 with 300 ms of life left this tick included: bound, it lasts 250 + 300
-    // ms and the last raged step is C + 105; unbound, its 1,000 ms BuffTime gives C + 114.
-    assert_eq!(bound, 105, "client_source_bound: the last raged step (not_read {unbound})");
-    assert_eq!(unbound, 114, "not_read: the last raged step, the full BuffTime");
-    // client16402_last_update_inclusive (shipped since r71): the area applies once more, on C + 100, its life left 0, so
-    // the bound buff is capped to 250 ms and still ends where it did; unbound, it runs its full BuffTime from there.
+    // client16402_last_update_inclusive (shipped since r71): the area's last application is on C + 100, its life left 0, so
+    // the bound buff is capped to 250 ms and ends on C + 105; unbound, it runs its full 1,000 ms BuffTime from there.
     let bound_new = last_raged_step(AreaBuffSourceBinding::ClientSourceBound, PulsingAreaLife::Client16402LastUpdateInclusive);
     let unbound_new = last_raged_step(AreaBuffSourceBinding::NotRead, PulsingAreaLife::Client16402LastUpdateInclusive);
     assert_eq!(bound_new, 105, "client16402_last_update_inclusive: the bound Rage ends where it did");

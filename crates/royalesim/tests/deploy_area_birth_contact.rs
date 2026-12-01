@@ -71,17 +71,13 @@ fn under_client16402_unpushed_creation_tick_a_played_electro_wizard_is_not_pushe
     let alone = first_tick_pos(new, "ElectroWizard", true, false);
     assert_eq!(first_tick_pos(new, "ElectroWizard", true, true), alone, "client16402_unpushed_creation_tick: the Wizard was pushed on its creation tick");
     assert_eq!(first_tick_pos(new, "IceWizard", true, true), first_tick_pos(new, "IceWizard", true, false), "client16402_unpushed_creation_tick: the Ice Wizard was pushed on its creation tick");
-    // NOT VACUOUS: under pushed the Knight pushes it on that tick.
-    let old = DeployAreaBirthContact::Pushed;
-    assert_ne!(first_tick_pos(old, "ElectroWizard", true, true), first_tick_pos(old, "ElectroWizard", true, false), "pushed: the scene drifted (no push on the creation tick)");
 }
 
-/// A character put down by a scenario spawn is no play: its first tick's push is the same under both arms.
+/// A character put down by a scenario spawn is no play: it is pushed on its first tick.
 #[test]
-fn a_scenario_spawned_electro_wizard_is_pushed_under_both_arms() {
+fn a_scenario_spawned_electro_wizard_is_pushed() {
     let new = first_tick_pos(DeployAreaBirthContact::Client16402UnpushedCreationTick, "ElectroWizard", false, true);
-    assert_eq!(new, first_tick_pos(DeployAreaBirthContact::Pushed, "ElectroWizard", false, true), "the arms part on a scenario spawn");
-    assert_ne!(new, first_tick_pos(DeployAreaBirthContact::Pushed, "ElectroWizard", false, false), "the scene drifted: no push on a scenario spawn");
+    assert_ne!(new, first_tick_pos(DeployAreaBirthContact::Client16402UnpushedCreationTick, "ElectroWizard", false, false), "client16402_unpushed_creation_tick: no push on a scenario spawn");
 }
 
 
@@ -123,14 +119,11 @@ fn knight_takes_wizard(arm: DeployAreaCharacterFirstFrame) -> (u32, Option<u32>)
 }
 
 /// spells.DEPLOY_AREA_CHARACTER_FIRST_FRAME = client16635_unseen_on_creation_tick (client 16.635, parity r90, live15n: of 70
-/// characters a deploy area made none was targeted on its creation tick): the Knight takes the Electro Wizard after C, where
-/// under seen_on_creation_tick (the vacuity check) it takes him on C. Plant: area_character_seen_on_creation.
+/// characters a deploy area made none was targeted on its creation tick): the Knight takes the Electro Wizard on C + 1. Plant:
+/// area_character_seen_on_creation (it takes him on C).
 #[test]
 fn under_client16635_unseen_on_creation_tick_no_unit_takes_a_played_electro_wizard_on_its_creation_tick() {
-    let (c0, old) = knight_takes_wizard(DeployAreaCharacterFirstFrame::SeenOnCreationTick);
-    assert_eq!(old, Some(c0), "seen_on_creation_tick (the vacuity check): the Knight did not take the Wizard on C");
-    let (c1, new) = knight_takes_wizard(DeployAreaCharacterFirstFrame::Client16635UnseenOnCreationTick);
-    assert_eq!(c1, c0, "the scene drifted between the arms");
+    let (c0, new) = knight_takes_wizard(DeployAreaCharacterFirstFrame::Client16635UnseenOnCreationTick);
     assert_eq!(new, Some(c0 + 1), "client16635_unseen_on_creation_tick: the Knight took the Wizard on {new:?}, C = {c0}");
 }
 

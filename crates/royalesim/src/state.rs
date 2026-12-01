@@ -2063,7 +2063,7 @@ pub struct Calib {
     /// spells.PULSING_AREA_EFFECT: when a standing area effect applies.
     pub pulsing_area_effect: PulsingArea,
     /// spells.PULSING_AREA_EFFECT.hit_speed_offset_ms: each listed card's pulsing area waits this many
-    /// ms before its first application under `PulsingArea::HitSpeedOffset` (spell.rs `objects_for`),
+    /// ms before its first application under `PulsingArea::HitSpeedOffsetFullWait` (spell.rs `objects_for`),
     /// keyed and sorted by card name. Read under every arm, used under that one only.
     /// Added after SNAPSHOT_FORMAT 20; the `default` (empty) is what a battle saved before it ran.
     #[serde(default)]
@@ -4303,9 +4303,6 @@ calib_enum!(
     /// spells.RING_BUILDING_REACH -- how an Evo Tesla ring reaches an ordinary building (state.rs `ring_pass`): by the disc
     /// of its radius, or by its square.
     RingBuildingReach {
-        /// The engine's: an Evo Tesla ring takes an enemy whose start-of-tick centre is within its radius plus the enemy's
-        /// own radius, a building as a troop.
-        RadiusPlusTargetRadius = "radius_plus_target_radius",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set: 3 of 3 Cannons a ring took were taken on the first
         /// tick its radius passed strictly beyond their square of half-side 600, 1 of 3 on the tick the disc gives): an
         /// ordinary building is taken when the distance from the ring's point to its square (half-side its collision
@@ -4382,9 +4379,6 @@ calib_enum!(
     /// spells.CAPTURE_TARGETABILITY -- see `BattleState::phase_projectile`: whether an Evo Giant Snowball's captive that
     /// has joined the ball is a target.
     CaptureTargetability {
-        /// The engine's: a captive of the Evo Giant Snowball stays a target through its drag and its ride; a holder keeps
-        /// it while it is in reach and a scan may take it.
-        Targetable = "targetable",
         /// Measured on client 16.635 (parity r102, the oracle's il-mg-16635 set): a captive that joined the ball (set on
         /// its point, `Captive::joined`) on an earlier tick is nobody's target, a kept one included, through its ride: 37
         /// holders (20 princess towers, 17 troops and buildings) in 29 captures let it go on the join + 2, none later, and
@@ -4411,10 +4405,6 @@ calib_enum!(
     /// spells.FIREWORKS_SCHEDULE -- when the Evo Firecracker's fireworks, the areas its rocket and its sparks leave, apply
     /// their buff (spell.rs `attached_area`, `fireworks_a_tick_later`); every other attached area keeps its own timing.
     FireworksSchedule {
-        /// The engine's, and client 15.535.29's (sp-form-Firecracker-evo-s0): the Evo Firecracker's fireworks (card.rs
-        /// `FireworksDef`) first hang their buff one HitSpeed after they are made, on their fifth update, then every
-        /// HitSpeed for their LifeDuration, so the buff's first damage pulse lands on the rocket's landing + 10.
-        OneHitSpeed = "one_hit_speed",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set: 39 of 42 damage runs of the fireworks a tick later in
         /// the client than in the engine, the first pulse on the landing + 11, + 21, + 26, + 31 or + 36, never on + 10 or +
         /// 20; Live's 16.635 battles the same on troops and crown towers): the whole schedule runs a tick later, the first
@@ -4803,9 +4793,6 @@ calib_enum!(
     /// spells.REROLL_LOG_FIRST_HIT -- when the Hero Barbarian Barrel's re-roll log first hits (state.rs `reroll_pass`,
     /// `reroll_logs`, `reroll_log_spell`).
     RerollLogFirstHit {
-        /// The engine's: the log is made in Reap on its tick (`reroll_logs`) and first sweeps, with its first step, on the
-        /// next.
-        NextTick = "next_tick",
         /// Client 16.635 (parity r98, the oracle's il-mg-16635 set: 4 hits in 2 re-rolls on the log's tick, the engine's a
         /// tick later): made in `reroll_pass` before the tick's spell pass, as a roll landing at once on the Barbarian's
         /// point, it sweeps its start rectangle on its own tick (spells.ROLL_FIRST_STEP's landing-tick hit) and steps from
@@ -5068,9 +5055,6 @@ calib_enum!(
     /// spells.CROWN_SQUARE_HALF_SIDE -- the half-side of a crown tower's square, where spells.CROWN_TOWER_SPELL_REACH and
     /// combat.TROOP_SPLASH_CROWN_REACH reach a crown tower by its square (spell.rs `crown_square_half`).
     CrownSquareHalfSide {
-        /// The engine's (client 15.535.29's ub-b1-ec4-zap): half-side 1000 for both kinds (spell.rs
-        /// CROWN_SQUARE_HALF_MILLI).
-        Fixed1000 = "fixed_1000",
         /// Client 16.635 (parity r97, the oracle's il-mg-16635 set: 3 of 3 spells 2550 from the King's 1000-square took
         /// it): the tower's collision radius, 1000 for a princess tower, 1400 for the King.
         Client16635CollisionRadius = "client16635_collision_radius",
@@ -5220,9 +5204,6 @@ calib_enum!(
     /// spells.BARRAGE_LANDING_PHASE -- when an Evo Cannon's barrage bomb due this tick lands against the tick's attack pass
     /// (state.rs `land_barrage_early`, `land_barrage_before_attack`).
     BarrageLandingPhase {
-        /// The engine's: a due bomb lands at the head of the Path phase (`land_barrage_early`), after the attack pass: a
-        /// victim whose hit was due on the tick still strikes.
-        AfterAttackBeforeMove = "after_attack_before_move",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): a due bomb lands at the head of the Attack phase,
         /// after the Target phase, and a victim its damage strikes down (`Scratch::barrage_down`) makes no attack update on
         /// the tick: 22 of 22 barrage-killed units with a hit due did not strike; every other killer's victims still struck
@@ -5370,11 +5351,6 @@ calib_enum!(
     RollHitShape {
         RectVsCircleEdge = "rect_vs_circle_edge",
         RectContainsCentre = "rect_contains_centre",
-        /// As rect_vs_circle_edge, except that the swept rectangle's max-y edge is exclusive (spell.rs
-        /// `covers_disc_max_y_open`). Measured on client 15.535.29 (the oracle's real-match replays): a Log whose
-        /// front edge exactly touches a crown tower hits it on that tick when it rolls -y (3 of 3) and on the next when
-        /// it rolls +y (10 of 10). The live 16.402 corpus's one such +y event agrees.
-        ClientMaxYEdgeOpen = "client15535_max_y_edge_open",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set): a troop is hit only when the box's nearest point
         /// lies strictly within its radius, on every edge and whichever way the roll goes; a building, a crown tower too,
         /// when its square of half-side its radius overlaps the box, its low sides allowed to meet the box's edges and
@@ -5851,7 +5827,6 @@ calib_enum!(
     PulsingArea {
         FromLanding = "hit_speed_period_from_landing",
         Delayed = "hit_speed_period_delayed",
-        HitSpeedOffset = "hit_speed_offset",
         /// hit_speed_offset with the offset waited in full: a listed offset above a tick puts the first application on
         /// L + offset / TICK_MS (the Poison's 250: L + 5, its pulses on L + 25 + 20k), 50 or less on L. Measured (parity's
         /// r63 census over 161 Poison casts in the traced ob3 live battles, both trains found): the client's pulses on
@@ -7541,9 +7516,6 @@ calib_enum!(
     /// Delivery; spell.rs `step_spells`). A strike that picks the highest hp (Lightning) does not read it: it strikes
     /// on the update whose clock falls below zero.
     StrikeDue {
-        /// The one whose clock falls to zero or below. Measured on client 15.535.29: the Royal Delivery (HitSpeed 2000)
-        /// makes its crate on the cast tick + 39.
-        ClockAtOrBelowZero = "clock_at_or_below_zero",
         /// The one whose clock falls below zero: the crate on + 40, one tick late.
         ClockBelowZero = "clock_below_zero",
     }
@@ -10024,11 +9996,6 @@ calib_enum!(
 calib_enum!(
     /// spells.STRIKE_REACH -- which enemies a striking area can pick, by centre distance (spell.rs `strike`).
     StrikeReach {
-        /// The centre distance minus the target's CollisionRadius at most Radius + 170 native (Lightning 3670), on
-        /// the strike tick's position AND on the predicted next one (the position plus this tick's step). Measured on
-        /// client 15.535.29 (35 runs): the bound lies in [3642.6, 3702.6), a circle with the radius in, and a target
-        /// about to leave reach is not picked.
-        EdgeNowAndNext = "edge_within_radius_plus_170_now_and_next",
         /// Radius + the target's radius, on the strike tick alone. Refuted on client 15.535.29 (a target of radius 600
         /// was struck at a centre distance of 4242.6 from a Lightning of Radius 3500); shipped for client 16.402 (parity
         /// r73's census of the live9 set: a troop counts only within Radius + its collision radius, no + 170; live11
@@ -10177,8 +10144,6 @@ calib_enum!(
     /// spells.DEPLOY_AREA_CHARACTER_FIRST_FRAME -- whether the character a played card's deploy area effect makes (the Electro
     /// Wizard, the Ice Wizard) can be any unit's target on its creation tick (`phase_spawn`).
     DeployAreaCharacterFirstFrame {
-        /// The engine's: it is a target from its creation tick, as any spawn.
-        SeenOnCreationTick = "seen_on_creation_tick",
         /// Client 16.635 (parity r90, live15n): the area makes its character after the tick's update, so no unit takes it
         /// before the next tick (`acquirable_from` = its spawn tick + 1).
         Client16635UnseenOnCreationTick = "client16635_unseen_on_creation_tick",
@@ -10222,8 +10187,6 @@ calib_enum!(
     /// spells.SELECTOR_REACH -- how far an action's selector (the Vines' catches, the Void's strikes) reaches
     /// (spell.rs `selector_candidates`).
     SelectorReach {
-        /// Its radius plus the unit's own, from the unit's centre, for every kind.
-        RadiusPlusTargetRadius = "radius_plus_target_radius",
         /// Client 16.635 (parity r90, live15n): an ordinary building is reached by its square of half-side its collision
         /// radius, strictly inside the radius (spell.rs `in_square`, as spells.BUILDING_SPELL_REACH); troops as before.
         Client16635BuildingSquareStrict = "client16635_building_square_strict",
@@ -10414,8 +10377,6 @@ calib_enum!(
     /// spells.REROLL_HIDE_WINDOW -- when the Hero Barbarian Barrel's re-rolled Barbarian is hidden (`fire_ability`'s ReRoll,
     /// `reroll_pass`).
     RerollHideWindow {
-        /// The engine's: hidden from the trigger to the landing, then deploying and a target at once.
-        AtTrigger = "at_trigger",
         /// Client 16.402 (parity r88, the oracle's replays of 100 battles, 43 re-rolls): visible and hittable through its
         /// back-slide (damage in that window in 22 of 43, the engine's 0), hidden from its log's tick (after the heal; its
         /// attackers let it go on the next tick, 69 of 84), nobody's target before its landing + 2 (26 of 26 re-acquired
@@ -11414,9 +11375,6 @@ calib_enum!(
     /// hero's ability area whose row sets no HitSpeedOffset, and that pulses slower than every tick, first hits, and
     /// how long it lasts.
     AttachedAreaTiming {
-        /// The engine before this key: its first hit HitSpeed - HitSpeedOffset (HitSpeed with none) of its age away, its
-        /// first update 50 ms old, for LifeDuration (the 160402017 Hero Ice Golem storm: press + 30 and + 60 only).
-        FirstMsOffset = "first_ms_offset",
         /// Its first hit on its first update, every HitSpeed after, its life to its last update inclusive (LifeDuration +
         /// a tick). Client 16.402 (Oracle's 160402017 scenes sp-h10-s0, sp-h10k-s0, sp-scene-e-s0): the Hero Ice Golem
         /// storm (life 3000, HitSpeed 1500, no offset) dealt its 69 on press + 1, + 31 and + 61, as 15.535.29's row (life
@@ -11710,8 +11668,6 @@ calib_enum!(
     /// spells.PULSING_AREA_LIFE -- the last update of a standing pulsing area that pulses slower than every tick and pulls
     /// nothing (spell.rs `area_life_floor`, `step_spells`; state.rs `release_orphaned_buffs`).
     PulsingAreaLife {
-        /// The engine's: it updates while its life left is above 0, LifeDuration / TICK_MS updates.
-        LifeExclusive = "life_exclusive",
         /// Client 16.402: one update more, on which its life reads 0 (LifeDuration + a tick), applying when due.
         Client16402LastUpdateInclusive = "client16402_last_update_inclusive",
     }
@@ -11766,8 +11722,6 @@ calib_enum!(
     /// spells.LIVE_SPAWN_AREA_BIRTH -- a live spawner's newborn and the pulsing areas of its birth tick (spell.rs `impact`;
     /// entity.rs `spawned_by`, `spawn_tick`).
     LiveSpawnAreaBirth {
-        /// The engine's: the newborn is in the tick's area scan (the spawner pass runs before the spells).
-        SeenOnBirthTick = "seen_on_birth_tick",
         /// Client 16.402: a unit a live spawner made this tick is not in this tick's pulsing-area scans.
         Client16402UnseenOnBirthTick = "client16402_unseen_on_birth_tick",
     }
@@ -11785,8 +11739,6 @@ calib_enum!(
 calib_enum!(
     /// spells.STRIKE_TIE_BREAK -- the tie on spells.STRIKE_HP_RANK among a striking area's candidates (spell.rs `strike`).
     StrikeTieBreak {
-        /// The engine's: the earliest created (`team_seq`).
-        EarliestCreated = "earliest_created",
         /// Client 16.402: the candidate nearest the area's centre; an exact distance tie to the earliest created.
         Client16402NearestCentreThenEarliest = "client16402_nearest_centre_then_earliest",
     }
@@ -11835,8 +11787,6 @@ calib_enum!(
 calib_enum!(
     /// spells.ROLLING_HIT_SWEEP -- a rolling spell's (the Log's, the Barbarian Barrel's) box on a tick (spell.rs `roll`).
     RollingHitSweep {
-        /// The engine's: the cross-section swept from the previous centre to the current, and the half depth fore and aft.
-        SweptPrevToCur = "swept_prev_to_cur",
         /// Client 16.402: the current centre and the half depth fore and aft alone.
         Client16402CurrentBox = "client16402_current_box",
     }
@@ -11845,8 +11795,6 @@ calib_enum!(
     /// spells.ROLLING_SPARES_LEAPERS -- a rolling spell's (ground only) victims in a leap (spell.rs `roll`; entity.rs `jumping`,
     /// `dash_state`).
     RollingSparesLeapers {
-        /// The engine's: a leaping or jumping unit is ground to the roll.
-        Hits = "hits",
         /// Client 16.402: a unit in a river leap or in a dash (the Mega Knight's jump) is not hit.
         Client16402SparedMidLeap = "client16402_spared_mid_leap",
     }
@@ -11903,8 +11851,6 @@ calib_enum!(
     /// spells.ROLL_RELEASE_WATER_POINT -- a single released unit (the Barbarian Barrel's Barbarian) whose point is on water
     /// (state.rs `release_ring_points`; arena.rs `nearest_dry_half_centre`).
     RollReleaseWaterPoint {
-        /// The engine's: the nearest land along an axis (arena.rs nearest_passable_ground).
-        NearestPassableGround = "nearest_passable_ground",
         /// Client 16.402: the centre of the nearest dry half-cell, ties to the lower row, then the lower column.
         Client16402HalfCellCentre = "client16402_half_cell_centre",
         /// Client 16.402 (parity r75, live13): as client16402_half_cell_centre, moved only when the point's own half-open
@@ -11931,8 +11877,6 @@ calib_enum!(
     /// spells.LIVE_SPAWN_ROLL_BIRTH -- a live spawner's newborn and the rolls of its birth tick (spell.rs `roll`; the
     /// companion of spells.LIVE_SPAWN_AREA_BIRTH).
     LiveSpawnRollBirth {
-        /// The engine's: the newborn is in its birth tick's roll test.
-        HitOnBirthTick = "hit_on_birth_tick",
         /// Client 16.402: a unit a live spawner made this tick is not in this tick's roll test.
         Client16402UnseenOnBirthTick = "client16402_unseen_on_birth_tick",
     }
@@ -11979,8 +11923,6 @@ calib_enum!(
     /// spells.EVO_BARREL_DECOY_POINTS -- the decoy barrel's GoblinDummies (card.rs `EvoDef::mirror`; state.rs the released
     /// units' loop, `release_ring_points`).
     EvoBarrelDecoyPoints {
-        /// The engine's: laid around the decoy's own (mirrored) landing point by its own ring.
-        MirroredCastOwnFormation = "mirrored_cast_own_formation",
         /// Client 16.402: decoy member i stands on the mirror (width - x, y) of the real barrel's member i point.
         Client16402MirroredMembers = "client16402_mirrored_members",
     }
@@ -12110,8 +12052,6 @@ calib_enum!(
     /// spells.DEPLOY_AREA_BIRTH_CONTACT -- the creation tick of the character a card's deploy area effect makes (state.rs
     /// `phase_spawn`, `Scratch::area_born`, `phase_path16402_for`).
     DeployAreaBirthContact {
-        /// The engine's: the creation tick's ordinary update of a played troop, its contact push included.
-        Pushed = "pushed",
         /// Client 16.402: no separation scan of its own on its creation tick; a body to its neighbours; pushed from the next.
         Client16402UnpushedCreationTick = "client16402_unpushed_creation_tick",
     }
@@ -12120,8 +12060,6 @@ calib_enum!(
     /// spells.CAPTURE_ROLL_STRIKES -- the Evo Giant Snowball's ball after its capture (spell.rs `capture_roll`,
     /// SpellMotion::CaptureRoll `struck`).
     CaptureRollStrikes {
-        /// The engine's: the ball strikes once, on its capture tick (R + 2).
-        CaptureTickOnly = "capture_tick_only",
         /// Client 16.402: after the capture it strikes every enemy that comes within its reach, each once, up to the
         /// release; the capture stays R + 2's.
         Client16402RollingStrikes = "client16402_rolling_strikes",
@@ -12239,9 +12177,6 @@ calib_enum!(
     /// spells.STRIKE_DASH_IMMUNE -- a strike's pick (spell.rs `strike`: Lightning's hit_biggest_targets) and a Little Prince
     /// guard in its charge (state.rs `guard_moves` sets Entities::strike_skip).
     StrikeDashImmune {
-        /// The engine's: a guard in its charge is an ordinary candidate, ranked by hp; being dash-immune it then drops the
-        /// strike's damage, so the strike is wasted.
-        Picked = "picked",
         /// Client 16.402 (parity r80, live13): a strike passes over a guard from its first charge frame to its arrival and
         /// takes the next-highest enemy in reach.
         Client16402ChargeSkipped = "client16402_charge_skipped",
@@ -12251,8 +12186,6 @@ calib_enum!(
     /// spells.CLONE_SLIDE_WATER -- the Clone slide's steps of a ground unit the Clone holds (state.rs `step_knock_slides`;
     /// spell.rs `settle`, `settle_over_water`).
     CloneSlideWater {
-        /// The engine's: each slide step is settled as a knockback's is, so a ground unit's slide stops at the river bank.
-        Settled = "settled",
         /// Client 16.402 (parity r80, live13): a ground unit the Clone holds keeps its 125 a tick onto river cells; buildings
         /// and the arena's edge still stop it.
         Client16402ThroughWater = "client16402_through_water",
@@ -12433,9 +12366,6 @@ calib_enum!(
     /// spells.PULSE_EDGE -- the edge of a pulsing area's application (spell.rs `impact` with an area clock: each Poison
     /// scan) for a disc unit.
     PulseEdge {
-        /// The engine's: it reaches a unit whose centre distance is at most its Radius + the unit's radius (fixed.rs
-        /// `in_range_edge`).
-        Inclusive = "inclusive",
         /// Client 16.402 (parity r83, live13): it reaches a unit strictly inside its Radius + the unit's radius; a unit
         /// exactly on the edge takes no application. One-shot impacts, strikes and squares are unchanged.
         Client16402Exclusive = "client16402_exclusive",

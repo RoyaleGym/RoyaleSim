@@ -333,13 +333,10 @@ fn knight_drops(arm: CaptureRollStrikes, offset: (i32, i32)) -> Vec<i32> {
 }
 
 /// spells.CAPTURE_ROLL_STRIKES = client16402_rolling_strikes: a Knight held 4000 up the roll (outside the capture's reach on
-/// R + 2, inside the ball's later on) takes the ball's hit once, 179 at level 11; under capture_tick_only none (the vacuity
-/// check). A Knight struck on R + 2 takes it once under both. Plant: rolling_strikes_dropped.
+/// R + 2, inside the ball's later on) takes the ball's hit once, 179 at level 11; a Knight struck on R + 2 takes it once.
+/// Plant: rolling_strikes_dropped (the far Knight is not struck).
 #[test]
 fn under_client16402_rolling_strikes_the_ball_strikes_a_unit_it_reaches_after_the_capture() {
-    assert_eq!(knight_drops(CaptureRollStrikes::CaptureTickOnly, (0, 4000)), Vec::<i32>::new(), "capture_tick_only: the far Knight was struck");
     assert_eq!(knight_drops(CaptureRollStrikes::Client16402RollingStrikes, (0, 4000)), vec![179], "client16402_rolling_strikes: the far Knight's hits");
-    for arm in [CaptureRollStrikes::CaptureTickOnly, CaptureRollStrikes::Client16402RollingStrikes] {
-        assert_eq!(knight_drops(arm, (0, -1000)), vec![179], "{arm:?}: the Knight struck on R + 2 is struck once");
-    }
+    assert_eq!(knight_drops(CaptureRollStrikes::Client16402RollingStrikes, (0, -1000)), vec![179], "the Knight struck on R + 2 is struck once");
 }

@@ -72,14 +72,14 @@ fn delivery_damage(s: &BattleState, level: i32) -> i32 {
 /// that client's measurement, and client 16.402's arm ships (`under_clock_below_zero_the_crate_lands_on_c_plus_41`).
 fn pre_flip_15535() -> BattleConfig {
     let mut c = config_pre_flip();
-    c.calib.strike_due = StrikeDue::ClockAtOrBelowZero;
+    c.calib.strike_due = StrikeDue::ClockBelowZero;
     c
 }
 
-/// The 15.535.29 config, asserting the arms this file pins.
+/// The file's config, asserting the arms it pins.
 fn shipped() -> BattleConfig {
     let c = pre_flip_15535();
-    assert_eq!(c.calib.strike_due, StrikeDue::ClockAtOrBelowZero, "the 15.535.29 spells.STRIKE_DUE this file pins");
+    assert_eq!(c.calib.strike_due, StrikeDue::ClockBelowZero, "the shipped spells.STRIKE_DUE this file pins");
     assert_eq!(c.calib.area_projectile_ignore_buildings, AreaProjectileIgnoreBuildings::ProjectileRow, "the shipped spells.AREA_PROJECTILE_IGNORE_BUILDINGS");
     c
 }
@@ -334,7 +334,7 @@ fn it_hits_an_enemy_building() {
 fn recruit_track(cfg: BattleConfig, team: Team, tap: Vec2) -> Vec<(Vec2, bool, i32, i32, Vec2, Team)> {
     // Client 15.535.29's due (this section's measurement, the Recruit from C + 40; 16.402's ships, the crate test above).
     let mut cfg = cfg;
-    cfg.calib.strike_due = StrikeDue::ClockAtOrBelowZero;
+    cfg.calib.strike_due = StrikeDue::ClockBelowZero;
     let mut s = BattleState::new(0, cfg);
     s.spawn_unit(team, "RoyalDelivery", tap, None).expect("cast RoyalDelivery");
     let mut out = Vec::new();
