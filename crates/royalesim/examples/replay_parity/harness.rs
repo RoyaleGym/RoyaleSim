@@ -1712,10 +1712,6 @@ pub fn own_client_card_values(f: &Fixture, overrides: &BTreeMap<String, String>)
     other.then(|| v.to_string())
 }
 
-/// THE MECHANICS CLIENT 15.535.29 RUNS APART FROM THE LEDGER'S: the library's list (src/client_arms.rs), which
-/// `royalesim.client_arms("15.535.29")` hands a Python caller too, so the harness and the wheel run one copy.
-pub use royalesim::client_arms::CLIENT15535_ARMS;
-
 /// harness.EVO_UNIT_ROOT = source_card (parity r85): an evo form's unit roots to the form when its own source card (the entity
 /// view's `source`, the card whose play put it on the board) is the form, however long after the form's death it lands: an
 /// Evo Mortar's shell puts its Goblin down up to ~45 ticks after it was fired, past the DEATH_SPAWN_LOOKBACK the root's other
@@ -1745,18 +1741,15 @@ pub fn config_for_with(
 ) -> Result<(BattleConfig, Vec<String>), String> {
     let mut cfg = BattleConfig::with_cards(db);
     let mut notes = Vec::new();
-    // A 15.535.29 capture runs that client's own mechanics (`CLIENT15535_ARMS`), each unless the run overrides its key.
-    let mut merged = overrides.clone();
-    #[cfg(not(clash_plant = "replay_client_arms_unread"))]
+    // A 15.535.29 capture: that client's own mechanics were removed (RoyaleSim 0.1.62, src/removed_arms.rs), so it
+    // replays on the ledger's, client 16.635's, with its own card values; its report scores that, and says so.
     if capture_client15535(f) {
-        for (k, v) in CLIENT15535_ARMS {
-            if !overrides.contains_key(*k) {
-                merged.insert((*k).to_string(), (*v).to_string());
-                notes.push(format!("client 15.535.29 runs {k} = {v}"));
-            }
-        }
+        notes.push(format!(
+            "client 15.535.29's own mechanics were removed in {}: this capture replays on client {}'s",
+            royalesim::removed_arms::ARMS_REMOVED_IN,
+            royalesim::client_arms::CLIENT
+        ));
     }
-    let overrides = &merged;
     if !overrides.is_empty() {
         let (c, applied) = royalesim::state::Calib::shipped_with_overrides(overrides)?;
         cfg.set_calib(c);

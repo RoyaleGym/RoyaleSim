@@ -419,14 +419,11 @@ fn a_battle_saved_with_the_crate_in_the_air_resumes_it() {
 
 /// spells.STRIKE_DUE = clock_below_zero, shipped for client 16.402 (parity's r74 census of ob13: the crate's first frame on
 /// C + 40 in 108 of 112, the delivery's hit on C + 41 for 107 of 107 victims; the engine's a tick earlier): under the shipped
-/// config the crate stands after C + 40 only and its damage lands on C + 41, a tick after 15.535.29's arm, which
-/// CLIENT15535_ARMS keeps. Plant: strike_due_at_zero.
+/// config the crate stands after C + 40 only and its damage lands on C + 41. Plant: strike_due_at_zero.
 #[test]
 fn under_clock_below_zero_the_crate_lands_on_c_plus_41() {
     let c = config();
     assert_eq!(c.calib.strike_due, StrikeDue::ClockBelowZero, "the shipped spells.STRIKE_DUE");
-    let ov = royalesim::client_arms::client_overrides("15.535.29").expect("the 15.535.29 arms");
-    assert_eq!(ov.get("spells.STRIKE_DUE").map(String::as_str), Some("\"clock_at_or_below_zero\""), "CLIENT15535_ARMS keeps 15.535.29's arm");
     let (tx, ty) = TAP;
     let mut s = BattleState::new(0, c.clone());
     let mut control = BattleState::new(0, c);
