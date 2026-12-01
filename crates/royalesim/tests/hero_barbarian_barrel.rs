@@ -333,8 +333,7 @@ fn ride_rows(arm: RerollRideBody, kn_at: Vec2, put: u32, last: u32) -> Vec<RideR
 /// Knight held, deploying, 700 beside the landing point (3500, 11448), the radius sum 1000, so the rider overlaps it from
 /// P + 20 (922 apart). From P + 9 to P + 24 the rider is pushed on no tick and rides on x 3500, it lands on its point,
 /// scans nothing on its landing and the tick after (offset 0), and the Knight is not pushed; on P + 25 the two part.
-/// Under held_body (the vacuity check) the held rider is pushed on P + 20 and scans on its landing, P + 23. Plant:
-/// reroll_rider_is_body.
+/// The plant (the rider a body) is the vacuity check. Plant: reroll_rider_is_body.
 #[test]
 fn under_client16402_no_body_ride_to_land_plus_1_the_rider_meets_no_body_through_its_landing_plus_1() {
     let kn_at = n(4200, 11448);
@@ -353,17 +352,12 @@ fn under_client16402_no_body_ride_to_land_plus_1_the_rider_meets_no_body_through
     }
     let r = ride_row(&rows, 25);
     assert!(r.barb.0 < 3500 && r.knight.0 > 4200, "client16402_no_body_ride_to_land_plus_1: the overlap does not part on P + 25: {r:?}");
-    // NOT VACUOUS: the held rider is pushed on its ride and scans on its landing.
-    let old = ride_rows(RerollRideBody::HeldBody, kn_at, 8, 23);
-    assert_ne!(ride_row(&old, 20).push, (0, 0), "held_body (the vacuity check): the rider unpushed on P + 20: {old:?}");
-    assert_ne!(ride_row(&old, 23).offset, 0, "held_body (the vacuity check): no avoidance offset on its landing, P + 23: {old:?}");
 }
 
 /// collision.REROLL_RIDE_BODY = client16402_no_body_ride_to_land_plus_1 (client 16.402, parity r99, the oracle's replays:
 /// 4 of 4 clean overlaps on the log's tick pushed; the start on the tick after it read off the re-roll's tag word): a
 /// red Knight held, deploying, 700 beside the log's point (3500, 8648) from P + 8 on. The rider is pushed on its log's
-/// tick, P + 8, and on none of P + 9 .. P + 11; under held_body (the vacuity check) it is pushed on P + 9 too. Plant:
-/// reroll_rider_is_body.
+/// tick, P + 8, and on none of P + 9 .. P + 11. Plant: reroll_rider_is_body.
 #[test]
 fn under_client16402_no_body_ride_to_land_plus_1_the_logs_tick_is_still_a_body() {
     let kn_at = n(4200, 8648);
@@ -373,12 +367,9 @@ fn under_client16402_no_body_ride_to_land_plus_1_the_logs_tick_is_still_a_body()
     for k in 9..=11 {
         assert_eq!(ride_row(&rows, k).push, (0, 0), "client16402_no_body_ride_to_land_plus_1: a body on P + {k}: {rows:?}");
     }
-    // NOT VACUOUS: the held rider is pushed on the tick after its log's too.
-    let old = ride_rows(RerollRideBody::HeldBody, kn_at, 7, 9);
-    assert_ne!(ride_row(&old, 9).push, (0, 0), "held_body (the vacuity check): the rider unpushed on P + 9: {old:?}");
 }
 
-/// Since parity r99 for clients 16.402 and 16.635 (held_body before it; client 15.535.29 keeps held_body).
+/// Since parity r99 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16402_no_body_ride_to_land_plus_1() {
     assert_eq!(

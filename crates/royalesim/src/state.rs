@@ -4834,10 +4834,6 @@ calib_enum!(
     /// `reroll_bodiless_at`, read by `phase_path16402_for`'s `drill_off` and `reroll_masked` and by `dying_body`;
     /// WarpBoard::reroll_stood).
     RerollRideBody {
-        /// The engine's: the re-roll's hold (the stun `reroll_pass` sets each tick) keeps the Barbarian in every scan under
-        /// collision.HELD_UNIT_CONTACT = client16402_speed_zero_update, so it is pushed and steers and pushes the walkers
-        /// it rides past; from its landing it is an ordinary body and scans at once.
-        HeldBody = "held_body",
         /// Clients 16.402 and 16.635 (parity r99, the oracle's il-mg-16635 set and its 16.402 replays: no rider pushed in
         /// 28 and 145 ride overlap ticks, nor on its landing or the tick after, every overlap resolved two ticks after the
         /// landing; the re-roll's GameTagsToSetWhileOnReRolling carry DISABLE_PHYSICAL_INTERACTIONS_WITH_OBJECTS): from the
@@ -36466,7 +36462,7 @@ impl BattleState {
         let mut con = move16402::Contact::default();
         for j in e.live_indices() {
             // collision.REROLL_RIDE_BODY = client16402_no_body_ride_to_land_plus_1: a riding re-rolled Barbarian is no body to any
-            // separation scan, a burst's included (`reroll_bodiless_at`, false under held_body).
+            // separation scan, a burst's included (`reroll_bodiless_at`).
             if e.flying[j] || e.jumping[j] || e.attached(j) || e.hooked_by[j].is_some() || self.reroll_bodiless_at(j) {
                 continue;
             }
@@ -37982,7 +37978,7 @@ impl BattleState {
     /// tick after its log's (its run's trigger and `spawn_delay_ms` in ticks, and one) to its landing (WarpBoard::rerolls),
     /// or on its landing's tick or the next (WarpBoard::reroll_stood)? Then it is no body to the move pass
     /// (`phase_path16402_for`'s `drill_off`, and `dying_body`) and runs no avoidance scan of its own (`reroll_masked`).
-    /// Always false under held_body. Measured on clients 16.635 and 16.402 (parity r99: the oracle's il-mg-16635 set, 28
+    /// Measured on clients 16.635 and 16.402 (parity r99: the oracle's il-mg-16635 set, 28
     /// ride overlap ticks in 5 re-rolls and 4 on the landing and the tick after, none pushed, both overlaps left resolved
     /// two ticks after the landing; its 16.402 replays, 145 ride overlap ticks in 22 re-rolls, none pushed, 15 of 15
     /// resolved two ticks after the landing). The re-roll's GameTagsToSetWhileOnReRolling carry
