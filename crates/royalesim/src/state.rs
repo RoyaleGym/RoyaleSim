@@ -707,7 +707,6 @@ pub struct Calib {
     pub strike_timer_leftover: StrikeLeftover,
     #[serde(default = "strike_hp_rank_default")]
     pub strike_hp_rank: StrikeHpRank,
-    #[serde(default = "strike_reach_default")]
     pub strike_reach: StrikeReach,
     /// spells.STRIKE_AREA_END (a striking area: spell.rs `step_spells`, the Strikes arm). Added after
     /// SNAPSHOT_FORMAT 20; the default is `AtLifeEnd`, what a battle saved before it ran.
@@ -765,17 +764,11 @@ pub struct Calib {
     /// `AtTrigger`, what a battle saved before it ran.
     #[serde(default = "deflect_buff_landing_default")]
     pub deflect_buff_landing: DeflectBuffLanding,
-    /// combat.WARP_LAW (the Hero Mega Minion's warp: its steps and its return, `warp_pass`, the move pass, `land_warps`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Client15535Ladder`, what a battle saved before it ran.
-    #[serde(default = "warp_law_default")]
+    /// combat.WARP_LAW (the Hero Mega Minion's warp: its steps and its return, `warp_pass`, the move pass, `land_warps`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub warp_law: WarpLaw,
-    /// spells.ATTACHED_AREA_TIMING (a hero's ability area with no HitSpeedOffset: its first hit and its life, spell.rs `attached_area`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `FirstMsOffset`, what a battle saved before it ran.
-    #[serde(default = "attached_area_timing_default")]
+    /// spells.ATTACHED_AREA_TIMING (a hero's ability area with no HitSpeedOffset: its first hit and its life, spell.rs `attached_area`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub attached_area_timing: AttachedAreaTiming,
-    /// spawner.EVO_BARREL_DROP_TICK (when the Evo Skeleton Barrel's drops land, `barrel_pass`, `phase_reap`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Client15535Fuse`, what a battle saved before it ran.
-    #[serde(default = "evo_barrel_drop_tick_default")]
+    /// spawner.EVO_BARREL_DROP_TICK (when the Evo Skeleton Barrel's drops land, `barrel_pass`, `phase_reap`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub evo_barrel_drop_tick: EvoBarrelDropTick,
     /// status.LIFT_TIMING (the Hero Wizard's lift: its onset in the air and its descent, `lift_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `EngineReading`, what a battle saved before it ran.
@@ -785,9 +778,7 @@ pub struct Calib {
     /// `TowerLadder`, what a battle saved before it ran.
     #[serde(default = "tower_troop_damage_ladder_default")]
     pub tower_troop_damage_ladder: TowerTroopDamageLadder,
-    /// movement.SPAWN_PATHFIND_MORPH_AREA (when the building a tunneller leaves puts its spawn area down, `surface` and `morph_areas_due`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `AtSurface`, what a battle saved before it ran.
-    #[serde(default = "spawn_pathfind_morph_area_default")]
+    /// movement.SPAWN_PATHFIND_MORPH_AREA (when the building a tunneller leaves puts its spawn area down, `surface` and `morph_areas_due`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub spawn_pathfind_morph_area: SpawnPathfindMorphArea,
     /// combat.RANGE_POINT_SHOT (where a shot with a ProjectileRange and no ProjectileRadius is aimed, combat.rs `fire`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `ToTarget`, what a battle saved before it ran.
@@ -801,365 +792,195 @@ pub struct Calib {
     /// `Reset`, what a battle saved before it ran.
     #[serde(default = "ramp_press_hold_default")]
     pub ramp_press_hold: RampPressHold,
-    /// combat.GUARD_CHARGE_IMMUNITY (whether the Little Prince's guard takes hits in its charge, `guard_moves`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `None`, what a battle saved before it ran.
-    #[serde(default = "guard_charge_immunity_default")]
+    /// combat.GUARD_CHARGE_IMMUNITY (whether the Little Prince's guard takes hits in its charge, `guard_moves`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_charge_immunity: GuardChargeImmunity,
-    /// knockback.GUARD_PUSH_ATTACK_RESET (whether the Little Prince's guard's push interrupts the pushed troop's attack, `guard_moves`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Frozen`, what a battle saved before it ran.
-    #[serde(default = "guard_push_attack_reset_default")]
+    /// knockback.GUARD_PUSH_ATTACK_RESET (whether the Little Prince's guard's push interrupts the pushed troop's attack, `guard_moves`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_push_attack_reset: GuardPushAttackReset,
-    /// combat.DASH_CHAIN_TARGETS (what a dash chain's later hop may take, `chain_pick`, and its end on a crown tower, `chain_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Troops`, what a battle saved before it ran.
-    #[serde(default = "dash_chain_targets_default")]
+    /// combat.DASH_CHAIN_TARGETS (what a dash chain's later hop may take, `chain_pick`, and its end on a crown tower, `chain_pass`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_chain_targets: DashChainTargets,
-    /// combat.DASH_TRIGGER_BUILDING (how far the dash chain's pending run reads a building or a crown tower, `chain_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `CentrePlusRadius`, what a battle saved before it ran.
-    #[serde(default = "dash_trigger_building_default")]
+    /// combat.DASH_TRIGGER_BUILDING (how far the dash chain's pending run reads a building or a crown tower, `chain_pass`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_trigger_building: DashTriggerBuilding,
-    /// hide.HELD_THROUGH_HIDE (whether a unit keeps its current target when that hiding building goes under, target.rs `decide`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Dropped`, what a battle saved before it ran.
-    #[serde(default = "hide_held_through_default")]
+    /// hide.HELD_THROUGH_HIDE (whether a unit keeps its current target when that hiding building goes under, target.rs `decide`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub hide_held_through: HeldThroughHide,
     /// combat.TOWER_TROOP_BURST (whether a tower troop's burst attack is run (the Dagger Duchess's charges), `burst_step`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `RowHitSpeed`, what a battle saved before it ran.
     #[serde(default = "tower_troop_burst_default")]
     pub tower_troop_burst: TowerTroopBurst,
-    /// combat.CHAIN_HOP_DEAD_TARGET (a chained shot's hop whose target died before it landed: the chain ends, or goes on from the target's last point). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Ends`, what a battle saved before it ran.
-    #[serde(default = "chain_hop_dead_target_default")]
+    /// combat.CHAIN_HOP_DEAD_TARGET (a chained shot's hop whose target died before it landed: the chain ends, or goes on from the target's last point). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub chain_hop_dead_target: ChainHopDeadTarget,
-    /// combat.GUARD_LANDING_HITS (the Little Prince's guard's hit after its arrival: on its charge's steps only, or on through its arrival + 3). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `ChargeStepsOnly`, what a battle saved before it ran.
-    #[serde(default = "guard_landing_hits_default")]
+    /// combat.GUARD_LANDING_HITS (the Little Prince's guard's hit after its arrival: on its charge's steps only, or on through its arrival + 3). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_landing_hits: GuardLandingHits,
-    /// combat.GUARD_PRESS_HOLD (how long the Little Prince's press holds him: the hold's table time, or three ticks longer). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `TableTime`, what a battle saved before it ran.
-    #[serde(default = "guard_press_hold_default")]
+    /// combat.GUARD_PRESS_HOLD (how long the Little Prince's press holds him: the hold's table time, or three ticks longer). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_press_hold: GuardPressHold,
-    /// combat.BUILDING_DEPLOY_LAST_TICK (whether a building acts on its deploy's last tick (the countdown ending this tick) or from the tick after). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `AfterCountdown`, what a battle saved before it ran.
-    #[serde(default = "building_deploy_last_tick_default")]
+    /// combat.BUILDING_DEPLOY_LAST_TICK (whether a building acts on its deploy's last tick (the countdown ending this tick) or from the tick after). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub building_deploy_last_tick: BuildingDeployLastTick,
-    /// movement.DEPLOY_WATER_EDGE (which deploying units the move pass stops at a water cell's edge: every one, or ground ones alone). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `EveryDeployingUnit`, what a battle saved before it ran.
-    #[serde(default = "deploy_water_edge_default")]
+    /// movement.DEPLOY_WATER_EDGE (which deploying units the move pass stops at a water cell's edge: every one, or ground ones alone). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub deploy_water_edge: DeployWaterEdge,
-    /// collision.GUARD_PRESS_CONTACT (whether the Little Prince under his press's hold is pushed by contact (as a held unit is) or not). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Pushed`, what a battle saved before it ran.
-    #[serde(default = "guard_press_contact_default")]
+    /// collision.GUARD_PRESS_CONTACT (whether the Little Prince under his press's hold is pushed by contact (as a held unit is) or not). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_press_contact: GuardPressContact,
-    /// combat.GUARD_BIRTH_POINT (where the Little Prince's guard is born and whether it steps on its birth tick). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Client15535FixedOffset`, what a battle saved before it ran.
-    #[serde(default = "guard_birth_point_default")]
+    /// combat.GUARD_BIRTH_POINT (where the Little Prince's guard is born and whether it steps on its birth tick). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_birth_point: GuardBirthPoint,
-    /// combat.GUARD_FREE_TICK (the tick after its arrival the Little Prince's guard takes its first target and step). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `FreeOnArrivalPlus1`, what a battle saved before it ran.
-    #[serde(default = "guard_free_tick_default")]
+    /// combat.GUARD_FREE_TICK (the tick after its arrival the Little Prince's guard takes its first target and step). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_free_tick: GuardFreeTick,
-    /// targeting.SUMMON_LANE_FLIP_SCOPE (which multi-unit troop cards' members have their spawn lane flipped against the deploy point). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `EverySummon`, what a battle saved before it ran.
-    #[serde(default = "summon_lane_flip_scope_default")]
+    /// targeting.SUMMON_LANE_FLIP_SCOPE (which multi-unit troop cards' members have their spawn lane flipped against the deploy point). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub summon_lane_flip_scope: SummonLaneFlipScope,
-    /// spells.PULSING_AREA_LIFE (whether a standing pulsing area also updates on the update its life reads 0). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `LifeExclusive`, what a battle saved before it ran.
-    #[serde(default = "pulsing_area_life_default")]
+    /// spells.PULSING_AREA_LIFE (whether a standing pulsing area also updates on the update its life reads 0). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub pulsing_area_life: PulsingAreaLife,
-    /// formation.LINE_TERRITORY (where a line's ground point may stand: the owner's half, or the card's troop territory). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `OwnHalf`, what a battle saved before it ran.
-    #[serde(default = "line_territory_default")]
+    /// formation.LINE_TERRITORY (where a line's ground point may stand: the owner's half, or the card's troop territory). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub line_territory: LineTerritory,
-    /// status.WARP_BACK_CLOAK (the tick the Boss Bandit's cloak lands: on her trigger, or a tick after it). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `WithTheTrigger`, what a battle saved before it ran.
-    #[serde(default = "warp_back_cloak_default")]
+    /// status.WARP_BACK_CLOAK (the tick the Boss Bandit's cloak lands: on her trigger, or a tick after it). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub warp_back_cloak: WarpBackCloak,
-    /// combat.DASH_IMMUNE_HITS (what becomes of a shot already flying at a unit when its dash begins and reaching it while it is dash-immune). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Discarded`, what a battle saved before it ran.
-    #[serde(default = "dash_immune_hits_default")]
+    /// combat.DASH_IMMUNE_HITS (what becomes of a shot already flying at a unit when its dash begins and reaching it while it is dash-immune). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_immune_hits: DashImmuneHits,
-    /// spells.LIVE_SPAWN_AREA_BIRTH (whether a pulsing area's application reaches a unit a live spawner made on that tick). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `SeenOnBirthTick`, what a battle saved before it ran.
-    #[serde(default = "live_spawn_area_birth_default")]
+    /// spells.LIVE_SPAWN_AREA_BIRTH (whether a pulsing area's application reaches a unit a live spawner made on that tick). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub live_spawn_area_birth: LiveSpawnAreaBirth,
-    /// combat.DASH_END_CONTACT (whether a timed dash's unit is a contact body on its dash's end tick). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `EndTickBody`, what a battle saved before it ran.
-    #[serde(default = "dash_end_contact_default")]
+    /// combat.DASH_END_CONTACT (whether a timed dash's unit is a contact body on its dash's end tick). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_end_contact: DashEndContact,
-    /// spells.STRIKE_TIE_BREAK (how a striking area's (Lightning's) pick breaks a tie on its hp rank). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `EarliestCreated`, what a battle saved before it ran.
-    #[serde(default = "strike_tie_break_default")]
+    /// spells.STRIKE_TIE_BREAK (how a striking area's (Lightning's) pick breaks a tie on its hp rank). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub strike_tie_break: StrikeTieBreak,
-    /// rider.OWN_AREA_BUFFS_WHILE_ATTACHED (whether an area that reaches its own side's troops reaches an attached rider). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Immune`, what a battle saved before it ran.
-    #[serde(default = "own_area_buffs_while_attached_default")]
+    /// rider.OWN_AREA_BUFFS_WHILE_ATTACHED (whether an area that reaches its own side's troops reaches an attached rider). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub own_area_buffs_while_attached: OwnAreaBuffsWhileAttached,
-    /// combat.TETHER_MONSTER_GONE (what Goblinstein's tether does when its Monster is dead). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `RunEnds`, what a battle saved before it ran.
-    #[serde(default = "tether_monster_gone_default")]
+    /// combat.TETHER_MONSTER_GONE (what Goblinstein's tether does when its Monster is dead). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub tether_monster_gone: TetherMonsterGone,
-    /// status.GUARD_PRESS_ATTRACT (whether a pull (the Tornado's) moves a Little Prince in his press's cast and hold). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Pulled`, what a battle saved before it ran.
-    #[serde(default = "guard_press_attract_default")]
+    /// status.GUARD_PRESS_ATTRACT (whether a pull (the Tornado's) moves a Little Prince in his press's cast and hold). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_press_attract: GuardPressAttract,
-    /// formation.MEMBER_WATER_POINT (where a ground summon member whose ring point lies on river water is created). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `NearestPassableGround`, what a battle saved before it ran.
-    #[serde(default = "member_water_point_default")]
+    /// formation.MEMBER_WATER_POINT (where a ground summon member whose ring point lies on river water is created). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub member_water_point: MemberWaterPoint,
-    /// targeting.THROW_PICK (what the Hero Balloon's throw may pick, and its reach). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `GroundTroopsCentreInRadius`, what a battle saved before it ran.
-    #[serde(default = "throw_pick_default")]
+    /// targeting.THROW_PICK (what the Hero Balloon's throw may pick, and its reach). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub throw_pick: ThrowPick,
-    /// spells.ROLLING_HIT_SWEEP (the y extent of a roll's hit box on a tick). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `SweptPrevToCur`, what a battle saved before it ran.
-    #[serde(default = "rolling_hit_sweep_default")]
+    /// spells.ROLLING_HIT_SWEEP (the y extent of a roll's hit box on a tick). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub rolling_hit_sweep: RollingHitSweep,
-    /// spells.ROLLING_SPARES_LEAPERS (whether a ground roll hits a unit mid river leap or mid timed jump). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Hits`, what a battle saved before it ran.
-    #[serde(default = "rolling_spares_leapers_default")]
+    /// spells.ROLLING_SPARES_LEAPERS (whether a ground roll hits a unit mid river leap or mid timed jump). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub rolling_spares_leapers: RollingSparesLeapers,
-    /// targeting.DOOMED_ENCHANT_BONUS (whether a homing shot's enchant bonus counts in the doomed sums). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Counted`, what a battle saved before it ran.
-    #[serde(default = "doomed_enchant_bonus_default")]
+    /// targeting.DOOMED_ENCHANT_BONUS (whether a homing shot's enchant bonus counts in the doomed sums). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub doomed_enchant_bonus: DoomedEnchantBonus,
-    /// targeting.SNIPE_TOWER_FILTER (what keeps a crown tower out of the Evo Musketeer's snipe picks). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `FilterTowersColumn`, what a battle saved before it ran.
-    #[serde(default = "snipe_tower_filter_default")]
+    /// targeting.SNIPE_TOWER_FILTER (what keeps a crown tower out of the Evo Musketeer's snipe picks). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub snipe_tower_filter: SnipeTowerFilter,
-    /// combat.FLAG_PRESS_WINDOW (how long the Hero Goblins' flag takes its button's press). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `WindowOnly`, what a battle saved before it ran.
-    #[serde(default = "flag_press_window_default")]
+    /// combat.FLAG_PRESS_WINDOW (how long the Hero Goblins' flag takes its button's press). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub flag_press_window: FlagPressWindow,
-    /// combat.DASH_STAND_CONTACT (whether a unit standing before its dash runs its own separation scan). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Pushed`, what a battle saved before it ran.
-    #[serde(default = "dash_stand_contact_default")]
+    /// combat.DASH_STAND_CONTACT (whether a unit standing before its dash runs its own separation scan). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_stand_contact: DashStandContact,
-    /// combat.DASH_STAND_RETARGET (what a target switch in the middle of a dash stand does). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Cancelled`, what a battle saved before it ran.
-    #[serde(default = "dash_stand_retarget_default")]
+    /// combat.DASH_STAND_RETARGET (what a target switch in the middle of a dash stand does). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_stand_retarget: DashStandRetarget,
-    /// spells.ROLL_RELEASE_WATER_POINT (where a single unit a spell releases on water is put). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `NearestPassableGround`, what a battle saved before it ran.
-    #[serde(default = "roll_release_water_point_default")]
+    /// spells.ROLL_RELEASE_WATER_POINT (where a single unit a spell releases on water is put). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub roll_release_water_point: RollReleaseWaterPoint,
-    /// movement.SPAWN_PATHFIND_SURFACE_CONTACT (whether a unit that comes up from a tunnel is a contact body on its surfacing tick and the next). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `BodyOnSurface`, what a battle saved before it ran.
-    #[serde(default = "spawn_pathfind_surface_contact_default")]
+    /// movement.SPAWN_PATHFIND_SURFACE_CONTACT (whether a unit that comes up from a tunnel is a contact body on its surfacing tick and the next). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub spawn_pathfind_surface_contact: SpawnPathfindSurfaceContact,
-    /// spells.LIVE_SPAWN_ROLL_BIRTH (whether a rolling spell's box reaches a unit a live spawner made on that tick). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `HitOnBirthTick`, what a battle saved before it ran.
-    #[serde(default = "live_spawn_roll_birth_default")]
+    /// spells.LIVE_SPAWN_ROLL_BIRTH (whether a rolling spell's box reaches a unit a live spawner made on that tick). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub live_spawn_roll_birth: LiveSpawnRollBirth,
     /// status.WARP_BACK_LANDING (where the Boss Bandit's warp back puts her when its point is on the river). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `NominalPoint`, what a battle saved before it ran.
     #[serde(default = "warp_back_landing_default")]
     pub warp_back_landing: WarpBackLanding,
-    /// combat.SHIELD_TICK_SUM (how a tick's hits on a shielded unit meet its shield). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `TickSum`, what a battle saved before it ran.
-    #[serde(default = "shield_tick_sum_default")]
+    /// combat.SHIELD_TICK_SUM (how a tick's hits on a shielded unit meet its shield). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub shield_tick_sum: ShieldTickSum,
-    /// enchant.ON_BUFF_HOLD_CONTACT (whether the Rune Giant runs his own separation scan in his enchant's hold). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Pushed`, what a battle saved before it ran.
-    #[serde(default = "on_buff_hold_contact_default")]
+    /// enchant.ON_BUFF_HOLD_CONTACT (whether the Rune Giant runs his own separation scan in his enchant's hold). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub on_buff_hold_contact: OnBuffHoldContact,
-    /// combat.GUARD_LANDING_PUSH (whether the Little Prince's guard's push re-arms through its landing ticks). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `StopsAtArrival`, what a battle saved before it ran.
-    #[serde(default = "guard_landing_push_default")]
+    /// combat.GUARD_LANDING_PUSH (whether the Little Prince's guard's push re-arms through its landing ticks). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_landing_push: GuardLandingPush,
-    /// spells.EVO_BARREL_DECOY_POINTS (where the Evo Goblin Barrel's decoy's units stand). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `MirroredCastOwnFormation`, what a battle saved before it ran.
-    #[serde(default = "evo_barrel_decoy_points_default")]
+    /// spells.EVO_BARREL_DECOY_POINTS (where the Evo Goblin Barrel's decoy's units stand). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub evo_barrel_decoy_points: EvoBarrelDecoyPoints,
-    /// status.HIT_STUN_SPAN (how long a stun a unit's direct hit or a reflect delivers holds). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `FromLandingTick`, what a battle saved before it ran.
-    #[serde(default = "hit_stun_span_default")]
+    /// status.HIT_STUN_SPAN (how long a stun a unit's direct hit or a reflect delivers holds). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub hit_stun_span: HitStunSpan,
-    /// combat.CAGE_DEPLOY_TAKE (when a free Evo Goblin Cage first takes a troop already in reach as its deploy ends). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `OnDeployEnd`, what a battle saved before it ran.
-    #[serde(default = "cage_deploy_take_default")]
+    /// combat.CAGE_DEPLOY_TAKE (when a free Evo Goblin Cage first takes a troop already in reach as its deploy ends). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub cage_deploy_take: CageDeployTake,
-    /// combat.CAGE_HOLD_START (when an Evo Goblin Cage's captive stops walking and attacking). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `AtGrab`, what a battle saved before it ran.
-    #[serde(default = "cage_hold_start_default")]
+    /// combat.CAGE_HOLD_START (when an Evo Goblin Cage's captive stops walking and attacking). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub cage_hold_start: CageHoldStart,
-    /// combat.EVO_KILL_HEAL (how the Evo P.E.K.K.A.'s heal on a kill reaches her). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `BuffAtKill`, what a battle saved before it ran.
-    #[serde(default = "evo_kill_heal_default")]
+    /// combat.EVO_KILL_HEAL (how the Evo P.E.K.K.A.'s heal on a kill reaches her). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub evo_kill_heal: EvoKillHeal,
-    /// combat.LOST_TARGET_SHOT (whether a point-aimed shooter's first attack fires at a target that died in it). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Cancel`, what a battle saved before it ran.
-    #[serde(default = "lost_target_shot_default")]
+    /// combat.LOST_TARGET_SHOT (whether a point-aimed shooter's first attack fires at a target that died in it). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub lost_target_shot: LostTargetShot,
-    /// combat.TOWER_TROOP_COOKING (whether a Royal Chef side's princess towers cook pancakes for its troops). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `NotCooked`, what a battle saved before it ran.
-    #[serde(default = "tower_troop_cooking_default")]
+    /// combat.TOWER_TROOP_COOKING (whether a Royal Chef side's princess towers cook pancakes for its troops). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub tower_troop_cooking: TowerTroopCooking,
-    /// combat.AREA_EFFECT_ON_HIT (whether a unit's hit puts down its row's own-troop area on hit). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `NotRead`, what a battle saved before it ran.
-    #[serde(default = "area_effect_on_hit_default")]
+    /// combat.AREA_EFFECT_ON_HIT (whether a unit's hit puts down its row's own-troop area on hit). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub area_effect_on_hit: AreaEffectOnHit,
     /// spells.SPAWN_AREA_FIRST_PULSE (when a unit's spawn area's buff first pulses). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `FrequencyLessTick`, what a battle saved before it ran.
     #[serde(default = "spawn_area_first_pulse_default")]
     pub spawn_area_first_pulse: SpawnAreaFirstPulse,
-    /// combat.GUARD_WATER_LANDING (where a Little Prince's guard stands when its charge ends in the river). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `InWater`, what a battle saved before it ran.
-    #[serde(default = "guard_water_landing_default")]
+    /// combat.GUARD_WATER_LANDING (where a Little Prince's guard stands when its charge ends in the river). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_water_landing: GuardWaterLanding,
-    /// knockback.UPPERCUT_THROW_AIM (the point the Evo Mega Knight's uppercut throws its target at). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `OwnKing`, what a battle saved before it ran.
-    #[serde(default = "uppercut_throw_aim_default")]
+    /// knockback.UPPERCUT_THROW_AIM (the point the Evo Mega Knight's uppercut throws its target at). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub uppercut_throw_aim: UppercutThrowAim,
-    /// combat.RAMP_HOOK_RESET (whether a Fisherman's hook resets a Little Prince's ramp). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Kept`, what a battle saved before it ran.
-    #[serde(default = "ramp_hook_reset_default")]
+    /// combat.RAMP_HOOK_RESET (whether a Fisherman's hook resets a Little Prince's ramp). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ramp_hook_reset: RampHookReset,
-    /// combat.RAMP_LEVEL_DROP (when a Little Prince's level buff comes off after his grace runs out). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `WithTheCount`, what a battle saved before it ran.
-    #[serde(default = "ramp_level_drop_default")]
+    /// combat.RAMP_LEVEL_DROP (when a Little Prince's level buff comes off after his grace runs out). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ramp_level_drop: RampLevelDrop,
-    /// spells.DEPLOY_AREA_BIRTH_CONTACT (whether a deploy area effect's character is pushed on its creation tick). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Pushed`, what a battle saved before it ran.
-    #[serde(default = "deploy_area_birth_contact_default")]
+    /// spells.DEPLOY_AREA_BIRTH_CONTACT (whether a deploy area effect's character is pushed on its creation tick). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub deploy_area_birth_contact: DeployAreaBirthContact,
-    /// spells.CAPTURE_ROLL_STRIKES (whether the Evo Giant Snowball's rolling ball strikes after its capture). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `CaptureTickOnly`, what a battle saved before it ran.
-    #[serde(default = "capture_roll_strikes_default")]
+    /// spells.CAPTURE_ROLL_STRIKES (whether the Evo Giant Snowball's rolling ball strikes after its capture). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub capture_roll_strikes: CaptureRollStrikes,
-    /// combat.DEATH_BLOW_VICTIM_POINT (the tick whose positions a death blow's disc is tested against). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `DeathTickReap`, what a battle saved before it ran.
-    #[serde(default = "death_blow_victim_point_default")]
+    /// combat.DEATH_BLOW_VICTIM_POINT (the tick whose positions a death blow's disc is tested against). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub death_blow_victim_point: DeathBlowVictimPoint,
-    /// status.AFTER_HITS_HEAL_PULSE (when a heal after hits (the Evo Bats') first pulses). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `FrequencyLessTick`, what a battle saved before it ran.
-    #[serde(default = "after_hits_heal_pulse_default")]
+    /// status.AFTER_HITS_HEAL_PULSE (when a heal after hits (the Evo Bats') first pulses). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub after_hits_heal_pulse: AfterHitsHealPulse,
-    /// hide.HIDING_DAMAGE_WINDOW (how long a Tesla going under still takes damage). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `ShutAtHide`, what a battle saved before it ran.
-    #[serde(default = "hide_hiding_damage_window_default")]
+    /// hide.HIDING_DAMAGE_WINDOW (how long a Tesla going under still takes damage). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub hide_hiding_damage_window: HidingDamageWindow,
-    /// targeting.TOWER_HOLD_HIT_STARTED (how far a princess tower holds its target at the start of its attack cycle). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `EveryTick`, what a battle saved before it ran.
-    #[serde(default = "tower_hold_hit_started_default")]
+    /// targeting.TOWER_HOLD_HIT_STARTED (how far a princess tower holds its target at the start of its attack cycle). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub tower_hold_hit_started: TowerHoldHitStarted,
-    /// combat.GUARD_BIRTH_PASS_THROUGH (whether rolls, pass-through shots and strike picks meet a Little Prince guard on its birth frames). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Hit`, what a battle saved before it ran.
-    #[serde(default = "guard_birth_pass_through_default")]
+    /// combat.GUARD_BIRTH_PASS_THROUGH (whether rolls, pass-through shots and strike picks meet a Little Prince guard on its birth frames). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_birth_pass_through: GuardBirthPassThrough,
-    /// knockback.DASH_IMMUNE_PUSH (whether a unit its dash makes immune to damage is pushed by a spell's or a roll's pushback). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Pushed`, what a battle saved before it ran.
-    #[serde(default = "dash_immune_push_default")]
+    /// knockback.DASH_IMMUNE_PUSH (whether a unit its dash makes immune to damage is pushed by a spell's or a roll's pushback). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_immune_push: DashImmunePush,
-    /// transform.SWITCH_TICK_WALK (whether a unit whose transformation reset its target walks its lane on its switch tick). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Walks`, what a battle saved before it ran.
-    #[serde(default = "switch_tick_walk_default")]
+    /// transform.SWITCH_TICK_WALK (whether a unit whose transformation reset its target walks its lane on its switch tick). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub switch_tick_walk: SwitchTickWalk,
-    /// combat.DASH_KILL_RETARGET (when a timed dasher whose target died in its dash takes its next target). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `AtOnce`, what a battle saved before it ran.
-    #[serde(default = "dash_kill_retarget_default")]
+    /// combat.DASH_KILL_RETARGET (when a timed dasher whose target died in its dash takes its next target). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_kill_retarget: DashKillRetarget,
-    /// targeting.LEAP_TARGET_SCAN (whether a troop in its river leap scans for a target). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Scans`, what a battle saved before it ran.
-    #[serde(default = "leap_target_scan_default")]
+    /// targeting.LEAP_TARGET_SCAN (whether a troop in its river leap scans for a target). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub leap_target_scan: LeapTargetScan,
-    /// status.BUFF_DEATH_SPAWN_FACING (the facing a buff's death spawn starts with, which its first avoidance scan reads). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `OwnSideForward`, what a battle saved before it ran.
-    #[serde(default = "buff_death_spawn_facing_default")]
+    /// status.BUFF_DEATH_SPAWN_FACING (the facing a buff's death spawn starts with, which its first avoidance scan reads). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub buff_death_spawn_facing: BuffDeathSpawnFacing,
-    /// combat.STRAIGHT_SHOT_RANGE_END (whether a one-way straight shot tests the step that reaches its range point). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `GoneBeforeAim`, what a battle saved before it ran.
-    #[serde(default = "straight_shot_range_end_default")]
+    /// combat.STRAIGHT_SHOT_RANGE_END (whether a one-way straight shot tests the step that reaches its range point). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub straight_shot_range_end: StraightShotRangeEnd,
-    /// spells.STRIKE_DASH_IMMUNE (whether a strike's pick passes over a Little Prince guard in its charge). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Picked`, what a battle saved before it ran.
-    #[serde(default = "strike_dash_immune_default")]
+    /// spells.STRIKE_DASH_IMMUNE (whether a strike's pick passes over a Little Prince guard in its charge). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub strike_dash_immune: StrikeDashImmune,
-    /// spells.CLONE_SLIDE_WATER (whether a Clone slide is settled against the river). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Settled`, what a battle saved before it ran.
-    #[serde(default = "clone_slide_water_default")]
+    /// spells.CLONE_SLIDE_WATER (whether a Clone slide is settled against the river). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub clone_slide_water: CloneSlideWater,
-    /// combat.GUARD_BIRTH_GOAL (what a Little Prince guard's birth step plans toward). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `LaneTower`, what a battle saved before it ran.
-    #[serde(default = "guard_birth_goal_default")]
+    /// combat.GUARD_BIRTH_GOAL (what a Little Prince guard's birth step plans toward). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_birth_goal: GuardBirthGoal,
     /// enchant.GUARD_CHARGE_ATTACK (whether a Little Prince guard's charge counts as an attack of the Rune Giant's enchant it holds). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `Uncounted`, what a battle saved before it ran.
     #[serde(default = "enchant_guard_charge_default")]
     pub enchant_guard_charge: EnchantGuardCharge,
-    /// enchant.ON_BUFF_HOLD_WALK (whether a Rune Giant in his launch's hold stops at his reach). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `StandsInReach`, what a battle saved before it ran.
-    #[serde(default = "enchant_on_buff_hold_walk_default")]
+    /// enchant.ON_BUFF_HOLD_WALK (whether a Rune Giant in his launch's hold stops at his reach). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub enchant_on_buff_hold_walk: EnchantOnBuffHoldWalk,
-    /// combat.WARP_WALK_STEP (whether a warping Hero Mega Minion also takes its own walk step). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `WarpOnly`, what a battle saved before it ran.
-    #[serde(default = "warp_walk_step_default")]
+    /// combat.WARP_WALK_STEP (whether a warping Hero Mega Minion also takes its own walk step). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub warp_walk_step: WarpWalkStep,
-    /// combat.UPPERCUT_COUNT (which of an Evo Mega Knight's blows his uppercut count reads). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `HitsAndDashBlows`, what a battle saved before it ran.
-    #[serde(default = "uppercut_count_default")]
+    /// combat.UPPERCUT_COUNT (which of an Evo Mega Knight's blows his uppercut count reads). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub uppercut_count: UppercutCount,
-    /// targeting.VARIABLE_DAMAGE_LADDER_WALK (whether a knock ladder's tick counts as a walking tick for the ground variable-damage reach). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `StandsAfterLadder`, what a battle saved before it ran.
-    #[serde(default = "variable_damage_ladder_walk_default")]
+    /// targeting.VARIABLE_DAMAGE_LADDER_WALK (whether a knock ladder's tick counts as a walking tick for the ground variable-damage reach). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub variable_damage_ladder_walk: VariableDamageLadderWalk,
-    /// combat.GUARD_LANDING_AVOIDANCE (whether a landed Little Prince guard, bodiless through the arrival + 4, runs its own avoidance scan). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Scanned`, what a battle saved before it ran.
-    #[serde(default = "guard_landing_avoidance_default")]
+    /// combat.GUARD_LANDING_AVOIDANCE (whether a landed Little Prince guard, bodiless through the arrival + 4, runs its own avoidance scan). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_landing_avoidance: GuardLandingAvoidance,
-    /// combat.LOAD_FIRST_HIT_HOLD (what a hold landing on a LoadFirstHit unit does to its charge). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Held`, what a battle saved before it ran.
-    #[serde(default = "load_first_hit_hold_default")]
+    /// combat.LOAD_FIRST_HIT_HOLD (what a hold landing on a LoadFirstHit unit does to its charge). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub load_first_hit_hold: LoadFirstHitHold,
-    /// targeting.BUILDING_KEEP_REACH (how far a building with no projectile keeps a unit target). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `RangePlusExtension`, what a battle saved before it ran.
-    #[serde(default = "building_keep_reach_default")]
+    /// targeting.BUILDING_KEEP_REACH (how far a building with no projectile keeps a unit target). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub building_keep_reach: BuildingKeepReach,
-    /// status.DASH_IMMUNE_BUFFS (whether a hold lands on a Little Prince guard in its charge immunity). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Landed`, what a battle saved before it ran.
-    #[serde(default = "dash_immune_buffs_default")]
+    /// status.DASH_IMMUNE_BUFFS (whether a hold lands on a Little Prince guard in its charge immunity). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_immune_buffs: DashImmuneBuffs,
-    /// combat.PRESS_LOAD_TIMER (what a press without KeepCurrentTarget does to the hero's load timer). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Zeroed`, what a battle saved before it ran.
-    #[serde(default = "press_load_timer_default")]
+    /// combat.PRESS_LOAD_TIMER (what a press without KeepCurrentTarget does to the hero's load timer). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub press_load_timer: PressLoadTimer,
-    /// combat.RAMP_KNOCK_RESET (whether a knockback resets the Little Prince's ramp). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Kept`, what a battle saved before it ran.
-    #[serde(default = "ramp_knock_reset_default")]
+    /// combat.RAMP_KNOCK_RESET (whether a knockback resets the Little Prince's ramp). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ramp_knock_reset: RampKnockReset,
-    /// targeting.VARIABLE_DAMAGE_IMMUNE_TARGET (whether a variable-damage row's scan takes a dash-immune unit). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Taken`, what a battle saved before it ran.
-    #[serde(default = "variable_damage_immune_target_default")]
+    /// targeting.VARIABLE_DAMAGE_IMMUNE_TARGET (whether a variable-damage row's scan takes a dash-immune unit). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub variable_damage_immune_target: VariableDamageImmuneTarget,
-    /// combat.WARP_STRIKE_REVEAL (when the Hero Mega Minion's invisible strike buff comes off after its strike shot). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `WithTheShot`, what a battle saved before it ran.
-    #[serde(default = "warp_strike_reveal_default")]
+    /// combat.WARP_STRIKE_REVEAL (when the Hero Mega Minion's invisible strike buff comes off after its strike shot). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub warp_strike_reveal: WarpStrikeReveal,
-    /// spells.PULSE_EDGE (a pulsing area's application at its exact edge). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Inclusive`, what a battle saved before it ran.
-    #[serde(default = "pulse_edge_default")]
+    /// spells.PULSE_EDGE (a pulsing area's application at its exact edge). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub pulse_edge: PulseEdge,
-    /// targeting.DASH_TARGET_SCAN (whether a dashing unit scans for a target). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Scans`, what a battle saved before it ran.
-    #[serde(default = "dash_target_scan_default")]
+    /// targeting.DASH_TARGET_SCAN (whether a dashing unit scans for a target). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_target_scan: DashTargetScan,
     /// knockback.UPPERCUT_FLIGHT_HOLD (when the uppercut's thrown unit is held, and what its swing and load timer do). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `StunFromFirstStep`, what a battle saved before it ran.
     #[serde(default = "uppercut_flight_hold_default")]
     pub uppercut_flight_hold: UppercutFlightHold,
-    /// knockback.UPPERCUT_ROOT_WINDOW (when the uppercut's root keeps the thrown unit's point). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `OnDelay`, what a battle saved before it ran.
-    #[serde(default = "uppercut_root_window_default")]
+    /// knockback.UPPERCUT_ROOT_WINDOW (when the uppercut's root keeps the thrown unit's point). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub uppercut_root_window: UppercutRootWindow,
-    /// movement.DASH_STAND_HEADING (whether a dasher standing out of its post-kill wait steers its neighbours by its heading). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Counted`, what a battle saved before it ran.
-    #[serde(default = "dash_stand_heading_default")]
+    /// movement.DASH_STAND_HEADING (whether a dasher standing out of its post-kill wait steers its neighbours by its heading). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_stand_heading: DashStandHeading,
-    /// combat.WARP_PICK (when the Hero Mega Minion's warp picks its target). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `AtPress`, what a battle saved before it ran.
-    #[serde(default = "warp_pick_default")]
+    /// combat.WARP_PICK (when the Hero Mega Minion's warp picks its target). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub warp_pick: WarpPick,
-    /// combat.GUARD_LANDING_AREA (whether area tests meet a landed Little Prince guard in its bodiless landing). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Hit`, what a battle saved before it ran.
-    #[serde(default = "guard_landing_area_default")]
+    /// combat.GUARD_LANDING_AREA (whether area tests meet a landed Little Prince guard in its bodiless landing). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_landing_area: GuardLandingArea,
     /// combat.UPPERCUT_FINISH (the Evo Mega Knight's attack after an uppercut that throws). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `SwingRunsOn`, what a battle saved before it ran.
@@ -1169,57 +990,37 @@ pub struct Calib {
     /// `Pushed`, what a battle saved before it ran.
     #[serde(default = "uppercut_stand_contact_default")]
     pub uppercut_stand_contact: UppercutStandContact,
-    /// combat.UPPERCUT_STAND_DASH (the Evo Mega Knight's dash trigger in his uppercut stand). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Runs`, what a battle saved before it ran.
-    #[serde(default = "uppercut_stand_dash_default")]
+    /// combat.UPPERCUT_STAND_DASH (the Evo Mega Knight's dash trigger in his uppercut stand). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub uppercut_stand_dash: UppercutStandDash,
     /// combat.WARP_RETURN_FREE (whether a return warp holds the hero). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `Held`, what a battle saved before it ran.
     #[serde(default = "warp_return_free_default")]
     pub warp_return_free: WarpReturnFree,
-    /// combat.GUARD_CHARGE_BUILDINGS (whether the Little Prince guard's charge hit lands on buildings). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Troops`, what a battle saved before it ran.
-    #[serde(default = "guard_charge_buildings_default")]
+    /// combat.GUARD_CHARGE_BUILDINGS (whether the Little Prince guard's charge hit lands on buildings). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_charge_buildings: GuardChargeBuildings,
-    /// combat.DASH_START_CONTACT (a dasher's contact on its dash's first tick). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `StartTickBody`, what a battle saved before it ran.
-    #[serde(default = "dash_start_contact_default")]
+    /// combat.DASH_START_CONTACT (a dasher's contact on its dash's first tick). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_start_contact: DashStartContact,
-    /// combat.HOOK_WATER_LANDING (where a Fisherman hook's victim stands when its drag stops on water). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `InWater`, what a battle saved before it ran.
-    #[serde(default = "hook_water_landing_default")]
+    /// combat.HOOK_WATER_LANDING (where a Fisherman hook's victim stands when its drag stops on water). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub hook_water_landing: HookWaterLanding,
-    /// targeting.DOOMED_HEAL_BUFF (whether the doomed set reads a target's heal buff). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Ignored`, what a battle saved before it ran.
-    #[serde(default = "doomed_heal_buff_default")]
+    /// targeting.DOOMED_HEAL_BUFF (whether the doomed set reads a target's heal buff). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub doomed_heal_buff: DoomedHealBuff,
-    /// formation.ARMY_GENERAL_CLAMP (whether the Evo Skeleton Army's General's point takes the soldiers' clamps). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Unclamped`, what a battle saved before it ran.
-    #[serde(default = "army_general_clamp_default")]
+    /// formation.ARMY_GENERAL_CLAMP (whether the Evo Skeleton Army's General's point takes the soldiers' clamps). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub army_general_clamp: ArmyGeneralClamp,
     /// combat.HOOK_DRAG_ROUNDING (how a Fisherman hook's drag step is rounded). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `Subtile`, what a battle saved before it ran.
     #[serde(default = "hook_drag_rounding_default")]
     pub hook_drag_rounding: HookDragRounding,
-    /// knockback.PINGPONG_WAIT_RESET (whether a knock resets a unit waiting for its own pingpong throw). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Reset`, what a battle saved before it ran.
-    #[serde(default = "pingpong_wait_reset_default")]
+    /// knockback.PINGPONG_WAIT_RESET (whether a knock resets a unit waiting for its own pingpong throw). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub pingpong_wait_reset: PingpongWaitReset,
-    /// combat.GUARD_CHARGE_LEAP (whether the guard's charge hits a troop in its river leap). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Hit`, what a battle saved before it ran.
-    #[serde(default = "guard_charge_leap_default")]
+    /// combat.GUARD_CHARGE_LEAP (whether the guard's charge hits a troop in its river leap). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_charge_leap: GuardChargeLeap,
     /// combat.UPPERCUT_STAND_VICTIM (whether the Evo Mega Knight attacks his thrown victim in his uppercut stand). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `Enters`, what a battle saved before it ran.
     #[serde(default = "uppercut_stand_victim_default")]
     pub uppercut_stand_victim: UppercutStandVictim,
-    /// targeting.CHASE_HOLD_BACKWARDS (whether a target held past round sight needs a backwards path). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `ChaseLimit`, what a battle saved before it ran.
-    #[serde(default = "chase_hold_backwards_default")]
+    /// targeting.CHASE_HOLD_BACKWARDS (whether a target held past round sight needs a backwards path). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub chase_hold_backwards: ChaseHoldBackwards,
-    /// combat.GOBLIN_MACHINE_ROCKET (whether the Goblin Machine fires its rocket). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Unbuilt`, what a battle saved before it ran.
-    #[serde(default = "goblin_machine_rocket_default")]
+    /// combat.GOBLIN_MACHINE_ROCKET (whether the Goblin Machine fires its rocket). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub goblin_machine_rocket: GoblinMachineRocket,
     /// spawner.LIFE_STATE_WAKE_REACH, LIFE_STATE_WAKE_TARGETS and ACTION_SPAWNER_SPAWN_SPEED (the Goblin Hut's
     /// controller, `life_state_pass`). Added after SNAPSHOT_FORMAT 20; no battle saved before them held one.
@@ -1286,7 +1087,6 @@ pub struct Calib {
     pub idle_buff: IdleBuffLaw,
     /// targeting.INVISIBILITY (target.rs `invisible`). Added after SNAPSHOT_FORMAT 20; no battle saved before it held
     /// an invisible unit.
-    #[serde(default = "invisibility_default")]
     pub invisibility: Invisibility,
     /// economy.PRODUCTION_RATE_IN_DOUBLE_ELIXIR, STUN_PAUSES_PRODUCTION and MANA_ON_DEATH_FOR_OPPONENT_UNIT (the
     /// Elixir Collector's payout, `mana_pass`, and the elixir a death pays, `phase_reap`), economy.OMIT_FROM_STARTING_HAND
@@ -1346,7 +1146,6 @@ pub struct Calib {
     pub area_spawned_area_start: AreaSpawnedAreaStart,
     #[serde(default = "area_projectile_ignore_buildings_default")]
     pub area_projectile_ignore_buildings: AreaProjectileIgnoreBuildings,
-    #[serde(default = "strike_due_default")]
     pub strike_due: StrikeDue,
     /// The Rune Giant's enchant (the ledger's `enchant` section; `enchant_pass`, `launch_due_enchants`, combat.rs
     /// `enchant_bonus`). Added after SNAPSHOT_FORMAT 20; no battle saved before them held a Rune Giant, and each
@@ -1355,7 +1154,6 @@ pub struct Calib {
     pub enchant_collect_delay_origin: EnchantDelayOrigin,
     #[serde(default = "enchant_launch_delay_default")]
     pub enchant_launch_delay: EnchantLaunchDelay,
-    #[serde(default = "enchant_pick_reach_default")]
     pub enchant_pick_reach: EnchantPickReach,
     #[serde(default = "enchant_pick_order_default")]
     pub enchant_pick_order: EnchantPickOrder,
@@ -1677,8 +1475,7 @@ pub struct Calib {
     #[serde(default = "battle_end_default")]
     pub battle_end: BattleEnd,
     /// spawner.EVO_COPY_TICK (the tick an Evo Skeletons copy is made on, `evo_copies`). Added after SNAPSHOT_FORMAT 20;
-    /// the default is the old arm, `HitTick`, what a battle saved before it ran.
-    #[serde(default = "evo_copy_tick_default")]
+    /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub evo_copy_tick: EvoCopyTick,
     /// status.BUFF_DEATH_SPAWN_FIRST_UPDATE (`phase_reap`): whether a buff's death spawn takes its first update on its
     /// creation tick. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm, `NextTick`.
@@ -2275,91 +2072,70 @@ pub struct Calib {
     pub stomp_schedule: StompSchedule,
     /// combat.REFLECT_WHILE_HELD (whether a held reflecting unit answers a hit). Added after SNAPSHOT_FORMAT 20; the default is
     /// the old arm, `Answers`, what a battle saved before it ran.
-    #[serde(default = "reflect_while_held_default")]
     pub reflect_while_held: ReflectWhileHeld,
-    /// combat.HOOK_DRAG_SPEED (the Fisherman's drag step). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Constant510`, what a battle saved before it ran.
-    #[serde(default = "hook_drag_speed_default")]
+    /// combat.HOOK_DRAG_SPEED (the Fisherman's drag step). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub hook_drag_speed: HookDragSpeed,
     /// combat.SHIELD_BREAK_RESETS_ATTACK (whether a shield's break restarts the ramping attackers on it). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `Kept`, what a battle saved before it ran.
-    #[serde(default = "shield_break_resets_attack_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub shield_break_resets_attack: ShieldBreakResetsAttack,
     /// spells.REROLL_HIDE_WINDOW (when the Hero Barbarian Barrel's re-rolled Barbarian is hidden). Added after SNAPSHOT_FORMAT
-    /// 20; the default is the old arm, `AtTrigger`, what a battle saved before it ran.
-    #[serde(default = "reroll_hide_window_default")]
+    /// 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub reroll_hide_window: RerollHideWindow,
     /// targeting.TAUNT_ENDS_WAIT (whether a taunt ends a post-kill retarget wait). Added after SNAPSHOT_FORMAT 20; the default is
     /// the old arm, `Waits`, what a battle saved before it ran.
-    #[serde(default = "taunt_ends_wait_default")]
     pub taunt_ends_wait: TauntEndsWait,
     /// spells.DEPLOY_AREA_CHARACTER_FIRST_FRAME (whether a deploy area's character is a target on its creation tick). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `SeenOnCreationTick`, what a battle saved
     /// before it ran.
-    #[serde(default = "deploy_area_character_first_frame_default")]
     pub deploy_area_character_first_frame: DeployAreaCharacterFirstFrame,
     /// combat.LOAD_FIRST_HIT_CORPSE_SWITCH (whether a LoadFirstHit unit's dead target replaced in reach keeps its swing). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `KeptInReach`, what a battle saved
     /// before it ran.
-    #[serde(default = "load_first_hit_corpse_switch_default")]
     pub load_first_hit_corpse_switch: LoadFirstHitCorpseSwitch,
     /// combat.GUARD_PUSH_REARM (when a continuous push's new ladder replaces the running one). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `KeepFaster`, what a battle saved
     /// before it ran.
-    #[serde(default = "guard_push_rearm_default")]
     pub guard_push_rearm: GuardPushRearm,
     /// combat.DASH_STAND_ATTACK (whether a dasher standing before its dash starts an attack). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `AttackEndsStand`, what a battle saved
     /// before it ran.
-    #[serde(default = "dash_stand_attack_default")]
     pub dash_stand_attack: DashStandAttack,
     /// spells.SELECTOR_REACH (how far an action's selector reaches a building). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `RadiusPlusTargetRadius`, what a battle saved
     /// before it ran.
-    #[serde(default = "selector_reach_default")]
     pub selector_reach: SelectorReach,
     /// enchant.ON_BUFF_HOLD_ATTRACT (whether a pull moves a Rune Giant inside his enchant launch's hold). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `Pulled`, what a battle saved
     /// before it ran.
-    #[serde(default = "on_buff_hold_attract_default")]
     pub on_buff_hold_attract: OnBuffHoldAttract,
     /// spawner.EVO_BARREL_OFFSET_FRAME (the frame the Evo Skeleton Barrel's drop offsets are read in, `evo_barrel_offset`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `OwnerFrame`, what a battle saved
     /// before it ran.
     #[serde(default = "evo_barrel_offset_frame_default")]
     pub evo_barrel_offset_frame: EvoBarrelOffsetFrame,
     /// combat.DASH_TARGET_DEATH (a Bandit-type dash whose target is gone, `dash_ends_now` and the move pass's dash). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `Ends`, what a battle saved before it ran.
-    #[serde(default = "dash_target_death_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_target_death: DashTargetDeath,
     /// combat.GUARD_CHARGE_ATTRACT (a pull on a charging guard, the path pass's attract). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, `Pulled`, what a battle saved before it ran.
     #[serde(default = "guard_charge_attract_default")]
     pub guard_charge_attract: GuardChargeAttract,
     /// combat.GUARD_KNOCKED_CHARGE (a guard knocked back on its first charge frame, `guard_moves`). Added after SNAPSHOT_FORMAT
-    /// 20; the default is the old arm, `Charges`, what a battle saved before it ran.
-    #[serde(default = "guard_knocked_charge_default")]
+    /// 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_knocked_charge: GuardKnockedCharge,
     /// status.LIFT_CAST_END_SHOT (the Hero Wizard's primed swing when his target is lost inside his cast, `phase_target_with`).
-    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `Dropped`, what a battle saved before it ran.
-    #[serde(default = "lift_cast_end_shot_default")]
+    /// Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub lift_cast_end_shot: LiftCastEndShot,
     /// movement.LANE_SWITCH_FIRST_STEP_CONTACT (a Mighty Miner's lane switch's first step, the path pass's bodies). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `Tunnel`, what a battle saved before it ran.
-    #[serde(default = "lane_switch_first_step_contact_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub lane_switch_first_step_contact: LaneSwitchFirstStepContact,
     /// knockback.CREATION_HIT_KNOCK (a one-way shot's creation-tick hit, combat.rs `fire`; the attack pass's `held`). Added
-    /// after SNAPSHOT_FORMAT 20; the default is the old arm, `NextTick`, what a battle saved before it ran.
-    #[serde(default = "creation_hit_knock_default")]
+    /// after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub creation_hit_knock: CreationHitKnock,
     /// status.ICE_FIND_MARKS (a Hero Ice Wizard's find, `ice_pick`). Added after SNAPSHOT_FORMAT 20; the default is the old
     /// arm, `EitherMark`, what a battle saved before it ran.
-    #[serde(default = "ice_find_marks_default")]
     pub ice_find_marks: IceFindMarks,
     /// status.ICE_RELEASE_ATTACK (a dead cube's victims' attack update, `ice_let_go`, WarpBoard::ice_freed). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `WithTheWalk`, what a battle saved before it ran.
-    #[serde(default = "ice_release_attack_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ice_release_attack: IceReleaseAttack,
     /// hide.TUNNEL_SHOT (a homing shot at a unit gone under ground, combat.rs `step_projectiles`). Added after SNAPSHOT_FORMAT
-    /// 20; the default is the old arm, `Lands`, what a battle saved before it ran.
-    #[serde(default = "tunnel_shot_default")]
+    /// 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub tunnel_shot: TunnelShot,
     /// combat.TROOP_SPLASH_CROWN_REACH (a unit's splash on a crown tower, combat.rs `splash_passing_sq`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `Disc`, what a battle saved before it ran.
-    #[serde(default = "troop_splash_crown_reach_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub troop_splash_crown_reach: TroopSplashCrownReach,
     /// placement.BUILDING_TERRITORY (a building's territory, `deploy_rule`, `building_placement`). Added after SNAPSHOT_FORMAT 20;
     /// the default is the old arm, `OwnHalf`, what a battle saved before it ran.
@@ -2367,68 +2143,52 @@ pub struct Calib {
     pub building_territory: BuildingTerritory,
     /// movement.GROUNDED_FLIER_BODY (a caught flier's layer in the move pass's bodies). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, `AirLayer`, what a battle saved before it ran.
-    #[serde(default = "grounded_flier_body_default")]
     pub grounded_flier_body: GroundedFlierBody,
     /// status.ICE_RELEASE_TARGET (a dead cube's victims' first target decision, `ice_let_go`, WarpBoard::ice_freed). Added
-    /// after SNAPSHOT_FORMAT 20; the default is the old arm, `WithTheWalk`, what a battle saved before it ran.
-    #[serde(default = "ice_release_target_default")]
+    /// after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ice_release_target: IceReleaseTarget,
     /// spawner.AREA_SPAWN_FACING (an area's spawned unit's birth facing, the scheduled loop, `release_fuse_end`). Added
-    /// after SNAPSHOT_FORMAT 20; the default is the old arm, `SideForward`, what a battle saved before it ran.
-    #[serde(default = "area_spawn_facing_default")]
+    /// after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub area_spawn_facing: AreaSpawnFacing,
     /// spells.BARRAGE_LANDING_PHASE (an Evo Cannon bomb's landing phase, `land_barrage_before_attack`,
     /// Scratch::barrage_down). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `AfterAttackBeforeMove`, what a
     /// battle saved before it ran.
-    #[serde(default = "barrage_landing_phase_default")]
     pub barrage_landing_phase: BarrageLandingPhase,
     /// spawner.EVO_BARREL_EXTRA_AT_DEATH (an Evo Skeleton Barrel's line container at its death, `phase_reap`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `LineOnly`, what a battle saved before it ran.
-    #[serde(default = "evo_barrel_extra_at_death_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub evo_barrel_extra_at_death: EvoBarrelExtraAtDeath,
     /// rider.MOUNT_BUFFS_ON_CLOCK (an attached rider's attack clock, `attack_step_progress`). Added after SNAPSHOT_FORMAT
-    /// 20; the default is the old arm, `OwnBuffs`, what a battle saved before it ran.
-    #[serde(default = "mount_buffs_on_clock_default")]
+    /// 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub mount_buffs_on_clock: MountBuffsOnClock,
     /// combat.CUBE_LOSS_WAIT (an ice cube's attackers at its loss, `phase_target_with`). Added after SNAPSHOT_FORMAT 20;
-    /// the default is the old arm, `DoomedFrees`, what a battle saved before it ran.
-    #[serde(default = "cube_loss_wait_default")]
+    /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub cube_loss_wait: CubeLossWait,
     /// combat.PINGPONG_CLOCK (a pingpong throw's clock, `step_straight`, Straight::rate_ms). Added after SNAPSHOT_FORMAT
-    /// 20; the default is the old arm, `Ticks`, what a battle saved before it ran.
-    #[serde(default = "pingpong_clock_default")]
+    /// 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub pingpong_clock: PingpongClock,
     /// hide.DRILL_LINE_TEST (an Evo Goblin Drill's line test, `drill_pass`, Scratch::drill_line_hp). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `PostHitHitpoints`, what a battle saved before it ran.
-    #[serde(default = "drill_line_test_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub drill_line_test: DrillLineTest,
     /// hide.DRILL_DIG_POINT (an Evo Goblin Drill's dig point, `drill_pass`, DrillRun::from). Added after SNAPSHOT_FORMAT
-    /// 20; the default is the old arm, `Stays`, what a battle saved before it ran.
-    #[serde(default = "drill_dig_point_default")]
+    /// 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub drill_dig_point: DrillDigPoint,
     /// spawner.EVO_WITCH_WAVE_SPAWN_SPEED (an Evo Witch's interval wave clock, `witch_wave_pass`, EvoBoard::witch_wave_ms).
-    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `TickMs`, what a battle saved before it ran.
-    #[serde(default = "evo_witch_wave_spawn_speed_default")]
+    /// Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub evo_witch_wave_spawn_speed: EvoWitchWaveSpawnSpeed,
     /// transform.BECAME_BUILDING_TARGET (a just-turned building's targetability, `can_target`, Scratch::became_building).
-    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `AtOnce`, what a battle saved before it ran.
-    #[serde(default = "became_building_target_default")]
+    /// Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub became_building_target: BecameBuildingTarget,
     /// spawner.RELEASE_WATER_POINT (three releases' water points, `releases_keep_water`). Added after SNAPSHOT_FORMAT 20;
-    /// the default is the old arm, `NearestPassableGround`, what a battle saved before it ran.
-    #[serde(default = "release_water_point_default")]
+    /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub release_water_point: ReleaseWaterPoint,
     /// spawner.DEATH_SPAWN_BIRTH_TARGET (a slide ring member's birth target, `phase_reap`, Scratch::birth_targets). Added
-    /// after SNAPSHOT_FORMAT 20; the default is the old arm, `None`, what a battle saved before it ran.
-    #[serde(default = "death_spawn_birth_target_default")]
+    /// after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub death_spawn_birth_target: DeathSpawnBirthTarget,
     /// combat.DASH_STAND_CLOCK (a dash stand's clock, `phase_path16402_for`, Entities::dash_stand_ms). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `Ticks`, what a battle saved before it ran.
-    #[serde(default = "dash_stand_clock_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_stand_clock: DashStandClock,
     /// spells.CROWN_SQUARE_HALF_SIDE (a crown tower's square half-side). Added after SNAPSHOT_FORMAT 20; the default is the
     /// old arm, `Fixed1000`, what a battle saved before it ran.
-    #[serde(default = "crown_square_half_side_default")]
     pub crown_square_half_side: CrownSquareHalfSide,
     /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS (a building-standing spell's NO_DEPLOY cells). Added after SNAPSHOT_FORMAT
     /// 20; the default is the old arm, `Refuse`, what a battle saved before it ran.
@@ -2436,120 +2196,91 @@ pub struct Calib {
     pub spell_as_deploy_no_deploy_cells: SpellAsDeployNoDeployCells,
     /// spawner.DESTROY_AT_LIMIT (a DestroyAtLimit spawner's leave). Added after SNAPSHOT_FORMAT 20; the default is the old
     /// arm, `Stays`, what a battle saved before it ran.
-    #[serde(default = "destroy_at_limit_default")]
     pub destroy_at_limit: DestroyAtLimit,
     /// spawner.SPAWN_CHARACTER_WITH_DEPLOY (a SpawnCharacterWithDeploy row's unit deploy). Added after SNAPSHOT_FORMAT 20;
-    /// the default is the old arm, `SpawnedDeployTime`, what a battle saved before it ran.
-    #[serde(default = "spawn_character_with_deploy_default")]
+    /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub spawn_character_with_deploy: SpawnCharacterWithDeploy,
     /// hide.LANE_SWITCH_UNDER_TICK (a lane switch's under-ground tick). Added after SNAPSHOT_FORMAT 20; the default is the
     /// old arm, `FirstStep`, what a battle saved before it ran.
-    #[serde(default = "lane_switch_under_tick_default")]
     pub lane_switch_under_tick: LaneSwitchUnderTick,
     /// targeting.LANE_SWITCH_TARGET (a lane switch's target under ground). Added after SNAPSHOT_FORMAT 20; the default is
     /// the old arm, `Rescans`, what a battle saved before it ran.
-    #[serde(default = "lane_switch_target_default")]
     pub lane_switch_target: LaneSwitchTarget,
     /// status.ICE_FIND_OWN_MARK (a Hero Ice Wizard's own marks). Added after SNAPSHOT_FORMAT 20; the default is the old
     /// arm, `AnyHero`, what a battle saved before it ran.
-    #[serde(default = "ice_find_own_mark_default")]
     pub ice_find_own_mark: IceFindOwnMark,
-    /// spawner.ICE_KILL_CUBE_TICK (a kill-fired cube's tick). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `KillPlus3`, what a battle saved before it ran.
-    #[serde(default = "ice_kill_cube_tick_default")]
+    /// spawner.ICE_KILL_CUBE_TICK (a kill-fired cube's tick). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ice_kill_cube_tick: IceKillCubeTick,
     /// spawner.ICE_CUBE_HERO_DEATH (a Hero Ice Wizard's death after its find). Added after SNAPSHOT_FORMAT 20; the default
     /// is the old arm, `CubeComes`, what a battle saved before it ran.
-    #[serde(default = "ice_cube_hero_death_default")]
     pub ice_cube_hero_death: IceCubeHeroDeath,
     /// status.SHOT_AREA_ATTRACT_ONSET (a shot's pulling area's first pull). Added after SNAPSHOT_FORMAT 20; the default is
     /// the old arm, `AsCastArea`, what a battle saved before it ran.
-    #[serde(default = "shot_area_attract_onset_default")]
     pub shot_area_attract_onset: ShotAreaAttractOnset,
     /// spawner.DEATH_SLIDE_TARGET (a sliding member's target decisions). Added after SNAPSHOT_FORMAT 20; the default is the
     /// old arm, `HeldToSlideEnd`, what a battle saved before it ran.
-    #[serde(default = "death_slide_target_default")]
     pub death_slide_target: DeathSlideTarget,
     /// combat.DASH_STAND_STUN_HOLD (a held dasher's stand, `phase_path16402_for`, Entities::dash_paused). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `Ends`, what a battle saved before it ran.
-    #[serde(default = "dash_stand_stun_hold_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub dash_stand_stun_hold: DashStandStunHold,
     /// combat.DASH_STUN (a held timed jump, `phase_path16402_for`). Added after SNAPSHOT_FORMAT 20; the default is the old
     /// arm, `EndsWhereItStands`, what a battle saved before it ran.
-    #[serde(default = "dash_stun_default")]
     pub dash_stun: DashStun,
     /// knockback.CREATION_STEP_OFFSET (a creation-tick knock's first step, `apply_effects`). Added after SNAPSHOT_FORMAT
-    /// 20; the default is the old arm, `Unrotated`, what a battle saved before it ran.
-    #[serde(default = "creation_step_offset_default")]
+    /// 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub creation_step_offset: CreationStepOffset,
     /// combat.SURGE_SECOND_BOLT (a surge hit's second bolt, `surge_bolts`). Added after SNAPSHOT_FORMAT 20; the default is
     /// the old arm, `NearestEachHit`, what a battle saved before it ran.
-    #[serde(default = "surge_second_bolt_default")]
     pub surge_second_bolt: SurgeSecondBolt,
     /// hide.DRILL_UNDER_HELD (a dug drill's holders, target.rs `drill_under_dropped`). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, `Kept`, what a battle saved before it ran.
-    #[serde(default = "drill_under_held_default")]
     pub drill_under_held: DrillUnderHeld,
     /// status.ICE_CUBE_ATTRACT (a cube under a pull, `phase_path16402_for`'s attract pre-pass). Added after SNAPSHOT_FORMAT
-    /// 20; the default is the old arm, `Unpulled`, what a battle saved before it ran.
-    #[serde(default = "ice_cube_attract_default")]
+    /// 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ice_cube_attract: IceCubeAttract,
     /// status.ICE_RELEASE_WALK (a let-go unit's walk, `phase_path16402_for`). Added after SNAPSHOT_FORMAT 20; the default
     /// is the old arm, `Replans`, what a battle saved before it ran.
-    #[serde(default = "ice_release_walk_default")]
     pub ice_release_walk: IceReleaseWalk,
     /// combat.SPIN_TARGETS (what a Hero Valkyrie's spin seeker and chain take, `spin_pick`). Added after SNAPSHOT_FORMAT
-    /// 20; the default is the old arm, `Troops`, what a battle saved before it ran.
-    #[serde(default = "spin_targets_default")]
+    /// 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub spin_targets: SpinTargets,
     /// combat.SPIN_CHAIN_END (a Hero Valkyrie's spent chain, `spin_seek`). Added after SNAPSHOT_FORMAT 20; the default is
     /// the old arm, `Ends`, what a battle saved before it ran.
-    #[serde(default = "spin_chain_end_default")]
     pub spin_chain_end: SpinChainEnd,
     /// combat.SPIN_BLOWS (a Hero Valkyrie's blows, `spin_seek` and `spin_pass`). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, `AfterMove`, what a battle saved before it ran.
-    #[serde(default = "spin_blows_default")]
     pub spin_blows: SpinBlows,
     /// targeting.CONTAINER_RING_RANK (a container ring member's target rank, target.rs `key`, Entities::ring_rank). Added
-    /// after SNAPSHOT_FORMAT 20; the default is the old arm, `None`, what a battle saved before it ran.
-    #[serde(default = "container_ring_rank_default")]
+    /// after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub container_ring_rank: ContainerRingRank,
     /// spawner.CONTAINER_SLIDE_END (a container ring member's slide end and step count, `slide_end_points`,
     /// `release_fuse_end`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `RingPoint`, what a battle saved
     /// before it ran.
-    #[serde(default = "container_slide_end_default")]
     pub container_slide_end: ContainerSlideEnd,
     /// spells.REROLL_LOG_FIRST_HIT (the re-roll log's first hit, `reroll_pass` and `reroll_logs`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `NextTick`, what a battle saved before it ran.
-    #[serde(default = "reroll_log_first_hit_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub reroll_log_first_hit: RerollLogFirstHit,
     /// status.ICE_RELEASE_PRESS (a waiting press's start after a cube's let-go, `fire_scheduled`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `WithTheWalk`, what a battle saved before it ran.
-    #[serde(default = "ice_release_press_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ice_release_press: IceReleasePress,
     /// collision.REROLL_RIDE_BODY (a re-rolled Barbarian's body on its ride, `reroll_bodiless_at`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `HeldBody`, what a battle saved before it ran.
-    #[serde(default = "reroll_ride_body_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub reroll_ride_body: RerollRideBody,
     /// status.DEFLECT_TRIGGER_TICK (the tick the Monk's Deflect lands, `press_ability_button`). Added after SNAPSHOT_FORMAT
     /// 20; the default is the old arm, `WholeTicks`, what a battle saved before it ran.
     #[serde(default = "deflect_trigger_tick_default")]
     pub deflect_trigger_tick: DeflectTriggerTick,
     /// combat.SPIN_REACH_STEP (a Hero Valkyrie's tick after her last reach, `spin_pass` and `spin_steps_once`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `Stands`, what a battle saved before it ran.
-    #[serde(default = "spin_reach_step_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub spin_reach_step: SpinReachStep,
     /// spawner.THROWN_UNIT_FIRST_UPDATE (a thrown trooper's first update, `throw_pass`). Added after SNAPSHOT_FORMAT 20;
-    /// the default is the old arm, `NextTick`, what a battle saved before it ran.
-    #[serde(default = "thrown_unit_first_update_default")]
+    /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub thrown_unit_first_update: ThrownUnitFirstUpdate,
     /// combat.THROW_LANDING_BLOW (a throw's landing blow, `throw_pass`, BattleState::throw_blows). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `LandingTick`, what a battle saved before it ran.
-    #[serde(default = "throw_landing_blow_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub throw_landing_blow: ThrowLandingBlow,
     /// spawner.FIXED_RING_FACING (a fixed-ring building's targets and facing, `phase_reap`). Added after SNAPSHOT_FORMAT
-    /// 20; the default is the old arm, `Forward`, what a battle saved before it ran.
-    #[serde(default = "fixed_ring_facing_default")]
+    /// 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub fixed_ring_facing: FixedRingFacing,
     /// combat.DEFLECT_RETURN_TOWER_SHARE (what a returned shot deals a crown tower, `step_projectiles`). Added after
     /// SNAPSHOT_FORMAT 20; the default is the old arm, `Whole`, what a battle saved before it ran.
@@ -2561,8 +2292,7 @@ pub struct Calib {
     #[serde(default = "reroll_hold_end_default")]
     pub reroll_hold_end: RerollHoldEnd,
     /// status.ATTRACT_VICTIM_ONSET (the units a pull moves on a tick, `phase_path16402_for`). Added after SNAPSHOT_FORMAT
-    /// 20; the default is the old arm, `SameTick`, what a battle saved before it ran.
-    #[serde(default = "attract_victim_onset_default")]
+    /// 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub attract_victim_onset: AttractVictimOnset,
     /// rider.OFFSET_FACING (the facing an arc rider's offset reads, `note_mount_facings`). Added after SNAPSHOT_FORMAT 20;
     /// the default is the old arm, `TickStart`, what a battle saved before it ran.
@@ -2577,24 +2307,20 @@ pub struct Calib {
     #[serde(default = "ice_release_spawner_default")]
     pub ice_release_spawner: IceReleaseSpawner,
     /// spawner.SPAWN_SPEED_READ (the tick a spawner's clock reads its buffs on, `spawner_pass`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `MovePhase`, what a battle saved before it ran.
-    #[serde(default = "spawn_speed_read_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub spawn_speed_read: SpawnSpeedRead,
     /// combat.SIEGE_END_TICK (the siege's end tick, `siege_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old
     /// arm, `BuffEnd`, what a battle saved before it ran.
-    #[serde(default = "siege_end_tick_default")]
     pub siege_end_tick: SiegeEndTick,
     /// combat.CHAIN_HOP_REACH (the base chained shot's hop reach, combat.rs `chain_next`). Added after SNAPSHOT_FORMAT 20;
     /// the default is the old arm, `Inclusive`, what a battle saved before it ran.
     #[serde(default = "chain_hop_reach_default")]
     pub chain_hop_reach: ChainHopReach,
     /// combat.DIRECT_NON_HOMING_SHOT (how a direct non-homing shot starts and aims, combat.rs `fire`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `FollowsTarget`, what a battle saved before it ran.
-    #[serde(default = "direct_non_homing_shot_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub direct_non_homing_shot: DirectNonHomingShot,
     /// combat.DEFLECT_CATCH (where a deflecting champion's area catches a shot, `step_projectiles`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `FlatEdge`, what a battle saved before it ran.
-    #[serde(default = "deflect_catch_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub deflect_catch: DeflectCatch,
     /// match.DELAYED_PLAY_HAND (when a delayed play's hand card cycles, state.rs `deploy_slot`). Added after
     /// SNAPSHOT_FORMAT 20; the default is the old arm, `CyclesAtRun`, what a battle saved before it ran.
@@ -2603,87 +2329,68 @@ pub struct Calib {
     /// spawner.DEATH_PROJECTILE_WATER_POINT (the point of a death projectile's unit dropped on water, state.rs
     /// `death_shot_land_point`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `HalfCellCentre`, what a
     /// battle saved before it ran.
-    #[serde(default = "death_projectile_water_point_default")]
     pub death_projectile_water_point: DeathProjectileWaterPoint,
     /// combat.GUARD_LANDING_STRAIGHT_SHOT (a straight shot on a charging or landed guard, combat.rs `straight_hits`). Added
-    /// after SNAPSHOT_FORMAT 20; the default is the old arm, `Met`, what a battle saved before it ran.
-    #[serde(default = "guard_landing_straight_shot_default")]
+    /// after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_landing_straight_shot: GuardLandingStraightShot,
     /// enchant.LAUNCH_TARGETS (the Rune Giant's launch targets, state.rs `enchant_claim`). Added after SNAPSHOT_FORMAT 20;
-    /// the default is the old arm, `PickedAtLook`, what a battle saved before it ran.
-    #[serde(default = "enchant_launch_targets_default")]
+    /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub enchant_launch_targets: EnchantLaunchTargets,
     /// combat.KILL_HEAL_SIZE_LEVEL (the Evo P.E.K.K.A.'s kill-heal size of a champion, state.rs `kill_heals`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `OwnLadderOrMaximum`, what a battle saved before it ran.
-    #[serde(default = "kill_heal_size_level_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub kill_heal_size_level: KillHealSizeLevel,
     /// status.CROWN_PULSE_SHARE (a damage-over-time pulse's share on a crown tower, spell.rs `crown_per_second_share`).
-    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `PulsePercent`, what a battle saved before it ran.
-    #[serde(default = "crown_pulse_share_default")]
+    /// Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub crown_pulse_share: CrownPulseShare,
     /// spells.FIREWORKS_SCHEDULE (the Evo Firecracker's fireworks schedule, spell.rs `attached_area`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `OneHitSpeed`, what a battle saved before it ran.
-    #[serde(default = "fireworks_schedule_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub fireworks_schedule: FireworksSchedule,
     /// status.LEVEL_SET_PHASE (the tick phase the hero's level set runs in, `fire_ability`). Added after SNAPSHOT_FORMAT
     /// 20; the default is the old arm, `StatusPhase`, what a battle saved before it ran.
     #[serde(default = "level_set_phase_default")]
     pub level_set_phase: LevelSetPhase,
     /// spells.CAPTURE_TARGETABILITY (an Evo Giant Snowball's joined captive as a target). Added after SNAPSHOT_FORMAT 20;
-    /// the default is the old arm, `Targetable`, what a battle saved before it ran.
-    #[serde(default = "capture_targetability_default")]
+    /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub capture_targetability: CaptureTargetability,
     /// targeting.GHOST_PAIR_HIDDEN (the Evo Royal Ghost's pair: which of its hits make one, state.rs `evo_after_fire`).
-    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `HitWindow`, what a battle saved before it ran.
-    #[serde(default = "ghost_pair_hidden_default")]
+    /// Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ghost_pair_hidden: GhostPairHidden,
     /// combat.WARP_BACK_DASH_SIGHT (the Boss Bandit's dash's first sight across her warp back, state.rs `magic_warps`).
-    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `Kept`, what a battle saved before it ran.
-    #[serde(default = "warp_back_dash_sight_default")]
+    /// Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub warp_back_dash_sight: WarpBackDashSight,
     /// spawner.ICE_KILL_LAUNCH (whether a kamikaze's launch is the Hero Ice Wizard's kill, combat.rs `launched_kamikaze`).
-    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `Counted`, what a battle saved before it ran.
-    #[serde(default = "ice_kill_launch_default")]
+    /// Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ice_kill_launch: IceKillLaunch,
     /// spawner.TROOP_SLIDE_END (a dying troop's slide end beside an arena edge, state.rs `slide_end_points`, `phase_reap`).
-    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `RingPoint`, what a battle saved before it ran.
-    #[serde(default = "troop_slide_end_default")]
+    /// Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub troop_slide_end: TroopSlideEnd,
     /// status.RING_STOP_LANDING (how an Evo Tesla ring's stop lands, state.rs `ring_pass`). Added after SNAPSHOT_FORMAT 20;
-    /// the default is the old arm, `BuffOnly`, what a battle saved before it ran.
-    #[serde(default = "ring_stop_landing_default")]
+    /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ring_stop_landing: RingStopLanding,
     /// spells.RING_BUILDING_REACH (how an Evo Tesla ring reaches a building, state.rs `ring_pass`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `RadiusPlusTargetRadius`, what a battle saved before it ran.
-    #[serde(default = "ring_building_reach_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ring_building_reach: RingBuildingReach,
     /// rider.OFFSET_DEGREE (the whole degree an arc rider's offset reads its mount's heading at). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `Rounded`, what a battle saved before it ran.
-    #[serde(default = "rider_offset_degree_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub rider_offset_degree: RiderOffsetDegree,
     /// targeting.DOOMED_LIFETIME_TARGET (the doomed set's troops with a LifeTime, state.rs `lifetime_troops_undoomed`).
-    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `Doomed`, what a battle saved before it ran.
-    #[serde(default = "doomed_lifetime_target_default")]
+    /// Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub doomed_lifetime_target: DoomedLifetimeTarget,
     /// targeting.DOOMED_ETA (the doomed set's ETA of a shot in flight, combat.rs `doom_eta_ms`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `Steps`, what a battle saved before it ran.
-    #[serde(default = "doomed_eta_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub doomed_eta: DoomedEta,
     /// status.LIFT_DESCENT_STEP (the Hero Wizard's step on his descent's tick, state.rs `lift_descent_step`). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, `Stands`, what a battle saved before it ran.
-    #[serde(default = "lift_descent_step_default")]
+    /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub lift_descent_step: LiftDescentStep,
     /// combat.FAN_AIM_TURN (the Hunter's pellet aims, combat.rs `fire`). Added after SNAPSHOT_FORMAT 20; the default is the
     /// old arm, `ExactTurn`, what a battle saved before it ran.
-    #[serde(default = "fan_aim_turn_default")]
     pub fan_aim_turn: FanAimTurn,
     /// combat.COLLISION_HITS (a Hunter pellet's hits, combat.rs `straight_hits`). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, `EveryUnitInReach`, what a battle saved before it ran.
     #[serde(default = "collision_hits_default")]
     pub collision_hits: CollisionHits,
     /// pathfinding.ICE_CUBE_REPLAN (a Hero Ice Wizard's cube in its side's replan epoch, state.rs `build_obstacles`). Added
-    /// after SNAPSHOT_FORMAT 20; the default is the old arm, `Unarmed`, what a battle saved before it ran.
-    #[serde(default = "ice_cube_replan_default")]
+    /// after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ice_cube_replan: IceCubeReplan,
     /// placement.TAP_REFUSAL (which troop and building taps are refused, which moved). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, `TouchedCells`, what a battle saved before it ran.
@@ -3306,9 +3013,6 @@ fn strike_hp_rank_default() -> StrikeHpRank {
     StrikeHpRank::CurrentHp
 }
 
-fn strike_reach_default() -> StrikeReach {
-    StrikeReach::EdgeNowAndNext
-}
 
 fn strike_area_end_default() -> StrikeAreaEnd {
     StrikeAreaEnd::AtLifeEnd
@@ -3366,17 +3070,8 @@ fn deflect_buff_landing_default() -> DeflectBuffLanding {
     DeflectBuffLanding::AtTrigger
 }
 
-fn warp_law_default() -> WarpLaw {
-    WarpLaw::Client15535Ladder
-}
 
-fn attached_area_timing_default() -> AttachedAreaTiming {
-    AttachedAreaTiming::FirstMsOffset
-}
 
-fn evo_barrel_drop_tick_default() -> EvoBarrelDropTick {
-    EvoBarrelDropTick::Client15535Fuse
-}
 
 fn lift_timing_default() -> LiftTiming {
     LiftTiming::EngineReading
@@ -3386,9 +3081,6 @@ fn tower_troop_damage_ladder_default() -> TowerTroopDamageLadder {
     TowerTroopDamageLadder::TowerLadder
 }
 
-fn spawn_pathfind_morph_area_default() -> SpawnPathfindMorphArea {
-    SpawnPathfindMorphArea::AtSurface
-}
 
 fn range_point_shot_default() -> RangePointShot {
     RangePointShot::ToTarget
@@ -3402,365 +3094,110 @@ fn ramp_press_hold_default() -> RampPressHold {
     RampPressHold::Reset
 }
 
-fn guard_charge_immunity_default() -> GuardChargeImmunity {
-    GuardChargeImmunity::None
-}
 
-fn guard_push_attack_reset_default() -> GuardPushAttackReset {
-    GuardPushAttackReset::Frozen
-}
 
-fn dash_chain_targets_default() -> DashChainTargets {
-    DashChainTargets::Troops
-}
 
-fn dash_trigger_building_default() -> DashTriggerBuilding {
-    DashTriggerBuilding::CentrePlusRadius
-}
 
-fn hide_held_through_default() -> HeldThroughHide {
-    HeldThroughHide::Dropped
-}
 
 fn tower_troop_burst_default() -> TowerTroopBurst {
     TowerTroopBurst::RowHitSpeed
 }
 
-fn chain_hop_dead_target_default() -> ChainHopDeadTarget {
-    ChainHopDeadTarget::Ends
-}
 
-fn guard_landing_hits_default() -> GuardLandingHits {
-    GuardLandingHits::ChargeStepsOnly
-}
 
-fn guard_press_hold_default() -> GuardPressHold {
-    GuardPressHold::TableTime
-}
 
-fn building_deploy_last_tick_default() -> BuildingDeployLastTick {
-    BuildingDeployLastTick::AfterCountdown
-}
 
-fn deploy_water_edge_default() -> DeployWaterEdge {
-    DeployWaterEdge::EveryDeployingUnit
-}
 
-fn guard_press_contact_default() -> GuardPressContact {
-    GuardPressContact::Pushed
-}
 
-fn guard_birth_point_default() -> GuardBirthPoint {
-    GuardBirthPoint::Client15535FixedOffset
-}
 
-fn guard_free_tick_default() -> GuardFreeTick {
-    GuardFreeTick::FreeOnArrivalPlus1
-}
 
-fn summon_lane_flip_scope_default() -> SummonLaneFlipScope {
-    SummonLaneFlipScope::EverySummon
-}
 
-fn pulsing_area_life_default() -> PulsingAreaLife {
-    PulsingAreaLife::LifeExclusive
-}
 
-fn line_territory_default() -> LineTerritory {
-    LineTerritory::OwnHalf
-}
 
-fn warp_back_cloak_default() -> WarpBackCloak {
-    WarpBackCloak::WithTheTrigger
-}
 
-fn dash_immune_hits_default() -> DashImmuneHits {
-    DashImmuneHits::Discarded
-}
 
-fn live_spawn_area_birth_default() -> LiveSpawnAreaBirth {
-    LiveSpawnAreaBirth::SeenOnBirthTick
-}
 
-fn dash_end_contact_default() -> DashEndContact {
-    DashEndContact::EndTickBody
-}
 
-fn strike_tie_break_default() -> StrikeTieBreak {
-    StrikeTieBreak::EarliestCreated
-}
 
-fn own_area_buffs_while_attached_default() -> OwnAreaBuffsWhileAttached {
-    OwnAreaBuffsWhileAttached::Immune
-}
 
-fn tether_monster_gone_default() -> TetherMonsterGone {
-    TetherMonsterGone::RunEnds
-}
 
-fn guard_press_attract_default() -> GuardPressAttract {
-    GuardPressAttract::Pulled
-}
 
-fn member_water_point_default() -> MemberWaterPoint {
-    MemberWaterPoint::NearestPassableGround
-}
 
-fn throw_pick_default() -> ThrowPick {
-    ThrowPick::GroundTroopsCentreInRadius
-}
 
-fn rolling_hit_sweep_default() -> RollingHitSweep {
-    RollingHitSweep::SweptPrevToCur
-}
 
-fn rolling_spares_leapers_default() -> RollingSparesLeapers {
-    RollingSparesLeapers::Hits
-}
 
-fn doomed_enchant_bonus_default() -> DoomedEnchantBonus {
-    DoomedEnchantBonus::Counted
-}
 
-fn snipe_tower_filter_default() -> SnipeTowerFilter {
-    SnipeTowerFilter::FilterTowersColumn
-}
 
-fn flag_press_window_default() -> FlagPressWindow {
-    FlagPressWindow::WindowOnly
-}
 
-fn dash_stand_contact_default() -> DashStandContact {
-    DashStandContact::Pushed
-}
 
-fn dash_stand_retarget_default() -> DashStandRetarget {
-    DashStandRetarget::Cancelled
-}
 
-fn roll_release_water_point_default() -> RollReleaseWaterPoint {
-    RollReleaseWaterPoint::NearestPassableGround
-}
 
-fn spawn_pathfind_surface_contact_default() -> SpawnPathfindSurfaceContact {
-    SpawnPathfindSurfaceContact::BodyOnSurface
-}
 
-fn live_spawn_roll_birth_default() -> LiveSpawnRollBirth {
-    LiveSpawnRollBirth::HitOnBirthTick
-}
 
 fn warp_back_landing_default() -> WarpBackLanding {
     WarpBackLanding::NominalPoint
 }
 
-fn shield_tick_sum_default() -> ShieldTickSum {
-    ShieldTickSum::TickSum
-}
 
-fn on_buff_hold_contact_default() -> OnBuffHoldContact {
-    OnBuffHoldContact::Pushed
-}
 
-fn guard_landing_push_default() -> GuardLandingPush {
-    GuardLandingPush::StopsAtArrival
-}
 
-fn evo_barrel_decoy_points_default() -> EvoBarrelDecoyPoints {
-    EvoBarrelDecoyPoints::MirroredCastOwnFormation
-}
 
-fn hit_stun_span_default() -> HitStunSpan {
-    HitStunSpan::FromLandingTick
-}
 
-fn cage_deploy_take_default() -> CageDeployTake {
-    CageDeployTake::OnDeployEnd
-}
 
-fn cage_hold_start_default() -> CageHoldStart {
-    CageHoldStart::AtGrab
-}
 
-fn evo_kill_heal_default() -> EvoKillHeal {
-    EvoKillHeal::BuffAtKill
-}
 
-fn lost_target_shot_default() -> LostTargetShot {
-    LostTargetShot::Cancel
-}
 
-fn tower_troop_cooking_default() -> TowerTroopCooking {
-    TowerTroopCooking::NotCooked
-}
 
-fn area_effect_on_hit_default() -> AreaEffectOnHit {
-    AreaEffectOnHit::NotRead
-}
 
 fn spawn_area_first_pulse_default() -> SpawnAreaFirstPulse {
     SpawnAreaFirstPulse::FrequencyLessTick
 }
 
-fn guard_water_landing_default() -> GuardWaterLanding {
-    GuardWaterLanding::InWater
-}
 
-fn uppercut_throw_aim_default() -> UppercutThrowAim {
-    UppercutThrowAim::OwnKing
-}
 
-fn ramp_hook_reset_default() -> RampHookReset {
-    RampHookReset::Kept
-}
 
-fn ramp_level_drop_default() -> RampLevelDrop {
-    RampLevelDrop::WithTheCount
-}
 
-fn deploy_area_birth_contact_default() -> DeployAreaBirthContact {
-    DeployAreaBirthContact::Pushed
-}
 
-fn capture_roll_strikes_default() -> CaptureRollStrikes {
-    CaptureRollStrikes::CaptureTickOnly
-}
 
-fn death_blow_victim_point_default() -> DeathBlowVictimPoint {
-    DeathBlowVictimPoint::DeathTickReap
-}
 
-fn after_hits_heal_pulse_default() -> AfterHitsHealPulse {
-    AfterHitsHealPulse::FrequencyLessTick
-}
 
-fn hide_hiding_damage_window_default() -> HidingDamageWindow {
-    HidingDamageWindow::ShutAtHide
-}
 
-fn tower_hold_hit_started_default() -> TowerHoldHitStarted {
-    TowerHoldHitStarted::EveryTick
-}
 
-fn guard_birth_pass_through_default() -> GuardBirthPassThrough {
-    GuardBirthPassThrough::Hit
-}
 
-fn dash_immune_push_default() -> DashImmunePush {
-    DashImmunePush::Pushed
-}
 
-fn switch_tick_walk_default() -> SwitchTickWalk {
-    SwitchTickWalk::Walks
-}
 
-fn dash_kill_retarget_default() -> DashKillRetarget {
-    DashKillRetarget::AtOnce
-}
 
-fn leap_target_scan_default() -> LeapTargetScan {
-    LeapTargetScan::Scans
-}
 
-fn buff_death_spawn_facing_default() -> BuffDeathSpawnFacing {
-    BuffDeathSpawnFacing::OwnSideForward
-}
 
-fn straight_shot_range_end_default() -> StraightShotRangeEnd {
-    StraightShotRangeEnd::GoneBeforeAim
-}
 
-fn strike_dash_immune_default() -> StrikeDashImmune {
-    StrikeDashImmune::Picked
-}
 
-fn clone_slide_water_default() -> CloneSlideWater {
-    CloneSlideWater::Settled
-}
 
-fn guard_birth_goal_default() -> GuardBirthGoal {
-    GuardBirthGoal::LaneTower
-}
 
 fn enchant_guard_charge_default() -> EnchantGuardCharge {
     EnchantGuardCharge::Uncounted
 }
 
-fn enchant_on_buff_hold_walk_default() -> EnchantOnBuffHoldWalk {
-    EnchantOnBuffHoldWalk::StandsInReach
-}
 
-fn warp_walk_step_default() -> WarpWalkStep {
-    WarpWalkStep::WarpOnly
-}
 
-fn uppercut_count_default() -> UppercutCount {
-    UppercutCount::HitsAndDashBlows
-}
 
-fn variable_damage_ladder_walk_default() -> VariableDamageLadderWalk {
-    VariableDamageLadderWalk::StandsAfterLadder
-}
 
-fn guard_landing_avoidance_default() -> GuardLandingAvoidance {
-    GuardLandingAvoidance::Scanned
-}
 
-fn load_first_hit_hold_default() -> LoadFirstHitHold {
-    LoadFirstHitHold::Held
-}
 
-fn building_keep_reach_default() -> BuildingKeepReach {
-    BuildingKeepReach::RangePlusExtension
-}
 
-fn dash_immune_buffs_default() -> DashImmuneBuffs {
-    DashImmuneBuffs::Landed
-}
 
-fn press_load_timer_default() -> PressLoadTimer {
-    PressLoadTimer::Zeroed
-}
 
-fn ramp_knock_reset_default() -> RampKnockReset {
-    RampKnockReset::Kept
-}
 
-fn variable_damage_immune_target_default() -> VariableDamageImmuneTarget {
-    VariableDamageImmuneTarget::Taken
-}
 
-fn warp_strike_reveal_default() -> WarpStrikeReveal {
-    WarpStrikeReveal::WithTheShot
-}
 
-fn pulse_edge_default() -> PulseEdge {
-    PulseEdge::Inclusive
-}
 
-fn dash_target_scan_default() -> DashTargetScan {
-    DashTargetScan::Scans
-}
 
 fn uppercut_flight_hold_default() -> UppercutFlightHold {
     UppercutFlightHold::StunFromFirstStep
 }
 
-fn uppercut_root_window_default() -> UppercutRootWindow {
-    UppercutRootWindow::OnDelay
-}
 
-fn dash_stand_heading_default() -> DashStandHeading {
-    DashStandHeading::Counted
-}
 
-fn warp_pick_default() -> WarpPick {
-    WarpPick::AtPress
-}
 
-fn guard_landing_area_default() -> GuardLandingArea {
-    GuardLandingArea::Hit
-}
 
 fn uppercut_finish_default() -> UppercutFinish {
     UppercutFinish::SwingRunsOn
@@ -3770,325 +3207,112 @@ fn uppercut_stand_contact_default() -> UppercutStandContact {
     UppercutStandContact::Pushed
 }
 
-fn uppercut_stand_dash_default() -> UppercutStandDash {
-    UppercutStandDash::Runs
-}
 
 fn warp_return_free_default() -> WarpReturnFree {
     WarpReturnFree::Held
 }
 
-fn guard_charge_buildings_default() -> GuardChargeBuildings {
-    GuardChargeBuildings::Troops
-}
 
-fn dash_start_contact_default() -> DashStartContact {
-    DashStartContact::StartTickBody
-}
 
-fn hook_water_landing_default() -> HookWaterLanding {
-    HookWaterLanding::InWater
-}
 
-fn doomed_heal_buff_default() -> DoomedHealBuff {
-    DoomedHealBuff::Ignored
-}
 
-fn army_general_clamp_default() -> ArmyGeneralClamp {
-    ArmyGeneralClamp::Unclamped
-}
 
 fn hook_drag_rounding_default() -> HookDragRounding {
     HookDragRounding::Subtile
 }
 
-fn pingpong_wait_reset_default() -> PingpongWaitReset {
-    PingpongWaitReset::Reset
-}
 
-fn guard_charge_leap_default() -> GuardChargeLeap {
-    GuardChargeLeap::Hit
-}
 
 fn uppercut_stand_victim_default() -> UppercutStandVictim {
     UppercutStandVictim::Enters
 }
 
-fn chase_hold_backwards_default() -> ChaseHoldBackwards {
-    ChaseHoldBackwards::ChaseLimit
-}
 
-fn reflect_while_held_default() -> ReflectWhileHeld {
-    ReflectWhileHeld::Answers
-}
 
-fn hook_drag_speed_default() -> HookDragSpeed {
-    HookDragSpeed::Constant510
-}
 
-fn shield_break_resets_attack_default() -> ShieldBreakResetsAttack {
-    ShieldBreakResetsAttack::Kept
-}
 
-fn reroll_hide_window_default() -> RerollHideWindow {
-    RerollHideWindow::AtTrigger
-}
 
-fn taunt_ends_wait_default() -> TauntEndsWait {
-    TauntEndsWait::Waits
-}
 
-fn deploy_area_character_first_frame_default() -> DeployAreaCharacterFirstFrame {
-    DeployAreaCharacterFirstFrame::SeenOnCreationTick
-}
 
-fn load_first_hit_corpse_switch_default() -> LoadFirstHitCorpseSwitch {
-    LoadFirstHitCorpseSwitch::KeptInReach
-}
 
-fn guard_push_rearm_default() -> GuardPushRearm {
-    GuardPushRearm::KeepFaster
-}
 
-fn dash_stand_attack_default() -> DashStandAttack {
-    DashStandAttack::AttackEndsStand
-}
 
-fn selector_reach_default() -> SelectorReach {
-    SelectorReach::RadiusPlusTargetRadius
-}
 
-fn on_buff_hold_attract_default() -> OnBuffHoldAttract {
-    OnBuffHoldAttract::Pulled
-}
 
 fn evo_barrel_offset_frame_default() -> EvoBarrelOffsetFrame {
     EvoBarrelOffsetFrame::OwnerFrame
 }
 
-fn dash_target_death_default() -> DashTargetDeath {
-    DashTargetDeath::Ends
-}
 
 fn guard_charge_attract_default() -> GuardChargeAttract {
     GuardChargeAttract::Pulled
 }
 
-fn guard_knocked_charge_default() -> GuardKnockedCharge {
-    GuardKnockedCharge::Charges
-}
 
-fn lift_cast_end_shot_default() -> LiftCastEndShot {
-    LiftCastEndShot::Dropped
-}
 
-fn lane_switch_first_step_contact_default() -> LaneSwitchFirstStepContact {
-    LaneSwitchFirstStepContact::Tunnel
-}
 
-fn creation_hit_knock_default() -> CreationHitKnock {
-    CreationHitKnock::NextTick
-}
 
-fn ice_find_marks_default() -> IceFindMarks {
-    IceFindMarks::EitherMark
-}
 
-fn ice_release_attack_default() -> IceReleaseAttack {
-    IceReleaseAttack::WithTheWalk
-}
 
-fn tunnel_shot_default() -> TunnelShot {
-    TunnelShot::Lands
-}
 
-fn troop_splash_crown_reach_default() -> TroopSplashCrownReach {
-    TroopSplashCrownReach::Disc
-}
 
 fn building_territory_default() -> BuildingTerritory {
     BuildingTerritory::OwnHalf
 }
 
-fn ice_release_target_default() -> IceReleaseTarget {
-    IceReleaseTarget::WithTheWalk
-}
 
-fn area_spawn_facing_default() -> AreaSpawnFacing {
-    AreaSpawnFacing::SideForward
-}
 
-fn barrage_landing_phase_default() -> BarrageLandingPhase {
-    BarrageLandingPhase::AfterAttackBeforeMove
-}
 
-fn evo_barrel_extra_at_death_default() -> EvoBarrelExtraAtDeath {
-    EvoBarrelExtraAtDeath::LineOnly
-}
 
-fn mount_buffs_on_clock_default() -> MountBuffsOnClock {
-    MountBuffsOnClock::OwnBuffs
-}
 
-fn cube_loss_wait_default() -> CubeLossWait {
-    CubeLossWait::DoomedFrees
-}
 
-fn pingpong_clock_default() -> PingpongClock {
-    PingpongClock::Ticks
-}
 
-fn drill_line_test_default() -> DrillLineTest {
-    DrillLineTest::PostHitHitpoints
-}
 
-fn drill_dig_point_default() -> DrillDigPoint {
-    DrillDigPoint::Stays
-}
 
-fn evo_witch_wave_spawn_speed_default() -> EvoWitchWaveSpawnSpeed {
-    EvoWitchWaveSpawnSpeed::TickMs
-}
 
-fn became_building_target_default() -> BecameBuildingTarget {
-    BecameBuildingTarget::AtOnce
-}
 
 fn release_water_point_default() -> ReleaseWaterPoint {
     ReleaseWaterPoint::NearestPassableGround
 }
 
-fn death_spawn_birth_target_default() -> DeathSpawnBirthTarget {
-    DeathSpawnBirthTarget::None
-}
 
-fn dash_stand_clock_default() -> DashStandClock {
-    DashStandClock::Ticks
-}
 
-fn crown_square_half_side_default() -> CrownSquareHalfSide {
-    CrownSquareHalfSide::Fixed1000
-}
 
 fn spell_as_deploy_no_deploy_cells_default() -> SpellAsDeployNoDeployCells {
     SpellAsDeployNoDeployCells::Refuse
 }
 
-fn destroy_at_limit_default() -> DestroyAtLimit {
-    DestroyAtLimit::Stays
-}
 
-fn spawn_character_with_deploy_default() -> SpawnCharacterWithDeploy {
-    SpawnCharacterWithDeploy::SpawnedDeployTime
-}
 
-fn lane_switch_under_tick_default() -> LaneSwitchUnderTick {
-    LaneSwitchUnderTick::FirstStep
-}
 
-fn lane_switch_target_default() -> LaneSwitchTarget {
-    LaneSwitchTarget::Rescans
-}
 
-fn ice_find_own_mark_default() -> IceFindOwnMark {
-    IceFindOwnMark::AnyHero
-}
 
-fn ice_kill_cube_tick_default() -> IceKillCubeTick {
-    IceKillCubeTick::KillPlus3
-}
 
-fn ice_cube_hero_death_default() -> IceCubeHeroDeath {
-    IceCubeHeroDeath::CubeComes
-}
 
-fn shot_area_attract_onset_default() -> ShotAreaAttractOnset {
-    ShotAreaAttractOnset::AsCastArea
-}
 
-fn death_slide_target_default() -> DeathSlideTarget {
-    DeathSlideTarget::HeldToSlideEnd
-}
 
-fn dash_stand_stun_hold_default() -> DashStandStunHold {
-    DashStandStunHold::Ends
-}
 
-fn dash_stun_default() -> DashStun {
-    DashStun::EndsWhereItStands
-}
 
-fn creation_step_offset_default() -> CreationStepOffset {
-    CreationStepOffset::Unrotated
-}
 
-fn surge_second_bolt_default() -> SurgeSecondBolt {
-    SurgeSecondBolt::NearestEachHit
-}
 
-fn drill_under_held_default() -> DrillUnderHeld {
-    DrillUnderHeld::Kept
-}
 
-fn ice_cube_attract_default() -> IceCubeAttract {
-    IceCubeAttract::Unpulled
-}
 
-fn ice_release_walk_default() -> IceReleaseWalk {
-    IceReleaseWalk::Replans
-}
 
-fn spin_targets_default() -> SpinTargets {
-    SpinTargets::Troops
-}
 
-fn spin_chain_end_default() -> SpinChainEnd {
-    SpinChainEnd::Ends
-}
 
-fn spin_blows_default() -> SpinBlows {
-    SpinBlows::AfterMove
-}
 
-fn container_ring_rank_default() -> ContainerRingRank {
-    ContainerRingRank::None
-}
 
-fn container_slide_end_default() -> ContainerSlideEnd {
-    ContainerSlideEnd::RingPoint
-}
 
-fn reroll_log_first_hit_default() -> RerollLogFirstHit {
-    RerollLogFirstHit::NextTick
-}
 
-fn ice_release_press_default() -> IceReleasePress {
-    IceReleasePress::WithTheWalk
-}
 
-fn reroll_ride_body_default() -> RerollRideBody {
-    RerollRideBody::HeldBody
-}
 
 fn deflect_trigger_tick_default() -> DeflectTriggerTick {
     DeflectTriggerTick::WholeTicks
 }
 
-fn spin_reach_step_default() -> SpinReachStep {
-    SpinReachStep::Stands
-}
 
-fn thrown_unit_first_update_default() -> ThrownUnitFirstUpdate {
-    ThrownUnitFirstUpdate::NextTick
-}
 
-fn throw_landing_blow_default() -> ThrowLandingBlow {
-    ThrowLandingBlow::LandingTick
-}
 
-fn fixed_ring_facing_default() -> FixedRingFacing {
-    FixedRingFacing::Forward
-}
 
 fn deflect_return_tower_share_default() -> DeflectReturnTowerShare {
     DeflectReturnTowerShare::Whole
@@ -4098,9 +3322,6 @@ fn reroll_hold_end_default() -> RerollHoldEnd {
     RerollHoldEnd::HeldToLanding
 }
 
-fn attract_victim_onset_default() -> AttractVictimOnset {
-    AttractVictimOnset::SameTick
-}
 
 fn rider_offset_facing_default() -> RiderOffsetFacing {
     RiderOffsetFacing::TickStart
@@ -4114,125 +3335,49 @@ fn ice_release_spawner_default() -> IceReleaseSpawner {
     IceReleaseSpawner::Runs
 }
 
-fn spawn_speed_read_default() -> SpawnSpeedRead {
-    SpawnSpeedRead::MovePhase
-}
 
-fn siege_end_tick_default() -> SiegeEndTick {
-    SiegeEndTick::BuffEnd
-}
 
 fn chain_hop_reach_default() -> ChainHopReach {
     ChainHopReach::Inclusive
 }
 
-fn direct_non_homing_shot_default() -> DirectNonHomingShot {
-    DirectNonHomingShot::FollowsTarget
-}
 
-fn deflect_catch_default() -> DeflectCatch {
-    DeflectCatch::FlatEdge
-}
 
 fn delayed_play_hand_default() -> DelayedPlayHand {
     DelayedPlayHand::CyclesAtRun
 }
 
-fn death_projectile_water_point_default() -> DeathProjectileWaterPoint {
-    DeathProjectileWaterPoint::HalfCellCentre
-}
 
-fn guard_landing_straight_shot_default() -> GuardLandingStraightShot {
-    GuardLandingStraightShot::Met
-}
 
-fn enchant_launch_targets_default() -> EnchantLaunchTargets {
-    EnchantLaunchTargets::PickedAtLook
-}
 
-fn kill_heal_size_level_default() -> KillHealSizeLevel {
-    KillHealSizeLevel::OwnLadderOrMaximum
-}
 
-fn crown_pulse_share_default() -> CrownPulseShare {
-    CrownPulseShare::PulsePercent
-}
 
-fn fireworks_schedule_default() -> FireworksSchedule {
-    FireworksSchedule::OneHitSpeed
-}
 
 fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
 }
 
-fn capture_targetability_default() -> CaptureTargetability {
-    CaptureTargetability::Targetable
-}
 
-fn ghost_pair_hidden_default() -> GhostPairHidden {
-    GhostPairHidden::HitWindow
-}
 
-fn warp_back_dash_sight_default() -> WarpBackDashSight {
-    WarpBackDashSight::Kept
-}
 
-fn ice_kill_launch_default() -> IceKillLaunch {
-    IceKillLaunch::Counted
-}
 
-fn troop_slide_end_default() -> TroopSlideEnd {
-    TroopSlideEnd::RingPoint
-}
 
-fn ring_stop_landing_default() -> RingStopLanding {
-    RingStopLanding::BuffOnly
-}
 
-fn ring_building_reach_default() -> RingBuildingReach {
-    RingBuildingReach::RadiusPlusTargetRadius
-}
 
-fn rider_offset_degree_default() -> RiderOffsetDegree {
-    RiderOffsetDegree::Rounded
-}
 
-fn doomed_lifetime_target_default() -> DoomedLifetimeTarget {
-    DoomedLifetimeTarget::Doomed
-}
 
-fn doomed_eta_default() -> DoomedEta {
-    DoomedEta::Steps
-}
 
-fn lift_descent_step_default() -> LiftDescentStep {
-    LiftDescentStep::Stands
-}
 
-fn fan_aim_turn_default() -> FanAimTurn {
-    FanAimTurn::ExactTurn
-}
 
 fn collision_hits_default() -> CollisionHits {
     CollisionHits::EveryUnitInReach
 }
 
-fn ice_cube_replan_default() -> IceCubeReplan {
-    IceCubeReplan::Unarmed
-}
 
 fn tap_refusal_default() -> TapRefusal {
     TapRefusal::TouchedCells
 }
 
-fn grounded_flier_body_default() -> GroundedFlierBody {
-    GroundedFlierBody::AirLayer
-}
-
-fn goblin_machine_rocket_default() -> GoblinMachineRocket {
-    GoblinMachineRocket::Unbuilt
-}
 
 fn life_state_wake_reach_default() -> LifeWakeReach {
     LifeWakeReach::BuildingsFurther
@@ -4373,9 +3518,6 @@ fn idle_buff_default() -> IdleBuffLaw {
     IdleBuffLaw::NotRead
 }
 
-fn invisibility_default() -> Invisibility {
-    Invisibility::ClientUntilHit
-}
 
 fn production_rate_default() -> ProductionRate {
     ProductionRate::FixedInterval
@@ -4453,9 +3595,6 @@ fn area_projectile_ignore_buildings_default() -> AreaProjectileIgnoreBuildings {
     AreaProjectileIgnoreBuildings::ProjectileRow
 }
 
-fn strike_due_default() -> StrikeDue {
-    StrikeDue::ClockAtOrBelowZero
-}
 
 fn enchant_collect_delay_origin_default() -> EnchantDelayOrigin {
     EnchantDelayOrigin::FromCreation
@@ -4465,9 +3604,6 @@ fn enchant_launch_delay_default() -> EnchantLaunchDelay {
     EnchantLaunchDelay::BuffDelayCeilPlusOne
 }
 
-fn enchant_pick_reach_default() -> EnchantPickReach {
-    EnchantPickReach::Centre7550
-}
 
 fn enchant_pick_order_default() -> EnchantPickOrder {
     EnchantPickOrder::NearestThenTeamSeq
@@ -4801,9 +3937,6 @@ fn battle_end_default() -> BattleEnd {
     BattleEnd::Rules
 }
 
-fn evo_copy_tick_default() -> EvoCopyTick {
-    EvoCopyTick::HitTick
-}
 
 fn buff_death_spawn_first_update_default() -> BuffDeathSpawnFirstUpdate {
     BuffDeathSpawnFirstUpdate::NextTick
@@ -12869,8 +12002,6 @@ calib_enum!(
     /// collision.GUARD_PRESS_CONTACT -- the Little Prince under his press's hold (the guard's hold tag, `guard_hold_on`) in
     /// the 16.402 move pass's held branch (collision.HELD_UNIT_CONTACT's speed-zero update).
     GuardPressContact {
-        /// The engine's: he takes the held unit's contact update, pushed off whoever overlaps him.
-        Pushed = "pushed",
         /// Client 16.402: he stands, no contact moving him; a knockback still does.
         Client16402Unpushed = "client16402_unpushed",
         /// Client 16.402: client16402_unpushed, and while he attacks inside the hold his own separation scan does not run
@@ -47304,13 +46435,20 @@ impl BattleState {
 }
 
 
-/// A saved battle that does not deserialize: when its calibration carries an arm the engine no longer runs, the refusal
-/// names it (removed_arms.rs `snapshot_refusal`); otherwise serde's error.
+/// A saved battle that does not deserialize: when its calibration carries an arm the engine no longer runs, or was saved
+/// before a key whose arm then was one (the field missing), the refusal names it (removed_arms.rs `snapshot_refusal`,
+/// `missing_field_refusal`); otherwise serde's error.
 fn snapshot_error(bytes: &[u8], e: serde_json::Error) -> String {
-    serde_json::from_slice::<Value>(bytes)
-        .ok()
-        .and_then(|v| v.get("calib").and_then(crate::removed_arms::snapshot_refusal))
-        .unwrap_or_else(|| format!("snapshot: {e}"))
+    serde_json::from_slice::<Value>(bytes).map_or_else(|_| format!("snapshot: {e}"), |v| snapshot_value_error(&v, e, "snapshot"))
+}
+
+/// `snapshot_error` on the parsed save (`what` names it in serde's error).
+fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
+    let calib = v.get("calib");
+    calib
+        .and_then(crate::removed_arms::snapshot_refusal)
+        .or_else(|| calib.and_then(|c| crate::removed_arms::missing_field_refusal(c, &e.to_string())))
+        .unwrap_or_else(|| format!("{what}: {e}"))
 }
 
 // ---------------------------------------------------------------------------
@@ -49647,8 +48785,6 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("army_general_point".into(), serde_json::to_value(ArmyGeneralPoint::Tap).map_err(|e| e.to_string())?);
     // match.BATTLE_END: a format-3 battle ended by the game's rules (the same rule).
     sh.insert("battle_end".into(), serde_json::to_value(BattleEnd::Rules).map_err(|e| e.to_string())?);
-    // spawner.EVO_COPY_TICK: a format-3 battle made its copies on the hit's tick (the same rule).
-    sh.insert("evo_copy_tick".into(), serde_json::to_value(EvoCopyTick::HitTick).map_err(|e| e.to_string())?);
     // status.BUFF_DEATH_SPAWN_FIRST_UPDATE: a format-3 battle's buff death spawn first moved on the next tick (the same rule).
     sh.insert("buff_death_spawn_first_update".into(), serde_json::to_value(BuffDeathSpawnFirstUpdate::NextTick).map_err(|e| e.to_string())?);
     // spawner.DEATH_PROJECTILE_COPIES: a format-3 battle left one death projectile a death (the same rule).
@@ -49824,234 +48960,36 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("ability_bomb_fuse".into(), serde_json::to_value(AbilityBombFuse::Client15535TickAfterFuse).map_err(|e| e.to_string())?);
     // status.DEFLECT_BUFF_LANDING: a format-3 battle's Deflect buff landed at the trigger for its BuffTime (the same rule).
     sh.insert("deflect_buff_landing".into(), serde_json::to_value(DeflectBuffLanding::AtTrigger).map_err(|e| e.to_string())?);
-    // combat.WARP_LAW: a format-3 battle warped on the ladder, with no return (the same rule).
-    sh.insert("warp_law".into(), serde_json::to_value(WarpLaw::Client15535Ladder).map_err(|e| e.to_string())?);
-    // spells.ATTACHED_AREA_TIMING: a format-3 battle's ability areas hit at HitSpeed - HitSpeedOffset for their LifeDuration (the same rule).
-    sh.insert("attached_area_timing".into(), serde_json::to_value(AttachedAreaTiming::FirstMsOffset).map_err(|e| e.to_string())?);
-    // spawner.EVO_BARREL_DROP_TICK: a format-3 battle's evo barrel drops landed on the fuse (the same rule).
-    sh.insert("evo_barrel_drop_tick".into(), serde_json::to_value(EvoBarrelDropTick::Client15535Fuse).map_err(|e| e.to_string())?);
     // status.LIFT_TIMING: a format-3 battle's lift ran the engine's reading (the same rule).
     sh.insert("lift_timing".into(), serde_json::to_value(LiftTiming::EngineReading).map_err(|e| e.to_string())?);
     // combat.TOWER_TROOP_DAMAGE_LADDER: a format-3 battle fielded no tower troop (the same rule).
     sh.insert("tower_troop_damage_ladder".into(), serde_json::to_value(TowerTroopDamageLadder::TowerLadder).map_err(|e| e.to_string())?);
-    // movement.SPAWN_PATHFIND_MORPH_AREA: a format-3 battle put the area down on the surfacing tick (the same rule).
-    sh.insert("spawn_pathfind_morph_area".into(), serde_json::to_value(SpawnPathfindMorphArea::AtSurface).map_err(|e| e.to_string())?);
     // combat.RANGE_POINT_SHOT: a format-3 battle aimed every shot at its target (the same rule).
     sh.insert("range_point_shot".into(), serde_json::to_value(RangePointShot::ToTarget).map_err(|e| e.to_string())?);
     // enchant.ON_BUFF_PAUSE: a format-3 battle's Rune Giant walked and attacked on through his enchants (the same rule).
     sh.insert("enchant_on_buff_pause".into(), serde_json::to_value(EnchantOnBuffPause::None).map_err(|e| e.to_string())?);
     // combat.RAMP_PRESS_HOLD: a format-3 battle reset the ramp on the press (the same rule).
     sh.insert("ramp_press_hold".into(), serde_json::to_value(RampPressHold::Reset).map_err(|e| e.to_string())?);
-    // combat.GUARD_CHARGE_IMMUNITY: a format-3 battle's guard took every hit in its charge (the same rule).
-    sh.insert("guard_charge_immunity".into(), serde_json::to_value(GuardChargeImmunity::None).map_err(|e| e.to_string())?);
-    // knockback.GUARD_PUSH_ATTACK_RESET: a format-3 battle froze the pushed troop's swing (the same rule).
-    sh.insert("guard_push_attack_reset".into(), serde_json::to_value(GuardPushAttackReset::Frozen).map_err(|e| e.to_string())?);
-    // combat.DASH_CHAIN_TARGETS: a format-3 battle's chain took troops alone (the same rule).
-    sh.insert("dash_chain_targets".into(), serde_json::to_value(DashChainTargets::Troops).map_err(|e| e.to_string())?);
-    // combat.DASH_TRIGGER_BUILDING: a format-3 battle's chain triggered on every kind's circle (the same rule).
-    sh.insert("dash_trigger_building".into(), serde_json::to_value(DashTriggerBuilding::CentrePlusRadius).map_err(|e| e.to_string())?);
-    // hide.HELD_THROUGH_HIDE: a format-3 battle dropped a held Tesla when it went under (the same rule).
-    sh.insert("hide_held_through".into(), serde_json::to_value(HeldThroughHide::Dropped).map_err(|e| e.to_string())?);
     // combat.TOWER_TROOP_BURST: a format-3 battle's Duchess fired at her row's HitSpeed (the same rule).
     sh.insert("tower_troop_burst".into(), serde_json::to_value(TowerTroopBurst::RowHitSpeed).map_err(|e| e.to_string())?);
-    // combat.CHAIN_HOP_DEAD_TARGET: a format-3 battle's chain ended on a dead target.
-    sh.insert("chain_hop_dead_target".into(), serde_json::to_value(ChainHopDeadTarget::Ends).map_err(|e| e.to_string())?);
-    // combat.GUARD_LANDING_HITS: a format-3 battle's guard hit on its charge's steps only.
-    sh.insert("guard_landing_hits".into(), serde_json::to_value(GuardLandingHits::ChargeStepsOnly).map_err(|e| e.to_string())?);
-    // combat.GUARD_PRESS_HOLD: a format-3 battle's press held him for the hold's table time.
-    sh.insert("guard_press_hold".into(), serde_json::to_value(GuardPressHold::TableTime).map_err(|e| e.to_string())?);
-    // combat.BUILDING_DEPLOY_LAST_TICK: a format-3 battle's building acted from the tick after its countdown.
-    sh.insert("building_deploy_last_tick".into(), serde_json::to_value(BuildingDeployLastTick::AfterCountdown).map_err(|e| e.to_string())?);
-    // movement.DEPLOY_WATER_EDGE: a format-3 battle's deploying flyer stopped at the water's edge.
-    sh.insert("deploy_water_edge".into(), serde_json::to_value(DeployWaterEdge::EveryDeployingUnit).map_err(|e| e.to_string())?);
-    // collision.GUARD_PRESS_CONTACT: a format-3 battle's Little Prince was pushed in his press.
-    sh.insert("guard_press_contact".into(), serde_json::to_value(GuardPressContact::Pushed).map_err(|e| e.to_string())?);
-    // combat.GUARD_BIRTH_POINT: a format-3 battle's guard was born at the fixed offset, no step.
-    sh.insert("guard_birth_point".into(), serde_json::to_value(GuardBirthPoint::Client15535FixedOffset).map_err(|e| e.to_string())?);
-    // combat.GUARD_FREE_TICK: a format-3 battle's guard targeted and stepped on its arrival + 1.
-    sh.insert("guard_free_tick".into(), serde_json::to_value(GuardFreeTick::FreeOnArrivalPlus1).map_err(|e| e.to_string())?);
-    // targeting.SUMMON_LANE_FLIP_SCOPE: a format-3 battle flipped a line member's lane.
-    sh.insert("summon_lane_flip_scope".into(), serde_json::to_value(SummonLaneFlipScope::EverySummon).map_err(|e| e.to_string())?);
-    // spells.PULSING_AREA_LIFE: a format-3 battle's pulsing areas ended on their last whole update.
-    sh.insert("pulsing_area_life".into(), serde_json::to_value(PulsingAreaLife::LifeExclusive).map_err(|e| e.to_string())?);
-    // formation.LINE_TERRITORY: a format-3 battle kept a line on its owner's half.
-    sh.insert("line_territory".into(), serde_json::to_value(LineTerritory::OwnHalf).map_err(|e| e.to_string())?);
-    // status.WARP_BACK_CLOAK: a format-3 battle's Boss Bandit was cloaked on her trigger.
-    sh.insert("warp_back_cloak".into(), serde_json::to_value(WarpBackCloak::WithTheTrigger).map_err(|e| e.to_string())?);
-    // combat.DASH_IMMUNE_HITS: a format-3 battle dropped every shot on a dash-immune unit.
-    sh.insert("dash_immune_hits".into(), serde_json::to_value(DashImmuneHits::Discarded).map_err(|e| e.to_string())?);
-    // spells.LIVE_SPAWN_AREA_BIRTH: a format-3 battle's areas saw a live spawner's newborn on its birth tick.
-    sh.insert("live_spawn_area_birth".into(), serde_json::to_value(LiveSpawnAreaBirth::SeenOnBirthTick).map_err(|e| e.to_string())?);
-    // combat.DASH_END_CONTACT: a format-3 battle's Mega Knight was a body on his jump's end tick.
-    sh.insert("dash_end_contact".into(), serde_json::to_value(DashEndContact::EndTickBody).map_err(|e| e.to_string())?);
-    // spells.STRIKE_TIE_BREAK: a format-3 battle's Lightning broke its hp ties by creation.
-    sh.insert("strike_tie_break".into(), serde_json::to_value(StrikeTieBreak::EarliestCreated).map_err(|e| e.to_string())?);
-    // rider.OWN_AREA_BUFFS_WHILE_ATTACHED: a format-3 battle's own-side areas never reached an attached rider.
-    sh.insert("own_area_buffs_while_attached".into(), serde_json::to_value(OwnAreaBuffsWhileAttached::Immune).map_err(|e| e.to_string())?);
-    // combat.TETHER_MONSTER_GONE: a format-3 battle's tether ended with its Monster.
-    sh.insert("tether_monster_gone".into(), serde_json::to_value(TetherMonsterGone::RunEnds).map_err(|e| e.to_string())?);
-    // status.GUARD_PRESS_ATTRACT: a format-3 battle's Tornado pulled a Little Prince through his press.
-    sh.insert("guard_press_attract".into(), serde_json::to_value(GuardPressAttract::Pulled).map_err(|e| e.to_string())?);
-    // formation.MEMBER_WATER_POINT: a format-3 battle put a ground member laid on water on the bank.
-    sh.insert("member_water_point".into(), serde_json::to_value(MemberWaterPoint::NearestPassableGround).map_err(|e| e.to_string())?);
-    // targeting.THROW_PICK: a format-3 battle's Hero Balloon picked ground troops by centre alone.
-    sh.insert("throw_pick".into(), serde_json::to_value(ThrowPick::GroundTroopsCentreInRadius).map_err(|e| e.to_string())?);
-    // spells.ROLLING_HIT_SWEEP: a format-3 battle's rolls swept their box from the previous centre.
-    sh.insert("rolling_hit_sweep".into(), serde_json::to_value(RollingHitSweep::SweptPrevToCur).map_err(|e| e.to_string())?);
-    // spells.ROLLING_SPARES_LEAPERS: a format-3 battle's rolls hit leaping units.
-    sh.insert("rolling_spares_leapers".into(), serde_json::to_value(RollingSparesLeapers::Hits).map_err(|e| e.to_string())?);
-    // targeting.DOOMED_ENCHANT_BONUS: a format-3 battle's doomed sums counted the enchant bonus.
-    sh.insert("doomed_enchant_bonus".into(), serde_json::to_value(DoomedEnchantBonus::Counted).map_err(|e| e.to_string())?);
-    // targeting.SNIPE_TOWER_FILTER: a format-3 battle's snipe read FilterTowers alone.
-    sh.insert("snipe_tower_filter".into(), serde_json::to_value(SnipeTowerFilter::FilterTowersColumn).map_err(|e| e.to_string())?);
-    // combat.FLAG_PRESS_WINDOW: a format-3 battle's flag took presses through its window alone.
-    sh.insert("flag_press_window".into(), serde_json::to_value(FlagPressWindow::WindowOnly).map_err(|e| e.to_string())?);
-    // combat.DASH_STAND_CONTACT: a format-3 battle's standing dasher was pushed.
-    sh.insert("dash_stand_contact".into(), serde_json::to_value(DashStandContact::Pushed).map_err(|e| e.to_string())?);
-    // combat.DASH_STAND_RETARGET: a format-3 battle's dash stand ended on a target switch.
-    sh.insert("dash_stand_retarget".into(), serde_json::to_value(DashStandRetarget::Cancelled).map_err(|e| e.to_string())?);
-    // spells.ROLL_RELEASE_WATER_POINT: a format-3 battle put a single release on water on the nearest land along an axis.
-    sh.insert("roll_release_water_point".into(), serde_json::to_value(RollReleaseWaterPoint::NearestPassableGround).map_err(|e| e.to_string())?);
-    // movement.SPAWN_PATHFIND_SURFACE_CONTACT: a format-3 battle ran movement.SPAWN_PATHFIND_SURFACE_CONTACT's old arm.
-    sh.insert("spawn_pathfind_surface_contact".into(), serde_json::to_value(SpawnPathfindSurfaceContact::BodyOnSurface).map_err(|e| e.to_string())?);
-    // spells.LIVE_SPAWN_ROLL_BIRTH: a format-3 battle ran spells.LIVE_SPAWN_ROLL_BIRTH's old arm.
-    sh.insert("live_spawn_roll_birth".into(), serde_json::to_value(LiveSpawnRollBirth::HitOnBirthTick).map_err(|e| e.to_string())?);
     // status.WARP_BACK_LANDING: a format-3 battle ran status.WARP_BACK_LANDING's old arm.
     sh.insert("warp_back_landing".into(), serde_json::to_value(WarpBackLanding::NominalPoint).map_err(|e| e.to_string())?);
-    // combat.SHIELD_TICK_SUM: a format-3 battle ran combat.SHIELD_TICK_SUM's old arm.
-    sh.insert("shield_tick_sum".into(), serde_json::to_value(ShieldTickSum::TickSum).map_err(|e| e.to_string())?);
-    // enchant.ON_BUFF_HOLD_CONTACT: a format-3 battle ran enchant.ON_BUFF_HOLD_CONTACT's old arm.
-    sh.insert("on_buff_hold_contact".into(), serde_json::to_value(OnBuffHoldContact::Pushed).map_err(|e| e.to_string())?);
-    // combat.GUARD_LANDING_PUSH: a format-3 battle's guard pushed only on its charge's ticks.
-    sh.insert("guard_landing_push".into(), serde_json::to_value(GuardLandingPush::StopsAtArrival).map_err(|e| e.to_string())?);
-    // spells.EVO_BARREL_DECOY_POINTS: a format-3 battle laid the decoy's ring around its own landing point.
-    sh.insert("evo_barrel_decoy_points".into(), serde_json::to_value(EvoBarrelDecoyPoints::MirroredCastOwnFormation).map_err(|e| e.to_string())?);
-    // status.HIT_STUN_SPAN: a format-3 battle's hit and reflect stuns held their BuffTime from the landing tick.
-    sh.insert("hit_stun_span".into(), serde_json::to_value(HitStunSpan::FromLandingTick).map_err(|e| e.to_string())?);
-    // combat.CAGE_DEPLOY_TAKE: a format-3 battle ran combat.CAGE_DEPLOY_TAKE's old arm.
-    sh.insert("cage_deploy_take".into(), serde_json::to_value(CageDeployTake::OnDeployEnd).map_err(|e| e.to_string())?);
-    // combat.CAGE_HOLD_START: a format-3 battle ran combat.CAGE_HOLD_START's old arm.
-    sh.insert("cage_hold_start".into(), serde_json::to_value(CageHoldStart::AtGrab).map_err(|e| e.to_string())?);
-    // combat.EVO_KILL_HEAL: a format-3 battle ran combat.EVO_KILL_HEAL's old arm.
-    sh.insert("evo_kill_heal".into(), serde_json::to_value(EvoKillHeal::BuffAtKill).map_err(|e| e.to_string())?);
-    // combat.LOST_TARGET_SHOT: a format-3 battle ran combat.LOST_TARGET_SHOT's old arm.
-    sh.insert("lost_target_shot".into(), serde_json::to_value(LostTargetShot::Cancel).map_err(|e| e.to_string())?);
-    // combat.TOWER_TROOP_COOKING: a format-3 battle ran combat.TOWER_TROOP_COOKING's old arm.
-    sh.insert("tower_troop_cooking".into(), serde_json::to_value(TowerTroopCooking::NotCooked).map_err(|e| e.to_string())?);
-    // combat.AREA_EFFECT_ON_HIT: a format-3 battle ran combat.AREA_EFFECT_ON_HIT's old arm.
-    sh.insert("area_effect_on_hit".into(), serde_json::to_value(AreaEffectOnHit::NotRead).map_err(|e| e.to_string())?);
     // spells.SPAWN_AREA_FIRST_PULSE: a format-3 battle ran spells.SPAWN_AREA_FIRST_PULSE's old arm.
     sh.insert("spawn_area_first_pulse".into(), serde_json::to_value(SpawnAreaFirstPulse::FrequencyLessTick).map_err(|e| e.to_string())?);
-    // combat.GUARD_WATER_LANDING: a format-3 battle ran combat.GUARD_WATER_LANDING's old arm.
-    sh.insert("guard_water_landing".into(), serde_json::to_value(GuardWaterLanding::InWater).map_err(|e| e.to_string())?);
-    // knockback.UPPERCUT_THROW_AIM: a format-3 battle ran knockback.UPPERCUT_THROW_AIM's old arm.
-    sh.insert("uppercut_throw_aim".into(), serde_json::to_value(UppercutThrowAim::OwnKing).map_err(|e| e.to_string())?);
-    // combat.RAMP_HOOK_RESET: a format-3 battle ran combat.RAMP_HOOK_RESET's old arm.
-    sh.insert("ramp_hook_reset".into(), serde_json::to_value(RampHookReset::Kept).map_err(|e| e.to_string())?);
-    // combat.RAMP_LEVEL_DROP: a format-3 battle ran combat.RAMP_LEVEL_DROP's old arm.
-    sh.insert("ramp_level_drop".into(), serde_json::to_value(RampLevelDrop::WithTheCount).map_err(|e| e.to_string())?);
-    // spells.DEPLOY_AREA_BIRTH_CONTACT: a format-3 battle ran spells.DEPLOY_AREA_BIRTH_CONTACT's old arm.
-    sh.insert("deploy_area_birth_contact".into(), serde_json::to_value(DeployAreaBirthContact::Pushed).map_err(|e| e.to_string())?);
-    // spells.CAPTURE_ROLL_STRIKES: a format-3 battle ran spells.CAPTURE_ROLL_STRIKES's old arm.
-    sh.insert("capture_roll_strikes".into(), serde_json::to_value(CaptureRollStrikes::CaptureTickOnly).map_err(|e| e.to_string())?);
-    // combat.DEATH_BLOW_VICTIM_POINT: a format-3 battle ran combat.DEATH_BLOW_VICTIM_POINT's old arm.
-    sh.insert("death_blow_victim_point".into(), serde_json::to_value(DeathBlowVictimPoint::DeathTickReap).map_err(|e| e.to_string())?);
-    // status.AFTER_HITS_HEAL_PULSE: a format-3 battle ran status.AFTER_HITS_HEAL_PULSE's old arm.
-    sh.insert("after_hits_heal_pulse".into(), serde_json::to_value(AfterHitsHealPulse::FrequencyLessTick).map_err(|e| e.to_string())?);
-    // hide.HIDING_DAMAGE_WINDOW: a format-3 battle ran hide.HIDING_DAMAGE_WINDOW's old arm.
-    sh.insert("hide_hiding_damage_window".into(), serde_json::to_value(HidingDamageWindow::ShutAtHide).map_err(|e| e.to_string())?);
-    // targeting.TOWER_HOLD_HIT_STARTED: a format-3 battle ran targeting.TOWER_HOLD_HIT_STARTED's old arm.
-    sh.insert("tower_hold_hit_started".into(), serde_json::to_value(TowerHoldHitStarted::EveryTick).map_err(|e| e.to_string())?);
-    // combat.GUARD_BIRTH_PASS_THROUGH: a format-3 battle ran combat.GUARD_BIRTH_PASS_THROUGH's old arm.
-    sh.insert("guard_birth_pass_through".into(), serde_json::to_value(GuardBirthPassThrough::Hit).map_err(|e| e.to_string())?);
-    // knockback.DASH_IMMUNE_PUSH: a format-3 battle ran knockback.DASH_IMMUNE_PUSH's old arm.
-    sh.insert("dash_immune_push".into(), serde_json::to_value(DashImmunePush::Pushed).map_err(|e| e.to_string())?);
-    // transform.SWITCH_TICK_WALK: a format-3 battle ran transform.SWITCH_TICK_WALK's old arm.
-    sh.insert("switch_tick_walk".into(), serde_json::to_value(SwitchTickWalk::Walks).map_err(|e| e.to_string())?);
-    // combat.DASH_KILL_RETARGET: a format-3 battle ran combat.DASH_KILL_RETARGET's old arm.
-    sh.insert("dash_kill_retarget".into(), serde_json::to_value(DashKillRetarget::AtOnce).map_err(|e| e.to_string())?);
-    // targeting.LEAP_TARGET_SCAN: a format-3 battle ran targeting.LEAP_TARGET_SCAN's old arm.
-    sh.insert("leap_target_scan".into(), serde_json::to_value(LeapTargetScan::Scans).map_err(|e| e.to_string())?);
-    // status.BUFF_DEATH_SPAWN_FACING: a format-3 battle ran status.BUFF_DEATH_SPAWN_FACING's old arm.
-    sh.insert("buff_death_spawn_facing".into(), serde_json::to_value(BuffDeathSpawnFacing::OwnSideForward).map_err(|e| e.to_string())?);
-    // combat.STRAIGHT_SHOT_RANGE_END: a format-3 battle ran combat.STRAIGHT_SHOT_RANGE_END's old arm.
-    sh.insert("straight_shot_range_end".into(), serde_json::to_value(StraightShotRangeEnd::GoneBeforeAim).map_err(|e| e.to_string())?);
-    // spells.STRIKE_DASH_IMMUNE: a format-3 battle ran spells.STRIKE_DASH_IMMUNE's old arm.
-    sh.insert("strike_dash_immune".into(), serde_json::to_value(StrikeDashImmune::Picked).map_err(|e| e.to_string())?);
-    // spells.CLONE_SLIDE_WATER: a format-3 battle ran spells.CLONE_SLIDE_WATER's old arm.
-    sh.insert("clone_slide_water".into(), serde_json::to_value(CloneSlideWater::Settled).map_err(|e| e.to_string())?);
-    // combat.GUARD_BIRTH_GOAL: a format-3 battle ran combat.GUARD_BIRTH_GOAL's old arm.
-    sh.insert("guard_birth_goal".into(), serde_json::to_value(GuardBirthGoal::LaneTower).map_err(|e| e.to_string())?);
     // enchant.GUARD_CHARGE_ATTACK: a format-3 battle ran enchant.GUARD_CHARGE_ATTACK's old arm.
     sh.insert("enchant_guard_charge".into(), serde_json::to_value(EnchantGuardCharge::Uncounted).map_err(|e| e.to_string())?);
-    // enchant.ON_BUFF_HOLD_WALK: a format-3 battle ran enchant.ON_BUFF_HOLD_WALK's old arm.
-    sh.insert("enchant_on_buff_hold_walk".into(), serde_json::to_value(EnchantOnBuffHoldWalk::StandsInReach).map_err(|e| e.to_string())?);
-    // combat.WARP_WALK_STEP: a format-3 battle ran combat.WARP_WALK_STEP's old arm.
-    sh.insert("warp_walk_step".into(), serde_json::to_value(WarpWalkStep::WarpOnly).map_err(|e| e.to_string())?);
-    // combat.UPPERCUT_COUNT: a format-3 battle ran combat.UPPERCUT_COUNT's old arm.
-    sh.insert("uppercut_count".into(), serde_json::to_value(UppercutCount::HitsAndDashBlows).map_err(|e| e.to_string())?);
-    // targeting.VARIABLE_DAMAGE_LADDER_WALK: a format-3 battle ran targeting.VARIABLE_DAMAGE_LADDER_WALK's old arm.
-    sh.insert("variable_damage_ladder_walk".into(), serde_json::to_value(VariableDamageLadderWalk::StandsAfterLadder).map_err(|e| e.to_string())?);
-    // combat.GUARD_LANDING_AVOIDANCE: a format-3 battle ran combat.GUARD_LANDING_AVOIDANCE's old arm.
-    sh.insert("guard_landing_avoidance".into(), serde_json::to_value(GuardLandingAvoidance::Scanned).map_err(|e| e.to_string())?);
-    // combat.LOAD_FIRST_HIT_HOLD: a format-3 battle ran combat.LOAD_FIRST_HIT_HOLD's old arm.
-    sh.insert("load_first_hit_hold".into(), serde_json::to_value(LoadFirstHitHold::Held).map_err(|e| e.to_string())?);
-    // targeting.BUILDING_KEEP_REACH: a format-3 battle ran targeting.BUILDING_KEEP_REACH's old arm.
-    sh.insert("building_keep_reach".into(), serde_json::to_value(BuildingKeepReach::RangePlusExtension).map_err(|e| e.to_string())?);
-    // status.DASH_IMMUNE_BUFFS: a format-3 battle ran status.DASH_IMMUNE_BUFFS's old arm.
-    sh.insert("dash_immune_buffs".into(), serde_json::to_value(DashImmuneBuffs::Landed).map_err(|e| e.to_string())?);
-    // combat.PRESS_LOAD_TIMER: a format-3 battle ran combat.PRESS_LOAD_TIMER's old arm.
-    sh.insert("press_load_timer".into(), serde_json::to_value(PressLoadTimer::Zeroed).map_err(|e| e.to_string())?);
-    // combat.RAMP_KNOCK_RESET: a format-3 battle ran combat.RAMP_KNOCK_RESET's old arm.
-    sh.insert("ramp_knock_reset".into(), serde_json::to_value(RampKnockReset::Kept).map_err(|e| e.to_string())?);
-    // targeting.VARIABLE_DAMAGE_IMMUNE_TARGET: a format-3 battle ran targeting.VARIABLE_DAMAGE_IMMUNE_TARGET's old arm.
-    sh.insert("variable_damage_immune_target".into(), serde_json::to_value(VariableDamageImmuneTarget::Taken).map_err(|e| e.to_string())?);
-    // combat.WARP_STRIKE_REVEAL: a format-3 battle ran combat.WARP_STRIKE_REVEAL's old arm.
-    sh.insert("warp_strike_reveal".into(), serde_json::to_value(WarpStrikeReveal::WithTheShot).map_err(|e| e.to_string())?);
-    // spells.PULSE_EDGE: a format-3 battle ran spells.PULSE_EDGE's old arm.
-    sh.insert("pulse_edge".into(), serde_json::to_value(PulseEdge::Inclusive).map_err(|e| e.to_string())?);
-    // targeting.DASH_TARGET_SCAN: a format-3 battle ran targeting.DASH_TARGET_SCAN's old arm.
-    sh.insert("dash_target_scan".into(), serde_json::to_value(DashTargetScan::Scans).map_err(|e| e.to_string())?);
     // knockback.UPPERCUT_FLIGHT_HOLD: a format-3 battle ran knockback.UPPERCUT_FLIGHT_HOLD's old arm.
     sh.insert("uppercut_flight_hold".into(), serde_json::to_value(UppercutFlightHold::StunFromFirstStep).map_err(|e| e.to_string())?);
-    // knockback.UPPERCUT_ROOT_WINDOW: a format-3 battle ran knockback.UPPERCUT_ROOT_WINDOW's old arm.
-    sh.insert("uppercut_root_window".into(), serde_json::to_value(UppercutRootWindow::OnDelay).map_err(|e| e.to_string())?);
-    // movement.DASH_STAND_HEADING: a format-3 battle ran movement.DASH_STAND_HEADING's old arm.
-    sh.insert("dash_stand_heading".into(), serde_json::to_value(DashStandHeading::Counted).map_err(|e| e.to_string())?);
-    // combat.WARP_PICK: a format-3 battle ran combat.WARP_PICK's old arm.
-    sh.insert("warp_pick".into(), serde_json::to_value(WarpPick::AtPress).map_err(|e| e.to_string())?);
-    // combat.GUARD_LANDING_AREA: a format-3 battle ran combat.GUARD_LANDING_AREA's old arm.
-    sh.insert("guard_landing_area".into(), serde_json::to_value(GuardLandingArea::Hit).map_err(|e| e.to_string())?);
     // combat.UPPERCUT_FINISH: a format-3 battle ran combat.UPPERCUT_FINISH's old arm.
     sh.insert("uppercut_finish".into(), serde_json::to_value(UppercutFinish::SwingRunsOn).map_err(|e| e.to_string())?);
     // combat.UPPERCUT_STAND_CONTACT: a format-3 battle ran combat.UPPERCUT_STAND_CONTACT's old arm.
     sh.insert("uppercut_stand_contact".into(), serde_json::to_value(UppercutStandContact::Pushed).map_err(|e| e.to_string())?);
-    // combat.UPPERCUT_STAND_DASH: a format-3 battle ran combat.UPPERCUT_STAND_DASH's old arm.
-    sh.insert("uppercut_stand_dash".into(), serde_json::to_value(UppercutStandDash::Runs).map_err(|e| e.to_string())?);
     // combat.WARP_RETURN_FREE: a format-3 battle ran combat.WARP_RETURN_FREE's old arm.
     sh.insert("warp_return_free".into(), serde_json::to_value(WarpReturnFree::Held).map_err(|e| e.to_string())?);
-    // combat.GUARD_CHARGE_BUILDINGS: a format-3 battle ran combat.GUARD_CHARGE_BUILDINGS's old arm.
-    sh.insert("guard_charge_buildings".into(), serde_json::to_value(GuardChargeBuildings::Troops).map_err(|e| e.to_string())?);
-    // combat.DASH_START_CONTACT: a format-3 battle ran combat.DASH_START_CONTACT's old arm.
-    sh.insert("dash_start_contact".into(), serde_json::to_value(DashStartContact::StartTickBody).map_err(|e| e.to_string())?);
-    // combat.HOOK_WATER_LANDING: a format-3 battle ran combat.HOOK_WATER_LANDING's old arm.
-    sh.insert("hook_water_landing".into(), serde_json::to_value(HookWaterLanding::InWater).map_err(|e| e.to_string())?);
-    // targeting.DOOMED_HEAL_BUFF: a format-3 battle ran targeting.DOOMED_HEAL_BUFF's old arm.
-    sh.insert("doomed_heal_buff".into(), serde_json::to_value(DoomedHealBuff::Ignored).map_err(|e| e.to_string())?);
-    // formation.ARMY_GENERAL_CLAMP: a format-3 battle ran formation.ARMY_GENERAL_CLAMP's old arm.
-    sh.insert("army_general_clamp".into(), serde_json::to_value(ArmyGeneralClamp::Unclamped).map_err(|e| e.to_string())?);
     // combat.HOOK_DRAG_ROUNDING: a format-3 battle ran combat.HOOK_DRAG_ROUNDING's old arm.
     sh.insert("hook_drag_rounding".into(), serde_json::to_value(HookDragRounding::Subtile).map_err(|e| e.to_string())?);
-    // knockback.PINGPONG_WAIT_RESET: a format-3 battle ran knockback.PINGPONG_WAIT_RESET's old arm.
-    sh.insert("pingpong_wait_reset".into(), serde_json::to_value(PingpongWaitReset::Reset).map_err(|e| e.to_string())?);
-    // combat.GUARD_CHARGE_LEAP: a format-3 battle ran combat.GUARD_CHARGE_LEAP's old arm.
-    sh.insert("guard_charge_leap".into(), serde_json::to_value(GuardChargeLeap::Hit).map_err(|e| e.to_string())?);
     // combat.UPPERCUT_STAND_VICTIM: a format-3 battle ran combat.UPPERCUT_STAND_VICTIM's old arm.
     sh.insert("uppercut_stand_victim".into(), serde_json::to_value(UppercutStandVictim::Enters).map_err(|e| e.to_string())?);
-    // targeting.CHASE_HOLD_BACKWARDS: a format-3 battle ran targeting.CHASE_HOLD_BACKWARDS's old arm.
-    sh.insert("chase_hold_backwards".into(), serde_json::to_value(ChaseHoldBackwards::ChaseLimit).map_err(|e| e.to_string())?);
-    // combat.GOBLIN_MACHINE_ROCKET: a format-3 battle ran combat.GOBLIN_MACHINE_ROCKET's old arm.
-    sh.insert("goblin_machine_rocket".into(), serde_json::to_value(GoblinMachineRocket::Unbuilt).map_err(|e| e.to_string())?);
     // pathfinding.FLYER_GOAL_BUILDINGS: a format-3 battle ranked a boxed cell below the free ones for a flyer too; it
     // keeps that whatever the ledger ships (the same rule).
     sh.insert("flyer_goal_buildings".into(), serde_json::to_value(FlyerGoalBuildings::Demoted).map_err(|e| e.to_string())?);
@@ -50094,208 +49032,34 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     // spawner.SCHEDULED_UNIT_FIRST_UPDATE: a format-3 battle's scheduled units took their first update on the next tick;
     // it keeps that whatever the ledger ships (the same rule).
     sh.insert("scheduled_unit_first_update".into(), serde_json::to_value(ScheduledUnitFirstUpdate::NextTick).map_err(|e| e.to_string())?);
-    // combat.REFLECT_WHILE_HELD: a format-3 battle ran combat.REFLECT_WHILE_HELD's old arm.
-    sh.insert("reflect_while_held".into(), serde_json::to_value(ReflectWhileHeld::Answers).map_err(|e| e.to_string())?);
-    // combat.HOOK_DRAG_SPEED: a format-3 battle ran combat.HOOK_DRAG_SPEED's old arm.
-    sh.insert("hook_drag_speed".into(), serde_json::to_value(HookDragSpeed::Constant510).map_err(|e| e.to_string())?);
-    // combat.SHIELD_BREAK_RESETS_ATTACK: a format-3 battle ran combat.SHIELD_BREAK_RESETS_ATTACK's old arm.
-    sh.insert("shield_break_resets_attack".into(), serde_json::to_value(ShieldBreakResetsAttack::Kept).map_err(|e| e.to_string())?);
-    // spells.REROLL_HIDE_WINDOW: a format-3 battle ran spells.REROLL_HIDE_WINDOW's old arm.
-    sh.insert("reroll_hide_window".into(), serde_json::to_value(RerollHideWindow::AtTrigger).map_err(|e| e.to_string())?);
-    // targeting.TAUNT_ENDS_WAIT: a format-3 battle ran targeting.TAUNT_ENDS_WAIT's old arm.
-    sh.insert("taunt_ends_wait".into(), serde_json::to_value(TauntEndsWait::Waits).map_err(|e| e.to_string())?);
-    // spells.DEPLOY_AREA_CHARACTER_FIRST_FRAME: a format-3 battle ran spells.DEPLOY_AREA_CHARACTER_FIRST_FRAME's old arm.
-    sh.insert("deploy_area_character_first_frame".into(), serde_json::to_value(DeployAreaCharacterFirstFrame::SeenOnCreationTick).map_err(|e| e.to_string())?);
-    // combat.LOAD_FIRST_HIT_CORPSE_SWITCH: a format-3 battle ran combat.LOAD_FIRST_HIT_CORPSE_SWITCH's old arm.
-    sh.insert("load_first_hit_corpse_switch".into(), serde_json::to_value(LoadFirstHitCorpseSwitch::KeptInReach).map_err(|e| e.to_string())?);
-    // combat.GUARD_PUSH_REARM: a format-3 battle ran combat.GUARD_PUSH_REARM's old arm.
-    sh.insert("guard_push_rearm".into(), serde_json::to_value(GuardPushRearm::KeepFaster).map_err(|e| e.to_string())?);
-    // combat.DASH_STAND_ATTACK: a format-3 battle ran combat.DASH_STAND_ATTACK's old arm.
-    sh.insert("dash_stand_attack".into(), serde_json::to_value(DashStandAttack::AttackEndsStand).map_err(|e| e.to_string())?);
-    // spells.SELECTOR_REACH: a format-3 battle ran spells.SELECTOR_REACH's old arm.
-    sh.insert("selector_reach".into(), serde_json::to_value(SelectorReach::RadiusPlusTargetRadius).map_err(|e| e.to_string())?);
-    // enchant.ON_BUFF_HOLD_ATTRACT: a format-3 battle ran enchant.ON_BUFF_HOLD_ATTRACT's old arm.
-    sh.insert("on_buff_hold_attract".into(), serde_json::to_value(OnBuffHoldAttract::Pulled).map_err(|e| e.to_string())?);
     // spawner.EVO_BARREL_OFFSET_FRAME: a format-3 battle ran spawner.EVO_BARREL_OFFSET_FRAME's old arm.
     sh.insert("evo_barrel_offset_frame".into(), serde_json::to_value(EvoBarrelOffsetFrame::OwnerFrame).map_err(|e| e.to_string())?);
-    // combat.DASH_TARGET_DEATH: a format-3 battle ran combat.DASH_TARGET_DEATH's old arm.
-    sh.insert("dash_target_death".into(), serde_json::to_value(DashTargetDeath::Ends).map_err(|e| e.to_string())?);
     // combat.GUARD_CHARGE_ATTRACT, combat.GUARD_KNOCKED_CHARGE: a format-3 battle ran their old arms.
     sh.insert("guard_charge_attract".into(), serde_json::to_value(GuardChargeAttract::Pulled).map_err(|e| e.to_string())?);
-    sh.insert("guard_knocked_charge".into(), serde_json::to_value(GuardKnockedCharge::Charges).map_err(|e| e.to_string())?);
-    // status.LIFT_CAST_END_SHOT: a format-3 battle ran its old arm.
-    sh.insert("lift_cast_end_shot".into(), serde_json::to_value(LiftCastEndShot::Dropped).map_err(|e| e.to_string())?);
-    // movement.LANE_SWITCH_FIRST_STEP_CONTACT: a format-3 battle ran its old arm.
-    sh.insert("lane_switch_first_step_contact".into(), serde_json::to_value(LaneSwitchFirstStepContact::Tunnel).map_err(|e| e.to_string())?);
-    // knockback.CREATION_HIT_KNOCK: a format-3 battle ran its old arm.
-    sh.insert("creation_hit_knock".into(), serde_json::to_value(CreationHitKnock::NextTick).map_err(|e| e.to_string())?);
-    // status.ICE_FIND_MARKS and ICE_RELEASE_ATTACK: a format-3 battle ran their old arms.
-    sh.insert("ice_find_marks".into(), serde_json::to_value(IceFindMarks::EitherMark).map_err(|e| e.to_string())?);
-    sh.insert("ice_release_attack".into(), serde_json::to_value(IceReleaseAttack::WithTheWalk).map_err(|e| e.to_string())?);
-    // hide.TUNNEL_SHOT: a format-3 battle ran its old arm.
-    sh.insert("tunnel_shot".into(), serde_json::to_value(TunnelShot::Lands).map_err(|e| e.to_string())?);
-    // combat.TROOP_SPLASH_CROWN_REACH: a format-3 battle ran its old arm.
-    sh.insert("troop_splash_crown_reach".into(), serde_json::to_value(TroopSplashCrownReach::Disc).map_err(|e| e.to_string())?);
     // placement.BUILDING_TERRITORY: a format-3 battle ran its old arm.
     sh.insert("building_territory".into(), serde_json::to_value(BuildingTerritory::OwnHalf).map_err(|e| e.to_string())?);
-    // movement.GROUNDED_FLIER_BODY: a format-3 battle ran its old arm.
-    sh.insert("grounded_flier_body".into(), serde_json::to_value(GroundedFlierBody::AirLayer).map_err(|e| e.to_string())?);
-    // status.ICE_RELEASE_TARGET: a format-3 battle ran its old arm.
-    sh.insert("ice_release_target".into(), serde_json::to_value(IceReleaseTarget::WithTheWalk).map_err(|e| e.to_string())?);
-    // spawner.AREA_SPAWN_FACING: a format-3 battle ran its old arm.
-    sh.insert("area_spawn_facing".into(), serde_json::to_value(AreaSpawnFacing::SideForward).map_err(|e| e.to_string())?);
-    // spells.BARRAGE_LANDING_PHASE: a format-3 battle ran its old arm.
-    sh.insert("barrage_landing_phase".into(), serde_json::to_value(BarrageLandingPhase::AfterAttackBeforeMove).map_err(|e| e.to_string())?);
-    // spawner.EVO_BARREL_EXTRA_AT_DEATH: a format-3 battle ran its old arm.
-    sh.insert("evo_barrel_extra_at_death".into(), serde_json::to_value(EvoBarrelExtraAtDeath::LineOnly).map_err(|e| e.to_string())?);
-    // rider.MOUNT_BUFFS_ON_CLOCK: a format-3 battle ran its old arm.
-    sh.insert("mount_buffs_on_clock".into(), serde_json::to_value(MountBuffsOnClock::OwnBuffs).map_err(|e| e.to_string())?);
-    // combat.CUBE_LOSS_WAIT: a format-3 battle ran its old arm.
-    sh.insert("cube_loss_wait".into(), serde_json::to_value(CubeLossWait::DoomedFrees).map_err(|e| e.to_string())?);
-    // combat.PINGPONG_CLOCK: a format-3 battle ran its old arm.
-    sh.insert("pingpong_clock".into(), serde_json::to_value(PingpongClock::Ticks).map_err(|e| e.to_string())?);
-    // hide.DRILL_LINE_TEST: a format-3 battle ran its old arm.
-    sh.insert("drill_line_test".into(), serde_json::to_value(DrillLineTest::PostHitHitpoints).map_err(|e| e.to_string())?);
-    // hide.DRILL_DIG_POINT: a format-3 battle ran its old arm.
-    sh.insert("drill_dig_point".into(), serde_json::to_value(DrillDigPoint::Stays).map_err(|e| e.to_string())?);
-    // spawner.EVO_WITCH_WAVE_SPAWN_SPEED: a format-3 battle ran its old arm.
-    sh.insert("evo_witch_wave_spawn_speed".into(), serde_json::to_value(EvoWitchWaveSpawnSpeed::TickMs).map_err(|e| e.to_string())?);
-    // transform.BECAME_BUILDING_TARGET: a format-3 battle ran its old arm.
-    sh.insert("became_building_target".into(), serde_json::to_value(BecameBuildingTarget::AtOnce).map_err(|e| e.to_string())?);
-    // spawner.RELEASE_WATER_POINT: a format-3 battle ran its old arm.
-    sh.insert("release_water_point".into(), serde_json::to_value(ReleaseWaterPoint::NearestPassableGround).map_err(|e| e.to_string())?);
-    // spawner.DEATH_SPAWN_BIRTH_TARGET: a format-3 battle ran its old arm.
-    sh.insert("death_spawn_birth_target".into(), serde_json::to_value(DeathSpawnBirthTarget::None).map_err(|e| e.to_string())?);
-    // combat.DASH_STAND_CLOCK: a format-3 battle ran its old arm.
-    sh.insert("dash_stand_clock".into(), serde_json::to_value(DashStandClock::Ticks).map_err(|e| e.to_string())?);
-    // spells.CROWN_SQUARE_HALF_SIDE: a format-3 battle ran its old arm.
-    sh.insert("crown_square_half_side".into(), serde_json::to_value(CrownSquareHalfSide::Fixed1000).map_err(|e| e.to_string())?);
     // placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: a format-3 battle ran its old arm.
     sh.insert("spell_as_deploy_no_deploy_cells".into(), serde_json::to_value(SpellAsDeployNoDeployCells::Refuse).map_err(|e| e.to_string())?);
-    // spawner.DESTROY_AT_LIMIT: a format-3 battle ran its old arm.
-    sh.insert("destroy_at_limit".into(), serde_json::to_value(DestroyAtLimit::Stays).map_err(|e| e.to_string())?);
-    // spawner.SPAWN_CHARACTER_WITH_DEPLOY: a format-3 battle ran its old arm.
-    sh.insert("spawn_character_with_deploy".into(), serde_json::to_value(SpawnCharacterWithDeploy::SpawnedDeployTime).map_err(|e| e.to_string())?);
-    // hide.LANE_SWITCH_UNDER_TICK: a format-3 battle ran its old arm.
-    sh.insert("lane_switch_under_tick".into(), serde_json::to_value(LaneSwitchUnderTick::FirstStep).map_err(|e| e.to_string())?);
-    // targeting.LANE_SWITCH_TARGET: a format-3 battle ran its old arm.
-    sh.insert("lane_switch_target".into(), serde_json::to_value(LaneSwitchTarget::Rescans).map_err(|e| e.to_string())?);
-    // status.ICE_FIND_OWN_MARK: a format-3 battle ran its old arm.
-    sh.insert("ice_find_own_mark".into(), serde_json::to_value(IceFindOwnMark::AnyHero).map_err(|e| e.to_string())?);
-    // spawner.ICE_KILL_CUBE_TICK: a format-3 battle ran its old arm.
-    sh.insert("ice_kill_cube_tick".into(), serde_json::to_value(IceKillCubeTick::KillPlus3).map_err(|e| e.to_string())?);
-    // spawner.ICE_CUBE_HERO_DEATH: a format-3 battle ran its old arm.
-    sh.insert("ice_cube_hero_death".into(), serde_json::to_value(IceCubeHeroDeath::CubeComes).map_err(|e| e.to_string())?);
-    // status.SHOT_AREA_ATTRACT_ONSET: a format-3 battle ran its old arm.
-    sh.insert("shot_area_attract_onset".into(), serde_json::to_value(ShotAreaAttractOnset::AsCastArea).map_err(|e| e.to_string())?);
-    // spawner.DEATH_SLIDE_TARGET: a format-3 battle ran its old arm.
-    sh.insert("death_slide_target".into(), serde_json::to_value(DeathSlideTarget::HeldToSlideEnd).map_err(|e| e.to_string())?);
-    // combat.DASH_STAND_STUN_HOLD: a format-3 battle ran its old arm.
-    sh.insert("dash_stand_stun_hold".into(), serde_json::to_value(DashStandStunHold::Ends).map_err(|e| e.to_string())?);
-    // combat.DASH_STUN: a format-3 battle ran its old arm.
-    sh.insert("dash_stun".into(), serde_json::to_value(DashStun::EndsWhereItStands).map_err(|e| e.to_string())?);
-    // knockback.CREATION_STEP_OFFSET: a format-3 battle ran its old arm.
-    sh.insert("creation_step_offset".into(), serde_json::to_value(CreationStepOffset::Unrotated).map_err(|e| e.to_string())?);
-    // combat.SURGE_SECOND_BOLT: a format-3 battle ran its old arm.
-    sh.insert("surge_second_bolt".into(), serde_json::to_value(SurgeSecondBolt::NearestEachHit).map_err(|e| e.to_string())?);
-    // hide.DRILL_UNDER_HELD: a format-3 battle ran its old arm.
-    sh.insert("drill_under_held".into(), serde_json::to_value(DrillUnderHeld::Kept).map_err(|e| e.to_string())?);
-    // status.ICE_CUBE_ATTRACT: a format-3 battle ran its old arm.
-    sh.insert("ice_cube_attract".into(), serde_json::to_value(IceCubeAttract::Unpulled).map_err(|e| e.to_string())?);
-    // status.ICE_RELEASE_WALK: a format-3 battle ran its old arm.
-    sh.insert("ice_release_walk".into(), serde_json::to_value(IceReleaseWalk::Replans).map_err(|e| e.to_string())?);
-    // combat.SPIN_TARGETS: a format-3 battle ran its old arm.
-    sh.insert("spin_targets".into(), serde_json::to_value(SpinTargets::Troops).map_err(|e| e.to_string())?);
-    // combat.SPIN_CHAIN_END: a format-3 battle ran its old arm.
-    sh.insert("spin_chain_end".into(), serde_json::to_value(SpinChainEnd::Ends).map_err(|e| e.to_string())?);
-    // combat.SPIN_BLOWS: a format-3 battle ran its old arm.
-    sh.insert("spin_blows".into(), serde_json::to_value(SpinBlows::AfterMove).map_err(|e| e.to_string())?);
-    // targeting.CONTAINER_RING_RANK: a format-3 battle ran its old arm.
-    sh.insert("container_ring_rank".into(), serde_json::to_value(ContainerRingRank::None).map_err(|e| e.to_string())?);
-    // spawner.CONTAINER_SLIDE_END: a format-3 battle ran its old arm.
-    sh.insert("container_slide_end".into(), serde_json::to_value(ContainerSlideEnd::RingPoint).map_err(|e| e.to_string())?);
-    // spells.REROLL_LOG_FIRST_HIT: a format-3 battle ran its old arm.
-    sh.insert("reroll_log_first_hit".into(), serde_json::to_value(RerollLogFirstHit::NextTick).map_err(|e| e.to_string())?);
-    // status.ICE_RELEASE_PRESS: a format-3 battle ran its old arm.
-    sh.insert("ice_release_press".into(), serde_json::to_value(IceReleasePress::WithTheWalk).map_err(|e| e.to_string())?);
-    // collision.REROLL_RIDE_BODY: a format-3 battle ran its old arm.
-    sh.insert("reroll_ride_body".into(), serde_json::to_value(RerollRideBody::HeldBody).map_err(|e| e.to_string())?);
     // status.DEFLECT_TRIGGER_TICK: a format-3 battle ran its old arm.
     sh.insert("deflect_trigger_tick".into(), serde_json::to_value(DeflectTriggerTick::WholeTicks).map_err(|e| e.to_string())?);
-    // combat.SPIN_REACH_STEP: a format-3 battle ran its old arm.
-    sh.insert("spin_reach_step".into(), serde_json::to_value(SpinReachStep::Stands).map_err(|e| e.to_string())?);
-    // spawner.THROWN_UNIT_FIRST_UPDATE: a format-3 battle ran its old arm.
-    sh.insert("thrown_unit_first_update".into(), serde_json::to_value(ThrownUnitFirstUpdate::NextTick).map_err(|e| e.to_string())?);
-    // combat.THROW_LANDING_BLOW: a format-3 battle ran its old arm.
-    sh.insert("throw_landing_blow".into(), serde_json::to_value(ThrowLandingBlow::LandingTick).map_err(|e| e.to_string())?);
-    // spawner.FIXED_RING_FACING: a format-3 battle ran its old arm.
-    sh.insert("fixed_ring_facing".into(), serde_json::to_value(FixedRingFacing::Forward).map_err(|e| e.to_string())?);
     // combat.DEFLECT_RETURN_TOWER_SHARE: a format-3 battle ran its old arm.
     sh.insert("deflect_return_tower_share".into(), serde_json::to_value(DeflectReturnTowerShare::Whole).map_err(|e| e.to_string())?);
     // spells.REROLL_HOLD_END: a format-3 battle ran its old arm.
     sh.insert("reroll_hold_end".into(), serde_json::to_value(RerollHoldEnd::HeldToLanding).map_err(|e| e.to_string())?);
-    // status.ATTRACT_VICTIM_ONSET: a format-3 battle ran its old arm.
-    sh.insert("attract_victim_onset".into(), serde_json::to_value(AttractVictimOnset::SameTick).map_err(|e| e.to_string())?);
     // rider.OFFSET_FACING: a format-3 battle ran its old arm.
     sh.insert("rider_offset_facing".into(), serde_json::to_value(RiderOffsetFacing::TickStart).map_err(|e| e.to_string())?);
     // status.ICE_RELEASE_LOAD_TIMER: a format-3 battle ran its old arm.
     sh.insert("ice_release_load_timer".into(), serde_json::to_value(IceReleaseLoadTimer::Runs).map_err(|e| e.to_string())?);
     // spawner.ICE_RELEASE_SPAWNER: a format-3 battle ran its old arm.
     sh.insert("ice_release_spawner".into(), serde_json::to_value(IceReleaseSpawner::Runs).map_err(|e| e.to_string())?);
-    // spawner.SPAWN_SPEED_READ: a format-3 battle ran its old arm.
-    sh.insert("spawn_speed_read".into(), serde_json::to_value(SpawnSpeedRead::MovePhase).map_err(|e| e.to_string())?);
-    // combat.SIEGE_END_TICK: a format-3 battle ran its old arm.
-    sh.insert("siege_end_tick".into(), serde_json::to_value(SiegeEndTick::BuffEnd).map_err(|e| e.to_string())?);
     // combat.CHAIN_HOP_REACH: a format-3 battle ran its old arm.
     sh.insert("chain_hop_reach".into(), serde_json::to_value(ChainHopReach::Inclusive).map_err(|e| e.to_string())?);
-    // combat.DIRECT_NON_HOMING_SHOT: a format-3 battle ran its old arm.
-    sh.insert("direct_non_homing_shot".into(), serde_json::to_value(DirectNonHomingShot::FollowsTarget).map_err(|e| e.to_string())?);
-    // combat.DEFLECT_CATCH: a format-3 battle ran its old arm.
-    sh.insert("deflect_catch".into(), serde_json::to_value(DeflectCatch::FlatEdge).map_err(|e| e.to_string())?);
     // match.DELAYED_PLAY_HAND: a format-3 battle ran its old arm.
     sh.insert("delayed_play_hand".into(), serde_json::to_value(DelayedPlayHand::CyclesAtRun).map_err(|e| e.to_string())?);
-    // spawner.DEATH_PROJECTILE_WATER_POINT: a format-3 battle ran its old arm.
-    sh.insert("death_projectile_water_point".into(), serde_json::to_value(DeathProjectileWaterPoint::HalfCellCentre).map_err(|e| e.to_string())?);
-    // combat.GUARD_LANDING_STRAIGHT_SHOT: a format-3 battle ran its old arm.
-    sh.insert("guard_landing_straight_shot".into(), serde_json::to_value(GuardLandingStraightShot::Met).map_err(|e| e.to_string())?);
-    // enchant.LAUNCH_TARGETS: a format-3 battle ran its old arm.
-    sh.insert("enchant_launch_targets".into(), serde_json::to_value(EnchantLaunchTargets::PickedAtLook).map_err(|e| e.to_string())?);
-    // combat.KILL_HEAL_SIZE_LEVEL: a format-3 battle ran its old arm.
-    sh.insert("kill_heal_size_level".into(), serde_json::to_value(KillHealSizeLevel::OwnLadderOrMaximum).map_err(|e| e.to_string())?);
-    // status.CROWN_PULSE_SHARE: a format-3 battle ran its old arm.
-    sh.insert("crown_pulse_share".into(), serde_json::to_value(CrownPulseShare::PulsePercent).map_err(|e| e.to_string())?);
-    // spells.FIREWORKS_SCHEDULE: a format-3 battle ran its old arm.
-    sh.insert("fireworks_schedule".into(), serde_json::to_value(FireworksSchedule::OneHitSpeed).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
-    // spells.CAPTURE_TARGETABILITY: a format-3 battle ran its old arm.
-    sh.insert("capture_targetability".into(), serde_json::to_value(CaptureTargetability::Targetable).map_err(|e| e.to_string())?);
-    // targeting.GHOST_PAIR_HIDDEN: a format-3 battle ran its old arm.
-    sh.insert("ghost_pair_hidden".into(), serde_json::to_value(GhostPairHidden::HitWindow).map_err(|e| e.to_string())?);
-    // combat.WARP_BACK_DASH_SIGHT: a format-3 battle ran its old arm.
-    sh.insert("warp_back_dash_sight".into(), serde_json::to_value(WarpBackDashSight::Kept).map_err(|e| e.to_string())?);
-    // spawner.ICE_KILL_LAUNCH: a format-3 battle ran its old arm.
-    sh.insert("ice_kill_launch".into(), serde_json::to_value(IceKillLaunch::Counted).map_err(|e| e.to_string())?);
-    // spawner.TROOP_SLIDE_END: a format-3 battle ran its old arm.
-    sh.insert("troop_slide_end".into(), serde_json::to_value(TroopSlideEnd::RingPoint).map_err(|e| e.to_string())?);
-    // status.RING_STOP_LANDING: a format-3 battle ran its old arm.
-    sh.insert("ring_stop_landing".into(), serde_json::to_value(RingStopLanding::BuffOnly).map_err(|e| e.to_string())?);
-    // spells.RING_BUILDING_REACH: a format-3 battle ran its old arm.
-    sh.insert("ring_building_reach".into(), serde_json::to_value(RingBuildingReach::RadiusPlusTargetRadius).map_err(|e| e.to_string())?);
-    // rider.OFFSET_DEGREE: a format-3 battle ran its old arm.
-    sh.insert("rider_offset_degree".into(), serde_json::to_value(RiderOffsetDegree::Rounded).map_err(|e| e.to_string())?);
-    // targeting.DOOMED_LIFETIME_TARGET: a format-3 battle ran its old arm.
-    sh.insert("doomed_lifetime_target".into(), serde_json::to_value(DoomedLifetimeTarget::Doomed).map_err(|e| e.to_string())?);
-    // targeting.DOOMED_ETA: a format-3 battle ran its old arm.
-    sh.insert("doomed_eta".into(), serde_json::to_value(DoomedEta::Steps).map_err(|e| e.to_string())?);
-    // status.LIFT_DESCENT_STEP: a format-3 battle ran its old arm.
-    sh.insert("lift_descent_step".into(), serde_json::to_value(LiftDescentStep::Stands).map_err(|e| e.to_string())?);
-    // combat.FAN_AIM_TURN: a format-3 battle ran its old arm.
-    sh.insert("fan_aim_turn".into(), serde_json::to_value(FanAimTurn::ExactTurn).map_err(|e| e.to_string())?);
     // combat.COLLISION_HITS: a format-3 battle ran its old arm.
     sh.insert("collision_hits".into(), serde_json::to_value(CollisionHits::EveryUnitInReach).map_err(|e| e.to_string())?);
-    // pathfinding.ICE_CUBE_REPLAN: a format-3 battle ran its old arm.
-    sh.insert("ice_cube_replan".into(), serde_json::to_value(IceCubeReplan::Unarmed).map_err(|e| e.to_string())?);
     // placement.TAP_REFUSAL: a format-3 battle ran its old arm.
     sh.insert("tap_refusal".into(), serde_json::to_value(TapRefusal::TouchedCells).map_err(|e| e.to_string())?);
     for (k, val) in sh.iter() {
@@ -50618,7 +49382,8 @@ impl BattleState {
             3 => {
                 let mut v: Value = serde_json::from_slice(bytes).map_err(|e| format!("snapshot: {e}"))?;
                 let remap = migrate_v3(&mut v, &cards)?;
-                (serde_json::from_value(v).map_err(|e| format!("snapshot (migrated from format 3): {e}"))?, Some(remap))
+                let snap = serde_json::from_value(v.clone()).map_err(|e| snapshot_value_error(&v, e, "snapshot (migrated from format 3)"))?;
+                (snap, Some(remap))
             }
             other => return Err(format!("snapshot format {other} != engine format {SNAPSHOT_FORMAT}")),
         };

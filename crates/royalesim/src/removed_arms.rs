@@ -297,3 +297,12 @@ pub fn snapshot_refusal(calib: &serde_json::Value) -> Option<String> {
         .find(|r| c.get(r.field).and_then(|v| v.as_str()) == Some(r.variant))
         .map(|r| format!("snapshot: {}", message(r)))
 }
+
+/// The refusal for a saved battle made before one of these keys was saved (serde's `missing field` error `err` names its
+/// field, absent from `calib`): such a battle ran the arm that was the key's then, the removed one, which a field missing
+/// once defaulted to.
+pub fn missing_field_refusal(calib: &serde_json::Value, err: &str) -> Option<String> {
+    let field = err.strip_prefix("missing field `")?.split('`').next()?;
+    let r = REMOVED_ARMS.iter().find(|r| r.field == field && calib.get(field).is_none())?;
+    Some(format!("snapshot: saved before {} was saved, when it ran {}: {}", r.key, r.arm, message(r)))
+}

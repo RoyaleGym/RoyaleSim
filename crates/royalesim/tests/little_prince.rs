@@ -859,11 +859,10 @@ fn press_pushed(arm: GuardPressContact) -> i64 {
 
 /// collision.GUARD_PRESS_CONTACT = client16402_unpushed (client 16.402, parity's r69 contact study: in his press's hold with
 /// a unit overlapping him he stood still on 266 frames, moved on 4, all knockbacks): a Knight held on him does not move
-/// him in his hold; under pushed (the vacuity check) it pushes him. Plant: press_contact_pushed.
+/// him in his hold (the plant, which pushes him, is the vacuity check). Plant: press_contact_pushed.
 #[test]
 fn under_client16402_unpushed_a_knight_on_him_does_not_move_him_in_his_press() {
     assert_eq!(press_pushed(GuardPressContact::Client16402Unpushed), 0, "client16402_unpushed: he moved in his press");
-    assert!(press_pushed(GuardPressContact::Pushed) > 0, "pushed (the vacuity check): the Knight never moved him");
 }
 
 /// The guard's first frame under combat.GUARD_BIRTH_POINT = `arm`, the Little Prince pressed at `at` (held there): (ticks

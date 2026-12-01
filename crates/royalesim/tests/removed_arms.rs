@@ -6,7 +6,8 @@
 //! WHAT IS PINNED, on charge.CHARGED_HIT_TIMING = first_attack_pass_no_windup (removed; client16402_after_a_charged_step
 //! remains):
 //!   1. a calibration override naming the arm is refused, the error naming all four;
-//!   2. a saved battle whose calibration carries the arm's variant is refused at load, the error naming all four;
+//!   2. a saved battle whose calibration carries the arm's variant is refused at load, the error naming all four; and
+//!      (2b) one saved before a removed arm's key was saved (its field missing, the old default) likewise;
 //!   3. the table: every row's key is a ledger key, its remaining value is the ledger's shipped value, its arm is not one of
 //!      the key's remaining candidates once its variant is gone, and no (key, arm) is listed twice.
 //!
@@ -58,6 +59,20 @@ fn a_saved_battle_carrying_a_removed_arm_is_refused_by_name() {
     names_all_four(&e);
 }
 
+/// (2b) a save made before collision.GUARD_PRESS_CONTACT was saved (the field missing: such a battle ran `pushed`, the
+/// field's old default, since removed) is refused naming the key, that arm and the release.
+#[test]
+fn a_save_made_before_a_removed_arms_key_was_saved_is_refused_by_name() {
+    let mut s = BattleState::try_new(7, config()).expect("the battle");
+    s.tick();
+    let mut v: serde_json::Value = serde_json::from_slice(&s.save()).expect("a save is JSON");
+    assert!(v["calib"].as_object_mut().expect("the calib").remove("guard_press_contact").is_some(), "the save has no guard_press_contact");
+    let e = BattleState::load(&serde_json::to_vec(&v).unwrap()).err().expect("a save missing a removed arm's field loaded");
+    for want in ["collision.GUARD_PRESS_CONTACT", "pushed", ARMS_REMOVED_IN, "client16402_unpushed_attacking"] {
+        assert!(e.contains(want), "the refusal does not name {want:?}: {e}");
+    }
+}
+
 /// (3)
 #[test]
 fn every_removed_arm_names_a_ledger_key_and_its_shipped_value() {
@@ -71,7 +86,12 @@ fn every_removed_arm_names_a_ledger_key_and_its_shipped_value() {
         assert_ne!(r.arm, r.remaining, "{}: the shipped value is listed as removed", r.key);
     }
     // the collapsed ones: their arm has left the key's candidates
-    let collapsed = [(KEY, ARM)];
+    let collapsed = [
+        (KEY, ARM),
+        ("pathfinding.LADDER_PLAN_SEGMENT", "client15535_plan_tick"),
+        ("collision.ATTRACT_CONTACT_MEAN", "client15535_in_mean"),
+        ("collision.GUARD_PRESS_CONTACT", "pushed"),
+    ];
     for (k, a) in collapsed {
         let (sec, key) = k.split_once('.').unwrap();
         let cands = ledger[sec][key]["candidates"].as_array().expect("candidates");
