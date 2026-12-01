@@ -15,8 +15,8 @@ on the same tick. The Night Witch walks toward the Giant and emits her first two
 (255, 22). On the client the Bats' first frames are (10825, 13242) and (10599, 16170): each has taken its first
 step (spawner.SPAWNED_FIRST_STEP).
 
-WHICH ARM. client16402_measured is the shipped arm; client_rounded_facing_degree is the proposed arm. The tests pin each
-arm BY NAME through the battle's calibration.
+WHICH ARM. client16402_measured is the shipped arm (client_rounded_facing_degree, the 15.535.29 reading, was removed in
+RoyaleSim 0.1.62). The test pins it BY NAME through the battle's calibration.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ royalesim = pytest.importorskip("royalesim")
 
 SUB = royalesim.SUBTILE_PER_MILLITILE
 KEY = "spawner.SPAWN_POINT"
-NEW_ARM, OLD_ARM = "client_rounded_facing_degree", "client16402_measured"
+OLD_ARM = "client16402_measured"
 F = {name: i for i, name in enumerate(royalesim.ENTITY_FIELDS)}
 CARDS = ["DarkWitch", "Giant"]
 WITCH_AT, GIANT_AT = (9500, 14500), (14500, 18499)
@@ -64,22 +64,6 @@ def first_bats(arm):
         if witch is not None:
             facing = tuple(witch[F["facing"]])
     raise AssertionError("the Night Witch emitted no Bats within 200 steps")
-
-
-def test_the_ring_uses_the_facing_rounded_to_a_whole_degree():
-    """The degree: the Bats land within 1 of the client's first frames (the shipped arm is 26 away, one degree around
-    the ring). The last native is the next test's."""
-    t, bats, _, witch = first_bats(NEW_ARM)
-    assert tuple(witch[F["facing"]]) == (255, 22), f"precondition: the witch faces {witch[F['facing']]}, not (255, 22)"
-    off = [max(abs(e[0] - c[0]), abs(e[1] - c[1])) for e, c in zip(bats, CLIENT_BATS, strict=True)]
-    assert max(off) <= 1, f"the first Bats stand at {bats} on step {t}; the client's are {CLIENT_BATS}"
-
-
-def test_the_ring_lands_on_the_clients_exact_points():
-    """Exact, as measured: the engine lays the ring in whole native units (formation.rs `ring_offset_native`;
-    plant ring_offset_subtile)."""
-    t, bats, _, _ = first_bats(NEW_ARM)
-    assert bats == CLIENT_BATS, f"the first Bats stand at {bats} on step {t}; the client's are {CLIENT_BATS}"
 
 
 def test_the_shipped_arm_puts_the_ring_one_degree_short():

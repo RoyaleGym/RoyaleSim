@@ -5,8 +5,9 @@ WHAT THIS PINS. On client 15.535.29 (the Mega Knight's single-card scenario and 
 100, 74 or 75, 49 or 50, 24 or 25 from the next tick (4 of 4, within 2), away from the Mega Knight's position on the
 blow tick: the knockback ladder of Pushback 1000 that spells and the Mega Knight's deploy blow already run. The engine
 before the key (not_read) loaded DashPushBack and never applied it, so the Knight stayed in melee and kept hitting the
-Mega Knight. Client 16.402 ships client16402_ladder_in_pass (a victim created after the Mega Knight steps on the blow
-tick itself: crates/royalesim/tests/dash_pushback.rs); this file reads the ladder.
+Mega Knight. Clients 16.402 and 16.635 ship client16402_ladder_in_pass (a victim created after the Mega Knight steps on
+the blow tick itself: crates/royalesim/tests/dash_pushback.rs); this file's Knight, created before him, steps from the
+tick after, and the file reads the ladder.
 
 THE SCENE IS THE CLIENT'S. A red Knight stands hitting the blue right princess tower at (14231, 9182), where it stood
 when the client's Mega Knight landed on it. A blue Mega Knight set down at (9500, 6500) walks, jumps and lands its
@@ -18,7 +19,7 @@ did not in the client. An implementation that pushes every victim fails it.
 PLANTS. Each is a cfg in the engine source, aimed at the tests named. Prove one on a plant build of the module in a
 scratch venv (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant maturin develop --release`), then
 run this file: the named tests go red and the rest stay green.
-  * `dash_pushback_unapplied` -- client_ladder_from_landing pushes nobody:
+  * `dash_pushback_unapplied` -- client16402_ladder_in_pass pushes nobody:
     test_the_jump_blow_slides_the_knight_down_the_ladder.
 """
 
@@ -33,7 +34,7 @@ royalesim = pytest.importorskip("royalesim")
 
 SUB = royalesim.SUBTILE_PER_MILLITILE
 KEY = "combat.DASH_PUSHBACK"
-NEW_ARM, OLD_ARM = "client_ladder_from_landing", "not_read"
+NEW_ARM, OLD_ARM = "client16402_ladder_in_pass", "not_read"
 F = {name: i for i, name in enumerate(royalesim.ENTITY_FIELDS)}
 KNIGHT_AT, MK_FOR_KNIGHT = (14231, 9182), (9500, 6500)
 GIANT_AT, MK_FOR_GIANT = (14731, 9439), (9500, 12500)
@@ -92,7 +93,7 @@ def test_old_arm_is_the_pre_flip_engine():
     assert rows[b + 1][1] == 0, f"{OLD_ARM}: the Knight moved {rows[b + 1][1]:.1f} on the tick after the blow"
 
 
-@pytest.mark.parametrize("arm", [NEW_ARM, OLD_ARM, "client16402_ladder_in_pass"])
+@pytest.mark.parametrize("arm", [NEW_ARM, OLD_ARM])
 def test_a_giant_that_ignores_pushback_is_not_moved(arm):
     rows = scene(arm, "Giant", GIANT_AT, MK_FOR_GIANT)
     b = blow_tick(rows)
