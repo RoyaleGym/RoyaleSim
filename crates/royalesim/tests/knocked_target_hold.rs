@@ -65,7 +65,7 @@ fn ladder(arm: KnockedTargetHold) -> Vec<(i64, bool)> {
 #[test]
 fn the_old_arm_keeps_a_knocked_units_target() {
     // since parity r82 client 16.402 ships client16402_decides_on_ladder; client 15.535.29 keeps client15535_sight_keep
-    // (CLIENT15535_ARMS)
+    // (the 15.535.29 arm list, retired in RoyaleSim 0.1.62)
     assert_eq!(Calib::shipped().knocked_target_hold, KnockedTargetHold::Client16402DecidesOnLadder);
     let out = ladder(KnockedTargetHold::HeldWhileKnocked);
     assert!(out.iter().all(|&(_, held)| held), "held_while_knocked (the arm before the c4 flip) let the Knight go: {out:?}");

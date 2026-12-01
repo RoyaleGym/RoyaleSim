@@ -68,7 +68,7 @@ fn delivery_damage(s: &BattleState, level: i32) -> i32 {
     s.cards().scaled(idx, level, 150).expect("a valid level")
 }
 
-/// `config_pre_flip()` with client 15.535.29's spells.STRIKE_DUE (clock_at_or_below_zero, CLIENT15535_ARMS): this file is
+/// `config_pre_flip()` with client 15.535.29's spells.STRIKE_DUE (clock_at_or_below_zero, the 15.535.29 arm list, retired in RoyaleSim 0.1.62): this file is
 /// that client's measurement, and client 16.402's arm ships (`under_clock_below_zero_the_crate_lands_on_c_plus_41`).
 fn pre_flip_15535() -> BattleConfig {
     let mut c = config_pre_flip();

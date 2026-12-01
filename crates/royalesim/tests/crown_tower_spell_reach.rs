@@ -27,7 +27,7 @@ fn n(x: i32, y: i32) -> Vec2 {
 
 /// The hp the tower standing at native (x, y) loses to Blue's `spell` cast at offset (dx, dy) from it, under `arm`. The
 /// scenes are client 15.535.29's (the King's Zap is ub-b1-ec4-zap), whose crown square is 1000 for both kinds:
-/// spells.CROWN_SQUARE_HALF_SIDE = fixed_1000 (CLIENT15535_ARMS); clients 16.402 and 16.635 square the King by its
+/// spells.CROWN_SQUARE_HALF_SIDE = fixed_1000 (the 15.535.29 arm list, retired in RoyaleSim 0.1.62); clients 16.402 and 16.635 square the King by its
 /// collision radius (tests/crown_square_half_side.rs).
 fn tower_loss(arm: CrownTowerSpellReach, card: &str, tower: (i32, i32), off: (i32, i32)) -> i32 {
     let mut cfg = config();

@@ -24,7 +24,7 @@
 //!   8. client 16.402 (STRIKE_REACH = radius_plus_target_radius, shipped for it from parity r73 to r93): test 5's Cannon,
 //!      within the + 170 but past Radius + its radius, is not struck.
 //!
-//! Tests 3, 5 and 7 run client 15.535.29's spells.STRIKE_TIE_BREAK and STRIKE_REACH (`client15535`, CLIENT15535_ARMS).
+//! Tests 3, 5 and 7 run client 15.535.29's spells.STRIKE_TIE_BREAK and STRIKE_REACH (`client15535`, the 15.535.29 arm list, retired in RoyaleSim 0.1.62).
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test strikes`):
 //!   * `strike_timer_restarts` -- the leftover dropped: (2) goes red on D + 19.
@@ -58,7 +58,7 @@ fn unsnapped() -> BattleConfig {
     c
 }
 
-/// `c` with client 15.535.29's Lightning pick (CLIENT15535_ARMS): spells.STRIKE_REACH = edge_within_radius_plus_170_now_and_next
+/// `c` with client 15.535.29's Lightning pick (the 15.535.29 arm list, retired in RoyaleSim 0.1.62): spells.STRIKE_REACH = edge_within_radius_plus_170_now_and_next
 /// and spells.STRIKE_TIE_BREAK = earliest_created, the arms its 28 casts measured. The ledger ships client 16.402's.
 fn client15535(mut c: BattleConfig) -> BattleConfig {
     c.calib.strike_reach = StrikeReach::Client16635BuildingSquareStrict;

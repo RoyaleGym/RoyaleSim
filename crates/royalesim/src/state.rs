@@ -24165,7 +24165,7 @@ impl BattleState {
     /// away from its landing point; Giants (IgnorePushback) and a princess tower did not move. Under
     /// client16402_ladder_in_pass (shipped for client 16.402 by parity r84) a victim created after the dasher takes its first
     /// step on the blow tick itself, one created before it on the next; client 15.535.29 keeps client_ladder_from_landing
-    /// (CLIENT15535_ARMS).
+    /// (the 15.535.29 arm list, retired in RoyaleSim 0.1.62).
     /// THE CHAIN'S BLOWS (`phase_path16402_for`'s `chain_hits`): DashDamage at the champion's level on the target, in
     /// this tick's Resolve (measured on client 15.535.29: 335 at level 11, 7 of 7, on the hit tick), and the chain
     /// lands (`ChainRun`: Landed from this tick, the target hit, one dash fewer). No push: the table's DashPushBack

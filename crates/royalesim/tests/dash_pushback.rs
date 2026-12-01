@@ -18,7 +18,7 @@
 //!   2. not_read: the Knight does not move on B + 1 (the old arm);
 //!   3. every value: the Giant (IgnorePushback) does not move on B + 1 .. B + 8;
 //!   4. the shipped value is client16402_ladder_in_pass (client 15.535.29 keeps client_ladder_from_landing:
-//!      CLIENT15535_ARMS);
+//!      the 15.535.29 arm list, retired in RoyaleSim 0.1.62);
 //!   5. client16402_ladder_in_pass: a Knight made after the Mega Knight takes its first step on B, one made before him
 //!      on B + 1; client_ladder_from_landing leaves the later one still on B;
 //!   6. knockback.CREATION_STEP_OFFSET = client16635_start_offset leaves the blow's first step unturned: (5)'s later Knight,

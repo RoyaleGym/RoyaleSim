@@ -59,7 +59,7 @@ struct Row {
 
 fn scene() -> (BattleState, EntityId, EntityId) {
     let mut cfg = config_pre_flip();
-    // combat.DEFLECT_CATCH: a client 15.535.29 scene runs that client's flat_edge (CLIENT15535_ARMS; client 16.635's
+    // combat.DEFLECT_CATCH: a client 15.535.29 scene runs that client's flat_edge (the 15.535.29 arm list, retired in RoyaleSim 0.1.62; client 16.635's
     // client16635_flight_height sends a return from the caught shot's own point, a tick nearer her).
     cfg.calib.deflect_catch = DeflectCatch::Client16635FlightHeight;
     cfg.decks = [DECK.iter().map(|s| s.to_string()).collect(), DECK.iter().map(|s| s.to_string()).collect()];

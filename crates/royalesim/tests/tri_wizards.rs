@@ -37,7 +37,7 @@
 //!      wizard on C + 8, its next (spells.DEPLOY_AREA_CHARACTER_FIRST_FRAME = client16635_unseen_on_creation_tick,
 //!      shipped by parity r90); none waits for its 8th frame, as a Graveyard's Skeleton does. In the client's own scene
 //!      the Knight takes the TriWizard on C + 6 and the Ice Wizard on C + 8, as the client's did. Under
-//!      seen_on_creation_tick, the arm CLIENT15535_ARMS keeps for client 15.535.29, each wizard is taken on C + 7, its
+//!      seen_on_creation_tick, the arm the 15.535.29 arm list, retired in RoyaleSim 0.1.62 keeps for client 15.535.29, each wizard is taken on C + 7, its
 //!      first frame (a wizard is created in the Spawn phase, before the Target phase of its first tick), a frame before
 //!      the client's Knight.
 //!
@@ -316,7 +316,7 @@ fn first_targeted(cfg: BattleConfig) -> BTreeMap<String, (u32, u32)> {
 }
 
 /// The shipped config under spells.DEPLOY_AREA_CHARACTER_FIRST_FRAME = seen_on_creation_tick, the arm client 15.535.29
-/// keeps (CLIENT15535_ARMS).
+/// keeps (the 15.535.29 arm list, retired in RoyaleSim 0.1.62).
 fn seen_on_creation_tick() -> BattleConfig {
     let mut cfg = config();
     assert_eq!(cfg.calib.deploy_area_character_first_frame, DeployAreaCharacterFirstFrame::Client16635UnseenOnCreationTick, "the shipped arm");

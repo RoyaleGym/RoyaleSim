@@ -522,7 +522,7 @@ fn a_cast_keeps_her_target_and_restarts_her_attack_clock() {
     // she comes out of the 950 ms cast still on the far Knight, her attack progress and load timer 0 through the cast,
     // and enters a fresh cycle on it (progress LoadTime + 50 = 350, load 300). The plant cast_releases_target (the lock
     // let go for a rescan at the hold's end) turns this red. Under combat.PRESS_LOAD_TIMER = zeroed, the arm client 15.535.29
-    // runs (CLIENT15535_ARMS); the shipped client16402_runs_every_cast leaves her load timer running through the cast.
+    // runs (the 15.535.29 arm list, retired in RoyaleSim 0.1.62); the shipped client16402_runs_every_cast leaves her load timer running through the cast.
     let mut cfg = config();
     cfg.calib.press_load_timer = PressLoadTimer::Client16402RunsEveryCast;
     let (mut s, hid) = hero_on_first_frame(cfg, vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], "Musketeer", "Musketeer_hero", t(900, 800));

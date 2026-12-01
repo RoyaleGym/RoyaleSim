@@ -49,7 +49,7 @@ fn battle() -> BattleState {
 fn battle_with(f: impl FnOnce(&mut BattleConfig)) -> BattleState {
     let mut cfg: BattleConfig = config();
     // Since parity r99 clients 16.402 and 16.635 ship spawner.THROWN_UNIT_FIRST_UPDATE and combat.THROW_LANDING_BLOW at their
-    // client16635_* arms; these scenes are client 15.535.29's, which keeps the old arms (CLIENT15535_ARMS). `f` may set either.
+    // client16635_* arms; these scenes are client 15.535.29's, which keeps the old arms (the 15.535.29 arm list, retired in RoyaleSim 0.1.62). `f` may set either.
     cfg.calib.thrown_unit_first_update = ThrownUnitFirstUpdate::Client16635LandingTick;
     cfg.calib.throw_landing_blow = ThrowLandingBlow::Client16635LandingPlus2;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();

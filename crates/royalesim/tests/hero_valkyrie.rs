@@ -41,7 +41,7 @@ const DECK: [&str; 8] = ["Valkyrie", "Knight", "Archer", "Giant", "Musketeer", "
 fn battle() -> BattleState {
     let mut cfg: BattleConfig = config_pre_flip();
     // Since parity r98 clients 16.402 and 16.635 ship combat.SPIN_TARGETS, SPIN_CHAIN_END and SPIN_BLOWS at their
-    // client16635_* arms; these scenes are client 15.535.29's, which keeps the old arms (CLIENT15535_ARMS).
+    // client16635_* arms; these scenes are client 15.535.29's, which keeps the old arms (the 15.535.29 arm list, retired in RoyaleSim 0.1.62).
     cfg.calib.spin_targets = SpinTargets::Client16635GroundCharacters;
     cfg.calib.spin_chain_end = SpinChainEnd::Client16635WaitsAgain;
     cfg.calib.spin_blows = SpinBlows::Client16635BeforeMove;

@@ -57,7 +57,7 @@ fn a_pellet_reaches_a_buildings_square_under_client16635_sparks_too() {
 /// Both clients reach a building's square (client 15.535.29: 136 of 136 pellet ends; client 16.402: 35 of 35). Clients 16.402
 /// and 16.635 ship client16635_sparks_too since parity r92 (client16402_every_straight_shot from r80), which squares the
 /// pellets as client15535_rounded_square does (below) and a Firecracker's sparks too (tests/spark_building_square.rs); client
-/// 15.535.29 keeps client15535_rounded_square (CLIENT15535_ARMS).
+/// 15.535.29 keeps client15535_rounded_square (the 15.535.29 arm list, retired in RoyaleSim 0.1.62).
 #[test]
 fn the_shipped_arm_reaches_the_square() {
     assert_eq!(Calib::shipped().straight_shot_building_reach, StraightShotBuildingReach::Client16635SparksToo);

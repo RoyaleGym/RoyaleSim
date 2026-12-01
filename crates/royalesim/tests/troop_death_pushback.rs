@@ -47,7 +47,7 @@ fn scene3(arm: TroopDeathPushback, attacker: &str, at: (i32, i32)) -> (i32, i32,
     cfg.calib.tick_order = TickOrder::ClientSequentialStrike;
     cfg.calib.troop_death_pushback = arm;
     // The 15.535.29 ladder's measurements take the blow's victims on the death tick (combat.DEATH_BLOW_VICTIM_POINT =
-    // death_tick_reap, CLIENT15535_ARMS); client16402_with_blow runs the shipped landing tick (client16402_landing_tick).
+    // death_tick_reap, the 15.535.29 arm list, retired in RoyaleSim 0.1.62); client16402_with_blow runs the shipped landing tick (client16402_landing_tick).
     if arm != TroopDeathPushback::Client16402WithBlow {
         cfg.calib.death_blow_victim_point = DeathBlowVictimPoint::Client16402LandingTick;
     }

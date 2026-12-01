@@ -135,11 +135,13 @@ Three bodies of evidence sit behind the `measured` entries:
 | Source | Client | Where |
 |---|---|---|
 | Offline traces | 15.535.29 | `data/oracle-native/` (gitignored, large) |
-| Live captures | 16.402 | recorded from the real game by the client instrument; each entry names the capture it rests on, and the recordings are not distributed |
+| Live captures | 16.402, 16.635 | recorded from the real game by the client instrument; each entry names the capture it rests on, and the recordings are not distributed |
 | Shipped game data | 2016-2018 vendored, 2023 cross-reference | `data/raw/` |
 
-Where the two clients disagree, **the live 16.402 client wins** and the entry says so: the target
-is the live game, not a frozen build. Shipped data from 2016-2018 is evidence, not spec. Ground
+Where the clients disagree, **the newest live client wins** (16.635 today) and the entry says so: the
+target is the live game, not a frozen build. Since RoyaleSim 0.1.62 the ledger keeps the newest client's arms
+only: an arm read on an older client alone, which the newest client's battles beat, is removed, and a
+calibration or a save that names it is refused by name (`docs/api.md`). Shipped data from 2016-2018 is evidence, not spec. Ground
 movement was rewritten on 2025-03-31, so anything pre-2025 about movement is archaeology until
 somebody re-measures it.
 
