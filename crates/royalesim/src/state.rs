@@ -4218,9 +4218,6 @@ calib_enum!(
     /// pathfinding.ICE_CUBE_REPLAN -- whether a Hero Ice Wizard's cube arms its side's friendly-occluder replan (state.rs
     /// `build_obstacles`, the epoch read of `phase_path16402_for`)
     IceCubeReplan {
-        /// The engine's: a cube is a unit and no building, so its coming and going leave the friendly-occluder epoch as it
-        /// was and arm no replan.
-        Unarmed = "unarmed",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set: 269 cubes in 124 battles): a standing cube is in its
         /// side's friendly-occluder epoch (state.rs `build_obstacles`, `Scratch::cube_key`), so its first frame + 1 and its
         /// last frame + 2 arm that side's replan (the SAMEPATH branch restarts the segment of a walker that keeps its
@@ -8253,19 +8250,8 @@ calib_enum!(
     HeldPressRoute {
         /// The engine's: the press leaves its route; after the hold it walks on to its next waypoint.
         Kept = "kept",
-        /// The press drops its route. A held unit requests no path (collision.HELD_UNIT_CONTACT), so the first tick it
-        /// walks again plans afresh from where it stands, and it steps at that route's first node. Measured on client
-        /// 15.535.29 (parity's held_press_route_census.py, every press after which the hero stood: its route through the
-        /// hold, and its face on its first walking frame after it): the route read empty from the press frame on, and the
-        /// face pointed at the centre of a cell around the hero (a fresh route's first node, consumed on that frame) on
-        /// 56 of 61, eleven heroes and champions (the Hero Musketeer 32, Mini PEKKA 8, the Skeleton King 8, Knight 7,
-        /// the Little Prince 5); the 5 others are the two flyers (Hero Balloon, Hero Mega Minion), the Hero Barbarian
-        /// Log and one Hero Musketeer whose old waypoint lies on the same diagonal. sp-sk-souls-own-s0 t329: the
-        /// Skeleton King, his route empty through his cast, stepped (8, 63) at (14750, 16750), the cell ahead of his
-        /// own; the engine walked on to its kept waypoint (14750, 17750), (2, 63), and every soul he then summoned was
-        /// laid 3 to 21 off.
-        Client15535Replanned = "client15535_replanned",
-        /// Client 16.402 (parity r76, live13): client15535_replanned, and a hero standing out his press's guard hold (the
+        /// Client 16.402 (parity r76, live13): the press drops its route too, so the first tick the hero walks again plans
+        /// afresh from where he stands; and a hero standing out his press's guard hold (the
         /// Little Prince, `guard_hold_on`) requests no path either: his route reads empty through the stand (472 of 477
         /// presses) and is planned afresh on his first walking tick (a fresh first node, 422 of 477; kept 4).
         Client16402ReplannedAfterStand = "client16402_replanned_after_stand",
@@ -42453,13 +42439,11 @@ impl BattleState {
         let dash_too = self.cfg.calib.press_route == PressRoute::Client15535ReplannedWithDash;
         #[cfg(clash_plant = "press_route_dash_exempt")]
         let dash_too = false;
-        // pathfinding.HELD_PRESS_ROUTE = client15535_replanned: so does a press that holds it (CastTime > 0); the hold
-        // requests no path, so the first tick it walks again plans afresh from where it stands. Measured on client
-        // 15.535.29: 56 of 61 held presses (sp-sk-souls-own-s0 t329, the Skeleton King after his cast).
+        // pathfinding.HELD_PRESS_ROUTE = client16402_replanned_after_stand: so does a press that holds it (CastTime > 0);
+        // the hold requests no path, so the first tick it walks again plans afresh from where it stands.
         // PLANT (regression) held_press_route_kept: the new arm keeps a held hero's route.
         #[cfg(not(clash_plant = "held_press_route_kept"))]
-        let held_replan = matches!(self.cfg.calib.held_press_route, HeldPressRoute::Client15535Replanned | HeldPressRoute::Client16402ReplannedAfterStand)
-            && a.cast_ms > 0;
+        let held_replan = self.cfg.calib.held_press_route == HeldPressRoute::Client16402ReplannedAfterStand && a.cast_ms > 0;
         #[cfg(clash_plant = "held_press_route_kept")]
         let held_replan = false;
         if ((replan && a.cast_ms == 0) || held_replan) && !self.ents.flying[i] && (dash_too || !matches!(a.effect, crate::card::AbilityEffect::DashChain { .. })) {

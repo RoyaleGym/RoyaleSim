@@ -11,11 +11,11 @@
 //! and his facing the tick before the press.
 //!
 //! WHAT IS PINNED, and the plant that turns it red (held_press_route_kept):
-//!   1. client15535_replanned: the first walking tick's facing points from the Monk's previous point at the centre of a
+//!   1. client16402_replanned_after_stand: the first walking tick's facing points from the Monk's previous point at the centre of a
 //!      cell around it (500-unit cells), and differs from kept's; kept (the engine's, the vacuity check): the facing
 //!      the tick before the press, his route's;
 //!   2. both arms hold him the same 96 ticks (the hold itself is untouched);
-//!   3. the shipped value is kept (a 15.535.29 replay runs the new arm: tests/replay_parity.rs pins it).
+//!   3. the shipped value is client16402_replanned_after_stand.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -69,18 +69,18 @@ fn first_walk(arm: HeldPressRoute) -> Walk {
 
 /// Plant: held_press_route_kept.
 #[test]
-fn a_held_heros_press_plans_its_route_afresh_under_client15535_replanned() {
+fn a_held_heros_press_plans_its_route_afresh() {
     let (kept, kept_before, _, kept_hold) = first_walk(HeldPressRoute::Kept);
     // NOT VACUOUS: the engine's arm walks on along its route.
     assert_eq!(kept, kept_before, "kept: the first walking tick's facing is not the route's");
-    let (fresh, _, at, fresh_hold) = first_walk(HeldPressRoute::Client15535Replanned);
-    assert_eq!(fresh_hold, kept_hold, "the hold moved: kept {kept_hold}, client15535_replanned {fresh_hold}");
-    assert_ne!(fresh, kept, "client15535_replanned: the first walking tick's facing is kept's ({kept:?})");
+    let (fresh, _, at, fresh_hold) = first_walk(HeldPressRoute::Client16402ReplannedAfterStand);
+    assert_eq!(fresh_hold, kept_hold, "the hold moved: kept {kept_hold}, client16402_replanned_after_stand {fresh_hold}");
+    assert_ne!(fresh, kept, "client16402_replanned_after_stand: the first walking tick's facing is kept's ({kept:?})");
     let (col, row) = (at.0 / 500, at.1 / 500);
     let around: Vec<(i64, i64)> = (-1..=1).flat_map(|dr| (-1..=1).map(move |dc| ((col + dc) * 500 + 250, (row + dr) * 500 + 250))).collect();
     assert!(
         around.iter().any(|c| heading(at, *c) == fresh),
-        "client15535_replanned: the first walking tick's facing {fresh:?} points at no cell around {at:?}"
+        "client16402_replanned_after_stand: the first walking tick's facing {fresh:?} points at no cell around {at:?}"
     );
 }
 
@@ -124,14 +124,11 @@ fn lp_stand(arm: HeldPressRoute) -> (Vec<usize>, (i64, i64), (i64, i64), u32) {
 
 /// pathfinding.HELD_PRESS_ROUTE = client16402_replanned_after_stand (client 16.402, parity r76, live13: 472 of 477 Little Prince
 /// presses empty through the stand, 422 stepping at a fresh first node): his route stays empty through the stand and his first
-/// step points at a cell around him; under client15535_replanned (the vacuity check) he plans inside the stand. Plant:
-/// held_press_route_stand_plans.
+/// step points at a cell around him. Plant: held_press_route_stand_plans.
 #[test]
 fn under_client16402_replanned_after_stand_a_little_prince_holds_no_route_through_his_stand() {
-    let (old_lens, _, _, old_w) = lp_stand(HeldPressRoute::Client15535Replanned);
-    assert!(old_lens.iter().any(|&n| n > 0), "client15535_replanned: no route inside the stand: {old_lens:?}");
-    let (lens, face, at, w) = lp_stand(HeldPressRoute::Client16402ReplannedAfterStand);
-    assert_eq!(w, old_w, "the stand's length moved");
+    let (lens, face, at, _) = lp_stand(HeldPressRoute::Client16402ReplannedAfterStand);
+    assert!(!lens.is_empty(), "the scene drifted: no stand");
     assert!(lens.iter().all(|&n| n == 0), "client16402_replanned_after_stand: a route inside the stand: {lens:?}");
     let (col, row) = (at.0 / 500, at.1 / 500);
     let around: Vec<(i64, i64)> = (-1..=1).flat_map(|dr| (-1..=1).map(move |dc| ((col + dc) * 500 + 250, (row + dr) * 500 + 250))).collect();

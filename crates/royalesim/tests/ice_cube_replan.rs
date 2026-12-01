@@ -14,8 +14,7 @@
 //! WHAT IS PINNED, per Barbarian, on every tick its route stays the same (a "hold"):
 //!   1. client16635_ground_replan: some holds change the segment, each on the tick after the cube's first frame or two
 //!      ticks after its last, each to the direction from the start-of-tick position toward the kept next waypoint;
-//!   2. unarmed (the old arm, the vacuity check): no hold changes the segment;
-//!   3. the shipped arm is unarmed.
+//!   2. the shipped arm is client16635_ground_replan.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test ice_cube_replan`):
 //!   * `ice_cube_arms_no_replan` -- the new arm's cube still arms nothing: (1) goes red.
@@ -205,16 +204,7 @@ fn under_client16635_ground_replan_the_cube_restarts_the_walkers_segments_on_its
     assert!(bent.is_empty(), "new arm: a restart did not refreeze from the start-of-tick position: {bent:?}");
 }
 
-/// (2) The vacuity check.
-#[test]
-fn under_unarmed_the_cube_restarts_no_segment() {
-    let run = scene(IceCubeReplan::Unarmed);
-    assert!(run.first.is_some(), "the scene drifted: no cube");
-    let got = restarts(&run.rows);
-    assert!(got.is_empty(), "old arm: a hold changed the segment: {got:?}");
-}
-
-/// Since parity r102 for clients 16.402 and 16.635 (unarmed before it; client 15.535.29 keeps unarmed).
+/// Since parity r102 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_ground_replan() {
     assert_eq!(
