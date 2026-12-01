@@ -2333,17 +2333,18 @@ fn guard_dist(a: Vec2, b: Vec2) -> i64 {
     royalesim::fixed::isqrt(dx * dx + dy * dy)
 }
 
-/// The rows' Knight steps checked against the ladder model whose re-arm rule is `replaces(new start, running)`: Ok(the steps
-/// checked, the ticks a re-arm was refused) or Err(the first miss).
-fn ladder_model(rows: &[(Vec2, Vec2)], replaces: impl Fn(i32, i32) -> bool) -> Result<(Vec<i32>, usize), String> {
+/// The rows' Knight steps checked against the ladder model whose re-arm rule is `replaces(the new push's length, new start,
+/// running)`: Ok(the steps checked, the ticks a re-arm was refused) or Err(the first miss).
+fn ladder_model(rows: &[(Vec2, Vec2)], replaces: impl Fn(i32, i32, i32) -> bool) -> Result<(Vec<i32>, usize), String> {
     let mut cur = 0;
     let (mut checked, mut refused) = (Vec::new(), 0);
     for i in 1..rows.len() {
         let (k0, g0) = rows[i - 1];
         let charging = i == 1 || rows[i - 2].1 != g0;
         if charging && guard_dist(g0, k0) < 2500 {
-            let start = royalesim::move16402::ladder_speed(2500 - guard_dist(g0, k0) as i32);
-            if cur <= 0 || replaces(start, cur) {
+            let m = 2500 - guard_dist(g0, k0) as i32;
+            let start = royalesim::move16402::ladder_speed(m);
+            if cur <= 0 || replaces(m, start, cur) {
                 cur = start;
             } else {
                 refused += 1;
@@ -2363,21 +2364,25 @@ fn ladder_model(rows: &[(Vec2, Vec2)], replaces: impl Fn(i32, i32) -> bool) -> R
 }
 
 /// combat.GUARD_PUSH_REARM = client16635_latest_replaces (client 16.635, parity r90, live15n: the newest ladder replaced the
-/// running one on 62 of 76 discriminating ticks): the Knight's steps follow the model where every charge tick's ladder replaces
-/// the running one; under keep_faster (the vacuity check) they follow the keep-the-faster model, which refuses a re-arm in this
-/// scene, and the replace-always model misses them. Plant: guard_push_rearm_keeps.
+/// running one on 62 of 76 discriminating ticks; parity r103, Live's 16.635 battles: unless the new push was shorter than
+/// the running ladder's speed): the Knight's steps follow the model where a charge tick's ladder replaces the running one
+/// unless the push is shorter than the running speed (tests/guard_push_keeps_longer.rs pins that keep); under keep_faster
+/// (the vacuity check) they follow the keep-the-faster model, which refuses a re-arm in this scene, and the replace-always
+/// model misses them. Plant: guard_push_rearm_keeps.
 #[test]
 fn under_client16635_latest_replaces_his_guards_newest_ladder_replaces_the_running_one() {
     use royalesim::state::GuardPushRearm as G;
     let old = rearm_rows(G::KeepFaster);
-    let (_, refused) = ladder_model(&old, |start, cur| start >= cur).expect("keep_faster: the keep-the-faster model");
+    let (_, refused) = ladder_model(&old, |_, start, cur| start >= cur).expect("keep_faster: the keep-the-faster model");
     assert!(refused > 0, "the scene drifted: keep_faster never refused a re-arm");
-    assert!(ladder_model(&old, |_, _| true).is_err(), "the scene drifted: the two models agree on keep_faster's steps");
+    assert!(ladder_model(&old, |_, _, _| true).is_err(), "the scene drifted: the two models agree on keep_faster's steps");
     let new = rearm_rows(G::Client16635LatestReplaces);
-    let (checked, _) = ladder_model(&new, |_, _| true).unwrap_or_else(|e| panic!("client16635_latest_replaces: {e}"));
+    let (checked, _) =
+        ladder_model(&new, |m, _, cur| m >= cur).unwrap_or_else(|e| panic!("client16635_latest_replaces: {e}"));
     assert!(checked.len() >= 6, "the scene drifted: {} ladder steps checked: {checked:?}", checked.len());
     let rows = rearm_rows(G::Client16635ReplacesUnless50Slower);
-    ladder_model(&rows, |start, cur| start >= cur - 50).unwrap_or_else(|e| panic!("client16635_replaces_unless_50_slower: {e}"));
+    ladder_model(&rows, |_, start, cur| start >= cur - 50)
+        .unwrap_or_else(|e| panic!("client16635_replaces_unless_50_slower: {e}"));
 }
 
 /// The Little Prince held at AT and pressed, under combat.GUARD_CHARGE_ATTRACT = `arm`; when `tornado`, a Red Tornado cast 2,500

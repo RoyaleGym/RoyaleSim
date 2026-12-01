@@ -588,7 +588,7 @@ fn hide_counter_wrap(next: i32, period: i32) -> i32 {
 /// Is `c` a hiding building (the Tesla, card.rs `HideDef`) fully under: its hide counter (`hide_counter_visit`) at its
 /// HideTimeMs, as this tick's hide pass left it? The pass counts on the tick's starting state, so a building that rises on
 /// this tick from fully under still reads it. Then no holder keeps it (`can_target`), whatever hide.HELD_THROUGH_HIDE says;
-/// while it is still going under that key decides. Measured on client 16.635 (parity r103, Live's 16.635 battles and the
+/// short of it, enemies see it (`seen_going_under`). Measured on client 16.635 (parity r103, Live's 16.635 battles and the
 /// oracle's il-mg-16635 set): 10 of 10 holders let it go on the Target phase its count first stood at its HideTimeMs (the
 /// 16th tick after it went under, or the 32nd after its rise when it went back under within its UpTimeMs: Live's
 /// 213423 t1068; one on the tick it rose, 95de05e8 t5162), none kept one fully under; the engine kept it to its rise.
@@ -600,6 +600,35 @@ pub fn fully_under(ctx: &TargetCtx, c: usize) -> bool {
     #[cfg(clash_plant = "hide_counter_unread")]
     let on = false;
     on && ctx.cards.get(ctx.ents.card[c]).hide.is_some_and(|h| ctx.ents.hide_ctr_ms.get(c).copied().unwrap_or(0) == h.hide_time_ms)
+}
+
+// Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/state/HideHandler.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+// (CharacterEntity.hidden, CharacterEntity.accepts, HideHandler.hidden; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+/// SEEN GOING UNDER: is `c` a hiding building (the Tesla, card.rs `HideDef`) under ground by its hide state -- Hidden, or
+/// Rising on its surfacing tick under hide.RISE_LAW = client16402_surface_attacking -- whose hide count is not at its
+/// HideTimeMs (`fully_under`)? It is hidden from targeting only fully under. Going under, back under while its count still
+/// runs round from a rise, or surfacing from part-way down, every enemy sees it as a building that is up: a scan may take
+/// it, a holder keeps it by the keep rules of any building (`decide`), and hide.HELD_THROUGH_HIDE is not read for it.
+/// Measured on client 16.635 (parity r103, the oracle's il-mg-16635 set and Live's 16.635 battles): 16 of 16 enemies that
+/// had it in their sight going under, nearer than anything else they could take, took it on the tick. 4 Minion Giants and
+/// a Rune Giant stood out of its wake reach while it stayed under (a2c0d24a t2323, Live's 213423 t3804); 11 Knights,
+/// Skeletons and Bats took it on the tick it surfaced from part-way down. None took one fully under (6 Minion Giants passed
+/// it over), and 34 of 34 that met one rising from fully under took it on the tick after its surfacing tick, none on it.
+/// The engine took none of the 16 on the tick: the 5 never, the 11 a tick late.
+/// PLANT (regression) going_under_unseen: a building going under is hidden from every scan, as before the law.
+#[inline]
+pub fn seen_going_under(ctx: &TargetCtx, c: usize) -> bool {
+    #[cfg(not(clash_plant = "going_under_unseen"))]
+    let on = ctx.ents.kind[c] == EntityKind::Building
+        && match ctx.ents.hide[c] {
+            HideState::Up => false,
+            HideState::Hidden => true,
+            HideState::Rising => surfaces_attacking(ctx.calib),
+        };
+    #[cfg(clash_plant = "going_under_unseen")]
+    let on = false;
+    on && ctx.cards.get(ctx.ents.card[c]).hide.is_some() && !fully_under(ctx, c)
 }
 
 /// hide.DRILL_UNDER_HELD = client16635_dropped: is `c` an Evo Goblin Drill's building under ground, which no holder keeps?
@@ -640,10 +669,15 @@ pub fn can_target(ctx: &TargetCtx, a: usize, c: usize, keeping: bool) -> bool {
     if !e.alive[c] || e.team[c] == e.team[a] || e.hp[c] <= 0 {
         return false;
     }
-    // hide.HELD_THROUGH_HIDE = client16402_kept: a kept target that goes under stays one (`decide` says who keeps it) until
-    // it is fully under (`fully_under`); a scan's candidate under ground never is.
+    // A hiding building seen going under (`seen_going_under`: its hide count short of its HideTimeMs) is no hidden one: a
+    // scan may take it and a holder keeps it as any building. hide.HELD_THROUGH_HIDE = client16402_kept: a kept target
+    // under ground otherwise (a building on the rising-phase arm's rise, a dug Goblin Drill) stays one (`decide` says who
+    // keeps it) until it is fully under (`fully_under`); a scan's candidate under ground never is.
     #[cfg(not(clash_plant = "hidden_targetable"))]
-    if hidden_from_targeting(ctx.calib, e, c) && !(keeping && held_through_hide(ctx.calib) && !drill_under_dropped(ctx, c) && !fully_under(ctx, c)) {
+    if hidden_from_targeting(ctx.calib, e, c)
+        && !seen_going_under(ctx, c)
+        && !(keeping && held_through_hide(ctx.calib) && !drill_under_dropped(ctx, c) && !fully_under(ctx, c))
+    {
         return false;
     }
     // targeting.INVISIBILITY = client_until_hit: an invisible unit (the Royal Ghost) is nobody's target, a kept one
@@ -1600,8 +1634,12 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
         // hide.HELD_THROUGH_HIDE = client16402_kept: a current target under ground is judged as one being kept, whatever
         // keeps_fired (the doomed target's exemption) says, so the keep below decides it: a walking Giant out of its keep
         // reach keeps a Tesla gone under.
-        let held_hidden =
-            e.is_alive(t) && held_through_hide(ctx.calib) && hidden_from_targeting(ctx.calib, e, t.index as usize) && !drill_under_dropped(ctx, t.index as usize);
+        // A building seen going under (`seen_going_under`) is kept as any building is, not by hide.HELD_THROUGH_HIDE.
+        let held_hidden = e.is_alive(t)
+            && held_through_hide(ctx.calib)
+            && hidden_from_targeting(ctx.calib, e, t.index as usize)
+            && !drill_under_dropped(ctx, t.index as usize)
+            && !seen_going_under(ctx, t.index as usize);
         let targetable = e.is_alive(t) && can_target(ctx, a, t.index as usize, held_hidden || keeps_fired(ctx, a, t.index as usize));
         // targeting.MINIMUM_RANGE = client16402_edge_distance: a target inside the attacker's MinimumRange is dropped
         // on this tick with its swing cancelled (idle, progress 0), as a lost target and not a kill, so no post-kill
@@ -1612,7 +1650,7 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
             // hide.HELD_THROUGH_HIDE = client16402_kept: a current target under ground is kept by a melee or buildings-only
             // walker, and by a projectile attacker within its keep reach; a projectile attacker past it lets it go (the
             // rescan below finds no building under ground).
-            if held_through_hide(ctx.calib) && hidden_from_targeting(ctx.calib, e, ti) && !drill_under_dropped(ctx, ti) {
+            if held_through_hide(ctx.calib) && hidden_from_targeting(ctx.calib, e, ti) && !drill_under_dropped(ctx, ti) && !seen_going_under(ctx, ti) {
                 let keep = card.range + ctx.calib.range_extension_to_keep_target;
                 // hide.HELD_THROUGH_HIDE = client16635_buildings_only_kept: a buildings-only attacker keeps it whatever its reach
                 // (client 16.635, parity r98: 95de05e8 t500, a Minion Giant 7673 off kept a Tesla all 15 hidden frames).

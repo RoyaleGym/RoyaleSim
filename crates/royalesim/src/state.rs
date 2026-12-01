@@ -7138,7 +7138,8 @@ calib_enum!(
         /// cube holds (its bridge's or its freeze's buff on it) scans as under scanned (an attacking one still does not);
         /// the cube is a static obstacle in its look circle. 35 of 35 walking victims whose look circle held the cube took
         /// the static answer on its first frame + 1, and 1,244 later ticks were held at 190; attacking victims none; 0
-        /// against.
+        /// against. Since parity r103 a walker any stun or freeze holds scans as well (`stun_hold_scans`); a hold the
+        /// engine sets for its own ends (a Little Prince's guard standing out its landing) still does not.
         Client16635CubeScanned = "client16635_cube_scanned",
     }
 );
@@ -11319,7 +11320,8 @@ calib_enum!(
     GuardPushRearm {
         /// The engine's: the running ladder is kept when the new one starts slower.
         KeepFaster = "keep_faster",
-        /// Client 16.635 (parity r90, live15n): the newest ladder always replaces the running one.
+        /// Client 16.635 (parity r90, live15n; parity r103, Live's 16.635 battles): the newest ladder replaces the running
+        /// one unless the new push is shorter than the running ladder's speed, which keeps it (`rearm_ladder`).
         Client16635LatestReplaces = "client16635_latest_replaces",
         /// The same, but a new ladder starting more than 50 slower than the running one is ignored (a fit to one counter-case).
         Client16635ReplacesUnless50Slower = "client16635_replaces_unless_50_slower",
@@ -27968,10 +27970,9 @@ impl BattleState {
                         self.dmg.hits.push(Hit { target: id, amount: dmg, ignores_hide: false, own: false, shot: false });
                     }
                     if push_on {
-                        let k = crate::fixed::SUBTILE_PER_MILLITILE as i64;
                         let d = crate::fixed::isqrt(d2);
                         if d < g.push_radius as i64 {
-                            pushes.push((j, ((g.push as i64 - d) / k) as i32));
+                            pushes.push((j, Self::guard_push_length(g.push, e.pos[j], at)));
                         }
                     }
                 }
@@ -28233,10 +28234,9 @@ impl BattleState {
                 }
                 #[cfg(not(clash_plant = "guard_push_once"))]
                 if !building {
-                    let k = crate::fixed::SUBTILE_PER_MILLITILE as i64;
                     let d = crate::fixed::isqrt(d2);
                     if d < g.push_radius as i64 {
-                        pushes.push((j, ((g.push as i64 - d) / k) as i32));
+                        pushes.push((j, Self::guard_push_length(g.push, e.pos[j], at)));
                     }
                 }
             }
@@ -30154,6 +30154,17 @@ impl BattleState {
         self.tick >= l.fired + ((total_ms - transition_ms) / tick) as u32
     }
 
+    /// Is this tick lift `l`'s route reset (`AbilityEffect::GroundToAir`'s end back on the ground, `phase_path16402_for`'s
+    /// `lift_replan`): the descent hold's last tick, T + (total + transition) / tick - 2? Under status.LIFT_TIMING =
+    /// client_next_tick_late_descent the run is kept to it (`lift_pass`); under the old arm it has ended before.
+    fn lift_route_reset(&self, l: &LiftRun) -> bool {
+        let Some(crate::card::AbilityEffect::GroundToAir { transition_ms, total_ms, .. }) = self.cfg.cards.get(l.ground).ability.as_ref().map(|a| &a.effect) else {
+            return false;
+        };
+        let tick = self.cfg.calib.tick_ms.max(1);
+        self.tick + 2 == l.fired + ((total_ms + transition_ms) / tick) as u32
+    }
+
     /// THE HERO WIZARD'S LIFTS (card.rs `AbilityEffect::GroundToAir`, `LiftRun`), in the Status phase after the tick's
     /// presses fired: `transition_ms` after the trigger the hero's row becomes its air form (`rebind_unit`, its target and
     /// its swing kept: transform.ATTACK_STATE), `total_ms` - `transition_ms` after it its own row again and its attack
@@ -31085,6 +31096,25 @@ impl BattleState {
         };
         #[cfg(clash_plant = "lift_descent_walk_stands")]
         let lift_walk: Vec<bool> = vec![false; cap];
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/GroundToAirRun.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+        // (GroundToAirRun.descend, GroundToAirRun.update; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        // THE LIFT'S ROUTE RESET (`lift_route_reset`): on the descent hold's last tick, T + (total + transition) / tick
+        // - 2, the lift ends back on the ground and resets his path: a Hero Wizard's route and goal are dropped before the
+        // replan gate below, so his walk plans a ground route afresh on that tick (no longer his air route, its goal cell
+        // alone), and a lift walker in his reach (`lift_rewalk`) takes the walking branch on it. Measured on client 16.635
+        // (parity r103): 3 of 3 walking descents turned on T + 72 (Live's 20261103-175403-A, (5, -59) on P + 75, then
+        // (10, -59) on P + 76; the oracle's il-mg-16635 set, 2f2247e4 and 6ec20f2c); the engine kept the air route to the
+        // hold's end. PLANT (regression) lift_route_kept: his route is kept through the lift's end.
+        #[cfg(not(clash_plant = "lift_route_kept"))]
+        let lift_replan: Vec<bool> = {
+            let mut v = vec![false; cap];
+            for l in self.lifts.iter().filter(|l| self.ents.is_alive(l.id) && self.lift_route_reset(l)) {
+                v[l.id.index as usize] = true;
+            }
+            v
+        };
+        #[cfg(clash_plant = "lift_route_kept")]
+        let lift_replan: Vec<bool> = vec![false; cap];
         // collision.GUARD_PRESS_CONTACT = client16402_unpushed: a Little Prince under his press's hold (`guard_hold_on`) takes
         // no held unit's contact update (`held_walk` below).
         // PLANT (regression) press_contact_pushed: the new arm still pushes him in his press.
@@ -31785,6 +31815,9 @@ impl BattleState {
         } else {
             vec![false; self.ents.capacity()]
         };
+        // collision.HELD_UNIT_AVOIDANCE = client16635_cube_scanned: a walker a stun or a freeze holds scans as well
+        // (`stun_hold_scans`; `held_masked` below reads which hold it is).
+        let stun_scans = self.stun_hold_scans();
         // A chain on its first tick, seeking, before any blow (the press's trigger): its champion walks at his own speed
         // this tick (the pending run below starts on the next). Measured on client 15.535.29 (sp-champ-GK-empty-s0).
         let mut chain_fresh = vec![false; self.ents.capacity()];
@@ -33419,6 +33452,17 @@ impl BattleState {
                     goals[i] = None;
                     segs[i] = Vec2::default();
                 }
+                // THE LIFT'S ROUTE RESET (`lift_replan` above): his route and goal dropped, a ground route planned below. A
+                // lift walker (`lift_walk`) whose goal was not his own cell walks on through the walking branch, his reach
+                // not read (`lift_rewalk`).
+                let lift_rewalk = lift_replan[i]
+                    && lift_walk[i]
+                    && goals[i].is_some_and(|g| (actor.0 / path16402::CELL, actor.1 / path16402::CELL) != (g.x, g.y));
+                if lift_replan[i] {
+                    routes[i].clear();
+                    goals[i] = None;
+                    segs[i] = Vec2::default();
+                }
                 // a held unit (`held_walk`) asks for no path either: its route waits out the hold as it is
                 if let (false, false, false, Some(gid)) = (deploying, phase_hold, held_walk || stand_noplan, goal_id) {
                     let gi = gid.index as usize;
@@ -33466,7 +33510,7 @@ impl BattleState {
                     #[cfg(clash_plant = "spin_reach_step_straight")]
                     let spin_chase = false;
                     let spin_once = spin_once && !spin_chase;
-                    let in_reach = in_reach && !spin_chase;
+                    let in_reach = in_reach && !spin_chase && !lift_rewalk;
                     // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/TargetingVisit.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
                     // (TargetingVisit.attack; Apache-2.0, see THIRD_PARTY_NOTICES.md)
                     // THE LIFT'S DESCENT WALK (`lift_walk` above): a Hero Wizard holding a walking goal as his
@@ -33630,10 +33674,28 @@ impl BattleState {
                     && match calib.held_unit_avoidance {
                         HeldUnitAvoidance::Scanned => false,
                         HeldUnitAvoidance::Masked => true,
-                        HeldUnitAvoidance::Client16635CubeScanned => !ice_held[i],
+                        HeldUnitAvoidance::Client16635CubeScanned => {
+                            // Since parity r103 the arm also leaves in the scan a walker that a stun or a freeze holds
+                            // (`stun_scans`): a hold `land_stun` landed, read off its full-stop buff's slot or its
+                            // `retarget_on_resume` mark (a hit's stun outlasts its slot by a tick). The scan's gate is the
+                            // unit's state, not its speed: a held walker scans at speed 0 as it does walking, an attacking
+                            // one (`attacking` above) does not. A hold the engine sets for its own ends (a Little Prince's
+                            // guard standing out its landing) carries neither mark and stays masked.
+                            // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/MovementGates.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+                            // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/RouteFollower.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+                            // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/GridEntityState.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+                            // (MovementGates.avoidanceGate, GridEntityState.AVOIDANCE_GATE_MASK, RouteFollower.follow; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+                            let stun_held = stun_scans
+                                && (e.retarget_on_resume[i]
+                                    || e.buff_slots(i).iter().any(|s| {
+                                        !s.is_empty()
+                                            && self.cfg.cards.buffs.get(s.id as usize - 1).is_some_and(|d| buff_full_stop(d, calib))
+                                    }));
+                            !ice_held[i] && !stun_held
+                        }
                     };
                 #[cfg(clash_plant = "held_avoidance_scanned")]
-                let _ = &ice_held;
+                let _ = (&ice_held, stun_scans);
                 #[cfg(clash_plant = "held_avoidance_scanned")]
                 let held_masked = false; // PLANT (regression): the new arm still scans a held unit.
                 // collision.CAGE_CAPTIVE_AVOIDANCE = client15535_masked: a caged captive (and a freed one in its release hold)
@@ -33833,6 +33895,19 @@ impl BattleState {
                 let set_dir = speed > 0 || (aim != actor);
                 // a held unit is pulled only under status.ATTRACT_WHILE_HELD = pulled, as in the held branch
                 let pull = if held_walk && calib.attract_while_held != AttractWhileHeld::Pulled { (0, 0) } else { attract[i] };
+                // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/BuffPush.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+                // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/Displacement.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+                // (BuffPush.push, Displacement.displace; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+                // status.ATTRACT_WATER_EDGE = client15535_pull_stops: THE PULL MARKS THE STEP IT IS IN, whether it moves the
+                // unit whole or as one entry of the contact mean below, so a pulled ground unit a neighbour presses stops at
+                // a water cell's edge as well. Measured on client 16.635 (parity r103): Live's 16.635 battles (20261103-204240-A
+                // t3074: a Skeleton a Tornado pulled across the right bridge, another pressed against it, stood on x 15,499,
+                // the bridge's edge, where the engine took it into the river) and the oracle's il-mg-16635 set (4 of 4 pulled
+                // steps with a neighbour stood on the edge where the engine crossed; 216 pulled steps at a water edge, none
+                // into the water; a contact push with no pull in it still crosses, 2 of 2). PLANT (regression)
+                // pull_in_mean_crosses_water: a pull taken into the mean leaves the step unmarked (below).
+                #[cfg(not(clash_plant = "pull_in_mean_crosses_water"))]
+                let pulled_step = pull != (0, 0);
                 // collision.ATTRACT_CONTACT_MEAN = client15535_in_mean: with a contact, the pull is one entry of the contact
                 // accumulator per pulling source, the mean taken over both (client 15.535.29: 32 of 32 pulled steps with an
                 // overlapping neighbour); with none it stays whole, after the (empty) mean.
@@ -33857,6 +33932,8 @@ impl BattleState {
                 let deploy_water_ground_only = calib.deploy_water_edge == DeployWaterEdge::Client16402GroundOnly;
                 #[cfg(clash_plant = "deploy_flyer_clamped")]
                 let deploy_water_ground_only = false;
+                #[cfg(clash_plant = "pull_in_mean_crosses_water")]
+                let pulled_step = pull != (0, 0); // PLANT (regression): a pull taken into the mean leaves the step unmarked.
                 let m = move16402::move_towards_extra(
                     actor,
                     aim.0,
@@ -33866,7 +33943,7 @@ impl BattleState {
                     &mut con,
                     (segs[i].x, segs[i].y),
                     // movement.DEPLOY_WATER_EDGE = client16402_ground_only: a deploying flyer's step crosses the water.
-                    (deploying && !(deploy_water_ground_only && flying)) || (pull_edge && pull != (0, 0)),
+                    (deploying && !(deploy_water_ground_only && flying)) || (pull_edge && pulled_step),
                     is_water,
                     arena.cols,
                     arena.rows,
@@ -38386,10 +38463,35 @@ impl BattleState {
         }
     }
 
+    /// THE LENGTH OF THE GUARD'S PUSH (`guard_moves`, the charge's and the landing's) on a unit at `p` from the guard's
+    /// point `at` (both subtiles): its `push` (subtiles) less the distance between the two, native, the distance the
+    /// integer square root of the native squared distance, each point first taken to native. Measured on client 16.635
+    /// (parity r103, Live's 16.635 battles): the root taken in subtiles and the length divided back to native (the
+    /// engine's before) reads a unit short wherever the distance is not whole, and one past a ladder's bound (a length of
+    /// 26, 76, 151, 251, 376, 526, 701 and on) that starts the ladder 25 slower; the 8 units pushed on such a length all
+    /// stepped on the faster ladder of the whole native length (20261103-212652-A t1382: a Recruit 1799 from the guard, a
+    /// push of 701, stepped 175 on the next tick, where the engine stepped 150). PLANT (regression)
+    /// guard_push_subtile_length: the length is read in subtiles again.
+    // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/PushbackRequest.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+    // (PushbackRequest.set; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    #[cfg(not(clash_plant = "guard_push_subtile_length"))]
+    fn guard_push_length(push: i32, p: Vec2, at: Vec2) -> i32 {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        let (dx, dy) = ((p.x / K - at.x / K) as i64, (p.y / K - at.y / K) as i64);
+        push / K - crate::fixed::isqrt(dx * dx + dy * dy) as i32
+    }
+
+    /// PLANT (regression) guard_push_subtile_length: the root taken in subtiles, the length divided back to native.
+    #[cfg(clash_plant = "guard_push_subtile_length")]
+    fn guard_push_length(push: i32, p: Vec2, at: Vec2) -> i32 {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        ((push as i64 - crate::fixed::isqrt(p.dist2(at))) / K as i64) as i32
+    }
+
     /// A CONTINUOUS PUSH (the Little Prince's guard's ContinuosPushBack): unit `i` pushed `m` native from `src`
-    /// (subtiles) by the knockback ladder (`move16402::start_pushback`), the new ladder replacing a running one unless
-    /// its start is the smaller, as the client's pushback setup does for an action that pushes again every tick
-    /// (Oracle's reading of the 16.402 code). True when it armed.
+    /// (subtiles) by the knockback ladder (`move16402::start_pushback`), the new ladder meeting a running one as
+    /// combat.GUARD_PUSH_REARM says: under the shipped client16635_latest_replaces it replaces the running ladder unless
+    /// `m` is shorter than that ladder's speed. True when it armed.
     fn rearm_ladder(&mut self, i: usize, src: Vec2, m: i32, caster: Team) -> bool {
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let c = &self.cfg.calib;
@@ -38412,10 +38514,24 @@ impl BattleState {
         let rearm = c.guard_push_rearm;
         #[cfg(clash_plant = "guard_push_rearm_keeps")]
         let rearm = GuardPushRearm::KeepFaster;
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/PushbackRequest.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/AreaEffectEntity.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+        // (PushbackRequest.set, AreaEffectEntity.push; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        // client16635_latest_replaces: a running ladder whose speed is above the new push's length (after the cap) is kept,
+        // the length weighed against the speed, not the new ladder's start against it. Measured on client 16.635 (parity
+        // r103, Live's 16.635 battles): the 10 units pushed shorter than their ladder's speed (where the new ladder would
+        // have stepped otherwise) all stepped on the running ladder the next tick, none on the new one (20261103-212652-A
+        // t1386: a Recruit running at 100 met a push of 71 and stepped 75, 50 and 25, where the engine stepped 25, 0 and
+        // back). PLANT (regression) guard_push_short_replaces: the new push replaces the running ladder, whatever its
+        // length.
+        #[cfg(not(clash_plant = "guard_push_short_replaces"))]
+        let short_kept = m.min(c.max_pushback_length) < e.push_speed[i];
+        #[cfg(clash_plant = "guard_push_short_replaces")]
+        let short_kept = false;
         let keep = e.push_active[i]
             && match rearm {
                 GuardPushRearm::KeepFaster => start.speed < e.push_speed[i],
-                GuardPushRearm::Client16635LatestReplaces => false,
+                GuardPushRearm::Client16635LatestReplaces => short_kept,
                 GuardPushRearm::Client16635ReplacesUnless50Slower => start.speed < e.push_speed[i] - 50,
             };
         if keep {
@@ -40882,6 +40998,23 @@ impl BattleState {
         #[cfg(not(clash_plant = "ice_hold_masked"))]
         let on = self.cfg.calib.held_unit_avoidance == HeldUnitAvoidance::Client16635CubeScanned;
         #[cfg(clash_plant = "ice_hold_masked")]
+        let on = false;
+        on
+    }
+
+    /// collision.HELD_UNIT_AVOIDANCE = client16635_cube_scanned (`phase_path16402_for`'s `stun_scans`): a walker a stun or
+    /// a freeze holds runs the avoidance scan in the update it takes at speed 0, as a walker does (an attacking one does
+    /// not), so a neighbour in its look circle starts or refreshes its offset through the hold. Measured on client 16.635
+    /// (parity r103): on Live's 215952 a Rune Giant stunned on the bridge with an attacking P.E.K.K.A in its look circle
+    /// starts its offset on the hold's fourth tick and stands at -120 on the let-go tick, and its steps then match the
+    /// client's point for point for 11 ticks, where the masked hold turned its first step 70 degrees; in the oracle's
+    /// il-mg-16635 raw frames a Bat an Ice Spirit froze starts its offset while frozen, as the cube's victims do (r99). A
+    /// Hero Ice Wizard cube's victim is held by a freeze as well, so the cube's own plant (ice_hold_masked) masks it here
+    /// too. PLANT (regression) held_stun_masked: the shipped arm masks a stun's or a freeze's hold again.
+    fn stun_hold_scans(&self) -> bool {
+        #[cfg(not(clash_plant = "held_stun_masked"))]
+        let on = self.ice_hold_scans();
+        #[cfg(clash_plant = "held_stun_masked")]
         let on = false;
         on
     }

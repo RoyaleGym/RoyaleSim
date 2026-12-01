@@ -1,8 +1,9 @@
 //! HIDE (Tesla): buildings whose card `hides_when_not_attacking`.
 //!
 //! WHAT IS PINNED, all from the loaded CardDb and `Calib::shipped()`:
-//!   1. a hidden Tesla is never targeted by a building-targeter that can see it but
-//!      that it cannot see, and stays under;
+//!   1. a Tesla fully under is never targeted by a building-targeter that can see it
+//!      but that it cannot see, and stays under (going under, it is seen:
+//!      tests/hide_seen_going_under.rs);
 //!   2. an enemy walking INTO its sight starts the rise on the next tick, it is up
 //!      exactly ceil(UpTimeMs / TICK_MS) ticks later, and its first shot lands on
 //!      the first tick the attack pipeline allows after that;
@@ -14,7 +15,8 @@
 //!      Tesla deals the data's damage;
 //!   5. a hidden Tesla still dies at its lifetime expiry;
 //!   6. a Knight mid-swing on a deploying Tesla drops it the tick it goes under and
-//!      re-acquires it when it is up again;
+//!      re-acquires it when it is up again (the rising-phase arm; under the shipped rise
+//!      law the Tesla surfaces short of fully under, and the Knight keeps it);
 //!   7. mirror symmetry of a two-seat hide scene, every tick;
 //!   8. a snapshot taken mid-rise resumes hash-for-hash;
 //!   9. every calibration hide.* candidate moves a measurable behaviour.
@@ -42,8 +44,12 @@
 //! `under_the_shipped_rise_law_losing_its_target_sends_the_tesla_under_six_ticks_later` red;
 //! hide_despite_enemy_in_reach ->
 //! `under_the_shipped_rise_law_an_enemy_in_reach_at_the_waits_end_is_taken_without_going_under` red;
-//! held_tesla_dropped -> `under_client16402_kept_a_giant_keeps_a_tesla_that_goes_under` red.
-//! bonly_shooter_drops_hidden_tesla -> `under_client16635_buildings_only_kept_a_royal_giant_keeps_a_tesla_that_goes_under` red.
+//! held_tesla_dropped -> `under_the_rising_phase_arm_client16402_kept_a_giant_keeps_a_tesla_rising_from_part_way_down` red.
+//! bonly_shooter_drops_hidden_tesla ->
+//! `under_the_rising_phase_arm_client16635_buildings_only_kept_a_royal_giant_keeps_a_tesla_rising_from_part_way_down` red.
+//! going_under_unseen -> `under_every_held_through_hide_arm_a_holder_keeps_a_tesla_going_under` and
+//! `under_the_shipped_rise_law_a_knight_mid_swing_on_a_deploying_tesla_keeps_it_through_its_surfacing_tick` red (and
+//! tests/hide_seen_going_under.rs).
 
 mod common;
 
@@ -191,7 +197,10 @@ fn approach(cfg: BattleConfig) -> (BattleState, EntityId, EntityId) {
     let mut s = bare(cfg);
     let bridge_x = s.arena().princess_tower_pos(Team::Blue, Lane::Left).x;
     let tesla = s.scenario_spawn_now(Team::Blue, "Tesla", Vec2::new(bridge_x - 3 * SUBTILE / 2, 25 * SUBTILE / 2), None).unwrap();
-    let knight = s.scenario_spawn_now(Team::Red, "Knight", Vec2::new(bridge_x, 189 * SUBTILE / 10), None).unwrap();
+    // Some 1.3 tiles up the lane from the Tesla's sight: the Tesla, going under from its first tick, is fully under (its
+    // hide count at its HideTimeMs, 16 ticks on) when the Knight walks in, as in the measured scenes; going under, every
+    // enemy sees it (tests/hide_seen_going_under.rs).
+    let knight = s.scenario_spawn_now(Team::Red, "Knight", Vec2::new(bridge_x, 201 * SUBTILE / 10), None).unwrap();
     assert!(!sees(&s, tesla, knight), "scene: the Knight must start outside the Tesla's sight");
     assert!(!sees(&s, knight, tesla), "scene: the Knight must start outside its own sight of the Tesla");
     (s, tesla, knight)
@@ -224,6 +233,11 @@ fn a_hidden_tesla_is_not_targeted_by_a_giant_that_sees_it_but_that_it_cannot_see
     let mut s = bare(config());
     let giant_at = t(1000, 1350);
     let tesla = s.scenario_spawn_now(Team::Blue, "Tesla", Vec2::new(giant_at.x - 7 * SUBTILE, giant_at.y), None).unwrap();
+    // Left alone until it is fully under (its hide count at its HideTimeMs, target.rs `fully_under`): going under, the
+    // Giant would see it and take it (tests/hide_seen_going_under.rs).
+    for _ in 0..ticks_of(tesla_hide(&s).hide_time_ms) + 4 {
+        s.tick();
+    }
     let giant = s.scenario_spawn_now(Team::Red, "Giant", giant_at, None).unwrap();
     assert!(card_stat(&s, "Giant").target_only_buildings, "the Giant must be a building-targeter for this scene to bite");
     assert!(sees(&s, giant, tesla), "scene: the Giant must see the Tesla");
@@ -563,14 +577,31 @@ fn a_knight_mid_swing_on_a_deploying_tesla_drops_it_when_it_goes_under_and_reacq
 }
 
 #[test]
-fn under_the_shipped_rise_law_a_knight_mid_swing_on_a_deploying_tesla_drops_it_on_the_surfacing_tick_and_reacquires_it_the_next() {
-    // client16402_surface_attacking: the rise is the one surfacing tick, on which no enemy may
-    // target the Tesla. The Knight drops it there and locks on again the tick after.
+fn under_the_shipped_rise_law_a_knight_mid_swing_on_a_deploying_tesla_keeps_it_through_its_surfacing_tick() {
+    // client16402_surface_attacking and the hide count (target.rs `seen_going_under`): the Tesla goes under at its deploy's
+    // end and surfaces on the same tick, its count short of its HideTimeMs, so every enemy sees it there. The Knight keeps
+    // it on its surfacing tick and the tick after, and lands its hits. Before parity r103 the Knight dropped it on the
+    // surfacing tick and locked on again the tick after.
     assert_eq!(config().calib.hide_rise_law, RiseLaw::Client16402SurfaceAttacking, "the shipped hide.RISE_LAW this test pins");
-    knight_mid_swing_on_a_deploying_tesla(RiseLaw::Client16402SurfaceAttacking);
+    let (mut s, tesla, knight) = knight_windup_on_a_deploying_tesla(RiseLaw::Client16402SurfaceAttacking);
+    let hp_before = s.entity(tesla).unwrap().hp;
+    s.tick();
+    let e = s.entity(tesla).unwrap();
+    assert!(!e.deploying, "post-tick {}: the deploy timer should have ended", s.tick_count());
+    assert_eq!(e.hide_state, HideState::Rising, "under at deploy end and, with the Knight in sight, surfacing in the same Target phase");
+    assert_eq!(s.entity(knight).unwrap().target, Some(tesla), "the Knight let go of the Tesla surfacing short of fully under");
+    let drain = s.lifetime_drain(tesla);
+    s.tick();
+    assert_eq!(hide_of(&s, tesla).0, HideState::Up, "not up the tick after its surfacing");
+    assert_eq!(s.entity(knight).unwrap().target, Some(tesla), "the Knight does not hold the Tesla the tick after its surfacing");
+    // Past the drain: a Knight's hit, not 62 more ticks of LifeTime.
+    let hit = run_until(&mut s, 60, |s| hp_before - s.entity(tesla).unwrap().hp > 62 * (drain + 99) / 100);
+    assert!(hit < 60, "the Knight never landed a hit on the Tesla");
 }
 
-fn knight_mid_swing_on_a_deploying_tesla(law: RiseLaw) {
+/// The mid-swing scene up to the deploy's end: the Tesla deploying, the Knight beside it in a locked windup on it that
+/// spans the deploy's end. (state, Tesla, Knight).
+fn knight_windup_on_a_deploying_tesla(law: RiseLaw) -> (BattleState, EntityId, EntityId) {
     // hide.HELD_THROUGH_HIDE = dropped, the arm this scene was written on: the shipped client16402_kept has the Knight keep
     // the Tesla that goes under (tests below), where this scene measures the drop, the cancelled windup and the reacquire.
     // The Tesla is deployed WITH its deploy time (spawn_unit), and is Up -- targetable
@@ -626,12 +657,19 @@ fn knight_mid_swing_on_a_deploying_tesla(law: RiseLaw) {
         assert_eq!(k.target, Some(tesla), "the Knight did not lock on the deploying Tesla");
         assert_eq!(k.attack_phase, AttackPhase::Windup, "post-tick {}: the Knight is not winding up on the deploying Tesla", s.tick_count());
     }
-    let hp_before = s.entity(tesla).unwrap().hp;
     let k = s.entity(knight).unwrap();
     assert!(k.target_locked && k.attack_phase == AttackPhase::Windup, "vacuous: no locked windup at deploy end ({:?}, locked {})", k.attack_phase, k.target_locked);
+    (s, tesla, knight)
+}
+
+/// The rising-phase arm's mid-swing scene: the Knight drops the Tesla the tick it goes under and takes it again when it is
+/// up.
+fn knight_mid_swing_on_a_deploying_tesla(law: RiseLaw) {
+    let (mut s, tesla, knight) = knight_windup_on_a_deploying_tesla(law);
+    let hp_before = s.entity(tesla).unwrap().hp;
     s.tick();
     let e = s.entity(tesla).unwrap();
-    assert!(!e.deploying, "post-tick {}: the deploy timer should have ended", end + 1);
+    assert!(!e.deploying, "post-tick {}: the deploy timer should have ended", s.tick_count());
     assert_eq!(e.hide_state, HideState::Rising, "under at deploy end and, with the Knight in sight, rising in the same Target phase");
     let k = s.entity(knight).unwrap();
     assert_ne!(k.target, Some(tesla), "the Knight kept a building that went under");
@@ -1017,14 +1055,9 @@ fn under_the_rising_phase_arm_a_knight_targets_a_rising_tesla_before_it_is_up() 
     panic!("the Knight never targeted the Tesla in 400 ticks; the scene measures nothing");
 }
 
-/// A Blue Tesla up on a Red Knight beside it, a Red Giant held 7000 below it (it takes the Tesla, its nearest building,
-/// and is out of the Tesla's wake reach), the Knight killed, under hide.HELD_THROUGH_HIDE = `arm`: per tick after the
-/// kill, (the Tesla under, the Giant's target is the Tesla).
-fn giant_on_a_hiding_tesla(arm: HeldThroughHide) -> Vec<(bool, bool)> {
-    holder_on_a_hiding_tesla(arm, "Giant")
-}
-
-/// `giant_on_a_hiding_tesla`'s scene with the red holder `card` held 7000 below the Tesla.
+/// A Blue Tesla up on a Red Knight beside it, the red holder `card` held 7000 below it (it takes the Tesla, its nearest
+/// building, and is out of the Tesla's wake reach), the Knight killed, under hide.HELD_THROUGH_HIDE = `arm`: per tick after
+/// the kill, (the Tesla under, the holder's target is the Tesla).
 fn holder_on_a_hiding_tesla(arm: HeldThroughHide, card: &str) -> Vec<(bool, bool)> {
     let mut s = bare(with_calib(|c| c.hide_held_through = arm));
     let at = Vec2::new(9 * SUBTILE, 12 * SUBTILE);
@@ -1048,34 +1081,96 @@ fn holder_on_a_hiding_tesla(arm: HeldThroughHide, card: &str) -> Vec<(bool, bool
         .collect()
 }
 
-/// hide.HELD_THROUGH_HIDE = client16402_kept (client 16.402, parity's r67 census of the ob6 live set: 16 of 21 holders kept
-/// it, buildings-only walkers 7 of 9): the Giant keeps the Tesla on every tick it goes under (its first 16 ticks under;
-/// fully under, no holder keeps it: tests/hide_counter.rs); under dropped it lets it go (the vacuity check). Plant:
-/// held_tesla_dropped.
+/// A Tesla going under is seen (target.rs `seen_going_under`; tests/hide_seen_going_under.rs): under every
+/// hide.HELD_THROUGH_HIDE arm the Giant (a melee walker) and the Royal Giant held 7000 below it (its keep reach 5000 + 25 +
+/// its radius and the Tesla's, 6275, short of it) keep it on every tick it goes under (its first 16 ticks under; fully
+/// under, no holder keeps it: tests/hide_counter.rs). Before parity r103 the key decided it: under dropped the Giant let it
+/// go on its first tick under, under client16402_kept the Royal Giant. Plant: going_under_unseen.
 #[test]
-fn under_client16402_kept_a_giant_keeps_a_tesla_that_goes_under() {
-    let kept = giant_on_a_hiding_tesla(HeldThroughHide::Client16402Kept);
-    assert!(kept.iter().any(|r| r.0), "precondition: the Tesla went under: {kept:?}");
-    assert!(kept.iter().filter(|r| r.0).take(16).all(|r| r.1), "client16402_kept: the Giant let the Tesla go under ground: {kept:?}");
-    let dropped = giant_on_a_hiding_tesla(HeldThroughHide::Dropped);
+fn under_every_held_through_hide_arm_a_holder_keeps_a_tesla_going_under() {
+    for arm in [HeldThroughHide::Dropped, HeldThroughHide::Client16402Kept, HeldThroughHide::Client16635BuildingsOnlyKept] {
+        for card in ["Giant", "RoyalGiant"] {
+            let rows = holder_on_a_hiding_tesla(arm, card);
+            assert!(rows.iter().any(|r| r.0), "{arm:?}, {card}: precondition: the Tesla went under: {rows:?}");
+            assert!(rows.iter().filter(|r| r.0).take(16).all(|r| r.1), "{arm:?}: the {card} let the Tesla go while it went under: {rows:?}");
+        }
+    }
+}
+
+/// `holder_on_a_hiding_tesla`'s scene under hide.RISE_LAW = engine_rising_phase and hide.TARGETABLE_WHILE_RISING = false,
+/// by name: the rise hide.HELD_THROUGH_HIDE = `arm` is still read on (under the shipped rise law a Tesla is hidden only
+/// fully under, which no holder keeps). The Knight killed, the Tesla left under for 5 ticks, a second red Knight then put
+/// down beside it: per tick from that Knight's put-down, (the Tesla rising, the holder's target is the Tesla).
+fn holder_on_a_rising_tesla(arm: HeldThroughHide, card: &str) -> Vec<(bool, bool)> {
+    let mut cfg = with_rise_law(RiseLaw::EngineRisingPhase, with_calib(|c| c.hide_held_through = arm));
+    cfg.calib.hide_targetable_while_rising = false;
+    let mut s = bare(cfg);
+    let at = Vec2::new(9 * SUBTILE, 12 * SUBTILE);
+    let knight_at = Vec2::new(9 * SUBTILE, 14 * SUBTILE);
+    let tesla = s.scenario_spawn_now(Team::Blue, "Tesla", at, None).expect("the Tesla");
+    let knight = s.scenario_spawn_now(Team::Red, "Knight", knight_at, None).expect("the Knight");
+    // The holder is put down once the Tesla is up (its rise is UpTimeMs long), and takes it at once.
+    for _ in 0..ticks_of(tesla_hide(&s).up_time_ms) + 8 {
+        s.tick();
+    }
+    let holder_at = Vec2::new(9 * SUBTILE, 19 * SUBTILE);
+    let holder = s.scenario_spawn_now(Team::Red, card, holder_at, None).expect("the holder");
+    for _ in 0..15 {
+        assert!(s.debug_set_pos(holder, holder_at));
+        s.tick();
+    }
+    assert_eq!(hide_of(&s, tesla).0, HideState::Up, "precondition: the Tesla is up on the Knight");
+    assert_eq!(s.entity(holder).expect("the holder").target, Some(tesla), "precondition: the holder holds the Tesla");
+    assert!(s.debug_set_hp(knight, 0));
+    let mut under = 0;
+    for _ in 0..60 {
+        assert!(s.debug_set_pos(holder, holder_at));
+        s.tick();
+        if hide_of(&s, tesla).0 == HideState::Hidden {
+            under += 1;
+            if under == 5 {
+                break;
+            }
+        }
+    }
+    assert_eq!(under, 5, "the scene drifted: the Tesla was not under for 5 ticks");
+    s.scenario_spawn_now(Team::Red, "Knight", knight_at, None).expect("the second Knight");
+    (0..30)
+        .map(|_| {
+            assert!(s.debug_set_pos(holder, holder_at));
+            s.tick();
+            (hide_of(&s, tesla).0 == HideState::Rising, s.entity(holder).expect("the holder").target == Some(tesla))
+        })
+        .collect()
+}
+
+/// hide.HELD_THROUGH_HIDE = client16402_kept (client 16.402, parity's r67 census of the ob6 live set: 16 of 21 holders kept
+/// it, buildings-only walkers 7 of 9), on the rising-phase arm's rise: the Giant keeps a Tesla rising from part-way down on
+/// every tick of its rise; under dropped (the vacuity check) it lets it go. Plant: held_tesla_dropped.
+#[test]
+fn under_the_rising_phase_arm_client16402_kept_a_giant_keeps_a_tesla_rising_from_part_way_down() {
+    let kept = holder_on_a_rising_tesla(HeldThroughHide::Client16402Kept, "Giant");
+    assert!(kept.iter().any(|r| r.0), "precondition: the Tesla rose: {kept:?}");
+    assert!(kept.iter().filter(|r| r.0).all(|r| r.1), "client16402_kept: the Giant let the rising Tesla go: {kept:?}");
+    let dropped = holder_on_a_rising_tesla(HeldThroughHide::Dropped, "Giant");
     assert!(dropped.iter().any(|r| r.0 && !r.1), "dropped (the vacuity check): the Giant kept it: {dropped:?}");
 }
 
 /// hide.HELD_THROUGH_HIDE = client16635_buildings_only_kept (client 16.635, parity r98, the oracle's il-mg-16635 set: 95de05e8
-/// t500, a Minion Giant 7673 off kept a Tesla all 15 hidden frames): a Royal Giant held 7000 below the Tesla (its keep reach
-/// 5000 + 25 + its radius and the Tesla's, 6275, short of it) keeps the Tesla on every tick it goes under (its first 16
-/// ticks under; fully under, no holder keeps it: tests/hide_counter.rs); under client16402_kept (the vacuity check) it lets
-/// it go on some hidden tick; the Giant (a melee walker) keeps it under both. Plant: bonly_shooter_drops_hidden_tesla.
+/// t500, a Minion Giant 7673 off kept a Tesla all 15 hidden frames), on the rising-phase arm's rise: the Royal Giant held
+/// 7000 below the Tesla (past its keep reach, 6275) keeps it on every tick of its rise from part-way down; under
+/// client16402_kept (the vacuity check) it lets it go; the Giant keeps it under both. Plant:
+/// bonly_shooter_drops_hidden_tesla.
 #[test]
-fn under_client16635_buildings_only_kept_a_royal_giant_keeps_a_tesla_that_goes_under() {
-    let new = holder_on_a_hiding_tesla(HeldThroughHide::Client16635BuildingsOnlyKept, "RoyalGiant");
-    assert!(new.iter().any(|r| r.0), "precondition: the Tesla went under: {new:?}");
-    assert!(new.iter().filter(|r| r.0).take(16).all(|r| r.1), "client16635_buildings_only_kept: the Royal Giant let the Tesla go: {new:?}");
-    let old = holder_on_a_hiding_tesla(HeldThroughHide::Client16402Kept, "RoyalGiant");
+fn under_the_rising_phase_arm_client16635_buildings_only_kept_a_royal_giant_keeps_a_tesla_rising_from_part_way_down() {
+    let new = holder_on_a_rising_tesla(HeldThroughHide::Client16635BuildingsOnlyKept, "RoyalGiant");
+    assert!(new.iter().any(|r| r.0), "precondition: the Tesla rose: {new:?}");
+    assert!(new.iter().filter(|r| r.0).all(|r| r.1), "client16635_buildings_only_kept: the Royal Giant let the rising Tesla go: {new:?}");
+    let old = holder_on_a_rising_tesla(HeldThroughHide::Client16402Kept, "RoyalGiant");
     assert!(old.iter().any(|r| r.0 && !r.1), "client16402_kept (the vacuity check): the Royal Giant kept it: {old:?}");
     for arm in [HeldThroughHide::Client16402Kept, HeldThroughHide::Client16635BuildingsOnlyKept] {
-        let g = holder_on_a_hiding_tesla(arm, "Giant");
-        assert!(g.iter().filter(|r| r.0).take(16).all(|r| r.1), "{arm:?}: the Giant keeps it: {g:?}");
+        let g = holder_on_a_rising_tesla(arm, "Giant");
+        assert!(g.iter().filter(|r| r.0).all(|r| r.1), "{arm:?}: the Giant keeps it: {g:?}");
     }
 }
 

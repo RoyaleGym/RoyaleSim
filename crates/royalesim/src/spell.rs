@@ -549,9 +549,27 @@ pub fn attached_area(cards: &CardDb, calib: &Calib, team: Team, card: u16, level
     // spells.FIREWORKS_SCHEDULE = client16635_a_tick_later: the Evo Firecracker's fireworks run their whole schedule a
     // tick later, the first application HitSpeed + a tick after they are made, the life a tick longer.
     let fireworks_late = fireworks_a_tick_later(calib, part);
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/WorldEntity.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/spawn/SpawnAreaEffect.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/AreaEffectEntity.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+    // (WorldEntity.runAttackAction, SpawnAreaEffect, AreaEffectEntity.pull; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    // status.ATTRACT_ONSET = client16402_area_plus_1: AN ATTACK'S RIDING AREA WHOSE BUFF PULLS (the Evo Valkyrie's tornado,
+    // part EVO_ATTACK_AREA) runs its whole clock a tick later, as a cast pulling area does under that arm: its first
+    // application HitSpeed + a tick after it is made and its life a tick longer, so of her hit H its pulls fall on
+    // H + 3..H + 12 and its buff's pulse on H + 10. Measured on client 16.635 (parity r103): Live's 16.635 battles
+    // (20261103-171726-A t3093) and the oracle's il-mg-16635 set (with her and the victim in step: 6 of 6 first pulls on
+    // H + 3, 7 of 7 pulses on H + 10, one victim's 10 pulls on H + 3..H + 12; none on the engine's tick). Its row carries a
+    // HitSpeedOffset of a tick on 16.402 and 16.635 and none on 15.535.29, which pulled from H + 2 (client_next_tick keeps
+    // that clock). PLANT (regression) riding_pull_area_on_time: the area keeps the clock it is made with.
+    #[cfg(not(clash_plant = "riding_pull_area_on_time"))]
+    let riding_late = part == crate::card::EVO_ATTACK_AREA
+        && calib.attract_onset == crate::state::AttractOnset::Client16402AreaPlus1
+        && [a.hit.buff, a.hit.buff2].into_iter().flatten().any(|b| cards.buffs.get(b.buff as usize).is_some_and(|d| d.attract_pct != 0));
+    #[cfg(clash_plant = "riding_pull_area_on_time")]
+    let riding_late = false;
     let (first_ms, life_ms) = if first_update {
         (calib.tick_ms, a.life_ms + calib.tick_ms)
-    } else if fireworks_late {
+    } else if fireworks_late || riding_late {
         (a.first_ms + calib.tick_ms, a.life_ms + calib.tick_ms)
     } else {
         (a.first_ms, a.life_ms)
