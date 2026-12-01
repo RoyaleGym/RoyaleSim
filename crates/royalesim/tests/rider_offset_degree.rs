@@ -10,8 +10,7 @@
 //!   1. the pure call at (122, -224): the octant arc lays the riders at -62 degrees, the rounded one at -61;
 //!   2. client16635_heading_octant128: on a walk, every tick each rider stands where its Giant stood a tick before plus
 //!      the octant arc at the Giant's facing of that tick, and on at least one tick that differs from the rounded arc;
-//!   3. rounded (the old arm, the vacuity check): the same walks stand on the rounded arc;
-//!   4. the shipped value is rounded.
+//!   3. the shipped value is client16635_heading_octant128.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test rider_offset_degree`):
 //!   * `rider_degree_rounded` -- the new arm still rounds the heading: (2) goes red.
@@ -110,16 +109,7 @@ fn under_client16635_heading_octant128_every_rider_stands_on_the_octant_arc() {
     assert!(parted > 0, "vacuous: no walk faced a heading whose two readings part; move the walks");
 }
 
-#[test]
-fn under_rounded_every_rider_stands_on_the_rounded_arc() {
-    for (team, p) in WALKS {
-        for (t, (got, facing, k)) in ride(RiderOffsetDegree::Rounded, team, p).into_iter().enumerate() {
-            assert_eq!(got, arc(facing, k, false), "{team:?} {p:?}: rider {k} on row {t}, the Giant's facing {facing:?} a tick before");
-        }
-    }
-}
-
-/// Since parity r102 for clients 16.402 and 16.635 (rounded before it; client 15.535.29 keeps rounded).
+/// Since parity r102 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_heading_octant128() {
     assert_eq!(

@@ -537,17 +537,14 @@ fn rider_steps(arm: MountBuffsOnClock) -> Vec<i32> {
 
 /// rider.MOUNT_BUFFS_ON_CLOCK = client16635_mount_buffs (client 16.635, parity r96, the oracle's il-mg-16635 set: 308 of 308
 /// ticks the rider's advance equalled its Ram's; 17 slowed runs from the tick after a slow on the Ram): a Snowball's slow on
-/// the Ram runs the rider's clock at 35 a tick; under own_buffs (the vacuity check) it stays at 50, the rider untouched by
-/// the Snowball. Plant: rider_mount_buffs_unread.
+/// the Ram runs the rider's clock at 35 a tick, the rider untouched by the Snowball. Plant: rider_mount_buffs_unread.
 #[test]
 fn under_client16635_mount_buffs_a_slow_on_the_ram_slows_the_riders_clock() {
-    let old = rider_steps(MountBuffsOnClock::OwnBuffs);
-    assert!(old.len() >= 5 && old[..5].iter().all(|d| *d == 50), "own_buffs (the vacuity check): the rider's steps {old:?}");
     let new = rider_steps(MountBuffsOnClock::Client16635MountBuffs);
     assert!(new.len() >= 5 && new[..5].iter().all(|d| *d == 35), "client16635_mount_buffs: the rider's steps {new:?}");
 }
 
-/// Since parity r96 for clients 16.402 and 16.635 (own_buffs before it; client 15.535.29 keeps own_buffs).
+/// Since parity r96 for clients 16.402 and 16.635.
 #[test]
 fn the_shipped_arm_is_client16635_mount_buffs() {
     assert_eq!(

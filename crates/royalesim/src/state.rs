@@ -4309,8 +4309,6 @@ calib_enum!(
     /// rider.OFFSET_DEGREE -- which whole degree of its mount's heading an arc rider's offset reads (formation.rs
     /// `rider_arc_offset`, state.rs `arc_offset`: the riders' carry, their creation and their dismount point)
     RiderOffsetDegree {
-        /// The engine's: the mount's heading rounded to the nearest whole degree (formation.rs `rounded_degree`).
-        Rounded = "rounded",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set: every Goblin Giant rider tick with its mount in sync
         /// on the tick before and the tick, 6 battles; where the two readings part, 2017 of 2017 riders stood on the octant
         /// reading's arc to the native unit and none on the rounded one's, which left them 15 to 17 off): the heading's
@@ -5310,8 +5308,6 @@ calib_enum!(
     /// rider.MOUNT_BUFFS_ON_CLOCK -- the buffs an attached rider's attack clock reads (combat.rs `attack_step_progress`,
     /// entity.rs `clock_buffed`).
     MountBuffsOnClock {
-        /// The engine's: an attached rider's attack clock reads its own buffs alone (combat.rs `attack_step_progress`).
-        OwnBuffs = "own_buffs",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): it reads its own and its mount's buffs together
         /// (entity.rs `clock_buffed`: the strongest up and the strongest down over both), so a slow on the Ram slows the
         /// rider's clock from the next tick: 308 of 308 ticks where both advanced, the rider's advance equalled the
@@ -12130,8 +12126,6 @@ calib_enum!(
     /// rider.OWN_AREA_BUFFS_WHILE_ATTACHED -- an only_own_troops area (Rage) and an attached rider (spell.rs `eligible`; target.rs
     /// `rider_untouchable`).
     OwnAreaBuffsWhileAttached {
-        /// The engine's: rider.TARGETABLE_WHILE_ATTACHED's untouchable rider is out of every area, its own side's too.
-        Immune = "immune",
         /// Client 16.402: an area of the rider's own side that reaches its own troops (Rage) reaches it as any troop.
         Client16402Buffed = "client16402_buffed",
     }

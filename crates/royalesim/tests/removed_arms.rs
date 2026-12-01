@@ -91,6 +91,10 @@ fn every_removed_arm_names_a_ledger_key_and_its_shipped_value() {
         ("pathfinding.LADDER_PLAN_SEGMENT", "client15535_plan_tick"),
         ("collision.ATTRACT_CONTACT_MEAN", "client15535_in_mean"),
         ("collision.GUARD_PRESS_CONTACT", "pushed"),
+        ("collision.REROLL_RIDE_BODY", "held_body"),
+        ("rider.OWN_AREA_BUFFS_WHILE_ATTACHED", "immune"),
+        ("rider.MOUNT_BUFFS_ON_CLOCK", "own_buffs"),
+        ("rider.OFFSET_DEGREE", "rounded"),
     ];
     for (k, a) in collapsed {
         let (sec, key) = k.split_once('.').unwrap();
