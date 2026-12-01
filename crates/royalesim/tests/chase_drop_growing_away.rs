@@ -6,17 +6,16 @@
 //! phase began, its own step since the last Target phase points away from the chaser in y, and its |dy| grew since
 //! then. The edge lets a held troop go only then; the drop tick's own rescan passes over every other troop walking away
 //! past the limit, and the troop let go stays barred while past it (as any_target); any other rescan takes them.
-//! acq-HogRider-away-5800 t202: a Knight let go of a Hog Rider on the tick the Hog entered its attack on the tower, in
-//! its own turn earlier in the sequential pass. sweep-RoyalHogs t353: the Knight letting Hog 7 go passed over Hog 8,
+//! acq-HogRider-away-5800 t202: a Knight let go of a Hog Rider on the tick the Hog entered its attack on the tower (in its
+//! own turn earlier in that client's sequential pass, an order removed in RoyaleSim 0.1.62; under the shipped order every
+//! decision precedes the tick's attacks). sweep-RoyalHogs t353: the Knight letting Hog 7 go passed over Hog 8,
 //! walking away 6,071 -> 6,245. ub-sd14-a2 t307: a Knight's first pick took a Knight walking away 5,665 -> 5,725.
 //!
-//! Every runner stands on Red's half (no river leap): Blue troops running north, for Red's left princess tower (the first
-//! scene) or, with that tower destroyed, for the king tower; a Red Knight chasing them.
+//! Every runner stands on Red's half (no river leap): Blue troops running north for the king tower, Red's left princess
+//! tower destroyed; a Red Knight chasing them.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! chase_drop_growing_away`):
-//!   chase_walk_read_live          the walking mark read as the target stands: `a_target_entering_its_attack_in_the_
-//!                                 pass_is_let_go` red.
 //!   chase_growth_unread           growth not read: `the_drop_ticks_rescan_takes_a_troop_whose_distance_fell` red.
 //!   chase_pass_over_every_rescan  every rescan passes over: `a_first_pick_takes_a_troop_walking_away` red.
 #![allow(unexpected_cfgs)]
@@ -25,7 +24,7 @@ mod common;
 use common::*;
 use royalesim::entity::AttackPhase;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, ChaseDropMeasure, ChaseDropRange, ChaseDropWalkingAway, TickOrder};
+use royalesim::state::{BattleConfig, BattleState, ChaseDropMeasure, ChaseDropRange, ChaseDropWalkingAway};
 use royalesim::{EntityId, Team};
 
 fn with_arm(arm: ChaseDropWalkingAway) -> BattleConfig {
@@ -33,7 +32,6 @@ fn with_arm(arm: ChaseDropWalkingAway) -> BattleConfig {
     cfg.calib.chase_drop_range = ChaseDropRange::ClientSightMinus1000;
     cfg.calib.chase_drop_measure = ChaseDropMeasure::Client15535LaneDy;
     cfg.calib.chase_drop_walking_away = arm;
-    cfg.calib.tick_order = TickOrder::ClientSequentialStrike;
     // The file's scenes are client 15.535.29's, measured under drop_tick's rescans (no pass-over on the drop tick); the
     // shipped client16402_receding_or_behind_every_rescan (r63 R10, client 16.402) passes over there too:
     // tests/chase_rescan_pass_over.rs holds it.
@@ -75,45 +73,6 @@ fn limit_on(s: &BattleState, card: &str) -> i32 {
 fn pos(s: &BattleState, id: EntityId) -> (i32, i32) {
     let p = s.entity(id).expect("the unit stands").pos;
     (p.x / K, p.y / K)
-}
-
-/// THE SEQUENTIAL PASS: a Blue Hog Rider 4,500 short of Red's tower, created first, and a Red Knight 2,000 behind it.
-/// Run once to find the tick T on which the Hog enters its attack on the tower; then again with the Knight put back on
-/// T's eve to the Hog's |dy| + the limit + 50: whether the Knight still holds the Hog after T.
-fn holds_the_hog_entering_its_attack(arm: ChaseDropWalkingAway) -> bool {
-    let run = |put_back: Option<u32>| {
-        let mut s = BattleState::new(0, with_arm(arm));
-        past_deploy_lockout(&mut s);
-        let (tx, ty) = red_left_tower(&s);
-        let hog = s.scenario_spawn_now(Team::Blue, "HogRider", n(tx, ty - 4500), None).expect("the Hog Rider");
-        let knight = s.scenario_spawn_now(Team::Red, "Knight", n(tx, ty - 6500), None).expect("the Knight");
-        let lim = limit_on(&s, "HogRider");
-        for tick in 1..=80u32 {
-            if put_back == Some(tick) {
-                assert_eq!(s.entity(knight).unwrap().target, Some(hog), "the scene drifted: the Knight does not hold the Hog on T's eve");
-                assert_eq!(s.entity(hog).unwrap().attack_phase, AttackPhase::Idle, "the scene drifted: the Hog attacks on T's eve");
-                let (hx, hy) = pos(&s, hog);
-                assert!(s.debug_set_pos(knight, n(hx, hy - lim - 50)), "the Knight is gone");
-            }
-            s.tick();
-            if s.entity(hog).expect("the Hog stands").attack_phase != AttackPhase::Idle {
-                return (tick, s.entity(knight).expect("the Knight stands").target == Some(hog));
-            }
-        }
-        panic!("the scene drifted: the Hog never reached its attack");
-    };
-    let (t, _) = run(None);
-    let (t2, held) = run(Some(t));
-    assert_eq!(t2, t, "the scene drifted: the Knight's move changed the Hog's attack tick");
-    held
-}
-
-/// Plant: chase_walk_read_live.
-#[test]
-fn a_target_entering_its_attack_in_the_pass_is_let_go() {
-    assert!(!holds_the_hog_entering_its_attack(ChaseDropWalkingAway::Client15535GrowingAway), "client15535_growing_away: the Knight kept the Hog");
-    // The control: the second reading reads the Hog as it stands, in its attack, so it is not walking away.
-    assert!(holds_the_hog_entering_its_attack(ChaseDropWalkingAway::ClientWalkingAway), "client_walking_away: the Knight let the Hog go");
 }
 
 /// THE DROP TICK'S RESCAN: a Blue Hog Rider 2,000 ahead of a Red Knight on Red's half, and a second Blue troop `other`

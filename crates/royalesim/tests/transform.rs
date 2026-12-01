@@ -4,8 +4,8 @@
 //! THE LAW, measured on client 15.535.29 in the Cannon Cart and Goblin Demolisher scenarios (six runs, level 11; the
 //! 16.402 corpus holds neither card). With C the frame a hit takes the unit to half its hitpoints or below:
 //!   - the threshold is read at the unit's own update, its turn in the Target phase (transform.HEALTH_TRIGGER_TIMING =
-//!     own_update): C + 1 after a projectile's hit, C itself after a melee strike by a unit created before it under
-//!     match.TICK_ORDER = client_sequential_strike;
+//!     own_update): C + 1 after a projectile's hit (C itself after a melee strike by a unit created before it, under
+//!     that client's sequential order, match.TICK_ORDER = client_sequential_strike, removed in RoyaleSim 0.1.62);
 //!   - the Cannon Cart becomes BrokenCannon (a building, LifeTime 30000) at once, in place: the same entity, hp and
 //!     max hp kept (transform.ENTITY_CONTINUITY), its target and attack clock kept (transform.ATTACK_STATE), no second
 //!     deploy (transform.REDEPLOY); it drains first on the next tick, 3 a tick, on its max hp 1809
@@ -22,8 +22,8 @@
 //!   1. `the_loader_reads_both_transformations` (the 15.535.29 tables);
 //!   2. `a_cart_broken_by_a_tower_shot_becomes_its_cannon_in_place` (measured: the projectile crossing);
 //!   3. `the_broken_cannon_drains_three_a_tick_on_its_max_hp` (measured);
-//!   4. `a_melee_crossing_is_read_on_its_tick_under_the_sequential_strike_order` (measured under the sequential order;
-//!      the shipped client16402's one tick later is the engine's reading, named as such);
+//!   4. `a_melee_crossing_is_read_on_the_next_tick` (the shipped match.TICK_ORDER = client16402: the engine's reading,
+//!      named as such; the measured run read it on its tick under the older client's sequential order);
 //!   5. `the_threshold_compares_at_or_below` (a guess: no run landed on the line; both arms);
 //!   6. `the_rebind_takes_every_row_column_from_the_new_row_and_keeps_the_entity` (engine contract, synthetic rows
 //!      whose every column differs: the real rows share their hitpoints, which would hide a re-read);
@@ -344,19 +344,12 @@ fn melee_crossing(cfg: BattleConfig) -> (Vec<Option<Frame>>, usize) {
     (frames, c)
 }
 
-/// Plants: transform_never_fires, transform_trigger_on_resolve (the client16402 half).
+/// Plants: transform_never_fires, transform_trigger_on_resolve.
 #[test]
-fn a_melee_crossing_is_read_on_its_tick_under_the_sequential_strike_order() {
-    // match.TICK_ORDER = client_sequential_strike: the Knight's strike lands in its own turn, and the Cart, later in
-    // the order, reads its threshold in its own: it is its cannon on the crossing frame and drains first on C + 1.
-    // Measured on client 15.535.29 (one run: 1001 -> 799 on C, 796 on C + 1).
-    let mut cfg = shipped_arms();
-    cfg.calib.tick_order = TickOrder::ClientSequentialStrike;
-    let (frames, c) = melee_crossing(cfg);
-    assert_eq!(live(&frames, c).card, "BrokenCannon", "under the sequential order the change is on the crossing frame");
-    assert_eq!(live(&frames, c + 1).hp, 796, "the first drain on C + 1");
+fn a_melee_crossing_is_read_on_the_next_tick() {
     // The shipped match.TICK_ORDER = client16402: every strike lands at the end of the tick, so the Cart reads it on
-    // C + 1 and drains first on C + 2. The engine's reading; the client's order is the other.
+    // C + 1 and drains first on C + 2. The engine's reading: client 15.535.29 read it on C under its sequential order
+    // (removed in RoyaleSim 0.1.62), its Knight's strike landing in its own turn (one run: 1001 -> 799 on C, 796 on C + 1).
     let cfg = shipped_arms();
     assert_eq!(cfg.calib.tick_order, TickOrder::Client16402, "the shipped match.TICK_ORDER");
     let (frames, c) = melee_crossing(cfg);

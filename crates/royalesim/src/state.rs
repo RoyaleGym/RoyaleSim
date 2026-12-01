@@ -70,7 +70,7 @@ use crate::move16402;
 use crate::path16402;
 use crate::jump16402;
 use crate::target::{self, TargetCtx, TargetDecision, TowerSightReading, TowerTable};
-use crate::{EntityId, PathModel, Phase, PushModel, Rng, Team, LEGACY_TICK_PHASES, SEQUENTIAL_STRIKE_TICK_PHASES, TICK_PHASES};
+use crate::{EntityId, PathModel, Phase, PushModel, Rng, Team, LEGACY_TICK_PHASES, TICK_PHASES};
 use serde_json::Value;
 use std::collections::VecDeque;
 use std::sync::{Arc, OnceLock};
@@ -217,24 +217,26 @@ pub struct Calib {
     /// Added after SNAPSHOT_FORMAT 20; the `default` is the old arm.
     #[serde(default = "held_facing_default")]
     pub held_facing: HeldFacing,
-    /// movement.DOOMED_OWN_UPDATE (`phase_path16402_for`, under movement.DYING_UNIT_VISIBILITY = client_doomed_static):
-    /// whether a kamikaze whose death is settled before the move pass takes an update of its own. Added after
-    /// SNAPSHOT_FORMAT 20; the `default` is the old arm.
+    /// movement.DOOMED_OWN_UPDATE: whether a kamikaze whose death is settled before the move pass takes an update of its
+    /// own. Read by no engine site since RoyaleSim 0.1.62 (it acted only under movement.DYING_UNIT_VISIBILITY =
+    /// client_doomed_static, removed then); kept so the key and a saved battle still load. Added after SNAPSHOT_FORMAT 20;
+    /// the `default` is the old arm.
     #[serde(default = "doomed_own_update_default")]
     pub doomed_own_update: DoomedOwnUpdate,
-    /// movement.STRUCK_CONTACT_ORDER (`phase_path16402_for`, under match.TICK_ORDER = client_sequential_strike): which
-    /// movers a troop struck down in the pass still meets. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm,
-    /// `WholePass`.
+    /// movement.STRUCK_CONTACT_ORDER: which movers a troop struck down in the pass still meets. Read by no engine site
+    /// since RoyaleSim 0.1.62 (it acted only under match.TICK_ORDER = client_sequential_strike, removed then); kept so the
+    /// key and a saved battle still load. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm, `WholePass`.
     #[serde(default = "struck_contact_order_default")]
     pub struck_contact_order: StruckContactOrder,
-    /// movement.KAMIKAZE_DEATH_CONTACT (`phase_path16402_for`, the bodies, under movement.DYING_UNIT_VISIBILITY =
-    /// client_doomed_static): whether a doomed kamikaze pushes its neighbours. Added after SNAPSHOT_FORMAT 20; the
-    /// `default` is the old arm.
+    /// movement.KAMIKAZE_DEATH_CONTACT: whether a doomed kamikaze pushes its neighbours. Read by no engine site since
+    /// RoyaleSim 0.1.62 (it acted only under movement.DYING_UNIT_VISIBILITY = client_doomed_static, removed then); kept so
+    /// the key and a saved battle still load. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm.
     #[serde(default = "kamikaze_death_contact_default")]
     pub kamikaze_death_contact: KamikazeDeathContact,
-    /// movement.KNOCKED_DOOMED_AVOIDANCE (`phase_path16402_for`, the bodies, under movement.DYING_UNIT_VISIBILITY =
-    /// client_doomed_static): whether a doomed troop mid-knockback is static to the avoidance scan. Added after
-    /// SNAPSHOT_FORMAT 20; the `default` is the old arm, `Static`.
+    /// movement.KNOCKED_DOOMED_AVOIDANCE: whether a doomed troop mid-knockback is static to the avoidance scan. Read by no
+    /// engine site since RoyaleSim 0.1.62 (it acted only under movement.DYING_UNIT_VISIBILITY = client_doomed_static,
+    /// removed then); kept so the key and a saved battle still load. Added after SNAPSHOT_FORMAT 20; the `default` is the
+    /// old arm, `Static`.
     #[serde(default = "knocked_doomed_avoidance_default")]
     pub knocked_doomed_avoidance: KnockedDoomedAvoidance,
     /// movement.AVOIDANCE_OBSTACLE_TAG: whether a row's AVOIDANCE_AS_OBSTACLE tag is read (`CardDef::avoidance_as_obstacle`;
@@ -276,14 +278,13 @@ pub struct Calib {
     /// deploy is refused (state.rs `check_deploy_slot`).
     pub deploy_lockout_ticks: i32,
     /// match.TICK_ORDER -- which phase list `tick()` runs (lib.rs `TICK_PHASES`,
-    /// the measured order, `LEGACY_TICK_PHASES`, or `SEQUENTIAL_STRIKE_TICK_PHASES`) and,
+    /// the measured order, or `LEGACY_TICK_PHASES`) and,
     /// with it, where the deploy countdown runs (`deploy_countdown`: after Move, or in
     /// Upkeep under the legacy order alone).
     pub tick_order: TickOrder,
     /// movement.DYING_UNIT_VISIBILITY -- whether a troop that dies this tick is
     /// dropped from the scans of the movers after it in the sequential move pass
-    /// (`doomed_mask`, `phase_path16402`), seen by every mover, or seen by every
-    /// mover as a static obstacle when its death is settled before the pass.
+    /// (`doomed_mask`, `phase_path16402`) or seen by every mover.
     pub dying_unit_visibility: DyingUnitVisibility,
     /// globals.csv MANA_SPEED_UP_WHEN_REMAINING_SECONDS (not in calibration.json).
     pub mana_speed_up_remaining_s: i32,
@@ -348,9 +349,10 @@ pub struct Calib {
     /// the attacker's reach. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm.
     #[serde(default = "retarget_wait_reach_loss_default")]
     pub retarget_wait_reach_loss: RetargetWaitReachLoss,
-    /// combat.PASS_KILL_CHASE (`phase_target_attack_sequential`, `phase_target`): what an attacker out of its attack reach
-    /// reads of a target a strike felled earlier in the sequential pass. Added after SNAPSHOT_FORMAT 20; the `default` is
-    /// the old arm, `StartOfPass`.
+    /// combat.PASS_KILL_CHASE: what an attacker out of its attack reach reads of a target a strike felled earlier in the
+    /// sequential pass. Read by no engine site since RoyaleSim 0.1.62 (it acted only under match.TICK_ORDER =
+    /// client_sequential_strike, removed then); kept so the key and a saved battle still load. Added after SNAPSHOT_FORMAT
+    /// 20; the `default` is the old arm, `StartOfPass`.
     #[serde(default = "pass_kill_chase_default")]
     pub pass_kill_chase: PassKillChase,
     /// spells.CLONE_COPY_DEPLOY (`materialise_clones`): the deploy a Clone's copy is born with. Added after SNAPSHOT_FORMAT
@@ -1362,9 +1364,10 @@ pub struct Calib {
     /// is the old arm, `Unrotated`.
     #[serde(default = "combo_step_offset_default")]
     pub combo_step_offset: ComboStepOffset,
-    /// combat.DOOMED_READ_IN_PASS (`phase_target`'s doomed test, `phase_target_attack_sequential`'s `turn_hp`): the
-    /// hitpoints an attacker deciding on the pass's start reads its target's doom against. Added after SNAPSHOT_FORMAT 20;
-    /// the `default` is the old arm, `StartOfPass`.
+    /// combat.DOOMED_READ_IN_PASS: the hitpoints an attacker deciding on the pass's start reads its target's doom against.
+    /// Read by no engine site since RoyaleSim 0.1.62 (it acted only under match.TICK_ORDER = client_sequential_strike,
+    /// removed then); kept so the key and a saved battle still load. Added after SNAPSHOT_FORMAT 20; the `default` is the
+    /// old arm, `StartOfPass`.
     #[serde(default = "doomed_read_in_pass_default")]
     pub doomed_read_in_pass: DoomedReadInPass,
     /// combat.NET_CAST_WINDOW (`net_pass`, `net_shot_window`): when an Evo Hunter's ready net is cast. Added after
@@ -1509,9 +1512,10 @@ pub struct Calib {
     /// steps toward. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm, `TargetCentre`.
     #[serde(default = "dash_chain_aim_default")]
     pub dash_chain_aim: DashChainAim,
-    /// combat.KAMIKAZE_LAUNCH_PASS (`phase_attack_for`, the kamikaze's self-hit; `phase_target_attack_sequential`): when a
-    /// kamikaze's own death reaches the later units of the sequential pass. Added after SNAPSHOT_FORMAT 20; the `default`
-    /// is the old arm, `Buffered`.
+    /// combat.KAMIKAZE_LAUNCH_PASS: when a kamikaze's own death reaches the later units of the sequential pass. Read by no
+    /// engine site since RoyaleSim 0.1.62 (it acted only under match.TICK_ORDER = client_sequential_strike, removed then);
+    /// kept so the key and a saved battle still load. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm,
+    /// `Buffered`.
     #[serde(default = "kamikaze_launch_pass_default")]
     pub kamikaze_launch_pass: KamikazeLaunchPass,
     /// combat.STRAIGHT_SHOT_BUILDING_REACH (combat.rs `straight_hits`): the reach test a CheckCollisions shot (the Hunter's
@@ -5940,8 +5944,8 @@ calib_enum!(
         /// other reason (it stands attacking, it slides, the chaser's own step took it there) is kept, and taken.
         ClientWalkingAway = "client_walking_away",
         /// The third reading, measured on client 15.535.29: a troop past the limit WALKS AWAY when it walked as the
-        /// tick's Target phase began (`Scratch::chase_walked`: not in an attack, deploying, held or sliding; under the
-        /// sequential pass, before any unit's turn), its own step since the last Target phase (entity.rs
+        /// tick's Target phase began (`Scratch::chase_walked`: not in an attack, deploying, held or sliding), its own step
+        /// since the last Target phase (entity.rs
         /// `chase_last_pos`) points away from the chaser along the measure (targeting.CHASE_DROP_MEASURE), and the
         /// measured distance grew since then. The edge lets a held troop go only when it walks away; a rescan passes over
         /// the troop let go while it stands past the limit, as any_target, and the drop tick's own rescan every other
@@ -6790,7 +6794,8 @@ calib_enum!(
 calib_enum!(
     /// combat.PASS_KILL_CHASE -- what an attacker OUT of its attack reach of its target (chasing it in its attack) reads
     /// of that target when a strike earlier in the sequential pass has felled it (match.TICK_ORDER =
-    /// client_sequential_strike; `phase_target_attack_sequential`).
+    /// client_sequential_strike). No engine site reads it since RoyaleSim 0.1.62, which removed that order; the key and
+    /// its arms still load.
     PassKillChase {
         /// The engine's: every attacker reads the hitpoints as the pass found them, so it finds the kill on the next
         /// tick and starts combat.POST_KILL_RETARGET_WAIT's wait there.
@@ -7629,10 +7634,10 @@ calib_enum!(
     /// transform.HEALTH_TRIGGER_TIMING -- when a unit's hp is read against its transformation's threshold
     /// (`health_triggers`).
     TransformTiming {
-        /// At the unit's own update, the first thing it does in the Target phase: once for every unit under
-        /// match.TICK_ORDER = client16402, and at each unit's own turn under client_sequential_strike. Measured on
-        /// client 15.535.29: a crossing on tick C by a projectile is read on C + 1, and one by a melee strike from a
-        /// unit created earlier is read on C under the sequential order.
+        /// At the unit's own update, the first thing it does in the Target phase, once for every unit, before any of the
+        /// tick's strikes lands. Measured on client 15.535.29: a crossing on tick C by a projectile is read on C + 1 (one
+        /// by a melee strike from a unit created earlier was read on C there, under that client's sequential order,
+        /// removed in RoyaleSim 0.1.62).
         OwnUpdate = "own_update",
         /// On the crossing tick itself, in Resolve right after the tick's damage lands.
         CrossingTickResolve = "crossing_tick_resolve",
@@ -8032,9 +8037,9 @@ calib_enum!(
         /// The engine's: after every hit of the tick, so a hit and a heal on one tick leave a full unit short by the hit
         /// less the heal (`land_buff_heals`).
         AfterHits = "after_hits",
-        /// Before the buffered hits: a full unit's pulse is lost to the cap and the shot takes its whole damage. The
-        /// strikes match.TICK_ORDER = client_sequential_strike lands at once (`land_strike`) are in before it, so a melee
-        /// strike and a heal on one tick still leave the unit short by the strike less the heal. Measured on client
+        /// Before the buffered hits: a full unit's pulse is lost to the cap and the shot takes its whole damage, as a
+        /// melee strike does (every strike waits in the buffer; under the older client's sequential order, removed in
+        /// RoyaleSim 0.1.62, a melee strike landed at once, before the heals). Measured on client
         /// 15.535.29 (parity's heal_hit_order_census.py, every Heal Spirit pulse tick on which a unit of its side inside
         /// its area, full or within a pulse of full, lost hitpoints): sp-form-RoyalRecruits-evo-s0 t506, a full Recruit
         /// (547) took Blue's princess tower's arrow (109) on the area's fourth pulse and ended on 438, the heal lost
@@ -8456,15 +8461,15 @@ calib_enum!(
     }
 );
 calib_enum!(
-    /// combat.KAMIKAZE_LAUNCH_PASS -- see `phase_attack_for` (the kamikaze's self-hit) and `phase_target_attack_sequential`:
-    /// under match.TICK_ORDER = client_sequential_strike, when a kamikaze's own death (combat.KAMIKAZE_DEATH = at_fire)
-    /// reaches the units after it in the pass.
+    /// combat.KAMIKAZE_LAUNCH_PASS -- under match.TICK_ORDER = client_sequential_strike, when a kamikaze's own death
+    /// (combat.KAMIKAZE_DEATH = at_fire) reaches the units after it in the pass. No engine site reads it since RoyaleSim
+    /// 0.1.62, which removed that order; the key and its arms still load.
     KamikazeLaunchPass {
         /// The engine's: its self-hit waits in the tick's buffer for Resolve, so every unit of the pass finds it standing
         /// at its hitpoints.
         Buffered = "buffered",
         /// Its self-hit lands at its launch, as a direct strike does, and it stays at 0 for an attacker reading the
-        /// pass's start too (`Scratch::launched`): every later unit of the pass finds it gone. Measured on client 15.535.29
+        /// pass's start too: every later unit of the pass finds it gone. Measured on client 15.535.29
         /// (kamikaze_launch_census.py, kamikaze_holder_census.py; every kamikaze gone on the frame after its attack frame):
         /// with the kamikaze created before them, 10 of 10 units taking a target on its launch frame passed over it where it
         /// stood nearer than the unit they took, and its holders let it go on that frame, 7 of 7 walkers taking another
@@ -8862,9 +8867,10 @@ calib_enum!(
     }
 );
 calib_enum!(
-    /// combat.DOOMED_READ_IN_PASS -- see `phase_target` (the doomed test, combat.POST_KILL_RETARGET_WAIT's clause (c)) and
-    /// `phase_target_attack_sequential`: under match.TICK_ORDER = client_sequential_strike, the hitpoints an attacker that
-    /// decides on the pass's starting hitpoints (in its attack, or in reach) reads its target's doom against.
+    /// combat.DOOMED_READ_IN_PASS -- under match.TICK_ORDER = client_sequential_strike, the hitpoints an attacker that
+    /// decides on the pass's starting hitpoints (in its attack, or in reach) reads its target's doom against
+    /// (combat.POST_KILL_RETARGET_WAIT's clause (c)). No engine site reads it since RoyaleSim 0.1.62, which removed that
+    /// order; the key and its arms still load.
     DoomedReadInPass {
         /// The engine's: the pass's starting hitpoints, which its decision reads.
         StartOfPass = "start_of_pass",
@@ -9770,7 +9776,7 @@ calib_enum!(
 calib_enum!(
     /// status.DAMAGE_REDUCTION -- what a hit of `a` (> 0) does to a unit carrying a buff whose DamageReduction is `r`
     /// (1..=100; the strongest one the unit carries, combat.rs `damage_reduction_of`), per hit, before the unit's
-    /// shield takes the tick's sum (combat.rs `reduce_hit`, `resolve`, `land_at_once`). A unit's own drains and deaths
+    /// shield takes the tick's sum (combat.rs `reduce_hit`, `resolve`). A unit's own drains and deaths
     /// (`Hit::own`) are never reduced.
     DamageReductionLaw {
         /// The column is not read: the full hit, as the engine ran before the key (the loader refused every row
@@ -10424,7 +10430,8 @@ calib_enum!(
         /// tick found it, a static body to the rest (client 15.535.29: a Battle Ram killed by its own hit lays its
         /// Barbarians on its last point, 29 of 29). Every other doomed troop takes its update as under walks.
         Client15535KamikazeStays = "client15535_kamikaze_stays",
-        /// As client15535_kamikaze_stays, and under match.TICK_ORDER = client_sequential_strike a troop struck down in the
+        /// As client15535_kamikaze_stays, and under match.TICK_ORDER = client_sequential_strike (removed in RoyaleSim
+        /// 0.1.62) a troop struck down in the
         /// tick's pass also takes no update of its own when a troop's SINGLE-TARGET strike felled it, or its striker came
         /// before it in the pass; one felled by a later building's strike (an Inferno Tower's beam) or a later troop's
         /// SPLASH strike (the striker's row sets AreaDamageRadius) has walked in its own turn. The splash half: Oracle's
@@ -10527,13 +10534,6 @@ calib_enum!(
         Client16402 = "client16402",
         /// The earlier order: Path, Move, Attack, the countdown in Upkeep.
         LegacyMoveBeforeAttack = "legacy_move_before_attack",
-        /// As client16402, except that Target and Attack are ONE pass over the units in creation order
-        /// (lib.rs `SEQUENTIAL_STRIKE_TICK_PHASES`, `phase_target_attack_sequential`): each unit decides
-        /// its target, then advances its attack, and a direct strike's damage lands at once, so a unit
-        /// later in the order sees the kill in the same tick. Measured on client 15.535.29: a walker
-        /// whose target fell to a melee strike held its next target on the kill frame when the striker
-        /// was created before it (11 of 11) and one frame later when it was created after it (9 of 9).
-        ClientSequentialStrike = "client_sequential_strike",
     }
 );
 calib_enum!(
@@ -10544,15 +10544,6 @@ calib_enum!(
         CreationOrderBeforeVictim = "creation_order_before_victim",
         /// Seen by every mover for the whole pass (the earlier engine).
         WholeTick = "whole_tick",
-        /// As whole_tick, except that a troop the doomed mask marks (this tick's Attack-phase hits, the lifetime
-        /// expiries and the previous Reap's death damage: the deaths settled before the move pass) is a STATIC
-        /// obstacle to every avoidance scan and the grouping for the whole pass (`move16402::Body::avoid_static`).
-        /// It still walks, and the separation scan still meets it as a troop. Measured on client 15.535.29 (the
-        /// oracle's raw frames, which carry every unit's avoidance offset): a walker whose scan circle holds one unit,
-        /// which dies on the tick, refreshes its running offset as off a static blocker when a melee hit or its own
-        /// attack killed it (33 of 43) and decays it as past a mover when a projectile landing after the move pass
-        /// did (58 of 60).
-        ClientDoomedStatic = "client_doomed_static",
     }
 );
 calib_enum!(
@@ -15852,10 +15843,6 @@ struct Scratch {
     /// end-of-tick composition, and the SpawnSpeed percent it stepped at (`buffed_spawn_step`); emptied by
     /// `spawner_clock_correction` at the end of this tick's Resolve. Empty under move_phase. Not hashed (Scratch).
     spawner_rates: Vec<(EntityId, i32)>,
-    /// combat.DOOMED_READ_IN_PASS = client15535_at_turn: every entity's hitpoints as the sequential pass has left them at
-    /// the turn of an attacker deciding on the pass's start (`phase_target_attack_sequential`), for its doomed test;
-    /// empty outside such a turn.
-    turn_hp: Vec<i32>,
     /// spawner.TOMB_PRESS_SPAWN_FIRST_UPDATE: this tick's press-killed Hero Tombstones (their team and point), whose death
     /// spawns `materialise_released` gives the start-of-tick board under client15535_start_of_tick.
     tomb_press_kills: Vec<(Team, Vec2)>,
@@ -15953,26 +15940,6 @@ struct Scratch {
     /// that heals on a kill (`evo_after_fire`), read and emptied in the same tick's Resolve (`kill_heals`), so it never
     /// outlives its tick: not saved, not hashed.
     kills: Vec<(EntityId, EntityId)>,
-    /// THE SEQUENTIAL STRIKE'S REPORTS (`land_strike`, match.TICK_ORDER = client_sequential_strike): the units a strike
-    /// landed at once hurt (a first-hit card's) and the Evo shields it took to 0, folded into the same tick's Resolve
-    /// (`phase_resolve`), so they never outlive their tick: not saved, not hashed.
-    strike_hurt: Vec<EntityId>,
-    strike_shield_broke: Vec<EntityId>,
-    /// THE UNITS AT 0 HP AS THE SEQUENTIAL PASS ENDS (`phase_target_attack_sequential`, a whole-tick pass): struck down in
-    /// it, so their death is settled before the move pass. Read by the same tick's Reap (knockback.TROOP_DEATH_PUSHBACK)
-    /// and rewritten by the next pass, so it is not state: not saved, not hashed.
-    pass_struck: Vec<EntityId>,
-    /// THE TICK'S LETHAL STRIKES (`phase_attack_for`, match.TICK_ORDER = client_sequential_strike): each troop a direct
-    /// strike took to 0 hp in this tick's whole-tick pass, with its first striker's creation order. Cleared at the top of
-    /// that pass and read by the same tick's move pass (movement.STRUCK_CONTACT_ORDER), so it is not state.
-    strike_lethal: Vec<(EntityId, u32)>,
-    /// movement.DOOMED_OWN_UPDATE = client15535_struck_stays: the victims of `strike_lethal` whose first lethal striker was
-    /// a troop striking a single target (no AreaDamageRadius). Cleared and filled with it, so it is not state.
-    strike_lethal_by_troop: Vec<EntityId>,
-    /// combat.KAMIKAZE_LAUNCH_PASS = client15535_gone_at_launch: the kamikazes whose own death landed at their launch in
-    /// this tick's sequential pass (`phase_attack_for`), left out of the pass-start hitpoints an attacker decides on.
-    /// Cleared at the top of that pass, so it is not state.
-    launched: Vec<usize>,
     /// spawner.THROWN_UNIT_DEATH_BLOW = client15535_unreached: the units a throw put down this tick (`throw_pass`), left out
     /// of the same tick's death blows (`phase_reap`). Emptied in the Projectile phase before the throws step, so it never
     /// outlives its tick: not saved, not hashed.
@@ -20729,10 +20696,9 @@ impl BattleState {
     /// out) joins the board: both scans meet them at their current positions. Measured on client 16.402 on
     /// the two corpus births beside such a unit, each to the native unit.
     ///
-    /// ONLY UNDER THE 16.402 MODEL (PathSearch::Client16402 and match.TICK_ORDER = client16402,
-    /// or client_sequential_strike, whose Target and Attack are one pass): the step is that
-    /// model's move pass, and under the legacy tick order the Attack phase runs after Move
-    /// anyway. Troops only: a building takes no step.
+    /// ONLY UNDER THE 16.402 MODEL (PathSearch::Client16402 and match.TICK_ORDER = client16402):
+    /// the step is that model's move pass, and under the legacy tick order the Attack phase runs
+    /// after Move anyway. Troops only: a building takes no step.
     fn first_update(&mut self, fresh: &[usize], apart: bool, blockers: &[(i32, i32, i32, u8, bool, bool)], dying: &[move16402::Body]) {
         #[cfg(not(clash_plant = "first_step_unread"))]
         let on = self.cfg.calib.spawned_first_step == SpawnedFirstStep::SameTick;
@@ -20770,9 +20736,7 @@ impl BattleState {
             self.ents.hp[j] = 0;
         }
         #[cfg(not(clash_plant = "first_step_walks_only"))]
-        if self.tick_order() == TickOrder::ClientSequentialStrike {
-            self.phase_target_attack_sequential(Some(&fresh));
-        } else {
+        {
             self.phase_target_for(Some(&fresh));
             self.phase_attack_for(Some(&fresh));
         }
@@ -21088,7 +21052,7 @@ impl BattleState {
     }
 
     /// Advance one logic tick by running the phase list match.TICK_ORDER selects
-    /// (lib.rs `TICK_PHASES`, `LEGACY_TICK_PHASES` or `SEQUENTIAL_STRIKE_TICK_PHASES`) in order.
+    /// (lib.rs `TICK_PHASES` or `LEGACY_TICK_PHASES`) in order.
     pub fn tick(&mut self) {
         if self.outcome.is_some() {
             return;
@@ -21114,7 +21078,6 @@ impl BattleState {
         let phases: &[Phase] = match self.tick_order() {
             TickOrder::Client16402 => &TICK_PHASES,
             TickOrder::LegacyMoveBeforeAttack => &LEGACY_TICK_PHASES,
-            TickOrder::ClientSequentialStrike => &SEQUENTIAL_STRIKE_TICK_PHASES,
         };
         #[cfg(clash_profile)]
         let mut k = 0usize;
@@ -21822,13 +21785,14 @@ impl BattleState {
     /// unit whose card carries a transformation and whose hp has reached its threshold changes now (`rebind_unit`)
     /// or, when the change has a delay, is given a `Scheduled` entry that changes it later. A unit with an entry
     /// already pending is not read again, so a heal back above the line and a second crossing schedule nothing more;
-    /// a unit at 0 hp is dying, not changing. `only`: the units whose own update this is (one unit's turn under
-    /// match.TICK_ORDER = client_sequential_strike), every unit when None.
+    /// a unit at 0 hp is dying, not changing. `only`: the units whose own update this is (a first update's fresh
+    /// units), every unit when None.
     ///
     /// Measured on client 15.535.29 (the Cannon Cart and Goblin Demolisher scenarios): read at the unit's own update,
     /// a projectile's crossing on tick C changes a Cart on C + 1 (its first drain on C + 2) and schedules a Demolisher
-    /// on C + 1, which changes at the top of C + 3; a melee strike's crossing by a unit created before it is read on C
-    /// itself under the sequential order.
+    /// on C + 1, which changes at the top of C + 3. A melee strike lands in Resolve too, so its crossing is read on C + 1
+    /// as well (that client read one by a unit created before the Cart on C, under its sequential order, removed in
+    /// RoyaleSim 0.1.62).
     fn health_triggers(&mut self, only: Option<&[usize]>) {
         #[cfg(clash_plant = "transform_never_fires")]
         {
@@ -23019,11 +22983,7 @@ impl BattleState {
         // decision reads the doomed set (`doom_eta_pass`); nothing under steps.
         self.doom_eta_pass();
         self.chase_pass_start();
-        if self.tick_order() == TickOrder::ClientSequentialStrike {
-            self.phase_target_attack_sequential(None);
-        } else {
-            self.phase_target_for(None);
-        }
+        self.phase_target_for(None);
         self.chase_pass_end();
     }
 
@@ -23061,10 +23021,10 @@ impl BattleState {
     }
 
     /// targeting.CHASE_DROP_WALKING_AWAY = client15535_growing_away: the walking marks and positions of every unit as the
-    /// tick's Target phase begins (`Scratch::chase_walked`), before any unit's turn under the sequential pass: a target
-    /// whose own turn starts its attack earlier in the pass still walked for the chasers after it (client 15.535.29,
-    /// acq-HogRider-away-5800 t202: a Hog Rider entering its attack on the tower in its turn was let go by the Knight
-    /// chasing it on that tick). Nothing under the other arms.
+    /// tick's Target phase begins (`Scratch::chase_walked`), before the phase's own passes (the hide pass, the Evo Teslas'
+    /// rings and Electro Giants' pulses, the taunts) touch any unit (client 15.535.29, acq-HogRider-away-5800 t202: a Hog
+    /// Rider entering its attack on the tower on the tick was let go by the Knight chasing it on that tick). Nothing under
+    /// the other arms.
     fn chase_pass_start(&mut self) {
         self.scratch.chase_walked.clear();
         self.scratch.chase_start_pos.clear();
@@ -23102,8 +23062,7 @@ impl BattleState {
     /// The Target phase, for every unit (`only` None) or for a first update's fresh units alone
     /// (`first_update`), which leaves the hide pass to the tick's own phase.
     fn phase_target_for(&mut self, only: Option<&[usize]>) {
-        let shots = self.projectiles.len();
-        self.phase_target_with(only, shots);
+        self.phase_target_with(only);
     }
 
     /// The heroes their own cast holds now (`start_ability`), with their hold timers: the entries marked casting whose
@@ -23136,17 +23095,12 @@ impl BattleState {
         out
     }
 
-    /// `phase_target_for`, with the doom readings (targeting.DOOMED_TARGET_DROP and the
-    /// attack-finish doomed test of combat.POST_KILL_RETARGET_WAIT) taken over the first `shots`
-    /// projectiles only. Every other caller passes the whole list. Under match.TICK_ORDER =
-    /// client_sequential_strike (`phase_target_attack_sequential`) it is the list as the pass
-    /// found it, so a shot an earlier unit of the pass launched does not count as in flight at
-    /// the tick's start: both readings stay the ones client16402 takes, and only the hp a direct
-    /// strike already took is new to them.
-    fn phase_target_with(&mut self, only: Option<&[usize]>, shots: usize) {
+    /// `phase_target_for`'s body: the doom readings (targeting.DOOMED_TARGET_DROP and the
+    /// attack-finish doomed test of combat.POST_KILL_RETARGET_WAIT) are taken over every
+    /// projectile in flight when it runs.
+    fn phase_target_with(&mut self, only: Option<&[usize]>) {
         // transform.HEALTH_TRIGGER_TIMING = own_update: the health trigger is the first thing a unit's own update
-        // does (`health_triggers`), for every unit here under client16402 and for one at its own turn under the
-        // sequential order.
+        // does (`health_triggers`), for every unit here.
         if self.transform_timing() == TransformTiming::OwnUpdate {
             self.health_triggers(only);
         }
@@ -23198,7 +23152,7 @@ impl BattleState {
         // spells.REROLL_HOLD_END (its new arms): the re-rolled Barbarians in their press's cast, past it to their landing,
         // and on the cast's end (`reroll_hold_marks`), read by the decisions and the post-kill wait below.
         let (reroll_cast, reroll_ride, reroll_cast_end) = self.reroll_hold_marks();
-        let in_flight = &self.projectiles[..shots.min(self.projectiles.len())];
+        let in_flight = &self.projectiles[..];
         // targeting.DOOMED_TARGET_DROP = projectile_attackers: who is doomed by the shots in flight at
         // the tick's start, before any decision reads it. targeting.DOOMED_LANE_TOWER's new arms read the same set, here
         // and in the Path phase (`Scratch::lane_doomed`, target.rs `lane_fallen`).
@@ -23299,9 +23253,6 @@ impl BattleState {
         #[cfg(clash_plant = "reach_switch_resets_swing")]
         let keep_cycle_in_reach = false; // PLANT (regression): a switch to a target in reach restarts the swing.
         let calib = &self.cfg.calib;
-        // match.TICK_ORDER = client_sequential_strike: a target struck to 0 hp earlier in the pass
-        // is dead to this decision (entity.rs `standing`); `is_alive` under every other order.
-        let struck = self.tick_order() == TickOrder::ClientSequentialStrike;
         let wait_mode = self.cfg.calib.post_kill_wait;
         // combat.CUBE_LOSS_WAIT = client16635_cube_waits: the ice cubes' units, whose attackers are never doomed-freed.
         let cube_units = self.cube_loss_units();
@@ -23332,9 +23283,6 @@ impl BattleState {
             let eta_limit = (calib.post_kill_doom_eta == PostKillDoomEta::ClientWithin600).then_some(target::DOOMED_ETA_LIMIT_MS);
             #[cfg(clash_plant = "post_kill_doom_eta_ignored")]
             let eta_limit: Option<i32> = None; // PLANT: the doom ignores when the shots land, whatever the key.
-            // combat.DOOMED_READ_IN_PASS = client15535_at_turn: an attacker deciding on the pass's start reads the doom
-            // against the hitpoints the pass has left at its turn (`Scratch::turn_hp`, set for that turn alone).
-            let turn = &self.scratch.turn_hp;
             // targeting.DOOMED_HEAL_BUFF = client16402_max_hp_while_healing (and _wait_only): a victim carrying a buff with
             // HealPerSecond > 0 is doomed only when the pending damage covers its maximum hitpoints too. Measured on client
             // 16.402 (parity r85, live14): crown towers that killed a heal-buffed Evo Bat whose maximum one arrow does not
@@ -23346,7 +23294,7 @@ impl BattleState {
             (0..self.ents.capacity())
                 .map(|j| {
                     pending[j] > 0
-                        && pending[j] >= turn.get(j).copied().unwrap_or(self.ents.hp[j]) as i64
+                        && pending[j] >= self.ents.hp[j] as i64
                         && eta_limit.map_or(true, |l| last_ms[j] <= l)
                         && !(heal_arm && pending[j] < self.ents.max_hp[j].max(0) as i64 && self.ents.buffs_of(&cards.buffs, j).any(|b| b.heal_per_second > 0))
                 })
@@ -23388,7 +23336,7 @@ impl BattleState {
             // the kill until T + 32 (359 -> 377, 1366 -> 1370), and on T + 32 he takes a new one and
             // walks (377, 1370) or swings on (1207, progress 950).
             if waiting.get(i).copied().unwrap_or(false) {
-                let kept = e.target[i].filter(|t| e.standing(*t, struck));
+                let kept = e.target[i].filter(|t| e.is_alive(*t));
                 e.target[i] = kept;
                 continue;
             }
@@ -23424,7 +23372,7 @@ impl BattleState {
             let lost_arm = false;
             if lost_arm {
                 // A target struck to 0 hp still standing at this phase (a debug edit) is lost too.
-                if let Some(t) = e.target[i].filter(|t| !e.standing(*t, struck) || e.hp[t.index as usize] <= 0) {
+                if let Some(t) = e.target[i].filter(|t| !e.is_alive(*t) || e.hp[t.index as usize] <= 0) {
                     let c = cards.get(e.card[i]);
                     let lt = c.load_time_ms.max(0);
                     // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/AttackTimerAdvance.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
@@ -23480,7 +23428,7 @@ impl BattleState {
             if dash_hold
                 && e.dash_state[i] == DashState::Dashing
                 && cards.get(e.card[i]).dash.is_some_and(|d| d.constant_time_ms.is_some())
-                && !e.target[i].is_some_and(|t| e.standing(t, struck))
+                && !e.target[i].is_some_and(|t| e.is_alive(t))
             {
                 e.target[i] = None;
                 e.target_locked[i] = false;
@@ -23489,7 +23437,7 @@ impl BattleState {
             // client16402_attack_finish: while the target lives, remember whether it is doomed, so
             // that at the loss this holds its last live tick.
             if wait_mode == PostKillWait::AttackFinish {
-                if let Some(t) = e.target[i].filter(|t| e.standing(*t, struck)) {
+                if let Some(t) = e.target[i].filter(|t| e.is_alive(*t)) {
                     e.target_doomed[i] = doomed_now[t.index as usize] && !cube_units.contains(&e.card[t.index as usize]);
                 }
             }
@@ -23558,7 +23506,7 @@ impl BattleState {
                     let repick_lost = monk_rows && (cards.get(e.card[i]).combo.is_some() || inferno_row);
                     #[cfg(clash_plant = "reach_loss_combo_kept")]
                     let repick_lost = { let _ = (monk_rows, inferno_row); false };
-                    if let Some(t) = e.target[i].filter(|t| e.standing(*t, struck) && (d.target != Some(*t) || repick_lost)) {
+                    if let Some(t) = e.target[i].filter(|t| e.is_alive(*t) && (d.target != Some(*t) || repick_lost)) {
                         let (ti, c) = (t.index as usize, cards.get(e.card[i]));
                         let own = if target::walks_for_reach(calib, c, e.deploy_ms[i], e.move_ticks[i], e.reach_settled[i], e.walked_prev[i], e.route_goal[i].is_some()) { target::walking_own_radius(calib, c, e.radius[i]) } else { e.radius[i] };
                         let left = !target::in_attack_range(calib, e.pos[i], c.range, own, e.pos[ti], e.radius[ti]);
@@ -23583,7 +23531,7 @@ impl BattleState {
                         let exempt = !repick_lost;
                         #[cfg(clash_plant = "reach_loss_combo_in_reach_taken")]
                         let exempt = true;
-                        let next_in_reach = exempt && d.target.filter(|n| e.standing(*n, struck)).is_some_and(|n| {
+                        let next_in_reach = exempt && d.target.filter(|n| e.is_alive(*n)).is_some_and(|n| {
                             let ni = n.index as usize;
                             target::in_attack_range(calib, e.pos[i], c.range, own, e.pos[ni], e.radius[ni])
                         });
@@ -23615,27 +23563,6 @@ impl BattleState {
                         }
                     }
                 }
-                // combat.PASS_KILL_CHASE = client15535_chaser_reads_pass: an attacker whose target still lies on the board
-                // at 0 hp (felled earlier in the sequential pass, which a chaser reads) and out of its attack reach takes
-                // the decision's next target at once; the wait below is for one in reach.
-                // client15535_chaser_past_keep_reads_pass: the chaser test at the keep reach (3 of 3 in the band waited).
-                // PLANT (regression) chaser_keep_reach_unread: the new arm's chaser test reads the plain reach.
-                #[cfg(not(clash_plant = "chaser_keep_reach_unread"))]
-                let keep_ext = if calib.pass_kill_chase == PassKillChase::Client15535ChaserPastKeepReadsPass { calib.range_extension_to_keep_target } else { 0 };
-                #[cfg(clash_plant = "chaser_keep_reach_unread")]
-                let keep_ext = 0;
-                #[cfg(not(clash_plant = "chaser_waits"))]
-                let spared = matches!(calib.pass_kill_chase, PassKillChase::Client15535ChaserReadsPass | PassKillChase::Client15535ChaserPastKeepReadsPass)
-                    && struck
-                    && e.target[i].is_some_and(|t| {
-                        let (ti, c) = (t.index as usize, cards.get(e.card[i]));
-                        let own = if target::walks_for_reach(calib, c, e.deploy_ms[i], e.move_ticks[i], e.reach_settled[i], e.walked_prev[i], e.route_goal[i].is_some()) { target::walking_own_radius(calib, c, e.radius[i]) } else { e.radius[i] };
-                        e.is_alive(t) && !target::in_attack_range(calib, e.pos[i], c.range + keep_ext, own, e.pos[ti], e.radius[ti])
-                    });
-                #[cfg(clash_plant = "chaser_waits")]
-                let _ = keep_ext;
-                #[cfg(clash_plant = "chaser_waits")]
-                let spared = false; // PLANT: the chaser that read the kill starts the wait under the new arm too.
                 if e.retarget_wait[i] > 0 {
                     e.retarget_wait[i] -= 1;
                     // movement.DASH_STAND_HEADING = client16402_attack_stand_uncounted: the tick a dasher's wait runs out.
@@ -23652,8 +23579,7 @@ impl BattleState {
                         e.target[i] = None;
                         continue;
                     }
-                } else if e.target[i].is_some_and(|t| !e.standing(t, struck))
-                    && !spared
+                } else if e.target[i].is_some_and(|t| !e.is_alive(t))
                     && match wait_mode {
                         PostKillWait::MeasuredList => wait_units.iter().any(|u| *u == cards.get(e.card[i]).unit_name),
                         // (a) an OverrideAttackFinishTime card, or a hero wearing such a form for its buff
@@ -23702,7 +23628,7 @@ impl BattleState {
             }
             // the target this unit had AND STILL HAS: `None` once it is dead, which is the
             // distinction both rules below turn on.
-            let was = e.target[i].filter(|t| e.standing(*t, struck));
+            let was = e.target[i].filter(|t| e.is_alive(*t));
             // combat.LOAD_TIMER_TARGET_LOSS = client15535_stands_after_walk_loss: a unit losing, while it walks (its attack
             // idle), the target it held, dead or alive, holds its load timer from the next tick (entity.rs `load_hold` 1,
             // made 2 by its attack step on this tick); taking any target ends the hold.
@@ -23738,7 +23664,7 @@ impl BattleState {
             // unit walks. Measured on client 15.535.29 (sp-il-8e134db4 t545: a Hog Rider frozen mid-swing took the far
             // tower at progress 0 and walked; sp-m4-towerhit-s0's tower carried onto a Skeleton in reach).
             #[cfg(not(clash_plant = "resume_carry_out_of_reach"))]
-            let carry_reach = d.target.filter(|t| e.standing(*t, struck)).is_some_and(|t| {
+            let carry_reach = d.target.filter(|t| e.is_alive(*t)).is_some_and(|t| {
                 let ti = t.index as usize;
                 target::in_attack_range(calib, e.pos[i], cards.get(e.card[i]).range, e.radius[i], e.pos[ti], e.radius[ti])
             });
@@ -23768,7 +23694,7 @@ impl BattleState {
             #[cfg(clash_plant = "corpse_switch_keeps_any")]
             let corpse_in_reach_only = false; // PLANT (regression): client_in_reach_only still keeps the swing out of reach.
             let corpse_keeps = !corpse_in_reach_only
-                || d.target.filter(|t| e.standing(*t, struck)).is_some_and(|t| {
+                || d.target.filter(|t| e.is_alive(*t)).is_some_and(|t| {
                     let ti = t.index as usize;
                     target::in_attack_range(calib, e.pos[i], cards.get(e.card[i]).range, e.radius[i], e.pos[ti], e.radius[ti])
                 });
@@ -23787,7 +23713,7 @@ impl BattleState {
             // `cancel_attack` from a broken lock still cancels.
             let switched_in_reach = keep_cycle_in_reach
                 && was.is_some()
-                && d.target.filter(|t| e.standing(*t, struck) && Some(*t) != was).is_some_and(|t| {
+                && d.target.filter(|t| e.is_alive(*t) && Some(*t) != was).is_some_and(|t| {
                     let ti = t.index as usize;
                     target::in_attack_range(calib, e.pos[i], cards.get(e.card[i]).range, e.radius[i], e.pos[ti], e.radius[ti])
                 });
@@ -23845,7 +23771,7 @@ impl BattleState {
                         // client15535_refund_at_death: a target it holds that is dead now died after its turn on the last
                         // tick, where the windup came back: the timer has run that tick's 50 since.
                         #[cfg(not(clash_plant = "refund_at_death_counts_now"))]
-                        let since_death = calib.load_first_hit_leave == LoadFirstHitLeave::Client15535RefundAtDeath && e.target[i].is_some_and(|t| !e.standing(t, struck));
+                        let since_death = calib.load_first_hit_leave == LoadFirstHitLeave::Client15535RefundAtDeath && e.target[i].is_some_and(|t| !e.is_alive(t));
                         #[cfg(clash_plant = "refund_at_death_counts_now")]
                         let since_death = false; // PLANT: the refund is counted from this tick, as under windup_refunded.
                         e.attack_load_ms[i] = (c.load_time_ms.max(0) - p).max(0) + if since_death { 0 } else { calib.tick_ms };
@@ -23876,7 +23802,7 @@ impl BattleState {
             let inside = target::chase_inside(calib, cards, e, i, d.target);
             e.chase_inside[i] = inside;
             if wait_mode == PostKillWait::AttackFinish {
-                if let Some(t) = d.target.filter(|t| e.standing(*t, struck)) {
+                if let Some(t) = d.target.filter(|t| e.is_alive(*t)) {
                     e.target_doomed[i] = doomed_now[t.index as usize] && !cube_units.contains(&e.card[t.index as usize]);
                 }
             }
@@ -24017,19 +23943,13 @@ impl BattleState {
     /// a shield absorbs the tick's sum before hp is touched. Buildings are never
     /// masked (a dying building is seen by every mover, 3 / 3 on the corpus: nothing
     /// drops it inside the pass). A read: no hp is written here.
-    /// Under `whole_tick` the mask is all false. Under `client_doomed_static` it is derived as here, and the pass
-    /// meets a marked troop as a static obstacle instead of dropping it.
-    ///
-    /// Under match.TICK_ORDER = client_sequential_strike a direct strike has already landed
-    /// (`land_strike`), so a troop it killed is alive at 0 hp with no hit left in the buffer:
-    /// it is doomed too, and dropped at its own place in the pass like any other victim.
+    /// Under `whole_tick` the mask is all false.
     fn doomed_mask(&mut self) {
         let cap = self.ents.capacity();
-        let struck = self.tick_order() == TickOrder::ClientSequentialStrike;
         let doomed = &mut self.scratch.doomed;
         doomed.clear();
         doomed.resize(cap, false);
-        if self.cfg.calib.dying_unit_visibility == DyingUnitVisibility::WholeTick || (self.dmg.hits.is_empty() && !struck) {
+        if self.cfg.calib.dying_unit_visibility == DyingUnitVisibility::WholeTick || self.dmg.hits.is_empty() {
             return;
         }
         let e = &self.ents;
@@ -24049,9 +23969,6 @@ impl BattleState {
         }
         for i in 0..cap {
             if sums[i] > 0 && e.alive[i] && e.kind[i] == EntityKind::Troop && e.shield[i] <= 0 && (e.hp[i] as i64) - sums[i] <= 0 {
-                doomed[i] = true;
-            }
-            if struck && e.alive[i] && e.kind[i] == EntityKind::Troop && e.hp[i] <= 0 {
                 doomed[i] = true;
             }
         }
@@ -30008,46 +29925,15 @@ impl BattleState {
         for (d, &off) in drill_off.iter_mut().zip(&reroll_off) {
             *d |= off;
         }
+        // A BUILDING ON ITS DEATH TICK is a body to every scan of the move pass (`doomed_mask` never marks one): the 16.402
+        // corpus counts it (20260919-144043-A t1205: the Goblins against the falling tower exact with it counted, 9..26 off
+        // without). Client 15.535.29 dropped it (movement.DYING_UNIT_VISIBILITY = client_doomed_static, an arm removed in
+        // RoyaleSim 0.1.62).
         // THE MONK'S DEFLECT (card.rs `AbilityEffect::Deflect`, `deflects`; his ability's AVOIDANCE_AS_OBSTACLE): while it
         // is active he takes part in no contact either way (no other unit's separation meets him, and his own is held by
         // his `stay`), and every other unit's avoidance meets him as a static obstacle, as a building. Read off the 16.402
         // code by Oracle; measured on client 15.535.29 (sp-champ-Monk-recharge-q20-s0 t229..t246): a Giant slides round
         // him at about 1,207 centre to centre, inside both radii, and is never pushed.
-        // A BUILDING WHOSE DEATH IS SETTLED BEFORE THE MOVE PASS (the hits buffered by now take its hp to 0, no shield
-        // standing) takes part in no scan this tick. Read off client 15.535.29 by Oracle (sp-hogs-musk-s0 t641: a Royal
-        // Hog pressed between its fellow and the falling princess tower is pushed by the fellow alone, (-12, +150) against
-        // the client's (-11, +150)).
-        // Client 15.535.29's: it runs under movement.DYING_UNIT_VISIBILITY = client_doomed_static, that client's arm for a
-        // dying troop. The 16.402 corpus counts a dying building on its death tick under the shipped whole_tick
-        // (20260919-144043-A t1205: the Goblins against the falling tower exact with it counted, 9..26 off without).
-        let mut fallen = vec![false; self.ents.capacity()];
-        #[cfg(not(clash_plant = "doomed_building_collides"))]
-        if self.cfg.calib.dying_unit_visibility == DyingUnitVisibility::ClientDoomedStatic && !self.dmg.hits.is_empty() {
-            let mut sums: Vec<(usize, i64)> = Vec::new();
-            for h in &self.dmg.hits {
-                let t = h.target.index as usize;
-                if self.ents.is_alive(h.target) && self.ents.kind[t] != EntityKind::Troop {
-                    match sums.iter_mut().find(|(j, _)| *j == t) {
-                        Some(s) => s.1 += i64::from(h.amount),
-                        None => sums.push((t, i64::from(h.amount))),
-                    }
-                }
-            }
-            for (t, sum) in sums {
-                fallen[t] = self.ents.shield[t] <= 0 && sum >= i64::from(self.ents.hp[t]);
-            }
-        }
-        // match.TICK_ORDER = client_sequential_strike: a direct strike has already landed (`land_strike`), so a building
-        // it felled stands at 0 hp with no hit left in the buffer; it has fallen as well (`doomed_mask` reads a troop so).
-        // sp-hogs-musk-s0 t641 under the arm: the princess tower a Royal Hog felled pushed the striker 198 and its fellow 88.
-        #[cfg(not(any(clash_plant = "doomed_building_collides", clash_plant = "struck_building_collides")))]
-        if self.cfg.calib.dying_unit_visibility == DyingUnitVisibility::ClientDoomedStatic && self.tick_order() == TickOrder::ClientSequentialStrike {
-            for (t, f) in fallen.iter_mut().enumerate() {
-                if self.ents.alive[t] && self.ents.kind[t] != EntityKind::Troop && self.ents.hp[t] <= 0 {
-                    *f = true;
-                }
-            }
-        }
         let mut deflect_off = vec![false; self.ents.capacity()];
         #[cfg(not(clash_plant = "deflect_contact_kept"))]
         for (id, until) in &self.deflects {
@@ -30213,23 +30099,6 @@ impl BattleState {
             let buried = |i: usize| calib.spawn_pathfind_body == SpawnPathfindBody::Untouchable && e.underground(i);
             #[cfg(clash_plant = "tunnel_targetable")]
             let buried = |_: usize| false; // PLANT: a unit under ground is an ordinary body.
-            #[cfg(not(clash_plant = "doomed_static_mover"))]
-            let doomed_static = calib.dying_unit_visibility == DyingUnitVisibility::ClientDoomedStatic;
-            #[cfg(clash_plant = "doomed_static_mover")]
-            let doomed_static = false; // PLANT (regression): the new arm still meets a doomed troop as a mover.
-            // movement.KAMIKAZE_DEATH_CONTACT = client15535_avoided_not_pushed (under client_doomed_static): a kamikaze whose
-            // death is settled before the pass (it dies on its own hit) pushes nobody on its death tick, its body kept for
-            // the avoidance scans, as a deflecting Monk's is. Client 15.535.29: 18 of 18 overlapping neighbours exact on
-            // the death tick under the arm; sp-rage-4000-s0 t257, a Skeleton steers round the dying Electro Spirit (-190).
-            #[cfg(not(clash_plant = "dying_kamikaze_pushes"))]
-            let kamikaze_unpushing = |i: usize| {
-                doomed_static
-                    && calib.kamikaze_death_contact == KamikazeDeathContact::Client15535AvoidedNotPushed
-                    && self.scratch.doomed.get(i).copied().unwrap_or(false)
-                    && self.cfg.cards.get(e.card[i]).kamikaze
-            };
-            #[cfg(clash_plant = "dying_kamikaze_pushes")]
-            let kamikaze_unpushing = |_: usize| false; // PLANT (regression): the new arm still pushes with a dying kamikaze.
             // A SKELETON KING'S COPY WHILE IT DEPLOYS, after its creation tick (whose first update pushes it, `soul_pass`):
             // out of the contact law, neither pushed nor pushing nor steered round. Client 15.535.29: 99 of 99 copies stood
             // still through their deploy, 26 of them on an attacking unit that did not move either
@@ -30240,13 +30109,6 @@ impl BattleState {
             let copy_settling = |i: usize| e.cloned[i] && e.deploy_ms[i] > 0 && e.spawn_tick[i] < self.tick;
             #[cfg(clash_plant = "copies_pushed_while_deploying")]
             let copy_settling = |_: usize| false; // PLANT (regression): a deploying copy meets its neighbours as any unit.
-            // movement.KNOCKED_DOOMED_AVOIDANCE = client15535_knocked_mover: a doomed troop whose knockback is under way in
-            // this move pass (an Evo Cannon bomb's push, armed before it by `land_barrage_early`) meets the avoidance scan
-            // as any other body. Client 15.535.29: 8 of 8 scanners beside troops a barrage bomb killed kept their offset.
-            #[cfg(not(clash_plant = "knocked_doomed_static"))]
-            let knocked_mover = |i: usize| calib.knocked_doomed_avoidance == KnockedDoomedAvoidance::Client15535KnockedMover && push_active[i];
-            #[cfg(clash_plant = "knocked_doomed_static")]
-            let knocked_mover = |_: usize| false; // PLANT: the knocked doomed troop stays static under the new arm.
             // movement.CAST_HOLD_HEADING = client15535_not_counted: a unit held by its own ability's cast (its button's
             // entry casting, its hold running: `casting_heroes`) steers no neighbour by its heading.
             let mut cast_heading_off = vec![false; cap];
@@ -30389,15 +30251,13 @@ impl BattleState {
                         air: if ground_fliers { e.in_air(i) } else { e.flying[i] },
                         mover: e.kind[i] == EntityKind::Troop,
                         // a deflecting Monk (`deflect_off`) is met by no unit's separation under movement.DEFLECT_CONTACT's
-                        // hidden arm (`deflect_hides`), his body kept for avoidance, and so is a dying kamikaze under
-                        // movement.KAMIKAZE_DEATH_CONTACT's new arm (`kamikaze_unpushing`)
-                        alive: alive && !(deflect_off[i] && deflect_hides) && !kamikaze_unpushing(i) && !tag_hidden[i],
+                        // hidden arm (`deflect_hides`), his body kept for avoidance
+                        alive: alive && !(deflect_off[i] && deflect_hides) && !tag_hidden[i],
                         // a unit mid river-jump is skipped by every neighbour's scans
                         // (jump16402.rs), and so is a dashing one (combat.DASH_ATTACK), and an
                         // attached rider, which pushes nothing (`carry_riders`)
                         collidable: lane_body(i)
                             || alive
-                            && !fallen[i]
                             && !drill_off[i]
                             && !held
                             && !jumping[i]
@@ -30435,9 +30295,6 @@ impl BattleState {
                         avoid_static: (calib.waiting_heading == WaitingHeading::StaticObstacle
                             && calib.formation_stagger_wait.waits()
                             && e.stagger_ms[i] > 0)
-                            // movement.DYING_UNIT_VISIBILITY = client_doomed_static: a troop whose death is
-                            // settled before the pass (`doomed_mask`) is static to the avoidance scan too.
-                            || (doomed_static && self.scratch.doomed.get(i).copied().unwrap_or(false) && !knocked_mover(i))
                             // a deflecting Monk is a static obstacle to every avoidance scan (`deflect_off`), and so
                             // is a carrier of the AVOIDANCE_AS_OBSTACLE tag (`tag_off`)
                             || deflect_off[i]
@@ -30472,28 +30329,6 @@ impl BattleState {
             order.sort_by_key(|&i| e.creation_seq[i]);
             #[cfg(clash_plant = "slot_order_move_pass")]
             order.sort_by_key(|&i| (e.spawn_tick[i], i)); // PLANT (regression): the pre-counter order, a reused slot jumps the queue.
-            // movement.STRUCK_CONTACT_ORDER = client15535_after_striker (the whole-tick pass only): each struck troop, by
-            // its striker's creation order (`Scratch::strike_lethal`), leaves the separation as the pass passes its striker.
-            #[cfg(not(clash_plant = "struck_contact_whole_pass"))]
-            let after_striker = only.is_none()
-                && matches!(calib.struck_contact_order, StruckContactOrder::Client15535AfterStriker | StruckContactOrder::Client15535BeforePass)
-                && calib.tick_order == TickOrder::ClientSequentialStrike;
-            #[cfg(clash_plant = "struck_contact_whole_pass")]
-            let after_striker = false; // PLANT: the struck troop is a body to every mover under the new arm too.
-            // movement.STRUCK_CONTACT_ORDER = client15535_before_pass: every struck troop leaves the separation as the pass
-            // begins, before the first mover.
-            // PLANT (regression) struck_met_before_striker: the new arm still keeps it for the movers before its striker.
-            #[cfg(not(clash_plant = "struck_met_before_striker"))]
-            let before_pass = after_striker && calib.struck_contact_order == StruckContactOrder::Client15535BeforePass;
-            #[cfg(clash_plant = "struck_met_before_striker")]
-            let before_pass = false;
-            let mut struck_by: Vec<(u32, usize)> = if after_striker {
-                self.scratch.strike_lethal.iter().filter(|(v, _)| e.is_alive(*v)).map(|(v, s)| (*s, v.index as usize)).collect()
-            } else {
-                Vec::new()
-            };
-            struck_by.sort_unstable();
-            let mut struck_next = 0usize;
             let doomed = &self.scratch.doomed;
             if let Some(o) = only {
                 order.retain(|i| o.contains(i));
@@ -30597,55 +30432,10 @@ impl BattleState {
                     });
                 }
             }
-            // Only the creation-order arm drops a doomed troop at its place in the pass; under
-            // client_doomed_static it walks like any other, and only its `avoid_static` differs.
+            // Only the creation-order arm drops a doomed troop at its place in the pass (under whole_tick no troop is
+            // doomed, `doomed_mask`).
             let drops_doomed = calib.dying_unit_visibility == DyingUnitVisibility::CreationOrderBeforeVictim;
-            // movement.DOOMED_OWN_UPDATE = client15535_kamikaze_stays (under client_doomed_static): a doomed kamikaze (it dies
-            // on its own hit) takes no update of its own -- no walk, no push -- and stays where the tick found it, a static
-            // body to the rest. Client 15.535.29: a Battle Ram killed by its own hit lays its Barbarians on its last point,
-            // 29 of 29 (sp-ram-alone-s0 t309, where the engine pushed it (7, 3) first). Other doomed troops walk as before:
-            // stopping them all lost the Tombstone, Skeleton and Hog scenes where a struck troop dies.
-            #[cfg(not(clash_plant = "doomed_own_update_kept"))]
-            let doomed_stays = calib.dying_unit_visibility == DyingUnitVisibility::ClientDoomedStatic
-                && matches!(calib.doomed_own_update, DoomedOwnUpdate::Client15535KamikazeStays | DoomedOwnUpdate::Client15535StruckStays);
-            // movement.DOOMED_OWN_UPDATE = client15535_struck_stays: a troop struck down in this whole-tick pass also stays
-            // when a troop's strike felled it or its striker came before it (`Scratch::strike_lethal`, `strike_lethal_by_troop`).
-            // PLANT (regression) struck_troop_walks: the new arm still walks a troop a troop struck down.
-            #[cfg(not(clash_plant = "struck_troop_walks"))]
-            let struck_stays = doomed_stays
-                && only.is_none()
-                && calib.doomed_own_update == DoomedOwnUpdate::Client15535StruckStays
-                && calib.tick_order == TickOrder::ClientSequentialStrike;
-            #[cfg(clash_plant = "struck_troop_walks")]
-            let struck_stays = false;
-            #[cfg(clash_plant = "doomed_own_update_kept")]
-            let doomed_stays = false; // PLANT (regression): the new arm still moves a doomed kamikaze.
             for i in order {
-                // movement.STRUCK_CONTACT_ORDER: the struck troops whose striker is this mover or came before it are gone
-                // from its separation (and every later one's: the striker strikes, then moves); a struck troop whose
-                // striker came before it takes no update.
-                #[cfg(not(clash_plant = "struck_meets_its_striker"))]
-                let passed = |sq: u32| before_pass || sq <= e.creation_seq[i];
-                #[cfg(clash_plant = "struck_meets_its_striker")]
-                let passed = |sq: u32| before_pass || sq < e.creation_seq[i]; // PLANT (regression): the striker's own move still meets its victim.
-                while struck_next < struck_by.len() && passed(struck_by[struck_next].0) {
-                    bodies[struck_by[struck_next].1].alive = false;
-                    struck_next += 1;
-                }
-                if struck_by.iter().any(|&(sq, v)| v == i && sq < e.creation_seq[i]) {
-                    continue;
-                }
-                if doomed_stays && doomed.get(i).copied().unwrap_or(false) && self.cfg.cards.get(e.card[i]).kamikaze {
-                    continue;
-                }
-                if struck_stays {
-                    let id = e.id_of(i);
-                    if let Some(&(_, sq)) = self.scratch.strike_lethal.iter().find(|(v, _)| *v == id) {
-                        if sq < e.creation_seq[i] || self.scratch.strike_lethal_by_troop.contains(&id) {
-                            continue;
-                        }
-                    }
-                }
                 if drops_doomed && doomed.get(i).copied().unwrap_or(false) {
                     // ---- A UNIT DYING THIS TICK (calibration movement.DYING_UNIT_VISIBILITY
                     // = creation_order_before_victim; `doomed_mask`): the movers before it
@@ -33418,8 +33208,7 @@ impl BattleState {
             }
         }
         if self.tick_order() != TickOrder::LegacyMoveBeforeAttack {
-            // the deploy countdown after the move pass, as measured (client16402, and
-            // client_sequential_strike, which changes nothing after the attack pass)
+            // the deploy countdown after the move pass, as measured (client16402)
             self.deploy_countdown();
         }
         if self.emission_timing() == SpawnerEmission::MovePhaseImmediate {
@@ -34172,47 +33961,8 @@ impl BattleState {
                     }
                 }
                 // THE COUNTER (card.rs `ParryDef`, calibration parry.*): the hits `fire` just wrote on a unit that
-                // carries a counter are its candidates. Under the sequential order the pass runs in creation order,
-                // so the counter takes this attacker's hit before any later attacker's, and before the strike below
-                // lands it; under the other orders it picks across the whole pass (after the loop).
+                // carries a counter are its candidates; the counter picks across the whole pass (after the loop).
                 self.note_parry(i, strike_from);
-                if self.tick_order() == TickOrder::ClientSequentialStrike {
-                    self.parry_pass();
-                }
-                // match.TICK_ORDER = client_sequential_strike: a DIRECT strike (no projectile: the
-                // single hit, or the melee splash) lands at once, so every later unit of the pass
-                // reads its victim's hp and death (`phase_target_attack_sequential`). A projectile
-                // launch keeps its flight; the buff the strike hangs and a kamikaze's own death
-                // below keep the buffers.
-                if self.tick_order() == TickOrder::ClientSequentialStrike && !shot {
-                    #[cfg(not(clash_plant = "sequential_strike_buffered"))]
-                    {
-                        // movement.STRUCK_CONTACT_ORDER: whom this strike takes to 0 hp, with the striker's creation order.
-                        let before: Vec<(usize, i32)> = self.dmg.hits[strike_from..].iter().map(|h| (h.target.index as usize, self.ents.hp[h.target.index as usize])).collect();
-                        self.land_strike(strike_from);
-                        for (t, hp0) in before {
-                            if hp0 > 0 && self.ents.alive[t] && self.ents.hp[t] <= 0 && self.ents.kind[t] == EntityKind::Troop {
-                                let id = self.ents.id_of(t);
-                                if !self.scratch.strike_lethal.iter().any(|(v, _)| *v == id) {
-                                    self.scratch.strike_lethal.push((id, self.ents.creation_seq[i]));
-                                    // A SPLASH strike (the striker's row sets AreaDamageRadius: a Valkyrie's, a Dark Prince's)
-                                    // is not one of them: its victim stays only by the striker's turn, as a beam's does.
-                                    // PLANT (regression) struck_splash_stays: a splash strike still stops its victim.
-                                    #[cfg(not(clash_plant = "struck_splash_stays"))]
-                                    let single = self.cfg.cards.get(self.ents.card[i]).area_damage_radius == 0;
-                                    #[cfg(clash_plant = "struck_splash_stays")]
-                                    let single = true;
-                                    if self.ents.kind[i] == EntityKind::Troop && single {
-                                        self.scratch.strike_lethal_by_troop.push(id);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    // PLANT (regression): the pass runs in creation order but its strikes land at Resolve.
-                    #[cfg(clash_plant = "sequential_strike_buffered")]
-                    let _ = strike_from;
-                }
                 // targeting.DOOMED_TARGET_DROP = projectile_attackers: a projectile attacker has now
                 // launched at its target, so it keeps that target even once it is doomed.
                 if self.cfg.calib.doomed_target_drop.drops() && shot {
@@ -34277,23 +34027,6 @@ impl BattleState {
                         self.scratch.kamikazed.push(me);
                         self.ents.death_damage[i] = 0;
                     }
-                    // combat.KAMIKAZE_LAUNCH_PASS = client15535_gone_at_launch: under the sequential order the self-hit
-                    // lands now, as a direct strike does, so every later unit of the pass finds it gone (its death stays
-                    // in Resolve and Reap, as a strike's victim's does).
-                    // PLANT (regression) kamikaze_launch_buffered: the new arm still buffers it to Resolve.
-                    #[cfg(not(clash_plant = "kamikaze_launch_buffered"))]
-                    let gone_now = matches!(
-                        self.cfg.calib.kamikaze_launch_pass,
-                        KamikazeLaunchPass::Client15535GoneAtLaunch | KamikazeLaunchPass::Client15535LauncherReadsStart | KamikazeLaunchPass::Client15535LauncherReadsStartUndoomed
-                    )
-                        && self.tick_order() == TickOrder::ClientSequentialStrike;
-                    #[cfg(clash_plant = "kamikaze_launch_buffered")]
-                    let gone_now = false;
-                    if gone_now {
-                        let from = self.dmg.hits.len() - 1;
-                        self.land_strike(from);
-                        self.scratch.launched.push(i);
-                    }
                 }
                 // combat.KAMIKAZE_TIME: a DELAYED kamikaze (the Skeleton Barrel) starts to drain on its first fire, this
                 // tick's drain buffered to Resolve with the tick's other damage (`kamikaze_drain`).
@@ -34335,7 +34068,7 @@ impl BattleState {
                 self.ents.attack_load_ms[k] = (load - tick_ms).max(0);
             }
         }
-        // THE COUNTER, across the whole pass (the sequential order ran it after each attacker, and it is empty now).
+        // THE COUNTER, across the whole pass.
         self.parry_pass();
     }
 
@@ -34955,240 +34688,6 @@ impl BattleState {
         if moved {
             self.hash.rebuild(&self.ents);
         }
-    }
-
-    /// THE SEQUENTIAL STRIKE (calibration match.TICK_ORDER = client_sequential_strike; lib.rs
-    /// `SEQUENTIAL_STRIKE_TICK_PHASES`): the Target and Attack phases as ONE pass over the units
-    /// in creation order (`Entities::creation_seq`, the order of the sequential move pass). Each
-    /// unit takes its Target phase and then its Attack phase alone (`phase_target_for`,
-    /// `phase_attack_for`), on the board as the units before it left it, and a direct strike
-    /// lands at once (`land_strike`). So a walker created AFTER a melee striker sees the
-    /// striker's kill on the kill tick and turns for its next goal on it, and one created BEFORE
-    /// it sees the kill on the next tick, as under client16402. Measured on client 15.535.29 over
-    /// the scenario runs: a walker whose target fell to a melee strike held its next target on
-    /// the kill frame when every striker was created before it (11 of 11), one frame later when
-    /// every striker was created after it (9 of 9) or no melee strike killed it (22 of 23).
-    ///
-    /// ONLY A WALKER OUT OF REACH READS THE PASS'S KILLS. A unit whose attack is under way
-    /// (`AttackPhase` not Idle), a walker whose target stands in its attack reach (it enters its
-    /// attack: client 15.535.29, 8 of the walkers created after the striker read their attack and
-    /// no target on the kill frame, then waited; 129 out of reach took their next target on it),
-    /// and a unit struck to 0 hp earlier in the pass, decide on the hitpoints as the pass
-    /// found them (its own, while it stands, as the pass left them), so a kill earlier in the pass
-    /// reaches them on the next tick as under client16402: an attacker's post-kill wait
-    /// (combat.POST_KILL_RETARGET_WAIT) ends on the sixth frame after the kill whatever the order. Measured on client 15.535.29, every death
-    /// with one landed blow: an attacker created after the striker walked or held a new target 6
-    /// frames after the kill 187 times and never on the fifth; one created before it, 376 times.
-    /// A unit struck down earlier in the pass still takes its turn, and its own strike or launch
-    /// lands on that frame (3 of 3 on the 16.402 corpus, 2 of 2 on client 15.535.29: an Elite
-    /// Archer struck down by a Knight still launched its arrow). For every later unit it is dead
-    /// (entity.rs `standing`, target.rs `can_target`), and it leaves the table in Reap as every
-    /// death does. The hide pass runs once, before the first unit, and the Evo Teslas' rings and the
-    /// taunts after it, as the Target phase runs them. The doom
-    /// readings of the Target phase (targeting.DOOMED_TARGET_DROP, combat.POST_KILL_RETARGET_WAIT)
-    /// are taken at each unit's turn over the shots in flight as the pass started, so a shot an
-    /// earlier unit launched in the pass is not one of them, as under client16402; the hp they
-    /// compare against is the hp as it then stands. `only`: a first update's fresh units
-    /// (`first_update`), which leaves the hide pass to the tick's own phase.
-    ///
-    /// NOT MEASURED, and read here as the ordering implies: a second striker whose target an
-    /// earlier one killed on the same tick strikes the corpse as under client16402 (it decides on
-    /// the pass's starting hitpoints); a shield absorbs each strike on its own rather than the
-    /// tick's sum (combat.rs `land_at_once`).
-    fn phase_target_attack_sequential(&mut self, only: Option<&[usize]>) {
-        if only.is_none() {
-            self.scratch.strike_lethal.clear();
-            self.scratch.strike_lethal_by_troop.clear();
-            self.scratch.launched.clear();
-            self.hash.rebuild(&self.ents);
-            let mut nb = std::mem::take(&mut self.scratch.nb);
-            self.hide_pass(&mut nb);
-            self.scratch.nb = nb;
-            // The tick's other passes the Target phase runs once, in its order: the Evo Teslas' rings and the taunts
-            // (`phase_target_with` runs them for a whole-tick call alone, which no unit's turn is).
-            #[cfg(not(clash_plant = "sequential_skips_tick_passes"))]
-            {
-                if !self.evo.rings.is_empty() {
-                    self.ring_pass();
-                }
-                if !(self.evo.pulse_clocks.is_empty() && self.evo.pulses.is_empty()) {
-                    self.pulse_pass();
-                }
-                if !self.taunts.is_empty() {
-                    self.taunt_pass();
-                }
-            }
-        }
-        let mut order: Vec<usize> = (0..self.ents.capacity())
-            .filter(|&i| self.ents.alive[i] && self.cfg.cards.get(self.ents.card[i]).hit_speed_ms > 0 && only.map_or(true, |o| o.contains(&i)))
-            .collect();
-        order.sort_by_key(|&i| self.ents.creation_seq[i]);
-        // The shots in flight as the pass starts: a launch inside the pass is appended after them
-        // (combat.rs `fire`), and the doom readings leave it out (`phase_target_with`).
-        let shots = self.projectiles.len();
-        // The hitpoints as the pass found them, which an attacking unit and a struck-down one decide on.
-        let start_hp = self.ents.hp.clone();
-        for i in order {
-            #[cfg(clash_plant = "struck_victim_skips_turn")]
-            if self.ents.hp[i] <= 0 {
-                continue; // PLANT (regression): a unit struck down earlier in the pass loses its turn.
-            }
-            // A walker whose target stands in its attack reach enters its attack on the board as the pass found it, as an
-            // attacker does (client 15.535.29: of the walkers created after the striker, 8 read their attack and no target
-            // on the kill frame and then waited; 129 out of reach took their next target on it).
-            #[cfg(not(clash_plant = "reach_walker_reads_pass_kills"))]
-            let in_reach = self.ents.target[i].filter(|t| self.ents.is_alive(*t)).is_some_and(|t| {
-                let (ti, c) = (t.index as usize, self.cfg.cards.get(self.ents.card[i]));
-                let own = if target::walks_for_reach(
-                    &self.cfg.calib,
-                    c,
-                    self.ents.deploy_ms[i],
-                    self.ents.move_ticks[i],
-                    self.ents.reach_settled[i],
-                    self.ents.walked_prev[i],
-                    self.ents.route_goal[i].is_some(),
-                ) {
-                    target::walking_own_radius(&self.cfg.calib, c, self.ents.radius[i])
-                } else {
-                    self.ents.radius[i]
-                };
-                target::in_attack_range(&self.cfg.calib, self.ents.pos[i], c.range, own, self.ents.pos[ti], self.ents.radius[ti])
-            });
-            #[cfg(clash_plant = "reach_walker_reads_pass_kills")]
-            let in_reach = false; // PLANT (regression): a walker in reach of its target reads the kills earlier in the pass.
-            // combat.PASS_KILL_CHASE = client15535_chaser_reads_pass: an attacker chasing a target out of its attack reach
-            // reads the pass's kills as a walker out of reach does (`phase_target`'s wait spares it below).
-            // client15535_chaser_past_keep_reads_pass: an attacker inside its keep reach is no chaser (it reads the pass's
-            // start and waits as one in reach).
-            #[cfg(not(clash_plant = "chaser_keep_reach_unread"))]
-            let in_keep = self.cfg.calib.pass_kill_chase == PassKillChase::Client15535ChaserPastKeepReadsPass
-                && self.ents.target[i].filter(|t| self.ents.is_alive(*t)).is_some_and(|t| {
-                    let (ti, c) = (t.index as usize, self.cfg.cards.get(self.ents.card[i]));
-                    let own = if target::walks_for_reach(
-                    &self.cfg.calib,
-                    c,
-                    self.ents.deploy_ms[i],
-                    self.ents.move_ticks[i],
-                    self.ents.reach_settled[i],
-                    self.ents.walked_prev[i],
-                    self.ents.route_goal[i].is_some(),
-                ) {
-                        target::walking_own_radius(&self.cfg.calib, c, self.ents.radius[i])
-                    } else {
-                        self.ents.radius[i]
-                    };
-                    let keep = c.range + self.cfg.calib.range_extension_to_keep_target;
-                    target::in_attack_range(&self.cfg.calib, self.ents.pos[i], keep, own, self.ents.pos[ti], self.ents.radius[ti])
-                });
-            #[cfg(clash_plant = "chaser_keep_reach_unread")]
-            let in_keep = false;
-            #[cfg(not(clash_plant = "chaser_reads_pass_start"))]
-            let chasing = matches!(self.cfg.calib.pass_kill_chase, PassKillChase::Client15535ChaserReadsPass | PassKillChase::Client15535ChaserPastKeepReadsPass)
-                && !in_reach
-                && !in_keep
-                && self.ents.target[i].is_some_and(|t| self.ents.is_alive(t));
-            #[cfg(clash_plant = "chaser_reads_pass_start")]
-            let _ = in_keep;
-            #[cfg(clash_plant = "chaser_reads_pass_start")]
-            let chasing = false; // PLANT: a chasing attacker reads the pass's start under the new arm too.
-            #[cfg(not(clash_plant = "attacker_reads_pass_kills"))]
-            let reads_start = (self.ents.attack_phase[i] != AttackPhase::Idle && !chasing) || self.ents.hp[i] <= 0 || in_reach;
-            #[cfg(clash_plant = "attacker_reads_pass_kills")]
-            let reads_start = {
-                let _ = (in_reach, chasing);
-                self.ents.hp[i] <= 0 // PLANT (regression): an attacker (in reach or under way) reads the kills earlier in the pass.
-            };
-            if reads_start {
-                // Each OTHER unit whose hitpoints the pass has changed reads its starting value for this decision, and
-                // gets back the pass's value after it. The unit's own hitpoints stay as the pass left them while it
-                // stands (its health threshold is read in its own turn: transform.rs, the Cannon Cart's melee crossing),
-                // and read their starting value once it is struck down.
-                // combat.KAMIKAZE_LAUNCH_PASS = client15535_gone_at_launch: a kamikaze that launched earlier in the pass
-                // stays gone (`Scratch::launched`). Under client15535_launcher_reads_start a kamikaze whose own launch is
-                // due in this turn reads it at its start hitpoints, so it keeps it and launches at it too (client
-                // 15.535.29: two enemy spirits launching at each other on one tick, 3 of 3; sp-il-2142 t1850).
-                // PLANT (regression) launcher_finds_launched_gone: the new arm's launcher still finds it gone.
-                #[cfg(not(clash_plant = "launcher_finds_launched_gone"))]
-                let launcher = matches!(self.cfg.calib.kamikaze_launch_pass, KamikazeLaunchPass::Client15535LauncherReadsStart | KamikazeLaunchPass::Client15535LauncherReadsStartUndoomed) && {
-                    let c = self.cfg.cards.get(self.ents.card[i]);
-                    c.kamikaze && self.ents.attack_phase[i] != AttackPhase::Idle && self.ents.attack_ms[i] + self.cfg.calib.tick_ms >= c.hit_speed_ms
-                };
-                #[cfg(clash_plant = "launcher_finds_launched_gone")]
-                let launcher = false;
-                // client15535_launcher_reads_start_undoomed: its own target, launched earlier in the pass, that the homing shots
-                // in flight at it doom (above 0, the last within DOOMED_ETA_LIMIT_MS) stays gone to it, and doomed (clause (c)).
-                #[cfg(not(clash_plant = "launcher_reads_doomed_launched"))]
-                let dropped: Option<usize> = if launcher && self.cfg.calib.kamikaze_launch_pass == KamikazeLaunchPass::Client15535LauncherReadsStartUndoomed {
-                    self.ents.target[i].map(|t| t.index as usize).filter(|&j| self.scratch.launched.contains(&j)).filter(|&j| {
-                        let calib = &self.cfg.calib;
-                        let (pending, last) = combat::shots_in_flight_at(&self.ents, &self.projectiles, calib.crown_rounding, calib.tick_ms, calib.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus());
-                        pending.get(j).is_some_and(|&p| p > 0) && last.get(j).is_some_and(|&l| l <= target::DOOMED_ETA_LIMIT_MS)
-                    })
-                } else {
-                    None
-                };
-                #[cfg(clash_plant = "launcher_reads_doomed_launched")]
-                let dropped: Option<usize> = None; // PLANT: a launcher reads a doomed launched kamikaze at its start too.
-                if dropped.is_some() {
-                    self.ents.target_doomed[i] = true;
-                }
-                let changed: Vec<(usize, i32)> = (0..start_hp.len())
-                    .filter(|&j| self.ents.hp[j] != start_hp[j] && (j != i || self.ents.hp[i] <= 0) && ((launcher && dropped != Some(j)) || !self.scratch.launched.contains(&j)))
-                    .map(|j| (j, self.ents.hp[j]))
-                    .collect();
-                // combat.DOOMED_READ_IN_PASS = client15535_at_turn: its doomed test reads the hitpoints as the pass has left
-                // them (`Scratch::turn_hp`), its decision the pass's start (client 15.535.29: 4 of 4 freed; Goblinstein's
-                // Musketeer t297, the monster struck to -49 before its turn with a tower arrow in flight, walked on t298).
-                // PLANT (regression) doomed_reads_pass_start: the new arm's doomed test reads the pass's start.
-                #[cfg(not(clash_plant = "doomed_reads_pass_start"))]
-                let at_turn = self.cfg.calib.doomed_read_in_pass == DoomedReadInPass::Client15535AtTurn;
-                #[cfg(clash_plant = "doomed_reads_pass_start")]
-                let at_turn = false;
-                if at_turn && !changed.is_empty() {
-                    self.scratch.turn_hp.clear();
-                    self.scratch.turn_hp.extend(self.ents.hp.iter().copied());
-                }
-                for &(j, _) in &changed {
-                    self.ents.hp[j] = start_hp[j];
-                }
-                self.phase_target_with(Some(&[i]), shots);
-                self.scratch.turn_hp.clear();
-                for &(j, hp) in &changed {
-                    self.ents.hp[j] = hp;
-                }
-            } else {
-                self.phase_target_with(Some(&[i]), shots);
-            }
-            self.phase_attack_for(Some(&[i]));
-        }
-        // knockback.TROOP_DEATH_PUSHBACK: the units this whole-tick pass left at 0 hp (`Scratch::pass_struck`).
-        if only.is_none() {
-            let struck: Vec<EntityId> = (0..self.ents.capacity()).filter(|&i| self.ents.alive[i] && self.ents.hp[i] <= 0).map(|i| self.ents.id_of(i)).collect();
-            self.scratch.pass_struck = struck;
-        }
-    }
-
-    /// Land the hits `fire` buffered from `from` on at once (match.TICK_ORDER =
-    /// client_sequential_strike, `phase_attack_for`): taken out of the damage buffer so Resolve does
-    /// not land them twice, applied as Resolve would apply them (combat.rs `land_at_once`), and a
-    /// struck king tower starts its wake here as it would there. The death itself stays in
-    /// Resolve and Reap: a victim at 0 hp is queued with the tick's other deaths.
-    fn land_strike(&mut self, from: usize) {
-        let hits: Vec<Hit> = self.dmg.hits.drain(from..).collect();
-        #[cfg(not(clash_plant = "strike_lands_under_ground"))]
-        let underground_immune = self.underground_immune();
-        #[cfg(clash_plant = "strike_lands_under_ground")]
-        let underground_immune = false; // PLANT (regression): the strike lands on a unit under ground.
-        let landed =
-            combat::land_at_once(&mut self.ents, &self.cfg.cards, &self.cfg.calib, &hits, self.cfg.calib.hide_hidden_immune, underground_immune, target::riders_immune(&self.cfg.calib), self.tick);
-        for (t, hit) in landed.king_hit.into_iter().enumerate() {
-            if hit && self.king_wake_ms[t].is_none() {
-                self.king_wake_ms[t] = Some(0);
-            }
-        }
-        // What `resolve` would report from these hits waits for the tick's Resolve (`phase_resolve`).
-        self.scratch.strike_hurt.extend(landed.hurt);
-        self.scratch.strike_shield_broke.extend(landed.shield_broke);
     }
 
     fn phase_projectile(&mut self) {
@@ -36739,8 +36238,7 @@ impl BattleState {
     }
 
     /// movement.SPAWN_PATHFIND_BODY = untouchable: no hit lands on a unit under ground (combat.rs
-    /// `untouchable_now`). The one reading for the hits Resolve lands (`phase_resolve`) and for a strike
-    /// that lands at once (`land_strike`).
+    /// `untouchable_now`). The one reading for the hits Resolve lands (`phase_resolve`).
     fn underground_immune(&self) -> bool {
         #[cfg(not(clash_plant = "tunnel_targetable"))]
         let on = self.cfg.calib.spawn_pathfind_body == SpawnPathfindBody::Untouchable;
@@ -36761,8 +36259,8 @@ impl BattleState {
         let underground_immune = self.underground_immune();
         let riders_immune = target::riders_immune(&self.cfg.calib);
         // status.HEAL_PULSE_LANDING = client15535_before_buffered_hits: the pulses' heals land here, before the hits the
-        // buffer holds (a full unit's is lost to the cap) and after the strikes the sequential pass landed at once. The
-        // Evo Witch's souls (`soul_heals`, below) land after the hits as before.
+        // buffer holds (a full unit's is lost to the cap). The Evo Witch's souls (`soul_heals`, below) land after the hits
+        // as before.
         // PLANT (regression) heal_after_buffered_hits: the new arm's heals still land after the buffered hits.
         #[cfg(not(clash_plant = "heal_after_buffered_hits"))]
         let heals_first = self.cfg.calib.heal_pulse_landing == HealPulseLanding::Client15535BeforeBufferedHits;
@@ -36771,23 +36269,7 @@ impl BattleState {
         if heals_first {
             self.land_buff_heals();
         }
-        let mut out = combat::resolve(&mut self.ents, &self.cfg.cards, &self.cfg.calib, &mut self.dmg, &mut self.scratch.sums, self.cfg.calib.hide_hidden_immune, underground_immune, riders_immune, self.tick);
-        // The reports of the strikes the sequential pass landed at once (`land_strike`) join this Resolve's: a unit hurt
-        // that still stands, a shield broken; ascending slot order as `resolve` gives them.
-        if !self.scratch.strike_hurt.is_empty() || !self.scratch.strike_shield_broke.is_empty() {
-            for id in std::mem::take(&mut self.scratch.strike_hurt) {
-                if self.ents.is_alive(id) && self.ents.hp[id.index as usize] > 0 && !out.hurt.contains(&id) {
-                    out.hurt.push(id);
-                }
-            }
-            out.hurt.sort_by_key(|id| id.index);
-            for id in std::mem::take(&mut self.scratch.strike_shield_broke) {
-                if !out.shield_broke.contains(&id) {
-                    out.shield_broke.push(id);
-                }
-            }
-            out.shield_broke.sort_by_key(|id| id.index);
-        }
+        let out = combat::resolve(&mut self.ents, &self.cfg.cards, &self.cfg.calib, &mut self.dmg, &mut self.scratch.sums, self.cfg.calib.hide_hidden_immune, underground_immune, riders_immune, self.tick);
         // THE EVO WITCH'S SOULS due this tick heal her with the tick's other heals (`soul_heals`).
         if !self.evo.souls.is_empty() {
             self.soul_heals();
@@ -38540,22 +38022,20 @@ impl BattleState {
                         }
                         self.scratch.thrown = thrown;
                     }
-                    // knockback.TROOP_DEATH_PUSHBACK = client15535_ladder: a dying TROOP whose row sets DeathPushBack pushes every
-                    // unit its blow hits that a spell's push could move (spell.rs `push_from`), on the knockback ladder from its
-                    // death point: the first step on this tick when it was struck down in the pass (its death settled before the
-                    // move pass), else on the next. Client 15.535.29: 43 of 43 enemies in reach of a dying Golem or Golemite
-                    // pushed (sp-f2-cagefb-s0 t928: a Goblin Brawler 1,342 from the Golem stepped 248, 249, 223 ... away).
+                    // knockback.TROOP_DEATH_PUSHBACK = client16402_with_blow: a dying TROOP whose row sets DeathPushBack pushes
+                    // every unit its blow hits that a spell's push could move (spell.rs `push_from`), on the knockback ladder from
+                    // its death point, armed with the blow (below). Client 15.535.29: 43 of 43 enemies in reach of a dying Golem or
+                    // Golemite pushed (sp-f2-cagefb-s0 t928: a Goblin Brawler 1,342 from the Golem stepped 248, 249, 223 ... away).
                     #[cfg(not(clash_plant = "troop_death_pushback_unread"))]
                     if self.cfg.calib.troop_death_pushback == TroopDeathPushback::Client16402WithBlow
                         && card.death_pushback > 0
                         && self.ents.kind[i] == EntityKind::Troop
                     {
-                        let now = self.scratch.pass_struck.contains(id);
                         let victims: Vec<usize> = self.dmg.hits[blow_from..].iter().map(|h| h.target.index as usize).collect();
                         let ctx = spell::SpellCtx { ents: &self.ents, hash: &self.hash, cards: &self.cfg.cards, calib: &self.cfg.calib, steps: &[], tick: self.tick };
                         let k = crate::card::KnockbackDef { distance: card.death_pushback, all: false };
                         for v in victims {
-                            spell::push_from(&ctx, self.ents.team[i], v, self.ents.pos[i], &k, now, &mut death_pushes);
+                            spell::push_from(&ctx, self.ents.team[i], v, self.ents.pos[i], &k, false, &mut death_pushes);
                         }
                     }
                 }
@@ -38567,9 +38047,9 @@ impl BattleState {
                     }
                 }
             }
-            // knockback.TROOP_DEATH_PUSHBACK: arm the death blows' pushes (their first step now for a troop struck in the pass).
-            // Under client16402_with_blow they are queued with the tick's effects instead and armed at the next tick's
-            // Resolve, after the buffered death blow lands there (`phase_resolve`: the hits, then `apply_effects`).
+            // knockback.TROOP_DEATH_PUSHBACK: arm the death blows' pushes. Under client16402_with_blow they are queued with the
+            // tick's effects instead and armed at the next tick's Resolve, after the buffered death blow lands there
+            // (`phase_resolve`: the hits, then `apply_effects`).
             // PLANT (regression) troop_death_push_armed_in_reap: the new arm still arms them here, on the death tick.
             #[cfg(not(clash_plant = "troop_death_push_armed_in_reap"))]
             let with_blow = self.cfg.calib.troop_death_pushback == TroopDeathPushback::Client16402WithBlow;

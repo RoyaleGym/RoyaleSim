@@ -32,7 +32,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, ChaseDropMeasure, ChaseDropRange, ChaseDropWalkingAway, ChaseRescanPassOver, Calib, TickOrder};
+use royalesim::state::{BattleConfig, BattleState, ChaseDropMeasure, ChaseDropRange, ChaseDropWalkingAway, ChaseRescanPassOver, Calib};
 use royalesim::{EntityId, Team};
 
 fn with_arm(arm: ChaseRescanPassOver) -> BattleConfig {
@@ -40,7 +40,6 @@ fn with_arm(arm: ChaseRescanPassOver) -> BattleConfig {
     cfg.calib.chase_drop_range = ChaseDropRange::ClientSightMinus1000;
     cfg.calib.chase_drop_measure = ChaseDropMeasure::Client15535LaneDy;
     cfg.calib.chase_drop_walking_away = ChaseDropWalkingAway::Client15535GrowingAway;
-    cfg.calib.tick_order = TickOrder::ClientSequentialStrike;
     cfg.calib.chase_rescan_pass_over = arm;
     cfg
 }

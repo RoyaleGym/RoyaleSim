@@ -3,7 +3,8 @@
 //!
 //! THE EVIDENCE (the ledger has the rows): client 15.535.29, sp-form-RoyalRecruits-evo-s0 t506: a full Recruit took a
 //! princess tower's arrow on a Heal Spirit pulse and lost the whole arrow (the pulse lost to the cap); sweep-Heal t296: a
-//! full Knight struck by a Knight's melee strike on a pulse kept the pulse (the strike lands at once, before Resolve).
+//! full Knight struck by a Knight's melee strike on a pulse kept the pulse (the strike landed at once, before Resolve,
+//! under that client's sequential order, removed in RoyaleSim 0.1.62).
 //!
 //! THE SCENE (tests/spell_summon.rs's Heal Spirit scene, with a shooter): on Blue's bank a full-hp Knight fights a red
 //! Giant (which hits only buildings), a red Musketeer 8,000 behind it walks into its reach and shoots the Knight (from

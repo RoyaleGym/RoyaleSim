@@ -29,7 +29,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, BuffDeathSpawnFacing, BuffDeathSpawnFirstUpdate, Calib, DyingUnitVisibility};
+use royalesim::state::{BattleConfig, BattleState, BuffDeathSpawnFacing, BuffDeathSpawnFirstUpdate, Calib};
 use royalesim::{EntityId, Team};
 
 fn at(p: (i32, i32)) -> Vec2 {
@@ -44,7 +44,6 @@ const BLUE_KNIGHT: (i32, i32) = (9900, 21000);
 
 fn cfg(arm: BuffDeathSpawnFirstUpdate) -> BattleConfig {
     let mut c = config();
-    c.calib.dying_unit_visibility = DyingUnitVisibility::ClientDoomedStatic;
     c.calib.buff_death_spawn_first_update = arm;
     c
 }

@@ -330,6 +330,8 @@ fn every_removed_arm_names_a_ledger_key_and_its_shipped_value() {
         ("knockback.RECOIL_ROUTE", "client15535_replanned"),
         ("knockback.LADDER_PATH_REQUEST", "client15535_on_ladder_goal_held"),
         ("combat.EVO_CHAIN_HOP_REACH", "client15535_strict"),
+        ("match.TICK_ORDER", "client_sequential_strike"),
+        ("movement.DYING_UNIT_VISIBILITY", "client_doomed_static"),
     ];
     for (k, a) in collapsed {
         let (sec, key) = k.split_once('.').unwrap();

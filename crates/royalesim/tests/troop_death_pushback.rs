@@ -3,15 +3,16 @@
 //!
 //! THE LAW, measured on client 15.535.29: every enemy troop within reach of a dying Golem or Golemite was pushed straight
 //! out of the death point on the knockback ladder of the row's DeathPushBack, 43 of 43 (sp-f2-cagefb-s0 t928: a Goblin
-//! Brawler 1,342 from the Golem stepped 248, 249, 223 ... away). The first step comes on the death tick when a unit struck
-//! the troop down in the sequential pass (27 of 29), on the next tick when a shot killed it (14 of 14).
+//! Brawler 1,342 from the Golem stepped 248, 249, 223 ... away). The first step came on the death tick when a unit struck
+//! the troop down in that client's sequential pass (27 of 29; an order removed in RoyaleSim 0.1.62), on the next tick when
+//! a shot killed it (14 of 14).
 //!
 //! WHAT IS PINNED, on a Red Golem of 1 hitpoint standing in deploy state (the death-tick and next-tick first steps above
 //! were client 15.535.29's arm, removed in RoyaleSim 0.1.62):
 //!   3. under not_read neither a Blue Knight that strikes it dead nor a Blue Musketeer whose shot kills it moves on either
 //!      tick;
 //!   4. under client16402_with_blow (client 16.402: armed with the blow at the next tick's Resolve) every first step on
-//!      T + 2, the Knight's (struck down in the pass) as the Musketeer's (a shot kill).
+//!      T + 2, the Knight's (a melee kill) as the Musketeer's (a shot kill).
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! troop_death_pushback`):
@@ -22,7 +23,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, DeathBlowVictimPoint, TickOrder, TroopDeathPushback};
+use royalesim::state::{BattleState, DeathBlowVictimPoint, TroopDeathPushback};
 use royalesim::{EntityId, Team};
 
 const DECK: [&str; 8] = ["Knight", "Musketeer", "Golem", "Giant", "Fireball", "Arrows", "Minions", "Zap"];
@@ -44,7 +45,6 @@ fn scene3(arm: TroopDeathPushback, attacker: &str, at: (i32, i32)) -> (i32, i32,
     cfg.decks = [DECK.iter().map(|c| c.to_string()).collect(), DECK.iter().map(|c| c.to_string()).collect()];
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
-    cfg.calib.tick_order = TickOrder::ClientSequentialStrike;
     cfg.calib.troop_death_pushback = arm;
     // The 15.535.29 ladder's measurements take the blow's victims on the death tick (combat.DEATH_BLOW_VICTIM_POINT =
     // death_tick_reap, the 15.535.29 arm list, retired in RoyaleSim 0.1.62); client16402_with_blow runs the shipped landing tick (client16402_landing_tick).
@@ -80,8 +80,8 @@ fn scene3(arm: TroopDeathPushback, attacker: &str, at: (i32, i32)) -> (i32, i32,
     (out(p0, p1), out(p1, p2), out(p2, p3))
 }
 
-/// (3) not_read: neither the Knight (struck down in the pass) nor the Musketeer (a shot kill) moves on T or T + 1 (the
-/// Golemites laid on the death point may nudge the Knight by contact: 3 native on T).
+/// (3) not_read: neither the Knight (a melee kill) nor the Musketeer (a shot kill) moves on T or T + 1 (the Golemites
+/// laid on the death point may nudge the Knight by contact: 3 native on T).
 #[test]
 fn under_not_read_a_dying_golem_pushes_nobody() {
     let (ot, ot1) = scene(TroopDeathPushback::NotRead, "Knight", (9000, 18300));

@@ -167,7 +167,7 @@ pub struct BuffDef {
     #[serde(default)]
     pub damage_pct: i32,
     /// character_buffs GameTagsToSet UNKILLABLE: the carrier keeps at least 1 hitpoint while the buff lasts, whatever
-    /// a hit takes (combat.rs `unkillable_floor`, in `resolve` and `land_at_once`). Read where `damage_pct` is. Measured
+    /// a hit takes (combat.rs `unkillable_floor`, in `resolve`). Read where `damage_pct` is. Measured
     /// on client 15.535.29 (sp-form-Berserker-hero-s0): a Musketeer's 217 on the raged hero's 43 leaves it at 1 for the
     /// rest of the buff, and it dies after it.
     #[serde(default)]

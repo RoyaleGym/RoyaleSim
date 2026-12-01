@@ -29,8 +29,8 @@
 //!      arm of actions.SUB_ACTIONS_DELAY, cumulative, lands it on H + 7);
 //!   2. `the_countered_attacker_keeps_its_target_and_swings_at_a_twentieth` (measured; under stun_timer the Knight's
 //!      progress is held instead);
-//!   3. `the_counter_restarts_the_ronins_own_swing` (measured, both creation orders; under SELF_LOCK = none its old
-//!      cycle runs on and its next hit is one tick later);
+//!   3. `the_counter_restarts_the_ronins_own_swing` (measured; under SELF_LOCK = none its old cycle runs on and its
+//!      next hit is one tick later);
 //!   4. `the_reflect_is_not_scaled_by_the_ronins_level` (the tables' DAMAGE_TYPE row; no mixed-level measurement);
 //!   5. `only_a_ground_melee_hit_is_countered` (measured: Musketeer shots, princess tower arrows, a Zap, a Bat; under
 //!      COUNTERED_HITS = melee the Bat's first hit is countered);
@@ -338,22 +338,6 @@ fn the_counter_restarts_the_ronins_own_swing() {
     let next = |tape: &Tape, h: u32| tape.fires(RONIN, hs).into_iter().find(|t| *t > h).expect("the Ronin hit again");
     assert_eq!(((hs - lt + load_h - dt) / dt) as u32, RONIN_NEXT, "the formula's operands");
     assert_eq!(next(&tape, h), h + RONIN_NEXT);
-
-    // Under the sequential order, with the Knight created first, the Ronin updates after the counter within the tick,
-    // so it reads its fresh entry on H itself (measured: 150 with 1000) and still hits on H + 25.
-    let mut cfg = shipped();
-    cfg.calib.tick_order = TickOrder::ClientSequentialStrike;
-    let mut s = BattleState::new(0, cfg);
-    s.scenario_set_tick(T0);
-    let knight = s.scenario_spawn_now(Team::Red, "Knight", at(KNIGHT_AT), None).expect("the Knight, created first");
-    let ronin = s.scenario_spawn_now(Team::Blue, "Ronin", at(RONIN_AT), None).expect("the Ronin, created second");
-    let tape = Tape::record(&mut s, &[ronin, knight], 40);
-    let h = tape.fires(KNIGHT, hit_speed(&s, "Knight"))[0];
-    let load_before = tape.at(RONIN, h - 1).load_ms;
-    assert_eq!(tape.at(RONIN, h).attack_ms, lt - (load_before - dt) + dt, "the fresh entry on H under the sequential order");
-    assert_eq!(tape.at(RONIN, h).load_ms, lt);
-    assert_eq!(tape.at(RONIN, h + 1).attack_ms, tape.at(RONIN, h).attack_ms + dt);
-    assert_eq!(next(&tape, h), h + RONIN_NEXT, "the sequential order's next hit");
 
     // parry.SELF_LOCK = none: the old cycle runs on (1500 on H) and the next hit is one tick later.
     let mut cfg = shipped();

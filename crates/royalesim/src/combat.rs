@@ -115,8 +115,8 @@ fn ice_firer(cards: &CardDb, firer_card: Option<u16>) -> bool {
 }
 
 /// spawner.ICE_KILL_LAUNCH = client16635_launch_not_a_kill: is `v` a kamikaze whose own launch took it this tick (its
-/// lethal self-hit, `Hit::own`, among the hits `before` the shot's; or its hitpoints already gone, as a launch the
-/// sequential pass landed at once leaves them), so that a Hero Ice Wizard shot landing on it is not the hero's kill
+/// lethal self-hit, `Hit::own`, among the hits `before` the shot's; or its hitpoints already gone), so that a Hero Ice
+/// Wizard shot landing on it is not the hero's kill
 /// (state.rs `ice_kills`)? The client's kamikaze is gone at its launch, before the tick's shots land, and its hero's kill
 /// branch hears only a death its hit made. Measured on client 16.635 (parity r102, the oracle's il-mg-16635 set):
 /// 2054d4dc t474, an Electro Spirit that launched on the tick the waiting hero's first shot landed on it; the client's
@@ -2487,7 +2487,7 @@ pub fn idle_on(ents: &Entities, cards: &CardDb, calib: &Calib, tick: u32, v: usi
 /// status.DAMAGE_REDUCTION: the DamageReduction unit `v` takes a hit under at `tick`: the strongest of the buffs it
 /// carries (its slots, and its own idle buff while that is on, `idle_on`), as every other multiplier column composes
 /// (status.rs `compose`: the strongest of a sign applies). 0 under not_read and on a unit carrying none. The one
-/// definition `resolve`, `land_at_once` and `killed_this_tick` read.
+/// definition `resolve` and `killed_this_tick` read.
 pub fn damage_reduction_of(ents: &Entities, cards: &CardDb, calib: &Calib, tick: u32, v: usize) -> i32 {
     if calib.damage_reduction == DamageReductionLaw::NotRead {
         return 0;
@@ -3746,7 +3746,7 @@ fn own_crown_pct(ents: &Entities, cards: &CardDb, a: usize) -> Option<i32> {
 }
 
 /// GameTagsToSet UNKILLABLE (status.rs `BuffDef::unkillable`; the Hero Berserker's rage): unit `i`, carrying such a
-/// buff, keeps at least 1 hitpoint whatever a hit took (`resolve`, `land_at_once`). Measured on client 15.535.29
+/// buff, keeps at least 1 hitpoint whatever a hit took (`resolve`). Measured on client 15.535.29
 /// (sp-form-Berserker-hero-s0): a Musketeer's 217 on the raged hero's 43 leaves it at 1 through the rest of the buff;
 /// it dies after. Every other unit is untouched.
 fn unkillable_floor(ents: &mut Entities, cards: &CardDb, i: usize) {
@@ -3775,8 +3775,8 @@ fn shot_passes_hide(calib: &Calib) -> bool {
 /// A BODY NO HIT LANDS ON, now: unit `v` is under ground under movement.SPAWN_PATHFIND_BODY =
 /// untouchable (`underground_immune`; entity.rs `underground`), or it is a building hidden by its own
 /// hide under hide.HIDDEN_IMMUNE_TO_DAMAGE (`hidden_immune`; `HideState::Hidden`) and the hit does not
-/// ignore the hide (`ignores_hide`: the lifetime expiry). The one test `resolve` and `land_at_once`
-/// drop a hit by, and the one a straight shot passes a unit by (`straight_hits`).
+/// ignore the hide (`ignores_hide`: the lifetime expiry). The one test `resolve`
+/// drops a hit by, and the one a straight shot passes a unit by (`straight_hits`).
 #[inline]
 /// formation.STAGGER_WAIT = client16402_untargetable_immovable_unhittable: a member still waiting out its deploy stagger
 /// (entity.rs `stagger_ms`) takes no hit, beside `untouchable_now`'s immunities on every path that lands one.
@@ -3799,93 +3799,6 @@ pub fn untouchable_now(ents: &Entities, v: usize, hidden_immune: bool, undergrou
 fn every_break(calib: &Calib) -> bool {
     let _ = calib;
     true
-}
-
-/// LAND ONE DIRECT STRIKE AT ONCE (calibration match.TICK_ORDER = client_sequential_strike;
-/// state.rs `land_strike`): `hits` are the hits one `fire` of a unit with no projectile buffered,
-/// applied as `resolve` applies a tick's hits -- a dead target and a non-positive amount skipped,
-/// the under-ground and hide immunities (`untouchable_now`, `underground_immune` read as `resolve`'s
-/// caller reads it) and a dash's immunity (combat.DASH_ATTACK, entity.rs `dash_immune`, at `tick`)
-/// respected, a shield absorbing the hit with no overflow into hitpoints -- but now,
-/// so the units after the striker in the pass read the result. Returns which teams' king tower
-/// was struck, for its wake. A victim at 0 hp is not despawned here: `resolve` queues every live
-/// entity at or below 0, so its death, its death spawn and its reaping are the tick's as before.
-///
-/// ONE STRIKE AT A TIME, where `resolve` sums a tick's hits on one target before the shield: a
-/// shield broken by this strike lets a later hit of the same tick through. Unmeasured.
-///
-/// `resolve`'s NO_DAMAGE guards hold here too, and what `resolve` reports from its hits -- a first-hit card's unit hurt
-/// and alive, an Evo shield taken to 0 -- is returned for the same tick's Resolve to fold into its own (state.rs
-/// `phase_resolve`), so a strike's blast and buff land when a buffered hit's would.
-#[allow(clippy::too_many_arguments)]
-pub fn land_at_once(ents: &mut Entities, cards: &CardDb, calib: &Calib, hits: &[Hit], hidden_immune: bool, underground_immune: bool, riders_immune: bool, tick: u32) -> StrikeOut {
-    let mut out = StrikeOut::default();
-    for h in hits {
-        if !ents.is_alive(h.target) || h.amount <= 0 {
-            continue;
-        }
-        let t = h.target.index as usize;
-        // `resolve`'s under-ground and hide immunities. The under-ground one was missing, so under this
-        // order alone a melee strike or a spin took hp off a Miner still under ground.
-        if untouchable_now(ents, t, hidden_immune, underground_immune, h.ignores_hide) || stagger_untouchable(calib, ents, t) {
-            continue;
-        }
-        // `resolve`'s dash immunity (combat.DASH_ATTACK = client_dash), the same plant with it.
-        #[cfg(not(clash_plant = "dash_not_immune"))]
-        if ents.dash_immune(t, tick) {
-            continue;
-        }
-        #[cfg(clash_plant = "dash_not_immune")]
-        let _ = tick; // PLANT: a dashing unit takes every hit.
-        // `resolve`'s rider immunity (rider.TARGETABLE_WHILE_ATTACHED).
-        if riders_immune && ents.attached(t) {
-            continue;
-        }
-        // `resolve`'s NO_DAMAGE guards, its plants with them: the card's (the Evo Skeleton Army's Spectral) and a buff's
-        // (the Evo Minion Horde's ghost), against the hits of others.
-        #[cfg(not(clash_plant = "no_damage_blocks_drain"))]
-        let others = !h.own;
-        #[cfg(clash_plant = "no_damage_blocks_drain")]
-        let others = true;
-        #[cfg(not(clash_plant = "spectral_takes_damage"))]
-        if others && cards.get(ents.card[t]).no_damage {
-            continue;
-        }
-        #[cfg(not(clash_plant = "ghost_takes_damage"))]
-        if others && ents.buffs_of(&cards.buffs, t).any(|b| b.no_damage) {
-            continue;
-        }
-        let _ = others;
-        if ents.kind[t] == EntityKind::KingTower {
-            out.king_hit[ents.team[t] as usize] = true;
-        }
-        // status.DAMAGE_REDUCTION, as `resolve` scales each hit.
-        let amount = landed(h, damage_reduction_of(ents, cards, calib, tick, t), calib.damage_reduction) as i64;
-        if ents.shield[t] > 0 {
-            ents.shield[t] = (ents.shield[t] as i64 - amount).max(0) as i32;
-            #[cfg(not(clash_plant = "strike_skips_resolve_effects"))]
-            if ents.shield[t] == 0 && (cards.get(ents.card[t]).evo.as_ref().is_some_and(|v| v.shield_blast.is_some()) || every_break(calib)) && !out.shield_broke.contains(&ents.id_of(t)) {
-                out.shield_broke.push(ents.id_of(t));
-            }
-        } else {
-            ents.hp[t] = (ents.hp[t] as i64 - amount).max(i32::MIN as i64) as i32;
-            unkillable_floor(ents, cards, t);
-        }
-        #[cfg(not(clash_plant = "strike_skips_resolve_effects"))]
-        if amount > 0 && ents.hp[t] > 0 && cards.get(ents.card[t]).evo.as_ref().is_some_and(|v| v.first_hit.is_some()) && !out.hurt.contains(&ents.id_of(t)) {
-            out.hurt.push(ents.id_of(t));
-        }
-    }
-    out
-}
-
-/// What a strike landed at once leaves for the tick's Resolve (`land_at_once`): the teams whose king tower it struck, and
-/// the units `resolve` would report from its hits (`ResolveOut::hurt`, `ResolveOut::shield_broke`).
-#[derive(Default, Debug)]
-pub struct StrikeOut {
-    pub king_hit: [bool; 2],
-    pub hurt: Vec<EntityId>,
-    pub shield_broke: Vec<EntityId>,
 }
 
 #[cfg(test)]

@@ -1004,12 +1004,7 @@ fn walks_away(ctx: &TargetCtx, a: usize, c: usize) -> bool {
         ChaseDropWalkingAway::AnyTarget => return true,
         ChaseDropWalkingAway::ClientWalkingAway => {}
         ChaseDropWalkingAway::Client15535GrowingAway => {
-            // PLANT (regression) chase_walk_read_live: the walking mark read as the unit stands (a target whose own turn
-            // started its attack earlier in the sequential pass no longer walks away).
-            #[cfg(not(clash_plant = "chase_walk_read_live"))]
             let walked = ctx.chase_walked.get(c).copied().unwrap_or_else(|| walking_now(e, c));
-            #[cfg(clash_plant = "chase_walk_read_live")]
-            let walked = walking_now(e, c);
             let d = e.pos[c].sub(e.pos[a]);
             let step = e.pos[c].sub(e.chase_last_pos[c]);
             let away = match ctx.calib.chase_drop_measure {

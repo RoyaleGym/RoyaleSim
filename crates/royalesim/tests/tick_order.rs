@@ -11,10 +11,13 @@
 //!           takes its first full step the next -- spawn + DeployTime / TICK_MS, where
 //!           movement.DEPLOY_TIMING measured it.
 //!
-//! Plus the creation-order pass (a reused slot does not jump the queue) and the
+//! Plus the creation-order pass (a reused slot does not jump the queue), the
 //! dying-unit visibility (movement.DYING_UNIT_VISIBILITY): a troop the buffered
 //! damage kills this tick is seen by the movers before it and not by the movers
-//! after it (99 : 5 versus 35 : 0 decidable live cases).
+//! after it (99 : 5 versus 35 : 0 decidable live cases), and a melee kill read a
+//! tick late: every unit decides its target before any strike lands, and the strikes
+//! land together in Resolve, so a walker holds a target a strike killed through the
+//! kill tick, and a unit killed on its own strike tick still strikes.
 //!
 //! Every number is read from cards.json / calibration.json. The legacy order is
 //! run through the same key (`legacy_move_before_attack`) where a test shows the
@@ -28,8 +31,6 @@
 //!          the_phase_trace_is_the_orders_own_list
 //!   slot_order_move_pass   the pass back to (spawn tick, slot)
 //!       -> the_move_pass_runs_in_creation_order_not_slot_order
-//!   doomed_static_mover    client_doomed_static meets a doomed troop as a mover
-//!       -> a_troop_killed_before_the_move_pass_is_a_static_obstacle_under_client_doomed_static
 mod common;
 
 use royalesim::entity::AttackPhase;
@@ -447,28 +448,82 @@ fn walker_behind_a_melee_kill(cfg: BattleConfig, s2_hp: i32) -> (Vec<i32>, bool)
 }
 
 #[test]
-fn a_troop_killed_before_the_move_pass_is_a_static_obstacle_under_client_doomed_static() {
-    // movement.DYING_UNIT_VISIBILITY = client_doomed_static (parity's item 59, from sweep-SkeletonArmy t252). S2,
-    // attacking, is a MOVING blocker with its heading zeroed in W's look circle, so W's running offset only decays.
-    // On the tick the Knight's melee hit kills it, the new arm meets it as STATIC: the offset is refreshed by 20
-    // before the decay, where whole_tick decays it. Plant: doomed_static_mover.
+fn a_troop_killed_before_the_move_pass_stays_a_moving_blocker_under_whole_tick() {
+    // movement.DYING_UNIT_VISIBILITY = whole_tick (parity's item 59, from sweep-SkeletonArmy t252). S2, attacking, is a
+    // MOVING blocker with its heading zeroed in W's look circle, so W's running offset only decays, and on the tick the
+    // Knight's melee hit kills it the offset decays as before: the dying troop is met as it was. (Client 15.535.29 met it
+    // as a STATIC obstacle there, the offset refreshed by 20: client_doomed_static, removed in RoyaleSim 0.1.62.)
     assert_shipped_arms();
     let sturdy = 100 * card_stat(&bare(config()), "Knight").damage;
     let whole = with_calib(|c| c.dying_unit_visibility = DyingUnitVisibility::WholeTick);
-    let stat = with_calib(|c| c.dying_unit_visibility = DyingUnitVisibility::ClientDoomedStatic);
     let (whole_live, gone_live) = walker_behind_a_melee_kill(whole.clone(), sturdy);
-    let (stat_live, _) = walker_behind_a_melee_kill(stat.clone(), sturdy);
     let (whole_dead, gone_dead) = walker_behind_a_melee_kill(whole, 1);
-    let (stat_dead, gone) = walker_behind_a_melee_kill(stat, 1);
-    assert!(!gone_live && gone_dead && gone, "vacuous: S2 must survive the hit when padded and die at 1 hp");
+    assert!(!gone_live && gone_dead, "vacuous: S2 must survive the hit when padded and die at 1 hp");
     let n = whole_dead.len();
-    assert!(n >= 3 && [whole_live.len(), stat_live.len(), stat_dead.len()] == [n; 3], "the four runs fire on one tick");
-    assert_eq!(stat_live, whole_live, "with nobody dying the arms are one battle");
-    assert_eq!(stat_dead[..n - 1], whole_dead[..n - 1], "the arms agree up to the kill tick");
+    assert!(n >= 3 && whole_live.len() == n, "the two runs fire on one tick");
     let before = whole_dead[n - 2];
     assert!(before.abs() >= 20, "vacuous: W carries no running offset into the kill tick ({before})");
     assert_eq!(whole_dead[n - 1].abs(), before.abs() - 10, "whole_tick: a moving blocker leaves the offset to decay");
-    assert_eq!((stat_dead[n - 1] - whole_dead[n - 1]).abs(), 20, "client_doomed_static: the dying troop refreshes it by 20");
+}
+
+// ---------------------------------------------------------------------------
+// a melee kill, read a tick late
+
+const KILL_DECK: [&str; 8] = ["Knight", "Archers", "Giant", "Musketeer", "Fireball", "Arrows", "Minions", "Zap"];
+
+/// The kill scenes: Knights on Blue's half, out of every tower's reach, at level 11, past the deploy lockout. A Red
+/// Knight of 100 hitpoints is the victim; a Blue Knight 1,500 short of it kills it with its first blow.
+fn kill_battle() -> BattleState {
+    let mut cfg = config();
+    cfg.decks = [KILL_DECK.iter().map(|c| c.to_string()).collect(), KILL_DECK.iter().map(|c| c.to_string()).collect()];
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::try_new(0, cfg).expect("the decks load");
+    past_deploy_lockout(&mut s);
+    s
+}
+
+fn kill_knight(s: &mut BattleState, team: Team, p: (i32, i32), hp: Option<i32>) -> EntityId {
+    s.scenario_spawn_now(team, "Knight", Vec2::new(milli(p.0), milli(p.1)), hp).expect("a Knight")
+}
+
+/// Tick until `v` is gone.
+fn tick_until_gone(s: &mut BattleState, v: EntityId, max: u32) {
+    for _ in 0..max {
+        s.tick();
+        if s.entity(v).is_none() {
+            return;
+        }
+    }
+    panic!("the scene drifted: the victim stood {max} ticks");
+}
+
+#[test]
+fn a_walker_reads_a_melee_kill_a_tick_late() {
+    // The striker created before the walker: the walker decided on the kill tick before the strike landed, so it still
+    // holds the victim as the tick ends. (Client 15.535.29 read such a kill on the kill tick, 11 of 11: its sequential
+    // order, match.TICK_ORDER = client_sequential_strike, removed in RoyaleSim 0.1.62; the 16.402 corpus a frame late,
+    // 104 of 112.)
+    assert_shipped_arms();
+    let mut s = kill_battle();
+    kill_knight(&mut s, Team::Blue, (9000, 12100), None);
+    let w = kill_knight(&mut s, Team::Blue, (9000, 9000), None);
+    let v = kill_knight(&mut s, Team::Red, (9000, 13600), Some(100));
+    tick_until_gone(&mut s, v, 80);
+    assert_eq!(s.entity(w).expect("the walker").target, Some(v), "the kill reaches the walker a tick late");
+}
+
+#[test]
+fn a_unit_killed_on_its_own_strike_tick_still_strikes() {
+    // Blue's Knight created first, both Knights in reach of each other from their first tick, so both blows fall on one
+    // tick and Blue's kills: the Red Knight's lands too (3 of 3 on the 16.402 corpus).
+    assert_shipped_arms();
+    let mut s = kill_battle();
+    let k = kill_knight(&mut s, Team::Blue, (9000, 12100), None);
+    let v = kill_knight(&mut s, Team::Red, (9000, 13600), Some(100));
+    tick_until_gone(&mut s, v, 80);
+    let e = s.entity(k).expect("Blue's Knight");
+    assert!(e.hp < e.max_hp, "the Red Knight killed on its own strike tick did not strike: Blue's Knight at {} of {}", e.hp, e.max_hp);
 }
 
 #[test]
