@@ -234,7 +234,7 @@ fn a_side_1_line_goes_where_the_client_put_it_under_client15535_interleaved_firs
     assert!(wrong.is_empty(), "side 1 taps whose line stands elsewhere (tap, client, here): {wrong:?}");
 }
 
-/// formation.LINE_KING_BACK_ROW = client16402_open (parity's r62, item C): a line tapped on the back row behind the king
+/// formation.LINE_KING_BACK_ROW = client16635_second_row_members, its back row open as client16402_open's was (parity's r62, item C): a line tapped on the back row behind the king
 /// stands there. Client 16.402 (the live population): 10 of 10 Royal Recruits back-row taps, the six on y 250 / 750
 /// centred on the tap (9500: x 2500 to 16500; 8500: 1499 to 15499, the left half's ground offset), where the engine moved
 /// the line four tiles up. Under both searches; the closed arm moves it (vacuity). Plant: line_back_row_closed.
@@ -255,12 +255,12 @@ fn a_line_tapped_on_the_back_row_stands_there() {
         for (tap, want) in [((9500, 500), (9500, 500)), ((8500, 500), (8499, 500))] {
             let closed = centre(LineKingBackRow::Closed, tap);
             assert!(closed.1 >= 4000, "{search:?} closed: the line is moved off the back row (vacuity) {closed:?}");
-            assert_eq!(centre(LineKingBackRow::Client16402Open, tap), want, "{search:?} client16402_open: the line stands on the tap {tap:?}");
+            assert_eq!(centre(LineKingBackRow::Client16635SecondRowMembers, tap), want, "{search:?} client16635_second_row_members: the line stands on the tap {tap:?}");
         }
         // the measured 15.535.29 taps (y 3500 up) stand where they stood
         for ((x, y), want) in TAPS {
             {
-                assert_eq!(centre(LineKingBackRow::Client16402Open, (x, y)), centre(LineKingBackRow::Closed, (x, y)), "{search:?}: tap {:?} (client {want:?}) moved by the back row", (x, y));
+                assert_eq!(centre(LineKingBackRow::Client16635SecondRowMembers, (x, y)), centre(LineKingBackRow::Closed, (x, y)), "{search:?}: tap {:?} (client {want:?}) moved by the back row", (x, y));
             }
         }
     }

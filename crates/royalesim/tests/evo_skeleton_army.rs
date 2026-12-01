@@ -296,16 +296,11 @@ fn under_client16402_ring_clamps_a_back_row_generals_point_takes_the_soldiers_cl
     let new = ArmyGeneralClamp::Client16402RingClamps;
     assert_eq!(general_at(new, Team::Blue, (9500, 500)), (9500, 250), "side 0 on its back row: the column's 0, then the margin (20261017-013417-A)");
     assert_eq!(general_at(new, Team::Red, (8500, 31500)), (8499, 31000), "side 1 on its back row: the column's own y 1000 (20261018-165456-A)");
-    // NOT VACUOUS: unclamped lays it past the arena's edge
-    assert_eq!(general_at(ArmyGeneralClamp::Unclamped, Team::Blue, (9500, 500)), (9500, -500), "unclamped: side 0");
-    assert_eq!(general_at(ArmyGeneralClamp::Unclamped, Team::Red, (8500, 31500)), (8499, 32499), "unclamped: side 1");
     // a play inside its column: the clamp binds nothing
-    for arm in [ArmyGeneralClamp::Unclamped, new] {
-        assert_eq!(general_at(arm, Team::Blue, TAP), (9500, 10500), "{arm:?}: a play inside its column");
-    }
+    assert_eq!(general_at(new, Team::Blue, TAP), (9500, 10500), "a play inside its column");
 }
 
-/// Since parity r85 (unclamped before it; client 15.535.29 keeps unclamped).
+/// Since parity r85.
 #[test]
 fn the_shipped_general_takes_the_ring_clamps() {
     assert_eq!(royalesim::state::Calib::shipped().army_general_clamp, ArmyGeneralClamp::Client16402RingClamps);

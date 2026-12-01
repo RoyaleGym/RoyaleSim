@@ -38,7 +38,7 @@ OWN_DEPLOY_TICKS = 20
 TAP = (9000, 13000)
 MEMBER_0, MEMBER_2 = (9761, 12239), (8239, 13761)
 KEY = "formation.STAGGER_WAIT"
-NEW_ARM, OLD_ARM = "client16402_untargetable_immovable", "deploying"
+NEW_ARM, OLD_ARM = "client16402_untargetable_immovable_unhittable", "deploying"
 # ENTITY_FIELDS: 0 uid, 1 team, 3 card_id, 4 tower_slot, 5 x, 6 y, 11 deploy_ticks, 15 target_uid
 UID, TEAM, CARD, SLOT, X, Y, DEPLOY, TARGET = 0, 1, 3, 4, 5, 6, 11, 15
 
@@ -197,17 +197,17 @@ def hurt_while_waiting(hps: dict, waits: dict, k: int) -> bool:
 def test_a_waiting_member_takes_no_hit_under_the_unhittable_arm():
     """formation.STAGGER_WAIT = client16402_untargetable_immovable_unhittable (client 16.402: 0 hp drops on about 30,000
     waiting frames, 135 of 135 spared beside a hurt neighbour): red's Zap on the four Goblins hurts member 0
-    (deploying, not waiting) and leaves members 2 and 3 whole while they wait; under client16402_untargetable_immovable
-    the Zap hurts a waiting member (the vacuity check). Plant: staggered_member_hit."""
+    (deploying, not waiting) and leaves members 2 and 3 whole while they wait; under deploying the Zap hurts a waiting
+    member (the vacuity check). Plant: staggered_member_hit."""
     hps, waits = zapped_goblins(UNHITTABLE)
     assert 0 in hps, f"precondition: member 0 stands: {hps}"
     assert hps[0][-1] < hps[0][0] or len(hps[0]) < 11, f"precondition: the Zap hurt member 0: {hps}"
     assert all(any(waits[k]) for k in (2, 3)), f"precondition: members 2 and 3 waited: {waits}"
     for k in (2, 3):
         assert not hurt_while_waiting(hps, waits, k), f"member {k} lost hp waiting: {hps[k]} / {waits[k]}"
-    hps, waits = zapped_goblins(NEW_ARM)
+    hps, waits = zapped_goblins(OLD_ARM)
     hurt = [k for k in (2, 3) if hurt_while_waiting(hps, waits, k)]
-    assert hurt, f"{NEW_ARM} (the vacuity check): no waiting member hurt: {hps} / {waits}"
+    assert hurt, f"{OLD_ARM} (the vacuity check): no waiting member hurt: {hps} / {waits}"
 
 
 def test_a_member_whose_wait_ends_on_the_hit_tick_is_spared():

@@ -557,7 +557,7 @@ fn every_corpus_member_the_clamp_arms_separate_is_the_per_side_one_exactly() {
         if NOT_MODELLED.contains(&g.card.as_str()) {
             continue;
         }
-        let per_side = try_preview_arm(g, (0, 0), Some(GroundYClamp::Client16402DeployColumnRange)).expect("shipped arm");
+        let per_side = try_preview_arm(g, (0, 0), Some(GroundYClamp::Client16635DeployColumnRangeOwnBuildings)).expect("shipped arm");
         let own_frame = try_preview_arm(g, (0, 0), Some(GroundYClamp::DeployColumnRangeOwnFrame)).expect("own-frame arm");
         let unclamped = try_preview_arm(g, (0, 0), Some(GroundYClamp::None)).expect("none arm");
         for (k, m) in g.members.iter().enumerate() {
@@ -655,16 +655,13 @@ fn the_ground_clamp_holds_a_bank_deploy_on_the_bank_and_the_bounds_clamp_the_edg
     for (b, r) in got.iter().zip(&red) {
         assert_eq!(a.rotate(b.1), r.1);
     }
-    // Under the `none` arm the forward member is ejected to passable ground
-    // instead, and lands somewhere else than the clamp put it (formation.MEMBER_WATER_POINT's old arm,
-    // nearest_passable_ground: the shipped client16402_kept_on_water leaves it on the water,
+    // Under the `none` arm the forward member lands somewhere else than the clamp put it (on the water, where the
+    // shipped formation.MEMBER_WATER_POINT = client16402_kept_on_water leaves it:
     // `under_client16402_kept_on_water_a_member_laid_on_the_river_stays_there`).
     let mut cfg = config_pre_flip();
     cfg.calib.formation_ground_y_clamp = GroundYClamp::None;
-    cfg.calib.member_water_point = royalesim::state::MemberWaterPoint::NearestPassableGround;
     let s2 = BattleState::new(1, cfg);
     let none = s2.formation_preview(Team::Blue, "Skeletons", tap).unwrap();
-    assert!(none.iter().all(|(_, p, _)| a.is_passable_ground(*p)));
     assert_ne!(none[0].1, got[0].1, "the clamp arm changed nothing");
     // The bounds clamp: Bats on the back row (SpawnAngleShift 45, ring 1405) --
     // one member would leave the arena; it stops half a cell inside.
@@ -780,13 +777,11 @@ fn bank_skeletons_on_water(arm: royalesim::state::MemberWaterPoint) -> Vec<bool>
 }
 
 /// formation.MEMBER_WATER_POINT = client16402_kept_on_water (client 16.402, parity's r73 census: 4 of 4 ground members laid
-/// on the river stood there; the engine put 4 of 4 on the bank): the forward Skeleton stays on its ring point on the water;
-/// under nearest_passable_ground (the vacuity check) every member stands on land. Plant: member_water_to_bank.
+/// on the river stood there; the engine put 4 of 4 on the bank): the forward Skeleton stays on its ring point on the water.
+/// Plant: member_water_to_bank (every member ejected to land).
 #[test]
 fn under_client16402_kept_on_water_a_member_laid_on_the_river_stays_there() {
     use royalesim::state::MemberWaterPoint as M;
-    let old = bank_skeletons_on_water(M::NearestPassableGround);
-    assert!(old.iter().all(|w| !w), "nearest_passable_ground: a member on water: {old:?}");
     let new = bank_skeletons_on_water(M::Client16402KeptOnWater);
     assert!(new.iter().any(|w| *w), "client16402_kept_on_water: no member on the water: {new:?}");
 }
@@ -794,8 +789,7 @@ fn under_client16402_kept_on_water_a_member_laid_on_the_river_stays_there() {
 /// formation.GROUND_Y_CLAMP = client16635_deploy_column_range_own_buildings (client 16.635, parity r93, live15n 20261103-151318-A:
 /// a Red Rascal Boy tapped in its own Mortar's column stood on the column's river bound with the Mortar's rows left out): a Blue
 /// Cannon standing on the tap's column 2,000 ahead keeps every Barbarian on the rows behind its box (the column's last row before
-/// it, centre 11500); client16402_deploy_column_range (the vacuity check) lays the forward one among the Cannon's rows. Plant:
-/// column_own_buildings_unread.
+/// it, centre 11500). Plant: column_own_buildings_unread (the column read past the Cannon).
 #[test]
 fn under_client16635_deploy_column_range_own_buildings_an_own_building_ends_the_column() {
     let k = royalesim::fixed::SUBTILE_PER_MILLITILE;
@@ -807,8 +801,6 @@ fn under_client16635_deploy_column_range_own_buildings_an_own_building_ends_the_
         s.scenario_spawn_now(Team::Blue, "Cannon", Vec2::new(10_500 * k, 13_500 * k), None).expect("the Cannon");
         s.formation_preview(Team::Blue, "Barbarians", tap).unwrap().iter().map(|(_, p, _)| p.y / k).max().unwrap()
     };
-    let old = forward(GroundYClamp::Client16402DeployColumnRange);
-    assert!(old > 12_000, "client16402_deploy_column_range (the vacuity check): no Barbarian among the Cannon's rows ({old})");
     let new = forward(GroundYClamp::Client16635DeployColumnRangeOwnBuildings);
     assert!(new <= 11_500, "client16635_deploy_column_range_own_buildings: a Barbarian past the column's last row before the Cannon ({new})");
 }

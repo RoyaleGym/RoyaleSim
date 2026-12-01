@@ -50,10 +50,10 @@ fn ys(arm: LineFrame, back: Option<LineKingBackRow>) -> Vec<i32> {
 #[test]
 fn a_side_1_line_is_placed_in_the_y_reflection_under_client15535_y_reflection() {
     // NOT VACUOUS: the rotation lays the line 4000 back, with the back row closed as when the scene was measured (the open
-    // back row, formation.LINE_KING_BACK_ROW = client16402_open, takes it onto the back row instead, own y 1000).
+    // back row, formation.LINE_KING_BACK_ROW = client16635_second_row_members, takes it onto the back row instead, own y 1000).
     let rot = ys(LineFrame::Rotation, Some(LineKingBackRow::Closed));
     assert!(rot.iter().all(|y| (y - 23500).abs() <= 300), "rotation: {rot:?}");
-    let rot_open = ys(LineFrame::Rotation, Some(LineKingBackRow::Client16402Open));
+    let rot_open = ys(LineFrame::Rotation, Some(LineKingBackRow::Client16635SecondRowMembers));
     assert!(rot_open.iter().all(|y| (y - 31000).abs() <= 300), "rotation, the back row open: {rot_open:?}");
     let refl = ys(LineFrame::Client15535YReflection, None);
     assert!(refl.iter().all(|y| (y - 27500).abs() <= 300), "client15535_y_reflection: {refl:?}");

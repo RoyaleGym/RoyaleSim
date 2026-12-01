@@ -129,12 +129,10 @@ fn pocket_hogs(arm: LineTerritory, at: (i32, i32)) -> Vec<i32> {
 
 /// formation.LINE_TERRITORY = client16402_troop_territory (client 16.402, parity's r71 census: all 7 Royal Hogs lines tapped
 /// into an opened pocket stood on the tap's tile, y 20500): the line tapped on (3500, 20500) with the pocket open stands
-/// there; under own_half (the vacuity check) it is moved back to the owner's half. Plant: line_territory_own_half.
+/// there. Plant: line_territory_own_half (it is moved back to the owner's half).
 #[test]
 fn under_client16402_troop_territory_a_line_tapped_into_an_opened_pocket_stands_there() {
     let at = (3500, 20500);
     let new = pocket_hogs(LineTerritory::Client16402TroopTerritory, at);
     assert!(new.iter().all(|y| (19500..=21500).contains(y)), "client16402_troop_territory: the hogs stand on y {new:?}, not on the pocket's 20500");
-    let old = pocket_hogs(LineTerritory::OwnHalf, at);
-    assert!(old.iter().all(|y| *y < 15500), "own_half (the vacuity check): the hogs stand on y {old:?}, not back on the owner's half");
 }

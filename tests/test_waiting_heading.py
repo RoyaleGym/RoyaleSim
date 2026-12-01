@@ -29,7 +29,7 @@ royalesim = pytest.importorskip("royalesim")
 SUB = royalesim.SUBTILE_PER_MILLITILE
 KEY = "movement.WAITING_HEADING"
 SHIPPED_ARM, KEPT_ARM = "zeroed", "kept"
-STAGGER = {"formation.STAGGER_WAIT": json.dumps("client16402_untargetable_immovable")}
+STAGGER = {"formation.STAGGER_WAIT": json.dumps("client16402_untargetable_immovable_unhittable")}
 # ENTITY_FIELDS: 1 team, 3 card_id, 4 tower_slot, 5 x, 6 y
 TEAM, CARD, SLOT, X, Y = 1, 3, 4, 5, 6
 #: the walking Knight client 15.535.29 recorded, native units, on the ticks after the Goblins land (issued on 139)

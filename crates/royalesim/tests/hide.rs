@@ -617,7 +617,8 @@ fn knight_windup_on_a_deploying_tesla(law: RiseLaw) -> (BattleState, EntityId, E
     // `target_locked` cancel; phase_target's cancel of a hidden target) is never
     // exercised. ~~`if in_windup { .. }`~~: the windup is asserted, not tested for.
     let mut cfg = with_rise_law(law, rising_untargetable());
-    cfg.calib.hide_held_through = HeldThroughHide::Dropped;
+    // hide.HELD_THROUGH_HIDE = client16635_buildings_only_kept: the Knight (no buildings-only attacker) lets the Tesla go.
+    cfg.calib.hide_held_through = HeldThroughHide::Client16635BuildingsOnlyKept;
     // combat.BUILDING_DEPLOY_LAST_TICK = after_countdown: under the shipped arm the Tesla takes the Knight on its deploy's
     // last tick and stays up (tests/building_deploy_last_tick.rs), where this scene measures it going under.
     cfg.calib.building_deploy_last_tick = royalesim::state::BuildingDeployLastTick::AfterCountdown;
@@ -1088,7 +1089,7 @@ fn holder_on_a_hiding_tesla(arm: HeldThroughHide, card: &str) -> Vec<(bool, bool
 /// go on its first tick under, under client16402_kept the Royal Giant. Plant: going_under_unseen.
 #[test]
 fn under_every_held_through_hide_arm_a_holder_keeps_a_tesla_going_under() {
-    for arm in [HeldThroughHide::Dropped, HeldThroughHide::Client16402Kept, HeldThroughHide::Client16635BuildingsOnlyKept] {
+    for arm in [HeldThroughHide::Client16402Kept, HeldThroughHide::Client16635BuildingsOnlyKept] {
         for card in ["Giant", "RoyalGiant"] {
             let rows = holder_on_a_hiding_tesla(arm, card);
             assert!(rows.iter().any(|r| r.0), "{arm:?}, {card}: precondition: the Tesla went under: {rows:?}");
@@ -1146,14 +1147,12 @@ fn holder_on_a_rising_tesla(arm: HeldThroughHide, card: &str) -> Vec<(bool, bool
 
 /// hide.HELD_THROUGH_HIDE = client16402_kept (client 16.402, parity's r67 census of the ob6 live set: 16 of 21 holders kept
 /// it, buildings-only walkers 7 of 9), on the rising-phase arm's rise: the Giant keeps a Tesla rising from part-way down on
-/// every tick of its rise; under dropped (the vacuity check) it lets it go. Plant: held_tesla_dropped.
+/// every tick of its rise. Plant: held_tesla_dropped (it lets it go).
 #[test]
 fn under_the_rising_phase_arm_client16402_kept_a_giant_keeps_a_tesla_rising_from_part_way_down() {
     let kept = holder_on_a_rising_tesla(HeldThroughHide::Client16402Kept, "Giant");
     assert!(kept.iter().any(|r| r.0), "precondition: the Tesla rose: {kept:?}");
     assert!(kept.iter().filter(|r| r.0).all(|r| r.1), "client16402_kept: the Giant let the rising Tesla go: {kept:?}");
-    let dropped = holder_on_a_rising_tesla(HeldThroughHide::Dropped, "Giant");
-    assert!(dropped.iter().any(|r| r.0 && !r.1), "dropped (the vacuity check): the Giant kept it: {dropped:?}");
 }
 
 /// hide.HELD_THROUGH_HIDE = client16635_buildings_only_kept (client 16.635, parity r98, the oracle's il-mg-16635 set: 95de05e8
@@ -1223,7 +1222,7 @@ fn zapped_going_under(arm: HidingDamageWindow, js: &[u32]) -> (u32, Vec<bool>) {
 
 /// hide.HIDING_DAMAGE_WINDOW = client16402_hide_time (client 16.402, parity r75, live13: 31 of 31 hits on a hiding Tesla at
 /// H .. H + 16, none later; the engine dropped 4 of 4): a Zap landing on H + 16 or earlier is taken, one on H + 17 is not;
-/// under shut_at_hide (the vacuity check) none is. Plant: hiding_window_shut.
+/// Plant: hiding_window_shut (none is).
 #[test]
 fn under_client16402_hide_time_a_tesla_going_under_takes_hits_through_hide_plus_16() {
     let js: Vec<u32> = (0..=17).collect();
@@ -1232,8 +1231,6 @@ fn under_client16402_hide_time_a_tesla_going_under_takes_hits_through_hide_plus_
     for (&j, &took) in js.iter().zip(&new) {
         assert_eq!(took, j + d <= 16, "client16402_hide_time: a Zap landing on H + {} (taken {took})", j + d);
     }
-    let (_, old) = zapped_going_under(HidingDamageWindow::ShutAtHide, &js);
-    assert!(old.iter().all(|t| !t), "shut_at_hide: a Zap on the hidden Tesla was taken {old:?}");
 }
 
 /// Since parity r98 for clients 16.402 and 16.635 (client16402_kept before it; client 15.535.29 keeps dropped).

@@ -502,12 +502,9 @@ fn dug_holders(arm: royalesim::state::DrillUnderHeld) -> ((bool, bool), (bool, b
 
 /// hide.DRILL_UNDER_HELD = client16635_dropped (client 16.635, parity r98, the oracle's il-mg-16635 set: 62 of 62 holders had
 /// let a dug building go by the under tick + 1): both holders still hold it at the end of the under tick U (their Target phase
-/// ran before the hide) and neither on U + 1; under kept (the vacuity check) both still hold it on U + 1. Plant:
-/// drill_under_held_kept.
+/// ran before the hide) and neither on U + 1. Plant: drill_under_held_kept (both still hold it on U + 1).
 #[test]
 fn under_client16635_dropped_its_holders_let_the_dug_building_go_on_the_under_tick_plus_1() {
-    let (u, u1) = dug_holders(royalesim::state::DrillUnderHeld::Kept);
-    assert_eq!((u, u1), ((true, true), (true, true)), "kept (the vacuity check): both keep it through U + 1");
     let (u, u1) = dug_holders(royalesim::state::DrillUnderHeld::Client16635Dropped);
     assert_eq!(u, (true, true), "client16635_dropped: both still hold it on U");
     assert_eq!(u1, (false, false), "client16635_dropped: neither holds it on U + 1");

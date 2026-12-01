@@ -12,8 +12,7 @@
 //! claim).
 //! The targets of his first launch. WHAT IS PINNED:
 //!   1. client16635_regathered_at_claim: A killed, the launch goes to B and C; the fourth Knight at D, to D and A;
-//!   2. picked_at_look (the old arm, the vacuity check): to B alone; to A and B;
-//!   3. the shipped arm is picked_at_look.
+//!   2. the shipped arm is client16635_regathered_at_claim.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test enchant_claim`):
 //!   * `enchant_claim_unread` -- the new arm still sends the look's picks: (1) goes red.
@@ -127,17 +126,7 @@ fn under_client16635_regathered_at_claim_the_launch_goes_to_the_nearest_friends_
     assert_eq!(got, want, "client16635_regathered_at_claim: the Knight put down at D after the look is taken with A");
 }
 
-#[test]
-fn under_picked_at_look_the_launch_goes_to_the_looks_picks() {
-    let (got, [_, b, _, _]) = first_launch(EnchantLaunchTargets::PickedAtLook, Change::KillA);
-    assert_eq!(got, [b.expect("B")], "picked_at_look (the vacuity check): A killed, the launch goes to B alone");
-    let (got, [a, b, _, _]) = first_launch(EnchantLaunchTargets::PickedAtLook, Change::NearerD);
-    let mut want = [a.expect("A"), b.expect("B")];
-    want.sort_unstable();
-    assert_eq!(got, want, "picked_at_look (the vacuity check): the look's picks A and B, D left out");
-}
-
-/// Since parity r102 for clients 16.402 and 16.635 (picked_at_look before it; client 15.535.29 keeps picked_at_look).
+/// Since parity r102 for clients 16.402 and 16.635 
 #[test]
 fn the_shipped_arm_is_client16635_regathered_at_claim() {
     assert_eq!(

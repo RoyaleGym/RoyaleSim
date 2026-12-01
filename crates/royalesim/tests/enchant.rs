@@ -97,7 +97,7 @@ use royalesim::entity::AttackPhase;
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{
     BattleConfig, BattleState, Calib, EnchantBonusAttacks, EnchantBonusLevel, EnchantCooldownOrigin, EnchantCrownBonus, EnchantDelayOrigin, EnchantEmptyPick,
-    EnchantInstigatorDeath, EnchantLaunchDelay, EnchantLaunchTargets, EnchantMultiplier, EnchantPickOrder, EnchantPickReach, EnchantSlots, EnchantSplashBonus, EnchantStunAtPick,
+    EnchantInstigatorDeath, EnchantLaunchDelay, EnchantMultiplier, EnchantPickOrder, EnchantPickReach, EnchantSlots, EnchantSplashBonus, EnchantStunAtPick,
 };
 use royalesim::{EntityId, Team};
 
@@ -141,8 +141,6 @@ fn shipped() -> BattleConfig {
 /// The shipped config with one or more enchant arms named by the test.
 fn with(f: impl FnOnce(&mut Calib)) -> BattleConfig {
     let mut cfg = shipped();
-    // client 15.535.29's measurements: the targets picked at the look (enchant.LAUNCH_TARGETS' own tests are enchant_claim.rs).
-    cfg.calib.enchant_launch_targets = EnchantLaunchTargets::PickedAtLook;
     f(&mut cfg.calib);
     cfg
 }
@@ -431,13 +429,9 @@ fn reach_scene(cfg: BattleConfig, dx: i32) -> Option<(u32, bool)> {
     got.first().map(|&(k, t)| (k - f, t == knight))
 }
 
-/// enchant.PICK_REACH = centre_start_of_tick_7550 (shipped for clients 16.402 and 16.635 until parity r94; client 15.535.29's), named.
-/// Plant: enchant_reach_7500.
+/// enchant.PICK_REACH's named start-of-tick reaches (centre_7000, centre_7750). Plant: enchant_reach_7500.
 #[test]
 fn the_reach_on_start_of_tick_positions() {
-    let c7550 = || with(|c| c.enchant_pick_reach = EnchantPickReach::Centre7550);
-    assert_eq!(reach_scene(c7550(), 7537), Some((27, true)), "7537: picked on F + 20 (the bound lies in [7536.9, 7560))");
-    assert_eq!(reach_scene(c7550(), 7560), None, "7560: not picked on F + 20");
     assert_eq!(reach_scene(with(|c| c.enchant_pick_reach = EnchantPickReach::Centre7000), 7537), None, "centre_7000, named: 7537 is out");
     assert_eq!(reach_scene(with(|c| c.enchant_pick_reach = EnchantPickReach::Centre7750), 7560), Some((27, true)), "centre_7750, named: 7560 is in");
 }

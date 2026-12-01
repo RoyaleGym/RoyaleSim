@@ -477,9 +477,9 @@ fn area_spells_hit_air_and_ground_enemies_and_never_friends() {
         let tap = stage();
         // The Minions' members 1 and 2 still wait out their stagger here; the shipped formation.STAGGER_WAIT =
         // client16402_untargetable_immovable_unhittable spares a waiting member (tests/test_stagger_wait.py), so this
-        // test of a spell's victims runs the arm it was written on.
+        // test of a spell's victims runs the engine's deploying wait, where a waiting member is hit.
         let mut cfg = config_pre_flip();
-        cfg.calib.formation_stagger_wait = royalesim::state::StaggerWait::Client16402;
+        cfg.calib.formation_stagger_wait = royalesim::state::StaggerWait::Deploying;
         let c = cast_scenario(
             cfg,
             Team::Blue,

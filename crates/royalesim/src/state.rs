@@ -4488,9 +4488,6 @@ calib_enum!(
     /// enchant.LAUNCH_TARGETS -- which friends a Rune Giant's launch goes to (state.rs `enchant_pass_with`,
     /// `enchant_claim`, `launch_due_enchants`)
     EnchantLaunchTargets {
-        /// The engine's: a launch goes to the friends the look picked, 7 ticks before it (enchant.LAUNCH_DELAY); a pick
-        /// dead by the launch is skipped and its place goes unused until the next look.
-        PickedAtLook = "picked_at_look",
         /// Client 16.635 (parity r102, Live's 16.635 battles: 760 of 762 Rune Giant launches went to these friends, 633 to
         /// the look's picks, none to the look's picks alone): on the claim tick, the tick before the launch, after the
         /// tick's moves, his targets are gathered anew (`enchant_claim`): the nearest friends the look's filter takes whose
@@ -4968,8 +4965,6 @@ calib_enum!(
     /// hide.DRILL_UNDER_HELD -- who keeps an Evo Goblin Drill's building that went under (target.rs `drill_under_dropped`,
     /// read by `can_target` and `decide`).
     DrillUnderHeld {
-        /// The engine's: the building gone under follows hide.HELD_THROUGH_HIDE, as a Tesla does.
-        Kept = "kept",
         /// Client 16.635 (parity r98, the oracle's il-mg-16635 set: 62 of 62 holders had let it go by the under tick + 1,
         /// 34 on it exactly; the engine kept 62 of 62): every holder lets it go on its first Target phase after it went
         /// under, whatever hide.HELD_THROUGH_HIDE says.
@@ -5109,8 +5104,6 @@ calib_enum!(
     /// hide.LANE_SWITCH_UNDER_TICK -- when a Mighty Miner's lane switch puts him under ground (state.rs `lane_under_now` /
     /// `lane_pass`).
     LaneSwitchUnderTick {
-        /// The engine's: he goes under ground on his first underground step, the tick after his trigger.
-        FirstStep = "first_step",
         /// Client 16.635 (parity r97, the oracle's il-mg-16635 set: 7 lane switches took a hit on the trigger tick in the
         /// engine and none in the client): he goes under ground at the end of his trigger tick's Move, so nothing resolved
         /// on it lands.
@@ -5241,8 +5234,6 @@ calib_enum!(
     /// hide.DRILL_DIG_POINT -- where an Evo Goblin Drill's building comes up after a hide (state.rs `drill_pass`,
     /// `drill_dig_to`, DrillRun::from).
     DrillDigPoint {
-        /// The engine's: an Evo Goblin Drill's building comes up where it went under.
-        Stays = "stays",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): on the 18th tick after it went under it moves to one
         /// of the 8 knight offsets (+-2000, +-3000) / (+-3000, +-2000) inside the arena whose centre distance to the
         /// nearest live enemy crown tower equals its own, never back to the spot it stood on before its last move, the one
@@ -5260,9 +5251,6 @@ calib_enum!(
     /// hide.DRILL_LINE_TEST -- the hitpoints an Evo Goblin Drill's building tests its next hide line on (state.rs
     /// `drill_pass`, Scratch::drill_line_hp).
     DrillLineTest {
-        /// The engine's: an Evo Goblin Drill's building tests its next hp line at the end of Resolve on this tick's
-        /// hitpoints, its hits included (`drill_pass`).
-        PostHitHitpoints = "post_hit_hitpoints",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): it tests the line on its hitpoints after this tick's
         /// LifeTime drain and before this tick's hits (Scratch::drill_line_hp, recorded at the end of the Status phase), so
         /// a hit's crossing is seen on the next tick, which drains once more and goes under: 22 of 22 hit crossings, 12 of
@@ -7718,8 +7706,6 @@ calib_enum!(
     /// enchant.PICK_REACH -- how far a friend may stand to be picked (`enchant_candidates`), centre to centre on
     /// start-of-tick positions: DistanceToGetTargets plus an extra, native.
     EnchantPickReach {
-        /// 7000 + 550. Measured on client 15.535.29: the bound lies in [7536.9, 7560), and 7550 is an interim inside it.
-        Centre7550 = "centre_start_of_tick_7550",
         /// DistanceToGetTargets alone: refuted (a friend at 7337.6 was picked).
         Centre7000 = "centre_7000",
         /// 7750: refuted (a friend at 7560 was not picked).
@@ -10450,8 +10436,6 @@ calib_enum!(
     /// enchant.ON_BUFF_HOLD_ATTRACT -- whether a pull (a Tornado's) moves a Rune Giant inside his enchant launch's hold
     /// (`enchant_hold`, the conditional NO_MOVE).
     OnBuffHoldAttract {
-        /// The engine's: the pull moves him.
-        Pulled = "pulled",
         /// Client 16.635 (parity r90, live15n): the hold's NO_MOVE stops the pull too, as for the Little Prince's press hold
         /// (status.GUARD_PRESS_ATTRACT).
         Client16635UnpulledThroughHold = "client16635_unpulled_through_hold",
@@ -10584,8 +10568,6 @@ calib_enum!(
     /// hide.TUNNEL_SHOT -- a homing shot in flight at a unit that goes under ground (entity.rs `underground`: a Mighty Miner's
     /// lane switch, state.rs `lane_pass`).
     TunnelShot {
-        /// The engine's: it follows him under ground and lands on him, once he is up again if it is still flying.
-        Lands = "lands",
         /// Client 16.635 (parity r95, the oracle's il-mg-16635 set): it is dropped, as hide.DRILL_UNDER_SHOT's measured
         /// arm drops one at a hidden Evo Goblin Drill: it flies to where he went under and lands on nothing (a splash shot
         /// still bursts there). 7 of 7 first divergences on a Mighty Miner were a sim-only hit 3-9 ticks after he surfaced.
@@ -11065,11 +11047,8 @@ calib_enum!(
         /// Today's engine: the wait is part of the deploy, so a waiting member is targeted and
         /// moved by the separation scan like any deploying unit.
         Deploying = "deploying",
-        /// Measured on the 16.402 corpus: no attacker can target it (target.rs `can_target`) and
-        /// the 16.402 move pass leaves it where it is. Its body still stands in the way, so a unit
-        /// overlapping it is pushed off it. When the wait ends it is an ordinary deploying unit.
-        Client16402 = "client16402_untargetable_immovable",
-        /// client16402_untargetable_immovable, and no hit lands on it while it waits (combat.rs `stagger_untouchable`:
+        /// A waiting member is untargetable and left where it is (no separation scan moves it), and no hit lands on it
+        /// while it waits (combat.rs `stagger_untouchable`:
         /// a splash, a spell's area, a death's damage, a strike). Client 16.402 (parity's r65 census over the ob5 live
         /// set: waiting members took 0 hp drops on about 30,000 frames; in 135 cases a same-side unit within 1200 was
         /// hurt on the frame and the waiting member was spared every time, where already-deploying units were hit in
@@ -11079,25 +11058,14 @@ calib_enum!(
 );
 
 impl StaggerWait {
-    /// A waiting member is untargetable and left where it is (both 16.402 arms).
+    /// A waiting member is untargetable and left where it is.
     pub fn waits(self) -> bool {
-        matches!(self, StaggerWait::Client16402 | StaggerWait::Client16402Unhittable)
+        self == StaggerWait::Client16402Unhittable
     }
 }
 calib_enum!(
     /// formation.GROUND_Y_CLAMP -- see `BattleState::ground_y_range`.
     GroundYClamp {
-        /// The measured per-side range: a ground member's absolute y clamped into
-        /// [lowest deployable row's near edge, highest one's centre] of the tap's
-        /// tile column for side 0 and, for side 1, [lowest row's centre - 1, highest
-        /// row's near edge] -- which is not the rotation of side 0's (one native unit
-        /// LOOSER at the river, a full row shorter at the back edge) -- unless the
-        /// range spans half the arena or more. Measured live on both of side 1's
-        /// bounds: the Red Goblins of capture 20260918-164951-B hold their rear pair
-        /// on 31000, not the 31261 the rotated formula gives, and those of capture
-        /// 20260918-121158 t2439 stand on the river bound's 17499, not the rotation's
-        /// 17500. Side 0's range is the formula's; no clean corpus group pins it.
-        Client16402DeployColumnRange = "client16402_deploy_column_range",
         /// Side 0's formula in the OWNER's frame for both seats: the seat-symmetric
         /// arm (tests/common `symmetric_config`), within one native unit of the
         /// measurement at the river and a Red back-row deploy's rear members up to
@@ -11576,15 +11544,8 @@ calib_enum!(
         /// The engine before this key, fitted on client 15.535.29's taps at y 3500 and up: no centre in the king's
         /// columns below row 5 and no member in them below y 4000, the back row included.
         Closed = "closed",
-        /// Measured on client 16.402 (the live population): the back row (owner's frame y below 1000) is open; the
-        /// king's zone and the members' king rule cover the king's own rows only. 10 of 10 Royal Recruits taps on the
-        /// back row ((8500 | 9500, 500) for side 0) stand there, the six on y 250 / 750 centred on the tap (x 2500 to
-        /// 16500, or 1499 to 15499 with the left half's ground offset), where the engine moved the line four tiles up
-        /// (y 4250 / 4750), an end clamped at the arena's edge: 4,190 to 4,803 native off on the deploy frame. The 15.535.29
-        /// fit is unchanged (its taps put no member below 1000).
-        Client16402Open = "client16402_open",
         /// Measured on client 16.635 (parity r102: the oracle's il-mg-16635 set and recorded 16.635 ladder battles):
-        /// client16402_open, and the members' king rule starts at the third row (formation.rs LINE_KING_MEMBER_FLOOR_Y,
+        /// the back row behind the king is open to the line, and the members' king rule starts at the third row (formation.rs LINE_KING_MEMBER_FLOOR_Y,
         /// y 2000): a line whose centre stands beside the king on the second row (x 6500 or 11500, y 1500) stays there,
         /// two of its members in the king's columns. One Royal Recruits play in the il-mg set (side 1, (11500, 30500)):
         /// the six stood on y 30249 / 30749 centred on the tap, where the engine moved the line onto the back row
@@ -11877,8 +11838,6 @@ calib_enum!(
     /// hide.HELD_THROUGH_HIDE -- see target.rs `can_target` and `decide`: what a unit holding a hiding building (the
     /// Tesla) does when it goes under.
     HeldThroughHide {
-        /// The engine before this key: a building under ground is nobody's target, a kept one included; the holder rescans.
-        Dropped = "dropped",
         /// The holder keeps it through its hide and its rise: a melee or buildings-only walker always, a projectile
         /// attacker while it stays within its keep reach; a scan never takes a building that is under. Client 16.402
         /// (parity's r67 census of the ob6 live set: 16 of 21 holders kept it for the whole hidden run, 14 to its rise;
@@ -12021,8 +11980,6 @@ calib_enum!(
     /// formation.LINE_TERRITORY -- the ground the place of a line may stand on (formation.rs `line_centre`, `line_centre_client`,
     /// their `may_stand`; state.rs `formation_members_with`).
     LineTerritory {
-        /// The engine's: the owner's half (a ground point short of LINE_OWN_HALF_Y).
-        OwnHalf = "own_half",
         /// Client 16.402: wherever the card's territory reaches (arena.rs `territory_zone`), an opened pocket included.
         Client16402TroopTerritory = "client16402_troop_territory",
     }
@@ -12128,8 +12085,6 @@ calib_enum!(
     /// formation.MEMBER_WATER_POINT -- a ground summon member's ring (or explicit-offsets) point on water (state.rs
     /// `formation_members_with`).
     MemberWaterPoint {
-        /// The engine's: moved to the nearest passable ground first.
-        NearestPassableGround = "nearest_passable_ground",
         /// Client 16.402: created on its point, on the water; it walks off it.
         Client16402KeptOnWater = "client16402_kept_on_water",
     }
@@ -12277,8 +12232,6 @@ calib_enum!(
     /// enchant.ON_BUFF_HOLD_CONTACT -- the Rune Giant in his enchant's hold (entity.rs `enchant_hold`; state.rs
     /// `phase_path16402_for`'s own_scan_off).
     OnBuffHoldContact {
-        /// The engine's: the hold stops his step; his separation scan still runs.
-        Pushed = "pushed",
         /// Client 16.402: no separation scan of his own while he holds; still a body to others.
         Client16402Unpushed = "client16402_unpushed",
     }
@@ -12475,8 +12428,6 @@ calib_enum!(
     /// hide.HIDING_DAMAGE_WINDOW -- a hiding building's damage after it goes under (state.rs `hide_pass`; entity.rs
     /// `hide_shut`; its HideState::Hidden timer).
     HidingDamageWindow {
-        /// The engine's: immune (hide.HIDDEN_IMMUNE_TO_DAMAGE) from the tick it goes under.
-        ShutAtHide = "shut_at_hide",
         /// Client 16.402: it takes every hit for its HideTimeMs after it goes under (H .. H + 16); immune from H + 17.
         Client16402HideTime = "client16402_hide_time",
     }
@@ -12619,8 +12570,6 @@ calib_enum!(
     /// enchant.ON_BUFF_HOLD_WALK -- a Rune Giant in his launch's hold (enchant.ON_BUFF_PAUSE = client16402_conditional_no_move)
     /// whose target is in his reach, with no swing under way (state.rs `phase_path16402_for`, the in-reach test and the aim).
     EnchantOnBuffHoldWalk {
-        /// The engine's: he stands from the tick his target enters his reach and swings when the hold ends.
-        StandsInReach = "stands_in_reach",
         /// Client 16.402 (parity r80, live13): he walks on into and past his reach, his route kept and then straight at his
         /// target's centre, until the hold ends; his swing starts where he stands on L + 14.
         Client16402WalksOn = "client16402_walks_on",
@@ -12957,9 +12906,6 @@ calib_enum!(
     /// formation.ARMY_GENERAL_CLAMP -- whether the Evo Skeleton Army's General's point takes the ring's clamps, the tap
     /// column's y range (formation.GROUND_Y_CLAMP) and the arena-bounds margin (state.rs `enqueue_with`).
     ArmyGeneralClamp {
-        /// The engine's: it is laid at its offset (1000 behind, owner's frame) from the ring centre with no clamp, so a
-        /// back-row play puts it past the arena's back edge.
-        Unclamped = "unclamped",
         /// Client 16.402 (parity r85, live14): its point takes the soldiers' clamps, the column's y range, then the
         /// arena-bounds margin (half a cell inside every edge).
         Client16402RingClamps = "client16402_ring_clamps",
@@ -17485,11 +17431,6 @@ pub const LIFE_WAKE_BUILDING_EXTRA: i64 = 228;
 /// a threshold on the difference or a rounding of the points is open.
 pub const LIFE_SIDE_TIE_CUT: i64 = 14;
 
-/// enchant.PICK_REACH = centre_start_of_tick_7550: how much further than DistanceToGetTargets (7000) a friend may stand,
-/// centre to centre, to be picked by the Rune Giant, native. Measured on client 15.535.29: a friend at 7536.9 was picked
-/// and one at 7560.0 was not, so the bound lies in [7536.9, 7560); 550 is an interim inside it.
-pub const ENCHANT_PICK_REACH_EXTRA: i64 = 550;
-
 /// enchant.PICK_REACH = centre_7750's extra, native (a refuted arm, kept runnable).
 pub const ENCHANT_PICK_REACH_EXTRA_7750: i64 = 750;
 
@@ -20999,7 +20940,6 @@ impl BattleState {
         let e = &self.ents;
         #[cfg(not(clash_plant = "enchant_reach_7500"))]
         let extra = match self.cfg.calib.enchant_pick_reach {
-            EnchantPickReach::Centre7550 => ENCHANT_PICK_REACH_EXTRA,
             EnchantPickReach::Centre7000 => 0,
             EnchantPickReach::Centre7750 => ENCHANT_PICK_REACH_EXTRA_7750,
             EnchantPickReach::Client16635AfterMove7000PlusFriendRadius => 0,
@@ -40691,7 +40631,7 @@ impl BattleState {
                 let mut p = Vec2::new(tap.x + dx - a.general_offset_x, tap.y + dy - a.general_offset_y);
                 let y_range = match self.cfg.calib.formation_ground_y_clamp {
                     GroundYClamp::None => None,
-                    GroundYClamp::Client16402DeployColumnRange | GroundYClamp::Client16635DeployColumnRangeOwnBuildings | GroundYClamp::DeployColumnRangeOwnFrame => self.ground_y_range(team, idx, tap),
+                    GroundYClamp::Client16635DeployColumnRangeOwnBuildings | GroundYClamp::DeployColumnRangeOwnFrame => self.ground_y_range(team, idx, tap),
                 };
                 if let Some((lo, hi)) = y_range {
                     p.y = if p.y <= lo { lo } else { p.y.min(hi) };
@@ -40906,9 +40846,10 @@ impl BattleState {
                     let client_search = calib.line_centre_search == LineCentreSearch::Client15535InterleavedFirstRing && (team == Team::Blue || reflect);
                     #[cfg(clash_plant = "line_centre_ring_walk")]
                     let client_search = false;
-                    // formation.LINE_KING_BACK_ROW = client16402_open: the back row behind the king is open to the line.
+                    // formation.LINE_KING_BACK_ROW = client16635_second_row_members: the back row behind the king is open to the
+                    // line.
                     #[cfg(not(clash_plant = "line_back_row_closed"))]
-                    let back_open = matches!(calib.line_king_back_row, LineKingBackRow::Client16402Open | LineKingBackRow::Client16635SecondRowMembers);
+                    let back_open = calib.line_king_back_row == LineKingBackRow::Client16635SecondRowMembers;
                     #[cfg(clash_plant = "line_back_row_closed")]
                     let back_open = false; // PLANT (regression): the new arm still keeps the line off the back row.
                     // formation.LINE_KING_BACK_ROW = client16635_second_row_members: the members' king rule starts at the third
@@ -40968,7 +40909,7 @@ impl BattleState {
                 }
                 let ground_tap = tap.add(ground_delta);
                 let y_range = match calib.formation_ground_y_clamp {
-                    GroundYClamp::Client16402DeployColumnRange | GroundYClamp::Client16635DeployColumnRangeOwnBuildings | GroundYClamp::DeployColumnRangeOwnFrame => self.ground_y_range(team, idx, tap),
+                    GroundYClamp::Client16635DeployColumnRangeOwnBuildings | GroundYClamp::DeployColumnRangeOwnFrame => self.ground_y_range(team, idx, tap),
                     GroundYClamp::None => None,
                 };
                 // The arena-bounds clamp, native: half a cell inside every edge.
@@ -41084,13 +41025,13 @@ impl BattleState {
             // Side 0's formula: lo over the rows' near edges, hi over their centres.
             // Own frame = absolute for Blue.
             (GroundYClamp::DeployColumnRangeOwnFrame, _)
-            | (GroundYClamp::Client16402DeployColumnRange | GroundYClamp::Client16635DeployColumnRangeOwnBuildings, Team::Blue) => {
+            | (GroundYClamp::Client16635DeployColumnRangeOwnBuildings, Team::Blue) => {
                 (deployable.iter().map(|r| r * tile).min()?, deployable.iter().map(|r| r * tile + tile / 2).max()?)
             }
             // Side 1's formula as measured: lo over the rows' centres, minus one, hi
             // over their near edges -- in ABSOLUTE rows, then turned into the owner's
             // frame (y_own = H - y_abs).
-            (GroundYClamp::Client16402DeployColumnRange | GroundYClamp::Client16635DeployColumnRangeOwnBuildings, Team::Red) => {
+            (GroundYClamp::Client16635DeployColumnRangeOwnBuildings, Team::Red) => {
                 let abs_rows = deployable.iter().map(|r| rows - 1 - r);
                 let lo_abs = abs_rows.clone().map(|r| r * tile + tile / 2).min()? - 1;
                 let hi_abs = abs_rows.map(|r| r * tile).max()?;

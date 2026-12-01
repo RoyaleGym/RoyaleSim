@@ -37,7 +37,7 @@ DECK = ["Goblins", "Knight", "Minions", "Archer", "Giant", "Musketeer", "Cannon"
 IDS = list(range(len(DECK)))
 CARD = {"Goblins": 0, "Knight": 1, "Minions": 2}
 KEY = "placement.TROOP_TOWER_TAPS"
-STAGGER = {"formation.STAGGER_WAIT": json.dumps("client16402_untargetable_immovable")}
+STAGGER = {"formation.STAGGER_WAIT": json.dumps("client16402_untargetable_immovable_unhittable")}
 W, H = 18000, 32000
 TOL = 20
 # ENTITY_FIELDS: 1 team, 4 tower_slot, 5 x, 6 y

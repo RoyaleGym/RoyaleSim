@@ -28,9 +28,9 @@ fn n(x: i32, y: i32) -> Vec2 {
 fn scene(arm: ShotAtHidingBuilding) -> (i32, bool) {
     let mut cfg = config();
     cfg.calib.shot_at_hiding_building = arm;
-    // Client 15.535.29's window (this file's reading; client 16.402's hide.HIDING_DAMAGE_WINDOW = client16402_hide_time takes
-    // every hit for HideTimeMs after the hide, tests/hide.rs), so the dropped arm still drops the bomb.
-    cfg.calib.hide_hiding_damage_window = HidingDamageWindow::ShutAtHide;
+    // The shipped hide.HIDING_DAMAGE_WINDOW = client16402_hide_time takes every hit for HideTimeMs after the hide
+    // (tests/hide.rs), and this bomb lands inside it.
+    assert_eq!(cfg.calib.hide_hiding_damage_window, HidingDamageWindow::Client16402HideTime);
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
     s.spawn_unit(Team::Blue, "Tesla", n(14000, 14000), None).expect("the Tesla");
@@ -67,9 +67,6 @@ fn a_bomb_in_flight_lands_on_the_tesla_gone_under() {
     let (loss, under) = scene(ShotAtHidingBuilding::Client15535Lands);
     assert!(under, "the scene drifted: the Tesla was not under when the bomb landed");
     assert!(loss > 100, "client15535_lands: the Tesla lost {loss} on the bomb's tick");
-    let (old, old_under) = scene(ShotAtHidingBuilding::Dropped);
-    assert!(old_under, "the scene drifted under the old arm");
-    assert!(old < 10, "dropped: the hidden Tesla lost {old}, more than its drain");
 }
 
 #[test]
