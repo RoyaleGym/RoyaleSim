@@ -3,6 +3,65 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.60 (2026-12-01)
+
+- 23 more settings default to the current client's behaviour, each measured against its recorded battles (19 of the
+  settings are new, marked new):
+  - An Evo Royal Ghost puts its pair down only on a hit that ends a swing begun while it was hidden (its first hit
+    always does); a swing begun while it was still visible makes none (`targeting.GHOST_PAIR_HIDDEN`, new).
+  - A straight shot (a Bowler's boulder, an Executioner's axe, a Hunter's pellet) passes over a Little Prince guard in
+    its charge and for a few ticks after it lands, instead of being spent on it (`combat.GUARD_LANDING_STRAIGHT_SHOT`,
+    new).
+  - The Evo P.E.K.K.A.'s kill heal sizes every victim by its card's hitpoints at level 10 of the Common ladder, a
+    champion included (`combat.KILL_HEAL_SIZE_LEVEL`, new).
+  - After her warp back, the Boss Bandit's next sight of a target is a first sight from where she landed, so she can
+    dash at it again (`combat.WARP_BACK_DASH_SIGHT`, new).
+  - A rolling spell hits a troop only when the troop's body reaches strictly inside the rolling box, and a building or a
+    crown tower by its square (`spells.ROLLING_HIT_SHAPE`, new value `"client16635_troop_strict_building_square"`).
+  - The Evo Firecracker's fireworks start, pulse and end a tick later (`spells.FIREWORKS_SCHEDULE`, new).
+  - A unit caught by an Evo Giant Snowball cannot be targeted while it rides the ball (`spells.CAPTURE_TARGETABILITY`,
+    new).
+  - An Evo Tesla's ring takes an ordinary building by its square, strictly inside the ring; troops and crown towers as
+    before (`spells.RING_BUILDING_REACH`, new).
+  - A pulsing spell's crown-tower damage is worked out per second and then shared between its pulses, so the Tornado's
+    pulse deals 40, not 41, to a tower at level 16 (`status.CROWN_PULSE_SHARE`, new).
+  - An Evo Tesla's ring stop also stuns: the unit drops its target and picks again once it is free
+    (`status.RING_STOP_LANDING`, new).
+  - A Phoenix egg that would land on water stands on the nearest land (`spawner.DEATH_PROJECTILE_WATER_POINT`, new).
+  - A kamikaze that launches itself on the tick a Hero Ice Wizard's shot lands is no longer the hero's kill
+    (`spawner.ICE_KILL_LAUNCH`, new).
+  - A Lava Pup or a Golemite sliding out of its dying troop near an arena edge stops 250 inside the edge
+    (`spawner.TROOP_SLIDE_END`, new).
+  - A line spawn's members may stand on the second row behind the King (`formation.LINE_KING_BACK_ROW`, new value
+    `"client16635_second_row_members"`).
+  - An arc rider's offset reads its mount's heading through the game's octant table instead of the nearest whole degree
+    (`rider.OFFSET_DEGREE`, new).
+  - An enchanter gathers its targets again on the tick before its launch, from the friends then in reach
+    (`enchant.LAUNCH_TARGETS`, new).
+  - A Hero Ice Wizard's ice cube and the Goblin Demolisher's kamikaze form are no longer read as doomed by the shots in
+    flight at them, so attackers keep and take them (`targeting.DOOMED_LIFETIME_TARGET`, new).
+  - The King tower, as the princess towers do, keeps a target past its reach only once its attack cycle has passed its
+    first tick (`targeting.TOWER_HOLD_HIT_STARTED`, new value `"client16635_king_too"`).
+  - A homing shot works out its arrival once and counts it down; an attacker deciding whether a target is already doomed
+    reads that (`targeting.DOOMED_ETA`, new).
+  - A Hero Ice Wizard's ice cube appearing or melting makes its side's ground troops re-plan their step
+    (`pathfinding.ICE_CUBE_REPLAN`, new).
+  - The Evo Dart Goblin's poison pulses a tick later (`combat.DART_POISON_PULSE`, new value
+    `"client16635_pulses_tick_later"`).
+  - The Hunter's pellets spread at the angles the game's sine table gives (`combat.FAN_AIM_TURN`, new).
+  - A Hero Wizard who was attacking when his lift's descent comes takes one step toward his target, then stands for his
+    next swing (`status.LIFT_DESCENT_STEP`, new).
+- Three new settings whose defaults are unchanged: `status.LEVEL_SET_PHASE` (default `"status_phase"`, also
+  `"client16635_after_hits"`), `combat.COLLISION_HITS` (default `"every_unit_in_reach"`, also
+  `"client16635_first_unit"`) and `match.DELAYED_PLAY_HAND` (default `"cycles_at_run"`, also
+  `"client16635_cycles_at_touch"`: with a command delay, a played card leaves the hand at the touch, so the card it
+  brings in can be played before the first one runs, while the elixir and the units still go when it runs).
+- Each older behaviour stays available as that setting's old value, and `client_arms("15.535.29")` and `replay_parity`
+  keep the older client's values for its battles.
+- A battle or bank saved by 0.1.59 loads on 0.1.60, but it keeps the settings it was saved with, so it plays the 23
+  changes above the old way. The new settings read their old values from a save that lacks them. Save banks again on
+  0.1.60 to get the new behaviour.
+
 ## 0.1.59 (2026-11-25)
 
 - 3 more settings default to the current client's behaviour, each measured against its recorded battles (2 of the
