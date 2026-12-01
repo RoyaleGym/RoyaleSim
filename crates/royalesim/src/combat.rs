@@ -114,6 +114,30 @@ fn ice_firer(cards: &CardDb, firer_card: Option<u16>) -> bool {
     firer_card.is_some_and(|c| matches!(cards.get(c).ability.as_ref().map(|a| &a.effect), Some(crate::card::AbilityEffect::IceCube(_))))
 }
 
+/// spawner.ICE_KILL_LAUNCH = client16635_launch_not_a_kill: is `v` a kamikaze whose own launch took it this tick (its
+/// lethal self-hit, `Hit::own`, among the hits `before` the shot's; or its hitpoints already gone, as a launch the
+/// sequential pass landed at once leaves them), so that a Hero Ice Wizard shot landing on it is not the hero's kill
+/// (state.rs `ice_kills`)? The client's kamikaze is gone at its launch, before the tick's shots land, and its hero's kill
+/// branch hears only a death its hit made. Measured on client 16.635 (parity r102, the oracle's il-mg-16635 set):
+/// 2054d4dc t474, an Electro Spirit that launched on the tick the waiting hero's first shot landed on it; the client's
+/// cube came on the landing + 6 behind the Rage Barbarian the same shot slowed, found by its mark, and none behind the
+/// spirit. 0 against. PLANT (regression) ice_kill_launch_counted: the new arm still counts the launch as the hero's kill.
+fn launched_kamikaze(ents: &Entities, cards: &CardDb, calib: &Calib, before: &[Hit], v: EntityId) -> bool {
+    #[cfg(not(clash_plant = "ice_kill_launch_counted"))]
+    let on = calib.ice_kill_launch == crate::state::IceKillLaunch::Client16635LaunchNotAKill;
+    #[cfg(clash_plant = "ice_kill_launch_counted")]
+    let on = {
+        let _ = calib.ice_kill_launch;
+        false
+    };
+    if !on || !ents.is_alive(v) {
+        return false;
+    }
+    let vi = v.index as usize;
+    let left = ents.hp[vi].max(0) + ents.shield[vi].max(0);
+    cards.get(ents.card[vi]).kamikaze && (left == 0 || before.iter().any(|h| h.own && h.target == v && h.amount >= left))
+}
+
 /// An in-flight projectile: a homing shot, or a straight one (`straight`).
 ///
 /// NOT `Copy`: a straight shot's hit set (`Straight::hit`), a Vec, rides on it.
@@ -253,6 +277,13 @@ pub struct Projectile {
     /// when Some.
     #[serde(default)]
     pub bounce: Option<BounceHop>,
+    /// targeting.DOOMED_ETA = client16635_launch_floor: the ETA in ms this shot registered on its target for the doomed set,
+    /// and the target it registered on (state.rs `doom_eta_pass`: on the first Target phase the shot stands through, from
+    /// where it stands, combat.rs `launch_eta_ms`; counted down a tick each Target phase after). Read in place of the step
+    /// count while the shot still flies at that target (`doom_eta_ms`). None on every shot under the shipped steps.
+    /// `default` so a snapshot saved before it still loads, skipped when None, hashed only when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doom_eta: Option<(EntityId, i32)>,
 }
 
 /// A spear's trail (`Projectile::trail`): the thrower's card and level (the area is the card's `projectile_area`), the
@@ -709,6 +740,26 @@ fn fan_aim(src: Vec2, tgt: Vec2, dist: i32, deg: i64, team: Team) -> Vec2 {
     let den = (n as i128) * (TRIG_ONE as i128);
     let d = (dist / K) as i128;
     Vec2::new(((sx as i128 + rx * d / den) as i32) * K, ((sy as i128 + ry * d / den) as i32) * K)
+}
+
+/// combat.FAN_AIM_TURN = client16635_table_turn: the aim of a CheckCollisions fan pellet turned `deg` degrees off the
+/// bearing from `src` to `tgt`, `dist` (SUBTILES) out, in NATIVE units: `v = tgt - src` turned by the 1024 sine table
+/// (formation.rs `sin1024`), each axis truncated toward zero, then `src + trunc0(v' * dist / isqrt(v'.v'))`, scaled by
+/// the turned vector's own length. At 0 degrees it is `fan_aim`'s point. Read on the native grid in `team`'s frame, as
+/// `fan_aim` is. Measured on client 16.635 (parity r102, the oracle's il-mg-16635 set): 521 of 521 seen Hunter pellet
+/// aims in 61 volleys (all of the far seat's), where `fan_aim` gives 70; the two part by up to 6 at the 6500 range.
+pub fn fan_aim_table(src: Vec2, tgt: Vec2, dist: i32, deg: i64, team: Team) -> Vec2 {
+    let (sx, sy) = (native_in_frame(src.x, team), native_in_frame(src.y, team));
+    let (mut vx, mut vy) = (native_in_frame(tgt.x, team) - sx, native_in_frame(tgt.y, team) - sy);
+    if vx == 0 && vy == 0 {
+        (vx, vy) = (0, forward_dy(team) as i64);
+    }
+    let turn = deg as i32;
+    let (c, s) = (i64::from(crate::formation::sin1024(turn + 90)), i64::from(crate::formation::sin1024(turn)));
+    let (tx, ty) = ((c * vx - s * vy) / 1024, (s * vx + c * vy) / 1024);
+    let len = isqrt(tx * tx + ty * ty).max(1);
+    let d = i64::from(dist / K);
+    Vec2::new(((sx + tx * d / len) as i32) * K, ((sy + ty * d / len) as i32) * K)
 }
 
 /// THE POWER SHOT'S SIDE COPIES (card.rs `PowerShotDef`; `fire`, right after the middle): `count` copies of `side`,
@@ -1486,6 +1537,7 @@ pub fn fire(
             chain: None,
             bounce: None,
             pancake: false,
+            doom_eta: None,
         });
         return;
     }
@@ -1611,13 +1663,26 @@ pub fn fire(
                 let stream = calib.random_delay_stream == RandomDelayStream::Client15535BattleStream;
                 #[cfg(clash_plant = "random_delay_engine_stream")]
                 let stream = false; // PLANT (regression): the delays still draw from the engine's own generator.
+                // combat.FAN_AIM_TURN = client16635_table_turn: a CheckCollisions fan pellet's aim is turned by the 1024 sine
+                // table and scaled by its own length (`fan_aim_table`). Measured on client 16.635 (parity r102, the
+                // oracle's il-mg-16635 set): 521 of 521 seen Hunter pellet aims; `fan_aim` gave 5e219b15's +7 pellet
+                // (1311, 7410) for the client's (1311, 7405), so it passed an Ice Wizard 801 from its centre on t1290 that
+                // the client's hit at 799. PLANT (regression) fan_aim_exact_turn: the new arm still turns exactly.
+                #[cfg(not(clash_plant = "fan_aim_exact_turn"))]
+                let table_turn = pellets > 1 && rs.check_collisions && calib.fan_aim_turn == crate::state::FanAimTurn::Client16635TableTurn;
+                #[cfg(clash_plant = "fan_aim_exact_turn")]
+                let table_turn = false;
                 for k in 0..pellets {
                     // Each pellet of a fan is aimed at ProjectileRange on its own offset from
                     // the bearing to the target and released 2-5 ticks after its creation
                     // (`FAN_RELEASE_TICKS`); a single shot on the bearing, released at once.
                     // Under combat.PROJECTILE_COLLISIONS = client_columns a RandomDelay row's
                     // shot is released by its own draw instead (`release_hold`).
-                    let aim = fan_aim(src, tgt, rs.range, fan_offset_deg(k), team);
+                    let aim = if table_turn {
+                        fan_aim_table(src, tgt, rs.range, fan_offset_deg(k), team)
+                    } else {
+                        fan_aim(src, tgt, rs.range, fan_offset_deg(k), team)
+                    };
                     #[cfg(not(clash_plant = "fan_pellets_unheld"))]
                     let hold = if columns && stream && rs.random_delay_ms > 0 {
                         let tk = calib.tick_ms.max(1);
@@ -1687,6 +1752,7 @@ pub fn fire(
                         chain: None,
                         bounce: None,
                         pancake: false,
+                        doom_eta: None,
                     };
                     // THE CREATION TICK'S TEST (a one-way shot born on its launch point): the
                     // launch point against the start-of-tick positions, measured on client
@@ -1860,6 +1926,7 @@ pub fn fire(
             // THE BOUNCE (card.rs `BounceDef`, the Evo Bomber's): the bounces after this landing.
             bounce: card.evo.as_ref().and_then(|v| v.bounce).map(|b| BounceHop { left: b.count, range: b.range, from: pos, hit: Vec::new() }),
             pancake: false,
+            doom_eta: None,
         });
         return;
     }
@@ -2148,6 +2215,7 @@ pub fn launch_hook(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, tar
         chain: None,
         bounce: None,
         pancake: false,
+        doom_eta: None,
     });
 }
 
@@ -2218,6 +2286,13 @@ fn straight_hits(
     let spark = p.firer_card.is_some_and(|c| cards.get(c).spark.is_some());
     let Some(s) = p.straight.as_mut() else { return false };
     let ctx = SpellCtx { ents, hash, cards, calib, steps: &[], tick };
+    // combat.GUARD_LANDING_STRAIGHT_SHOT = client16635_bodiless_passed_over: a Little Prince guard in its charge or its
+    // bodiless landing window is passed over without joining the shot's hit set (below). PLANT (regression)
+    // straight_shot_meets_landed_guard: the new arm still meets it.
+    #[cfg(not(clash_plant = "straight_shot_meets_landed_guard"))]
+    let bodiless = calib.guard_landing_straight_shot == crate::state::GuardLandingStraightShot::Client16635BodilessPassedOver;
+    #[cfg(clash_plant = "straight_shot_meets_landed_guard")]
+    let bodiless = false;
     // What `resolve` drops a hit on (`untouchable_now`), read from the same keys.
     #[cfg(not(clash_plant = "straight_shot_meets_under_ground"))]
     let underground_immune = calib.spawn_pathfind_body == SpawnPathfindBody::Untouchable;
@@ -2254,6 +2329,20 @@ fn straight_hits(
     let square = false;
     let broad = if square { hash.max_radius() * 1415 / 1000 + 1 } else { hash.max_radius() };
     hash.neighbours_within(ents, at, s.reach + broad, nb);
+    // combat.COLLISION_HITS = client16635_first_unit: a CheckCollisions shot's test ends at its first hit (below), the
+    // units in reach taken in creation order. Measured on client 16.635 (parity r102, the oracle's il-mg-16635 set): of 9
+    // Hunter pellet tests with two or more enemies in reach (6 creation-tick tests, 3 in flight), each hit one unit: a
+    // volley made beside two to three 130-hp Bats or Skeletons lost one pellet a unit (9be03666 t451: 3 pellets for 3,
+    // where every_unit_in_reach spends one on all three and its +7 pellet flies on to kill an Ice Wizard on t462 that the
+    // client's never meets). The older unit took the hit in 2 of the 3 flight tests; in 7d1fd1b1 t3345 the younger of two
+    // Bats deployed together did. PLANT (regression) collision_hits_every_unit: the new arm still hits every unit in reach.
+    #[cfg(not(clash_plant = "collision_hits_every_unit"))]
+    let first_only = s.stop_on_hit && calib.collision_hits == crate::state::CollisionHits::Client16635FirstUnit;
+    #[cfg(clash_plant = "collision_hits_every_unit")]
+    let first_only = false;
+    if first_only {
+        nb.sort_unstable_by_key(|&v| ents.creation_seq[v as usize]);
+    }
     let mut any = false;
     for &v in nb.iter() {
         let v = v as usize;
@@ -2269,6 +2358,15 @@ fn straight_hits(
         }
         // combat.GUARD_BIRTH_PASS_THROUGH = client16402_passed_over: and a guard on its birth frames.
         if ents.passes_over(v) {
+            continue;
+        }
+        // combat.GUARD_LANDING_STRAIGHT_SHOT = client16635_bodiless_passed_over: and a guard in its charge (`strike_skip`)
+        // or its landing's bodiless window (combat.GUARD_LANDING_AREA's, through its arrival + 4: entity.rs
+        // `landing_unscanned`), so a shot still over it after the window takes it then. Measured on Live's battles (clients
+        // 16.635 and 16.402, parity r102): of 13 landed guards a Bowler took, the first loss fell on the last dash frame + 4
+        // (the arrival + 5) in 10 and earlier in none; the engine took 20261103-220452-A's boulder on the last dash frame + 3
+        // (t691, the client's t692).
+        if bodiless && (ents.strike_skip.get(v).copied().unwrap_or(false) || ents.landing_unscanned(v, tick, false)) {
             continue;
         }
         // movement.SPAWN_PATHFIND_BODY = untouchable and hide.HIDDEN_IMMUNE_TO_DAMAGE: it passes a unit
@@ -2331,6 +2429,10 @@ fn straight_hits(
         }
         #[cfg(clash_plant = "range_shot_unpushed")]
         let _ = (&ctx, s.push_all); // PLANT (regression): a straight shot's Pushback moves nothing.
+        // combat.COLLISION_HITS = client16635_first_unit: one unit a test.
+        if first_only {
+            break;
+        }
     }
     any
 }
@@ -2831,7 +2933,10 @@ pub fn step_projectiles(
             }
             add_splash_bonus(ents, calib, &mut dmg.hits[from..], bonus, p.target);
             if let Some(f) = p.firer.filter(|_| ice_firer(cards, p.firer_card)) {
-                let victims: Vec<EntityId> = dmg.hits[from..].iter().map(|h| h.target).collect();
+                // spawner.ICE_KILL_LAUNCH = client16635_launch_not_a_kill: a kamikaze that launched this tick died by its own
+                // launch, not by this shot (`launched_kamikaze`).
+                let victims: Vec<EntityId> =
+                    dmg.hits[from..].iter().map(|h| h.target).filter(|&v| !launched_kamikaze(ents, cards, calib, &dmg.hits[..from], v)).collect();
                 dmg.firers.extend(victims.into_iter().map(|v| (f, v)));
             }
             // hide.SHOT_AT_HIDING_BUILDING = client15535_lands: the splash's hit on the building the shot was fired at
@@ -2951,6 +3056,7 @@ pub fn step_projectiles(
                     chain: None,
                     bounce: None,
                     pancake: false,
+                    doom_eta: None,
                     bonus: 0,
                     bonus_crown: 0,
                     ..p.clone()
@@ -3180,6 +3286,7 @@ fn release_sparks(
             chain: None,
             bounce: None,
             pancake: false,
+            doom_eta: None,
         };
         // combat.SPARK_LANDING_REACH = client16402_start_extra: on the landing tick the spark reaches ProjectileRadius +
         // ProjectileStartExtraRadius about the landing point; in flight, ProjectileRadius.
@@ -3220,6 +3327,35 @@ pub fn ticks_to_land(ents: &Entities, p: &Projectile, step: ProjectileStep) -> i
         pos = np;
     }
     n
+}
+
+/// targeting.DOOMED_ETA = client16635_launch_floor: the ETA shot `p` registers on its target (state.rs `doom_eta_pass`):
+/// its native distance to the target, both as they stand now, over its native step per tick, in whole ms rounded down
+/// (`d * tick_ms / step`), then rounded up to a whole tick. Measured on client 16.635 (parity r102, the oracle's
+/// il-mg-16635 set): a crown tower's arrow (step 600) launched 7,201 to 7,210 from its target registers 600, not the 650
+/// of its 13 steps. None for a shot whose target is gone or whose step is 0.
+pub fn launch_eta_ms(ents: &Entities, p: &Projectile, tick_ms: i32) -> Option<i32> {
+    let step = i64::from(p.speed / K);
+    if step <= 0 || !ents.is_alive(p.target) {
+        return None;
+    }
+    let at = ents.pos[p.target.index as usize];
+    let dx = native_in_frame(at.x, p.team) - native_in_frame(p.pos.x, p.team);
+    let dy = native_in_frame(at.y, p.team) - native_in_frame(p.pos.y, p.team);
+    let tick = i64::from(tick_ms.max(1));
+    let ms = isqrt(dx * dx + dy * dy) * tick / step;
+    let up = if ms % tick == 0 { ms } else { ms - ms % tick + tick };
+    Some(i32::try_from(up).unwrap_or(i32::MAX))
+}
+
+/// The ETA in ms of shot `p` that the doomed set reads (`shots_in_flight_at`): the one it registered while it still flies
+/// at the target it registered on (`Projectile::doom_eta`, set only under targeting.DOOMED_ETA = client16635_launch_floor),
+/// otherwise the whole steps it still takes (`ticks_to_land`) times the tick.
+pub fn doom_eta_ms(ents: &Entities, p: &Projectile, step: ProjectileStep, tick_ms: i32) -> i32 {
+    match p.doom_eta {
+        Some((at, ms)) if at == p.target => ms,
+        _ => ticks_to_land(ents, p, step) * tick_ms,
+    }
 }
 
 /// THE DOOMED SET of targeting.DOOMED_TARGET_DROP = projectile_attackers, read from the projectiles in
@@ -3291,7 +3427,8 @@ pub fn shots_in_flight_at(ents: &Entities, projectiles: &[Projectile], rounding:
         let t = p.target.index as usize;
         let extra = if bonus { Bonus { hit: p.bonus, crown: p.bonus_crown }.on(ents.kind[t]) } else { 0 };
         pending[t] += (damage_against(ents.kind[t], p.damage, p.crown_pct, rounding) + extra) as i64;
-        last_ms[t] = last_ms[t].max(ticks_to_land(ents, p, step) * tick_ms);
+        // targeting.DOOMED_ETA = client16635_launch_floor: the ETA the shot registered, while it flies at that target.
+        last_ms[t] = last_ms[t].max(doom_eta_ms(ents, p, step, tick_ms));
     }
     (pending, last_ms)
 }

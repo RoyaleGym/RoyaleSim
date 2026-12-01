@@ -188,6 +188,17 @@ pub fn rider_arc_offset(radius: i32, facing: crate::fixed::Vec2, number: i32, k:
     ring_offset_native(radius, rounded_degree(facing) + a)
 }
 
+/// `rider_arc_offset` with the mount's heading read as client 16.635 reads it (calibration rider.OFFSET_DEGREE =
+/// client16635_heading_octant128): its whole degree through the octant table of step 128 (`octant_degree`), not rounded.
+/// Measured on client 16.635 (parity r102, the oracle's il-mg-16635 set): wherever the two readings part, 2017 of 2017
+/// Goblin Giant riders stood on this arc to the native unit; a mount heading (122, -224), at -61.4 degrees, lays its
+/// riders at -62, where rounding gives -61 and leaves each rider about 16 off.
+pub fn rider_arc_offset_octant(radius: i32, facing: crate::fixed::Vec2, number: i32, k: i32, shift_deg: i32, max_angle_deg: i32) -> crate::fixed::Vec2 {
+    let n = number.max(1);
+    let a = 180 + shift_deg + (n - 1 - k) * max_angle_deg / n;
+    ring_offset_native(radius, octant_degree(facing) + a)
+}
+
 /// `trunc(v / 1024)`, toward zero for a negative product too.
 #[inline]
 fn shr10_trunc(v: i32) -> i32 {
@@ -217,10 +228,15 @@ pub const LANE_NONE: u8 = 0;
 /// `back_open` (formation.LINE_KING_BACK_ROW = client16402_open): the back row behind the king (y below LINE_KING_BACK_ROW_Y)
 /// is open to the line: the king's zone and the members' king rule start there, and a centre on the back row stands on
 /// the tiles the arena opens there (LINE_BACK_ROW_OPEN_X).
-pub fn line_centre(tap: Vec2, offsets: &[Vec2], ground: Vec2, width: i32, back_open: bool, may_stand: &dyn Fn(Vec2) -> bool) -> Option<Vec2> {
+///
+/// `second_row` (formation.LINE_KING_BACK_ROW = client16635_second_row_members): the members' king rule starts at
+/// LINE_KING_MEMBER_FLOOR_Y (`king_member_floor`), so a member may stand in the king's columns on the second row; the
+/// centre's king zone is unchanged.
+pub fn line_centre(tap: Vec2, offsets: &[Vec2], ground: Vec2, width: i32, back_open: bool, second_row: bool, may_stand: &dyn Fn(Vec2) -> bool) -> Option<Vec2> {
     let cell = LINE_CELL;
     let half = offsets.iter().map(|o| o.x.abs()).max().unwrap_or(0);
     let floor = if back_open { LINE_KING_BACK_ROW_Y } else { i32::MIN };
+    let member_floor = king_member_floor(floor, second_row);
     let valid = |c: Vec2| {
         let e = c.add(ground);
         if c.x - half < -cell / 2 || c.x + half > width + cell / 2 || !may_stand(e) {
@@ -235,7 +251,7 @@ pub fn line_centre(tap: Vec2, offsets: &[Vec2], ground: Vec2, width: i32, back_o
         offsets.iter().all(|o| {
             let m = e.add(*o);
             let princess = (LINE_PRINCESS_Y.0..LINE_PRINCESS_Y.1).contains(&m.y) && LINE_PRINCESS_X.iter().any(|(a, b)| (*a..*b).contains(&m.x));
-            let king = (LINE_KING_COLUMNS.0..LINE_KING_COLUMNS.1).contains(&m.x) && (floor..LINE_KING_BACK_Y).contains(&m.y);
+            let king = (LINE_KING_COLUMNS.0..LINE_KING_COLUMNS.1).contains(&m.x) && (member_floor..LINE_KING_BACK_Y).contains(&m.y);
             !princess && !king
         })
     };
@@ -277,13 +293,15 @@ pub fn line_centre(tap: Vec2, offsets: &[Vec2], ground: Vec2, width: i32, back_o
 /// ((4500, 6500) up to (6499, 8500), (13500, 6500) down to (11500, 4500), (10000, 6250) to (10500, 8500)); the one miss,
 /// (9000, 4000), the client refused before any search.
 /// `back_open` as `line_centre`'s: the king's zone from the second row of tiles, the members' king rule from
-/// LINE_KING_BACK_ROW_Y. `may_stand` as `line_centre`'s, given the ground point in the owner's frame.
+/// LINE_KING_BACK_ROW_Y. `may_stand` as `line_centre`'s, given the ground point in the owner's frame. `second_row` as
+/// `line_centre`'s: the members' king rule from LINE_KING_MEMBER_FLOOR_Y, the centre tile's king zone unchanged.
 #[allow(clippy::too_many_arguments)]
-pub fn line_centre_client(tap_abs: Vec2, offsets: &[Vec2], ground: Vec2, width: i32, height: i32, mirror_y: bool, back_open: bool, may_stand: &dyn Fn(Vec2) -> bool) -> Option<Vec2> {
+pub fn line_centre_client(tap_abs: Vec2, offsets: &[Vec2], ground: Vec2, width: i32, height: i32, mirror_y: bool, back_open: bool, second_row: bool, may_stand: &dyn Fn(Vec2) -> bool) -> Option<Vec2> {
     let cell = LINE_CELL;
     let half = offsets.iter().map(|o| o.x.abs()).max().unwrap_or(0);
     let frame = |c: Vec2| if mirror_y { Vec2::new(c.x, height - c.y) } else { c };
     let (floor, first_row) = if back_open { (LINE_KING_BACK_ROW_Y, LINE_KING_BACK_ROW_Y / cell) } else { (i32::MIN, i32::MIN) };
+    let member_floor = king_member_floor(floor, second_row);
     let valid = |c_abs: Vec2| {
         let c = frame(c_abs);
         let e = c.add(ground);
@@ -300,7 +318,7 @@ pub fn line_centre_client(tap_abs: Vec2, offsets: &[Vec2], ground: Vec2, width: 
         offsets.iter().all(|o| {
             let m = e.add(*o);
             let princess = (LINE_PRINCESS_Y.0..LINE_PRINCESS_Y.1).contains(&m.y) && LINE_PRINCESS_X.iter().any(|(a, b)| (*a..*b).contains(&m.x));
-            let king = (LINE_KING_COLUMNS.0..LINE_KING_COLUMNS.1).contains(&m.x) && (floor..LINE_KING_BACK_Y).contains(&m.y);
+            let king = (LINE_KING_COLUMNS.0..LINE_KING_COLUMNS.1).contains(&m.x) && (member_floor..LINE_KING_BACK_Y).contains(&m.y);
             !princess && !king
         })
     };
@@ -346,6 +364,22 @@ pub const LINE_KING_BACK_Y: i32 = 4000;
 /// `line_centre`, `line_centre_client` under formation.LINE_KING_BACK_ROW = client16402_open: the back row behind the
 /// king, below this y (native, owner's frame), is open to a line; the king's tower stands from here.
 pub const LINE_KING_BACK_ROW_Y: i32 = 1000;
+/// `line_centre`, `line_centre_client` under formation.LINE_KING_BACK_ROW = client16635_second_row_members: the y (native,
+/// owner's frame) from which no member may stand in the king's columns (LINE_KING_COLUMNS, below LINE_KING_BACK_Y). The
+/// second row, y 1000 to 2000, is open to the members. Measured on client 16.635 (parity r102): a Royal Recruits line
+/// beside the king on the second row (centre x 6500 or 11500) stood there, two of its six in the king's columns.
+pub const LINE_KING_MEMBER_FLOOR_Y: i32 = 2000;
+
+/// The y (native, owner's frame) from which a line's members' king rule runs (`line_centre`, `line_centre_client`):
+/// `floor` (the king's own rows under formation.LINE_KING_BACK_ROW = client16402_open, every row under closed), or,
+/// with `second_row` (client16635_second_row_members), no lower than LINE_KING_MEMBER_FLOOR_Y.
+fn king_member_floor(floor: i32, second_row: bool) -> i32 {
+    if second_row {
+        floor.max(LINE_KING_MEMBER_FLOOR_Y)
+    } else {
+        floor
+    }
+}
 /// Under client16402_open, a back-row centre's x span, native: the tiles the arena's back row opens whole (arena.json
 /// back_row_open_half_cols 11 to 24, x 5500 to 12500, behind the king; its ends half tiles).
 pub const LINE_BACK_ROW_OPEN_X: (i32, i32) = (6000, 12000);

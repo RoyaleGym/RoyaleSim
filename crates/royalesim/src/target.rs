@@ -1559,14 +1559,33 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
                 // not passed its first tick holds nothing past its bare reach. Measured on client 16.402 (parity r76, live13):
                 // 30 of 30 let-gos one tick into the cycle, the engine kept 28 of 29. PLANT (regression)
                 // tower_hold_ignores_cycle_start: the new arm still holds to reach + 500 there.
+                // targeting.TOWER_HOLD_HIT_STARTED = client16635_king_too: the King tower too, whatever its LoadTime (its
+                // progress runs as a princess tower's, from LoadTime + 50 to a launch on each whole HitSpeed), and an idle
+                // King (progress 0) with it. Measured on client 16.635 (parity r102, the oracle's il-mg-16635 set and Live's
+                // 16.635 battles): past its bare reach and within + 500 the King let go 12 of 12 at progress mod HitSpeed 0
+                // or 50, and kept 110 of 110 later in its cycle (liveplay-20261103-191213-A t3393: a Hog Rider 9,113 off at
+                // 50, the King took a Valkyrie 8,024 off; the engine held the Hog Rider idle to t3403). PLANT (regression)
+                // king_hold_ignores_cycle_start: the new arm still leaves the King out.
+                #[cfg(not(clash_plant = "king_hold_ignores_cycle_start"))]
+                let king_too = ctx.calib.tower_hold_hit_started == crate::state::TowerHoldHitStarted::Client16635KingToo
+                    && e.kind[a] == EntityKind::KingTower;
+                #[cfg(clash_plant = "king_hold_ignores_cycle_start")]
+                let king_too = false;
                 #[cfg(not(clash_plant = "tower_hold_ignores_cycle_start"))]
-                let cycle_start = ctx.calib.tower_hold_hit_started == crate::state::TowerHoldHitStarted::Client16402AfterFirstTick
-                    && e.kind[a] == EntityKind::PrincessTower
-                    && card.load_time_ms == 0
+                let cycle_start = (king_too
+                    || (matches!(
+                        ctx.calib.tower_hold_hit_started,
+                        crate::state::TowerHoldHitStarted::Client16402AfterFirstTick
+                            | crate::state::TowerHoldHitStarted::Client16635KingToo
+                    ) && e.kind[a] == EntityKind::PrincessTower
+                        && card.load_time_ms == 0))
                     && card.hit_speed_ms > 0
                     && e.attack_ms[a].rem_euclid(card.hit_speed_ms) <= ctx.calib.tick_ms;
                 #[cfg(clash_plant = "tower_hold_ignores_cycle_start")]
-                let cycle_start = false;
+                let cycle_start = {
+                    let _ = king_too;
+                    false
+                };
                 let cycle_out = cycle_start && !in_attack_range(ctx.calib, e.pos[a], card.range, e.radius[a], e.pos[ti], e.radius[ti]);
                 let launched_out = cycle_out
                     || (e.launched_beyond[a]

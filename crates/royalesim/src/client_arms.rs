@@ -352,6 +352,8 @@ pub const CARD_VALUES_KEY: &str = "cards.CLIENT16402_VALUES";
 ///   targeting.THROW_PICK = ground_troops_centre_in_radius: the Hero Balloon throws at troops by centre (its golem scenes).
 ///   spells.ROLLING_HIT_SWEEP = swept_prev_to_cur: a roll's box swept from its previous centre (unread there).
 ///   spells.ROLLING_SPARES_LEAPERS = hits: a ground roll hits a leaping unit (unread there).
+///   spells.ROLLING_HIT_SHAPE = client15535_max_y_edge_open: a roll's box closed but at its max-y edge (its crown towers'
+///   reading there; its troops unread).
 ///   targeting.DOOMED_ENCHANT_BONUS = counted: the doomed sums add a shot's enchant bonus (unread there).
 ///   targeting.SNIPE_TOWER_FILTER = filter_towers_column: the snipe's FilterTowers alone (its row sets it there).
 ///   combat.FLAG_PRESS_WINDOW = window_only: the Hero Goblins' flag pressed through its window (sp-form-Goblins-hero-s0).
@@ -468,6 +470,47 @@ pub const CARD_VALUES_KEY: &str = "cards.CLIENT16402_VALUES";
 ///   combat.TROOP_SPLASH_CROWN_REACH = disc: unread on client 15.535.29.
 ///   placement.BUILDING_TERRITORY = own_half: unread on client 15.535.29 (no building tapped past the river).
 ///   movement.GROUNDED_FLIER_BODY = air_layer: unread on client 15.535.29 (its Vines scenes caught no flier over a ground unit).
+///   pathfinding.ICE_CUBE_REPLAN = unarmed: unread on client 15.535.29 (its recorded corpus has no Hero Ice Wizard).
+///   combat.COLLISION_HITS = every_unit_in_reach: client 15.535.29's one point-blank volley on a lone Knight falls the same
+///   under both arms.
+///   combat.FAN_AIM_TURN = exact_turn: client 15.535.29's measured offsets (to 0.06 degrees) do not tell the two
+///   arithmetics apart.
+///   status.LIFT_DESCENT_STEP = stands: unread on client 15.535.29 (its one Hero Wizard scene's Wizard died in the air,
+///   before his descent).
+///   targeting.DOOMED_ETA = steps: unread on client 15.535.29 (its doomed rows were read on the step count).
+///   targeting.DOOMED_LIFETIME_TARGET = doomed: unread on client 15.535.29 (no ice cube there; its kamikaze forms were not
+///   read).
+///   rider.OFFSET_DEGREE = rounded: the six headings measured there read the same degree under both arms.
+///   formation.LINE_KING_BACK_ROW = client16402_open: unread on client 15.535.29 (no line spawn there held the King's
+///   back row's second-row members).
+///   spells.RING_BUILDING_REACH = radius_plus_target_radius: unread on client 15.535.29 (no building was taken by a ring
+///   there).
+///   status.RING_STOP_LANDING = buff_only: unread on client 15.535.29 (its Evo Tesla scene read the stop's stand, not the
+///   target).
+///   spawner.TROOP_SLIDE_END = ring_point: unread on client 15.535.29 (its ub-ds3 family's four edge Pups stop after 4
+///   moves near x 250 and 17600, which this arm's count gives, but no 15.535.29 battle was scored under it).
+///   spawner.ICE_KILL_LAUNCH = counted: unread on client 15.535.29 (no Hero Ice Wizard there).
+///   combat.WARP_BACK_DASH_SIGHT = kept: unread on client 15.535.29 (its Boss Bandit scenes took no target again after a
+///   warp).
+///   targeting.GHOST_PAIR_HIDDEN = hit_window: client 15.535.29's measurement (hits 35 and 36 ticks after the last made no
+///   pair, 82 and 83 did) falls the same under both arms.
+///   spells.CAPTURE_TARGETABILITY = targetable: unread on client 15.535.29 (its snowball scenes measured the drag and the
+///   ride, not who held a captive).
+///   status.LEVEL_SET_PHASE = status_phase: unread on client 15.535.29 (its level set scenes had no hit on the level set's
+///   tick).
+///   spells.FIREWORKS_SCHEDULE = one_hit_speed: measured on client 15.535.29 (sp-form-Firecracker-evo-s0: the Knight's
+///   first fireworks pulse on the rocket's landing + 10), whose table gives the fireworks no HitSpeedOffset.
+///   status.CROWN_PULSE_SHARE = pulse_percent: unread on client 15.535.29 (no Tornado pulse on a crown tower was read
+///   there).
+///   combat.KILL_HEAL_SIZE_LEVEL = own_ladder_or_maximum: unread on client 15.535.29 (no champion killed by an Evo
+///   P.E.K.K.A. was read).
+///   enchant.LAUNCH_TARGETS = picked_at_look: unread on client 15.535.29 (its Rune Giant scenes were read for the look and
+///   its reach, not for a friend lost or come nearer inside the 7 ticks before a launch).
+///   combat.GUARD_LANDING_STRAIGHT_SHOT = met: unread on client 15.535.29 (no boulder met a landed guard in its scenes).
+///   spawner.DEATH_PROJECTILE_WATER_POINT = half_cell_centre: unread on client 15.535.29 (its Phoenix scenarios died over
+///   land).
+///   match.DELAYED_PLAY_HAND = cycles_at_run: unread on client 15.535.29 (no play stream with a command delay was read
+///   there).
 ///   combat.DEFLECT_CATCH = flat_edge: measured on client 15.535.29 at this arm only (sp-champ-Monk-s0: three Musketeer
 ///   shots of three caught at the area's edge); its flight heights are unread.
 ///   combat.DIRECT_NON_HOMING_SHOT = follows_target: unread on client 15.535.29 (no Furnace shot at a near or moving target
@@ -725,6 +768,7 @@ pub const CLIENT15535_ARMS: &[(&str, &str)] = &[
     ("targeting.THROW_PICK", "\"ground_troops_centre_in_radius\""),
     ("spells.ROLLING_HIT_SWEEP", "\"swept_prev_to_cur\""),
     ("spells.ROLLING_SPARES_LEAPERS", "\"hits\""),
+    ("spells.ROLLING_HIT_SHAPE", "\"client15535_max_y_edge_open\""),
     ("targeting.DOOMED_ENCHANT_BONUS", "\"counted\""),
     ("targeting.SNIPE_TOWER_FILTER", "\"filter_towers_column\""),
     ("combat.FLAG_PRESS_WINDOW", "\"window_only\""),
@@ -897,6 +941,29 @@ pub const CLIENT15535_ARMS: &[(&str, &str)] = &[
     ("combat.CHAIN_HOP_REACH", "\"inclusive\""),
     ("combat.DIRECT_NON_HOMING_SHOT", "\"follows_target\""),
     ("combat.DEFLECT_CATCH", "\"flat_edge\""),
+    ("match.DELAYED_PLAY_HAND", "\"cycles_at_run\""),
+    ("spawner.DEATH_PROJECTILE_WATER_POINT", "\"half_cell_centre\""),
+    ("combat.GUARD_LANDING_STRAIGHT_SHOT", "\"met\""),
+    ("enchant.LAUNCH_TARGETS", "\"picked_at_look\""),
+    ("combat.KILL_HEAL_SIZE_LEVEL", "\"own_ladder_or_maximum\""),
+    ("status.CROWN_PULSE_SHARE", "\"pulse_percent\""),
+    ("spells.FIREWORKS_SCHEDULE", "\"one_hit_speed\""),
+    ("status.LEVEL_SET_PHASE", "\"status_phase\""),
+    ("spells.CAPTURE_TARGETABILITY", "\"targetable\""),
+    ("targeting.GHOST_PAIR_HIDDEN", "\"hit_window\""),
+    ("combat.WARP_BACK_DASH_SIGHT", "\"kept\""),
+    ("spawner.ICE_KILL_LAUNCH", "\"counted\""),
+    ("spawner.TROOP_SLIDE_END", "\"ring_point\""),
+    ("status.RING_STOP_LANDING", "\"buff_only\""),
+    ("spells.RING_BUILDING_REACH", "\"radius_plus_target_radius\""),
+    ("rider.OFFSET_DEGREE", "\"rounded\""),
+    ("formation.LINE_KING_BACK_ROW", "\"client16402_open\""),
+    ("targeting.DOOMED_LIFETIME_TARGET", "\"doomed\""),
+    ("targeting.DOOMED_ETA", "\"steps\""),
+    ("status.LIFT_DESCENT_STEP", "\"stands\""),
+    ("combat.FAN_AIM_TURN", "\"exact_turn\""),
+    ("combat.COLLISION_HITS", "\"every_unit_in_reach\""),
+    ("pathfinding.ICE_CUBE_REPLAN", "\"unarmed\""),
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's

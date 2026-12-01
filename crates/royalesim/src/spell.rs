@@ -507,6 +507,26 @@ pub(crate) fn attached_def(cards: &CardDb, card: u16, part: u8) -> Option<&Attac
     }
 }
 
+/// spells.FIREWORKS_SCHEDULE = client16635_a_tick_later: is area `part` the Evo Firecracker's fireworks (card.rs
+/// `FireworksDef`: where its rocket lands, EVO_FIREWORKS, or where a spark's flight ends, EVO_SPARK_FIREWORKS), whose
+/// whole schedule runs a tick later: its first application HitSpeed + a tick after it is made and its life a tick longer?
+/// Measured on client 16.635 (parity r102, the oracle's il-mg-16635 set): of the fireworks' damage runs on enemies
+/// before their battle's first divergence, 39 of 42 that both the client and the engine dealt began a tick later in the
+/// client, the run as long; the client's first pulse fell on the rocket's landing + 11 (28), + 21 (10), + 26 (3), + 31
+/// (4) or + 36 (1), always a tick past the old arm's phase; a walking Minion Giant's slow began a tick later as well.
+/// Live's 16.635 battles: every pulse on troops and crown towers a tick later than the old arm's. PLANT (regression)
+/// fireworks_a_tick_later_unread: the new arm's fireworks still first apply one HitSpeed after they are made.
+fn fireworks_a_tick_later(calib: &Calib, part: u8) -> bool {
+    #[cfg(not(clash_plant = "fireworks_a_tick_later_unread"))]
+    let on = calib.fireworks_schedule == crate::state::FireworksSchedule::Client16635ATickLater;
+    #[cfg(clash_plant = "fireworks_a_tick_later_unread")]
+    let on = {
+        let _ = calib.fireworks_schedule;
+        false
+    };
+    on && (part == crate::card::EVO_FIREWORKS || part == crate::card::EVO_SPARK_FIREWORKS)
+}
+
 /// AREA `part` OF CARD `card`'S ABILITY, made at `pos` on `parent` for `team` at unified `level` (`SpellMotion::Attached`):
 /// its damage fixed now, on the card's ladder only when its damage type scales with level, and its first hit
 /// `first_ms` of its age away (its first update is TICK_MS old).
@@ -526,7 +546,16 @@ pub fn attached_area(cards: &CardDb, calib: &Calib, team: Team, card: u16, level
     let first_update = a.hero_offsetless && calib.attached_area_timing == crate::state::AttachedAreaTiming::Client16402OffsetlessFirstUpdate;
     #[cfg(clash_plant = "attached_area_offsetless_unread")]
     let first_update = false;
-    let (first_ms, life_ms) = if first_update { (calib.tick_ms, a.life_ms + calib.tick_ms) } else { (a.first_ms, a.life_ms) };
+    // spells.FIREWORKS_SCHEDULE = client16635_a_tick_later: the Evo Firecracker's fireworks run their whole schedule a
+    // tick later, the first application HitSpeed + a tick after they are made, the life a tick longer.
+    let fireworks_late = fireworks_a_tick_later(calib, part);
+    let (first_ms, life_ms) = if first_update {
+        (calib.tick_ms, a.life_ms + calib.tick_ms)
+    } else if fireworks_late {
+        (a.first_ms + calib.tick_ms, a.life_ms + calib.tick_ms)
+    } else {
+        (a.first_ms, a.life_ms)
+    };
     let motion = SpellMotion::Attached { parent, pos, part, life_ms, next_ms: first_ms - calib.tick_ms };
     Ok(Spell { team, card, level, damage, pulse, motion, depth: 0, flown: 0 })
 }
@@ -1019,15 +1048,46 @@ fn area_bound(ctx: &SpellCtx, hit: &SpellHit, b: BuffApply, area: Option<AreaClo
     (time_ms, first_pulse_ms, source)
 }
 
+/// status.CROWN_PULSE_SHARE = client16635_per_second_percent: what one pulse of buff `b`, hung by card `card` at unified
+/// `level`, deals a crown tower when its row sets no CrownTowerDamagePerHit. The crown-tower percent is taken of the
+/// level-scaled per-second figure, rounded by combat.CROWN_TOWER_DAMAGE_ROUNDING, and one pulse deals its HitFrequency
+/// share of that, truncated. It is carried on the slot as `BuffSlot::crown_amount`, which state.rs `buff_pulse_pass` deals
+/// a crown tower in place of the percent of the pulse. 0 under pulse_percent (the old arm), for a heal and for a row that
+/// pulses no damage, which keep the percent of the pulse. A row that pulses once a second (the Poison, the Earthquake)
+/// deals the same under both arms. Measured on client 16.635 (parity r102, the oracle's il-mg-16635 set): 75 of 75
+/// Tornado casts that reached a princess tower took 40 off it at level 16 (245 a second at 30 %: 74, its 550 ms share
+/// 40), where the percent of the 134 pulse is 41; the Poison's towers took 33 a pulse (147 at 22 %) under both readings.
+/// PLANT (regression) crown_pulse_share_of_the_pulse: the new arm takes the percent of the pulse.
+fn crown_per_second_share(ctx: &SpellCtx, card: u16, level: i32, b: BuffApply) -> i32 {
+    #[cfg(not(clash_plant = "crown_pulse_share_of_the_pulse"))]
+    let on = ctx.calib.crown_pulse_share == crate::state::CrownPulseShare::Client16635PerSecondPercent;
+    #[cfg(clash_plant = "crown_pulse_share_of_the_pulse")]
+    let on = {
+        let _ = ctx.calib.crown_pulse_share;
+        false
+    };
+    if !on {
+        return 0;
+    }
+    let Some(d) = ctx.cards.buffs.get(b.buff as usize).copied() else { return 0 };
+    if d.damage_per_second <= 0 || d.heal_per_second != 0 || d.hit_frequency_ms <= 0 {
+        return 0;
+    }
+    // Level validated when the cast was accepted.
+    let per_second = ctx.cards.scaled(card, level, d.damage_per_second).unwrap_or(d.damage_per_second);
+    let crown = damage_against(EntityKind::PrincessTower, per_second, d.crown_pct, ctx.calib.crown_rounding);
+    (crown as i64 * d.hit_frequency_ms as i64 / 1000) as i32
+}
+
 /// WHAT ONE PULSE OF BUFF `b` DEALS A CROWN TOWER when its row sets CrownTowerDamagePerHit (`BuffDef::crown_hit`),
 /// hung by card `card` at unified `level`: status.CROWN_TOWER_DAMAGE_PER_HIT_SCALING = level_scaled scales it like
-/// every other level-1 figure (the Goblin Curse's 4 is 10 at level 11), unscaled takes it as the row ships it. 0 for a
-/// buff without the column, whose pulse takes the crown-tower percent (state.rs `buff_pulse_pass`). The one site this is
-/// computed.
+/// every other level-1 figure (the Goblin Curse's 4 is 10 at level 11), unscaled takes it as the row ships it. A buff
+/// without the column takes `crown_per_second_share` (status.CROWN_PULSE_SHARE), 0 under its old arm, whose pulse then
+/// takes the crown-tower percent (state.rs `buff_pulse_pass`). The one site this is computed.
 fn crown_pulse(ctx: &SpellCtx, card: u16, level: i32, b: BuffApply) -> i32 {
     let per_hit = ctx.cards.buffs.get(b.buff as usize).map_or(0, |d| d.crown_hit);
     if per_hit <= 0 {
-        return 0;
+        return crown_per_second_share(ctx, card, level, b);
     }
     match ctx.calib.crown_per_hit_scaling {
         // Level validated when the cast was accepted.
@@ -1463,6 +1523,7 @@ fn strike(ctx: &SpellCtx, team: Team, card: u16, level: i32, damage: i32, def: &
         chain: None,
         bounce: None,
         pancake: false,
+        doom_eta: None,
     });
 }
 
@@ -1532,6 +1593,7 @@ fn launch_hop(ctx: &SpellCtx, team: Team, card: u16, level: i32, hd: &crate::car
         chain: None,
         bounce: Some(crate::combat::BounceHop { left: hd.count.saturating_sub(1), range: hd.range, from: at, hit }),
         pancake: false,
+        doom_eta: None,
     });
 }
 
@@ -1763,6 +1825,37 @@ fn covers_disc_max_y_open(b: Rect, p: Vec2, r: i32) -> bool {
     }
 }
 
+/// spells.ROLLING_HIT_SHAPE = client16635_troop_strict_building_square: does the roll's box `b` reach the unit at `p`,
+/// radius `r`? A troop when the box's nearest point lies strictly within `r`: a box whose edge only meets its circle
+/// misses it, on every edge and whichever way the roll goes. A building, a crown tower too, when its square of half-side
+/// `r` overlaps the box, its low sides (min x, min y) allowed to meet the box's edges and its high sides not.
+///
+/// Measured on client 16.635 (parity r102, the oracle's il-mg-16635 set: every Log and Barbarian Barrel roll against
+/// every enemy unit near its path, the box at the roll's centre after its step): 25 of 25 troops whose touch and overlap
+/// ticks differ were hit on the overlap tick (14 on rolls toward -y, where client15535_max_y_edge_open hits on the
+/// touch), and 154 of 154 buildings and crown towers on the tick their square gives (13 beside the box's corner, where
+/// their circle is reached a step later); 0 against. PLANTS (regression): roll_troop_edge_closed hits a troop the box
+/// only meets; roll_building_circle tests a building by its circle, as a troop.
+fn roll_touch_client16635(b: Rect, p: Vec2, r: i32, building: bool) -> bool {
+    #[cfg(not(clash_plant = "roll_building_circle"))]
+    if building {
+        return p.x + r >= b.min.x && p.y + r >= b.min.y && p.x - r < b.max.x && p.y - r < b.max.y;
+    }
+    #[cfg(clash_plant = "roll_building_circle")]
+    let _ = building;
+    let q = Vec2::new(p.x.clamp(b.min.x, b.max.x), p.y.clamp(b.min.y, b.max.y));
+    let (d2, r2) = (p.dist2(q), (r as i64) * (r as i64));
+    #[cfg(not(clash_plant = "roll_troop_edge_closed"))]
+    let open = true;
+    #[cfg(clash_plant = "roll_troop_edge_closed")]
+    let open = false;
+    if open {
+        d2 < r2
+    } else {
+        d2 <= r2
+    }
+}
+
 /// One tick of a rolling projectile: move, sweep, hit each new victim once.
 /// Returns true while it still has distance to roll. `still`: the landing tick's sweep of
 /// spells.ROLL_FIRST_STEP = client15535_hit_on_landing_tick_step_after -- a step of 0, so the
@@ -1856,6 +1949,7 @@ fn roll(ctx: &SpellCtx, team: Team, card: u16, damage: i32, pos: &mut Vec2, trav
             #[cfg(clash_plant = "rolling_max_y_edge_closed")]
             RollHitShape::ClientMaxYEdgeOpen => shape.covers_disc(e.pos[v], e.radius[v]), // PLANT: the max-y edge closed.
             RollHitShape::RectContainsCentre => rect.contains_closed(e.pos[v]),
+            RollHitShape::Client16635TroopStrictBuildingSquare => roll_touch_client16635(rect, e.pos[v], e.radius[v], e.kind[v].is_building()),
         };
         if !touched {
             continue;
@@ -1886,7 +1980,7 @@ fn roll(ctx: &SpellCtx, team: Team, card: u16, damage: i32, pos: &mut Vec2, trav
                 // log_behind_the_tap_is_pushed_back_toward_the_caster_in_either_seat (its
                 // Knight half a roll step ahead of the tap).
                 let edge = match hit_shape {
-                    RollHitShape::RectVsCircleEdge | RollHitShape::ClientMaxYEdgeOpen => e.radius[v],
+                    RollHitShape::RectVsCircleEdge | RollHitShape::ClientMaxYEdgeOpen | RollHitShape::Client16635TroopStrictBuildingSquare => e.radius[v],
                     RollHitShape::RectContainsCentre => 0,
                 };
                 let (a_prev, a_cur, a_v) = (prev.y * fwd, cur.y * fwd, e.pos[v].y * fwd);
