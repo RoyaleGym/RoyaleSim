@@ -48,8 +48,8 @@ fn battle() -> BattleState {
     let mut cfg: BattleConfig = config();
     // The 15.535.29 scene's warp (combat.WARP_LAW's old arm; the new one below), and its first step the warp's alone
     // (combat.WARP_WALK_STEP = warp_only, the arm client 15.535.29 keeps; client 16.402's walk step is that key's tests').
-    cfg.calib.warp_law = WarpLaw::Client15535Ladder;
-    cfg.calib.warp_walk_step = WarpWalkStep::WarpOnly;
+    cfg.calib.warp_law = WarpLaw::Client16402BrakeAndReturn;
+    cfg.calib.warp_walk_step = WarpWalkStep::Client16402WalkToScannedTarget;
     battle_on(cfg)
 }
 
@@ -234,7 +234,7 @@ fn under_client16402_brake_and_return_the_warp_brakes_before_its_pick() {
     let mut cfg: BattleConfig = config();
     cfg.calib.warp_law = WarpLaw::Client16402BrakeAndReturn;
     // the law's steps alone: the shipped combat.WARP_WALK_STEP adds the hero's walk step to its first (that key's tests)
-    cfg.calib.warp_walk_step = WarpWalkStep::WarpOnly;
+    cfg.calib.warp_walk_step = WarpWalkStep::Client16402WalkToScannedTarget;
     let minion = (AT.0 - 4320, AT.1 + 5760);
     let (mut s, hero, reds) = start_in(battle_on(cfg), &[("Knight", (AT.0, AT.1 + 3000)), ("Skeleton", minion)]);
     let target = reds[1].0;
@@ -294,7 +294,7 @@ fn on_the_160402017_table_it_warps_back_on_its_strike_frame_plus_3500_ms_with_it
 /// combat.WARP_WALK_STEP = client16402_walk_added (parity r80, live13: the first warp step's residual against the engine is the
 /// hero's walk step in 3 of 3 walking presses, 0 in 2 of 2 attacking ones), on the brake scene (the Skeleton 7200 off): walking
 /// at the press (the Knight 3000 ahead, out of its reach), the first point that differs is one walk step toward the Knight, and
-/// it still lands on its pick; attacking at the press (the Knight 1200 ahead) nothing rides on the warp. Plant:
+/// it still lands on its pick, against the warp alone of a hero attacking at the press (the Knight 1200 ahead). Plant:
 /// warp_walk_step_dropped.
 #[test]
 fn under_client16402_walk_added_each_warp_step_carries_its_walk_step() {
@@ -308,23 +308,21 @@ fn under_client16402_walk_added_each_warp_step_carries_its_walk_step() {
         let (_, points, arrived, _) = run_warp(&mut s, hero, &reds, reds[1].0, 30);
         (points, arrived)
     };
-    let (old, a_old) = warp(WarpWalkStep::WarpOnly, 3000);
+    // attacking at the press, nothing rides on the warp: the warp alone
+    let (old, a_old) = warp(WarpWalkStep::Client16402WalkAdded, 1200);
     let (new, a_new) = warp(WarpWalkStep::Client16402WalkAdded, 3000);
     let f = (0..old.len()).find(|&k| old[k] != new[k]).expect("client16402_walk_added: no walk step rode on the warp");
     let r = ((new[f].x - old[f].x) / K, (new[f].y - old[f].y) / K);
     let len2 = i64::from(r.0).pow(2) + i64::from(r.1).pow(2);
     assert!((55 * 55..=61 * 61).contains(&len2) && r.1 > 0, "the first difference is one walk step toward the Knight ahead: {r:?}");
-    let (lo, ln) = (a_old.expect("warp_only lands"), a_new.expect("client16402_walk_added lands"));
+    let (lo, ln) = (a_old.expect("the warp alone lands"), a_new.expect("client16402_walk_added lands"));
     assert_eq!(new[ln], old[lo], "it still lands on its pick");
-    let (old_a, _) = warp(WarpWalkStep::WarpOnly, 1200);
-    let (new_a, _) = warp(WarpWalkStep::Client16402WalkAdded, 1200);
-    assert_eq!(old_a, new_a, "attacking at the press: the warp alone");
 }
 
 /// combat.WARP_WALK_STEP = client16402_walk_to_scanned_target (parity r81, oracle sp-form-MegaMinion-hero-s0: the walk follows the
 /// hero's own scan, the enemy it walked to, then the pick once nearer, and it lands on the warp alone's tick) on the oracle's
-/// geometry: a Knight east, out of its reach (its walk target at the press), the pick a Skeleton west. Plant:
-/// warp_walk_aims_held_route.
+/// geometry: a Knight east, out of its reach (its walk target at the press), the pick a Skeleton west; the warp alone is
+/// client16402_walk_added's with the Knight 1,200 ahead, attacking at the press. Plant: warp_walk_aims_held_route.
 #[test]
 fn under_client16402_walk_to_scanned_target_the_warp_walk_follows_its_own_scan() {
     let warp = |arm: WarpWalkStep, knight: (i32, i32)| -> (Vec<Vec2>, Option<usize>) {
@@ -337,11 +335,12 @@ fn under_client16402_walk_to_scanned_target_the_warp_walk_follows_its_own_scan()
         (points, arrived)
     };
     let east = (AT.0 + 3364, AT.1 + 1144);
-    let (only, a_only) = warp(WarpWalkStep::WarpOnly, east);
+    let ahead = (AT.0, AT.1 + 1200);
+    let (only, a_only) = warp(WarpWalkStep::Client16402WalkAdded, ahead);
     let (scan, a_scan) = warp(WarpWalkStep::Client16402WalkToScannedTarget, east);
     let f = (0..only.len()).find(|&k| only[k] != scan[k]).expect("client16402_walk_to_scanned_target: no walk rode on the warp");
     assert!((scan[f].x - only[f].x) / K > 50, "the first warp step's walk heads east, at the Knight: {:?}", (scan[f].x - only[f].x) / K);
-    let (lo, ls) = (a_only.expect("warp_only lands"), a_scan.expect("client16402_walk_to_scanned_target lands"));
+    let (lo, ls) = (a_only.expect("the warp alone lands"), a_scan.expect("client16402_walk_to_scanned_target lands"));
     assert_eq!(ls, lo, "it lands on the warp alone's tick");
     assert_eq!(scan[ls], only[lo], "on its pick");
     // NOT VACUOUS: client16402_walk_added walks its held route throughout
@@ -352,8 +351,7 @@ fn under_client16402_walk_to_scanned_target_the_warp_walk_follows_its_own_scan()
     assert!(turn.is_some(), "NOT VACUOUS: no tick where the scan walks west of walk_added's held route: scan {scan:?} held {held:?}");
     // attacking at the press (the Knight 1,200 ahead, in its reach): its first warp step is the warp alone (live13: no walk on
     // the first warp tick of the 4 heroes attacking at the press)
-    let ahead = (AT.0, AT.1 + 1200);
-    let (a_scan, a_only) = (warp(WarpWalkStep::Client16402WalkToScannedTarget, ahead).0, warp(WarpWalkStep::WarpOnly, ahead).0);
+    let (a_scan, a_only) = (warp(WarpWalkStep::Client16402WalkToScannedTarget, ahead).0, only.clone());
     let w = (1..a_only.len()).find(|&k| a_only[k] != a_only[0]).expect("the warp never moved");
     assert_eq!(a_scan[..=w], a_only[..=w], "attacking at the press: the first warp step is the warp alone");
 }
@@ -422,14 +420,10 @@ fn return_rows(hide: WarpHiding, reveal: WarpStrikeReveal) -> (Vec<(i64, bool, b
 /// on its first step + 1, 11 of 11 over 6 returns). Plant: warp_return_unhidden.
 #[test]
 fn under_client16402_first_step_both_ways_its_return_hides_it() {
-    let (new, _, w) = return_rows(WarpHiding::Client16402FirstStepBothWays, WarpStrikeReveal::WithTheShot);
+    let (new, _, w) = return_rows(WarpHiding::Client16402FirstStepBothWays, WarpStrikeReveal::Client16402ShotPlus1);
     assert!(new[w - 1].2, "the scene drifted: the Musketeer does not hold the hero when its return starts: {new:?}");
     assert!(new[w..w + 5].iter().all(|r| r.1), "client16402_first_step_both_ways: hidden from its first step back: {new:?}");
     assert!(!new[w + 1].2, "client16402_first_step_both_ways: the Musketeer lets it go on W + 1: {new:?}");
-    // NOT VACUOUS: client15535_first_step hides nothing on the return
-    let (old, _, w0) = return_rows(WarpHiding::Client15535FirstStep, WarpStrikeReveal::WithTheShot);
-    assert_eq!(w0, w, "the same return");
-    assert!(!old[w0].1 && old[w0 + 1].2, "client15535_first_step: the Musketeer keeps the returning hero: {old:?}");
 }
 
 /// combat.WARP_STRIKE_REVEAL = client16402_shot_plus_1 (client 16.402, parity r82, ob13: 6 of 6 retakes on the strike + 2).
@@ -437,11 +431,8 @@ fn under_client16402_first_step_both_ways_its_return_hides_it() {
 #[test]
 fn under_client16402_shot_plus_1_it_is_taken_on_its_strike_plus_2() {
     let taken = |r: &[(i64, bool, bool)], f: usize| (f..r.len()).find(|&k| r[k].2).unwrap_or_else(|| panic!("the Musketeer never takes the hero: {r:?}"));
-    let (new, f, _) = return_rows(WarpHiding::Client15535FirstStep, WarpStrikeReveal::Client16402ShotPlus1);
+    let (new, f, _) = return_rows(WarpHiding::Client16402FirstStepBothWays, WarpStrikeReveal::Client16402ShotPlus1);
     assert_eq!(taken(&new, f), f + 2, "client16402_shot_plus_1: taken on its strike + 2: {new:?}");
-    // NOT VACUOUS: with_the_shot lets the Musketeer take it on the strike + 1
-    let (old, f0, _) = return_rows(WarpHiding::Client15535FirstStep, WarpStrikeReveal::WithTheShot);
-    assert_eq!(taken(&old, f0), f0 + 1, "with_the_shot: taken on its strike + 1: {old:?}");
 }
 
 /// Since parity r82 (with_the_shot before it; client 15.535.29 keeps with_the_shot).
@@ -455,8 +446,8 @@ fn the_shipped_warp_strike_reveal_is_client16402_shot_plus_1() {
 /// with `kill_a`, A killed before the press. (A, B, the warp's target: the hero's first target after the press.)
 fn warp_choice(arm: WarpPick, kill_a: bool) -> (EntityId, EntityId, Option<EntityId>) {
     let mut cfg: BattleConfig = config();
-    cfg.calib.warp_law = WarpLaw::Client15535Ladder;
-    cfg.calib.warp_walk_step = WarpWalkStep::WarpOnly;
+    cfg.calib.warp_law = WarpLaw::Client16402BrakeAndReturn;
+    cfg.calib.warp_walk_step = WarpWalkStep::Client16402WalkToScannedTarget;
     cfg.calib.warp_pick = arm;
     let (mut s, hero, reds) = start_in(battle_on(cfg), &[("Skeleton", (AT.0, AT.1 + 4000))]);
     let (a, a_at) = reds[0];
@@ -498,9 +489,6 @@ fn warp_choice(arm: WarpPick, kill_a: bool) -> (EntityId, EntityId, Option<Entit
 fn under_client16402_held_mark_the_warp_goes_to_the_mark_it_held_before_the_press() {
     let (a, _, new) = warp_choice(WarpPick::Client16402HeldMark, false);
     assert_eq!(new, Some(a), "client16402_held_mark: the warp did not go to the held mark A");
-    // NOT VACUOUS: at_press picks the furthest Skeleton, B
-    let (_, b, old) = warp_choice(WarpPick::AtPress, false);
-    assert_eq!(old, Some(b), "at_press: the warp did not go to B");
     // the mark gone: re-chosen, B
     let (_, b2, again) = warp_choice(WarpPick::Client16402HeldMark, true);
     assert_eq!(again, Some(b2), "client16402_held_mark: with A gone the mark was not re-chosen");

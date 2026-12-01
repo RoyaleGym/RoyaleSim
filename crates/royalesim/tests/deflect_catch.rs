@@ -170,20 +170,14 @@ fn follow_arrow(arm: DeflectCatch, y: i32) -> Followed {
 /// combat.DEFLECT_CATCH = client16635_flight_height (client 16.635, parity r101, the oracle's il-mg-16635 set: 66 of 66
 /// princess-tower arrows caught inside the sphere at their height, 49 of the 72 caught shots a tick after the ground
 /// plane would): the followed arrow flies on while it is outside the sphere at its height and goes back from its own
-/// point inside it. Under flat_edge it flies on while it is outside 1500 on the ground and goes back from his centre.
-/// The vacuity check: the arms part on at least one Y. Plant: deflect_catch_on_ground.
+/// point inside it. Plant: deflect_catch_on_ground (it flies on while it is outside 1500 on the ground and goes back from
+/// his centre).
 #[test]
 fn under_client16635_flight_height_an_arrow_is_caught_inside_the_sphere_at_its_height() {
-    let mut parted = Vec::new();
     for y in YS {
         let at = n((3500, y));
-        let old = follow_arrow(DeflectCatch::FlatEdge, y);
         let new = follow_arrow(DeflectCatch::Client16635FlightHeight, y);
-        assert!(!old.path.is_empty() && !new.path.is_empty(), "the scene drifted: an arrow caught on its first step (Y {y})");
-        for q in &old.path {
-            assert!(native2(*q, at) > R * R, "flat_edge (Y {y}): the arrow flies on only outside 1500 on the ground: {old:?}");
-        }
-        assert_eq!(old.back, at, "flat_edge (Y {y}): the caught arrow goes back from his centre: {old:?}");
+        assert!(!new.path.is_empty(), "the scene drifted: an arrow caught on its first step (Y {y})");
         let height = |q: Vec2| arrow_height(new.launch, q, at, new.speed);
         for q in &new.path {
             let z = height(*q);
@@ -196,12 +190,7 @@ fn under_client16635_flight_height_an_arrow_is_caught_inside_the_sphere_at_its_h
             assert!(native2(new.back, at) + z * z < R * R, "client16635_flight_height (Y {y}): it is caught inside the sphere ({:?} at height {z}): {new:?}", new.back);
             assert!(native2(new.back, at) < native2(last, at), "client16635_flight_height (Y {y}): it is caught a step nearer him: {new:?}");
         }
-        assert!(new.caught_on >= old.caught_on, "client16635_flight_height (Y {y}): never caught before flat_edge's tick ({} against {})", new.caught_on, old.caught_on);
-        if new.caught_on != old.caught_on {
-            parted.push(y);
-        }
     }
-    assert!(!parted.is_empty(), "the scene drifted: the arms catch every followed arrow on the same tick (the vacuity check)");
 }
 
 /// THE SPLASH SCENE under `arm`: the hp the Monk and the Knight lose on the tick the followed Ice Wizard shot ends, and
@@ -244,13 +233,9 @@ fn splash_end(arm: DeflectCatch) -> (i32, i32, bool) {
 /// combat.DEFLECT_CATCH = client16635_flight_height (client 16.635, parity r101, the oracle's il-mg-16635 set: 5 of 5
 /// Ice Wizard shots caught, 50 of 143 off the Monk, nothing off his neighbours, 143 off the wizard): the deflecting
 /// Monk's area catches an Ice Wizard's splash shot; he loses hp to it, the Knight beside him none, and it goes back.
-/// Under flat_edge (the vacuity check) it lands on him and splashes the Knight, and nothing goes back. Plant:
-/// deflect_catch_on_ground.
+/// Plant: deflect_catch_on_ground (it lands on him and splashes the Knight, and nothing goes back).
 #[test]
 fn under_client16635_flight_height_a_splash_shot_is_caught_and_lands_on_him_alone() {
-    let (monk_old, knight_old, back_old) = splash_end(DeflectCatch::FlatEdge);
-    assert!(monk_old > 0 && knight_old > 0, "flat_edge: the shot lands on him and splashes the Knight ({monk_old}, {knight_old})");
-    assert!(!back_old, "flat_edge: a splash shot goes nowhere");
     let (monk_new, knight_new, back_new) = splash_end(DeflectCatch::Client16635FlightHeight);
     assert!(monk_new > 0, "client16635_flight_height: he loses hp to the caught shot");
     assert_eq!(knight_new, 0, "client16635_flight_height: the caught shot splashes nobody");

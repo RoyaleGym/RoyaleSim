@@ -6,7 +6,7 @@
 //!
 //! THE SCENE (tests/hero_mega_minion.rs's): Blue's princess towers down, a red Knight held 3000 ahead of the hero and a
 //! red Skeleton held 7200 off (its pick); pressed, the hero casts, stands a tick and warps. WHAT IS PINNED:
-//!   1. client15535_first_step: the hero carries the invisible bit (status_flags bit 1) from the tick of its first warp
+//!   1. client16402_first_step_both_ways: the hero carries the invisible bit (status_flags bit 1) from the tick of its first warp
 //!      step;
 //!   2. arrival (the old arm, the vacuity check): it does not on that tick;
 //!   3. both: it carries it on its arrival on the Skeleton's centre;
@@ -92,8 +92,8 @@ fn warp(arm: WarpHiding) -> (bool, bool) {
 }
 
 #[test]
-fn a_warping_hero_is_hidden_from_its_first_step_under_client15535_first_step() {
-    let (first, arrival) = warp(WarpHiding::Client15535FirstStep);
+fn a_warping_hero_is_hidden_from_its_first_step_under_client16402_first_step_both_ways() {
+    let (first, arrival) = warp(WarpHiding::Client16402FirstStepBothWays);
     assert!(first, "new: the hero is not hidden on its first warp step");
     assert!(arrival, "new: the hero is not hidden on its arrival");
 }
@@ -105,7 +105,7 @@ fn the_old_value_hides_it_on_its_arrival_alone() {
     assert!(arrival, "old: the hero is not hidden on its arrival");
 }
 
-/// Since parity r82 (client15535_first_step before it; client 15.535.29 keeps client15535_first_step).
+/// Since parity r82.
 #[test]
 fn the_shipped_value_is_client16402_first_step_both_ways() {
     assert_eq!(Calib::shipped().warp_hiding, WarpHiding::Client16402FirstStepBothWays);

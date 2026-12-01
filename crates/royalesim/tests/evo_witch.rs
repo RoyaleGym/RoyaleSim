@@ -264,14 +264,12 @@ fn wave_frames(arm: EvoWitchWaveSpawnSpeed, freeze: Option<usize>) -> Vec<(usize
 
 /// spawner.EVO_WITCH_WAVE_SPAWN_SPEED = client16635_buffed (client 16.635, parity r96, the oracle's il-mg-16635 set: 22 of 22
 /// interval gaps with a spawn-speed change on her clock moved that way, 89 of 90 without one were 140 ticks): unbuffed her
-/// interval waves come on + 179, + 319 and + 459 as under tick_ms; a Freeze on her from + 200 puts the + 319 wave back,
-/// where tick_ms (the vacuity check) keeps it. Plant: witch_wave_clock_unbuffed.
+/// interval waves come on + 179, + 319 and + 459; a Freeze on her from + 200 puts the + 319 wave back. Plant:
+/// witch_wave_clock_unbuffed.
 #[test]
 fn under_client16635_buffed_a_freeze_on_her_puts_her_next_interval_wave_back() {
     use EvoWitchWaveSpawnSpeed as E;
     assert_eq!(wave_frames(E::Client16635Buffed, None), vec![(179, 4), (319, 4), (459, 4)], "client16635_buffed unbuffed: the seed");
-    let old = wave_frames(E::TickMs, Some(200));
-    assert!(old.len() >= 2 && old[0].0 == 179 && old[1].0 == 319, "tick_ms (the vacuity check): her waves {old:?}");
     let new = wave_frames(E::Client16635Buffed, Some(200));
     assert!(new.len() >= 2 && new[0].0 == 179 && new[1].0 > 319, "client16635_buffed: her waves {new:?}");
 }

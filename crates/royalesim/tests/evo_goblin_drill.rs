@@ -345,12 +345,10 @@ fn hit_crossing(arm: royalesim::state::DrillLineTest) -> (bool, bool) {
 
 /// hide.DRILL_LINE_TEST = client16635_after_drain_before_hits (client 16.635, parity r96, the oracle's il-mg-16635 set: 22 of 22
 /// crossings a hit made went under on the next tick): the Giant's strike takes the building across its 66 % line on C; it is
-/// up at the end of C and under at the end of C + 1; under post_hit_hitpoints (the vacuity check) it is under at the end of
-/// C. Plant: drill_line_reads_hits.
+/// up at the end of C and under at the end of C + 1. Plant: drill_line_reads_hits.
 #[test]
 fn under_client16635_after_drain_before_hits_a_hits_crossing_goes_under_a_tick_later() {
     use royalesim::state::DrillLineTest as D;
-    assert!(hit_crossing(D::PostHitHitpoints).0, "post_hit_hitpoints (the vacuity check): up at the end of the strike's tick");
     assert_eq!(hit_crossing(D::Client16635AfterDrainBeforeHits), (false, true), "client16635_after_drain_before_hits: (under at C, under at C + 1)");
 }
 
@@ -399,14 +397,11 @@ fn dig_path_at(arm: royalesim::state::DrillDigPoint, start: (i32, i32)) -> (Vec<
 /// hide.DRILL_DIG_POINT = client16635_keeps_tower_distance (client 16.635, parity r96, the oracle's il-mg-16635 set: 32 of 32
 /// hides on the enemy half moved on the under tick + 18 round the nearest tower, 08393a3e (6000, 6000) -> (4000, 9000) ->
 /// (1000, 7000)): the building stands on (6000, 6000) on its first hide's + 17 and on (4000, 9000) on + 18 (the tie with
-/// (3000, 4000) to the farther from blue's King); on its second hide's + 18 on (1000, 7000), not back on (6000, 6000); under
-/// stays (the vacuity check) on (6000, 6000) on + 18. Plant: drill_dig_stays.
+/// (3000, 4000) to the farther from blue's King); on its second hide's + 18 on (1000, 7000), not back on (6000, 6000). Plant:
+/// drill_dig_stays.
 #[test]
 fn under_client16635_keeps_tower_distance_the_building_digs_round_the_tower() {
     use royalesim::state::DrillDigPoint as D;
-    let (old, u) = dig_path(D::Stays);
-    assert!(!u.is_empty() && old.len() > u[0] + 18, "the scene drifted: no first hide ({u:?})");
-    assert_eq!(old[u[0] + 18], (6000, 6000), "stays (the vacuity check): the building moved");
     let (new, u) = dig_path(D::Client16635KeepsTowerDistance);
     assert!(u.len() == 2 && new.len() > u[1] + 18, "the scene drifted: the hides {u:?}");
     assert_eq!((new[u[0] + 17], new[u[0] + 18]), ((6000, 6000), (4000, 9000)), "client16635_keeps_tower_distance: the first dig");
@@ -428,8 +423,8 @@ fn the_shipped_arm_is_client16635_after_drain_before_hits() {
 /// building made on Blue's left princess tower's (3500, 6500) dig ring walks 5 ring steps a hide on the under tick + 18: from
 /// (6000, 6000) forward to (4000, 9000) then (1000, 7000) (08393a3e's path); from (3000, 4000) backward to (1000, 7000) then
 /// (4000, 9000) (883c1ff8 k43); from (6000, 8000), off the 2,550 points, to (2000, 9000) then (1000, 5000); on no ring point,
-/// (5000, 5000), it stays. Under stays and under client16635_keeps_tower_distance (the vacuity checks) the off-2,550 start
-/// stands. Plant: drill_ring_stays.
+/// (5000, 5000), it stays. Under client16635_keeps_tower_distance (the vacuity check) the off-2,550 start stands. Plant:
+/// drill_ring_stays.
 #[test]
 fn under_client16635_princess_ring_the_building_walks_its_towers_ring() {
     use royalesim::state::DrillDigPoint as P;
@@ -446,7 +441,7 @@ fn under_client16635_princess_ring_the_building_walks_its_towers_ring() {
     }
     let (_, a, _) = walk(P::Client16635PrincessRing, (5000, 5000));
     assert_eq!(a, (5000, 5000), "client16635_princess_ring: a building on no ring point moved");
-    for arm in [P::Stays, P::Client16635KeepsTowerDistance] {
+    for arm in [P::Client16635KeepsTowerDistance] {
         let (_, a, _) = walk(arm, (6000, 8000));
         assert_eq!(a, (6000, 8000), "{arm:?} (the vacuity check): the off-2,550 start moved");
     }

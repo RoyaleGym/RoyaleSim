@@ -44,11 +44,11 @@ fn trooper(arm: ThrownUnitDeathBlow) -> (Vec<(i32, i32)>, bool) {
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
     cfg.calib.thrown_unit_death_blow = arm;
-    cfg.calib.death_damage_tick = DeathDamageTick::Client15535DeathTick;
+    cfg.calib.death_damage_tick = DeathDamageTick::NextTick;
     // Since parity r99 clients 16.402 and 16.635 ship the throw's client16635_* arms; the scene is client 15.535.29's (the
     // landing blow kills the golem on the landing tick), which keeps the old arms (CLIENT15535_ARMS).
     cfg.calib.thrown_unit_first_update = ThrownUnitFirstUpdate::Client16635LandingTick;
-    cfg.calib.throw_landing_blow = ThrowLandingBlow::LandingTick;
+    cfg.calib.throw_landing_blow = ThrowLandingBlow::Client16635LandingPlus2;
     let mut s = BattleState::try_new(7, cfg).unwrap_or_else(|e| panic!("the deck does not load: {e}"));
     let lockout = s.config().calib.deploy_lockout_ticks as u32;
     s.scenario_set_tick(lockout);

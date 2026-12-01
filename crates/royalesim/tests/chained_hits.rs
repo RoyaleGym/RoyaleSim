@@ -168,7 +168,4 @@ fn under_client16402_hops_on_a_hop_whose_target_died_goes_on_from_its_point() {
     let [_, third, fourth] = dead_hop_scene(ChainHopDeadTarget::Client16402HopsOnFromLastPoint);
     assert_eq!(third, [8], "the third Knight hit once, 8 ticks after the first: {third:?}");
     assert!(fourth.is_empty(), "the fourth Knight never hit (the dead hop counted): {fourth:?}");
-    // ends (the vacuity check): the chain ends on the dead Knight.
-    let [_, third, fourth] = dead_hop_scene(ChainHopDeadTarget::Ends);
-    assert!(third.is_empty() && fourth.is_empty(), "ends: the chain went past the dead Knight: {third:?} {fourth:?}");
 }

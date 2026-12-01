@@ -4238,10 +4238,6 @@ calib_enum!(
     /// combat.FAN_AIM_TURN -- how a CheckCollisions fan pellet's aim is turned off the bearing to its target (combat.rs
     /// `fire`, combat.MULTIPLE_PROJECTILES = client_fan)
     FanAimTurn {
-        /// The engine's: each pellet's aim is the firer plus the bearing to its target turned exactly (fixed.rs
-        /// `sin_pi_frac`, 2^20 units) and scaled to ProjectileRange over the unturned bearing's length (combat.rs
-        /// `fan_aim`).
-        ExactTurn = "exact_turn",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set: 521 of 521 seen Hunter pellet aims in 61 volleys,
         /// exact_turn 70): a CheckCollisions fan pellet's aim is the firer plus the bearing to its target turned by the
         /// 1024 sine table (formation.rs `sin1024`), each axis truncated toward zero, then scaled to ProjectileRange by the
@@ -4351,10 +4347,6 @@ calib_enum!(
     /// combat.WARP_BACK_DASH_SIGHT -- what the Boss Bandit's warp back (card.rs `WarpBackDef`, state.rs `magic_warps`) does
     /// to her dash's first sight (state.rs `dash_target` and its DashMinRange test in the move pass)
     WarpBackDashSight {
-        /// The engine's: the Boss Bandit's warp back drops her target and her route; her dash keeps its first sight (the
-        /// target it last saw and whether that sight was inside DashMinRange), so a target she takes again after the warp
-        /// is walked into when it was first seen inside DashMinRange, wherever she now stands.
-        Kept = "kept",
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set: a Boss Bandit that had walked into a Knight first seen
         /// 2964 off took it again 6017 off on the warp + 1 and stood and dashed at it, where the engine walked; a second
         /// battle the same with an Ice Wizard first seen 3496 off; 0 against): the warp also forgets her dash's first
@@ -4431,9 +4423,6 @@ calib_enum!(
     /// combat.KILL_HEAL_SIZE_LEVEL -- how the Evo P.E.K.K.A.'s kill heal sizes a victim whose card has no level at the
     /// block's level, a champion (state.rs `kill_heals`, card.rs `KillHealDef`)
     KillHealSizeLevel {
-        /// The engine's: the victim's size is its card's hitpoints at the block's level (10) on its own ladder; a card that
-        /// has no such level (a champion, whose ladder starts at 11) is sized by its own maximum at its own level.
-        OwnLadderOrMaximum = "own_ladder_or_maximum",
         /// Client 16.635 (parity r102, Live's 16.635 battles: a level-16 Little Prince, 1116 at its own level and 636 at
         /// level 10 of the Common ladder, killed by a level-16 Evo P.E.K.K.A., healed her 269, the first heal, where the
         /// engine healed 511; 1 for, 0 against): a card that has no level 10 is sized by its row's hitpoints at level 10 of
@@ -4457,10 +4446,6 @@ calib_enum!(
     /// combat.GUARD_LANDING_STRAIGHT_SHOT -- what a straight shot (combat.rs `straight_hits`: the Bowler's boulder, the
     /// Magic Archer's arrow, the Executioner's axe) does with a Little Prince guard in its charge and its landing
     GuardLandingStraightShot {
-        /// The engine's: a straight shot (combat.rs `straight_hits`: the Bowler's boulder) meets a Little Prince guard in
-        /// its charge and its landing as any unit; a hit inside its immunity is dropped and the shot has spent itself on
-        /// it.
-        Met = "met",
         /// Live's battles (clients 16.635 and 16.402, parity r102: of 13 landed guards a Bowler took, the first loss on the
         /// last dash frame + 4 in 10 and on + 1 .. + 3 in none): a straight shot passes over the guard in its charge
         /// (Entities::strike_skip) and through its landing's bodiless window (combat.GUARD_LANDING_AREA's, the arrival + 4:
@@ -4502,10 +4487,6 @@ calib_enum!(
     /// 1500) catches an enemy shot at him and where the caught shot goes back from (combat.rs `step_projectiles`,
     /// `deflect_reaches`, `flight_height`). The window it is open in is status.DEFLECT_TRIGGER_TICK's.
     DeflectCatch {
-        /// The engine's: a single-target shot at a champion whose deflect window is open is caught on the tick its step
-        /// brings its ground point within the area's radius of him (dist2 at most r2); a splash shot is not caught and
-        /// lands; the caught shot goes back from his centre.
-        FlatEdge = "flat_edge",
         /// Client 16.635 (parity r101, the oracle's il-mg-16635 set: 72 of 72 caught shots in 12 deflect windows, 667 of
         /// 667 tick decisions, princess-tower arrows, Ice Wizard and Cannon shots; flat_edge fits 23 of the 72): the area
         /// is a sphere standing on the ground. A shot is caught on the tick its point after the step, at its flight height
@@ -4522,10 +4503,6 @@ calib_enum!(
     /// `fire`, `direct_shot_fixed`, `launch_point`); a splash shot keeps combat.NON_HOMING_AIM's rule and a spark carrier
     /// its own.
     DirectNonHomingShot {
-        /// The engine's: a direct shot (no splash, no sparks) of a row that is not Homing is born no farther than its
-        /// target (`launch_point`'s clamped reading) and is re-aimed at its target on every tick of its flight, as a homing
-        /// shot is.
-        FollowsTarget = "follows_target",
         /// Client 16.635 (parity r101, the oracle's il-mg-16635 set: 1385 of 1385 shots of the walking Furnace and its
         /// evolution born 2000 out along the line to the target's start-of-tick point, past a nearer target too; 1384 of
         /// 1385 landing on the tick their 600 steps from there reach that point; 1074 of 1075 targets alive on that tick
@@ -4550,9 +4527,6 @@ calib_enum!(
 calib_enum!(
     /// combat.SIEGE_END_TICK -- the tick the Hero Bowler's siege ends on (`siege_pass`; the siege's rate in `fire_ability`)
     SiegeEndTick {
-        /// The engine's: on its buff's last tick (the trigger + its time in whole ticks) the Hero Bowler's siege ends in
-        /// Status, its target dropped and its own row back, and the hero walks that tick.
-        BuffEnd = "buff_end",
         /// Client 16.635 (parity r100, the oracle's il-mg-16635 set: 28 of 28 sieges ending on their buff's time walked a
         /// tick after the engine's, the progress still advancing at the siege's rate and the target dropped on the end
         /// tick): the siege ends after its last tick's attack, so the hero stands that tick, its swing at the siege's rate,
@@ -4699,9 +4673,6 @@ calib_enum!(
 calib_enum!(
     /// combat.THROW_LANDING_BLOW -- when a Hero Balloon throw's landing blow strikes (state.rs `throw_pass`, `ThrowBlow`).
     ThrowLandingBlow {
-        /// The engine's (client 15.535.29, sp-balloon-g4500-s0): a Hero Balloon throw's landing blow, its trooper's spawn
-        /// area object, is cast as the trooper appears and strikes in the landing tick's spells step.
-        LandingTick = "landing_tick",
         /// Client 16.635 (parity r99, the oracle's il-mg-16635 set: 14 of 14 landings with an enemy in the blow lost it two
         /// ticks after the landing; the engine's on the landing tick in all in sync): the trooper appears on its landing
         /// tick without its spawn area object, which is held (`ThrowBlow`, BattleState::throw_blows) and cast from the
@@ -4727,9 +4698,6 @@ calib_enum!(
     /// (state.rs `spin_pass`, `SpinRun::step_at`, the move pass's in-reach branch, and its walking branch under
     /// client16635_one_more_chase_step, `spin_chase`).
     SpinReachStep {
-        /// The engine's: a Hero Valkyrie whose chain reached its target with no next link stands from the next tick, under
-        /// the spin's NO_ATTACK.
-        Stands = "stands",
         /// Client 16.635 (parity r99, the oracle's il-mg-16635 set: 26 of 26 reach endings with her centre farther than her
         /// Range plus the target's radius from it stepped 118 to 120 straight at the target on the next tick and stood from
         /// the tick after; the engine stood at once): on the next tick she takes one more walk step at her speed then (the
@@ -4826,8 +4794,6 @@ calib_enum!(
 calib_enum!(
     /// combat.SPIN_BLOWS -- when and from where a Hero Valkyrie's spin makes its blows (state.rs `spin_seek`, `spin_pass`).
     SpinBlows {
-        /// The engine's: `spin_pass` makes each blow after her move, on her post-move point, the first on the spin's begin.
-        AfterMove = "after_move",
         /// Client 16.635 (parity r98, the oracle's il-mg-16635 set: 12 of 12 first-blow victims hit on the begin + 1, none
         /// on the begin; 15 of 15 victims near the edge decided by her start-of-tick point): `spin_seek` makes them at the
         /// top of the Path phase on her point at the tick's start, the first on the begin + 1 and the rest on the begin +
@@ -4840,9 +4806,6 @@ calib_enum!(
     /// combat.SPIN_CHAIN_END -- what a Hero Valkyrie's chain does when it runs out while her spin goes on (state.rs
     /// `spin_seek`).
     SpinChainEnd {
-        /// The engine's: a chain that runs out (its target reached or dead, no one left in the circle) is over for the rest
-        /// of the spin.
-        Ends = "ends",
         /// Client 16.635 (parity r98, the oracle's il-mg-16635 set: 21 re-begins in 13 battles after a chain had run out,
         /// 19 on the first tick an unreached enemy's centre stood within 5500, 2 a tick later, none against): its buff
         /// comes off and it waits; while the spin lasts and links remain, the closest enemy in the circle she has not
@@ -4854,8 +4817,6 @@ calib_enum!(
 calib_enum!(
     /// combat.SPIN_TARGETS -- what a Hero Valkyrie's spin seeker and chain take (state.rs `spin_pick`).
     SpinTargets {
-        /// The engine's: enemy troops alone.
-        Troops = "troops",
         /// Client 16.635 (parity r98, the oracle's il-mg-16635 set: 7 of 7 spins whose nearest enemy ground character in
         /// the circle was a building or a crown tower began or chained on it, 0 against): any enemy ground character by its
         /// centre, buildings and crown towers too (the table's GroundCharacterTargetsNoInactive); not a hidden building,
@@ -4902,9 +4863,6 @@ calib_enum!(
     /// combat.SURGE_SECOND_BOLT -- which enemy a Hero Electro Wizard's surge hit's second bolt takes (state.rs
     /// `surge_bolts`, SurgeRun::reached).
     SurgeSecondBolt {
-        /// The engine's: the surge's second bolt goes to the nearest other enemy in attack reach on each hit
-        /// (`extra_bolts`).
-        NearestEachHit = "nearest_each_hit",
         /// Client 16.635 (parity r98, the oracle's il-mg-16635 set: 3 of 3 surge hits with a nearer enemy kept the
         /// remembered one, 9c61e6e4): while his surge entry (which remembers its targets) runs, each hit remembers its
         /// target and its second bolt's victim (SurgeRun::reached); on the next hit a remembered enemy other than his
@@ -4928,8 +4886,6 @@ calib_enum!(
     /// combat.DASH_STUN -- what a hold does to a timed jump in flight (state.rs `phase_path16402_for`, `flies` beside the
     /// frozen test).
     DashStun {
-        /// The engine's: a stun, a freeze or a cube on a dashing unit ends its dash where it stands.
-        EndsWhereItStands = "ends_where_it_stands",
         /// Client 16.635 (parity r98, the oracle's il-mg-16635 set: d07129d5 k51, an Evo Mega Knight jump a cube caught in
         /// the air, the battle's first divergence): on a timed jump (a DashConstantTime row) a hold that is not a knock or
         /// a hook leaves the jump as it is (its move, its blow, its end); what is left of the hold holds the unit on its
@@ -4941,8 +4897,6 @@ calib_enum!(
     /// combat.DASH_STAND_STUN_HOLD -- what a hold (a stun, a freeze, a Hero Ice Wizard's cube) does to a dasher's stand
     /// (state.rs `phase_path16402_for`'s frozen branch and dash block, Entities::dash_paused).
     DashStandStunHold {
-        /// The engine's: a stun, a freeze or a cube ends a dasher's stand; its next stand counts from 0.
-        Ends = "ends",
         /// Client 16.635 (parity r98, the oracle's il-mg-16635 set: 2 of 2 Mega Knight stands a Hero Ice Wizard's cube
         /// caught, exact by the stand's ms count): the hold pauses the stand (Entities::dash_paused), its
         /// combat.DASH_STAND_CLOCK ms count kept; the first unheld tick the unit holds a live target and no attack resumes
@@ -5064,9 +5018,6 @@ calib_enum!(
     /// combat.DASH_STAND_CLOCK -- how a dasher's stand counts its DashCooldown (state.rs `phase_path16402_for`'s dash
     /// stand, Entities::dash_stand_ms).
     DashStandClock {
-        /// The engine's: a dasher's stand runs DashCooldown / TICK_MS - 1 ticks from its trigger (`dash_mark`), whatever
-        /// its buffs.
-        Ticks = "ticks",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): the stand counts DashCooldown in ms, each stand tick
         /// (the trigger's included) adding the unit's composed hit-speed tick (Entities::dash_stand_ms: 50 unbuffed, 35
         /// under a -30 % slow), the dash moving on the first tick the count reaches DashCooldown: unslowed T + 17 as today,
@@ -5155,9 +5106,6 @@ calib_enum!(
     /// combat.PINGPONG_CLOCK -- how a pingpong throw's clock runs (combat.rs `step_straight`'s pingpong branch,
     /// `Straight::rate_ms`; the thrower is held while it is out, `throwers_out`).
     PingpongClock {
-        /// The engine's: a pingpong throw (the Executioner's axe) runs its clock one tick a tick, its period
-        /// PingpongVisualTime / TICK_MS (combat.rs `step_straight`).
-        Ticks = "ticks",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): its clock runs in ms at the thrower's composed
         /// hit-speed tick read at the throw (50 unbuffed, 35 under a -30 % slow, 65 under Rage), its distance at the whole
         /// degree elapsed x 180 / PingpongVisualTime; gone on the tick after it reached PingpongVisualTime: 202 of 202
@@ -5169,9 +5117,6 @@ calib_enum!(
     /// combat.CUBE_LOSS_WAIT -- whether an attacker of a Hero Ice Wizard's ice cube serves the post-kill wait at the cube's
     /// loss (state.rs `phase_target_with`'s doomed test, `cube_loss_units`).
     CubeLossWait {
-        /// The engine's: a projectile unit whose shots doomed its target, a Hero Ice Wizard's ice cube included, is freed
-        /// at the loss (combat.POST_KILL_RETARGET_WAIT = client16402_attack_finish's clause (c)).
-        DoomedFrees = "doomed_frees",
         /// Client 16.635 (parity r96, the oracle's il-mg-16635 set): an attacker whose target is an ice cube is never freed
         /// by clause (c): it serves the wait at the cube's loss (no target, its progress zeroed on the loss + 5, its next
         /// target on the loss + 6): 153 of 153 projectile attackers of doomed cubes waited, 0 freed; every other victim
@@ -6874,11 +6819,6 @@ calib_enum!(
         /// Today's engine: the wait counts every Target phase, held or not, and a unit frozen through it rescans on
         /// resume (status.STUN_RETARGET_ON_RESUME).
         RunsThrough = "runs_through",
-        /// The wait counts only the Target phases on which the unit is not held: a freeze pauses it, and it resumes
-        /// with what was left. Read off client 15.535.29's sp-scene-b-s1: a princess tower loses its target on t316, is
-        /// frozen t317..t338, reads progress 0 on t343 and takes its next target on t344, the loss + 6 in unfrozen
-        /// ticks; the engine took it on t340, the first tick after the freeze.
-        ClientPaused = "client_paused",
         /// client_paused, but the FIRST Target phase of a hold still counts; the wait pauses from the hold's second phase
         /// (entity.rs `wait_held`). Client 16.402 (parity's r64 tower-clock census over the 160402017 scenes): an Electro
         /// Spirit's stun landing on a princess tower's wait on D + 4 reads its progress 0 on D + 5, inside the stun, and
@@ -7822,12 +7762,6 @@ calib_enum!(
     EvoChainHopWait {
         /// The engine's: every hop flies from the unit hit on the tick after the hit.
         AtOnce = "at_once",
-        /// The first hop flies at once; every later one waits EVO_CHAIN_HOP_WAIT_TICKS (2) on the unit its shot hit, then
-        /// flies (combat.rs `ChainHop::wait`, as a base chain's hop waits CHAIN_HOP_WAIT_TICKS). Measured on client
-        /// 15.535.29, every Evo Electro Dragon hop's track (Oracle's sp-f4-ed-s0, sp-f4-ed3-s0, sp-form-ElectroDragon-evo-
-        /// s0): 67 of the 77 tracks that followed a hop started 2 ticks after its landing (the rest are new shots and
-        /// their first hops, which start on the landing tick); the engine's hits came 2, 3, then 5 ticks early.
-        Client15535TwoTicks = "client15535_two_ticks",
         /// Every hop, the FIRST included, waits EVO_CHAIN_HOP_WAIT_TICKS on the unit it hit. Client 16.402 (parity's r63
         /// census over the ob3 live set and the 160402017 scenes: each strong hop lands 1 + ceil(d / 2000) ticks after the
         /// last hit, d the two victims' distance then: first hops 19 of 20, second 9 of 9; sp-f4-ed-s0's chains 3, 2, 2, 2
@@ -7908,19 +7842,6 @@ calib_enum!(
         /// for 11 ticks, so its swing on t288 started at progress 450 and landed on t309, where the engine's (550 left)
         /// landed on t299 and killed a Skeleton the client's did not. An attached rider ran on (sweep-RamRider, one).
         Client15535StandsAfterWalkLoss = "client15535_stands_after_walk_loss",
-        /// It stands on every tick its unit is stunned, frozen (`Entities::held`) or slid or dragged (`Entities::knocked`, not a
-        /// knockback ladder: the timer runs on through one, 108 of 112 ladders),
-        /// the hold's landing tick running as before; it runs on through every other state, a post-kill wait and a lost
-        /// or dead target included. Measured on client 15.535.29 (loss_progress_census.py: every unit holding a target on
-        /// one frame and none on the next, its load timer above 0): a stun or a freeze clears the target as it lands
-        /// (status.STUN_CLEARS_TARGET), and those losses held the timer for the hold's span, 10 ticks 33 times (an
-        /// Electro Spirit's, a Zap's), 22 ticks 39 times (an Ice Spirit's freeze), 40 four times, 80 once (a Freeze),
-        /// 32 of them crown towers; slapped units held it too (a Hero Giant's slap, a stun: 11 moving holds); every
-        /// loss with no hold ran on: 2 crown towers losing a target past range, 15 Musketeer drops of a doomed target, 13
-        /// swings reset by the loss, and 1,185 of 1,188 dead targets (the other 3 a hero's cast hold). sp-f2-cagefb-s0
-        /// t928, a Brawler losing its kill, ran on (the walking arm above held it). sp-f2-ice-s0 t275: an Electro
-        /// Spirit's stun took a walking Valkyrie's target and her timer stood at 1,150 through t285.
-        Client15535StandsWhileHeld = "client15535_stands_while_held",
         /// client15535_stands_while_held, but a hold a HIT's buff lands (a projectile's, a chain's or an attack buff's:
         /// `BuffHit::by_hit`; not an area's, a Zap's or a deploy zap's) on an unheld unit runs its load timer once more on
         /// the next tick (entity.rs `load_hold` 3) before it stands, to the same end. Client 16.402 (parity's r64 census
@@ -8244,12 +8165,6 @@ calib_enum!(
         /// (its 2 waits on t1163 and t1164, then two steps), the engine's t1168; sp-f4-ed-s0 t1163, a first hop more than
         /// one step off landed t1164, the engine's t1165. The base dragon's chains (4 ticks a hop) are exact either way.
         Client15535CreationTick = "client15535_creation_tick",
-        /// As `Client15535CreationTick`, but a FIRST hop released on its shot's first step (a one-step shot, landing on
-        /// fire + 2) first steps on the next tick: every first hop first steps on the shot's appearance + 2. Measured on
-        /// client 15.535.29 (r56_ed_first_hop_census.py, every evo shot with a first hop): the hop appears on its target
-        /// on C + 1 and lands on C + 1 + ceil(d / 2000), 11 of 11 (8 one-step shots, the hop a tick after the shot,
-        /// sp-f4-ed3-s0 t1203 and on; 3 two-step shots, on the shot's tick when d < 2000). Creation_tick fits 3 of 11.
-        Client15535ShotPlusTwo = "client15535_shot_plus_two",
     }
 );
 calib_enum!(
@@ -8356,12 +8271,6 @@ calib_enum!(
     WarpHiding {
         /// The engine's, the table's reading (its OnWarpEndAction spawns the buff): on its arrival.
         Arrival = "arrival",
-        /// On its first warp step too, the arrival landing it again: hidden through the warp. Measured on client
-        /// 15.535.29 (sp-form-MegaMinion-hero-s0, LOW: one warp, one holder): Red's Musketeer, which fired at the hero on
-        /// t206 (its first step, 343) from 5,581 inside its reach, let it go on t207 and took Blue's tower, the hero in its
-        /// reach and sight; holders of the Golden Knight's and the Boss Bandit's dashes kept them through every dash (126
-        /// frames).
-        Client15535FirstStep = "client15535_first_step",
         /// Client 16.402 (parity r82, ob13): client15535_first_step, and its return warp (combat.WARP_LAW =
         /// client16402_brake_and_return) hides it from its first step too, the strike buff's time from there.
         Client16402FirstStepBothWays = "client16402_first_step_both_ways",
@@ -8564,17 +8473,6 @@ calib_enum!(
         /// The engine's before 2026-10-04 (and a snapshot's saved before the key): its centre within ProjectileRadius plus
         /// the building's radius, as for a troop.
         Circle = "circle",
-        /// The building's square, half-side its collision radius, within ProjectileRadius: the distance from the shot's
-        /// centre to that square below ProjectileRadius (spell.rs `in_square`, the area spells' building law). Measured on
-        /// client 15.535.29 (pellet_building_census.py, every Hunter pellet whose flight ended on a building: its point the
-        /// tick after its last frame, one step on, against the frames' buildings): 136 of 136 reach the square there and
-        /// none reached it on the last frame; the circle misses 97 of them (sp-f4-hunter-s0 t689: a pellet at (1001, 1277)
-        /// from Red's princess tower, 1,623 from its centre, took 84 the tick after; the engine's flew on and landed a
-        /// tick later, the scene's tower hits 1 to 2 ticks late). The borders: hits 294.7 from the square, misses 309 and
-        /// 313.6; a King tower's square is its own radius's (1,400), not the spells' 1,000. Client 16.402 the same: 35 of 35
-        /// pellet ends of 20260920-082459 on the King's square, 11 of its 23 events outside the circle. Shipped since
-        /// 2026-10-04 on both clients (Sim's ruling).
-        Client15535RoundedSquare = "client15535_rounded_square",
         /// Client 16.402 (parity r80, live13): every one-way straight shot (the Magic Archer's arrow as well as the
         /// Hunter's pellets) reaches a building's square.
         Client16402EveryStraightShot = "client16402_every_straight_shot",
@@ -8818,14 +8716,6 @@ calib_enum!(
         /// The engine's: GUARD_STEP a tick along the line to his point + GUARD_END_OFFSET, the vector rescaled to it, the
         /// last step snapped onto that point.
         Rescaled = "rescaled",
-        /// Each tick its JumpSpeed (GUARD_SPEED 400) in pieces of 250 and 150 (move16402::TUNNEL_SUBSTEP), each re-aimed at
-        /// his point + GUARD_AIM_OFFSET (250, 3250) through the walk's 1/256 direction and truncation
-        /// (move16402::tunnel_step), the charge ending before a piece that starts within GUARD_STOP (250) of that point.
-        /// Measured on client 15.535.29 (sp-champ-LittlePrince-s0 and Oracle's sp-lp-none, -far, -live, -side+ and
-        /// -side-): 78 of 78 steps of the six charges exact, (16, 398) four times, (17, 398), (18, 398) six times,
-        /// (19, 399), (13, 250), ending on his point + (239, 3083) as measured; the rescaled line steps (17, 397) and
-        /// drifts up to 4 across and 13 along.
-        Client15535SubstepsToAim = "client15535_substeps_to_aim",
         /// client15535_substeps_to_aim's pieces, aimed at the centre of the 500 cell holding his point + (a native toward the
         /// guard's side, 3200 ahead) (card.rs GUARD_AIM_CELL), ending before a piece that starts within 400 of it, its
         /// arrival the tick it comes within 400. Client 16.402 (parity's r63 census over 697 Little Prince presses in the
@@ -9172,12 +9062,6 @@ calib_enum!(
         /// The engine's: one take, `first_ms` after the area is made, at the level the stack had when it was made; the
         /// damage `delay_ms` after the take.
         SingleTake = "single_take",
-        /// A pulse every `first_ms` through the area's life (made at M: M + 5, M + 10, M + 15); each pulse takes every enemy
-        /// in reach with no poison damage pending (a singleton per unit; a damage due on the pulse's tick lands first), at
-        /// the level its run's stack has at the take; the damage `delay_ms` after the take. Measured on client 15.535.29: 47
-        /// of 52 losses predicted (the 5 misses after the darted unit's death), the single take 39 (sp-f4-dart2-s0 t1332:
-        /// the Golemites born on t1307 taken on the area's second pulse).
-        Client15535PulsesSingleton = "client15535_pulses_singleton",
         /// client15535_pulses_singleton with every pulse a tick later (made at M: M + 6, M + 11, M + 16), so every take
         /// and its loss come a tick later, the loss still `delay_ms` after the take; a unit held in reach still loses every
         /// 20 ticks (the next area's first pulse takes it on the tick its damage lands). Measured on client 16.635 (parity
@@ -9479,11 +9363,6 @@ calib_enum!(
     UppercutStand {
         /// The engine's: he walks to his next target at once.
         None = "none",
-        /// Out of his attack, he does not walk while his load timer is above 100 (a stand, his contact kept, as a
-        /// post-kill wait's). Measured on client 15.535.29 (sp-form-MegaKnight-evo-s0, 2 of 2): his uppercut's target
-        /// thrown, he left his attack with 1,150 on the timer, stood 21 ticks and walked on the tick it read 100 (the
-        /// thrown Knight's last flight step the tick before); after a kill by an ordinary hit he walked at once at 900.
-        Client15535UntilLoad100 = "client15535_until_load_100",
         /// Client 16.402 (parity r82, live13): client15535_until_load_100 after an uppercut that threw; an uppercut whose hit
         /// killed its target arms no stand (his count reads `every`, `uppercut_disarm`), so he walks after the post-kill wait.
         Client16402AfterAThrow = "client16402_after_a_throw",
@@ -10075,13 +9954,6 @@ calib_enum!(
     DashPushback {
         /// The engine before the key: DashPushBack is loaded and never applied; the victims stay where the blow found them.
         NotRead = "not_read",
-        /// Measured on client 15.535.29 and the 16.402 corpus: every enemy troop the blow hits is pushed DashPushBack
-        /// through the knockback ladder, radially from the dasher's position on the blow tick, under the eligibility
-        /// of a spell's push (IgnorePushback refuses it unless PushbackAll; buildings and towers are never moved). 4 of
-        /// 4 Knights hit by a jump slid 199, 174, 149, ... 24, 0 and 25 back from the next tick, away from the landing
-        /// point within 0.1 degree; 2 of 2 Giants (IgnorePushback) and a princess tower did not move. Client 15.535.29's
-        /// arm (CLIENT15535_ARMS); shipped for client 16.402 until parity r84.
-        ClientLadderFromLanding = "client_ladder_from_landing",
         /// Client 16.402 (parity r84, live14): as client_ladder_from_landing, but a victim created after the Mega Knight takes
         /// its first ladder step on the blow tick (his blow lands in his own update of the creation-order pass). Shipped
         /// for client 16.402 by parity r84.
@@ -10131,8 +10003,6 @@ calib_enum!(
     /// combat.REFLECT_WHILE_HELD -- whether a reflecting unit (the Electro Giant) held by a stun or a freeze answers a hit
     /// (`reflect_melee_hit`, `reflect_landed_shot`, `reflect_held`).
     ReflectWhileHeld {
-        /// The engine's: it answers as when free.
-        Answers = "answers",
         /// Client 16.402 (parity r88, the oracle's replays of 100 battles): a held one does not answer. 37 of 40 hits on a
         /// stunned Electro Giant within its reach drew no reflect; the 3 that did landed on the stun's last held tick.
         Client16402HeldNoReflect = "client16402_held_no_reflect",
@@ -10153,8 +10023,6 @@ calib_enum!(
     /// combat.LOAD_FIRST_HIT_CORPSE_SWITCH -- whether a LoadFirstHit unit (the Sparky) whose target died keeps its swing when
     /// the replacement stands in its reach (`phase_attack_for`'s `replaced_a_corpse`).
     LoadFirstHitCorpseSwitch {
-        /// The engine's: the corpse switch in reach keeps the swing, as for any unit (combat.CORPSE_SWITCH_REACH).
-        KeptInReach = "kept_in_reach",
         /// Client 16.635 (parity r90, live15n): it gives its windup back on the death and enters its attack fresh on the
         /// replacement (combat.LOAD_FIRST_HIT_LEAVE's refund), in reach or not.
         Client16635RefundAndReenter = "client16635_refund_and_reenter",
@@ -10164,8 +10032,6 @@ calib_enum!(
     /// combat.GUARD_PUSH_REARM -- when a continuous push's new knockback ladder (the Little Prince's guard's charge and landing
     /// pushes, `rearm_ladder`) replaces the one running on its victim.
     GuardPushRearm {
-        /// The engine's: the running ladder is kept when the new one starts slower.
-        KeepFaster = "keep_faster",
         /// Client 16.635 (parity r90, live15n; parity r103, Live's 16.635 battles): the newest ladder replaces the running
         /// one unless the new push is shorter than the running ladder's speed, which keeps it (`rearm_ladder`).
         Client16635LatestReplaces = "client16635_latest_replaces",
@@ -10177,8 +10043,6 @@ calib_enum!(
     /// combat.DASH_STAND_ATTACK -- whether a dasher standing before its dash (DashState::Standing) can start an attack on a target
     /// in its reach (`phase_attack_for`'s `can_act`), which ends the stand.
     DashStandAttack {
-        /// The engine's: it may swing, and the swing ends its stand.
-        AttackEndsStand = "attack_ends_stand",
         /// Client 16.635 (parity r90, live15n): it starts no attack through the stand and dashes on the stand's mark.
         Client16635StandHoldsAttack = "client16635_stand_holds_attack",
     }
@@ -10226,8 +10090,6 @@ calib_enum!(
     /// combat.DASH_TARGET_DEATH -- a dash with no DashConstantTime (the Bandit's) whose dash target is gone mid-dash (the move
     /// pass's dash, `dash_ends_now`).
     DashTargetDeath {
-        /// The engine's: the dash ends on the tick its target is gone, with no blow; the unit walks.
-        Ends = "ends",
         /// Client 16.635 (parity r92, live15n): it runs on at its JumpSpeed to its goal, with no range test and no blow, and
         /// ends there.
         Client16635RunsToGoal = "client16635_runs_to_goal",
@@ -10250,8 +10112,6 @@ calib_enum!(
 calib_enum!(
     /// combat.GUARD_KNOCKED_CHARGE -- a Little Prince's guard held by a knockback on its first charge frame (`guard_moves`).
     GuardKnockedCharge {
-        /// The engine's: it charges as ever, the charge's steps on top of the knockback's.
-        Charges = "charges",
         /// Client 16.635 (parity r93, live15n 20261103-174413-A): it takes no charge step and the knockback carries it; the
         /// charge's clock runs on from where it stood (`GuardRun::ghost`), so it lands when that charge would have, and its
         /// charge hit and push run from where it stands.
@@ -10333,8 +10193,6 @@ calib_enum!(
     /// combat.TROOP_SPLASH_CROWN_REACH -- how a unit's shot or strike splash (combat.rs `splash_passing_sq`: fire's area hit, a
     /// landing shot's splash) reaches a crown tower.
     TroopSplashCrownReach {
-        /// The engine's: by the disc, the centre distance at most the splash radius + the tower's radius.
-        Disc = "disc",
         /// Client 16.635 (parity r95, the oracle's il-mg-16635 set): by the tower's square (half-side 1000, the distance
         /// from the splash's centre to it strictly below the radius: spell.rs `in_crown_square`), as spells reach it; every
         /// other victim by the disc. 5 first divergences: an Ice Wizard's splash 2617 from a princess tower's centre (past
@@ -10393,8 +10251,6 @@ calib_enum!(
     /// combat.SHIELD_BREAK_RESETS_ATTACK -- what a shield's break does to the enemies attacking its unit
     /// (`shield_break_resets`, called from `shield_blasts` on both of its paths).
     ShieldBreakResetsAttack {
-        /// The engine's: nothing; their attacks run on.
-        Kept = "kept",
         /// Client 16.402 (parity r88, the oracle's replays of 100 battles): every enemy targeting it whose row ramps
         /// (VariableDamage: the Inferno Dragon, the Inferno Tower) or combos (the Monk) restarts its attack on the break's
         /// tick: progress 0, target and load timer kept, so an Inferno's ramp starts again at its first stage. Attackers
@@ -10409,8 +10265,6 @@ calib_enum!(
 calib_enum!(
     /// combat.HOOK_DRAG_SPEED -- the Fisherman's drag step on its victim (`step_hook_drags`, `hook_drag_step`).
     HookDragSpeed {
-        /// The engine's: 510 native a tick whatever the victim (measured on Knights).
-        Constant510 = "constant_510",
         /// Client 16.402 (parity r88, the oracle's replays): the victim's Speed column times the special projectile's
         /// DragBackSpeed (850) / 100: a Recruit (60) 510 in 48 of 53 steps, a Goblin Brawler (90) 765 in 10 of 12, a Royal
         /// Hog (120) 1010-1020 in 17 of 21.
@@ -10682,9 +10536,6 @@ calib_enum!(
         /// The blow is buffered in Reap and lands with the next tick's hits: an enemy in its radius loses the damage on
         /// the frame after the death (the 16.402 corpus: 9 of 10).
         NextTick = "next_tick",
-        /// The blow lands in the Reap of the death tick (combat.rs `land_at_once`): the damage is on the death frame
-        /// (client 15.535.29: 122 of 122). Its victims still die in the next tick's Resolve, as under next_tick.
-        Client15535DeathTick = "client15535_death_tick",
     }
 );
 calib_enum!(
@@ -11359,10 +11210,6 @@ calib_enum!(
     /// combat.WARP_LAW -- see `warp_pass`, the 16.402 move pass's warp and `land_warps` (card.rs `WarpDef`): how the
     /// Hero Mega Minion's warp steps, and whether it warps back (`WarpDef::ret`).
     WarpLaw {
-        /// The engine before this key: WARP_FIRST_STEP, then `accel` more a tick while under `speed` and `accel` less while
-        /// over; the landing when the step covers the rest; no return. Client 15.535.29 (sp-form-MegaMinion-hero-s0: 343,
-        /// 742, 1144, 1557, 1159, 1548, 682).
-        Client15535Ladder = "client15535_ladder",
         /// V from 0: each tick V - accel when the distance left D < V (V + accel) / (2 accel), else min(V + accel, speed);
         /// the landing on the goal when D <= V or V <= 0. And the row's return (`WarpDef::ret`): the tick after its
         /// target's death, or delay_ms after its strike frame, it warps back by the same law to where it was pressed
@@ -11486,8 +11333,6 @@ calib_enum!(
     /// combat.GUARD_CHARGE_IMMUNITY -- see `guard_moves` (entity.rs `dash_immune`): whether the Little Prince's guard
     /// takes hits while it charges.
     GuardChargeImmunity {
-        /// The engine before this key: the charge only holds the guard in place; every hit lands.
-        None = "none",
         /// No hit lands on it from its first charge frame (its first frame + GUARD_DASH_START_TICKS - 1, the frame its dash
         /// state starts) through the tick after its arrival (`dash_immune_until` = the arrival + GUARD_IMMUNE_AFTER_ARRIVAL_TICKS);
         /// it stays targetable, and its deploying frames take hits. Client 16.402 (parity's r65 census over the ob5 live
@@ -11513,8 +11358,6 @@ calib_enum!(
 calib_enum!(
     /// combat.DASH_CHAIN_TARGETS -- see `chain_pick` and `chain_pass`: what the Golden Knight's later hops may take.
     DashChainTargets {
-        /// The engine before this key: an enemy ground troop within DashSecondaryRange, centre to centre, not yet hit.
-        Troops = "troops",
         /// An enemy ground unit of any kind (a troop, a building, a crown tower) within DashSecondaryRange centre to
         /// centre, the nearest; never air, never one this chain hit, and only a targetable one (not hidden, not waiting out
         /// a stagger, not before its acquire tick; a deploying one is taken).
@@ -11527,8 +11370,6 @@ calib_enum!(
     /// combat.DASH_TRIGGER_BUILDING -- see `chain_pass` (DASH_CHAIN_PENDING's run): the distance the Golden Knight's
     /// first dash reads to a building or a crown tower.
     DashTriggerBuilding {
-        /// The engine before this key: DashRange + the target's radius, centre to centre, for every kind.
-        CentrePlusRadius = "centre_plus_radius",
         /// A building's or a crown tower's distance is to its square (half-side its collision radius, axis-aligned):
         /// hypot(max(|dx| - r, 0), max(|dy| - r, 0)) <= DashRange; a troop's stays DashRange + its radius. Client 16.402
         /// (parity's r67 census of the ob6 live set: buildings 12 of 12, crown towers 21 of 21, where the circle fits 1
@@ -11569,8 +11410,6 @@ calib_enum!(
     /// combat.CHAIN_HOP_DEAD_TARGET -- a chained shot's hop (combat.rs `ChainHop`, card.rs `ChainHitDef`: the Electro
     /// Spirit's, the Electro Dragon's) whose target died before it landed (combat.rs `step_projectiles`).
     ChainHopDeadTarget {
-        /// The engine's: it lands on nothing and the chain ends.
-        Ends = "ends",
         /// Client 16.402: it lands on the target's last point and goes on from there to the closest enemy it has not hit
         /// within the chain's radius (`chain_next`), waiting and flying as any hop does; the dead target counts as one of
         /// the chain's hits. The fired shot, and the Evo Electro Dragon's own chain, are unchanged.
@@ -11581,8 +11420,6 @@ calib_enum!(
     /// combat.GUARD_LANDING_HITS -- when the Little Prince's guard's hit (its push damage, once per enemy ground troop in
     /// its reach) is dealt (state.rs `guard_moves`).
     GuardLandingHits {
-        /// The engine's: on each of its charge's steps, its arrival's included, and never after.
-        ChargeStepsOnly = "charge_steps_only",
         /// Client 16.402: on its charge's steps and on each tick after its arrival through GUARD_LANDING_HIT_TICKS (its
         /// landing and its first free ticks), on any enemy ground troop in its reach it has not hit; its push stops at its
         /// arrival as before.
@@ -11593,8 +11430,6 @@ calib_enum!(
     /// combat.GUARD_PRESS_HOLD -- the hold the Little Prince's press lands on him (card.rs `GuardDef::hold`, the
     /// ChampGuardianAbility's 1500 ms; state.rs, the press's AbilityEffect::Guard).
     GuardPressHold {
-        /// The engine's: the hold lasts its table time from the press.
-        TableTime = "table_time",
         /// Client 16.402: it lasts GUARD_PRESS_HOLD_EXTRA_TICKS (3) longer, so he walks again on the press + 33, not + 30.
         Client16402ThreeTicksLonger = "client16402_three_ticks_longer",
     }
@@ -11603,8 +11438,6 @@ calib_enum!(
     /// combat.BUILDING_DEPLOY_LAST_TICK -- the first tick a deployed building (EntityKind::Building) targets and attacks
     /// (target.rs `acts_on_last_deploy_tick`; decide's and phase_attack's deploy gates).
     BuildingDeployLastTick {
-        /// The engine's: from the tick after its countdown (end of Move) reaches 0.
-        AfterCountdown = "after_countdown",
         /// Client 16.402: on its countdown's last tick too (its timer at one tick, no stun pause, not under ground); a
         /// hiding building with a target when the countdown ends starts up (`hide_on_deployed`). Its drain, its hide start
         /// otherwise and its spawner keep the deploy end at the end of Move.
@@ -11638,8 +11471,6 @@ calib_enum!(
     /// combat.GUARD_BIRTH_POINT -- the Little Prince's guard's first point (state.rs `guard_release`; card.rs
     /// GUARD_SPAWN_OFFSET, GUARD_BIRTH_BEHIND).
     GuardBirthPoint {
-        /// The engine's: born at his point + GUARD_SPAWN_OFFSET (18, -1944) in his side's frame, no step (client 15.535.29, six runs).
-        Client15535FixedOffset = "client15535_fixed_offset",
         /// Client 16.402: born at his point + GUARD_BIRTH_BEHIND (0, -2000) in his side's frame, then its first update on that
         /// tick (`first_update`: its target and its move pass), so its first frame shows one walk step on its route.
         Client16402Behind2000FirstStep = "client16402_behind_2000_first_step",
@@ -11649,8 +11480,6 @@ calib_enum!(
     /// combat.GUARD_FREE_TICK -- when the Little Prince's guard takes its first target and step after its charge (state.rs
     /// `guard_moves`).
     GuardFreeTick {
-        /// The engine's: its first target and step on its arrival + 1.
-        FreeOnArrivalPlus1 = "free_on_arrival_plus_1",
         /// Client 16.402: held through the arrival + 1, its first target and step on the arrival + 2 (its immunity, its
         /// load timer's reset and its run's end as before).
         Client16402HeldThroughArrivalPlus1 = "client16402_held_through_arrival_plus_1",
@@ -11698,8 +11527,6 @@ calib_enum!(
     /// combat.DASH_IMMUNE_HITS -- a shot on a dash-immune unit (combat.rs `step_projectiles`, `resolve`; state.rs
     /// `phase_path16402_for`, which marks the shots flying at a unit as its dash begins: `Projectile::held`).
     DashImmuneHits {
-        /// The engine's: dropped at Resolve, whenever it was fired (combat.DASH_ATTACK = client_dash).
-        Discarded = "discarded",
         /// Client 16.402: a shot flying at the unit when its dash began waits on it and lands on its first tick out of the
         /// immunity; one fired during the dash is dropped as before. REFUTED by parity r74 (the client held none; -1,526 by
         /// score): kept as a candidate for the record.
@@ -11730,8 +11557,6 @@ calib_enum!(
     /// combat.DASH_END_CONTACT -- a timed dash's (DashConstantTime: the Mega Knight's jump) end tick in the move pass (state.rs
     /// `phase_path16402_for`, the DashState::Dashing branch).
     DashEndContact {
-        /// The engine's: a contact body from the moment its dash ends, for the units the pass updates after it.
-        EndTickBody = "end_tick_body",
         /// Client 16.402: no body on the end tick; the next tick's bodies take it in.
         Client16402NextTick = "client16402_next_tick",
     }
@@ -11755,8 +11580,6 @@ calib_enum!(
     /// combat.TETHER_MONSTER_GONE -- Goblinstein's tether without a live Monster (state.rs `fire_ability`'s Tether, `tether_pass`,
     /// `WarpBoard::monster_falls`, `TetherRun::anchor`).
     TetherMonsterGone {
-        /// The engine's: no run starts without a live Monster, and a run ends when its Monster dies.
-        RunEnds = "run_ends",
         /// Client 16.402: the tether runs from the Doctor to the point where the Monster died.
         Client16402DeathPointAnchor = "client16402_death_point_anchor",
     }
@@ -11820,8 +11643,6 @@ calib_enum!(
     /// `button_verdict`), and under client16402_through_fade_with_tomb the Hero Tombstone's waiting monster's (card.rs
     /// `TombMonsterDef` window_ms, fade_ms).
     FlagPressWindow {
-        /// The engine's: from the flag's creation through window_ms.
-        WindowOnly = "window_only",
         /// Client 16.402: while the flag stands, its window and its fade.
         Client16402ThroughFade = "client16402_through_fade",
         /// Client 16.402: the flag's as client16402_through_fade, and the Hero Tombstone's monster's button through its fade
@@ -11832,8 +11653,6 @@ calib_enum!(
 calib_enum!(
     /// combat.DASH_STAND_CONTACT -- a unit in DashState::Standing (the stand before a dash; state.rs `phase_path16402_for`).
     DashStandContact {
-        /// The engine's: its own separation scan runs; an overlapping unit pushes it.
-        Pushed = "pushed",
         /// Client 16.402: no separation scan of its own; still a body to others; a knockback still moves it.
         Client16402Unpushed = "client16402_unpushed",
     }
@@ -11841,8 +11660,6 @@ calib_enum!(
 calib_enum!(
     /// combat.DASH_STAND_RETARGET -- a dasher whose target changes during DashState::Standing (state.rs `phase_path16402_for`).
     DashStandRetarget {
-        /// The engine's: the stand ends and the unit walks.
-        Cancelled = "cancelled",
         /// Client 16.402: a live new target takes over the dash target and the stand runs on to its mark.
         Client16402KeptToMark = "client16402_kept_to_mark",
     }
@@ -11893,8 +11710,6 @@ calib_enum!(
 calib_enum!(
     /// combat.SHIELD_TICK_SUM -- a shield and the tick's hits (combat.rs `resolve`).
     ShieldTickSum {
-        /// The engine's: the tick's hits are summed and a live shield absorbs the sum.
-        TickSum = "tick_sum",
         /// Client 16.402: each hit meets the shield in the order landed; the breaking hit is absorbed whole, the tick's later
         /// hits reach hitpoints.
         Client16402EachHit = "client16402_each_hit",
@@ -11912,8 +11727,6 @@ calib_enum!(
     /// combat.GUARD_LANDING_PUSH -- the guard's push after its arrival (state.rs `guard_moves`; combat.GUARD_LANDING_HITS's
     /// window).
     GuardLandingPush {
-        /// The engine's: the push re-arms the ladder on the charge's ticks and stops at the arrival.
-        StopsAtArrival = "stops_at_arrival",
         /// Client 16.402: it re-arms the ladder from its point on its landing ticks as well (the arrival + 1 ..
         /// GUARD_LANDING_HIT_TICKS), as its hits do.
         Client16402ThroughLandingTicks = "client16402_through_landing_ticks",
@@ -11942,8 +11755,6 @@ calib_enum!(
     /// combat.CAGE_DEPLOY_TAKE -- an Evo Goblin Cage's first take after its deploy (state.rs `cage_pass`; EvoBoard CageRun
     /// `free_at`).
     CageDeployTake {
-        /// The engine's: it takes on the tick its deploy ends (E).
-        OnDeployEnd = "on_deploy_end",
         /// Client 16.402: busy through E; the first take is on E + 1.
         Client16402AfterDeployTick = "client16402_after_deploy_tick",
     }
@@ -11951,8 +11762,6 @@ calib_enum!(
 calib_enum!(
     /// combat.CAGE_HOLD_START -- the captive's hold before its drag (state.rs `cage_pass`: its stun before the grab).
     CageHoldStart {
-        /// The engine's: the captive walks and attacks on to its grab (take + 3), as 15.535.29 measured.
-        AtGrab = "at_grab",
         /// Client 16.402: held from the take + 2: its last step lands on take + 1; the drag keeps its ticks.
         Client16402TakePlus2 = "client16402_take_plus_2",
     }
@@ -11961,8 +11770,6 @@ calib_enum!(
     /// combat.EVO_KILL_HEAL -- the Evo P.E.K.K.A.'s heal on a kill (card.rs `KillHealDef`; state.rs `kill_heals`,
     /// `kill_flight_heals`, EvoBoard `kill_flights`).
     EvoKillHeal {
-        /// The engine's: the picked heal's buff hangs on her in the kill's Resolve, capped at her maximum.
-        BuffAtKill = "buff_at_kill",
         /// Client 16.402: the heal flies flight_ms and lands once on the kill + flight_ms / TICK_MS + 1, one pulse, up to the
         /// rows' AllowedOverHealPerc.
         Client16402FlightOverheal = "client16402_flight_overheal",
@@ -11972,8 +11779,6 @@ calib_enum!(
     /// combat.LOST_TARGET_SHOT -- a point-aimed shooter's first attack whose target dies (entity.rs `lost_target`; combat.rs
     /// `attack_step`; state.rs phase_target_with's decision loop, `attack_recoil`).
     LostTargetShot {
-        /// The engine's: the swing is cancelled (combat.POST_KILL_RETARGET_WAIT's wait or a retarget): no shot.
-        Cancel = "cancel",
         /// Client 16.402: a non-homing shooter without OverrideAttackFinishTime, in its first attack after a pick, keeps the swing
         /// and fires at the corpse's point (a Firecracker recoils from it); the post-kill wait runs from the shot.
         Client16402PointFirstAttackFires = "client16402_point_first_attack_fires",
@@ -11983,8 +11788,6 @@ calib_enum!(
     /// combat.TOWER_TROOP_COOKING -- the Royal Chef's cooking (state.rs `ChefCook`, `chef_cook_pass`, `chef_pick_pass`,
     /// `chef_level_step`; combat.rs Projectile `pancake`; entity.rs `pancaked`).
     TowerTroopCooking {
-        /// The engine's: a Chef side's princess towers shoot and cook nothing.
-        NotCooked = "not_cooked",
         /// Client 16.402: the side's bar fills, a friend is picked and a homing pancake levels it up on landing.
         Client16402Pancakes = "client16402_pancakes",
     }
@@ -11993,8 +11796,6 @@ calib_enum!(
     /// combat.AREA_EFFECT_ON_HIT -- the area each hit of a unit puts down (characters AreaEffectOnHit; card.rs
     /// `CardDef::hit_area`; state.rs `hit_areas`; spell.rs `attached_def` part HIT_AREA).
     AreaEffectOnHit {
-        /// The engine's: AreaEffectOnHit is not read; the Battle Healer's hits heal nobody.
-        NotRead = "not_read",
         /// Client 16.402: each hit puts the row's own-troop area down on the attacker's point (the Battle Healer's heal).
         Client16402CastAtAttacker = "client16402_cast_at_attacker",
     }
@@ -12014,8 +11815,6 @@ calib_enum!(
     /// combat.GUARD_WATER_LANDING -- the point a Little Prince's guard stands on when its charge ends on water (state.rs
     /// `guard_moves`, `guard_land_point`).
     GuardWaterLanding {
-        /// The engine's: where the charge's last piece ends, in the river when its aim lies there.
-        InWater = "in_water",
         /// Client 16.402: on its arrival tick, the nearest point landing + (250(2i+1), 250(2j+1)) native off water, ties to
         /// the lower y, then the lower x.
         Client16402NearestLandLattice = "client16402_nearest_land_lattice",
@@ -12031,8 +11830,6 @@ calib_enum!(
 calib_enum!(
     /// combat.RAMP_HOOK_RESET -- a hook drag and the Little Prince's ramp (state.rs `ramp_pass`'s `disabled`).
     RampHookReset {
-        /// The engine's: a hook drag is no move and no stun to the ramp; he comes out at his speed.
-        Kept = "kept",
         /// Client 16.402: while a hook holds him his combat is disabled: his count 0, his level buffs off.
         Client16402HookDisables = "client16402_hook_disables",
     }
@@ -12041,8 +11838,6 @@ calib_enum!(
     /// combat.RAMP_LEVEL_DROP -- the Little Prince's level buff after his grace's reset (state.rs `ramp_pass`, RampRun
     /// `clear_due`).
     RampLevelDrop {
-        /// The engine's: the count and the level buff go together, in the reset's Status phase.
-        WithTheCount = "with_the_count",
         /// Client 16.402: the count goes then; the level buff a Status phase later, so the reset tick's attack step runs at
         /// the old level.
         Client16402AfterTheAttack = "client16402_after_the_attack",
@@ -12069,8 +11864,6 @@ calib_enum!(
     /// combat.DEATH_BLOW_VICTIM_POINT -- which tick's positions a death blow's disc takes its victims from (state.rs
     /// `phase_reap`, WarpBoard `blows`, `blow_pass`).
     DeathBlowVictimPoint {
-        /// The engine's: the death tick's Reap, after its move; the hits land with the next tick's (DEATH_DAMAGE_TICK).
-        DeathTickReap = "death_tick_reap",
         /// Client 16.402: the landing tick's own positions, after its move, at the head of its Resolve (under
         /// DEATH_DAMAGE_TICK = next_tick).
         Client16402LandingTick = "client16402_landing_tick",
@@ -12110,8 +11903,6 @@ calib_enum!(
     /// combat.GUARD_BIRTH_PASS_THROUGH -- a Little Prince guard's birth frames (state.rs `guard_moves`; entity.rs
     /// `passes_over`, read by spell.rs `roll` and `strike` and combat.rs `straight_hits`).
     GuardBirthPassThrough {
-        /// The engine's: every hit test meets the guard from its first frame.
-        Hit = "hit",
         /// Client 16.402: until its first charge frame, rolls, pass-through shots and strike picks pass over it.
         Client16402PassedOver = "client16402_passed_over",
     }
@@ -12136,9 +11927,6 @@ calib_enum!(
     /// combat.DASH_KILL_RETARGET -- a timed dasher (DashConstantTime: the Mega Knight) whose target dies during its dash
     /// (state.rs `phase_target_with`, the decision loop).
     DashKillRetarget {
-        /// The engine's: it takes its next target on the next Target phase, mid-dash (the post-kill wait's exemption, progress 0
-        /// at the loss, skips the wait).
-        AtOnce = "at_once",
         /// Client 16.402 (parity r80, live13): it holds no target while its dash runs once its target is dead or gone, and takes
         /// its next one on the first Target phase after the dash ends (E + 1).
         Client16402AfterTheDash = "client16402_after_the_dash",
@@ -12166,9 +11954,6 @@ calib_enum!(
     /// combat.STRAIGHT_SHOT_RANGE_END -- the last step of a one-way straight shot that does not stop on a hit (combat.rs
     /// `step_straight`: the Magic Archer's arrow, the Bowler's boulder).
     StraightShotRangeEnd {
-        /// The engine's: the shot is gone instead of taking the step that reaches its ProjectileRange point; it last tests the
-        /// step before (10800 of 11000 for the Magic Archer's arrow).
-        GoneBeforeAim = "gone_before_aim",
         /// Client 16.402 (parity r80, live13): that last step reaches the aim point and tests there before the shot is gone.
         Client16402AimPointTested = "client16402_aim_point_tested",
     }
@@ -12195,8 +11980,6 @@ calib_enum!(
     /// combat.GUARD_BIRTH_GOAL -- the goal of a Little Prince guard's birth update (state.rs `guard_birth_step`, under
     /// combat.GUARD_BIRTH_POINT = client16402_behind_2000_first_step).
     GuardBirthGoal {
-        /// The engine's: with no target, the birth update plans its lane-tower route and steps toward its first cell.
-        LaneTower = "lane_tower",
         /// Client 16.402 (parity r80, live13): it plans toward the enemy its own target scan finds (without taking it as its
         /// target); with that enemy in its reach it takes no birth step; with none in sight, its lane tower.
         Client16402NearestInSight = "client16402_nearest_in_sight",
@@ -12231,8 +12014,6 @@ calib_enum!(
 calib_enum!(
     /// combat.WARP_WALK_STEP -- a Hero Mega Minion's outbound warp step (state.rs `phase_path16402_for`, the warp block).
     WarpWalkStep {
-        /// The engine's: a warping hero moves by its warp step alone.
-        WarpOnly = "warp_only",
         /// Client 16.402 (parity r80, live13): each outbound warp step before the landing also carries the hero's own walk step
         /// (its speed toward its held route's next waypoint), none while its swing is under way; the landing is unchanged.
         Client16402WalkAdded = "client16402_walk_added",
@@ -12245,9 +12026,6 @@ calib_enum!(
 calib_enum!(
     /// combat.UPPERCUT_COUNT -- the Evo Mega Knight's count (state.rs `uppercut_count`, `uppercut_seed`, `land_dash_blows`).
     UppercutCount {
-        /// The engine's: every regular hit and every dash blow counts; his deploy blow does not, so a played one's first hit
-        /// throws only after a jump.
-        HitsAndDashBlows = "hits_and_dash_blows",
         /// Client 16.402 (parity r81, live13): a played one's deploy blow counts as his first attack and his dash blows do not,
         /// so his 1st, 3rd, 5th ... regular hits throw, jump or no jump.
         Client16402DeployBlowNotDash = "client16402_deploy_blow_not_dash",
@@ -12266,9 +12044,6 @@ calib_enum!(
     /// combat.GUARD_LANDING_AVOIDANCE -- a landed guard's first walk ticks (state.rs `phase_path16402_for`, the contact
     /// scans).
     GuardLandingAvoidance {
-        /// The engine's: on its first walk ticks (the arrival + 3 and + 4), bodiless, it still runs its own avoidance scan and
-        /// turns for bodies it landed inside.
-        Scanned = "scanned",
         /// Client 16.402 (parity r81, live13): on those ticks it runs no avoidance scan (its offset decays as an attacker's):
         /// its step is its route's or its direct aim's, unrotated; from the arrival + 5, its body back, it scans as before.
         Client16402UnscannedBodiless = "client16402_unscanned_bodiless",
@@ -12278,9 +12053,6 @@ calib_enum!(
     /// combat.LOAD_FIRST_HIT_HOLD -- a hold (a stun or a full-stop buff) landing on a LoadFirstHit unit (the Sparky; state.rs
     /// `land_stun`, `apply_effects`).
     LoadFirstHitHold {
-        /// The engine's: the hold treats it as any unit (its load timer stands, its swing pauses), so a charge built before the
-        /// hold survives it.
-        Held = "held",
         /// Client 16.402 (parity r82, live13): the hold resets its charge: on the landing tick its swing goes Idle at progress 0
         /// and its load timer reads LoadTime, held through the hold (no hit-hold-lag tick).
         Client16402HoldRecharges = "client16402_hold_recharges",
@@ -12315,8 +12087,6 @@ calib_enum!(
     /// such press under client16402_runs_every_cast; state.rs `start_ability`,
     /// combat.rs `attack_step_progress`, Entities::press_load_runs).
     PressLoadTimer {
-        /// The engine's: his press sets his load timer to 0, and the hold keeps it there.
-        Zeroed = "zeroed",
         /// Client 16.402 (parity r82, live13): his press leaves his load timer; it runs through his cast while he holds a
         /// target, runs once more on the tick he loses it, then holds until he has one.
         Client16402RunsThroughCast = "client16402_runs_through_cast",
@@ -12333,8 +12103,6 @@ calib_enum!(
     /// combat.RAMP_KNOCK_RESET -- a knockback (a 16.402 ladder or a fixed slide) on the Little Prince's ramp (card.rs `RampDef`;
     /// state.rs `ramp_pass`, beside combat.RAMP_HOOK_RESET).
     RampKnockReset {
-        /// The engine's: a knockback is no stun, no hold and (under client15535_own_walk) no move to the ramp: he keeps his level.
-        Kept = "kept",
         /// Client 16.402 (parity r82, live13): a knockback holding him disables his combat for the ramp, as a hook does: his
         /// count goes to 0 and his level buffs come off.
         Client16402KnockDisables = "client16402_knock_disables",
@@ -12356,8 +12124,6 @@ calib_enum!(
     /// combat.WARP_STRIKE_REVEAL -- the Hero Mega Minion's strike buff (invisible) on its strike shot (state.rs
     /// `strike_after_fire`).
     WarpStrikeReveal {
-        /// The engine's: it comes off in the shot's Attack phase; enemies may take it on the shot + 1.
-        WithTheShot = "with_the_shot",
         /// Client 16.402 (parity r82, ob13): it comes off a tick later; no enemy takes it before the shot + 2.
         Client16402ShotPlus1 = "client16402_shot_plus_1",
     }
@@ -12414,8 +12180,6 @@ calib_enum!(
 calib_enum!(
     /// combat.WARP_PICK -- the Hero Mega Minion's warp target (state.rs `warp_target`, `warp_pass`; WarpBoard::marks).
     WarpPick {
-        /// The engine's: picked at the press (an enemy troop: the lowest max hitpoints, then the furthest, then the earliest made).
-        AtPress = "at_press",
         /// Client 16.402 (parity r83, live13): that pick held as a mark from its button's time, re-chosen only on the tick after
         /// the marked enemy is gone; the press warps to the mark.
         Client16402HeldMark = "client16402_held_mark",
@@ -12425,8 +12189,6 @@ calib_enum!(
     /// combat.GUARD_LANDING_AREA -- a landed Little Prince guard against area tests while it has no body (state.rs
     /// `guard_moves`, Entities::landing_until; spell.rs impact, strike, roll; combat.rs splash_passing).
     GuardLandingArea {
-        /// The engine's: every area test meets it as soon as its immunity ends (its arrival + 3).
-        Hit = "hit",
         /// Client 16.402 (parity r83, live13): spell impacts and pulses, strike picks, rolls and death blows pass over it through
         /// its arrival + 4, a unit's shot splash through its arrival + 3; a shot or blow aimed at it lands as before.
         Client16402BodilessPassedOver = "client16402_bodiless_passed_over",
@@ -12459,9 +12221,6 @@ calib_enum!(
     /// combat.UPPERCUT_STAND_DASH -- whether the Evo Mega Knight's dash trigger runs inside his uppercut stand
     /// (combat.UPPERCUT_STAND, `uppercut_stand`; state.rs `phase_path16402_for`, the dash block).
     UppercutStandDash {
-        /// The engine's: the trigger runs through the stand, so a target in jump reach seen on the hit + 3 starts his jump stand
-        /// at once and he jumps on its mark, mid-stand.
-        Runs = "runs",
         /// Client 16.402 (parity r84, live14): while the uppercut stand holds him no dash trigger runs; on its first tick off
         /// (load at 100 or under) the trigger runs as for any walker.
         Client16402HeldByTheStand = "client16402_held_by_the_stand",
@@ -12486,8 +12245,6 @@ calib_enum!(
     /// combat.GUARD_CHARGE_BUILDINGS -- whether the Little Prince guard's charge hit (its push_damage, once each) lands on enemy
     /// buildings too (state.rs `guard_moves`).
     GuardChargeBuildings {
-        /// The engine's: it lands only on enemy ground troops within push_radius + their radius.
-        Troops = "troops",
         /// Client 16.402 (parity r84, live14): it also lands, once, on enemy buildings within push_radius + their radius (not one
         /// hidden or under ground); a building is not pushed.
         Client16402BuildingsHit = "client16402_buildings_hit",
@@ -12497,9 +12254,6 @@ calib_enum!(
     /// combat.DASH_START_CONTACT -- whether a dasher whose stand reaches its mark this tick (its dash starts in this tick's move)
     /// is a contact body for the units updated before it (state.rs `phase_path16402_for`, the Body list's `collidable`).
     DashStartContact {
-        /// The engine's: it leaves the contact pass only at its own turn in the creation-order pass, so the units updated before
-        /// it meet it on that tick as the body it was through its stand.
-        StartTickBody = "start_tick_body",
         /// Client 16.402 (parity r84, live14): it is out of the whole tick's contact pass from its dash's first tick, as a timed
         /// dash's unit is on its end tick under combat.DASH_END_CONTACT = client16402_next_tick.
         Client16402OutFromStart = "client16402_out_from_start",
@@ -12509,8 +12263,6 @@ calib_enum!(
     /// combat.HOOK_WATER_LANDING -- where a Fisherman hook's ground victim stands when its drag stopped on water (state.rs
     /// `step_hook_drags`, the idle tick of combat.HOOK_RELEASE = client_idle_tick).
     HookWaterLanding {
-        /// The engine's: it stays where the drag stopped, on the river too, and walks out of it.
-        InWater = "in_water",
         /// Client 16.402 (parity r84, live14): on its idle tick it stands on the nearest point stop + (250(2i+1), 250(2j+1)) native
         /// off water (combat.GUARD_WATER_LANDING's lattice, `guard_land_point`).
         Client16402NearestLandLattice = "client16402_nearest_land_lattice",
@@ -12561,8 +12313,6 @@ calib_enum!(
     /// combat.GUARD_CHARGE_LEAP -- whether the Little Prince guard's charge (and its landing ticks) hits and pushes a troop
     /// in its river leap (Entities::jumping), state.rs `guard_moves`.
     GuardChargeLeap {
-        /// The engine's: a leaping troop is hit and pushed as any ground troop.
-        Hit = "hit",
         /// Client 16.402 (parity r85, live14): the charge passes over a troop in its leap; it takes the hit once, and the
         /// push, on its first tick out of the leap if the charge still reaches it.
         Client16402PassesOverLeap = "client16402_passes_over_leap",
@@ -12631,8 +12381,6 @@ calib_enum!(
     /// combat.GOBLIN_MACHINE_ROCKET -- the Goblin Machine's OnStartingAction goblin_machine_rocket, an
     /// ActionTargetIndicatorAttack (state.rs `rocket_pass`, the clock `EvoBoard::rockets`).
     GoblinMachineRocket {
-        /// The engine's: the action is not run; the machine never fires its rocket.
-        Unbuilt = "unbuilt",
         /// Client 16.402 (parity r86, live14): the rocket clock loads 1500 ms from the
         /// tick after the 1000 ms deploy; with no rocket up and its 4000 ms cooldown spent it marks the closest enemy between
         /// MinimumRange 2500 and Range 5000 (plus both radii), fires 1000 ms later from 1200 behind itself at the fixed mark,
@@ -23805,7 +23553,7 @@ impl BattleState {
                     e.wait_held[i] = held_now;
                 }
                 #[cfg(not(clash_plant = "retarget_wait_runs_while_held"))]
-                let paused = matches!(calib.retarget_wait_while_held, RetargetWaitWhileHeld::ClientPaused | RetargetWaitWhileHeld::Client16402FirstHeldCounts)
+                let paused = (calib.retarget_wait_while_held == RetargetWaitWhileHeld::Client16402FirstHeldCounts)
                     && held_now
                     && !counted;
                 #[cfg(clash_plant = "retarget_wait_runs_while_held")]
@@ -24705,7 +24453,7 @@ impl BattleState {
     /// shield_break_keeps_attack: the new arm leaves the attacks running.
     fn shield_break_resets(&mut self, broke: &[EntityId]) {
         let arm = self.cfg.calib.shield_break_resets_attack;
-        if arm == ShieldBreakResetsAttack::Kept || cfg!(clash_plant = "shield_break_keeps_attack") {
+        if cfg!(clash_plant = "shield_break_keeps_attack") {
             return;
         }
         let combos = arm == ShieldBreakResetsAttack::Client16402VariableRowsRestart;
@@ -25245,12 +24993,11 @@ impl BattleState {
         self.evo.poisons.retain(|r| !r.hits.is_empty() || (r.until.map_or(true, |u| tick < u)));
     }
 
-    /// combat.DART_POISON_PULSE = client15535_pulses_singleton or client16635_pulses_tick_later in force (the pulses; the
-    /// second only moves them a tick later, `poison_pass_for`).
+    /// combat.DART_POISON_PULSE = client16635_pulses_tick_later in force (the pulses, a tick later, `poison_pass_for`).
     fn dart_pulses(&self) -> bool {
         // PLANT (regression) dart_poison_single_take: the new arm's area still takes once.
         #[cfg(not(clash_plant = "dart_poison_single_take"))]
-        let on = matches!(self.cfg.calib.dart_poison_pulse, DartPoisonPulse::Client15535PulsesSingleton | DartPoisonPulse::Client16635PulsesTickLater);
+        let on = self.cfg.calib.dart_poison_pulse == DartPoisonPulse::Client16635PulsesTickLater;
         #[cfg(clash_plant = "dart_poison_single_take")]
         let on = false;
         on
@@ -26119,7 +25866,7 @@ impl BattleState {
             // there). Client 15.535.29, sp-form-MegaMinion-hero-s0: the Musketeer holding it let go on the next tick.
             // PLANT (regression) warp_hidden_on_arrival: the new arm still hides it on the arrival alone.
             #[cfg(not(clash_plant = "warp_hidden_on_arrival"))]
-            let early = matches!(self.cfg.calib.warp_hiding, WarpHiding::Client15535FirstStep | WarpHiding::Client16402FirstStepBothWays);
+            let early = self.cfg.calib.warp_hiding == WarpHiding::Client16402FirstStepBothWays;
             #[cfg(clash_plant = "warp_hidden_on_arrival")]
             let early = false;
             // combat.WARP_HIDING = client16402_first_step_both_ways: its return warp hides it from its first step too (the strike
@@ -26692,7 +26439,7 @@ impl BattleState {
             // GUARD_STOP of it (native units, as the walk's).
             // PLANT (regression) guard_charge_rescaled: the new arm still steps the rescaled line to its end.
             #[cfg(not(clash_plant = "guard_charge_rescaled"))]
-            let substeps = matches!(self.cfg.calib.guard_charge_step, GuardChargeStep::Client15535SubstepsToAim | GuardChargeStep::Client16402CellAim);
+            let substeps = self.cfg.calib.guard_charge_step == GuardChargeStep::Client16402CellAim;
             #[cfg(clash_plant = "guard_charge_rescaled")]
             let substeps = false;
             // combat.GUARD_CHARGE_STEP = client16402_cell_aim: the 500 cell's centre ahead of him, the stop at 400.
@@ -29455,7 +29202,7 @@ impl BattleState {
             // live13: not counting his jumps fit 50 of 50 hits after one). PLANT (regression) uppercut_dash_counted: the new
             // arm still counts it.
             #[cfg(not(clash_plant = "uppercut_dash_counted"))]
-            let dash_counts = self.cfg.calib.uppercut_count == UppercutCount::HitsAndDashBlows;
+            let dash_counts = false;
             #[cfg(clash_plant = "uppercut_dash_counted")]
             let dash_counts = true;
             match target {
@@ -29495,7 +29242,7 @@ impl BattleState {
                     );
                     // `splash` leaves the victims it hit in the scratch list.
                     #[cfg(not(clash_plant = "dash_pushback_unapplied"))]
-                    let pushes = matches!(self.cfg.calib.dash_pushback, DashPushback::ClientLadderFromLanding | DashPushback::Client16402LadderInPass);
+                    let pushes = self.cfg.calib.dash_pushback == DashPushback::Client16402LadderInPass;
                     #[cfg(clash_plant = "dash_pushback_unapplied")]
                     let pushes = false; // PLANT (regression): the pushing arms leave the victims where the blow found them.
                     if let (true, Some(pb)) = (pushes, d.pushback_raw) {
@@ -29699,7 +29446,7 @@ impl BattleState {
         #[cfg(not(clash_plant = "uppercut_stand_unread"))]
         let uppercut_stand: Vec<bool> = {
             let mut v = vec![false; cap];
-            if matches!(self.cfg.calib.uppercut_stand, UppercutStand::Client15535UntilLoad100 | UppercutStand::Client16402AfterAThrow) {
+            if self.cfg.calib.uppercut_stand == UppercutStand::Client16402AfterAThrow {
                 for (id, n) in &self.evo.uppercut_counts {
                     let i = id.index as usize;
                     if *n == 0 && self.ents.is_alive(*id) && self.ents.attack_phase[i] == AttackPhase::Idle && self.ents.attack_load_ms[i] > 100 {
@@ -34859,7 +34606,7 @@ impl BattleState {
     /// of at most one tick left). PLANT (regression) held_unit_reflects: the new arms still answer.
     fn reflect_held(&self, v: usize) -> bool {
         let arm = self.cfg.calib.reflect_while_held;
-        if arm == ReflectWhileHeld::Answers || cfg!(clash_plant = "held_unit_reflects") {
+        if cfg!(clash_plant = "held_unit_reflects") {
             return false;
         }
         if !self.ents.held(&self.cfg.cards.buffs, v, self.cfg.calib.full_stop_buff_is_stun) {
@@ -35169,7 +34916,7 @@ impl BattleState {
     /// hook_drag_floor_ignored, _floor_60 drags a slow victim at its own Speed.
     fn hook_drag_step(&self, i: usize) -> i32 {
         let arm = self.cfg.calib.hook_drag_speed;
-        if arm != HookDragSpeed::Constant510 && !cfg!(clash_plant = "hook_drag_constant") {
+        if !cfg!(clash_plant = "hook_drag_constant") {
             let speed = self.cfg.cards.get(self.ents.card[i]).speed;
             let floor = arm == HookDragSpeed::Client16402VictimSpeedFloor60 && !cfg!(clash_plant = "hook_drag_floor_ignored");
             let speed = if floor { speed.max(60) } else { speed };
@@ -35545,38 +35292,6 @@ impl BattleState {
         // What `resolve` would report from these hits waits for the tick's Resolve (`phase_resolve`).
         self.scratch.strike_hurt.extend(landed.hurt);
         self.scratch.strike_shield_broke.extend(landed.shield_broke);
-    }
-
-    /// LAND A DEATH BLOW IN ITS REAP (combat.DEATH_DAMAGE_TICK = client15535_death_tick): the hits `combat::splash` just
-    /// buffered from `from` on, applied as `land_strike` applies a strike (combat.rs `land_at_once`), so the victims'
-    /// hitpoints carry the blow on the death tick's frame. A victim the blow takes to 0 dies in the next tick's Resolve,
-    /// as under next_tick (combat.DEATH_BLOW_VICTIM_REAP = client15535_same_reap: in this Reap). What `resolve` would report from the blow (a first-hit card's unit hurt, an Evo shield taken
-    /// to 0) is answered here, in this Reap, so nothing is carried into the next tick. Measured on client 15.535.29: an
-    /// enemy within a dying Golem's or Ice Golemite's death radius loses the death damage on the death frame, 122 of 122.
-    fn land_death_blow(&mut self, from: usize) {
-        let hits: Vec<Hit> = self.dmg.hits.drain(from..).collect();
-        let underground_immune = self.underground_immune();
-        let landed =
-            combat::land_at_once(&mut self.ents, &self.cfg.cards, &self.cfg.calib, &hits, self.cfg.calib.hide_hidden_immune, underground_immune, target::riders_immune(&self.cfg.calib), self.tick);
-        // combat.DEATH_BLOW_VICTIM_REAP: the units this blow took to 0, the Reap's next wave (`phase_reap`).
-        for h in &hits {
-            let v = h.target;
-            if self.ents.is_alive(v) && self.ents.hp[v.index as usize] <= 0 && !self.scratch.blow_victims.contains(&v) {
-                self.scratch.blow_victims.push(v);
-            }
-        }
-        for (t, hit) in landed.king_hit.into_iter().enumerate() {
-            if hit && self.king_wake_ms[t].is_none() {
-                self.king_wake_ms[t] = Some(0);
-            }
-        }
-        let hurt: Vec<EntityId> = landed.hurt.into_iter().filter(|id| self.ents.is_alive(*id) && self.ents.hp[id.index as usize] > 0).collect();
-        if !hurt.is_empty() {
-            self.first_hit(hurt);
-        }
-        if !landed.shield_broke.is_empty() {
-            self.shield_blasts(landed.shield_broke);
-        }
     }
 
     fn phase_projectile(&mut self) {
@@ -37091,10 +36806,7 @@ impl BattleState {
         // (parity r90, live15n): the newest ladder replaced the running one on 62 of 76 discriminating ticks, and in 10 of 10
         // victims whose refusal the engine made before a first divergence (20261103-194635-A, -180302-A).
         // PLANT (regression) guard_push_rearm_keeps: the new arms still keep the faster ladder.
-        #[cfg(not(clash_plant = "guard_push_rearm_keeps"))]
         let rearm = c.guard_push_rearm;
-        #[cfg(clash_plant = "guard_push_rearm_keeps")]
-        let rearm = GuardPushRearm::KeepFaster;
         // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/PushbackRequest.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
         // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/AreaEffectEntity.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
         // (PushbackRequest.set, AreaEffectEntity.push; Apache-2.0, see THIRD_PARTY_NOTICES.md)
@@ -37109,12 +36821,17 @@ impl BattleState {
         let short_kept = m.min(c.max_pushback_length) < e.push_speed[i];
         #[cfg(clash_plant = "guard_push_short_replaces")]
         let short_kept = false;
+        #[cfg(not(clash_plant = "guard_push_rearm_keeps"))]
         let keep = e.push_active[i]
             && match rearm {
-                GuardPushRearm::KeepFaster => start.speed < e.push_speed[i],
                 GuardPushRearm::Client16635LatestReplaces => short_kept,
                 GuardPushRearm::Client16635ReplacesUnless50Slower => start.speed < e.push_speed[i] - 50,
             };
+        #[cfg(clash_plant = "guard_push_rearm_keeps")]
+        let keep = {
+            let _ = (rearm, short_kept);
+            e.push_active[i] && start.speed < e.push_speed[i] // PLANT: the faster ladder kept.
+        };
         if keep {
             return false;
         }
@@ -38958,14 +38675,7 @@ impl BattleState {
                             spell::push_from(&ctx, self.ents.team[i], v, self.ents.pos[i], &k, now, &mut death_pushes);
                         }
                     }
-                    // combat.DEATH_DAMAGE_TICK = client15535_death_tick: the blow lands here, on the death tick.
-                    #[cfg(not(clash_plant = "death_blow_next_tick"))]
-                    if self.cfg.calib.death_damage_tick == DeathDamageTick::Client15535DeathTick {
-                        self.land_death_blow(blow_from);
-                    }
                 }
-                #[cfg(clash_plant = "death_blow_next_tick")]
-                let _ = blow_from; // PLANT (regression): the 15.535.29 arm's blow still lands with the next tick's hits.
                 let team = self.ents.team[i] as usize;
                 if let Some(slot) = self.towers[team].iter().position(|t| *t == Some(*id)) {
                     self.towers_down[team][slot] = true;

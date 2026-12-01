@@ -95,14 +95,16 @@ const LADDER: [i64; 8] = [200, 175, 150, 125, 100, 75, 50, 25];
 /// Plant: dash_pushback_unapplied.
 #[test]
 fn the_jump_blow_slides_the_knight_down_the_ladder_away_from_the_landing_point() {
-    let (rows, blow) = scene(DashPushback::ClientLadderFromLanding, "Knight", KNIGHT_AT, MK_FOR_KNIGHT, 90);
+    let (rows, blow) = scene(DashPushback::Client16402LadderInPass, "Knight", KNIGHT_AT, MK_FOR_KNIGHT, 90);
     let b = blow_tick(&rows, blow);
-    let steps: Vec<i64> = rows[b + 1..=b + 8].iter().map(|r| r.1).collect();
+    // the first step on B or B + 1 (client16402_ladder_in_pass: on B when the Knight was made after him)
+    let f = (b..=b + 1).find(|&t| rows[t].1 != 0).unwrap_or_else(|| panic!("the Knight did not move on the blow tick {b} or after it"));
+    let steps: Vec<i64> = rows[f..f + 8].iter().map(|r| r.1).collect();
     for (s, l) in steps.iter().zip(LADDER) {
-        assert!((s - l).abs() <= 2, "the Knight's moves after the blow on {b}: {steps:?}, not the ladder {LADDER:?}");
+        assert!((s - l).abs() <= 2, "the Knight's moves from {f} (the blow on {b}): {steps:?}, not the ladder {LADDER:?}");
     }
-    // the first move points away from the Mega Knight's position after the blow tick
-    let (m, k0, k1) = (rows[b].2, rows[b].3, rows[b + 1].3);
+    // the first move points away from the Mega Knight's position on the blow tick
+    let (m, k0, k1) = (rows[b].2, rows[f - 1].3, rows[f].3);
     let (ax, ay) = (k0.0 - m.0, k0.1 - m.1);
     let (sx, sy) = (k1.0 - k0.0, k1.1 - k0.1);
     // within 1 degree of the line away from the Mega Knight: a move away (dot > 0) with |cross| <= tan(1 degree) *
@@ -124,7 +126,7 @@ fn not_read_is_the_pre_flip_engine() {
 
 #[test]
 fn a_victim_that_ignores_pushback_is_not_moved_under_any_value() {
-    for arm in [DashPushback::NotRead, DashPushback::ClientLadderFromLanding, DashPushback::Client16402LadderInPass] {
+    for arm in [DashPushback::NotRead, DashPushback::Client16402LadderInPass] {
         let (rows, blow) = scene(arm, "Giant", GIANT_AT, MK_FOR_GIANT, 90);
         let b = blow_tick(&rows, blow);
         let steps: Vec<i64> = rows[b + 1..=b + 8].iter().map(|r| r.1).collect();
@@ -175,10 +177,6 @@ fn under_client16402_ladder_in_pass_a_victim_made_after_the_mega_knight_steps_on
     let be = blow_tick(&early_new, b2);
     assert_eq!(early_new[be].1, 0, "the Knight made before him: still on B: {:?}", &early_new[be..be + 3]);
     assert!((199..=201).contains(&early_new[be + 1].1), "the Knight made before him: its first step on B + 1: {:?}", &early_new[be..be + 3]);
-    // NOT VACUOUS: client_ladder_from_landing leaves the later Knight still on B
-    let (late_old, b0) = scene_ordered(DashPushback::ClientLadderFromLanding, false);
-    let bo = blow_tick(&late_old, b0);
-    assert_eq!(late_old[bo].1, 0, "client_ladder_from_landing: the Knight stepped on B: {:?}", &late_old[bo..bo + 3]);
 }
 
 /// (6) knockback.CREATION_STEP_OFFSET = client16635_start_offset turns a fresh shot's creation-tick knock alone (state.rs

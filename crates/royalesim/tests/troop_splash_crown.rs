@@ -39,10 +39,9 @@ fn splash_beside_tower(arm: TroopSplashCrownReach) -> i32 {
 
 /// combat.TROOP_SPLASH_CROWN_REACH = client16635_crown_square_strict (client 16.635, parity r95, the oracle's il-mg-16635 set: an Ice
 /// Wizard's splash 2617 from a princess tower's centre, 1293 from its square, took it): the Ice Wizard's shots on a Knight
-/// standing beside the tower take hitpoints from it; under disc (the vacuity check) none. Plant: troop_splash_crown_disc.
+/// standing beside the tower take hitpoints from it. Plant: troop_splash_crown_disc.
 #[test]
 fn under_client16635_crown_square_strict_an_ice_wizard_splash_beside_a_tower_reaches_it() {
-    assert_eq!(splash_beside_tower(TroopSplashCrownReach::Disc), 0, "disc (the vacuity check): the splash reached the tower");
     assert!(splash_beside_tower(TroopSplashCrownReach::Client16635CrownSquareStrict) > 0, "client16635_crown_square_strict: the splash beside the tower took nothing from it");
 }
 

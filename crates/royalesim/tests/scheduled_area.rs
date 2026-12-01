@@ -388,14 +388,10 @@ fn first_facings(arm: royalesim::state::AreaSpawnFacing) -> (Vec<Vec2>, bool) {
 
 /// spawner.AREA_SPAWN_FACING = client16635_unit_forward (client 16.635, parity r96, the oracle's il-mg-16635 set: 832 of 832
 /// Graveyard Skeletons' first frames at (0, +-1), the engine's at (0, +-256)): every Skeleton of a Red Graveyard is born
-/// facing (0, -1) and keeps it while it deploys; under side_forward (the vacuity check) at (0, -256). Plant:
-/// area_spawn_facing_256.
+/// facing (0, -1) and keeps it while it deploys. Plant: area_spawn_facing_256 ((0, -256)).
 #[test]
 fn under_client16635_unit_forward_a_graveyard_skeleton_is_born_facing_forward_at_length_1() {
     use royalesim::state::AreaSpawnFacing as A;
-    let (old, _) = first_facings(A::SideForward);
-    assert_eq!(old.len(), 12, "the scene drifted: {} Skeletons", old.len());
-    assert!(old.iter().all(|f| *f == Vec2::new(0, -256)), "side_forward (the vacuity check): {old:?}");
     let (new, kept) = first_facings(A::Client16635UnitForward);
     assert_eq!(new.len(), 12, "the scene drifted: {} Skeletons", new.len());
     assert!(new.iter().all(|f| *f == Vec2::new(0, -1)), "client16635_unit_forward: {new:?}");

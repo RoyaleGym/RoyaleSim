@@ -179,9 +179,6 @@ fn under_client16402_hold_recharges_a_zapped_sparky_charges_again() {
     assert!(loads.len() >= 8, "the scene drifted: the Zap held the Sparky {} ticks", loads.len());
     assert!(loads.iter().all(|&l| l == 3000), "client16402_hold_recharges: the held Sparky's timer reads LoadTime: {loads:?}");
     assert!(entry <= 300, "client16402_hold_recharges: it enters charging again: {entry}");
-    // NOT VACUOUS: held keeps its charge through the hold and fires at once after it
-    let (l0, e0) = zapped_sparky(LoadFirstHitHold::Held);
-    assert!(l0.iter().all(|&l| l == 0) && e0 >= 3000, "held: {l0:?}, entry {e0}");
 }
 
 /// Since parity r82 (held before it; client 15.535.29 keeps held).
@@ -241,15 +238,10 @@ fn corpse_switch(arm: LoadFirstHitCorpseSwitch) -> (i32, (i32, i32), u32) {
 
 /// combat.LOAD_FIRST_HIT_CORPSE_SWITCH = client16635_refund_and_reenter (client 16.635, parity r90, live15n 20261103-174813-A: 5
 /// of 5 Sparky corpse switches re-entered with the timer at LoadTime): the Sparky whose Knight dies mid-windup with a second
-/// Knight in reach enters fresh on it, its load timer at LoadTime, where under kept_in_reach (the vacuity check) its swing runs
-/// on with the timer as it was; the shots part. Plant: lfh_corpse_switch_kept.
+/// Knight in reach enters fresh on it, its load timer at LoadTime. Plant: lfh_corpse_switch_kept.
 #[test]
 fn under_client16635_refund_and_reenter_a_sparky_enters_fresh_on_a_corpses_replacement_in_reach() {
     let lt = config().cards.get(config().cards.index("ZapMachine").expect("the Sparky's row")).load_time_ms;
-    let (p0, old, old_shot) = corpse_switch(LoadFirstHitCorpseSwitch::KeptInReach);
-    let (p1, new, new_shot) = corpse_switch(LoadFirstHitCorpseSwitch::Client16635RefundAndReenter);
-    assert_eq!(p0, p1, "the scene drifted between the arms");
-    assert!(old.0 > p0, "kept_in_reach (the vacuity check): the swing did not run on ({old:?}, death-tick progress {p0})");
+    let (p1, new, _) = corpse_switch(LoadFirstHitCorpseSwitch::Client16635RefundAndReenter);
     assert_eq!(new.1, lt, "client16635_refund_and_reenter: the timer on the re-entry is not LoadTime ({new:?}, death-tick progress {p1})");
-    assert_ne!((new, new_shot), (old, old_shot), "the arms do not part: (progress, load) {new:?}, shot {new_shot}");
 }

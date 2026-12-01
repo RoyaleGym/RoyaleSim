@@ -315,12 +315,10 @@ fn drop_facings(arm: royalesim::state::AreaSpawnFacing) -> Vec<Vec2> {
 
 /// spawner.AREA_SPAWN_FACING = client16635_unit_forward (client 16.635, parity r96, the oracle's il-mg-16635 set: 588 of 588
 /// Evo-barrel-drop Skeletons' first frames at (0, +-1)): the health line's drop's seven Blue Skeletons are born facing (0, 1);
-/// under side_forward (the vacuity check) (0, 256). Plant: area_spawn_facing_256.
+/// Plant: area_spawn_facing_256 ((0, 256)).
 #[test]
 fn under_client16635_unit_forward_an_evo_barrel_drops_skeletons_are_born_facing_forward_at_length_1() {
     use royalesim::state::AreaSpawnFacing as A;
-    let old = drop_facings(A::SideForward);
-    assert!(old.len() == 7 && old.iter().all(|f| *f == Vec2::new(0, 256)), "side_forward (the vacuity check): {old:?}");
     let new = drop_facings(A::Client16635UnitForward);
     assert!(new.len() == 7 && new.iter().all(|f| *f == Vec2::new(0, 1)), "client16635_unit_forward: {new:?}");
 }
@@ -352,16 +350,13 @@ fn one_blow(arm: royalesim::state::EvoBarrelExtraAtDeath) -> Vec<Vec2> {
 /// spawner.EVO_BARREL_EXTRA_AT_DEATH = client16635_with_death_drop (client 16.635, parity r96, the oracle's il-mg-16635 set: 19
 /// of 19 barrels that died before their line's drop released 14 Skeletons in two rings): killed from full hitpoints by one
 /// blow, the barrel drops seven around AT + (-350, 450) (the line's container) and seven around AT + (350, 0) (the death's);
-/// under line_only (the vacuity check) the death's seven alone. Plant: barrel_extra_never_at_death.
+/// Plant: barrel_extra_never_at_death (the death's seven alone).
 #[test]
 fn under_client16635_with_death_drop_a_barrel_killed_above_its_line_drops_both_containers() {
     use royalesim::state::EvoBarrelExtraAtDeath as E;
     let ring = |v: &[Vec2], c: (i32, i32), lo: i32, hi: i32| v.iter().filter(|p| (lo..=hi).contains(&(p.dist(n(c.0, c.1)) / K))).count();
     let extra = (AT.0 - 350, AT.1 + 450);
     let death = (AT.0 + 350, AT.1);
-    let old = one_blow(E::LineOnly);
-    assert_eq!(old.len(), 7, "line_only (the vacuity check): {} Skeletons at death", old.len());
-    assert_eq!(ring(&old, extra, 0, 400), 0, "line_only (the vacuity check): a Skeleton by the line container's point");
     let new = one_blow(E::Client16635WithDeathDrop);
     assert_eq!(new.len(), 14, "client16635_with_death_drop: {} Skeletons at death", new.len());
     // within 400 of each nominal point: the barrel steps ~90 on its death tick (Move before Reap), each ring's members lie

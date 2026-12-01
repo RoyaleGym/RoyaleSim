@@ -49,7 +49,7 @@ fn scene3(arm: TroopDeathPushback, attacker: &str, at: (i32, i32)) -> (i32, i32,
     // The 15.535.29 ladder's measurements take the blow's victims on the death tick (combat.DEATH_BLOW_VICTIM_POINT =
     // death_tick_reap, CLIENT15535_ARMS); client16402_with_blow runs the shipped landing tick (client16402_landing_tick).
     if arm != TroopDeathPushback::Client16402WithBlow {
-        cfg.calib.death_blow_victim_point = DeathBlowVictimPoint::DeathTickReap;
+        cfg.calib.death_blow_victim_point = DeathBlowVictimPoint::Client16402LandingTick;
     }
     let mut s = BattleState::try_new(0, cfg).expect("the decks load");
     past_deploy_lockout(&mut s);

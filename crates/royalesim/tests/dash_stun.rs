@@ -72,7 +72,7 @@ fn jump(arm: DashStun, zap: Option<u32>) -> (Vec<Row>, u32) {
 /// The unzapped jump: (J0, E0 the first tick after J0 the dash state reads 0, L0 its position then, B0 the tick the Knight
 /// loses the blow, the blow's damage).
 fn baseline() -> (u32, u32, Vec2, u32, i32) {
-    let (rows, j0) = jump(DashStun::EndsWhereItStands, None);
+    let (rows, j0) = jump(DashStun::Client16635FliesToGoal, None);
     let e0 = (j0 as usize + 1..rows.len()).find(|&t| rows[t].2 == 0).expect("the jump never ended");
     // the blow: the Knight's biggest loss in the jump (a blue tower's shot lands on him too, once he is no longer topped up)
     let b0 = (j0 as usize..=e0).max_by_key(|&t| (rows[t].4, std::cmp::Reverse(t))).filter(|&t| rows[t].4 > 0).expect("no blow on the Knight");
@@ -80,21 +80,11 @@ fn baseline() -> (u32, u32, Vec2, u32, i32) {
 }
 
 /// combat.DASH_STUN = client16635_flies_to_goal: a Zap two ticks into the jump; the jump lands where the unzapped one lands
-/// and its blow takes the Knight on the same tick; under ends_where_it_stands (the vacuity check) it stops at the hold, its
-/// rest point at least 2,000 from the landing, and no blow lands. Plant: dash_stun_stops_jump.
+/// and its blow takes the Knight on the same tick. Plant: dash_stun_stops_jump.
 #[test]
 fn under_client16635_flies_to_goal_a_zapped_mega_knight_lands_on_its_goal() {
     let (j0, e0, l0, b0, drop0) = baseline();
     let zap = j0 + 2;
-    let (old, _) = jump(DashStun::EndsWhereItStands, Some(zap));
-    // the stun lands after the move of its first tick H: the jump ends where it stands on H + 1, and it stands there while held
-    let held = (zap as usize..e0 as usize).find(|&t| old[t].1 > 0).expect("the scene drifted: the Zap held nothing in the jump");
-    let rest = old[held].0;
-    let hold: Vec<usize> = (held + 1..old.len()).take_while(|&t| old[t].1 > 0).collect();
-    assert!(hold.len() >= 5, "the scene drifted: a short hold ({hold:?})");
-    assert!(hold.iter().all(|&t| old[t].0 == rest && old[t].2 == 0), "ends_where_it_stands: it stops where the hold finds it");
-    assert!(rest.dist2(l0) >= (2000 * K as i64).pow(2), "ends_where_it_stands: its rest point is short of the landing");
-    assert_eq!(old[b0 as usize].4, 0, "ends_where_it_stands: no blow lands on B0");
     let (new, _) = jump(DashStun::Client16635FliesToGoal, Some(zap));
     assert!((zap as usize..e0 as usize).any(|t| new[t].1 > 0 && new[t].2 == 2), "the scene: the Zap held it while it was dashing");
     assert_eq!(new[e0 as usize].0, l0, "client16635_flies_to_goal: it lands where the unzapped jump lands (E0 {e0})");

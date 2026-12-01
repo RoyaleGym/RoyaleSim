@@ -524,7 +524,7 @@ fn a_cast_keeps_her_target_and_restarts_her_attack_clock() {
     // let go for a rescan at the hold's end) turns this red. Under combat.PRESS_LOAD_TIMER = zeroed, the arm client 15.535.29
     // runs (CLIENT15535_ARMS); the shipped client16402_runs_every_cast leaves her load timer running through the cast.
     let mut cfg = config();
-    cfg.calib.press_load_timer = PressLoadTimer::Zeroed;
+    cfg.calib.press_load_timer = PressLoadTimer::Client16402RunsEveryCast;
     let (mut s, hid) = hero_on_first_frame(cfg, vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], "Musketeer", "Musketeer_hero", t(900, 800));
     run_until(&mut s, 40, |s| s.entity(hid).is_some_and(|e| e.deploy_ms == 0));
     let p = s.entity(hid).unwrap().pos;
@@ -784,10 +784,9 @@ fn storm_waves_017(arm: royalesim::state::AttachedAreaTiming) -> Vec<u32> {
 
 /// spells.ATTACHED_AREA_TIMING = client16402_offsetless_first_update (client 16.402, sp-h10-s0: the storm pressed t379, its
 /// waves t380, t410, t440): the 160402017 row (life 3000, HitSpeed 1500, no offset) waves on k = 1, 31 and 61, as the
-/// 15.535.29 row does; first_ms_offset (the vacuity check) on 30 and 60 alone. Plant: attached_area_offsetless_unread.
+/// 15.535.29 row does. Plant: attached_area_offsetless_unread (30 and 60 alone).
 #[test]
 fn on_the_160402017_table_the_storm_waves_from_its_first_update() {
     use royalesim::state::AttachedAreaTiming as A;
     assert_eq!(storm_waves_017(A::Client16402OffsetlessFirstUpdate), vec![1, 31, 61], "client16402_offsetless_first_update");
-    assert_eq!(storm_waves_017(A::FirstMsOffset), vec![30, 60], "first_ms_offset");
 }

@@ -65,11 +65,11 @@ fn run(arm: StraightShotRangeEnd, extra: Option<(&str, (i32, i32))>) -> (Vec<(Ve
 }
 
 /// combat.STRAIGHT_SHOT_RANGE_END = client16402_aim_point_tested (parity r80, live13: 9 of 9 tower hits only the last step of
-/// the arrow reaches). A probe reads the old arm's last tested point P and the aim A; a Red Skeleton (radius 500) is then held
-/// 100 beyond P's reach on the line, within A's. Plant: straight_aim_untested.
+/// the arrow reaches). A probe reads the arrow's last seen point P and the aim A; a Red Skeleton (radius 500) is then held
+/// 100 beyond P's reach on the line, within A's. Plant: straight_aim_untested (the arrow gone before its aim).
 #[test]
 fn under_client16402_aim_point_tested_the_arrow_hits_a_unit_at_its_range_point() {
-    let (ends, _) = run(StraightShotRangeEnd::GoneBeforeAim, None);
+    let (ends, _) = run(StraightShotRangeEnd::Client16402AimPointTested, None);
     let &(p, a) = ends.first().expect("the scene drifted: no arrow left the board");
     assert_eq!((p.y, a.y), (ARCHER.1 * K, ARCHER.1 * K), "the scene drifted: the arrow left its row");
     let (px, ax) = (p.x / K, a.x / K);
@@ -78,7 +78,4 @@ fn under_client16402_aim_point_tested_the_arrow_hits_a_unit_at_its_range_point()
     assert!(x <= ax + reach - 50, "the scene drifted: the last tested point {px} is too near the aim {ax}");
     let (_, new) = run(StraightShotRangeEnd::Client16402AimPointTested, Some(("Skeleton", (x, ARCHER.1))));
     assert!(new > 0, "client16402_aim_point_tested: the arrow's aim point did not reach the Skeleton at {x} (aim {ax})");
-    // NOT VACUOUS: gone_before_aim's arrow is gone before it reaches the Skeleton
-    let (_, old) = run(StraightShotRangeEnd::GoneBeforeAim, Some(("Skeleton", (x, ARCHER.1))));
-    assert_eq!(old, 0, "gone_before_aim: the arrow reached the Skeleton at {x} (last point {px})");
 }

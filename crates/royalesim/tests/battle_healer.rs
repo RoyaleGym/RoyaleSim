@@ -120,8 +120,8 @@ fn hit_trains(arm: AreaEffectOnHit) -> Vec<Vec<(usize, i32)>> {
 
 /// combat.AREA_EFFECT_ON_HIT = client16402_cast_at_attacker (client 16.402, parity's r74 batch-7 census: 78 of 78 friends in reach
 /// healed, air 19 of 19, on the hit + 6, 11, 16, 21; out of reach 0 of 17; the engine's 0): after her hit the Knight and the
-/// Minion each take her heal's four pulses (25 at level 11) on the hit + 6, 11, 16, 21, the far Knight none; under not_read (the
-/// vacuity check) nobody rises. Plant: hit_area_never.
+/// Minion each take her heal's four pulses (25 at level 11) on the hit + 6, 11, 16, 21, the far Knight none. Plant:
+/// hit_area_never.
 #[test]
 fn under_client16402_cast_at_attacker_her_hits_heal_her_troops_in_reach_air_and_ground() {
     let p = 25;
@@ -130,6 +130,4 @@ fn under_client16402_cast_at_attacker_her_hits_heal_her_troops_in_reach_air_and_
     assert_eq!(t[0], train, "client16402_cast_at_attacker: the Knight (ground, 1500 off) on the hit + 6, 11, 16, 21: {t:?}");
     assert_eq!(t[1], train, "client16402_cast_at_attacker: the Minion (air, 1500 off): {t:?}");
     assert!(t[2].is_empty(), "client16402_cast_at_attacker: the far Knight (3800 off) healed: {t:?}");
-    let o = hit_trains(AreaEffectOnHit::NotRead);
-    assert!(o.iter().all(|v| v.is_empty()), "not_read (the vacuity check): a friend rose after her hit: {o:?}");
 }

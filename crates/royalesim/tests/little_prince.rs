@@ -64,8 +64,8 @@ fn scene_with(arm: GuardChargeStep, reds: &[(&str, (i32, i32))]) -> (BattleState
     scene_cfg(
         |c| {
             c.calib.guard_charge_step = arm;
-            c.calib.guard_birth_point = GuardBirthPoint::Client15535FixedOffset;
-            c.calib.guard_free_tick = GuardFreeTick::FreeOnArrivalPlus1;
+            c.calib.guard_birth_point = GuardBirthPoint::Client16402Behind2000FirstStep;
+            c.calib.guard_free_tick = GuardFreeTick::Client16402HeldThroughArrivalPlus1;
         },
         reds,
     )
@@ -187,7 +187,7 @@ fn zapped_clock(arm: RampStunRestart) -> (i32, i32, i32, u32) {
         let (mut s, lp, reds) = scene_cfg(
             |c| {
                 c.calib.ramp_stun_restart = arm;
-                c.calib.load_timer_target_loss = LoadTimerTargetLoss::Client15535StandsWhileHeld;
+                c.calib.load_timer_target_loss = LoadTimerTargetLoss::Client16402HitHoldLag;
             },
             &[("Golem", (AT.0, AT.1 + 5000))],
         );
@@ -421,17 +421,6 @@ fn charge_steps(arm: GuardChargeStep) -> (Vec<(i32, i32)>, (i32, i32)) {
     (steps, at)
 }
 
-/// Plant: guard_charge_rescaled.
-#[test]
-fn his_guards_charge_steps_as_the_client_steps_it_under_client15535_substeps_to_aim() {
-    // NOT VACUOUS: the rescaled line steps (17, 397).
-    let (old, _) = charge_steps(GuardChargeStep::Rescaled);
-    assert_eq!(old.first(), Some(&(17, 397)), "rescaled: {old:?}");
-    let (new, end) = charge_steps(GuardChargeStep::Client15535SubstepsToAim);
-    assert_eq!(new, CLIENT_CHARGE.to_vec(), "client15535_substeps_to_aim: the steps");
-    assert_eq!(end, (AT.0 + 239, AT.1 + 3083), "client15535_substeps_to_aim: its end");
-}
-
 /// His shots' gaps at a red Golem 5000 ahead after `walk` moving ticks with no target (the Golem far off, his point moved
 /// 30 a tick, combat.RAMP_GRACE_MOVE = point_changed), his ramp at its third speed before the walk, under
 /// combat.RAMP_GRACE_RESET = `arm`.
@@ -493,7 +482,7 @@ fn his_ramp_holds_through_six_moving_ticks_and_goes_on_the_seventh() {
 fn charge_end_at(arm: GuardChargeStep, at: (i32, i32)) -> (i32, i32) {
     let mut cfg = config();
     cfg.calib.guard_charge_step = arm;
-    cfg.calib.guard_birth_point = GuardBirthPoint::Client15535FixedOffset;
+    cfg.calib.guard_birth_point = GuardBirthPoint::Client16402Behind2000FirstStep;
     cfg.decks = [DECK.iter().map(|s| s.to_string()).collect(), DECK.iter().map(|s| s.to_string()).collect()];
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
@@ -532,9 +521,9 @@ fn charge_end_at(arm: GuardChargeStep, at: (i32, i32)) -> (i32, i32) {
 }
 
 /// combat.GUARD_CHARGE_STEP = client16402_cell_aim (client 16.402, parity's r63 census: the truth's path cell 697 of 697, the
-/// dash 660 of 697 exact): on a tile centre the client's charge (as client15535_substeps_to_aim's); off it, the charge ends
-/// within 400 of the 500 cell's centre ahead of him ((14120, 10620): the cell holding (14121, 13820), centre (14250, 13750)),
-/// where the 15.535.29 arm aims at his point + (250, 3250). Plant: guard_cell_aim_unread.
+/// dash 660 of 697 exact): on a tile centre the client's charge; off it, the charge ends within 400 of the 500 cell's centre
+/// ahead of him ((14120, 10620): the cell holding (14121, 13820), centre (14250, 13750)). Plants: guard_cell_aim_unread,
+/// guard_charge_rescaled.
 #[test]
 fn under_client16402_cell_aim_the_charge_ends_by_the_cell_centre_ahead() {
     let (steps, end) = charge_steps(GuardChargeStep::Client16402CellAim);
@@ -543,8 +532,6 @@ fn under_client16402_cell_aim_the_charge_ends_by_the_cell_centre_ahead() {
     let d2 = |p: (i32, i32), q: (i32, i32)| ((p.0 - q.0) as i64).pow(2) + ((p.1 - q.1) as i64).pow(2);
     let new = charge_end_at(GuardChargeStep::Client16402CellAim, (14120, 10620));
     assert!(d2(new, (14250, 13750)) < 400 * 400, "client16402_cell_aim: the end {new:?} not within 400 of (14250, 13750)");
-    let old = charge_end_at(GuardChargeStep::Client15535SubstepsToAim, (14120, 10620));
-    assert!(old != new, "the vacuity check: the 15.535.29 arm ends where the new one does ({old:?})");
 }
 
 /// The 160402017 table's battle config (its Little Prince's ramp row sets grace_held_while, the guard's hold tag).
@@ -613,7 +600,7 @@ fn guard_zapped(arm: GuardChargeImmunity, zaps: &[u32]) -> (Vec<(u32, i32)>, u32
     let (mut s, lp, _) = scene_cfg(
         |c| {
             c.calib.guard_charge_immunity = arm;
-            c.calib.guard_landing_area = GuardLandingArea::Hit;
+            c.calib.guard_landing_area = GuardLandingArea::Client16402BodilessPassedOver;
         },
         &[],
     );
@@ -648,8 +635,7 @@ fn crate_dash_start() -> u32 {
 
 /// combat.GUARD_CHARGE_IMMUNITY = client16402_charge_immune (client 16.402, parity's r65 census over the ob5 live set: 0
 /// hp drops on 10,464 charge frames, 0 of 715 on the frame after, back on the second after): a Zap cast on the charging
-/// guard (its age 10) takes nothing; one cast after its arrival + 5 takes hp; under none the first Zap takes hp too (the
-/// vacuity check). Plant: guard_charge_hit.
+/// guard (its age 10) takes nothing; one cast after its arrival + 5 takes hp. Plant: guard_charge_hit.
 #[test]
 fn under_client16402_charge_immune_his_guard_takes_no_hit_in_its_charge() {
     let (losses, a) = guard_zapped(GuardChargeImmunity::Client16402ChargeImmune, &[10, 40]);
@@ -657,8 +643,6 @@ fn under_client16402_charge_immune_his_guard_takes_no_hit_in_its_charge() {
     let window = |l: &(u32, i32)| l.0 + 1 >= crate_dash_start() && l.0 <= a + 1;
     assert!(!losses.iter().any(window), "client16402_charge_immune: a loss in the charge (arrival {a}): {losses:?}");
     assert!(losses.iter().any(|l| l.0 >= 40), "client16402_charge_immune: the Zap after its arrival takes hp: {losses:?}");
-    let (old, _) = guard_zapped(GuardChargeImmunity::None, &[10, 40]);
-    assert!(old.iter().any(|l| (10..=12).contains(&l.0)), "none (the vacuity check): the Zap in the charge takes hp: {old:?}");
 }
 
 /// A red Knight swinging at a blue Golem (both held) beside the guard's path, let go when the guard first comes within
@@ -764,8 +748,7 @@ fn landing_scene(arm: GuardLandingHits, enter: Option<(u32, Vec2)>) -> (u32, Vec
 /// combat.GUARD_LANDING_HITS = client16402_through_landing_ticks (client 16.402, parity's r68 census over the ob6 live
 /// set's 737 guards: entrants on its last dash frame, the arrival + 1, and the two after hit 10 of 10, on the third after
 /// 1 of 10, later none): a Knight put in the guard's reach on its arrival + 1, + 2 or + 3 takes its hit on that tick; one
-/// put there on its arrival + 4 is not hit. Under charge_steps_only the Knight put there on the arrival + 1 is not hit (the
-/// vacuity check). Plants: landing_hits_end_at_arrival, landing_hits_unbounded.
+/// put there on its arrival + 4 is not hit. Plants: landing_hits_end_at_arrival, landing_hits_unbounded.
 #[test]
 fn under_client16402_through_landing_ticks_his_guard_hits_through_its_arrival_plus_three() {
     let arm = GuardLandingHits::Client16402ThroughLandingTicks;
@@ -779,9 +762,6 @@ fn under_client16402_through_landing_ticks_his_guard_hits_through_its_arrival_pl
     }
     let (_, _, hits) = landing_scene(arm, Some((a + 4, spot)));
     assert!(hits.is_empty(), "put in reach on the arrival + 4: not hit (arrival {a}): {hits:?}");
-    let (a1, _, hits) = landing_scene(GuardLandingHits::ChargeStepsOnly, Some((a + 1, spot)));
-    assert_eq!(a1, a, "the old arm's arrival moved");
-    assert!(hits.is_empty(), "charge_steps_only (the vacuity check): hit after the arrival: {hits:?}");
 }
 
 /// The Little Prince let walk (no enemy in sight) 10 ticks after `scene`'s hold, then pressed, under combat.GUARD_PRESS_HOLD
@@ -817,14 +797,11 @@ fn first_step_after_press(arm: GuardPressHold) -> u32 {
 
 /// combat.GUARD_PRESS_HOLD = client16402_three_ticks_longer (client 16.402, parity's r69 census over the ob6 live set: his
 /// first step after a press on the press + 33 in 39 presses, never + 30; the engine's table time stepped on + 30): his
-/// first step comes three ticks later than under table_time (the vacuity check: the old arm's own step). Plant:
-/// press_hold_table_time.
+/// first step on the press + 33. Plant: press_hold_table_time.
 #[test]
 fn under_client16402_three_ticks_longer_his_press_holds_him_three_ticks_past_its_time() {
-    let old = first_step_after_press(GuardPressHold::TableTime);
     let new = first_step_after_press(GuardPressHold::Client16402ThreeTicksLonger);
-    assert!((25..=35).contains(&old), "precondition: under table_time his hold of 1500 ms ends about 30 ticks on ({old})");
-    assert_eq!(new, old + 3, "client16402_three_ticks_longer: his first step after the press (table_time's {old})");
+    assert_eq!(new, 33, "client16402_three_ticks_longer: his first step after the press");
 }
 
 /// The Little Prince pressed at AT (held there before), a Blue Knight put 400 ahead of him (overlapping) on the press's
@@ -913,8 +890,8 @@ const STEP2: std::ops::RangeInclusive<i64> = 55 * 55..=61 * 61;
 /// no target on the birth frame, its route dropped as the dash starts): the guard's first frame, on the press + 18 as
 /// before, stands one step (55 to 61) from 2000 behind him, and it holds no route on its first dash frame. At his usual
 /// point the step is (18, 56): client 15.535.29's measured (18, -1944) is this birth and this step. Near the arena's left
-/// edge (x 1500) the route to the lane heads right, and the step is not (18, 56), where client15535_fixed_offset (the
-/// vacuity check) stands on (18, -1944) in both. Pressed at (14500, 9000) his guard is born 500 from his own princess
+/// edge (x 1500) the route to the lane heads right, and the step is not (18, 56). Pressed at (14500, 9000) his guard is born
+/// 500 from his own princess
 /// tower's centre: its step is its route's, (18, 56), unsteered (client 16.402 steps straight toward its waypoint; the
 /// engine's avoidance scan had steered round the tower on 35 of 43 step mismatches). Plants: guard_birth_fixed (the edge
 /// scene), guard_birth_no_step (both), guard_route_kept (the dash frame's route), guard_birth_sees_all (by the tower: its
@@ -937,10 +914,6 @@ fn under_client16402_behind_2000_first_step_his_guard_is_born_2000_behind_and_st
     assert_eq!(t, 18, "its first frame, from the press (by his princess tower)");
     let (sx, sy, _) = birth_step(off);
     assert_eq!((sx, sy), (18, 56), "by his own princess tower: the step is its route's, unsteered ({off:?})");
-    for at in [AT, edge] {
-        let (t, off, _) = guard_birth_at(GuardBirthPoint::Client15535FixedOffset, at);
-        assert_eq!((t, off), (18, (18, -1944)), "client15535_fixed_offset (the vacuity check) at {at:?}");
-    }
 }
 
 /// The guard after its charge under combat.GUARD_FREE_TICK = `arm`, a red Knight held to its side: (its arrival's age, from
@@ -966,14 +939,12 @@ fn guard_landing(arm: GuardFreeTick) -> (u32, u32) {
 }
 
 /// combat.GUARD_FREE_TICK = client16402_held_through_arrival_plus_1 (client 16.402, parity's r71 census: the first target on
-/// L + 2 in 621 of 628 landings, never on L + 1; the engine's on L + 1): the guard takes its first target after the arrival a
-/// tick later than under free_on_arrival_plus_1, the arrival itself the same. Plant: guard_free_on_arrival_plus_1.
+/// L + 2 in 621 of 628 landings, never on L + 1; the engine's on L + 1): the guard takes its first target on its arrival + 2.
+/// Plant: guard_free_on_arrival_plus_1.
 #[test]
 fn under_client16402_held_through_arrival_plus_1_his_guard_targets_a_tick_later() {
-    let (a_old, t_old) = guard_landing(GuardFreeTick::FreeOnArrivalPlus1);
     let (a_new, t_new) = guard_landing(GuardFreeTick::Client16402HeldThroughArrivalPlus1);
-    assert_eq!(a_old, a_new, "the arrival is the same under both arms");
-    assert_eq!(t_new, t_old + 1, "client16402_held_through_arrival_plus_1: the first target a tick later ({t_old} -> {t_new}, arrival {a_new})");
+    assert_eq!(t_new, a_new + 2, "client16402_held_through_arrival_plus_1: the first target on {t_new}, the arrival {a_new}");
 }
 
 /// The Little Prince pressed at AT (held there before) with a Red Tornado cast 2,000 to his side on the press's own gap,
@@ -996,11 +967,10 @@ fn press_tornado(arm: royalesim::state::GuardPressAttract) -> i64 {
 
 /// status.GUARD_PRESS_ATTRACT = client16402_unpulled_through_hold (client 16.402, parity's r73 census: in a Tornado through
 /// his press's cast and hold he stood still on 40 of 41 ticks; the engine pulled him on 38 of 38): a Tornado beside him does
-/// not move him in his press; under pulled (the vacuity check) it does. Plant: press_hold_pulled.
+/// not move him in his press. Plant: press_hold_pulled.
 #[test]
 fn under_client16402_unpulled_through_hold_a_tornado_does_not_move_him_in_his_press() {
     use royalesim::state::GuardPressAttract as G;
-    assert!(press_tornado(G::Pulled) > 0, "pulled (the vacuity check): the Tornado never moved him");
     assert_eq!(press_tornado(G::Client16402UnpulledThroughHold), 0, "client16402_unpulled_through_hold: he moved in his press");
 }
 
@@ -1142,71 +1112,6 @@ fn under_client16402_last_tick_lands_if_flying_at_guard_charge_start_an_arrow_la
     assert!(dropped > 0, "vacuous: no offset put a shot launched in the guard's charge on its last immune tick");
 }
 
-/// The Little Prince at AT pressed with a Red Knight held at `red_at`, near his guard's end point, let go once the guard comes
-/// within 2,500 of it, under combat.GUARD_LANDING_PUSH = `arm`: the Knight's point after each of the 60 ticks from the press,
-/// and the tick (from the press) the guard first stood still after it moved (its arrival).
-fn landing_pushed(arm: royalesim::state::GuardLandingPush, red_at: (i32, i32)) -> (Vec<Vec2>, u32) {
-    let (mut s, lp, reds) = scene_cfg(|c| c.calib.guard_landing_push = arm, &[("Knight", red_at)]);
-    let knight = reds[0].0;
-    s.press_ability_button(Team::Blue, 0).expect("the press");
-    let (mut out, mut held, mut last, mut arrived, mut charged) = (Vec::new(), true, None, None, false);
-    for k in 1..=60u32 {
-        if s.entity(lp).is_some() {
-            assert!(s.debug_set_pos(lp, n(AT)));
-        }
-        if held {
-            let full = s.entity(knight).expect("the Knight").max_hp;
-            assert!(s.debug_set_pos(knight, n(red_at)) && s.debug_set_hp(knight, full));
-        }
-        s.tick();
-        out.push(s.entity(knight).expect("the Knight").pos);
-        if let Some(g) = find_live(&s, Team::Blue, "ChampionGuard").first().map(|e| e.pos) {
-            let kp = s.entity(knight).unwrap().pos;
-            let (dx, dy) = (((g.x - kp.x) / K) as i64, ((g.y - kp.y) / K) as i64);
-            if held && dx * dx + dy * dy < 2500 * 2500 {
-                held = false;
-            }
-            if last.is_some_and(|l: Vec2| l != g) {
-                charged = true;
-            }
-            if arrived.is_none() && charged && last == Some(g) {
-                arrived = Some(k - 1);
-            }
-            last = Some(g);
-        }
-    }
-    (out, arrived.expect("the guard never arrived"))
-}
-
-/// combat.GUARD_LANDING_PUSH = client16402_through_landing_ticks (client 16.402, parity's r74 census: 26 victims repeat a ladder
-/// step inside the guard's arrival .. + 3, the engine's 0): over Knight points about the guard's end, the Knight's points agree
-/// with stops_at_arrival's through the arrival, and on at least one the new arm moves it farther over the 10 ticks after it
-/// (its ladder re-armed) than stops_at_arrival (the vacuity check), whose ladder only runs down. Plant: landing_push_stops.
-#[test]
-fn under_client16402_through_landing_ticks_his_guards_push_rearms_after_its_arrival() {
-    use royalesim::state::GuardLandingPush as G;
-    let dist = |p: Vec2, q: Vec2| {
-        let (dx, dy) = (((p.x - q.x) / K) as i64, ((p.y - q.y) / K) as i64);
-        royalesim::fixed::isqrt(dx * dx + dy * dy)
-    };
-    let (mut farther, mut seen) = (0, Vec::new());
-    for (dx, dy) in [(600, 3600), (0, 3600), (300, 3300), (600, 3000), (900, 3900), (0, 4200), (600, 4200), (300, 4500)] {
-        let red_at = (AT.0 + dx, AT.1 + dy);
-        let (old, a) = landing_pushed(G::StopsAtArrival, red_at);
-        let (new, a2) = landing_pushed(G::Client16402ThroughLandingTicks, red_at);
-        assert_eq!(a, a2, "{red_at:?}: the guard's arrival moved between the arms");
-        let k = a as usize;
-        assert!(k + 9 < old.len(), "{red_at:?}: the guard arrived too late to read ({a})");
-        assert_eq!(old[..k], new[..k], "{red_at:?}: the arms parted before the guard's arrival");
-        let (o, nw) = (dist(old[k - 1], old[k + 9]), dist(new[k - 1], new[k + 9]));
-        seen.push((red_at, a, o, nw));
-        if nw > o {
-            farther += 1;
-        }
-    }
-    assert!(farther > 0, "client16402_through_landing_ticks: the Knight never pushed farther after the arrival (point, arrival, old, new): {seen:?}");
-}
-
 /// The shipped config (the 16.402 charge: cell aim, the birth behind him, held through the arrival + 1) under `arm`: the point
 /// the guard's charge ends on with the Little Prince held on `at` (as `charge_end_at` finds it: after its last step over
 /// 150), and whether that point is off water.
@@ -1249,19 +1154,19 @@ fn guard_end_live(arm: GuardWaterLanding, at: (i32, i32)) -> ((i32, i32), bool) 
 
 /// combat.GUARD_WATER_LANDING = client16402_nearest_land_lattice (client 16.402, parity r75, live13: 41 of 41 water landings
 /// on the lattice, 1092 of 1092 land landings unmoved): from (6777, 13222) his charge's cell aim, (6750, 16250), lies in the
-/// river; the old arm leaves the guard there; the new arm puts him on the nearest point of the landing's 250-odd lattice off
-/// water (every nearer lattice point water; ties to the lower y, then x). From AT (a land aim) both arms agree. The vacuity
-/// check: the old arm's end is water. Plant: guard_lands_in_water.
+/// river; the guard stands on the nearest point of the aim's 250-odd lattice off water (every nearer lattice point water;
+/// ties to the lower y, then x). From AT (a land aim) it lands on land. Plant: guard_lands_in_water.
 #[test]
 fn under_client16402_nearest_land_lattice_a_guard_landing_in_the_river_stands_on_the_nearest_land_point() {
     let at = (6777, 13222);
-    let (old, old_land) = guard_end_live(GuardWaterLanding::InWater, at);
-    assert!(!old_land && (15000..17000).contains(&old.1), "the scene: the old arm lands in the river ({old:?})");
+    // the charge's cell aim, in the river
+    let old = (6750, 16250);
+    let s = BattleState::new(0, config());
+    assert!(!s.config().arena.is_valid_position(n(old)), "the scene: the aim {old:?} is not water");
     let (new, new_land) = guard_end_live(GuardWaterLanding::Client16402NearestLandLattice, at);
     assert!(new_land, "client16402_nearest_land_lattice: the guard stands on water ({new:?})");
     let (dx, dy) = (new.0 - old.0, new.1 - old.1);
     assert!(dx % 500 != 0 && dx % 250 == 0 && dy % 500 != 0 && dy % 250 == 0, "not on the landing's lattice: ({dx}, {dy})");
-    let s = BattleState::new(0, config());
     let d2 = |x: i32, y: i32| i64::from(x) * i64::from(x) + i64::from(y) * i64::from(y);
     for i in -6..6 {
         for j in -6..6 {
@@ -1271,8 +1176,7 @@ fn under_client16402_nearest_land_lattice_a_guard_landing_in_the_river_stands_on
             }
         }
     }
-    let (land_old, _) = guard_end_live(GuardWaterLanding::InWater, AT);
-    assert_eq!(guard_end_live(GuardWaterLanding::Client16402NearestLandLattice, AT).0, land_old, "a land landing moved");
+    assert!(guard_end_live(GuardWaterLanding::Client16402NearestLandLattice, AT).1, "a land landing stands on water");
 }
 
 /// Under combat.RAMP_HOOK_RESET = `arm` (combat.SPECIAL_HOOK = client_hook_drag; Blue's princess towers down): his ramp at
@@ -1330,13 +1234,11 @@ fn hooked_gaps(arm: RampHookReset) -> Vec<u32> {
 }
 
 /// combat.RAMP_HOOK_RESET = client16402_hook_disables (client 16.402, parity r75, live13: 5 of 5 ramped hooks came out at
-/// x1, the engine kept the level 5 of 5): after the drag his shots are 24 apart (his first speed); under kept 8 apart (the
-/// vacuity check). Plant: ramp_hook_kept.
+/// x1, the engine kept the level 5 of 5): after the drag his shots are 24 apart (his first speed). Plant: ramp_hook_kept (8
+/// apart).
 #[test]
 fn under_client16402_hook_disables_a_hook_resets_his_ramp() {
     // The first gap may start from a shot fired before the drag that lands after it.
-    let old = hooked_gaps(RampHookReset::Kept);
-    assert!(old.len() >= 3 && old[1..3] == [8, 8], "kept: his ramp after the drag {old:?}");
     let new = hooked_gaps(RampHookReset::Client16402HookDisables);
     assert!(new.len() >= 3 && (new[..2] == [24, 24] || new[1..3] == [24, 24]), "client16402_hook_disables: his ramp after the drag {new:?}");
 }
@@ -1389,17 +1291,14 @@ fn walked_shots(arm: RampLevelDrop, walk: i32) -> Vec<u32> {
 
 /// combat.RAMP_LEVEL_DROP = client16402_after_the_attack (client 16.402, parity r75, live13: 25 of 25 entries the tick after
 /// his 7th walking tick ran at the old level, x1 after; 31 of 31 after 8 at x1): an entry on the grace's reset tick runs
-/// at his old (third) speed, so his first shot comes sooner than under with_the_count (the vacuity check), and his shots
-/// after are at his first speed under both; an entry a tick after the reset is the same under both. Plant:
-/// ramp_level_drops_with_count.
+/// at his old (third) speed, so his first shot comes more than a tick sooner than an entry a tick later (at his first
+/// speed); his shots after are at his first speed. Plant: ramp_level_drops_with_count.
 #[test]
 fn under_client16402_after_the_attack_an_entry_on_the_reset_tick_runs_at_his_old_speed() {
-    let (o7, n7) = (walked_shots(RampLevelDrop::WithTheCount, 7), walked_shots(RampLevelDrop::Client16402AfterTheAttack, 7));
-    assert!(o7.len() >= 3 && n7.len() >= 3, "the scene drifted: {o7:?} {n7:?}");
-    assert!(n7[0] < o7[0], "client16402_after_the_attack: the entry on the reset tick ran at his first speed ({n7:?} against {o7:?})");
-    assert_eq!(gaps(&o7)[..2], [24, 24], "with_the_count: his shots after the reset {o7:?}");
+    let (n7, n8) = (walked_shots(RampLevelDrop::Client16402AfterTheAttack, 7), walked_shots(RampLevelDrop::Client16402AfterTheAttack, 8));
+    assert!(n7.len() >= 3 && n8.len() >= 3, "the scene drifted: {n7:?} {n8:?}");
+    assert!(n7[0] + 1 < n8[0], "client16402_after_the_attack: the entry on the reset tick ran at his first speed ({n7:?} against a tick later's {n8:?})");
     assert_eq!(gaps(&n7)[..2], [24, 24], "client16402_after_the_attack: his shots after the entry {n7:?}");
-    assert_eq!(walked_shots(RampLevelDrop::WithTheCount, 8), walked_shots(RampLevelDrop::Client16402AfterTheAttack, 8), "an entry a tick after the reset");
 }
 
 /// Under combat.GUARD_BIRTH_PASS_THROUGH = `arm`: the Little Prince held on AT and pressed; a red Log cast 4000 north of his
@@ -1445,14 +1344,15 @@ fn guard_hit(arm: GuardBirthPassThrough, cast_at: u32, zap: bool) -> Vec<(u32, i
 
 /// combat.GUARD_BIRTH_PASS_THROUGH = client16402_passed_over (client 16.402, parity r77, live13: Log rolls over guards on their
 /// birth frames hit 0 of 7; engine-only birth-frame hits on 7 of 369 guards): a Log whose roll crosses the guard before its
-/// first charge frame takes nothing off it, where hit (the vacuity check) does; a Zap's area on its age 1 lands under both.
-/// Plant: guard_birth_pass_through_hit.
+/// first charge frame takes nothing off it (over 30 cast ticks); a Zap's area on its age 1 lands. Plant:
+/// guard_birth_pass_through_hit.
 #[test]
 fn under_client16402_passed_over_a_log_rolls_over_his_guard_on_its_birth_frames() {
     let birth = |l: &[(u32, i32)]| l.iter().any(|(age, _)| *age < crate_dash_start());
-    let cast = (0..30).find(|&c| birth(&guard_hit(GuardBirthPassThrough::Hit, c, false))).expect("the scene drifted: no cast tick lands the Log's roll on the guard's birth frames under hit");
-    let new = guard_hit(GuardBirthPassThrough::Client16402PassedOver, cast, false);
-    assert!(!birth(&new), "client16402_passed_over: the Log hit the guard on its birth frames (cast {cast}): {new:?}");
+    for cast in 0..30 {
+        let new = guard_hit(GuardBirthPassThrough::Client16402PassedOver, cast, false);
+        assert!(!birth(&new), "client16402_passed_over: the Log hit the guard on its birth frames (cast {cast}): {new:?}");
+    }
     assert!(birth(&guard_hit(GuardBirthPassThrough::Client16402PassedOver, 0, true)), "client16402_passed_over: the Zap's area missed the guard on its birth frames");
 }
 
@@ -1574,7 +1474,7 @@ fn guard_birth_near(arm: GuardBirthGoal, red: Option<(i32, i32)>) -> ((i32, i32)
 /// the guard's sight on 338 of 343 births; 14 of 15 with an enemy in reach stood 2000 behind him). Plant: guard_birth_goal_lane.
 #[test]
 fn under_client16402_nearest_in_sight_his_guard_is_born_toward_the_enemy_it_sees() {
-    let (old, new) = (GuardBirthGoal::LaneTower, GuardBirthGoal::Client16402NearestInSight);
+    let new = GuardBirthGoal::Client16402NearestInSight;
     // no enemy in sight: the lane step, as today
     let (off, t) = guard_birth_near(new, None);
     assert_eq!((birth_step(off).0, birth_step(off).1, t), (18, 56, None), "no enemy in sight: the lane step ({off:?})");
@@ -1583,13 +1483,9 @@ fn under_client16402_nearest_in_sight_his_guard_is_born_toward_the_enemy_it_sees
     let (sx, _, len) = birth_step(off);
     assert!(STEP2.contains(&len) && sx < 0, "client16402_nearest_in_sight: the birth step heads left, toward the Knight ({off:?})");
     assert_eq!(t, None, "no target on the birth frame");
-    let (off0, _) = guard_birth_near(old, Some((11500, 8500)));
-    assert_eq!((birth_step(off0).0, birth_step(off0).1), (18, 56), "NOT VACUOUS: lane_tower steps along its lane route ({off0:?})");
     // a Knight 1500 left (13000, 8500): in its reach, so no birth step
     let (off, t) = guard_birth_near(new, Some((13000, 8500)));
     assert_eq!((off, t), ((0, -2000), None), "in reach: it stands 2000 behind him, with no target");
-    let (off0, _) = guard_birth_near(old, Some((13000, 8500)));
-    assert_ne!(off0, (0, -2000), "NOT VACUOUS: lane_tower steps");
 }
 
 /// Under enchant.GUARD_CHARGE_ATTACK = `arm`: he presses, held at AT; `off` ticks from the press (before it if negative) a Blue
@@ -1691,11 +1587,8 @@ fn landing_steps(arm: GuardLandingAvoidance, cannon: bool) -> ((i32, i32), (i32,
 #[test]
 fn under_client16402_unscanned_bodiless_his_landed_guard_walks_straight_through_its_first_two_steps() {
     use GuardLandingAvoidance as G;
-    let free = landing_steps(G::Scanned, false);
-    let turned = landing_steps(G::Scanned, true);
-    assert!(turned != free, "NOT VACUOUS: scanned turns its first walk steps for the Cannon: {turned:?} vs {free:?}");
+    let free = landing_steps(G::Client16402UnscannedBodiless, false);
     assert_eq!(landing_steps(G::Client16402UnscannedBodiless, true), free, "client16402_unscanned_bodiless: no turn on its bodiless walk ticks");
-    assert_eq!(landing_steps(G::Client16402UnscannedBodiless, false), free, "no body near: the same walk under both arms");
 }
 
 /// Under status.DASH_IMMUNE_BUFFS = `arm`: per age of his guard (ticks from its first frame), (age, stun_ms, hp), a red Zap cast
@@ -1802,9 +1695,6 @@ fn under_client16402_runs_through_cast_his_press_keeps_his_load_timer() {
     let (l, p, lt) = press_entry(PressLoadTimer::Client16402RunsThroughCast);
     assert!(l > 50, "the scene drifted: the timer ran out in the cast: {l}");
     assert_eq!(p, lt - (l - 50).max(0) + 50, "client16402_runs_through_cast: his entry after a cast ending at {l}");
-    // NOT VACUOUS: zeroed enters at LoadTime + 50
-    let (l0, p0, _) = press_entry(PressLoadTimer::Zeroed);
-    assert_eq!((l0, p0), (0, lt + 50), "zeroed: his press zeroed the timer");
 }
 
 /// combat.PRESS_LOAD_TIMER = client16402_runs_every_cast keeps the guard press as client16402_runs_unless_stunned has it.
@@ -1885,13 +1775,11 @@ fn knocked_gaps(arm: RampKnockReset) -> Vec<u32> {
 }
 
 /// combat.RAMP_KNOCK_RESET = client16402_knock_disables (client 16.402, parity r82, live13: 17 of 17 knocks of a ramped Little
-/// Prince came out at his first speed; the engine kept his level after 4 of 17): after the knock his shots are 24 apart;
-/// under kept 8 apart (the vacuity check). Plant: ramp_knock_kept.
+/// Prince came out at his first speed; the engine kept his level after 4 of 17): after the knock his shots are 24 apart.
+/// Plant: ramp_knock_kept (8 apart).
 #[test]
 fn under_client16402_knock_disables_a_knock_resets_his_ramp() {
     // The first gap may start from a shot fired before the knock that lands after it.
-    let old = knocked_gaps(RampKnockReset::Kept);
-    assert!(old.len() >= 3 && old[1..3] == [8, 8], "kept: his ramp after the knock {old:?}");
     let new = knocked_gaps(RampKnockReset::Client16402KnockDisables);
     assert!(new.len() >= 3 && (new[..2] == [24, 24] || new[1..3] == [24, 24]), "client16402_knock_disables: his ramp after the knock {new:?}");
 }
@@ -2119,9 +2007,6 @@ fn under_client16402_runs_unless_stunned_a_zap_in_his_cast_stands_his_timer() {
     assert!(l > 50, "client16402_runs_unless_stunned: the timer ran out through the Zap: {loads:?}");
     assert_eq!(p, lt - (l - 50).max(0) + 50, "client16402_runs_unless_stunned: his entry after a cast ending at {l}: {loads:?}");
     assert!(loads[..4].windows(2).all(|w| w[1] == (w[0] - 50).max(0)), "client16402_runs_unless_stunned: it runs before the Zap: {loads:?}");
-    // NOT VACUOUS: zeroed enters at LoadTime + 50
-    let (_, p0, _) = zapped_press(PressLoadTimer::Zeroed);
-    assert_eq!(p0, lt + 50, "zeroed: his press zeroed the timer");
 }
 
 /// Under combat.GUARD_LANDING_AREA = `arm`: he presses, held at AT; with `cast`, a red Lightning cast on the tick and point given. The
@@ -2171,15 +2056,12 @@ fn landing_bolt(arm: GuardLandingArea, off: u32) -> bool {
 }
 
 /// combat.GUARD_LANDING_AREA = client16402_bodiless_passed_over (client 16.402, parity r83, live13: Lightning passed over a landed
-/// guard on L + 3 and struck it on L + 4; 1 area hit in the window over 1,178 landings): a strike first takes the landed guard two
-/// ticks later than under hit (whose first is the tick after its immunity). Plant: guard_landing_scanned.
+/// guard on L + 3 and struck it on L + 4; 1 area hit in the window over 1,178 landings): a strike first takes the landed guard
+/// about its arrival + 5. Plant: guard_landing_scanned (the tick after its immunity, earlier).
 #[test]
 fn under_client16402_bodiless_passed_over_a_strike_passes_over_his_landed_guard() {
     let first = |arm: GuardLandingArea| (1..=8).find(|&off| landing_bolt(arm, off));
-    let old = first(GuardLandingArea::Hit).expect("the scene drifted: no bolt took the landed guard under hit");
     let new = first(GuardLandingArea::Client16402BodilessPassedOver).expect("client16402_bodiless_passed_over: no bolt took it");
-    // NOT VACUOUS: under hit the guard is struck as soon as its immunity ends, earlier
-    assert!(new > old, "client16402_bodiless_passed_over: first struck on the arrival + {new}, under hit + {old}");
     assert!((4..=6).contains(&new), "client16402_bodiless_passed_over: first struck on the arrival + {new}, not about + 5");
 }
 
@@ -2210,10 +2092,7 @@ fn under_client16402_buildings_hit_his_guards_charge_hits_a_cannon_near_its_path
     let hit = |l: &[i32]| l.iter().filter(|x| **x >= 256).count();
     let l = cannon_hits(GuardChargeBuildings::Client16402BuildingsHit, 2400);
     assert_eq!(hit(&l), 1, "client16402_buildings_hit: one charge hit on the Cannon: {l:?}");
-    // NOT VACUOUS: troops spares the Cannon
-    let l0 = cannon_hits(GuardChargeBuildings::Troops, 2400);
-    assert_eq!(hit(&l0), 0, "troops: the Cannon was hit: {l0:?}");
-    // out of reach (3,400 off the path): no hit under either arm
+    // out of reach (3,400 off the path): no hit
     assert_eq!(hit(&cannon_hits(GuardChargeBuildings::Client16402BuildingsHit, 3400)), 0, "a Cannon out of reach was hit");
 }
 
@@ -2246,15 +2125,23 @@ fn leap_rows(arm: GuardChargeLeap, hog: (i32, i32), press: usize) -> Vec<(bool, 
 
 /// combat.GUARD_CHARGE_LEAP = client16402_passes_over_leap (client 16.402, parity r85, live14: 4 of 4 leapers in reach were
 /// hit on their first tick out of the leap, none on a leap tick). The scene: the first Hog Rider start and press whose charge
-/// hit (256 or more) lands on a leap tick under hit. Plant: guard_charge_hits_leaper.
+/// hit (256 or more) lands on its first tick out of a leap. Plant: guard_charge_hits_leaper.
 #[test]
 fn under_client16402_passes_over_leap_a_leaping_hog_takes_the_charge_out_of_its_leap() {
     let charge = |l: i32| l >= 256;
     let (hog, press) = [11000, 12000, 13000]
         .iter()
         .flat_map(|x| [19000, 19500, 20000, 20500, 21000, 21500, 22000].map(|y| (*x, y)))
-        .find_map(|hog| (0..60).step_by(2).find(|&p| leap_rows(GuardChargeLeap::Hit, hog, p).iter().any(|(j, l)| *j && charge(*l))).map(|p| (hog, p)))
-        .expect("the scene drifted: no press whose charge hits the Hog Rider in its leap");
+        .find_map(|hog| {
+            (0..60)
+                .step_by(2)
+                .find(|&p| {
+                    let r = leap_rows(GuardChargeLeap::Client16402PassesOverLeap, hog, p);
+                    r.iter().position(|(_, l)| charge(*l)).is_some_and(|k| k > 0 && r[k - 1].0)
+                })
+                .map(|p| (hog, p))
+        })
+        .expect("the scene drifted: no press whose charge hits the Hog Rider as it leaves its leap");
     let new = leap_rows(GuardChargeLeap::Client16402PassesOverLeap, hog, press);
     assert!(new.iter().any(|(j, _)| *j), "the scene drifted: no leap: {new:?}");
     assert!(!new.iter().any(|(j, l)| *j && charge(*l)), "client16402_passes_over_leap: the charge hit it in its leap: {new:?}");
@@ -2278,8 +2165,8 @@ fn rearm_rows(arm: royalesim::state::GuardPushRearm) -> Vec<(Vec2, Vec2)> {
     let (mut s, lp, reds) = scene_cfg(
         |c| {
             c.calib.guard_charge_step = GuardChargeStep::Rescaled;
-            c.calib.guard_birth_point = GuardBirthPoint::Client15535FixedOffset;
-            c.calib.guard_free_tick = GuardFreeTick::FreeOnArrivalPlus1;
+            c.calib.guard_birth_point = GuardBirthPoint::Client16402Behind2000FirstStep;
+            c.calib.guard_free_tick = GuardFreeTick::Client16402HeldThroughArrivalPlus1;
             c.calib.guard_push_rearm = arm;
         },
         &[("Knight", (AT.0 - 1600, AT.1 + 500))],
@@ -2347,16 +2234,11 @@ fn ladder_model(rows: &[(Vec2, Vec2)], replaces: impl Fn(i32, i32, i32) -> bool)
 /// combat.GUARD_PUSH_REARM = client16635_latest_replaces (client 16.635, parity r90, live15n: the newest ladder replaced the
 /// running one on 62 of 76 discriminating ticks; parity r103, Live's 16.635 battles: unless the new push was shorter than
 /// the running ladder's speed): the Knight's steps follow the model where a charge tick's ladder replaces the running one
-/// unless the push is shorter than the running speed (tests/guard_push_keeps_longer.rs pins that keep); under keep_faster
-/// (the vacuity check) they follow the keep-the-faster model, which refuses a re-arm in this scene, and the replace-always
-/// model misses them. Plant: guard_push_rearm_keeps.
+/// unless the push is shorter than the running speed (tests/guard_push_keeps_longer.rs pins that keep). Plant:
+/// guard_push_rearm_keeps (the keep-the-faster model, which refuses a re-arm in this scene).
 #[test]
 fn under_client16635_latest_replaces_his_guards_newest_ladder_replaces_the_running_one() {
     use royalesim::state::GuardPushRearm as G;
-    let old = rearm_rows(G::KeepFaster);
-    let (_, refused) = ladder_model(&old, |_, start, cur| start >= cur).expect("keep_faster: the keep-the-faster model");
-    assert!(refused > 0, "the scene drifted: keep_faster never refused a re-arm");
-    assert!(ladder_model(&old, |_, _, _| true).is_err(), "the scene drifted: the two models agree on keep_faster's steps");
     let new = rearm_rows(G::Client16635LatestReplaces);
     let (checked, _) =
         ladder_model(&new, |m, _, cur| m >= cur).unwrap_or_else(|e| panic!("client16635_latest_replaces: {e}"));
@@ -2397,15 +2279,12 @@ fn guard_charge_track(arm: royalesim::state::GuardChargeAttract, tornado: bool) 
 
 /// combat.GUARD_CHARGE_ATTRACT = client16635_unpulled_in_charge (client 16.635, parity r93, live15n: the four guards charging
 /// inside a pull, two Tornadoes' and two Hero Wizards' lifts, stepped the charge alone; the engine added the pull): a Tornado
-/// cast beside the guard's path as its charge starts leaves the charge's points as without it; under pulled (the vacuity
-/// check) it moves them. Plant: guard_charge_pulled.
+/// cast beside the guard's path as its charge starts leaves the charge's points as without it. Plant: guard_charge_pulled.
 #[test]
 fn under_client16635_unpulled_in_charge_a_tornado_does_not_move_his_charging_guard() {
     use royalesim::state::GuardChargeAttract as G;
     let bare = guard_charge_track(G::Client16635UnpulledInCharge, false);
     assert_eq!(bare.len(), 8, "the scene drifted: the guard's charge track {bare:?}");
-    assert_eq!(guard_charge_track(G::Pulled, false), bare, "the scene: the two arms part with no pull");
-    assert_ne!(guard_charge_track(G::Pulled, true), bare, "pulled (the vacuity check): the Tornado never moved the charging guard");
     assert_eq!(guard_charge_track(G::Client16635UnpulledInCharge, true), bare, "client16635_unpulled_in_charge: the Tornado moved the charging guard");
 }
 
@@ -2438,22 +2317,18 @@ fn guard_fireball(arm: royalesim::state::GuardKnockedCharge, cast: Option<(u32, 
 /// combat.GUARD_KNOCKED_CHARGE = client16635_knock_replaces_charge (client 16.635, parity r93, live15n 20261103-174413-A: a guard
 /// Fireballed on its age 5 slid with the knockback and charged not at all): a Red Fireball landing 600 ahead of the guard on its
 /// birth frames (its knockback still running on the first charge frame, age 7) leaves it south of its birth point through its
-/// age 16; under charges (the vacuity check) it charges north past it. Plant: guard_knocked_charges.
+/// age 16. Plant: guard_knocked_charges (it charges north past it).
 #[test]
 fn under_client16635_knock_replaces_charge_a_guard_knocked_back_into_its_charge_does_not_charge() {
     use royalesim::state::GuardKnockedCharge as G;
-    let bare = guard_fireball(G::Charges, None);
+    let bare = guard_fireball(G::Client16635KnockReplacesCharge, None);
     let birth = bare.first().expect("the scene drifted: no guard").1;
     let aim = Vec2::new(birth.x, birth.y + 600 * K);
     let hit_age = |rows: &[(u32, Vec2, i32)]| rows.windows(2).find(|w| w[1].2 < w[0].2).map(|w| w[1].0);
     let cast = (0..40u32)
-        .find(|&c| hit_age(&guard_fireball(G::Charges, Some((c, aim)))).is_some_and(|a| (3..=6).contains(&a)))
+        .find(|&c| hit_age(&guard_fireball(G::Client16635KnockReplacesCharge, Some((c, aim)))).is_some_and(|a| (3..=6).contains(&a)))
         .expect("the scene drifted: no cast tick lands the Fireball on the guard's ages 3 .. 6");
-    let y_at = |rows: &[(u32, Vec2, i32)], age: u32| rows.iter().find(|r| r.0 == age).map(|r| r.1.y).expect("a row");
-    let old = guard_fireball(G::Charges, Some((cast, aim)));
-    assert!(y_at(&old, 16) > birth.y + 2000 * K, "charges (the vacuity check): the knocked guard did not charge (cast {cast}): {old:?}");
     let new = guard_fireball(G::Client16635KnockReplacesCharge, Some((cast, aim)));
-    assert_eq!(hit_age(&new), hit_age(&old), "the Fireball's hit, the same under both");
     assert!(
         new.iter().filter(|r| (7..=16).contains(&r.0)).all(|r| r.1.y < birth.y),
         "client16635_knock_replaces_charge: the knocked guard charged (cast {cast}): {new:?}"

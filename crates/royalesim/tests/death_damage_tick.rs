@@ -2,15 +2,13 @@
 //!
 //! Measured (parity's death_damage_tick reading): client 15.535.29, an enemy within a dying Golem's or Ice Golemite's
 //! death radius loses the death damage on the death frame, 122 of 122 (Golem 30, Ice Golemite 92); the 16.402 corpus on
-//! the frame after, 9 of 10. The ledger ships next_tick (16.402's); replay_parity runs a 15.535.29 capture at
-//! client15535_death_tick.
+//! the frame after, 9 of 10. The ledger ships next_tick (16.402's).
 //!
 //! The scene: a red Golem at its last hitpoint beside a blue Knight on blue's half, out of every tower's reach; the
 //! Golem is set to 0 before a tick, so it dies on that tick.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
-//! death_damage_tick`): death_blow_next_tick -> `the_15535_arm_lands_the_blow_on_the_death_tick` red;
-//! death_blow_victims_next_tick -> `a_unit_the_blow_kills_leaves_on_the_death_tick_under_client15535_same_reap` red.
+//! death_damage_tick`): death_blow_victims_next_tick -> `a_unit_the_blow_kills_leaves_on_the_death_tick_under_client15535_same_reap` red.
 //!
 //! combat.DEATH_BLOW_VICTIM_REAP = client15535_same_reap (client 15.535.29: 15 of 16 enemies a dying Golem's or Ice
 //! Golemite's blow killed left on the death frame): a unit the blow takes to 0 dies in that Reap.
@@ -58,18 +56,10 @@ fn knight_after_death(arm: DeathDamageTick) -> (i32, i32, i32) {
 }
 
 #[test]
-fn the_15535_arm_lands_the_blow_on_the_death_tick() {
-    let (on, after, _) = knight_after_death(DeathDamageTick::Client15535DeathTick);
-    assert!(on > 0, "client 15.535.29's arm: the Knight lost nothing on the Golem's death tick");
-    assert_eq!(after, on, "the blow lands once");
-}
-
-#[test]
 fn the_shipped_arm_lands_it_on_the_tick_after() {
     let (on, after, _) = knight_after_death(DeathDamageTick::NextTick);
     assert_eq!(on, 0, "next_tick (16.402's): the Knight lost {on} on the Golem's death tick");
-    let (seq_on, _, _) = knight_after_death(DeathDamageTick::Client15535DeathTick);
-    assert_eq!(after, seq_on, "the same blow, a tick later");
+    assert!(after > 0, "next_tick: the Knight lost nothing on the tick after the Golem's death");
 }
 
 /// The Knight at 1 hitpoint when the Golem falls (DEATH_DAMAGE_TICK at the measured arm): whether it is still on the board
@@ -79,7 +69,7 @@ fn knight_left(arm: DeathBlowVictimReap) -> (bool, bool) {
     cfg.decks = [DECK.iter().map(|c| c.to_string()).collect(), DECK.iter().map(|c| c.to_string()).collect()];
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
-    cfg.calib.death_damage_tick = DeathDamageTick::Client15535DeathTick;
+    cfg.calib.death_damage_tick = DeathDamageTick::NextTick;
     cfg.calib.death_blow_victim_reap = arm;
     let mut s = BattleState::try_new(0, cfg).expect("the decks load");
     past_deploy_lockout(&mut s);
@@ -134,9 +124,6 @@ fn under_client16402_landing_tick_the_blow_takes_the_units_inside_on_its_landing
     // The disc's reach on the Knight's centre: the blow's radius and the Knight's own.
     let reach = card_stat(&s, "Golem").death_damage_radius / K + card_stat(&s, "Knight").collision_radius / K;
     let (out, inside) = (reach + 250, reach - 250);
-    // NOT VACUOUS: death_tick_reap takes the Knight where it stood on the death tick.
-    assert!(!blow_lands(DeathBlowVictimPoint::DeathTickReap, out, inside), "death_tick_reap: the Knight walked in and was hit");
-    assert!(blow_lands(DeathBlowVictimPoint::DeathTickReap, inside, out), "death_tick_reap: the Knight walked out and was spared");
     assert!(blow_lands(DeathBlowVictimPoint::Client16402LandingTick, out, inside), "client16402_landing_tick: the Knight inside on the landing tick was spared");
     assert!(!blow_lands(DeathBlowVictimPoint::Client16402LandingTick, inside, out), "client16402_landing_tick: the Knight outside on the landing tick was hit");
 }

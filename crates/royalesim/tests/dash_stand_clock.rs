@@ -59,13 +59,11 @@ fn jump_tick(arm: DashStandClock, rage: bool) -> u32 {
 }
 
 /// combat.DASH_STAND_CLOCK = client16635_hit_speed_scaled (client 16.635, parity r96, the oracle's il-mg-16635 set: 24 of 39
-/// dashes exact, 9 slowed stands moved wrong to right): unbuffed both arms jump on + 17; raged, the new arm jumps sooner
-/// than + 17 and ticks (the vacuity check) on + 17. Plant: dash_stand_clock_unscaled.
+/// dashes exact, 9 slowed stands moved wrong to right): unbuffed the jump is on + 17; raged, sooner. Plant:
+/// dash_stand_clock_unscaled.
 #[test]
 fn under_client16635_hit_speed_scaled_a_raged_mega_knights_stand_is_shorter() {
-    assert_eq!(jump_tick(DashStandClock::Ticks, false), 17, "ticks: the unbuffed jump");
     assert_eq!(jump_tick(DashStandClock::Client16635HitSpeedScaled, false), 17, "client16635_hit_speed_scaled: the unbuffed jump");
-    assert_eq!(jump_tick(DashStandClock::Ticks, true), 17, "ticks (the vacuity check): the raged jump");
     let new = jump_tick(DashStandClock::Client16635HitSpeedScaled, true);
     assert!((13..17).contains(&new), "client16635_hit_speed_scaled: the raged jump on + {new}, not 13 to 16");
 }

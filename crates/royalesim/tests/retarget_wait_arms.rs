@@ -203,13 +203,6 @@ fn the_old_arm_takes_the_next_target_when_the_freeze_ends() {
     assert_eq!(held_timeline(RetargetWaitWhileHeld::RunsThrough), (9, 10, 79, 81), "runs_through: (kill, frozen, next target)");
 }
 
-/// Plant: retarget_wait_runs_while_held. The wait counts k 10, pauses through the freeze and counts k 81..84: the next
-/// target lands four ticks after the old arm's, as sp-scene-b-s1's tower took its Skeleton on t344 against t340.
-#[test]
-fn the_new_arm_serves_the_rest_of_the_wait_after_the_freeze() {
-    assert_eq!(held_timeline(RetargetWaitWhileHeld::ClientPaused), (9, 10, 79, 85), "client_paused: (kill, frozen, next target)");
-}
-
 /// (6b) combat.RETARGET_WAIT_WHILE_HELD = client16402_first_held_counts (client 16.402, parity's r64 tower-clock census): the
 /// wait counts k 10 and the freeze's first phase k 11, pauses k 12 .. k 80 and counts k 81 .. 83: the next target on k 84,
 /// a tick before client_paused's k 85. Plants: first_held_phase_paused, retarget_wait_runs_while_held.

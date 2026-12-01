@@ -58,12 +58,10 @@ fn first_target(card: &str, arm: BuildingDeployLastTick) -> (u32, HideState) {
 }
 
 /// client16402_acts_on_last_tick: a Cannon whose deploy ends with a Knight in its range takes it on its first frame + 19
-/// (its countdown's last tick); under after_countdown on + 20 (the vacuity check). Plant: building_waits_countdown.
+/// (its countdown's last tick). Plant: building_waits_countdown.
 #[test]
 fn under_client16402_acts_on_last_tick_a_cannon_takes_its_target_on_its_deploys_last_tick() {
     let (new, _) = first_target("Cannon", BuildingDeployLastTick::Client16402ActsOnLastTick);
-    let (old, _) = first_target("Cannon", BuildingDeployLastTick::AfterCountdown);
-    assert_eq!(old, 20, "after_countdown: the Cannon's first target on its first frame + 20");
     assert_eq!(new, 19, "client16402_acts_on_last_tick: the Cannon's first target on its first frame + 19");
 }
 
@@ -82,8 +80,7 @@ fn under_client16402_hiders_only_a_tesla_with_a_target_at_its_deploy_end_stays_u
     tesla_stays_up(BuildingDeployLastTick::Client16402HidersOnly);
 }
 
-/// The Tesla scene under `arm`, asserted: the Knight held on + 19, the Tesla up on it from + 20 to + 24; under
-/// after_countdown (the vacuity check) its first target later than + 19.
+/// The Tesla scene under `arm`, asserted: the Knight held on + 19, the Tesla up on it from + 20 to + 24.
 fn tesla_stays_up(arm: BuildingDeployLastTick) {
     let mut cfg: BattleConfig = config();
     cfg.calib.building_deploy_last_tick = arm;
@@ -110,8 +107,6 @@ fn tesla_stays_up(arm: BuildingDeployLastTick) {
     for k in 20..=24 {
         assert_eq!((at(k).1, at(k).2), (HideState::Up, true), "+ {k}: the Tesla stays up on the Knight: {seen:?}");
     }
-    let (old, _) = first_target("Tesla", BuildingDeployLastTick::AfterCountdown);
-    assert!(old > 19, "after_countdown (the vacuity check): the Tesla took the Knight on + {old}");
 }
 
 /// client16402_hiders_only: the Cannon takes the Knight on its first frame + 20, as under after_countdown, and the Tesla (a

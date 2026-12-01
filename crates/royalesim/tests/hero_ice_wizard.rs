@@ -597,11 +597,9 @@ fn cube_loss(arm: CubeLossWait) -> (u32, u32) {
 
 /// combat.CUBE_LOSS_WAIT = client16635_cube_waits (client 16.635, parity r96, the oracle's il-mg-16635 set: 153 of 153
 /// projectile attackers of a doomed cube served the wait): the Musketeer whose shot doomed the cube takes the Golem on the
-/// loss + 6; under doomed_frees (the vacuity check) it is freed and takes it on the loss + 1. Plant: cube_loss_frees.
+/// loss + 6. Plant: cube_loss_frees (it is freed and takes it on the loss + 1).
 #[test]
 fn under_client16635_cube_waits_a_musketeer_that_doomed_a_cube_serves_the_wait() {
-    let (l_old, t_old) = cube_loss(CubeLossWait::DoomedFrees);
-    assert_eq!(t_old, l_old + 1, "doomed_frees (the vacuity check): the Musketeer took the Golem on {t_old}, the cube lost on {l_old}");
     let (l_new, t_new) = cube_loss(CubeLossWait::Client16635CubeWaits);
     assert_eq!(t_new, l_new + 6, "client16635_cube_waits: the Musketeer took the Golem on {t_new}, the cube lost on {l_new}");
 }

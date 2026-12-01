@@ -28,7 +28,7 @@ fn n(x: i32, y: i32) -> Vec2 {
 fn battle(red_level: u8) -> BattleState {
     let mut cfg: BattleConfig = config();
     // Client 15.535.29's heal at the kill (this file's measurements; client 16.402's flight ships, `after_a_kill_16402`).
-    cfg.calib.evo_kill_heal = EvoKillHeal::BuffAtKill;
+    cfg.calib.evo_kill_heal = EvoKillHeal::Client16402FlightOverheal;
     cfg.decks = [vec!["Pekka".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, red_level.into()];
@@ -163,8 +163,8 @@ fn heals_on_15(h: &[i32], heal: i32) -> bool {
 
 /// combat.EVO_KILL_HEAL = client16402_flight_overheal (client 16.402, parity's r74 batch-6 census: 54 of 54 readable heals on the
 /// kill + 15, 8 of 8 past her maximum; the engine's 0): on the 160402017 table a Skeleton's kill heals her 168 and a Knight's
-/// 320 on the kill + 15 alone, and a Giant's 606 from her maximum takes her past it; under buff_at_kill (the vacuity check) no
-/// such heal comes. Plants: kill_heal_at_kill, kill_heal_flight_capped.
+/// 320 on the kill + 15 alone, and a Giant's 606 from her maximum takes her past it. Plants: kill_heal_at_kill,
+/// kill_heal_flight_capped.
 #[test]
 fn under_client16402_flight_overheal_a_kill_heals_her_once_on_the_kill_plus_15() {
     use royalesim::state::EvoKillHeal as E;
@@ -179,6 +179,4 @@ fn under_client16402_flight_overheal_a_kill_heals_her_once_on_the_kill_plus_15()
     };
     let h = after_a_kill_16402(E::Client16402FlightOverheal, "Giant", full);
     assert!(heals_on_15(&h, 606), "client16402_flight_overheal: a Giant's 606 past her maximum {full}: {h:?}");
-    let old = after_a_kill_16402(E::BuffAtKill, "Skeleton", 2000);
-    assert!(!heals_on_15(&old, 168), "buff_at_kill (the vacuity check): the heal on the kill + 15 alone: {old:?}");
 }

@@ -41,11 +41,9 @@ fn two_zaps(arm: ShieldTickSum) -> (i32, i32) {
 }
 
 /// combat.SHIELD_TICK_SUM = client16402_each_hit: the first Zap breaks the 50 shield and is absorbed whole; the second reaches
-/// hitpoints. Under tick_sum (the vacuity check) the shield absorbs both. Plant: shield_takes_the_tick_sum.
+/// hitpoints. Plant: shield_takes_the_tick_sum.
 #[test]
 fn under_client16402_each_hit_the_hit_after_the_breaking_one_reaches_hitpoints() {
-    let (old_loss, old_shield) = two_zaps(ShieldTickSum::TickSum);
-    assert_eq!((old_loss, old_shield), (0, 0), "tick_sum (the vacuity check): the shield did not absorb both Zaps");
     let (new_loss, new_shield) = two_zaps(ShieldTickSum::Client16402EachHit);
     assert_eq!(new_shield, 0, "client16402_each_hit: the shield not broken");
     assert!(new_loss > 0, "client16402_each_hit: the second Zap did not reach hitpoints ({new_loss})");

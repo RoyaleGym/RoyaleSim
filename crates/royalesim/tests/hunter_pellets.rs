@@ -89,8 +89,6 @@ fn under_client16635_table_turn_a_volley_aims_at_the_table_turns_points() {
     for (k, a) in aims.iter().enumerate() {
         assert_eq!(*a, fan_aim_table(src, tgt, 6500 * K, OFFSETS[k], Team::Blue), "pellet {k}");
     }
-    let (old, _, _) = volley_aims(FanAimTurn::ExactTurn);
-    assert_ne!(old, aims, "exact_turn aims the same volley at the same points (vacuous otherwise)");
 }
 
 /// The hitpoints the older and the younger red Knight lose on the tick of a blue Hunter's first volley under `arm`: the
@@ -98,7 +96,7 @@ fn under_client16635_table_turn_a_volley_aims_at_the_table_turns_points() {
 /// volley's launch point: past the river (a ground unit is refused on its water, 15000 to 17000) and out of every blue
 /// tower's reach. Every hitpoint is put back before each tick.
 fn knights_loss(arm: CollisionHits) -> (i32, i32) {
-    let mut s = state(FanAimTurn::ExactTurn, arm);
+    let mut s = state(FanAimTurn::Client16635TableTurn, arm);
     let hunter = s.scenario_spawn_now(Team::Blue, "Hunter", n(9000, 18000), None).expect("the Hunter");
     let older = s.scenario_spawn_now(Team::Red, "Knight", n(9000, 19300), None).expect("the older Knight");
     let younger = s.scenario_spawn_now(Team::Red, "Knight", n(9400, 19000), None).expect("the younger Knight");

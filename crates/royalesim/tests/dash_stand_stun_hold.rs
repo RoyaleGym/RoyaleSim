@@ -81,15 +81,12 @@ fn zapped(arm: DashStandStunHold) -> (u32, u32, u32, u32, u32) {
 }
 
 /// combat.DASH_STAND_STUN_HOLD = client16635_stand_kept_while_held: a Zap's stun on the standing Mega Knight pauses its stand;
-/// it jumps when the ticks it counted before the hold and from its retake make 18 (900 ms at 50); under ends (the vacuity
-/// check) a fresh stand runs 18 ticks from the retake. Plant: dash_stand_hold_ends.
+/// it jumps when the ticks it counted before the hold and from its retake make 18 (900 ms at 50). Plant:
+/// dash_stand_hold_ends (a fresh stand of 18 ticks from the retake).
 #[test]
 fn under_client16635_stand_kept_while_held_a_zapped_stand_runs_on_after_the_stun() {
-    let (k0, s00, e00, r0, j0) = zapped(DashStandStunHold::Ends);
-    assert!((3..=12).contains(&k0) && e00 >= s00 + 5 && j0 > r0, "the scene drifted (ends): k {k0} s0 {s00} e0 {e00} r {r0} j {j0}");
-    assert_eq!(j0, r0 + 17, "ends (the vacuity check): a fresh stand from the retake (k {k0} s0 {s00} e0 {e00} r {r0})");
     let (k, s0, e0, r, j) = zapped(DashStandStunHold::Client16635StandKeptWhileHeld);
-    assert_eq!((k, s0, e0, r), (k0, s00, e00, r0), "the same scene up to the retake under both arms");
+    assert!((3..=12).contains(&k) && e0 >= s0 + 5 && j > r, "the scene drifted: k {k} s0 {s0} e0 {e0} r {r} j {j}");
     // The stun's clock reads 0 after tick e0, but its last 50 ms held e0's path phase: e0 + 1 is the first unheld tick, and
     // the Zap's cleared target is retaken on it.
     assert_eq!(r, e0 + 1, "the Knight is held again on the first unheld tick (s0 {s0} e0 {e0})");
@@ -202,8 +199,7 @@ fn cubed(arm: DashStandStunHold, m: (i32, i32), g: (i32, i32)) -> Option<Cubed> 
 }
 
 /// combat.DASH_STAND_STUN_HOLD = client16635_stand_kept_while_held, the let-go tick: a Hero Ice Wizard's cube catches a
-/// standing Red Mega Knight; on the cube's last frame + 2 it holds no target and walks under both arms; under the new arm it
-/// jumps sooner after the let-go than the fresh stand of ends (the vacuity check). Plants: dash_stand_hold_ends,
+/// standing Red Mega Knight; on the cube's last frame + 2 it holds no target and walks. Plants: dash_stand_hold_ends,
 /// dash_hold_no_ice_grace.
 #[test]
 fn under_client16635_stand_kept_while_held_a_cube_let_go_tick_keeps_the_stand() {
@@ -211,17 +207,13 @@ fn under_client16635_stand_kept_while_held_a_cube_let_go_tick_keeps_the_stand() 
     let mut found = None;
     for my in [12450, 12650, 12850, 12250, 13050] {
         let m = (9000, my);
-        if let Some(old) = cubed(DashStandStunHold::Ends, m, g).filter(|c| c.stood) {
-            found = Some((m, old));
+        if let Some(new) = cubed(DashStandStunHold::Client16635StandKeptWhileHeld, m, g).filter(|c| c.stood) {
+            found = Some(new);
             break;
         }
     }
-    let (m, old) = found.expect("the scene drifted: no Mega Knight stand caught by the cube");
-    assert!(old.target2.is_none() && old.moved2, "ends: the let-go tick holds no target and walks: {old:?}");
-    let new = cubed(DashStandStunHold::Client16635StandKeptWhileHeld, m, g).expect("the scene under the new arm");
-    assert_eq!((new.first, new.last, new.stood), (old.first, old.last, old.stood), "the same cube under both arms");
+    let new = found.expect("the scene drifted: no Mega Knight stand caught by the cube");
     assert!(new.target2.is_none() && new.moved2, "client16635_stand_kept_while_held: the let-go tick walks: {new:?}");
-    assert!(new.jump < old.jump, "client16635_stand_kept_while_held: the kept stand jumps sooner ({new:?} against {old:?})");
 }
 
 /// Since parity r98 for clients 16.402 and 16.635 (ends before it; client 15.535.29 keeps ends).
@@ -272,13 +264,9 @@ fn zapped_in_reach(arm: DashStandStunHold) -> (u32, AttackPhase, i64) {
 
 /// combat.DASH_STAND_STUN_HOLD = client16635_stand_kept_while_held with combat.DASH_STAND_ATTACK = client16635_stand_holds_attack:
 /// a paused stand holds the attack, so the Knight taken in reach on its first unheld tick is not swung at and the stand
-/// resumes; under ends the Mega Knight swings on that tick (the vacuity check: the Knight is in his reach). Plant:
-/// dash_pause_swings, dash_stand_hold_ends.
+/// resumes. Plants: dash_pause_swings, dash_stand_hold_ends (the Knight is in his reach: he swings).
 #[test]
 fn under_client16635_stand_kept_while_held_a_paused_stand_takes_no_swing_on_its_first_unheld_tick() {
-    let (e00, phase0, _) = zapped_in_reach(DashStandStunHold::Ends);
-    assert_ne!(phase0, AttackPhase::Idle, "ends (the vacuity check): the Mega Knight took no swing at the Knight in reach (e0 {e00})");
     let (e0, phase, dash) = zapped_in_reach(DashStandStunHold::Client16635StandKeptWhileHeld);
-    assert_eq!(e0, e00, "the same scene up to the hold's end under both arms");
     assert_eq!((phase, dash), (AttackPhase::Idle, 1), "client16635_stand_kept_while_held: the paused stand swung or did not stand again (e0 {e0})");
 }

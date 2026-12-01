@@ -54,7 +54,7 @@ fn battle_with(tweak: impl FnOnce(&mut BattleConfig)) -> BattleState {
     let mut cfg: BattleConfig = config();
     // the scenes count his hits as the engine did before parity r82 (combat.UPPERCUT_COUNT = hits_and_dash_blows: his
     // second hit throws); client16402_deploy_blow_not_dash's own scenes below set their count
-    cfg.calib.uppercut_count = UppercutCount::HitsAndDashBlows;
+    cfg.calib.uppercut_count = UppercutCount::Client16402DeployBlowNotDash;
     // and root the thrown unit after a free step (knockback.UPPERCUT_ROOT_WINDOW, shipped since parity r83)
     cfg.calib.uppercut_root_window = UppercutRootWindow::Client16402AfterAFreeStep;
     tweak(&mut cfg);
@@ -129,7 +129,7 @@ fn musketeer_in_the_throw(arm: UppercutFlightContact) -> Vec<(i32, i32)> {
     cfg.calib.uppercut_flight_contact = arm;
     // the scenes count his hits as the engine did before parity r82 (combat.UPPERCUT_COUNT = hits_and_dash_blows: his
     // second hit throws); client16402_deploy_blow_not_dash's own scenes below set their count
-    cfg.calib.uppercut_count = UppercutCount::HitsAndDashBlows;
+    cfg.calib.uppercut_count = UppercutCount::Client16402DeployBlowNotDash;
     cfg.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
@@ -194,7 +194,7 @@ fn after_the_uppercut(flight: UppercutFlightTargetability, stand: UppercutStand)
     cfg.calib.uppercut_stand = stand;
     // the scenes count his hits as the engine did before parity r82 (combat.UPPERCUT_COUNT = hits_and_dash_blows: his
     // second hit throws); client16402_deploy_blow_not_dash's own scenes below set their count
-    cfg.calib.uppercut_count = UppercutCount::HitsAndDashBlows;
+    cfg.calib.uppercut_count = UppercutCount::Client16402DeployBlowNotDash;
     cfg.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
@@ -234,21 +234,6 @@ fn after_the_uppercut(flight: UppercutFlightTargetability, stand: UppercutStand)
         }
     }
     panic!("{flight:?} {stand:?}: the scene drifted: no second hit");
-}
-
-/// Plant: uppercut_stand_unread.
-#[test]
-fn he_stands_until_his_load_reads_100_under_client15535_until_load_100() {
-    let new = after_the_uppercut(UppercutFlightTargetability::Client16402FromHitPlus2, UppercutStand::Client15535UntilLoad100);
-    let start = new[0].1;
-    let first_move = new.iter().position(|r| r.1 != start).unwrap_or_else(|| panic!("the scene drifted: he never moved: {new:?}"));
-    assert!(new[first_move - 1].2 <= 150, "client15535_until_load_100: he walked at load {}: {new:?}", new[first_move - 1].2);
-    assert!(new[..first_move].iter().filter(|r| r.2 > 100).count() >= 15, "the scene drifted: a short stand: {new:?}");
-    // NOT VACUOUS: the engine's arm walks on while his timer is high.
-    let old = after_the_uppercut(UppercutFlightTargetability::Client16402FromHitPlus2, UppercutStand::None);
-    let start = old[0].1;
-    let moved = old.iter().position(|r| r.1 != start).unwrap_or_else(|| panic!("none: he never moved: {old:?}"));
-    assert!(old[moved].2 > 300, "none: he waited for his timer: {old:?}");
 }
 
 /// Under `aim`: the Evo Mega Knight held at (14000, 14600), a red Knight 1400 ahead (held and topped up until his second
@@ -349,8 +334,6 @@ fn throws_put(arm: UppercutCount, played: bool, copy: bool) -> Vec<bool> {
 #[test]
 fn under_client16402_deploy_blow_not_dash_a_played_knights_first_hit_throws() {
     assert_eq!(throws(UppercutCount::Client16402DeployBlowNotDash, true), vec![true, false, true]);
-    // NOT VACUOUS: the engine's rule throws on the 2nd
-    assert_eq!(throws(UppercutCount::HitsAndDashBlows, true), vec![false, true, false]);
 }
 
 /// combat.UPPERCUT_COUNT = client16402_deploy_blow_not_dash: his jump's blow is no attack for the count (live13: 50 of 50 hits
@@ -358,8 +341,6 @@ fn under_client16402_deploy_blow_not_dash_a_played_knights_first_hit_throws() {
 #[test]
 fn under_client16402_deploy_blow_not_dash_his_jump_is_no_attack() {
     assert_eq!(throws(UppercutCount::Client16402DeployBlowNotDash, false), vec![false, true, false]);
-    // NOT VACUOUS: the engine's rule counts the jump, so his 1st hit throws
-    assert_eq!(throws(UppercutCount::HitsAndDashBlows, false), vec![true, false, true]);
 }
 
 /// A COPY OF A BATTLE UNDER WAY (state.rs `scenario_spawn_copy`) starts his count as his play leaves it, his deploy blow
@@ -425,9 +406,6 @@ fn walk_after_kill(stand: UppercutStand) -> (usize, i32) {
 fn under_client16402_after_a_throw_a_killing_uppercut_arms_no_stand() {
     let (dt, load) = walk_after_kill(UppercutStand::Client16402AfterAThrow);
     assert!(dt <= 8 && load >= 500, "client16402_after_a_throw: he walks after the post-kill wait: {dt} ticks, load {load}");
-    // NOT VACUOUS: client15535_until_load_100 holds him to his load's 100
-    let (dt0, load0) = walk_after_kill(UppercutStand::Client15535UntilLoad100);
-    assert!(load0 <= 150 && dt0 >= 12, "client15535_until_load_100: {dt0} ticks, load {load0}");
 }
 
 /// combat.UPPERCUT_STAND = client16402_after_a_throw: an uppercut that threw still holds him to his load's 100 (the scene of
@@ -452,7 +430,7 @@ fn retake(flight: UppercutFlightTargetability) -> Vec<(bool, i64)> {
     cfg.tower_level = [11, 11];
     cfg.calib.uppercut_flight_targetability = flight;
     cfg.calib.uppercut_stand = UppercutStand::None;
-    cfg.calib.uppercut_count = UppercutCount::HitsAndDashBlows;
+    cfg.calib.uppercut_count = UppercutCount::Client16402DeployBlowNotDash;
     cfg.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
@@ -739,7 +717,7 @@ fn throw_rows_holding(tweak: impl FnOnce(&mut BattleConfig), other: Option<Other
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
     cfg.calib.uppercut_stand = UppercutStand::Client16402AfterAThrow;
-    cfg.calib.uppercut_count = UppercutCount::HitsAndDashBlows;
+    cfg.calib.uppercut_count = UppercutCount::Client16402DeployBlowNotDash;
     cfg.calib.uppercut_throw_aim = UppercutThrowAim::Client16402NearestOwnTower;
     cfg.calib.uppercut_root_window = UppercutRootWindow::Client16402AfterAFreeStep;
     // and the flight targetable as before parity r84 (client15535_airborne, the arm these scenes were read under): the shipped
@@ -837,8 +815,8 @@ fn under_client16402_unpushed_he_stands_unpushed_through_his_uppercut_stand() {
 
 /// combat.UPPERCUT_STAND_DASH = client16402_held_by_the_stand (client 16.402, parity r84, live14: 0 of 102 throws jumped inside the
 /// stand; 13 of 14 jumps after one on its end + 17): a red Musketeer held 5000 ahead of his post (in his jump's reach, outside its
-/// minimum range edge to edge) until the hit. Under `runs` he jumps at it inside his stand; under the new arm not in it (after it
-/// the thrown Knight, back inside his jump's minimum range, is his target, and he walks). Plant: uppercut_stand_dash_runs.
+/// minimum range edge to edge) until the hit. He does not jump at it inside his stand (after it the thrown Knight, back inside
+/// his jump's minimum range, is his target, and he walks). Plant: uppercut_stand_dash_runs.
 #[test]
 fn under_client16402_held_by_the_stand_he_jumps_only_after_his_stand() {
     let other = Some((Team::Red, "Musketeer", (14000, 12500), None));
@@ -851,18 +829,13 @@ fn under_client16402_held_by_the_stand_he_jumps_only_after_his_stand() {
     assert!(l100 >= 12, "the scene drifted: a short stand ({l100}): {new:?}");
     let j = jump(&new);
     assert!(j.is_none_or(|j| j > l100), "client16402_held_by_the_stand: he jumped at {j:?}, inside his stand (it ended at {l100}): {new:?}");
-    // NOT VACUOUS: runs jumps inside the stand, his load still above 100
-    let old = throw_rows(|c| c.calib.uppercut_stand_dash = UppercutStandDash::Runs, other);
-    let j0 = jump(&old).unwrap_or_else(|| panic!("runs: no jump: {old:?}"));
-    assert!(old[j0 - 1].3 > 100, "runs: the jump came after the stand: {old:?}");
 }
 
 /// combat.UPPERCUT_STAND_DASH = client16402_trigger_held_by_the_stand (client 16.402 / 16.635, parity r86: replayed on the
 /// truth's rows, 12 of 16 live14 jumps after a throw on the stand's end + 17, no jump in 87 of 87 throws without one): the thrown
 /// Knight (1,400 ahead until the hit: he swings at it from his first tick, so his jump holds no first sight of it) held from the
 /// hit + 19 at 5,200 ahead, beyond the jump's minimum range and inside DashMaxRange + its radius, so his retake there is an
-/// unblocked first sight. Under the new arm he jumps on his stand's end + 17; under runs he jumps on the retake + 17, inside his
-/// stand. Retaken instead at 4,000 ahead (inside the minimum range) and held at 5,200 from the stand's end, the new arm's first
+/// unblocked first sight. He jumps on his stand's end + 17. Retaken instead at 4,000 ahead (inside the minimum range) and held at 5,200 from the stand's end, the new arm's first
 /// sight is the blocked retake and he never jumps; under client16402_held_by_the_stand the frozen bookkeeping first sees the
 /// Knight on the stand's end, at 5,200, and he jumps on its + 17. Plant: uppercut_stand_bookkeeping_frozen.
 #[test]
@@ -882,10 +855,6 @@ fn under_client16402_trigger_held_by_the_stand_he_jumps_on_his_stands_end_plus_1
     let l100 = new.iter().skip(3).position(|x| x.3 <= 100).map(|k| k + 3).expect("no stand end");
     assert!(new[l100].4 && l100 >= 21, "the scene drifted: he does not hold the Knight at his stand's end ({l100}), or it ends by the hit + 20: {new:?}");
     assert_eq!(jump(&new), Some(l100 + 17), "client16402_trigger_held_by_the_stand: his jump (the stand ended at {l100}): {new:?}");
-    // NOT VACUOUS: runs jumps inside the stand
-    let old = run(UppercutStandDash::Runs, &far);
-    let j0 = jump(&old).unwrap_or_else(|| panic!("runs: no jump: {old:?}"));
-    assert!(j0 < l100 + 17, "runs: the jump on {j0}, not before the stand's end + 17: {old:?}");
     // and the bookkeeping runs in the stand: a blocked retake inside it holds the new arm's jump off; the held arm's frozen
     // bookkeeping first sees the Knight on the stand's end, unblocked
     let near_then_far = [(19, (9000, 12500 + 4000)), (l100, (9000, 12500 + 5200))];

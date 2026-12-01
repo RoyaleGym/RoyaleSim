@@ -110,15 +110,12 @@ fn under_client16635_pulses_tick_later_the_poison_lands_26_ticks_after_the_first
     assert!(new.len() >= 8, "client16635_pulses_tick_later: poison on the neighbour: {new:?}");
     assert_eq!(new[0], 26, "client16635_pulses_tick_later: the first loss from the first dart: {new:?}");
     assert!(new.windows(2).all(|w| w[1] - w[0] == 20), "client16635_pulses_tick_later: every 20 ticks: {new:?}");
-    let old = neighbour_losses(DartPoisonPulse::Client15535PulsesSingleton);
-    assert_eq!(old.first(), Some(&25), "client15535_pulses_singleton: the first loss from the first dart: {old:?}");
 }
 
 /// (2) Plant: dart_pulse_on_time.
 #[test]
 fn under_client16635_pulses_tick_later_a_unit_entering_on_the_first_dart_plus_7_is_taken_a_tick_later() {
     assert_eq!(knight_first_loss(DartPoisonPulse::Client16635PulsesTickLater, 7), Some(31), "client16635_pulses_tick_later");
-    assert_eq!(knight_first_loss(DartPoisonPulse::Client15535PulsesSingleton, 7), Some(30), "client15535_pulses_singleton");
 }
 
 /// Since parity r102 for clients 16.402 and 16.635 (client15535_pulses_singleton before it; client 15.535.29 keeps

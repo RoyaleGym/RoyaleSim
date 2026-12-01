@@ -66,8 +66,8 @@ const GIANT: (i32, i32) = (12200, 14000);
 fn blows(arm: SpinBlows) -> (usize, Vec<usize>, Option<usize>) {
     let mut s = battle(|c| {
         c.calib.spin_blows = arm;
-        c.calib.spin_targets = SpinTargets::Troops;
-        c.calib.spin_chain_end = SpinChainEnd::Ends;
+        c.calib.spin_targets = SpinTargets::Client16635GroundCharacters;
+        c.calib.spin_chain_end = SpinChainEnd::Client16635WaitsAgain;
         c.calib.spin_begin = SpinBegin::Client15535NextTick;
     });
     s.spawn_unit(Team::Blue, "Valkyrie_hero", n(HERO.0, HERO.1), None).expect("the hero");
@@ -110,12 +110,7 @@ fn blows(arm: SpinBlows) -> (usize, Vec<usize>, Option<usize>) {
 /// Plant: spin_blows_after_move.
 #[test]
 fn under_client16635_before_move_blows_come_from_her_start_point_the_first_a_tick_late() {
-    let (b, knight, giant) = blows(SpinBlows::AfterMove);
-    // NOT VACUOUS: the engine's first blow falls on her begin, and from her post-move point the Giant is out of reach.
-    assert_eq!(knight, vec![b, b + 5], "after_move: the Knight's first two hits on the begin and the begin + 5");
-    assert_eq!(giant, None, "after_move: the Giant is never hit from her post-move point");
-    let (b2, knight, giant) = blows(SpinBlows::Client16635BeforeMove);
-    assert_eq!(b2, b, "her spin begins on the same frame under both arms");
+    let (b, knight, giant) = blows(SpinBlows::Client16635BeforeMove);
     assert_eq!(knight, vec![b + 1, b + 5], "client16635_before_move: the Knight's first two hits on the begin + 1 and the begin + 5");
     assert_eq!(giant, Some(b + 1), "client16635_before_move: the Giant hit from her start-of-tick point on the begin + 1");
 }

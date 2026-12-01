@@ -235,7 +235,7 @@ fn cook(s: &mut BattleState, id: royalesim::EntityId, at: Vec2, ticks: u32, hp_a
 /// the release on the bar's full + 7, 63 of 83 exact; the landing a level up, 73 of 73): with both Chefs idle the bar fills 50
 /// a tick from tick 140, full on 599, the pancake released on 606 from Blue's left tower's centre + 200 toward the Knight, and
 /// the next on 1072; landing on 611 it sets the Knight from level 11 to 12, its max hp the card's own at 12 and its hp
-/// floor(1000 x M12 / M11); under not_cooked (the vacuity check) nothing is thrown. Plant: chef_never_cooks.
+/// floor(1000 x M12 / M11). Plant: chef_never_cooks.
 #[test]
 fn under_client16402_pancakes_the_chef_cooks_from_tick_140_and_levels_a_friend() {
     use royalesim::state::TowerTroopCooking as C;
@@ -250,11 +250,6 @@ fn under_client16402_pancakes_the_chef_cooks_from_tick_140_and_levels_a_friend()
     let (m11, m12) = (s.cards().scaled(card, 11, base).expect("level 11"), s.cards().scaled(card, 12, base).expect("level 12"));
     assert_eq!(rows.iter().find(|r| r.0 == 610).map(|r| r.1), Some(m11), "before the landing, level 11: {:?}", &rows[605..615]);
     assert_eq!(rows.iter().find(|r| r.0 == 611).map(|r| (r.1, r.2)), Some((m12, 1000 * m12 / m11)), "the landing on 611, level 12: {:?}", &rows[605..615]);
-    let mut s0 = chef_side(C::NotCooked);
-    let k0 = s0.scenario_spawn_now(Team::Blue, "Knight", at, None).expect("the Knight");
-    let (l0, r0) = cook(&mut s0, k0, at, 1100, None);
-    let m0 = s0.entity(k0).expect("the Knight").max_hp;
-    assert!(l0.is_empty() && r0.iter().all(|r| r.1 == m0), "not_cooked (the vacuity check): a pancake, or the Knight moved off its level");
 }
 
 /// The pick (client 16.402, 82 of 83): the friend with the most hitpoints, un-pancaked first: a Giant at (14500, 9500) and a

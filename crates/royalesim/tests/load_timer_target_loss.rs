@@ -128,14 +128,6 @@ fn zapped(arm: LoadTimerTargetLoss) -> Vec<i32> {
     out
 }
 
-/// Plant: held_load_runs_on.
-#[test]
-fn a_stunned_unit_keeps_its_load_timer() {
-    let l = zapped(LoadTimerTargetLoss::Client15535StandsWhileHeld);
-    assert!(l[0] >= 300, "the scene drifted: the timer read {} on the stun's first tick", l[0]);
-    assert!(l.iter().all(|x| *x == l[0]), "client15535_stands_while_held: the timer moved through the stun: {l:?}");
-}
-
 #[test]
 fn the_old_arm_runs_a_stunned_units_timer_down() {
     let l = zapped(LoadTimerTargetLoss::RunsOn);
@@ -144,16 +136,16 @@ fn the_old_arm_runs_a_stunned_units_timer_down() {
 
 #[test]
 fn an_unheld_live_loss_runs_it_on_under_the_held_arm() {
-    let (lost, after) = live_scene(LoadTimerTargetLoss::Client15535StandsWhileHeld);
+    let (lost, after) = live_scene(LoadTimerTargetLoss::Client16402HitHoldLag);
     assert!(lost >= 300, "the scene drifted: the timer read {lost} on the loss tick");
-    assert_eq!(after, lost - 250, "client15535_stands_while_held: the timer stood after a loss with no hold");
+    assert_eq!(after, lost - 250, "client16402_hit_hold_lag: the timer stood after a loss with no hold");
 }
 
 #[test]
 fn a_dead_loss_runs_it_on_under_the_held_arm() {
-    let (lost, after) = scene(LoadTimerTargetLoss::Client15535StandsWhileHeld);
+    let (lost, after) = scene(LoadTimerTargetLoss::Client16402HitHoldLag);
     assert!(lost >= 300, "the scene drifted: the timer read {lost} on the loss tick");
-    assert_eq!(after, lost - 250, "client15535_stands_while_held: the timer stood after the target died");
+    assert_eq!(after, lost - 250, "client16402_hit_hold_lag: the timer stood after the target died");
 }
 
 #[test]
@@ -167,7 +159,7 @@ fn the_shipped_arm_client16402_hit_hold_lag() {
 fn ladder_timer(d: u32) -> Option<(i32, Vec<i32>)> {
     use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
     let mut cfg = config();
-    cfg.calib.load_timer_target_loss = royalesim::state::LoadTimerTargetLoss::Client15535StandsWhileHeld;
+    cfg.calib.load_timer_target_loss = royalesim::state::LoadTimerTargetLoss::Client16402HitHoldLag;
     cfg.decks = [vec!["Knight".into(), "Zap".into()], vec!["Knight".into(), "Fireball".into()]];
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
@@ -248,17 +240,14 @@ fn frozen(arm: LoadTimerTargetLoss) -> Vec<i32> {
 }
 
 /// combat.LOAD_TIMER_TARGET_LOSS = client16402_hit_hold_lag (client 16.402, parity's r64 census: 46 of 46 hit-delivered
-/// holds): the Ice Spirit's frozen Valkyrie runs her timer once more on L + 1 and holds it from there; under
-/// client15535_stands_while_held (the vacuity check) it stands from L + 1; a Zap's hold (an area's) stands at once under
-/// either. Plant: hit_hold_lag_unread.
+/// holds): the Ice Spirit's frozen Valkyrie runs her timer once more on L + 1 and holds it from there; a Zap's hold (an
+/// area's) stands at once. Plants: hit_hold_lag_unread, held_load_runs_on.
 #[test]
 fn under_client16402_hit_hold_lag_a_freeze_runs_the_timer_once_more() {
     let l = frozen(LoadTimerTargetLoss::Client16402HitHoldLag);
     assert!(l[0] >= 100, "the scene drifted: the timer read {} on the freeze's first tick", l[0]);
     assert_eq!(l[1], l[0] - 50, "client16402_hit_hold_lag: the timer did not run once more: {l:?}");
     assert!(l[1..].iter().all(|x| *x == l[1]), "client16402_hit_hold_lag: the timer moved after its lag tick: {l:?}");
-    let old = frozen(LoadTimerTargetLoss::Client15535StandsWhileHeld);
-    assert!(old.iter().all(|x| *x == old[0]), "client15535_stands_while_held: the timer moved through the freeze: {old:?}");
     let z = zapped(LoadTimerTargetLoss::Client16402HitHoldLag);
     assert!(z.iter().all(|x| *x == z[0]), "client16402_hit_hold_lag: an area's hold (the Zap's) lagged: {z:?}");
 }

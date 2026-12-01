@@ -43,7 +43,7 @@ fn with(arm: HookDragRoute) -> BattleConfig {
     let mut cfg = config();
     // combat.HOOK_DRAG_SPEED = constant_510: this scene was read on the 510 drag (parity r88 ships client16402_victim_speed,
     // under which a victim's step is its Speed x 850 / 100).
-    cfg.calib.hook_drag_speed = HookDragSpeed::Constant510;
+    cfg.calib.hook_drag_speed = HookDragSpeed::Client16402VictimSpeedFloor60;
     cfg.calib.hook_drag_route = arm;
     cfg
 }

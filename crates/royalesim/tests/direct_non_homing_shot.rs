@@ -88,10 +88,6 @@ fn under_client16635_fixed_past_target_a_near_target_is_shot_from_past_it() {
     let new = shoot(DirectNonHomingShot::Client16635FixedPastTarget, NEAR, 0);
     assert!((1998..=2001).contains(&new.born_at), "client16635_fixed_past_target: the shot is born {} out, not its 2000 past the Giant at 1100", new.born_at);
     assert_eq!(new.flight, 2, "client16635_fixed_past_target: 900 back to the Giant is two 600 steps (the client's F + 2)");
-    // Vacuity: the old arm starts it on the Giant and lands it on the next tick.
-    let old = shoot(DirectNonHomingShot::FollowsTarget, NEAR, 0);
-    assert!((1098..=1101).contains(&old.born_at), "follows_target: the shot is born {} out, not on the Giant at 1100", old.born_at);
-    assert_eq!(old.flight, 1, "follows_target: born on the Giant, the shot lands on the next tick");
 }
 
 /// Plant: direct_shot_follows.
@@ -103,11 +99,6 @@ fn under_client16635_fixed_past_target_the_shot_keeps_its_aim_on_a_walking_targe
     assert_eq!(new.aim_fire, at(FAR), "the aim is the Giant's point at the start of the fire tick");
     assert_eq!(new.aim_later, new.aim_fire, "client16635_fixed_past_target: the aim stays put while the Giant walks");
     assert_eq!(new.flight, 4, "client16635_fixed_past_target: 2000 to the fire tick's point is four 600 steps");
-    // Vacuity: the old arm re-aims it at the walking Giant, which shortens the flight.
-    let old = shoot(DirectNonHomingShot::FollowsTarget, FAR, 100);
-    assert!(!old.fixed, "follows_target: the shot follows its target");
-    assert_ne!(old.aim_later, old.aim_fire, "follows_target: the aim moved with the Giant");
-    assert!(old.flight < new.flight, "follows_target: the shot at a Giant walking at the Furnace lands earlier ({} against {})", old.flight, new.flight);
 }
 
 /// Since parity r101 for clients 16.402 and 16.635 (follows_target before it; client 15.535.29 keeps follows_target).

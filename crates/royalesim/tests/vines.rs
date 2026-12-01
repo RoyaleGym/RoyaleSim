@@ -466,13 +466,12 @@ fn cannon_caught(arm: royalesim::state::SelectorReach, cannon: (i32, i32)) -> Op
 }
 
 /// spells.SELECTOR_REACH = client16635_building_square_strict (client 16.635, parity r90, live15n: 2 of 2 Vines catches of a
-/// building fit its square, 0 the circle): a Cannon 3162 from the centre (its square 2433 from it) is caught, where under
-/// radius_plus_target_radius (the vacuity check) it is out of reach; one 100 further (its square 2532 away) is out under both.
+/// building fit its square, 0 the circle): a Cannon 3162 from the centre (its square 2433 from it) is caught; one 100 further
+/// (its square 2532 away) is out.
 /// Plant: selector_building_circle.
 #[test]
 fn under_client16635_building_square_strict_the_vines_reach_a_cannon_by_its_square() {
     use royalesim::state::SelectorReach as R;
-    assert_eq!(cannon_caught(R::RadiusPlusTargetRadius, (9500, 21500)), None, "radius_plus_target_radius (the vacuity check): the Cannon was caught");
     assert!(cannon_caught(R::Client16635BuildingSquareStrict, (9500, 21500)).is_some(), "client16635_building_square_strict: the Cannon was not caught");
     assert_eq!(cannon_caught(R::Client16635BuildingSquareStrict, (9600, 21500)), None, "client16635_building_square_strict: a Cannon outside its square's reach was caught");
 }

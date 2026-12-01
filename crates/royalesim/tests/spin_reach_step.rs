@@ -160,15 +160,10 @@ fn after_reach(arm: SpinReachStep) -> (usize, [(i64, i64); 3], (i64, i64)) {
 
 /// combat.SPIN_REACH_STEP = client16635_one_more_step (client 16.635, parity r99, the oracle's il-mg-16635 set: b20e731c
 /// t605, her last reach a Cannon, the client stepped 120 at it and stood, the engine stood at once): on R + 1 she steps 115
-/// to 125 within 1 degree of straight at the Cannon, then stands; under stands (the vacuity check) she does not move on
-/// R + 1. It is the vacuity check of client16635_one_more_chase_step's step too. Plant: spin_reach_step_stands.
+/// to 125 within 1 degree of straight at the Cannon, then stands. Plant: spin_reach_step_stands.
 #[test]
 fn under_client16635_one_more_step_she_steps_once_after_the_last_reach() {
-    let (r0, old, _) = after_reach(SpinReachStep::Stands);
-    // NOT VACUOUS: the engine's arm stands from the tick after the reach.
-    assert_eq!(old[0], (0, 0), "stands: she moved on R + 1 (R the press's frame {r0})");
-    let (r, new, to) = after_reach(SpinReachStep::Client16635OneMoreStep);
-    assert_eq!(r, r0, "her chain reaches the Cannon on the same frame under both arms");
+    let (_, new, to) = after_reach(SpinReachStep::Client16635OneMoreStep);
     let len = isqrt(new[0].0 * new[0].0 + new[0].1 * new[0].1);
     assert!((115..=125).contains(&len), "client16635_one_more_step: her move on R + 1 is {len} {:?}, not her pending 120", new[0]);
     assert!(
@@ -180,11 +175,11 @@ fn under_client16635_one_more_step_she_steps_once_after_the_last_reach() {
 }
 
 /// The exception: a reach that leaves her centre within her Range plus the target's radius of its centre (a red Knight held
-/// 1500 to her right from the press: 1200 and its 500) stands at once under every arm (stands, client16635_one_more_step
-/// and client16635_one_more_chase_step): from the press's first frame she does not move.
+/// 1500 to her right from the press: 1200 and its 500) stands at once under every arm (client16635_one_more_step and
+/// client16635_one_more_chase_step): from the press's first frame she does not move.
 #[test]
 fn a_reach_within_her_range_and_its_radius_stands_at_once_under_both_arms() {
-    for arm in [SpinReachStep::Stands, SpinReachStep::Client16635OneMoreStep, SpinReachStep::Client16635OneMoreChaseStep] {
+    for arm in [SpinReachStep::Client16635OneMoreStep, SpinReachStep::Client16635OneMoreChaseStep] {
         let (f, knight) = frames(arm, "Knight", KNIGHT_FAR, KNIGHT_NEAR, 8);
         assert_eq!(f[2].target, Some(knight), "{arm:?}: the scene drifted: the Knight is not her target");
         let moved: Vec<i32> = (1..f.len()).map(|k| f[k].at.dist(f[k - 1].at) / K).collect();

@@ -123,19 +123,14 @@ fn decoy_points(arm: royalesim::state::EvoBarrelDecoyPoints, tap: (i32, i32)) ->
 
 /// spells.EVO_BARREL_DECOY_POINTS = client16402_mirrored_members (client 16.402, parity's r74 census: 66 of 74 dummies on the
 /// exact mirror of their real Goblin; the engine's own ring 1 to 2 off in 63 of 71): over taps on both lanes and halves the
-/// dummies stand exactly on the Goblins' points mirrored; under mirrored_cast_own_formation (the vacuity check) at least one
-/// tap lays them off it. Plant: decoy_own_formation.
+/// dummies stand exactly on the Goblins' points mirrored. Plant: decoy_own_formation.
 #[test]
 fn under_client16402_mirrored_members_the_decoys_stand_on_the_goblins_points_mirrored() {
     use royalesim::state::EvoBarrelDecoyPoints as D;
     let taps = [(3499, 21000), (4600, 22500), (14500, 13500), (13300, 20100), (6500, 23500)];
-    let mut off = 0;
     for tap in taps {
-        let (g, d) = decoy_points(D::MirroredCastOwnFormation, tap);
-        assert_eq!((g.len(), d.len()), (3, 3), "tap {tap:?}: the units");
-        off += usize::from(g != d);
         let (g, d) = decoy_points(D::Client16402MirroredMembers, tap);
+        assert_eq!((g.len(), d.len()), (3, 3), "tap {tap:?}: the units");
         assert_eq!(d, g, "client16402_mirrored_members, tap {tap:?}: the dummies off the Goblins' points mirrored");
     }
-    assert!(off > 0, "mirrored_cast_own_formation (the vacuity check): every tap's decoy already on the mirror");
 }

@@ -57,9 +57,6 @@ fn under_client16402_variable_rows_restart_a_shields_break_restarts_an_infernos_
     assert!(after < before && after <= 100, "client16402_variable_rows_restart: the Dragon's progress went {before} -> {after} at the break");
     let (b, a) = progress_at_break(ShieldBreakResetsAttack::Client16402InfernoRowsRestart);
     assert!(a < b && a <= 100, "client16402_inferno_rows_restart: the Dragon's progress went {b} -> {a} at the break");
-    // NOT VACUOUS: the old arm keeps it running
-    let (b, a) = progress_at_break(ShieldBreakResetsAttack::Kept);
-    assert!(a > b, "kept: the Dragon's progress went {b} -> {a} at the break");
 }
 
 /// Since parity r88 (kept before it; client 15.535.29 keeps kept).

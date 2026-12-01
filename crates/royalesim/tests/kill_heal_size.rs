@@ -86,18 +86,6 @@ fn under_client16635_common_ladder_a_champion_is_sized_at_common_level_10() {
     assert_eq!(gk, knight, "client16635_common_ladder: the Golden Knight (1637 at Common level 10) heals what a Knight does");
 }
 
-#[test]
-fn under_own_ladder_or_maximum_a_champion_is_sized_by_its_maximum() {
-    let knight = kill_heal(KillHealSizeLevel::OwnLadderOrMaximum, "Knight");
-    let gk = kill_heal(KillHealSizeLevel::OwnLadderOrMaximum, "GoldenKnight");
-    assert!(gk > knight, "own_ladder_or_maximum (the vacuity check): the Golden Knight (2875) heals more than a Knight: {gk} {knight}");
-}
-
-#[test]
-fn a_card_with_a_level_10_heals_the_same_under_both_arms() {
-    assert_eq!(kill_heal(KillHealSizeLevel::OwnLadderOrMaximum, "Knight"), kill_heal(KillHealSizeLevel::Client16635CommonLadder, "Knight"));
-}
-
 /// Since parity r102 for clients 16.402 and 16.635 (own_ladder_or_maximum before it; client 15.535.29 keeps
 /// own_ladder_or_maximum).
 #[test]

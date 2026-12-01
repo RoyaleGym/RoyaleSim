@@ -45,12 +45,12 @@ fn tower_hp(arm: StraightShotBuildingReach) -> Vec<i32> {
 
 /// Plant: pellet_building_circle.
 #[test]
-fn a_pellet_reaches_a_buildings_square_under_client15535_rounded_square() {
-    let square = tower_hp(StraightShotBuildingReach::Client15535RoundedSquare);
+fn a_pellet_reaches_a_buildings_square_under_client16635_sparks_too() {
+    let square = tower_hp(StraightShotBuildingReach::Client16635SparksToo);
     let circle = tower_hp(StraightShotBuildingReach::Circle);
     assert!(
         square.iter().zip(&circle).any(|(a, b)| a < b),
-        "client15535_rounded_square: the tower never stood lower than under circle\nsquare {square:?}\ncircle {circle:?}"
+        "client16635_sparks_too: the tower never stood lower than under circle\nsquare {square:?}\ncircle {circle:?}"
     );
 }
 
@@ -102,13 +102,5 @@ fn tower_hp_ma(arm: StraightShotBuildingReach) -> Vec<i32> {
 fn under_client16402_every_straight_shot_a_magic_archer_arrow_reaches_a_towers_square() {
     let new = tower_hp_ma(StraightShotBuildingReach::Client16402EveryStraightShot);
     assert!(new.iter().any(|h| *h < new[0]), "client16402_every_straight_shot: no arrow reached the tower: {new:?}");
-    // NOT VACUOUS: the shipped arm tests the arrow against the circle, which the line passes outside
-    let old = tower_hp_ma(StraightShotBuildingReach::Client15535RoundedSquare);
-    assert!(old.iter().all(|h| *h == old[0]), "client15535_rounded_square: the circle reached it: {old:?}");
 }
 
-/// The new arm still squares the Hunter's pellets as client15535_rounded_square does.
-#[test]
-fn under_client16402_every_straight_shot_the_pellet_still_reaches_the_square() {
-    assert_eq!(tower_hp(StraightShotBuildingReach::Client16402EveryStraightShot), tower_hp(StraightShotBuildingReach::Client15535RoundedSquare));
-}

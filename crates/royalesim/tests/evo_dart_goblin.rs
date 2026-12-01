@@ -9,7 +9,7 @@
 //! evo_dart_goblin`):
 //!   - dart_poison_never -> `his_darts_poison_their_target_and_its_neighbour_every_20_ticks_by_the_stack` red;
 //!   - dart_poison_target_only -> `his_darts_poison_their_target_and_its_neighbour_every_20_ticks_by_the_stack` red;
-//!   - dart_poison_single_take -> `a_unit_entering_an_area_after_its_first_pulse_is_taken_on_the_next_under_client15535_pulses_singleton` red.
+//!   - dart_poison_single_take -> `a_unit_entering_an_area_after_its_first_pulse_is_taken_on_the_next_under_client16635_pulses_tick_later` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -29,7 +29,7 @@ fn his_darts_poison_their_target_and_its_neighbour_every_20_ticks_by_the_stack()
     // held 1000 beside it, both topped up: the Golem's first loss (a dart) and the Ice Golem's losses (poison alone).
     let mut cfg: BattleConfig = config();
     // client 15.535.29's measurement: its pulse arm (combat.DART_POISON_PULSE's own test reads both).
-    cfg.calib.dart_poison_pulse = DartPoisonPulse::Client15535PulsesSingleton;
+    cfg.calib.dart_poison_pulse = DartPoisonPulse::Client16635PulsesTickLater;
     cfg.decks = [vec!["BlowdartGoblin".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];
@@ -118,12 +118,12 @@ fn knight_first_loss(arm: DartPoisonPulse, enter: Option<usize>) -> (usize, Opti
 
 /// Plant: dart_poison_single_take.
 #[test]
-fn a_unit_entering_an_area_after_its_first_pulse_is_taken_on_the_next_under_client15535_pulses_singleton() {
-    // The first area is made on the first dart (d0); its pulses at d0 + 5, + 10, + 15. The Knight enters on d0 + 7: under
-    // the pulses it is taken on d0 + 10 and loses on d0 + 30; under the single take the first area never takes it, and the
+fn a_unit_entering_an_area_after_its_first_pulse_is_taken_on_the_next_under_client16635_pulses_tick_later() {
+    // The first area is made on the first dart (d0); its pulses at d0 + 6, + 11, + 16. The Knight enters on d0 + 7: under
+    // the pulses it is taken on d0 + 11 and loses on d0 + 31; under the single take the first area never takes it, and the
     // next (made on d0 + 20) takes it on d0 + 25, the loss on d0 + 45.
-    let (_, new) = knight_first_loss(DartPoisonPulse::Client15535PulsesSingleton, Some(7));
-    assert_eq!(new, Some(30), "client15535_pulses_singleton: the Knight's first loss from the first dart");
+    let (_, new) = knight_first_loss(DartPoisonPulse::Client16635PulsesTickLater, Some(7));
+    assert_eq!(new, Some(31), "client16635_pulses_tick_later: the Knight's first loss from the first dart");
     let (_, old) = knight_first_loss(DartPoisonPulse::SingleTake, Some(7));
     assert_eq!(old, Some(45), "single_take: the Knight's first loss from the first dart");
 }

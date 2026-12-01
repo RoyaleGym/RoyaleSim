@@ -657,13 +657,10 @@ fn golemite_birth_targets(arm: royalesim::state::DeathSpawnBirthTarget) -> (Vec<
 
 /// spawner.DEATH_SPAWN_BIRTH_TARGET = client16635_parent_target (client 16.635, parity r96, the oracle's il-mg-16635 set: 34 of 36
 /// Golemites held their Golem's target on their birth frame, the engine none): both Golemites of a Golem killed striking a
-/// Cannon are born holding the Cannon; under none (the vacuity check) neither holds a target. Plant:
-/// golemite_birth_target_dropped.
+/// Cannon are born holding the Cannon. Plant: golemite_birth_target_dropped.
 #[test]
 fn under_client16635_parent_target_a_golemite_is_born_holding_its_golems_target() {
     use royalesim::state::DeathSpawnBirthTarget as B;
-    let (old, _) = golemite_birth_targets(B::None);
-    assert!(old.iter().all(|t| t.is_none()), "none (the vacuity check): a Golemite was born holding {old:?}");
     let (new, cannon) = golemite_birth_targets(B::Client16635ParentTarget);
     assert!(new.iter().all(|t| *t == Some(cannon)), "client16635_parent_target: the Golemites were born holding {new:?}");
 }
@@ -671,12 +668,11 @@ fn under_client16635_parent_target_a_golemite_is_born_holding_its_golems_target(
 
 /// spawner.DEATH_SPAWN_BIRTH_TARGET = client16635_birth_scan (client 16.635, parity r97, the oracle's il-mg-16635 set: 88 of 88
 /// Golemites, the 4e354dcc exception a Golem that held nothing): a Golem killed on its first tick, still deploying (no target
-/// decided), leaves Golemites holding the Red Cannon 2000 ahead on the death frame; under none (the vacuity check) they hold
-/// nothing. Plant: golemite_birth_scan_dropped.
+/// decided), leaves Golemites holding the Red Cannon 2000 ahead on the death frame. Plant: golemite_birth_scan_dropped.
 #[test]
 fn under_client16635_birth_scan_a_golemite_takes_its_own_nearest_building() {
     use royalesim::state::DeathSpawnBirthTarget as B;
-    for (arm, want_some) in [(B::None, false), (B::Client16635BirthScan, true)] {
+    for (arm, want_some) in [(B::Client16635BirthScan, true)] {
         let mut cfg = slide_config();
         cfg.calib.death_spawn_birth_target = arm;
         let s0 = BattleState::new(7, cfg.clone());
@@ -696,11 +692,11 @@ fn under_client16635_birth_scan_a_golemite_takes_its_own_nearest_building() {
 
 /// spawner.DEATH_SPAWN_BIRTH_TARGET = client16635_birth_scan (client 16.635, parity r97: Lava Pups 72 of 72 before the first
 /// divergence, live14 30 of 30): a Lava Hound's six Pups hold the Red Knight 3500 ahead, in their own sight, on the death frame;
-/// under none (the vacuity check) they hold nothing. Plant: golemite_birth_scan_dropped.
+/// Plant: golemite_birth_scan_dropped.
 #[test]
 fn under_client16635_birth_scan_the_pups_take_the_enemy_in_their_own_sight() {
     use royalesim::state::DeathSpawnBirthTarget as B;
-    for (arm, want_some) in [(B::None, false), (B::Client16635BirthScan, true)] {
+    for (arm, want_some) in [(B::Client16635BirthScan, true)] {
         let mut cfg = slide_config();
         cfg.calib.death_spawn_birth_target = arm;
         let s0 = BattleState::new(7, cfg.clone());
@@ -720,12 +716,12 @@ fn under_client16635_birth_scan_the_pups_take_the_enemy_in_their_own_sight() {
 
 /// spawner.DEATH_SLIDE_TARGET = client16635_decides_while_sliding (client 16.635, parity r97: 6 of 6 Golem deaths whose birth
 /// building died during the slide re-selected on the birth + 2, still sliding), with the birth scan: the Golemites born on the
-/// nearer of two Red Cannons, which is then destroyed, hold the farther one on the birth + 2 mid-slide; under held_to_slide_end
-/// (the vacuity check) they hold nothing while they slide. Plant: slide_target_held.
+/// nearer of two Red Cannons, which is then destroyed, hold the farther one on the birth + 2 mid-slide. Plant:
+/// slide_target_held.
 #[test]
 fn under_client16635_decides_while_sliding_a_golemite_retargets_mid_slide() {
     use royalesim::state::{DeathSlideTarget as D, DeathSpawnBirthTarget as B};
-    for (arm, retakes) in [(D::HeldToSlideEnd, false), (D::Client16635DecidesWhileSliding, true)] {
+    for (arm, retakes) in [(D::Client16635DecidesWhileSliding, true)] {
         let mut cfg = slide_config();
         cfg.calib.death_spawn_birth_target = B::Client16635BirthScan;
         cfg.calib.death_slide_target = arm;

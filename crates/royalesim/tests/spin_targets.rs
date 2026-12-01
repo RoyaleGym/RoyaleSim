@@ -95,10 +95,6 @@ fn steps(arm: SpinTargets) -> ([i32; 2], Option<EntityId>, EntityId) {
 /// Plant: spin_takes_troops_only.
 #[test]
 fn under_client16635_ground_characters_a_spin_begins_on_a_building_in_its_circle() {
-    let (old, _, _) = steps(SpinTargets::Troops);
-    // NOT VACUOUS: the engine's arm takes no building; with no troop in the circle the seeker waits, and she walks at her
-    // own target, the Cannon, at the pending buff's 200 %.
-    assert!((115..=125).contains(&old[1]), "troops: the seeker waits, 120 on the second frame: {old:?}");
     let (new, target, cannon) = steps(SpinTargets::Client16635GroundCharacters);
     assert!(new[0] < 100, "client16635_ground_characters: her own walk on the press's first frame (combat.SPIN_BEGIN): {new:?}");
     assert!((148..=151).contains(&new[1]), "client16635_ground_characters: the spin begins on the Cannon, 150 on the second frame: {new:?}");

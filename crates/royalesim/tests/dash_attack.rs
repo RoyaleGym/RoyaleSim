@@ -284,7 +284,7 @@ fn the_bandit_takes_no_tower_arrow_from_its_entry_to_the_arrival_plus_one() {
 
 /// A blue Bandit at `me` whose target is the red left princess tower.
 fn scene_at_tower(me: (i32, i32), ticks: u32) -> (BattleState, EntityId, EntityId, Vec<Row>) {
-    scene_at_tower_with(me, ticks, DashImmuneHits::Discarded)
+    scene_at_tower_with(me, ticks, DashImmuneHits::Client16402LastTickLandsIfFlyingAtGuardChargeStart)
 }
 
 /// `scene_at_tower` under combat.DASH_IMMUNE_HITS = `held`.
@@ -497,24 +497,22 @@ fn held_ticks(me: (i32, i32), ticks: u32) -> Vec<u32> {
 /// combat.DASH_IMMUNE_HITS = client16402_held_to_immunity_end (client 16.402, parity's r73 census: a tower arrow fired before a
 /// Bandit's dash and reaching her inside the immunity landed on its end, 5 of 5; the engine dropped it): from HELD_AT a tower
 /// arrow is in flight at her dash's start; it is marked held from her entry, and lands on her first tick out of the immunity
-/// (the arrival + 2), exactly one arrow's damage the old arm never deals. Plant: dash_immune_hit_discarded.
+/// (the arrival + 2), exactly one arrow's damage, with no loss inside the immunity. Plant: dash_immune_hit_discarded.
 #[test]
 fn under_client16402_held_to_immunity_end_an_arrow_flying_at_the_dash_start_lands_on_the_immunity_end() {
-    let (_, _, _, old) = scene_at_tower_with(HELD_AT, 60, DashImmuneHits::Discarded);
     let (_, _, _, new) = scene_at_tower_with(HELD_AT, 60, DashImmuneHits::Client16402HeldToImmunityEnd);
-    let d = trigger(&old, 7000);
-    let entry = old[d].t + BANDIT_STAND - 1;
-    let arrival = dash_rows(&old, d + BANDIT_STAND as usize).last().unwrap().t;
+    let d = trigger(&new, 7000);
+    let entry = new[d].t + BANDIT_STAND - 1;
+    let arrival = dash_rows(&new, d + BANDIT_STAND as usize).last().unwrap().t;
     // THE PRECONDITION: a shot in flight at the dash's start is marked on the entry tick (the move pass's mark) and held.
     let held = held_ticks(HELD_AT, 60);
     assert_eq!(held.first(), Some(&entry), "no shot at the Bandit was held from her entry {entry} (held after {held:?})");
-    let before: Vec<u32> = old.iter().filter(|r| r.t < arrival && r.own_loss > 0).map(|r| r.t).collect();
-    let arrow = old.iter().find(|r| r.own_loss > 0).map(|r| r.own_loss).expect("the scene drifted: no tower arrow on the Bandit");
-    let first = old.iter().zip(new.iter()).find(|(a, b)| a.own_loss != b.own_loss).map(|(a, b)| (a.t, a.own_loss, b.own_loss));
-    let (t, lo, ln) = first.unwrap_or_else(|| panic!("vacuous: no arrow held under the new arm (arrival {arrival}, the hits before it {before:?})"));
+    let arrow = new.iter().find(|r| r.own_loss > 0).map(|r| r.own_loss).expect("the scene drifted: no tower arrow on the Bandit");
     // DashImmuneToDamageTime 100 / 50: immune through the arrival + 1, out on the arrival + 2 (state.rs `end_dashes`).
-    assert_eq!(t, arrival + 2, "the held arrow landed on {t}, not on her first tick out of the immunity (the arrival {arrival} + 2)");
-    assert_eq!(ln - lo, arrow, "the held arrow on {t} deals one arrow ({arrow}): old {lo}, new {ln}");
+    let inside: Vec<(u32, i32)> = new.iter().filter(|r| r.t >= entry && r.t <= arrival + 1 && r.own_loss > 0).map(|r| (r.t, r.own_loss)).collect();
+    assert!(inside.is_empty(), "a loss inside the immunity (entry {entry}, arrival {arrival}): {inside:?}");
+    let landed = new.iter().find(|r| r.t == arrival + 2).map(|r| r.own_loss);
+    assert_eq!(landed, Some(arrow), "the held arrow did not land on her first tick out of the immunity (the arrival {arrival} + 2) as one arrow ({arrow})");
 }
 
 /// The Mega Knight scene (a Blue Mega Knight at MK_AT jumping on a Red Giant at GIANT_AT) under combat.DASH_END_CONTACT = `arm`,
@@ -563,41 +561,35 @@ fn landing_neighbour(arm: DashEndContact) -> Vec<(i32, i32)> {
 
 /// combat.DASH_END_CONTACT = client16402_next_tick (client 16.402, parity's r73 census: no neighbour moved by contact on a
 /// Mega Knight's jump's end tick, 0 of 7; the engine pushed the 5 created after him): a Skeleton made on him after his blow
-/// keeps the same points under both arms through his last dash ticks (he is no body under either); on his end tick the old
-/// arm makes him a body before the Skeleton's later update and it is pushed, the new arm leaves it still. Plant:
-/// dash_end_body_now.
+/// is not pushed on his end tick: its move there is no longer than its move the tick before. Plant: dash_end_body_now (he is a
+/// body before the Skeleton's later update and it is pushed).
 #[test]
 fn under_client16402_next_tick_a_mega_knight_moves_no_neighbour_on_his_jumps_end_tick() {
-    let old = landing_neighbour(DashEndContact::EndTickBody);
     let new = landing_neighbour(DashEndContact::Client16402NextTick);
     let end = DASH_BLOW_TO_END_TICKS as usize; // made after onset + 16; his end is onset + 20, the 4th tick after
-    assert!(old.len() > end + 1 && new.len() > end + 1, "the scene drifted: the Skeleton did not live to his end tick + 1 (old {old:?}, new {new:?})");
-    let k = old.iter().zip(new.iter()).position(|(a, b)| a != b).unwrap_or_else(|| panic!("vacuous: the arms never parted on the Skeleton ({old:?})"));
-    assert_eq!(k, end, "the arms parted {k} ticks after the Skeleton was made, not on his end tick ({end}): old {old:?}, new {new:?}");
-    let step = |v: &Vec<(i32, i32)>| isqrt(((v[k].0 - v[k - 1].0) as i64).pow(2) + ((v[k].1 - v[k - 1].1) as i64).pow(2));
-    assert!(step(&new) < step(&old), "on his end tick the new arm moved the Skeleton as far or further ({} vs {})", step(&new), step(&old));
+    assert!(new.len() > end + 1, "the scene drifted: the Skeleton did not live to his end tick + 1 ({new:?})");
+    let step = |v: &Vec<(i32, i32)>, k: usize| isqrt(((v[k].0 - v[k - 1].0) as i64).pow(2) + ((v[k].1 - v[k - 1].1) as i64).pow(2));
+    assert!(step(&new, end) <= step(&new, end - 1) + 5, "on his end tick the Skeleton was pushed ({} against {} the tick before): {new:?}", step(&new, end), step(&new, end - 1));
 }
 
 /// combat.DASH_IMMUNE_HITS = client16402_projectile_lands_on_last_immune_tick (client 16.402, parity's r74 census: a projectile
-/// reaching a Bandit on her immunity's last tick landed, 5 of 5; earlier ones and melee were dropped): over Bandit starts 900
-/// apart the arms differ only by a tower arrow landing on her immunity's last tick (the arrival + 1: DashImmuneToDamageTime
-/// 100 / 50), one arrow more under the new arm; at least one start parts them. Plant: last_immune_shot_dropped.
+/// reaching a Bandit on her immunity's last tick landed, 5 of 5; earlier ones and melee were dropped): over Bandit starts a
+/// tower arrow landing on her immunity's last tick (the arrival + 1: DashImmuneToDamageTime 100 / 50) deals one arrow; at
+/// least one start lands one there. Plant: last_immune_shot_dropped.
 #[test]
 fn under_client16402_projectile_lands_on_last_immune_tick_an_arrow_on_its_last_tick_lands() {
-    let mut parted = 0;
+    let mut landed = 0;
     for y in (17000..=18600).step_by(100) {
-        let (_, _, _, old) = scene_at_tower_with((3500, y), 60, DashImmuneHits::Discarded);
         let (_, _, _, new) = scene_at_tower_with((3500, y), 60, DashImmuneHits::Client16402ProjectileLandsOnLastImmuneTick);
-        let d = trigger(&old, 7000);
-        let arrival = dash_rows(&old, d + BANDIT_STAND as usize).last().unwrap().t;
-        let Some(arrow) = old.iter().find(|r| r.own_loss > 0).map(|r| r.own_loss) else { continue };
-        if let Some((a, b)) = old.iter().zip(new.iter()).find(|(a, b)| a.own_loss != b.own_loss) {
-            assert_eq!(a.t, arrival + 1, "start y {y}: the arms parted on {}, not on her immunity's last tick (the arrival {arrival} + 1)", a.t);
-            assert_eq!(b.own_loss - a.own_loss, arrow, "start y {y}: the arrow on {} deals one arrow ({arrow}): old {}, new {}", a.t, a.own_loss, b.own_loss);
-            parted += 1;
+        let d = trigger(&new, 7000);
+        let arrival = dash_rows(&new, d + BANDIT_STAND as usize).last().unwrap().t;
+        let Some(arrow) = new.iter().find(|r| r.own_loss > 0).map(|r| r.own_loss) else { continue };
+        if let Some(r) = new.iter().find(|r| r.t == arrival + 1 && r.own_loss > 0) {
+            assert_eq!(r.own_loss, arrow, "start y {y}: the arrow on her immunity's last tick {} deals one arrow ({arrow})", r.t);
+            landed += 1;
         }
     }
-    assert!(parted > 0, "vacuous: no start put a tower arrow on her immunity's last tick");
+    assert!(landed > 0, "vacuous: no start put a tower arrow on her immunity's last tick");
 }
 
 /// Under combat.DASH_IMMUNE_HITS = client16402_last_tick_lands_if_flying_at_dash_start, the Bandit put down at `me` beside the
@@ -619,27 +611,25 @@ fn flying_held_before(me: (i32, i32), row: u32) -> Option<bool> {
 /// tower arrow launched into a guard's charge and arriving on its immunity's last tick took nothing; every 16.402 landing there
 /// was a shot fired before the dash): over the r82 test's starts, wherever client16402_projectile_lands_on_last_immune_tick
 /// lands an arrow on her immunity's last tick (the arrival + 1), the new arm lands it only when that arrow was in flight at her
-/// dash's start (marked `held`), and drops it (as discarded does) when it was launched during the dash (an earlier arrow that was
+/// dash's start (marked `held`), and drops it when it was launched during the dash (an earlier arrow that was
 /// flying at the start may have fallen inside the immunity). Plant: last_immune_launch_ignored.
 #[test]
 fn under_client16402_last_tick_lands_if_flying_at_dash_start_an_arrow_launched_in_the_dash_is_dropped_on_its_last_tick() {
     let (mut kept, mut dropped) = (0, 0);
     for y in (16500..=19000).step_by(50) {
-        let (_, _, _, old) = scene_at_tower_with((3500, y), 60, DashImmuneHits::Discarded);
         let (_, _, _, last) = scene_at_tower_with((3500, y), 60, DashImmuneHits::Client16402ProjectileLandsOnLastImmuneTick);
         let (_, _, _, new) = scene_at_tower_with((3500, y), 60, DashImmuneHits::Client16402LastTickLandsIfFlyingAtDashStart);
-        let d = trigger(&old, 7000);
-        let arrival = dash_rows(&old, d + BANDIT_STAND as usize).last().unwrap().t;
-        let Some((a, b)) = old.iter().zip(last.iter()).find(|(a, b)| a.own_loss != b.own_loss) else { continue };
-        assert_eq!(a.t, arrival + 1, "start y {y}: the r82 arms parted on {}, not on her immunity's last tick", a.t);
-        let n = new.iter().find(|r| r.t == a.t).map(|r| r.own_loss).expect("the new arm's row");
-        match flying_held_before((3500, y), a.t) {
+        let d = trigger(&last, 7000);
+        let arrival = dash_rows(&last, d + BANDIT_STAND as usize).last().unwrap().t;
+        let Some(b) = last.iter().find(|r| r.t == arrival + 1 && r.own_loss > 0) else { continue };
+        let n = new.iter().find(|r| r.t == b.t).map(|r| r.own_loss).expect("the new arm's row");
+        match flying_held_before((3500, y), b.t) {
             Some(true) => {
-                assert_eq!(n, b.own_loss, "start y {y}: the arrow flying at her dash's start did not land on {} (old {}, r82 {})", a.t, a.own_loss, b.own_loss);
+                assert_eq!(n, b.own_loss, "start y {y}: the arrow flying at her dash's start did not land on {} (r82 {})", b.t, b.own_loss);
                 kept += 1;
             }
             Some(false) => {
-                assert_eq!(n, a.own_loss, "start y {y}: the arrow launched in her dash landed on her immunity's last tick {} (r82 {})", a.t, b.own_loss);
+                assert_eq!(n, 0, "start y {y}: the arrow launched in her dash landed on her immunity's last tick {} (r82 {})", b.t, b.own_loss);
                 dropped += 1;
             }
             None => {}
@@ -707,8 +697,8 @@ fn stand_scene(contact: DashStandContact, retarget: DashStandRetarget, then: &dy
 }
 
 /// combat.DASH_STAND_CONTACT = client16402_unpushed (client 16.402, parity's r74 census: a standing Mega Knight moved on 3 of 507
-/// overlap ticks; the engine pushed him on 47 of 56): a Blue Knight held on him through his stand does not move him; under
-/// pushed (the vacuity check) it does. Plant: dash_stand_pushed.
+/// overlap ticks; the engine pushed him on 47 of 56): a Blue Knight held on him through his stand does not move him. Plant:
+/// dash_stand_pushed.
 #[test]
 fn under_client16402_unpushed_a_standing_mega_knight_is_not_pushed() {
     let lean = |s: &mut BattleState, mk: EntityId, _g: EntityId, k: u32| {
@@ -721,16 +711,14 @@ fn under_client16402_unpushed_a_standing_mega_knight_is_not_pushed() {
             assert!(s.debug_set_pos(kn, Vec2::new(p.x + 400 * K, p.y)));
         }
     };
-    let (old, _) = stand_scene(DashStandContact::Pushed, DashStandRetarget::Cancelled, &lean);
-    assert!(old > 0, "pushed (the vacuity check): the Knight never moved the standing Mega Knight");
-    let (new, _) = stand_scene(DashStandContact::Client16402Unpushed, DashStandRetarget::Cancelled, &lean);
+    let (new, _) = stand_scene(DashStandContact::Client16402Unpushed, DashStandRetarget::Client16402KeptToMark, &lean);
     assert_eq!(new, 0, "client16402_unpushed: the standing Mega Knight moved ({new})");
 }
 
 /// combat.DASH_STAND_RETARGET = client16402_kept_to_mark (client 16.402, parity's r74 census: 84 of 86 switches inside a stand
 /// dashed on schedule; the engine walked off in 6 of 6): the Giant he stands for dies on d + 5 and a Red Knight put 4,000 from
-/// him becomes his target; he jumps on his stand's schedule, the tick he jumps with no switch; under cancelled (the vacuity
-/// check) his stand ends and his jump comes later. Plant: dash_stand_switch_cancels.
+/// him becomes his target; he jumps on his stand's schedule, the tick he jumps with no switch. Plant:
+/// dash_stand_switch_cancels (his stand ends and his jump comes later).
 #[test]
 fn under_client16402_kept_to_mark_a_switch_mid_stand_keeps_the_jump_on_schedule() {
     let switch = |s: &mut BattleState, mk: EntityId, g: EntityId, k: u32| {
@@ -745,12 +733,10 @@ fn under_client16402_kept_to_mark_a_switch_mid_stand_keeps_the_jump_on_schedule(
         }
     };
     let none = |_: &mut BattleState, _: EntityId, _: EntityId, _: u32| {};
-    let (_, plan) = stand_scene(DashStandContact::Pushed, DashStandRetarget::Client16402KeptToMark, &none);
+    let (_, plan) = stand_scene(DashStandContact::Client16402Unpushed, DashStandRetarget::Client16402KeptToMark, &none);
     let plan = plan.expect("the scene drifted: with no switch he never jumped");
-    let (_, old) = stand_scene(DashStandContact::Pushed, DashStandRetarget::Cancelled, &switch);
-    let (_, new) = stand_scene(DashStandContact::Pushed, DashStandRetarget::Client16402KeptToMark, &switch);
+    let (_, new) = stand_scene(DashStandContact::Client16402Unpushed, DashStandRetarget::Client16402KeptToMark, &switch);
     assert_eq!(new, Some(plan), "client16402_kept_to_mark: his jump not on his stand's schedule ({new:?}; no switch {plan})");
-    assert!(old.map_or(true, |o| o > plan), "cancelled (the vacuity check): he jumped on schedule all the same ({old:?}; no switch {plan})");
 }
 
 /// A Blue Mega Knight put down inside its trigger of a Red Skeleton (held in place, so the blow kills it) with a Red Knight held
@@ -788,9 +774,6 @@ fn under_client16402_after_the_dash_a_mega_knight_takes_no_target_until_its_jump
     let first = (l + 1..rows.len()).find(|&k| rows[k] == Some(kn)).expect("the Mega Knight never took the Knight");
     assert!(rows[l + 1..first].iter().all(|t| t.is_none()), "a target mid-dash: {:?}", &rows[l..=first]);
     assert_eq!(first - l, DASH_BLOW_TO_END_TICKS as usize + 1, "the Knight on the blow + 4 + 1: {:?}", &rows[l..=first]);
-    // NOT VACUOUS: at_once takes the Knight on L + 1, mid-dash
-    let (old, l0, kn0) = mk_after_kill(DashKillRetarget::AtOnce);
-    assert_eq!(old[l0 + 1], Some(kn0), "at_once: {:?}", &old[l0..l0 + 6]);
 }
 
 /// Under movement.DASH_STAND_HEADING = `arm`, on the left lane (Blue's princess towers down): a blue Mega Knight at (3500, 12000),
@@ -887,13 +870,11 @@ fn start_contact(arm: DashStartContact, before: bool) -> (usize, (i64, i64)) {
 /// dash_start_body_for_earlier.
 #[test]
 fn under_client16402_out_from_start_a_unit_made_before_a_dasher_is_not_pushed_by_her_on_her_dash_tick() {
-    let (d_old, s_old) = start_contact(DashStartContact::StartTickBody, true);
-    let (d_new, s_new) = start_contact(DashStartContact::Client16402OutFromStart, true);
-    assert_eq!(d_old, d_new, "the same dash tick under both arms");
-    // NOT VACUOUS: start_tick_body pushes the earlier Skeleton off her on D
-    assert_ne!(s_old, s_new, "client16402_out_from_start: the earlier Skeleton moved alike on D: {s_old:?}");
-    // a Skeleton made after her: passed over under both arms
-    assert_eq!(start_contact(DashStartContact::StartTickBody, false), start_contact(DashStartContact::Client16402OutFromStart, false), "a Skeleton made after her");
+    // the Skeleton made before her moves on D as one made after her does (passed over)
+    let (d_before, s_before) = start_contact(DashStartContact::Client16402OutFromStart, true);
+    let (d_after, s_after) = start_contact(DashStartContact::Client16402OutFromStart, false);
+    assert_eq!(d_before, d_after, "the same dash tick for either Skeleton");
+    assert_eq!(s_before, s_after, "client16402_out_from_start: the earlier Skeleton was pushed on D: {s_before:?} (a later one's {s_after:?})");
 }
 
 /// Since parity r84 (start_tick_body before it; client 15.535.29 keeps start_tick_body).
@@ -956,14 +937,12 @@ fn stand_swing(arm: DashStandAttack) -> (i32, i64) {
 }
 
 /// combat.DASH_STAND_ATTACK = client16635_stand_holds_attack (client 16.635, parity r90, live15n: a Boss Bandit and a Mega Knight
-/// took a target in reach mid-stand and dashed on the mark): he starts no swing through the stand and jumps at the Knight, where
-/// under attack_ends_stand (the vacuity check) he swings at it where he stands. Plant: dash_stand_swings.
+/// took a target in reach mid-stand and dashed on the mark): he starts no swing through the stand and jumps at the Knight.
+/// Plant: dash_stand_swings (he swings at it where he stands).
 #[test]
 fn under_client16635_stand_holds_attack_a_standing_mega_knight_jumps_at_a_target_taken_in_reach() {
-    let (old_ms, old_d) = stand_swing(DashStandAttack::AttackEndsStand);
-    assert!(old_ms > 0, "attack_ends_stand (the vacuity check): he never swung at the Knight in reach");
     let (new_ms, new_d) = stand_swing(DashStandAttack::Client16635StandHoldsAttack);
-    assert!(new_d > old_d + 300, "client16635_stand_holds_attack: he did not jump at the Knight (moved {new_d}, attack_ends_stand {old_d})");
+    assert!(new_d > 300, "client16635_stand_holds_attack: he did not jump at the Knight (moved {new_d})");
     let _ = new_ms;
 }
 
@@ -1000,12 +979,10 @@ fn bandit_target_dies(arm: DashTargetDeath) -> Vec<i64> {
 /// combat.DASH_TARGET_DEATH = client16635_runs_to_goal (client 16.635, parity r92, live15n 20261103-215952-A t1433 and
 /// 20261103-170325-A t2819: a Bandit and a Boss Bandit whose targets were gone mid-dash stepped 498 a tick on and stopped
 /// with their goals 300 and 435 off; the engine ended both dashes and walked): the Bandit dashes on after its Knight dies, in
-/// whole steps, and ends with no part-step onto its goal; under ends (the vacuity check) it walks from the tick after.
+/// whole steps, and ends with no part-step onto its goal.
 /// Plants: dash_target_death_ends, dash_target_death_part_step.
 #[test]
 fn under_client16635_runs_to_goal_a_bandit_whose_target_dies_dashes_on_in_whole_steps() {
-    let old = bandit_target_dies(DashTargetDeath::Ends);
-    assert!(old[1] < 400, "ends (the vacuity check): the Bandit dashed on after its Knight died ({old:?})");
     let new = bandit_target_dies(DashTargetDeath::Client16635RunsToGoal);
     let run = new[1..].iter().take_while(|&&d| d > 150).count();
     assert!(run >= 2, "client16635_runs_to_goal: the Bandit stopped dashing when its Knight died ({new:?})");

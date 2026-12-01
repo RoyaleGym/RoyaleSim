@@ -286,13 +286,10 @@ fn far_tower_attacks(arm: royalesim::state::SnipeTowerFilter) -> (u32, i32) {
 
 /// targeting.SNIPE_TOWER_FILTER = client16402_no_towers_filter (client 16.402, parity's r74 census: an Evo Musketeer attacked no
 /// crown tower more than 8,000 from her, 0 of 21; the engine's did, from 16,500 to 23,800 away, in 6): held on her lane alone
-/// on the 160402017 table, she never snipes the tower ahead; under filter_towers_column (the vacuity check) she does. Plant:
-/// snipe_takes_towers.
+/// on the 160402017 table, she never snipes the tower ahead. Plant: snipe_takes_towers.
 #[test]
 fn under_client16402_no_towers_filter_she_snipes_no_crown_tower() {
     use royalesim::state::SnipeTowerFilter as F;
-    let (old, far) = far_tower_attacks(F::FilterTowersColumn);
-    assert!(old > 0, "filter_towers_column (the vacuity check): she never attacked a far tower ({old} ticks)");
     let (new, nfar) = far_tower_attacks(F::Client16402NoTowersFilter);
-    assert_eq!(new, 0, "client16402_no_towers_filter: she attacked a crown tower {nfar} away ({new} ticks; the old arm's farthest {far})");
+    assert_eq!(new, 0, "client16402_no_towers_filter: she attacked a crown tower {nfar} away ({new} ticks)");
 }

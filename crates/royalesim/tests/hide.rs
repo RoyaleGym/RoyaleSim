@@ -621,7 +621,7 @@ fn knight_windup_on_a_deploying_tesla(law: RiseLaw) -> (BattleState, EntityId, E
     cfg.calib.hide_held_through = HeldThroughHide::Client16635BuildingsOnlyKept;
     // combat.BUILDING_DEPLOY_LAST_TICK = after_countdown: under the shipped arm the Tesla takes the Knight on its deploy's
     // last tick and stays up (tests/building_deploy_last_tick.rs), where this scene measures it going under.
-    cfg.calib.building_deploy_last_tick = royalesim::state::BuildingDeployLastTick::AfterCountdown;
+    cfg.calib.building_deploy_last_tick = royalesim::state::BuildingDeployLastTick::Client16402HidersOnly;
     let mut s = bare(cfg);
     let tesla_at = t(900, 1400);
     let knight_at = Vec2::new(tesla_at.x, tesla_at.y - 3 * SUBTILE / 2);

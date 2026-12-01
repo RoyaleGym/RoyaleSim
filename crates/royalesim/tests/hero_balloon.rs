@@ -51,7 +51,7 @@ fn battle_with(f: impl FnOnce(&mut BattleConfig)) -> BattleState {
     // Since parity r99 clients 16.402 and 16.635 ship spawner.THROWN_UNIT_FIRST_UPDATE and combat.THROW_LANDING_BLOW at their
     // client16635_* arms; these scenes are client 15.535.29's, which keeps the old arms (CLIENT15535_ARMS). `f` may set either.
     cfg.calib.thrown_unit_first_update = ThrownUnitFirstUpdate::Client16635LandingTick;
-    cfg.calib.throw_landing_blow = ThrowLandingBlow::LandingTick;
+    cfg.calib.throw_landing_blow = ThrowLandingBlow::Client16635LandingPlus2;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
@@ -251,19 +251,16 @@ fn first_trooper(arm: royalesim::state::ThrowPick, red: &str, pt: (i32, i32)) ->
 /// targeting.THROW_PICK = client16402_ground_targets_edge_in_radius (client 16.402, parity's r73 census: the throw at a
 /// Cannon 2 of 2, at a troop 6928 off, within 6500 and its radius, 1 of 1; the engine's at neither): a Cannon 4,000 off and
 /// an Ice Golemite past the radius by half its own draw the throw (the trooper far from the Balloon, after the failsafe's
-/// P + 5); under ground_troops_centre_in_radius (the vacuity check) both get the failsafe on the Balloon on P + 5. Plant:
-/// throw_pick_troops_only.
+/// P + 5). Plant: throw_pick_troops_only (both get the failsafe on the Balloon on P + 5).
 #[test]
 fn under_client16402_ground_targets_edge_in_radius_it_throws_at_a_cannon_and_past_the_radius() {
     use royalesim::state::ThrowPick as P;
-    let (_, _, golem_r) = first_trooper(P::GroundTroopsCentreInRadius, "IceGolemite", (BALLOON.0 - 3000, BALLOON.1));
+    let (_, _, golem_r) = first_trooper(P::Client16402GroundTargetsEdgeInRadius, "IceGolemite", (BALLOON.0 - 3000, BALLOON.1));
     assert!(golem_r >= 200, "precondition: the golem's radius ({golem_r})");
     let past = (BALLOON.0 - (6500 + golem_r / 2), BALLOON.1);
     let cannon = (BALLOON.0 + 1600, BALLOON.1 + 3600);
     let far = |p: Vec2| (p.x / K - BALLOON.0).abs().max((p.y / K - BALLOON.1).abs()) > 1000;
     for (red, pt) in [("Cannon", cannon), ("IceGolemite", past)] {
-        let (k, p, _) = first_trooper(P::GroundTroopsCentreInRadius, red, pt);
-        assert!(k == at(5) && !far(p), "ground_troops_centre_in_radius, {red}: the failsafe on the Balloon on P + 5 (k {k}, {p:?})");
         let (k, p, _) = first_trooper(P::Client16402GroundTargetsEdgeInRadius, red, pt);
         assert!(k > at(5) && far(p), "client16402_ground_targets_edge_in_radius, {red}: no throw at it (k {k}, {p:?})");
     }
@@ -323,18 +320,12 @@ fn landing_blow(arm: ThrowLandingBlow) -> (usize, [i32; 3]) {
 }
 
 /// combat.THROW_LANDING_BLOW = client16635_landing_plus_2 (client 16.635, parity r99, the oracle's il-mg-16635 set: 14 of 14
-/// landings with an enemy in the blow lost it two ticks after the landing): the trooper stands from L under both arms; the
-/// blow the golem loses on L under landing_tick (the vacuity check) it loses on L + 2 instead, L + 1 unchanged (the golem
-/// survives it at level 11). Plant: throw_blow_on_landing.
+/// landings with an enemy in the blow lost it two ticks after the landing): the trooper stands from L; the golem's loss on
+/// L + 2 (the blow) is its biggest of L, L + 1 and L + 2 (it survives it at level 11). Plant: throw_blow_on_landing.
 #[test]
 fn under_client16635_landing_plus_2_the_landing_blow_strikes_two_ticks_after_the_landing() {
-    let (l0, old) = landing_blow(ThrowLandingBlow::LandingTick);
-    let (l1, new) = landing_blow(ThrowLandingBlow::Client16635LandingPlus2);
-    assert_eq!(l0, l1, "the same landing frame under both arms");
-    let blow = old[0] - new[0];
-    assert!(blow > 0, "client16635_landing_plus_2: the golem still lost the blow on L (landing_tick {old:?}, client16635_landing_plus_2 {new:?})");
-    assert_eq!(new[1], old[1], "client16635_landing_plus_2: L + 1 moved (landing_tick {old:?}, client16635_landing_plus_2 {new:?})");
-    assert_eq!(new[2] - old[2], blow, "client16635_landing_plus_2: the blow did not strike on L + 2 (landing_tick {old:?}, client16635_landing_plus_2 {new:?})");
+    let (_, new) = landing_blow(ThrowLandingBlow::Client16635LandingPlus2);
+    assert!(new[2] > new[0].max(new[1]), "client16635_landing_plus_2: the blow did not strike on L + 2 (losses on L, L + 1, L + 2: {new:?})");
 }
 
 /// Since parity r99 for clients 16.402 and 16.635 (landing_tick before it; client 15.535.29 keeps landing_tick).

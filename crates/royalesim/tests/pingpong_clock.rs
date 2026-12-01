@@ -76,17 +76,13 @@ fn first_throw(arm: PingpongClock, snow: bool) -> (u32, i32) {
 }
 
 /// combat.PINGPONG_CLOCK = client16635_thrower_hit_speed (client 16.635, parity r96, the oracle's il-mg-16635 set: 21 of 21
-/// axes thrown at 35 lived 44 frames, 202 of 202 at 50 lived 31): under a Snowball's slow the axe lives 44 frames; under
-/// ticks (the vacuity check) 31; with no slow 31 under both. Plant: pingpong_clock_unscaled.
+/// axes thrown at 35 lived 44 frames, 202 of 202 at 50 lived 31): under a Snowball's slow the axe lives 44 frames; with no
+/// slow 31. Plant: pingpong_clock_unscaled.
 #[test]
 fn under_client16635_thrower_hit_speed_a_slowed_executioners_axe_lives_44_frames() {
-    let (old, adv) = first_throw(PingpongClock::Ticks, true);
-    assert_eq!(adv, 35, "the scene drifted: his advance into the throw is {adv}, the slow is not on");
-    assert_eq!(old, 31, "ticks (the vacuity check): the slowed axe lived {old} frames");
     let (new, adv) = first_throw(PingpongClock::Client16635ThrowerHitSpeed, true);
     assert_eq!(adv, 35, "the scene drifted: his advance into the throw is {adv}");
     assert_eq!(new, 44, "client16635_thrower_hit_speed: the slowed axe lived {new} frames");
-    assert_eq!(first_throw(PingpongClock::Ticks, false).0, 31, "ticks: an unslowed axe");
     assert_eq!(first_throw(PingpongClock::Client16635ThrowerHitSpeed, false).0, 31, "client16635_thrower_hit_speed: an unslowed axe");
 }
 

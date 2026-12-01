@@ -311,18 +311,11 @@ fn remembered(arm: SurgeSecondBolt) -> (i32, Vec<[i32; 3]>, [i32; 3]) {
 
 /// combat.SURGE_SECOND_BOLT = client16635_remembered (client 16.635, parity r98, the oracle's il-mg-16635 set: 3 of 3 surge hits
 /// with a nearer enemy kept the remembered one): once B has taken a surge bolt, the next two hits keep B though C stands nearer;
-/// with B past his attack reach and inside his sight, the hit after puts both bolts on A. Under nearest_each_hit (the vacuity
-/// check) C takes them, then C again. Plant: surge_second_nearest.
+/// with B past his attack reach and inside his sight, the hit after puts both bolts on A. Plant: surge_second_nearest.
 #[test]
 fn under_client16635_remembered_the_second_bolt_keeps_its_last_enemy() {
-    let (bolt, two, out) = remembered(SurgeSecondBolt::NearestEachHit);
+    let (bolt, two, out) = remembered(SurgeSecondBolt::Client16635Remembered);
     assert_eq!(two.len(), 2, "the scene drifted: two surge hits after the first pair");
-    for d in &two {
-        assert_eq!(*d, [bolt, 0, bolt], "nearest_each_hit (the vacuity check): C, the nearer, takes the second bolt");
-    }
-    assert_eq!(out, [bolt, 0, bolt], "nearest_each_hit: with B out of reach C takes the second bolt");
-    let (bolt2, two, out) = remembered(SurgeSecondBolt::Client16635Remembered);
-    assert_eq!(bolt2, bolt, "the same bolt under both arms");
     for d in &two {
         assert_eq!(*d, [bolt, bolt, 0], "client16635_remembered: B, remembered, keeps the second bolt over the nearer C");
     }

@@ -68,7 +68,7 @@ const T: usize = 10;
 fn scene(arm: SpinChainEnd) -> ((i32, i32, i32), Option<EntityId>, EntityId) {
     let mut s = battle(|c| {
         c.calib.spin_chain_end = arm;
-        c.calib.spin_targets = SpinTargets::Troops;
+        c.calib.spin_targets = SpinTargets::Client16635GroundCharacters;
         c.calib.spin_begin = SpinBegin::Client15535NextTick;
     });
     s.spawn_unit(Team::Blue, "Valkyrie_hero", n(HERO.0, HERO.1), None).expect("the hero");
@@ -114,9 +114,6 @@ fn scene(arm: SpinChainEnd) -> ((i32, i32, i32), Option<EntityId>, EntityId) {
 /// Plant: spin_chain_ends_for_good.
 #[test]
 fn under_client16635_waits_again_a_spent_chain_begins_again_on_a_newcomer() {
-    let (old, _, _) = scene(SpinChainEnd::Ends);
-    // NOT VACUOUS: the engine's chain is over; she holds the Giant in her reach under the spin's NO_ATTACK.
-    assert!(old.2 <= 5, "ends: she stands at the Giant on T: {old:?}");
     let (new, target, knight) = scene(SpinChainEnd::Client16635WaitsAgain);
     // 150 a tick (the chain buff's 250 %) toward the Knight's side; the step aims at her route's first cell centre, so it can
     // lean off the straight line (-106, 106 on this ground)

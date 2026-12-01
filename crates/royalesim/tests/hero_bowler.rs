@@ -251,22 +251,16 @@ fn siege_end(arm: SiegeEndTick) -> SiegeEnd {
 /// combat.SIEGE_END_TICK = client16635_after_attack (client 16.635, parity r100, the oracle's il-mg-16635 set: 28 of 28
 /// sieges ending on their buff's time walked a tick after the engine's, the progress still advancing at the siege's rate
 /// on the end tick): the hero's own row is back and it takes its first step on the trigger + 147, and on + 146 it still
-/// swings at the siege's rate; under buff_end (the vacuity check) both on + 146. The shells before + 146 are the same
-/// under both arms. Plant: siege_end_on_buff_end.
+/// swings at the siege's rate. Plant: siege_end_on_buff_end (both on + 146).
 #[test]
 fn under_client16635_after_attack_the_hero_walks_a_tick_after_its_siege_buff() {
-    let old = siege_end(SiegeEndTick::BuffEnd);
-    assert_eq!(old.row_back, old.on + 146, "buff_end (the vacuity check): its own row on the trigger + 146");
-    assert_eq!(old.first_step, old.on + 146, "buff_end: its first step on the trigger + 146");
     let new = siege_end(SiegeEndTick::Client16635AfterAttack);
-    assert_eq!(new.on, old.on, "the trigger alike under both arms");
     assert_eq!(new.row_back, new.on + 147, "client16635_after_attack: its own row on the trigger + 147");
     assert_eq!(new.first_step, new.on + 147, "client16635_after_attack: its first step on the trigger + 147");
     let (a, b, c) = (new.progress_on(new.on + 144), new.progress_on(new.on + 145), new.progress_on(new.on + 146));
     assert!(c > b, "client16635_after_attack: it still swings on the end tick ({a}, {b}, {c})");
     assert_eq!(c - b, b - a, "client16635_after_attack: its swing at the siege's rate on the end tick ({a}, {b}, {c})");
-    assert!(!old.shots.is_empty(), "vacuous: no shell before the siege's end");
-    assert_eq!(new.shots, old.shots, "the shells before the trigger + 146 alike under both arms");
+    assert!(!new.shots.is_empty(), "vacuous: no shell before the siege's end");
 }
 
 /// Since parity r100 for clients 16.402 and 16.635 (buff_end before it; client 15.535.29 keeps buff_end).

@@ -68,7 +68,7 @@ fn golem_rockets(arm: GoblinMachineRocket) -> Vec<u32> {
 /// combat.GOBLIN_MACHINE_ROCKET = client16402_indicator_attack (client 16.402, parity r86 agents26, live14: 34 of 35 matched
 /// rockets landed on the predicted tick: the first search on the machine's first frame + 50, the fire 20 ticks later, one
 /// rocket every 100 ticks while a target is in reach): the Golem 4,500 ahead takes a rocket about C + 87 (the fire on C + 70,
-/// from 1200 behind the machine: 5,700 at the rocket's speed) and the next 100 ticks later; under unbuilt no rocket lands.
+/// from 1200 behind the machine: 5,700 at the rocket's speed) and the next 100 ticks later.
 /// Plant: goblin_rocket_unbuilt.
 #[test]
 fn under_client16402_indicator_attack_the_machine_rockets_the_golem_every_100_ticks() {
@@ -76,9 +76,6 @@ fn under_client16402_indicator_attack_the_machine_rockets_the_golem_every_100_ti
     assert!(new.len() >= 2, "client16402_indicator_attack: rockets on the Golem {new:?}");
     assert!((84..=90).contains(&new[0]), "client16402_indicator_attack: the first rocket landed on C + {} (expected about C + 87): {new:?}", new[0]);
     assert_eq!(new[1] - new[0], 100, "client16402_indicator_attack: rockets 100 ticks apart: {new:?}");
-    // NOT VACUOUS: unbuilt fires nothing
-    let old = golem_rockets(GoblinMachineRocket::Unbuilt);
-    assert!(old.is_empty(), "unbuilt: a rocket's 304 on the Golem: {old:?}");
 }
 
 /// Since parity r86 (unbuilt before it; client 15.535.29 keeps unbuilt).

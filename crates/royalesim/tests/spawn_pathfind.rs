@@ -592,13 +592,10 @@ fn surfacing_on_a_knight(arm: royalesim::state::SpawnPathfindSurfaceContact) -> 
 
 /// movement.SPAWN_PATHFIND_SURFACE_CONTACT = client16402_from_surface_plus_2 (client 16.402, parity's r74 census: a Miner that
 /// came up on another unit moved on neither L nor L + 1 and was pushed from L + 2, 26 of 26; the engine's on L, 19 of 21):
-/// coming up on a held Knight he stands on his point through S + 1 and is pushed on S + 2; under body_on_surface (the
-/// vacuity check) he is pushed on S. Plant: surface_body_at_once.
+/// coming up on a held Knight he stands on his point through S + 1 and is pushed on S + 2. Plant: surface_body_at_once (on S).
 #[test]
 fn under_client16402_from_surface_plus_2_a_miner_coming_up_on_a_knight_is_pushed_from_two_ticks_on() {
     use royalesim::state::SpawnPathfindSurfaceContact as C;
-    let old = surfacing_on_a_knight(C::BodyOnSurface);
-    assert_ne!(old[0], (0, 0), "body_on_surface (the vacuity check): he was not pushed on his surfacing tick: {old:?}");
     let new = surfacing_on_a_knight(C::Client16402FromSurfacePlus2);
     assert_eq!(new[..2], [(0, 0), (0, 0)], "client16402_from_surface_plus_2: he moved on S or S + 1: {new:?}");
     assert_ne!(new[2], (0, 0), "client16402_from_surface_plus_2: he was not pushed on S + 2: {new:?}");

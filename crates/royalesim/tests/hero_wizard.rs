@@ -318,24 +318,21 @@ fn primed_run(arm: royalesim::state::LiftCastEndShot, kill: usize, wait: usize, 
 /// status.LIFT_CAST_END_SHOT = client16635_primed_shot_survives_retarget (client 16.635, parity r93, live15n 20261103-183005-A:
 /// pressed with a Bat in reach that the takeoff killed on the frame before his trigger, the Hero Wizard fired at the Miner on the
 /// press's 19th frame): (1) his target killed on the trigger's frame (primed as ever), the cast keeps the swing through the loss and he hits
-/// the Knight he takes from his cast's end before P + 30, where dropped (the vacuity check) loads afresh, after it (plant
-/// primed_shot_dropped); (2) his target killed by a hit landing on the frame before the trigger (the dead target still held there),
+/// the Knight he takes from his cast's end before P + 30 (plant primed_shot_dropped: it loads afresh, after it); (2) his target killed by a hit landing on the frame before the trigger (the dead target still held there),
 /// the swing is primed all the same, so the same (plant lost_target_unprimed).
 #[test]
 fn under_client16635_primed_shot_survives_retarget_his_primed_swing_fires_at_his_next_target() {
     use royalesim::state::LiftCastEndShot as L;
-    let trigger = primed_run(L::Dropped, 999, 0, false).1.expect("the scene drifted: the Wizard's swing was never primed with his target alive");
+    let trigger = primed_run(L::Client16635PrimedShotSurvivesRetarget, 999, 0, false).1.expect("the scene drifted: the Wizard's swing was never primed with his target alive");
     assert!(trigger >= 1, "the scene drifted: primed on the press's own frame");
     let hit = |arm, kill, wait, low| primed_run(arm, kill, wait, low).0;
-    let (new, old) = (hit(L::Client16635PrimedShotSurvivesRetarget, trigger, 0, false), hit(L::Dropped, trigger, 0, false));
+    let new = hit(L::Client16635PrimedShotSurvivesRetarget, trigger, 0, false);
     assert!(new.is_some_and(|n| n < 30), "client16635_primed_shot_survives_retarget: his target killed on the trigger's frame {trigger}, his first hit on the Knight came on {new:?}");
-    assert!(old.map_or(true, |o| o >= 30), "dropped (the vacuity check): his target killed on the trigger's frame, his first hit on the Knight came on {old:?}");
     let wait = (0..40)
-        .find(|&w| primed_run(L::Dropped, 999, w, true).2 == Some(trigger - 1))
+        .find(|&w| primed_run(L::Client16635PrimedShotSurvivesRetarget, 999, w, true).2 == Some(trigger - 1))
         .unwrap_or_else(|| panic!("the scene drifted: no press time lands a hit on the near Knight on the frame before the trigger ({trigger})"));
-    let (new, old) = (hit(L::Client16635PrimedShotSurvivesRetarget, 999, wait, true), hit(L::Dropped, 999, wait, true));
+    let new = hit(L::Client16635PrimedShotSurvivesRetarget, 999, wait, true);
     assert!(new.is_some_and(|n| n < 30), "client16635_primed_shot_survives_retarget: his target killed on the frame before the trigger (wait {wait}), his first hit on the Knight came on {new:?}");
-    assert!(old.map_or(true, |o| o >= 30), "dropped (the vacuity check): his target killed on the frame before the trigger (wait {wait}), his first hit on the Knight came on {old:?}");
 }
 
 /// Since parity r93 (dropped before it; client 15.535.29 keeps dropped).

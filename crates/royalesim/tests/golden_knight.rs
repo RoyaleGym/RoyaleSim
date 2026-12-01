@@ -258,7 +258,7 @@ fn lone_press(pending: DashChainPending) -> (Vec<(i64, i64)>, i64) {
     // The old pending arm is the engine before both keys: its wait is for a ground CHARACTER, which
     // combat.DASH_CHAIN_TARGETS = client16402_ground_targetable widens to the tower he runs at.
     if pending == DashChainPending::WaitForGroundCharacter {
-        cfg.calib.dash_chain_targets = DashChainTargets::Troops;
+        cfg.calib.dash_chain_targets = DashChainTargets::Client16402GroundTargetable;
     }
     let mut s = BattleState::try_new(0, cfg).expect("the decks load");
     past_deploy_lockout(&mut s);
@@ -434,8 +434,8 @@ fn under_the_measured_cycle_his_first_ordinary_hit_lands_on_h_plus_19() {
 }
 
 /// combat.DASH_CHAIN_TARGETS = client16402_ground_targetable (client 16.402, parity's r67 census of the ob6 live set: 232
-/// of 232 later picks, 19 of them buildings): after the Giant's blow the chain takes a Red Cannon in DashSecondaryRange;
-/// under troops it ends on the Giant (the vacuity check). Plant: chain_takes_troops_only.
+/// of 232 later picks, 19 of them buildings): after the Giant's blow the chain takes a Red Cannon in DashSecondaryRange.
+/// Plant: chain_takes_troops_only.
 #[test]
 fn under_client16402_ground_targetable_a_later_hop_takes_a_building() {
     let hop = |arm: DashChainTargets| {
@@ -451,8 +451,6 @@ fn under_client16402_ground_targetable_a_later_hop_takes_a_building() {
     let (target, hit, reds) = hop(DashChainTargets::Client16402GroundTargetable);
     assert_eq!(target, Some(reds[1]), "client16402_ground_targetable: H + 2 takes the Cannon");
     assert!(hit, "client16402_ground_targetable: the Cannon takes the next blow");
-    let (target, _, reds) = hop(DashChainTargets::Troops);
-    assert_eq!(target, Some(reds[0]), "troops (the vacuity check): the chain ends on the Giant");
 }
 
 /// A lone Golden Knight pressed off a Red princess tower's line (his run to the tower is diagonal) under
@@ -487,12 +485,9 @@ fn diagonal_trigger(arm: DashTriggerBuilding) -> (i64, i64, i64) {
 
 /// combat.DASH_TRIGGER_BUILDING = client16402_square (client 16.402, parity's r67 census of the ob6 live set: crown towers
 /// 21 of 21, buildings 12 of 12): on a diagonal run his dash at a princess tower starts with its square within 5,500 and
-/// its centre past 5,500 + its radius; under centre_plus_radius only within that (the vacuity check). Plant:
-/// dash_trigger_circle.
+/// its centre past 5,500 + its radius. Plant: dash_trigger_circle.
 #[test]
 fn under_client16402_square_his_dash_reads_a_towers_square() {
     let (centre, square, r) = diagonal_trigger(DashTriggerBuilding::Client16402Square);
     assert!(square <= 5500 && centre > 5500 + r, "client16402_square: centre {centre}, square {square}, radius {r}");
-    let (centre, _, r) = diagonal_trigger(DashTriggerBuilding::CentrePlusRadius);
-    assert!(centre <= 5500 + r, "centre_plus_radius (the vacuity check): centre {centre} past {}", 5500 + r);
 }

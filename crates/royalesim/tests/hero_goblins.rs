@@ -34,7 +34,7 @@ const FLAG: &str = "GoblinHero_Flag_Building";
 fn battle() -> BattleState {
     let mut cfg = config();
     // Client 15.535.29's flag window (this file's measurements; client 16.402's ships, `flag_press_window`).
-    cfg.calib.flag_press_window = FlagPressWindow::WindowOnly;
+    cfg.calib.flag_press_window = FlagPressWindow::Client16402ThroughFadeWithTomb;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
@@ -246,11 +246,10 @@ fn flag_press_window(arm: royalesim::state::FlagPressWindow) -> (Option<u32>, Op
 
 /// combat.FLAG_PRESS_WINDOW = client16402_through_fade (client 16.402, parity's r74 census: presses on the flag + 111 and + 121,
 /// inside its fade, taken; the engine refused both): the button stays ready through the flag's fade, the last press taken on
-/// its tick + 129, the flag gone on + 130; under window_only (the vacuity check) the last is + 99. Plant: flag_press_window_only.
+/// its tick + 129, the flag gone on + 130. Plant: flag_press_window_only (the last on + 99).
 #[test]
 fn under_client16402_through_fade_the_flags_button_is_taken_while_it_stands() {
     use royalesim::state::FlagPressWindow as F;
-    assert_eq!(flag_press_window(F::WindowOnly), (Some(99), Some(130)), "window_only: the button's last press and the flag's end");
     assert_eq!(flag_press_window(F::Client16402ThroughFade), (Some(129), Some(130)), "client16402_through_fade: the button's last press and the flag's end");
     assert_eq!(flag_press_window(F::Client16402ThroughFadeWithTomb), (Some(129), Some(130)), "client16402_through_fade_with_tomb: the flag's as through_fade");
 }

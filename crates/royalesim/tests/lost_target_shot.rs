@@ -72,8 +72,7 @@ fn lost(arm: LostTargetShot, who: &str) -> (Vec<Frame>, EntityId) {
 /// combat.LOST_TARGET_SHOT = client16402_point_first_attack_fires (client 16.402, parity's r74 batch-6 census: Firecrackers 26
 /// of 26 fired at the corpse's point on their progress's HitSpeed, recoiled from it, no target until the hit + 6; the engine
 /// cancelled 8 of 8): her swing runs on to its shot on the kill + 8 (2600 + 8 x 50 = 3000) with no target, she recoils straight
-/// away from the corpse, holds no target through the hit + 5 and takes the Knight on + 6; under cancel (the vacuity check) her
-/// swing is not the lost one: she takes a target inside it. Plant: lost_shot_cancelled.
+/// away from the corpse, holds no target through the hit + 5 and takes the Knight on + 6. Plant: lost_shot_cancelled.
 #[test]
 fn under_client16402_point_first_attack_fires_a_firecracker_fires_at_the_corpse() {
     let (r, kn) = lost(LostTargetShot::Client16402PointFirstAttackFires, "Firecracker");
@@ -83,8 +82,6 @@ fn under_client16402_point_first_attack_fires_a_firecracker_fires_at_the_corpse(
     assert!((r[f].0 .0 - r[f - 1].0 .0).abs() <= 10 && r[f].0 .1 < r[f - 1].0 .1 && step(r[f].0, r[f - 1].0) >= 150, "the recoil straight away from the corpse (south): {:?}", &r[f - 1..f + 3]);
     assert!(r[..f + 6].iter().all(|x| x.2.is_none()), "no target through the hit + 5: {r:?}");
     assert_eq!(r[f + 6].2, Some(kn), "the Knight on the hit + 6: {r:?}");
-    let (q, _) = lost(LostTargetShot::Cancel, "Firecracker");
-    assert!(q[..f].iter().any(|x| x.2.is_some()), "cancel (the vacuity check): no target taken inside the swing: {q:?}");
 }
 
 /// The scope: a homing shooter (the Musketeer) and an OverrideAttackFinishTime point shooter (the Bowler) take no lost swing

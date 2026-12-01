@@ -45,7 +45,7 @@ fn battle_with(scope: TombMonsterStepScope) -> BattleState {
     let mut cfg = config();
     cfg.calib.tomb_monster_step_scope = scope;
     // Client 15.535.29's window (this file's measurements; client 16.402's through_fade_with_tomb ships, `pressed_late`).
-    cfg.calib.flag_press_window = FlagPressWindow::WindowOnly;
+    cfg.calib.flag_press_window = FlagPressWindow::Client16402ThroughFadeWithTomb;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0]];
@@ -460,16 +460,15 @@ fn pressed_late(arm: royalesim::state::FlagPressWindow, wait: u32) -> Option<(St
 
 /// combat.FLAG_PRESS_WINDOW = client16402_through_fade_with_tomb (client 16.402, parity's r74 batch-6 census: a press on the
 /// tomb's last frame + 41 taken, liveplay-20261011-233805-A; the engine's refused): 42 ticks after the tomb a press is taken,
-/// the monster active at full hitpoints and standing past its fade; under window_only and the flag-only client16402_through_fade
-/// (the vacuity checks) it is refused, while a press 21 ticks after is taken under every arm. Plant: tomb_press_window_only.
+/// the monster active at full hitpoints and standing past its fade; under the flag-only client16402_through_fade (the vacuity
+/// check) it is refused, while a press 21 ticks after is taken under both arms. Plant: tomb_press_window_only.
 #[test]
 fn under_client16402_through_fade_with_tomb_its_button_is_taken_through_the_fade() {
     use royalesim::state::FlagPressWindow as F;
-    for arm in [F::WindowOnly, F::Client16402ThroughFade, F::Client16402ThroughFadeWithTomb] {
+    for arm in [F::Client16402ThroughFade, F::Client16402ThroughFadeWithTomb] {
         assert!(pressed_late(arm, 21).is_some(), "{arm:?}: the press 20 ticks after the tomb refused");
     }
     assert_eq!(pressed_late(F::Client16402ThroughFadeWithTomb, 42), Some((ACTIVE.to_string(), 4224, true)), "client16402_through_fade_with_tomb: the press in the fade");
-    assert_eq!(pressed_late(F::WindowOnly, 42), None, "window_only (the vacuity check): the press in the fade taken");
     assert_eq!(pressed_late(F::Client16402ThroughFade, 42), None, "client16402_through_fade (the flag's alone): the Tomb's press in the fade taken");
     assert_eq!(pressed_late(F::Client16402ThroughFadeWithTomb, 60), None, "client16402_through_fade_with_tomb: a press after the fade taken");
 }

@@ -6,10 +6,10 @@
 //!
 //! The scene: evo_electro_dragon.rs's (Oracle's sp-f4-ed3-s0 laid out): the form held 3499 from a red Knight, an Ice Golem
 //! 1200 from it, a Valkyrie 3100 from the Ice Golem, all held and topped up. Pinned: the gaps between the chain's first
-//! four hits; under client15535_two_ticks the first hop's gap is the old arm's and each later one 2 longer.
+//! four hits; under client16402_every_hop each is 2 longer than at_once's.
 //!
-//! PLANT (regression): evo_hop_at_once -> `every_hop_after_the_first_waits_two_ticks` red; evo_first_hop_unwaited ->
-//! `under_client16402_every_hop_the_first_hop_waits_too` red.
+//! PLANT (regression): evo_hop_at_once and evo_first_hop_unwaited -> `under_client16402_every_hop_the_first_hop_waits_too`
+//! red.
 //!   RUSTFLAGS='--cfg clash_plant="evo_hop_at_once"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //!   evo_chain_hop_wait
 #![allow(unexpected_cfgs)]
@@ -70,15 +70,6 @@ fn hit_ticks(arm: EvoChainHopWait) -> Vec<u32> {
     }
     assert_eq!(ticks.len(), 4, "the scene drifted: fewer than four hits");
     ticks
-}
-
-/// Plant: evo_hop_at_once.
-#[test]
-fn every_hop_after_the_first_waits_two_ticks() {
-    let gaps = |t: &[u32]| -> Vec<u32> { t.windows(2).map(|w| w[1] - w[0]).collect() };
-    let old = gaps(&hit_ticks(EvoChainHopWait::AtOnce));
-    let new = gaps(&hit_ticks(EvoChainHopWait::Client15535TwoTicks));
-    assert_eq!(new, vec![old[0], old[1] + 2, old[2] + 2], "the gaps between the first four hits, client15535_two_ticks against at_once {old:?}");
 }
 
 #[test]

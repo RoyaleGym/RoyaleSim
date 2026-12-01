@@ -93,12 +93,6 @@ fn under_client16635_fresh_sight_she_dashes_at_a_target_she_had_walked_into() {
     assert!(on >= 10, "client16635_fresh_sight: the dash came on the warp + {on}, before a stand");
 }
 
-#[test]
-fn under_kept_she_walks_it_in() {
-    let (big, on) = after_warp(WarpBackDashSight::Kept);
-    assert!(big <= 150, "kept (the vacuity check): a step of {big} on the warp + {on}");
-}
-
 /// Since parity r102 for clients 16.402 and 16.635 (kept before it; client 15.535.29 keeps kept).
 #[test]
 fn the_shipped_arm_is_client16635_fresh_sight() {

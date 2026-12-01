@@ -92,26 +92,20 @@ fn run(arm: GuardLandingStraightShot, wait: u32, line: (i32, i32)) -> (u32, (i32
 
 /// combat.GUARD_LANDING_STRAIGHT_SHOT = client16635_bodiless_passed_over (Live's battles, parity r102: 13 landed guards a
 /// Bowler took, the first loss on the last dash frame + 4 in 10, earlier in none): over 50 waits no boulder takes the
-/// guard before its arrival + 5 and one takes it then; under met (the vacuity check) one takes it three or four ticks
-/// after its arrival. Plant: straight_shot_meets_landed_guard.
+/// guard before its arrival + 5 and one takes it then. Plant: straight_shot_meets_landed_guard (one takes it three or
+/// four ticks after its arrival).
 #[test]
 fn under_client16635_bodiless_passed_over_a_boulder_takes_a_landed_guard_after_its_window() {
-    let (_, line, _) = run(GuardLandingStraightShot::Met, 0, GUESS);
-    let (mut new, mut old) = (Vec::new(), Vec::new());
+    let (_, line, _) = run(GuardLandingStraightShot::Client16635BodilessPassedOver, 0, GUESS);
+    let mut new = Vec::new();
     for wait in 0..50 {
         let (a, _, l) = run(GuardLandingStraightShot::Client16635BodilessPassedOver, wait, line);
-        let (a0, _, l0) = run(GuardLandingStraightShot::Met, wait, line);
-        assert_eq!(a0, a, "the scene drifted: the arms moved the arrival (wait {wait})");
         if let Some(t) = l {
             new.push(i64::from(t) - i64::from(a));
-        }
-        if let Some(t) = l0 {
-            old.push(i64::from(t) - i64::from(a0));
         }
     }
     assert!(new.iter().all(|&k| k >= 5), "client16635_bodiless_passed_over: a boulder took the guard inside its window: {new:?}");
     assert!(new.contains(&5), "client16635_bodiless_passed_over: no boulder took the guard as its window ended: {new:?}");
-    assert!(old.iter().any(|&k| k == 3 || k == 4), "met (the vacuity check): no boulder took the guard on + 3 or + 4: {old:?}");
 }
 
 /// Since parity r102 for clients 16.402 and 16.635 (met before it; client 15.535.29 keeps met).

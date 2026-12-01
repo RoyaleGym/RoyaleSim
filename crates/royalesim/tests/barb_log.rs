@@ -148,11 +148,10 @@ fn wake_newborn_loss(arm: royalesim::state::RollingHitSweep) -> i32 {
 
 /// spells.ROLLING_HIT_SWEEP = client16402_current_box (client 16.402, parity's r73 census: units born behind a roll's centre
 /// were hit 0 of 10; the engine's swept box hit 6 on their birth + 1): a Skeleton put just behind the Log's box is not hit;
-/// under swept_prev_to_cur (the vacuity check) the next tick's sweep reaches it. Plant: rolling_box_swept.
+/// Plant: rolling_box_swept (the next tick's sweep reaches it).
 #[test]
 fn under_client16402_current_box_a_unit_born_behind_the_logs_box_is_not_hit() {
     use royalesim::state::RollingHitSweep as R;
-    assert!(wake_newborn_loss(R::SweptPrevToCur) > 0, "swept_prev_to_cur (the vacuity check): the sweep never reached the Skeleton");
     assert_eq!(wake_newborn_loss(R::Client16402CurrentBox), 0, "client16402_current_box: the Skeleton behind the box was hit");
 }
 
@@ -183,11 +182,10 @@ fn leaper_loss(arm: royalesim::state::RollingSparesLeapers) -> i32 {
 
 /// spells.ROLLING_SPARES_LEAPERS = client16402_spared_mid_leap (client 16.402, parity's r73 census: a Barbarian Barrel over a
 /// unit mid leap or mid jump hit 0 of 4; the engine's 4 of 4): the Barrel rolls over a Hog Rider held in its river leap and
-/// does not hit it; under hits (the vacuity check) it does. Plant: rolling_hits_leapers.
+/// does not hit it. Plant: rolling_hits_leapers.
 #[test]
 fn under_client16402_spared_mid_leap_a_hog_rider_in_its_river_leap_is_not_hit() {
     use royalesim::state::RollingSparesLeapers as R;
-    assert!(leaper_loss(R::Hits) > 0, "hits (the vacuity check): the Barrel never hit the Hog Rider");
     assert_eq!(leaper_loss(R::Client16402SparedMidLeap), 0, "client16402_spared_mid_leap: the Barrel hit the Hog Rider mid leap");
 }
 
@@ -222,17 +220,14 @@ fn released_at(arm: royalesim::state::RollReleaseWaterPoint, tap: (i32, i32)) ->
 
 /// spells.ROLL_RELEASE_WATER_POINT = client16402_half_cell_centre (client 16.402, parity's r74 census: 59 of 85 releases on water
 /// exactly on the nearest dry half-cell's centre; the engine's 0): the Barbarian stands on a dry half-cell's centre, and no dry
-/// centre is nearer the roll's end; under nearest_passable_ground (the vacuity check) on the nearest land along an axis,
-/// not a centre. Plant: release_water_axis.
+/// centre is nearer the roll's end. Plant: release_water_axis (the nearest land along an axis, not a centre).
 #[test]
 fn under_client16402_half_cell_centre_a_barbarian_released_on_water_stands_on_the_nearest_dry_centre() {
     use royalesim::state::RollReleaseWaterPoint as R;
     let a = BattleState::new(0, config()).arena().clone();
-    let (end, old) = released_on_water(R::NearestPassableGround);
+    let (end, new) = released_on_water(R::Client16402HalfCellCentre);
     assert!(a.is_water(end), "the scene drifted: the roll's end {end:?} is not on the river");
     let centre = |p: Vec2| p.x.rem_euclid(a.cell) == a.cell / 2 && p.y.rem_euclid(a.cell) == a.cell / 2;
-    assert!(!centre(old), "nearest_passable_ground (the vacuity check): a half-cell centre {old:?}");
-    let (_, new) = released_on_water(R::Client16402HalfCellCentre);
     assert!(centre(new) && !a.is_water(new), "client16402_half_cell_centre: {new:?} is not a dry half-cell's centre");
     let d2 = |p: Vec2| ((p.x - end.x) as i64).pow(2) + ((p.y - end.y) as i64).pow(2);
     for r in 0..a.rows {
@@ -281,19 +276,17 @@ fn hut_under_log(arm: royalesim::state::LiveSpawnRollBirth, off: u32) -> (usize,
 
 /// spells.LIVE_SPAWN_ROLL_BIRTH = client16402_unseen_on_birth_tick (client 16.402, parity's r74 census: 3 of 3 live spawner
 /// newborns unhit by a roll on their birth tick; the engine killed them on it): over 44 cast offsets (a wave period) no
-/// hut-made unit is hurt on the tick it is first seen under the new arm, and more of them are seen than under
-/// hit_on_birth_tick (the vacuity check: there the Log kills some on their birth tick, unseen). Plant: roll_sees_newborn.
+/// hut-made unit is hurt on the tick it is first seen. Plant: roll_sees_newborn.
 #[test]
 fn under_client16402_unseen_on_birth_tick_a_log_misses_a_live_spawn_on_its_birth_tick() {
     use royalesim::state::LiveSpawnRollBirth as L;
-    let (mut old_seen, mut new_seen, mut new_hurt) = (0, 0, 0);
+    let (mut new_seen, mut new_hurt) = (0, 0);
     for off in 0..44 {
-        old_seen += hut_under_log(L::HitOnBirthTick, off).0;
         let (seen, hurt) = hut_under_log(L::Client16402UnseenOnBirthTick, off);
         new_seen += seen;
         new_hurt += hurt;
     }
-    assert!(new_seen > old_seen, "vacuous: the Log killed no newborn on its birth tick over 44 offsets ({old_seen} seen, the new arm {new_seen})");
+    assert!(new_seen > 0, "the scene drifted: no newborn seen over 44 offsets");
     assert_eq!(new_hurt, 0, "client16402_unseen_on_birth_tick: a newborn was hurt on its birth tick");
 }
 

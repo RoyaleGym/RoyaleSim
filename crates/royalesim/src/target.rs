@@ -488,12 +488,12 @@ pub fn acts_on_last_deploy_tick(calib: &Calib, e: &Entities, i: usize, hides: bo
     let on = match calib.building_deploy_last_tick {
         crate::state::BuildingDeployLastTick::Client16402ActsOnLastTick => true,
         crate::state::BuildingDeployLastTick::Client16402HidersOnly => hides,
-        crate::state::BuildingDeployLastTick::AfterCountdown => false,
     };
     #[cfg(clash_plant = "hiders_arm_reads_every_building")]
     let on = {
         let _ = hides;
-        calib.building_deploy_last_tick != crate::state::BuildingDeployLastTick::AfterCountdown
+        let _ = calib;
+        true
     };
     #[cfg(clash_plant = "building_waits_countdown")]
     let on = {

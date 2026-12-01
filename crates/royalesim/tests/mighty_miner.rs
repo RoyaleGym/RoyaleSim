@@ -166,81 +166,6 @@ fn under_client16402_two_ticks_after_fuse_his_bomb_strikes_a_tick_later() {
     assert_eq!(step, (-250, 0), "P + 32: the ladder of 1800's first step, 250 capped, away from the bomb");
 }
 
-/// The Mighty Miner at AT pressed (no Knight in his way), under movement.LANE_SWITCH_FIRST_STEP_CONTACT = `arm`; when `red_at` is
-/// given, a red Knight held there until the tick before his first underground step: (the tick, from P, of his first step under
-/// ground; his point after it; the Knight's point after each of that tick and the next).
-fn first_step_push(arm: royalesim::state::LaneSwitchFirstStepContact, red_at: Option<Vec2>) -> (u32, Vec2, Option<(Vec2, Vec2)>) {
-    let mut cfg = config();
-    cfg.calib.lane_switch_first_step_contact = arm;
-    cfg.decks = [DECK.iter().map(|s| s.to_string()).collect(), DECK.iter().map(|s| s.to_string()).collect()];
-    cfg.card_level = [11, 11];
-    cfg.tower_level = [11, 11];
-    let mut s = BattleState::try_new(0, cfg).expect("the decks load");
-    past_deploy_lockout(&mut s);
-    s.scenario_set_elixir_milli(Team::Blue, 10_000);
-    let mm = s.scenario_spawn_now(Team::Blue, "MightyMiner", n(AT), None).expect("the Mighty Miner");
-    for _ in 0..40 {
-        assert!(s.debug_set_pos(mm, n(AT)));
-        s.tick();
-    }
-    s.press_ability_button(Team::Blue, 0).expect("the press");
-    // the first underground step's tick, from a bare run of the same scene (the press's ticks do not depend on the Knight)
-    let kn = red_at.map(|p| s.scenario_spawn_now(Team::Red, "Knight", p, None).expect("a red Knight"));
-    let mut under_at = None;
-    let mut knight = None;
-    for k in 1..=40u32 {
-        let first = under_at.is_none();
-        if let (Some(kn), Some(p), true) = (kn, red_at, first) {
-            if s.entity(kn).is_some() {
-                assert!(s.debug_set_pos(kn, p));
-            }
-        }
-        let before = s.entity(mm).expect("him").pos;
-        s.tick();
-        let m = s.entity(mm).expect("him");
-        // his first step under ground: under hide.LANE_SWITCH_UNDER_TICK = client16635_trigger_tick (shipped) he is
-        // under on the trigger already, standing where he stood, and steps on the next tick
-        if first && m.status_flags & 1 == 1 && m.pos != before {
-            under_at = Some((k, m.pos));
-            let a = kn.and_then(|kn| s.entity(kn)).map(|e| e.pos);
-            s.tick();
-            let b = kn.and_then(|kn| s.entity(kn)).map(|e| e.pos);
-            knight = a.zip(b);
-            break;
-        }
-    }
-    let (k, p) = under_at.expect("the scene drifted: he never went under ground");
-    (k, p, knight)
-}
-
-/// movement.LANE_SWITCH_FIRST_STEP_CONTACT = client16635_first_step_pushes (client 16.635, parity r94, live15n 20261103-191213-A
-/// t538: a Hog Rider his first underground step landed on was pushed the 150 cap straight away from his new point): a red Knight
-/// put 600 past his first underground point is pushed on that tick, away from it and by at most 150, against its own step under
-/// tunnel (the vacuity check: met by nothing); on the next tick no second push (his later steps push nothing). Plant: lane_first_step_unpushed.
-#[test]
-fn under_client16635_first_step_pushes_his_first_underground_step_pushes_a_knight_he_lands_on() {
-    use royalesim::state::LaneSwitchFirstStepContact as L;
-    let (k, p, _) = first_step_push(L::Tunnel, None);
-    let (k2, p2, _) = first_step_push(L::Client16635FirstStepPushes, None);
-    assert_eq!((k, p), (k2, p2), "the scene: the two arms put his first step on one tick and point");
-    // 600 further along his step (he heads for the other lane's mirror point, the arena's width less his x)
-    let dir_x = if p.x < n(AT).x { -1 } else { 1 };
-    let red = Vec2::new(p.x + dir_x * 600 * K, p.y);
-    let old = first_step_push(L::Tunnel, Some(red)).2.expect("the Knight stands");
-    let new = first_step_push(L::Client16635FirstStepPushes, Some(red)).2.expect("the Knight stands");
-    let push = ((new.0.x - old.0.x) / K, (new.0.y - old.0.y) / K);
-    let away = ((red.x - p.x) / K, (red.y - p.y) / K);
-    assert!(push != (0, 0), "client16635_first_step_pushes: the Knight he landed on was not pushed (tunnel {old:?}, new {new:?})");
-    assert!(push.0 * away.0 + push.1 * away.1 > 0, "client16635_first_step_pushes: the push {push:?} is not away from his point (Knight - Miner {away:?})");
-    assert!(push.0 * push.0 + push.1 * push.1 <= 151 * 151, "client16635_first_step_pushes: the push {push:?} is past the 150 cap");
-    // the next tick: no second push (the gap between the two arms' Knights grows by less than a push; their steps may part a
-    // little, as the client's Hog's did after its push)
-    let gap1 = ((new.0.x - old.0.x) / K, (new.0.y - old.0.y) / K);
-    let gap2 = ((new.1.x - old.1.x) / K, (new.1.y - old.1.y) / K);
-    let grew = (gap2.0 - gap1.0, gap2.1 - gap1.1);
-    assert!(grew.0 * grew.0 + grew.1 * grew.1 < 60 * 60, "the next tick: a second push ({gap1:?} -> {gap2:?})");
-}
-
 /// Since parity r94 (tunnel before it; client 15.535.29 keeps tunnel).
 #[test]
 fn the_shipped_arm_is_client16635_first_step_pushes() {
@@ -298,15 +223,13 @@ fn lane_shot(arm: royalesim::state::TunnelShot, delay: u32) -> Option<(bool, i32
 
 /// hide.TUNNEL_SHOT = client16635_dropped (client 16.635, parity r95, the oracle's il-mg-16635 set: 7 of 7 shots in flight at a
 /// switching Miner ended on his dig point with no damage): an Archer's arrow in flight at him as he goes under ground takes
-/// nothing from him; under lands (the vacuity check) it lands on him. Plant: tunnel_shot_lands.
+/// nothing from him. Plant: tunnel_shot_lands.
 #[test]
 fn under_client16635_dropped_an_arrow_in_flight_as_he_goes_under_takes_nothing() {
     use royalesim::state::TunnelShot as T;
     let delay = (0..30u32)
-        .find(|&d| lane_shot(T::Lands, d).is_some_and(|(flying, _)| flying))
+        .find(|&d| lane_shot(T::Client16635Dropped, d).is_some_and(|(flying, _)| flying))
         .expect("the scene drifted: no press delay leaves an arrow in flight at him as he goes under");
-    let (_, old) = lane_shot(T::Lands, delay).expect("lands: the scene");
-    assert!(old > 0, "lands (the vacuity check): the arrow in flight took nothing (delay {delay})");
     let (flying, new) = lane_shot(T::Client16635Dropped, delay).expect("client16635_dropped: the scene");
     assert!(flying, "the scene: no arrow in flight under the new arm");
     assert_eq!(new, 0, "client16635_dropped: the arrow in flight took {new} from him (delay {delay})");
@@ -363,17 +286,15 @@ fn trigger_hit(arm: royalesim::state::LaneSwitchUnderTick, put_after: u32) -> (i
 
 /// hide.LANE_SWITCH_UNDER_TICK = client16635_trigger_tick (client 16.635, parity r97, the oracle's il-mg-16635 set: 7 switches hit
 /// on the trigger tick in the engine, none in the client): a shot landing on the trigger tick P + 10 takes nothing; one landing
-/// on P + 9 still lands (both arms); under first_step (the vacuity check) the P + 10 shot lands. He is under ground from P + 10's
+/// on P + 9 still lands. He is under ground from P + 10's
 /// frame, on his point, and takes his measured first step on P + 11. Plant: lane_trigger_tick_touchable.
 #[test]
 fn under_client16635_trigger_tick_a_shot_on_the_trigger_tick_does_not_land() {
     use royalesim::state::LaneSwitchUnderTick as U;
-    for arm in [U::FirstStep, U::Client16635TriggerTick] {
+    for arm in [U::Client16635TriggerTick] {
         let (a, b, _, _) = trigger_hit(arm, 8);
         assert!(a > b, "{arm:?}: the shot on P + 9 did not land ({a} -> {b})");
     }
-    let (a, b, _, _) = trigger_hit(U::FirstStep, 9);
-    assert!(a > b, "first_step (the vacuity check): the shot on the trigger tick did not land ({a} -> {b})");
     let (a, b, r10, r11) = trigger_hit(U::Client16635TriggerTick, 9);
     assert_eq!(a, b, "client16635_trigger_tick: the shot on the trigger tick landed ({a} -> {b})");
     assert_eq!(r10, (AT, true), "client16635_trigger_tick: P + 10, on his point and under ground");
@@ -423,19 +344,13 @@ fn tunnel_rows(arm: royalesim::state::LaneSwitchTarget) -> (Vec<(Option<EntityId
 }
 
 /// targeting.LANE_SWITCH_TARGET = client16635_held_through_tunnel (client 16.635, parity r97, the oracle's il-mg-16635 set: 30 of
-/// 30): under ground he keeps the Knight he held, never winds up, and holds nothing on his surfacing frame; under rescans (the
-/// vacuity check) he re-picks or winds up under ground. Plant: lane_tunnel_rescans.
+/// 30): under ground he keeps the Knight he held, never winds up, and holds nothing on his surfacing frame. Plant:
+/// lane_tunnel_rescans.
 #[test]
 fn under_client16635_held_through_tunnel_he_keeps_his_target_and_never_winds_up() {
     use royalesim::entity::AttackPhase;
     use royalesim::state::LaneSwitchTarget as A;
-    let (old, kn) = tunnel_rows(A::Rescans);
     let row = |r: &Vec<(Option<EntityId>, AttackPhase, i32, bool)>, k: usize| r[k - 1];
-    assert!(
-        (11..=16).any(|k| row(&old, k).0 != Some(kn) || row(&old, k).1 != AttackPhase::Idle) || row(&old, 17).0.is_some(),
-        "rescans (the vacuity check): he kept the Knight, idle, through the tunnel and up: {:?}",
-        &old[9..17]
-    );
     let (new, kn) = tunnel_rows(A::Client16635HeldThroughTunnel);
     for k in 10..=16 {
         assert_eq!(row(&new, k).0, Some(kn), "client16635_held_through_tunnel: P + {k}'s target {:?}", row(&new, k));

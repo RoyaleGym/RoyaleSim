@@ -67,9 +67,6 @@ fn under_client16402_held_no_reflect_a_stunned_electro_giant_does_not_answer() {
     let (new, held) = answers_while_stunned(ReflectWhileHeld::Client16402HeldNoReflect);
     assert!(held, "the scene drifted: the Giant was not stunned on every tick of the window");
     assert!(new.is_empty(), "client16402_held_no_reflect: the stunned Giant answered: {new:?}");
-    // NOT VACUOUS: the old arm answers the same hits
-    let (old, _) = answers_while_stunned(ReflectWhileHeld::Answers);
-    assert!(old.len() >= 2, "the scene drifted: answers gave under 2 answers in the window: {old:?}");
 }
 
 /// Since parity r88 (answers before it; client 15.535.29 keeps answers).

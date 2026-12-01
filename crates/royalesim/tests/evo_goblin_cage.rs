@@ -65,8 +65,8 @@ fn battle_arm(arm: CageReleaseScan) -> (BattleState, EntityId) {
     let mut cfg: BattleConfig = config();
     cfg.calib.cage_release_scan = arm;
     // Client 15.535.29's take and hold (this file's measurements; client 16.402's ship, `cage_battle`).
-    cfg.calib.cage_deploy_take = CageDeployTake::OnDeployEnd;
-    cfg.calib.cage_hold_start = CageHoldStart::AtGrab;
+    cfg.calib.cage_deploy_take = CageDeployTake::Client16402AfterDeployTick;
+    cfg.calib.cage_hold_start = CageHoldStart::Client16402TakePlus2;
     cfg.decks = [vec!["GoblinCage".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];
@@ -326,10 +326,10 @@ fn cage_battle(take: CageDeployTake, hold: CageHoldStart) -> BattleState {
 }
 
 /// A red Knight held 3200 right of the cage's point (inside 3000 + 500) through the cage's deploy, then let go, under
-/// combat.CAGE_DEPLOY_TAKE = `take` (CAGE_HOLD_START at at_grab): its points from E, the tick whose state first shows the
+/// combat.CAGE_DEPLOY_TAKE = `take` (CAGE_HOLD_START at client16402_take_plus_2): its points from E, the tick whose state first shows the
 /// cage's deploy over (index k = E + k).
 fn deploy_gated(take: CageDeployTake) -> Vec<(i32, i32)> {
-    let mut s = cage_battle(take, CageHoldStart::AtGrab);
+    let mut s = cage_battle(take, CageHoldStart::Client16402TakePlus2);
     s.spawn_unit(Team::Blue, "GoblinCage_EV1", n(CAGE.0, CAGE.1), None).expect("the cage");
     let held = n(CAGE.0 + 3200, CAGE.1);
     let knight = s.scenario_spawn_now(Team::Red, "Knight", held, None).expect("a red Knight");
@@ -352,23 +352,21 @@ fn deploy_gated(take: CageDeployTake) -> Vec<(i32, i32)> {
 }
 
 /// combat.CAGE_DEPLOY_TAKE = client16402_after_deploy_tick (client 16.402, parity's r74 batch-6 census: 8 of 8 takes of a troop
-/// already in reach on the deploy's end + 1; the engine's on E, 4 of 4): taken on E + 1, the Knight walks on to its grab (E + 4),
-/// stands E + 5 .. E + 14, drags from E + 15 and is on the cage's point from E + 20; under on_deploy_end (the vacuity check) it
-/// drags from E + 14 and is on the point on E + 19. Plant: cage_takes_on_deploy_end.
+/// already in reach on the deploy's end + 1; the engine's on E, 4 of 4): taken on E + 1, the Knight's last step lands on E + 2
+/// (CAGE_HOLD_START = client16402_take_plus_2), it stands E + 3 .. E + 14, drags from E + 15 and is on the cage's point from
+/// E + 20. Plant: cage_takes_on_deploy_end (a tick earlier).
 #[test]
 fn under_client16402_after_deploy_tick_a_troop_in_reach_is_taken_on_the_tick_after_the_deploy() {
     let p = deploy_gated(CageDeployTake::Client16402AfterDeployTick);
     assert!(d(p[0]) <= GRAB2, "the scene: the Knight is in reach on E: {:?}", p[0]);
-    assert!(p[4] != p[3] && p[5..=14].iter().all(|q| *q == p[4]), "client16402_after_deploy_tick: stands from E + 5: {:?}", &p[..16]);
+    assert!(p[2] != p[1] && p[3..=14].iter().all(|q| *q == p[2]), "client16402_after_deploy_tick: stands from E + 3: {:?}", &p[..16]);
     assert!(d(p[15]) < d(p[14]) && p[19] != CAGE && p[20] == CAGE, "client16402_after_deploy_tick: drag E + 15, snap E + 20: {:?}", &p[12..22]);
-    let q = deploy_gated(CageDeployTake::OnDeployEnd);
-    assert!(d(q[14]) < d(q[13]) && q[19] == CAGE, "on_deploy_end (the vacuity check): drag E + 14, snap E + 19: {:?}", &q[10..21]);
 }
 
 /// The walk-in scene (`grabbed`'s: a red Knight held 3700 right of the cage until the cage is up, then let walk in) under
 /// combat.CAGE_HOLD_START = `hold`: its points by tick and x, the index of its first point within 3000 + 500 (its take).
 fn walked_in(hold: CageHoldStart) -> (Vec<(i32, i32)>, usize) {
-    let mut s = cage_battle(CageDeployTake::OnDeployEnd, hold);
+    let mut s = cage_battle(CageDeployTake::Client16402AfterDeployTick, hold);
     s.spawn_unit(Team::Blue, "GoblinCage_EV1", n(CAGE.0, CAGE.1), None).expect("the cage");
     s.tick();
     let far = n(CAGE.0 + 3700, CAGE.1);
@@ -388,14 +386,11 @@ fn walked_in(hold: CageHoldStart) -> (Vec<(i32, i32)>, usize) {
 
 /// combat.CAGE_HOLD_START = client16402_take_plus_2 (client 16.402, parity's r74 batch-6 census: 6 of 6 walking captives took
 /// their last step on the take + 1 and stood from + 2; the engine's walked on to the grab, + 3): the Knight's last step lands
-/// on X + 1, it stands X + 2 .. X + 13, drags from X + 14 and is on the cage's point on X + 19; under at_grab (the vacuity
-/// check) it still walks on X + 2 and X + 3. Plant: cage_hold_at_grab.
+/// on X + 1, it stands X + 2 .. X + 13, drags from X + 14 and is on the cage's point on X + 19. Plant: cage_hold_at_grab.
 #[test]
 fn under_client16402_take_plus_2_a_captive_stands_from_the_take_plus_2() {
     let (p, x) = walked_in(CageHoldStart::Client16402TakePlus2);
     assert!(x >= 1 && p[x + 1] != p[x], "client16402_take_plus_2: its last step lands on X + 1: {:?}", &p[x - 1..x + 4]);
     assert!(p[x + 2..=x + 13].iter().all(|q| *q == p[x + 1]), "client16402_take_plus_2: stands X + 2 .. X + 13: {:?}", &p[x..x + 15]);
     assert!(d(p[x + 14]) < d(p[x + 13]) && p[x + 18] != CAGE && p[x + 19] == CAGE, "client16402_take_plus_2: drag X + 14, snap X + 19: {:?}", &p[x + 12..x + 21]);
-    let (q, y) = walked_in(CageHoldStart::AtGrab);
-    assert!(q[y + 2] != q[y + 1] && q[y + 3] != q[y + 2], "at_grab (the vacuity check): still walking on X + 2 and X + 3: {:?}", &q[y..y + 5]);
 }

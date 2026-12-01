@@ -1013,16 +1013,13 @@ fn bonus_pending(arm: royalesim::state::DoomedEnchantBonus) -> (i64, i32, i32) {
 
 /// targeting.DOOMED_ENCHANT_BONUS = client16402_base_damage_only (client 16.402, parity's r74 census: a crown tower whose victim
 /// only the Rune Giant's bonus would cover waited its post-kill wait, 49 of 51; the engine freed it): the doomed pending at a
-/// unit a bonus shot flies at is the counted one less that bonus; under counted (the vacuity check) it holds the shot's damage
-/// and bonus. Plant: doom_bonus_counted.
+/// unit a bonus shot flies at holds the shot's damage, not its bonus. Plant: doom_bonus_counted (both).
 #[test]
 fn under_client16402_base_damage_only_the_doomed_sum_leaves_out_the_enchant_bonus() {
     use royalesim::state::DoomedEnchantBonus as D;
-    let (old, d, b) = bonus_pending(D::Counted);
-    assert!(b > 0 && old >= i64::from(d + b), "counted: the pending {old} does not hold the shot's {d} + {b}");
-    let (new, d2, b2) = bonus_pending(D::Client16402BaseDamageOnly);
-    assert_eq!((d2, b2), (d, b), "the scene drifted between the arms");
-    assert_eq!(new, old - i64::from(b), "client16402_base_damage_only: the pending {new} is not the counted {old} less the bonus {b}");
+    let (new, d, b) = bonus_pending(D::Client16402BaseDamageOnly);
+    assert!(b > 0, "the scene drifted: no enchant bonus on the shot");
+    assert!(new >= i64::from(d) && new < i64::from(d + b), "client16402_base_damage_only: the pending {new} holds the bonus {b} (the shot's {d})");
 }
 
 /// The 16.402 shape's Rune Giant (his hold read) under enchant.ON_BUFF_HOLD_CONTACT = `arm` and enchant.ON_BUFF_PAUSE =
@@ -1068,17 +1065,16 @@ fn hold_pushed(arm: royalesim::state::OnBuffHoldContact) -> i64 {
 
 /// enchant.ON_BUFF_HOLD_CONTACT = client16402_unpushed (client 16.402, parity's r74 census: the holding Rune Giant stood still on
 /// 367 of 367 overlap ticks; the engine pushed him on 3 of 8): a Knight held on him while his hold stands him does not move
-/// him; under pushed (the vacuity check) it does. Plant: buff_hold_pushed.
+/// him. Plant: buff_hold_pushed.
 #[test]
 fn under_client16402_unpushed_a_holding_rune_giant_is_not_pushed() {
     use royalesim::state::OnBuffHoldContact as H;
-    assert!(hold_pushed(H::Pushed) > 0, "pushed (the vacuity check): the Knight never moved the holding Rune Giant");
     assert_eq!(hold_pushed(H::Client16402Unpushed), 0, "client16402_unpushed: the holding Rune Giant moved");
 }
 
 /// enchant.ON_BUFF_HOLD_WALK = client16402_walks_on (parity r80, live13: 16 of 16 held arrivals walked past the in-reach tick,
 /// the engine stood): a Rune Giant walking at a red Cannon from far enough that his reach comes inside his first launch's hold
-/// (a blue Knight held 2000 to his left is his pick) walks on through it and swings on L + 14 under both arms. Plant:
+/// (a blue Knight held 2000 to his left is his pick) walks on through it and swings on L + 14. Plant:
 /// enchant_hold_stands_in_reach.
 #[test]
 fn under_client16402_walks_on_he_walks_into_his_reach_through_his_hold() {
@@ -1118,17 +1114,13 @@ fn under_client16402_walks_on_he_walks_into_his_reach_through_his_hold() {
         (out, launch.expect("no launch"), reach)
     };
     // his reach should come about 5 ticks into the hold: L 27, about 60 a tick
-    let (old, l, reach) = run(W::StandsInReach, 9130);
-    // E: the tick stands_in_reach stops on, his reach (centre within `reach` of the Cannon's) reached
-    let e = (1..old.len()).find(|&k| old[k].0 == 0 && old[k - 1].0 > 0).expect("the scene drifted: he never stopped") as u32;
-    assert!(old[e as usize].1 <= reach + 60, "the scene drifted: he stopped short of his reach ({reach}): {old:?}");
-    assert!(l < e && e + 3 <= l + 13, "the scene: his reach falls inside the hold (L {l}, E {e}): {old:?}");
-    assert!(old[(e + 1) as usize..=(l + 13) as usize].iter().all(|r| r.0 == 0), "NOT VACUOUS: stands_in_reach stands in his reach: {old:?}");
-    let (new, l2, _) = run(W::Client16402WalksOn, 9130);
-    assert_eq!(l2, l, "the same launch");
+    let (new, l, reach) = run(W::Client16402WalksOn, 9130);
+    // E: the tick his reach (centre within `reach` of the Cannon's) is reached
+    let e = (l as usize + 1..new.len()).find(|&k| new[k].1 <= reach).expect("the scene drifted: he never came in reach") as u32;
+    assert!(l < e && e + 3 <= l + 13, "the scene: his reach falls inside the hold (L {l}, E {e}): {new:?}");
     assert!(new[(e + 1) as usize..=(l + 13) as usize].iter().all(|r| r.0 > 0), "client16402_walks_on: he walks on: {new:?}");
     let first_swing = |r: &[(i64, i64, bool)]| r.iter().position(|x| x.2).map(|k| k as u32);
-    assert_eq!((first_swing(&old), first_swing(&new)), (Some(l + 14), Some(l + 14)), "his swing on L + 14 under both");
+    assert_eq!(first_swing(&new), Some(l + 14), "his swing on L + 14");
 }
 
 /// enchant.ON_BUFF_HOLD_WALK = client16402_walks_on_heading (parity r81, live13: the first routeless walk-on step kept the heading
@@ -1267,12 +1259,11 @@ fn hold_pulled(arm: royalesim::state::OnBuffHoldAttract) -> i64 {
 }
 
 /// enchant.ON_BUFF_HOLD_ATTRACT = client16635_unpulled_through_hold (client 16.635, parity r90, live15n 20261103-202541-A: in a
-/// Tornado through his hold he stood still 14 ticks): a Tornado beside the holding Rune Giant does not move him; under pulled
-/// (the vacuity check) it does. Plant: buff_hold_pulled.
+/// Tornado through his hold he stood still 14 ticks): a Tornado beside the holding Rune Giant does not move him. Plant:
+/// buff_hold_pulled.
 #[test]
 fn under_client16635_unpulled_through_hold_a_tornado_does_not_move_a_holding_rune_giant() {
     use royalesim::state::OnBuffHoldAttract as H;
-    assert!(hold_pulled(H::Pulled) > 0, "pulled (the vacuity check): the Tornado never moved the holding Rune Giant");
     assert_eq!(hold_pulled(H::Client16635UnpulledThroughHold), 0, "client16635_unpulled_through_hold: the holding Rune Giant moved");
 }
 
@@ -1389,7 +1380,6 @@ fn under_client16635_after_move_7000_plus_friend_radius_a_friend_walking_into_re
     let start = 7000 + radius + step / 3;
     assert!(start > 7550, "the scene drifted: the start ({start}) is inside centre_start_of_tick_7550's reach (radius {radius}, step {step})");
     assert!(hog_pick(R::Client16635AfterMove7000PlusFriendRadius, start).0, "client16635_after_move_7000_plus_friend_radius: the Hog walking into reach was never picked (start {start})");
-    assert!(!hog_pick(R::Centre7550, start).0, "centre_start_of_tick_7550 (the vacuity check): the Hog {start} off at each tick's start was picked");
 }
 
 /// The Rune Giant (the 16.402 shape) at (9000, 12000) with a blue Knight held 1,500 beside him (in reach), under

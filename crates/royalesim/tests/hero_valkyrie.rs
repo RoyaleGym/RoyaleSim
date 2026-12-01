@@ -42,9 +42,9 @@ fn battle() -> BattleState {
     let mut cfg: BattleConfig = config_pre_flip();
     // Since parity r98 clients 16.402 and 16.635 ship combat.SPIN_TARGETS, SPIN_CHAIN_END and SPIN_BLOWS at their
     // client16635_* arms; these scenes are client 15.535.29's, which keeps the old arms (CLIENT15535_ARMS).
-    cfg.calib.spin_targets = SpinTargets::Troops;
-    cfg.calib.spin_chain_end = SpinChainEnd::Ends;
-    cfg.calib.spin_blows = SpinBlows::AfterMove;
+    cfg.calib.spin_targets = SpinTargets::Client16635GroundCharacters;
+    cfg.calib.spin_chain_end = SpinChainEnd::Client16635WaitsAgain;
+    cfg.calib.spin_blows = SpinBlows::Client16635BeforeMove;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];

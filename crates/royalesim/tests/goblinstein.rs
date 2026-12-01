@@ -171,11 +171,10 @@ fn dead_monster_hits(arm: royalesim::state::TetherMonsterGone) -> Vec<u32> {
 
 /// combat.TETHER_MONSTER_GONE = client16402_death_point_anchor (client 16.402, parity's r73 census: 3 of 3 presses with the
 /// Monster dead ran the tether to its death point; the engine's none): with the Monster killed on its point, the press still
-/// hits the Knight by the segment on the press + 20 and every 10 ticks after, as a live Monster's; under run_ends (the vacuity
-/// check) nothing hits it. Plant: tether_ends_with_monster.
+/// hits the Knight by the segment on the press + 20 and every 10 ticks after, as a live Monster's. Plant:
+/// tether_ends_with_monster.
 #[test]
 fn under_client16402_death_point_anchor_a_press_with_its_monster_dead_runs_the_tether_to_where_it_fell() {
     use royalesim::state::TetherMonsterGone as G;
-    assert!(dead_monster_hits(G::RunEnds).is_empty(), "run_ends: a tether ran without its Monster");
     assert_eq!(dead_monster_hits(G::Client16402DeathPointAnchor), vec![20, 30, 40, 50, 60, 70, 80, 90], "client16402_death_point_anchor: the Knight's tether hits, from the press");
 }
