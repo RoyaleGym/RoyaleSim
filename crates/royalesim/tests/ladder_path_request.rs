@@ -14,8 +14,6 @@
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test ladder_path_request`):
 //!   * `ladder_plans_at_end` -- the new arm still plans only when the ladder ends: (1) goes red.
-//!   * `ladder_plan_segment_unfrozen` -- pathfinding.LADDER_PLAN_SEGMENT's new arm leaves the plan's segment to the
-//!     walk: (4) goes red.
 //!   * `ladder_goal_moved_replans` -- client15535_on_ladder_goal_held replans a moved goal for the same target: (5) goes
 //!     red.
 #![allow(unexpected_cfgs)]
@@ -91,8 +89,8 @@ fn the_shipped_value_is_ladder_end() {
     assert_eq!(Calib::shipped().ladder_path_request, LadderPathRequest::LadderEnd);
 }
 
-/// (4) pathfinding.LADDER_PLAN_SEGMENT (client 15.535.29: 133 of 133 ladder-tick plans froze their segment on the plan
-/// tick from the start-of-tick point): the scene under client15535_on_ladder; on the tick the blue Knight's ladder plan
+/// (4) pathfinding.LADDER_PLAN_SEGMENT = walk_tick (the plan leaves the segment to the walk): the scene under
+/// client15535_on_ladder; on the tick the blue Knight's ladder plan
 /// lands (its route empty before, held after): its segment, and the direction (256 long) from its point before that tick
 /// toward the route's next node.
 fn plan_tick_segment(arm: LadderPlanSegment) -> ((i32, i32), (i32, i32)) {
@@ -131,14 +129,11 @@ fn plan_tick_segment(arm: LadderPlanSegment) -> ((i32, i32), (i32, i32)) {
     panic!("{arm:?}: the scene drifted: no plan on a ladder tick");
 }
 
-/// Plant: ladder_plan_segment_unfrozen.
+/// pathfinding.LADDER_PLAN_SEGMENT = walk_tick: a plan on a ladder tick leaves its segment unfrozen (the walk freezes it).
 #[test]
-fn a_ladder_tick_plan_freezes_its_segment_at_once_under_client15535_plan_tick() {
-    let (seg, d) = plan_tick_segment(LadderPlanSegment::Client15535PlanTick);
-    assert!((seg.0 - d.0).abs() <= 1 && (seg.1 - d.1).abs() <= 1, "client15535_plan_tick: the segment {seg:?} is not toward the next node from the start of the tick {d:?}");
-    // NOT VACUOUS: walk_tick leaves it unfrozen on the plan tick.
-    let (old, _) = plan_tick_segment(LadderPlanSegment::WalkTick);
-    assert_eq!(old, (0, 0), "walk_tick: the plan tick's segment is frozen");
+fn a_ladder_tick_plan_leaves_its_segment_to_the_walk() {
+    let (seg, _) = plan_tick_segment(LadderPlanSegment::WalkTick);
+    assert_eq!(seg, (0, 0), "walk_tick: the plan tick's segment is frozen");
 }
 
 /// (5) knockback.LADDER_PATH_REQUEST = client15535_on_ladder_goal_held (client 15.535.29: 0 of 91 same-target ladders

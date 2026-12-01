@@ -10246,10 +10246,6 @@ calib_enum!(
     LadderPlanSegment {
         /// The engine's: left unfrozen; the first walk step after the ladder freezes it from that tick's start point.
         WalkTick = "walk_tick",
-        /// On the plan tick, from the start-of-tick point toward the route's next node; it holds through the ladder and the
-        /// first walk step. Measured on client 15.535.29: 133 of 133 ladder-tick plans, 21 of 21 first walk steps kept it
-        /// (sp-m3-radius-s0 key 34: the client's node popped a tick before the engine's, the scene's first divergence).
-        Client15535PlanTick = "client15535_plan_tick",
     }
 );
 calib_enum!(
@@ -32437,20 +32433,9 @@ impl BattleState {
                                         let chain: Vec<i32> = g.pf.find_path(sc, sr, gc, gr, true, &cost).to_vec();
                                         let cols = arena.cols;
                                         routes[i] = chain.iter().map(|&n| arena.half_to_subtile_center(n % cols, n / cols)).collect();
-                                        // pathfinding.LADDER_PLAN_SEGMENT = client15535_plan_tick: the segment frozen at once, from
-                                        // the start-of-tick point toward the next node (client 15.535.29: 133 of 133 ladder plans).
-                                        // PLANT (regression) ladder_plan_segment_unfrozen: the new arm leaves it to the walk.
-                                        #[cfg(not(clash_plant = "ladder_plan_segment_unfrozen"))]
-                                        let freeze = calib.ladder_plan_segment == LadderPlanSegment::Client15535PlanTick;
-                                        #[cfg(clash_plant = "ladder_plan_segment_unfrozen")]
-                                        let freeze = false;
-                                        segs[i] = match routes[i].last().filter(|_| freeze) {
-                                            Some(p) => {
-                                                let d = move16402::segment_dir(actor.0, actor.1, (p.x / K, p.y / K));
-                                                Vec2::new(d.0, d.1)
-                                            }
-                                            None => Vec2::default(),
-                                        };
+                                        // pathfinding.LADDER_PLAN_SEGMENT = walk_tick: the plan leaves its segment unfrozen; the
+                                        // first walk step after the ladder freezes it from that tick's start point.
+                                        segs[i] = Vec2::default();
                                     }
                                     goals[i] = Some(Vec2::new(gc, gr));
                                     planned[i] = self.scratch.occluder_epoch[e.team[i] as usize];
