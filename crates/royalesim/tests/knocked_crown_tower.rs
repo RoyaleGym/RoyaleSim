@@ -46,9 +46,12 @@ fn battle() -> BattleState {
     s
 }
 
-/// The Firecracker's ladder ticks: (the start-of-tick centre distance to the tower past its keep reach, native; its target
-/// after the tick), with the Knight put beside it on the ladder's first tick when `knight`; and the tower's id.
-fn ladder(knight: bool) -> (EntityId, Option<EntityId>, Vec<(i64, Option<EntityId>)>) {
+/// One ladder tick: the start-of-tick centre distance to the tower past its keep reach (native) and the target after it.
+type Row = (i64, Option<EntityId>);
+
+/// The Firecracker's ladder ticks (`Row`s), with the Knight put beside it on the ladder's first tick when `knight`; and the
+/// tower's id.
+fn ladder(knight: bool) -> (EntityId, Option<EntityId>, Vec<Row>) {
     let mut s = battle();
     assert_eq!(s.config().calib.knocked_target_hold, KnockedTargetHold::Client16402DecidesOnLadder);
     let tower = s

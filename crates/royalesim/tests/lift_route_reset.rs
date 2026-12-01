@@ -10,8 +10,10 @@
 //! THE SCENE (tests/lift_descent_walk.rs's): the Wizard (hero form, level 11) held 7050 south of the red left Princess
 //! Tower's centre, out of his reach of it, his hit points topped up, through the press and the lift up to its descent (the
 //! first tick after his air row on which his own row is back, D); then free. WHAT IS PINNED:
-//!   1. his route on D + 3 is not the one he walked on D + 2 (before this law it was: the air route, kept); he walks on
-//!      D + 3 (a step of 40 to 100 native) and stands on D + 4.
+//!   1. he walks on D + 3 (a step of 40 to 100 native) and his step TURNS there: it is not the step he walked on D + 2
+//!      (before this law it was: the air route's heading ran on, (-11, 58) on D + 1, D + 2 and D + 3; the fresh ground
+//!      route's is (-19, 56)), as the client's turned on T + 72; and he stands on D + 4. The route list itself is not
+//!      compared: in this scene the fresh ground route keeps the same single goal node.
 //!
 //! PLANTS:
 //!   * `lift_route_kept` -- his route is kept through the lift's end: (1) goes red.
@@ -111,7 +113,8 @@ fn at_his_lifts_end_a_walking_hero_plans_his_route_afresh() {
     assert!(d + 4 < f.len(), "the descent came too late: frame {d}");
     assert!(f[..=d].iter().all(|x| x.phase == AttackPhase::Idle), "the scene drifted: he swung before his descent");
     assert!(!f[d + 2].route.is_empty(), "the scene drifted: he walked no route on D + 2: {:?}", &f[d..=d + 4]);
-    assert_ne!(f[d + 3].route, f[d + 2].route, "D + 3: his route was kept through his lift's end (before this law, kept): {:?}", &f[d..=d + 4]);
+    let walked = |k: usize| (f[k].at.0 - f[k - 1].at.0, f[k].at.1 - f[k - 1].at.1);
+    assert_ne!(walked(d + 3), walked(d + 2), "D + 3: his step did not turn, his air route was kept through his lift's end (before this law, kept): {:?}", &f[d..=d + 4]);
     let step = dist2(f[d + 2].at, f[d + 3].at);
     assert!((40 * 40..=100 * 100).contains(&step), "D + 3: he did not walk on: {:?}", &f[d..=d + 4]);
     assert_eq!(f[d + 4].at, f[d + 3].at, "he did not stand on D + 4, the hold over: {:?}", &f[d..=d + 4]);

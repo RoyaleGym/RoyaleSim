@@ -12,8 +12,9 @@
 //! THE SCENE (client 16.635's table): two red Knights held side by side on the bank at (11000, 17010) and (11400, 17010),
 //! 400 apart (their bodies overlap), a blue Tornado cast in the river at (11200, 16000). Each tick both are put back on
 //! their points and topped up, so each tick is one pulled step with a contact. WHAT IS PINNED, on the cast's 4th through
-//! 19th ticks (inside the pull): both Knights press apart (the premise: each step holds a contact), and both stand on
-//! y 17,000, the water's edge. The engine before this law took them into the river.
+//! 19th ticks (inside the pull): both Knights press apart (the premise: each step holds a contact; both walk right, toward
+//! blue's right Princess Tower, and the pull draws the left one right as well, so the left one's step goes left only by
+//! the contact), and both stand on y 17,000, the water's edge. The engine before this law took them into the river.
 //!
 //! PLANTS:
 //!   * `pull_in_mean_crosses_water` -- a pull taken into the contact mean leaves the step unmarked, so the Knights go into
@@ -84,7 +85,7 @@ fn scene() -> Vec<((i32, i32), (i32, i32))> {
 fn a_pulled_unit_in_contact_stops_at_the_water() {
     let rows = scene();
     for (k, (a, b)) in rows.iter().enumerate().take(19).skip(3) {
-        assert!(a.0 < A_AT.0 - 20 && b.0 > B_AT.0 + 20, "the scene drifted: the Knights do not press apart on the cast's tick {}: {rows:?}", k + 1);
+        assert!(a.0 < A_AT.0 && b.0 > B_AT.0, "the scene drifted: the Knights do not press apart on the cast's tick {}: {rows:?}", k + 1);
         assert_eq!((a.1, b.1), (WATER_EDGE, WATER_EDGE), "the cast's tick {}: the Knights' y (17,000 is the water's edge): {rows:?}", k + 1);
     }
 }
