@@ -1199,7 +1199,7 @@ fn attack_step_progress(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize
     let fresh = false;
     let snap = ents.charged[a]
         && card.charge.is_some()
-        && matches!(calib.charged_hit_timing, ChargedHitTiming::FirstAttackPassNoWindup | ChargedHitTiming::Client16402AfterAChargedStep)
+        && calib.charged_hit_timing == ChargedHitTiming::Client16402AfterAChargedStep
         && !fresh;
     let mut charge_snapped = false;
     if progress == 0 && !snap {

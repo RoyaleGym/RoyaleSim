@@ -14015,17 +14015,15 @@ calib_enum!(
 calib_enum!(
     /// charge.CHARGED_HIT_TIMING -- see combat.rs `attack_step_progress`.
     ChargedHitTiming {
-        /// The progress counter snaps to the next HitSpeed multiple: the charged hit
-        /// lands on the first attack pass that finds the target in range (measured:
-        /// the live Prince's tower is already hit on its first attacking frame).
-        FirstAttackPassNoWindup = "first_attack_pass_no_windup",
         /// No snap: the charged unit hits on the ordinary first-hit tick of
         /// combat.ATTACK_CYCLE (the LoadTime windup under windup_load_time, the
         /// earlier engine).
         AfterLoadTimeWindup = "after_load_time_windup",
-        /// Client 16.402 (parity r79, live13): as first_attack_pass_no_windup, but only once the unit has walked one tick
-        /// charged: a run-up that completes on tick c's move pass snaps from c + 2's attack pass; a swing that starts on
-        /// c + 1 is plain and spends the charge (Entities::charge_fresh).
+        /// Client 16.402 (parity r79, live13): the progress counter snaps to the next HitSpeed multiple, so the charged hit
+        /// lands on the first attack pass that finds the target in range (the live Prince's tower is already hit on its
+        /// first attacking frame), but only once the unit has walked one tick charged: a run-up that completes on tick c's
+        /// move pass snaps from c + 2's attack pass; a swing that starts on c + 1 is plain and spends the charge
+        /// (Entities::charge_fresh).
         Client16402AfterAChargedStep = "client16402_after_a_charged_step",
     }
 );
@@ -14076,7 +14074,10 @@ pub const DASH_BLOW_TO_END_TICKS: u32 = 4;
 
 fn pick<T>(v: &Value, path: &[&str], parse: fn(&str) -> Option<T>) -> Result<T, String> {
     let s = string(v, path)?;
-    parse(s).ok_or_else(|| format!("{} = {s} has no engine implementation", path.join(".")))
+    parse(s).ok_or_else(|| {
+        let key = path.iter().take(2).copied().collect::<Vec<_>>().join(".");
+        crate::removed_arms::refusal(&key, s).unwrap_or_else(|| format!("{} = {s} has no engine implementation", path.join(".")))
+    })
 }
 
 /// A key whose ONE implemented candidate is `only`: read, and refused if it names
@@ -35979,7 +35980,7 @@ impl BattleState {
                 // consumes the charge (`fire` read `charged` for its damage just above).
                 // `charged` and `charge_progress` are two different things: the stop
                 // rule in `charge_pass` touches only the latter.
-                // The charged SNAP (charge.CHARGED_HIT_TIMING = first_attack_pass_no_windup)
+                // The charged SNAP (charge.CHARGED_HIT_TIMING = client16402_after_a_charged_step)
                 // consumes the charge itself, so the hit it raised consumes the charge
                 // whatever RESET_ON_ATTACK says.
                 // KeepChargingAfterAttack (card.rs `RamDef`): the Evo Battle Ram's hit leaves it charged.
@@ -47321,6 +47322,15 @@ impl BattleState {
 }
 
 
+/// A saved battle that does not deserialize: when its calibration carries an arm the engine no longer runs, the refusal
+/// names it (removed_arms.rs `snapshot_refusal`); otherwise serde's error.
+fn snapshot_error(bytes: &[u8], e: serde_json::Error) -> String {
+    serde_json::from_slice::<Value>(bytes)
+        .ok()
+        .and_then(|v| v.get("calib").and_then(crate::removed_arms::snapshot_refusal))
+        .unwrap_or_else(|| format!("snapshot: {e}"))
+}
+
 // ---------------------------------------------------------------------------
 // save / load
 //
@@ -50622,7 +50632,7 @@ impl BattleState {
         // format-3 card index -> this CardDb's index, applied only after the saved
         // hash has been reproduced on the unmigrated indices.
         let (mut snap, remap): (Snapshot, Option<Vec<u16>>) = match format {
-            SNAPSHOT_FORMAT => (serde_json::from_slice(bytes).map_err(|e| format!("snapshot: {e}"))?, None),
+            SNAPSHOT_FORMAT => (serde_json::from_slice(bytes).map_err(|e| snapshot_error(bytes, e))?, None),
             3 => {
                 let mut v: Value = serde_json::from_slice(bytes).map_err(|e| format!("snapshot: {e}"))?;
                 let remap = migrate_v3(&mut v, &cards)?;

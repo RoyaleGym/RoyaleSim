@@ -1,0 +1,80 @@
+//! THE ARMS THE ENGINE NO LONGER RUNS ARE REFUSED, BY NAME, ON BOTH WAYS IN (removed_arms.rs; state.rs `pick`,
+//! `load_with`'s `snapshot_error`). The engine models client 16.635 alone: the older clients' arms are gone, and a battle
+//! that names one is refused with an error that names the key, the arm, the release that removed it and the value that
+//! remains, never run on another value in its place.
+//!
+//! WHAT IS PINNED, on charge.CHARGED_HIT_TIMING = first_attack_pass_no_windup (removed; client16402_after_a_charged_step
+//! remains):
+//!   1. a calibration override naming the arm is refused, the error naming all four;
+//!   2. a saved battle whose calibration carries the arm's variant is refused at load, the error naming all four;
+//!   3. the table: every row's key is a ledger key, its remaining value is the ledger's shipped value, its arm is not one of
+//!      the key's remaining candidates once its variant is gone, and no (key, arm) is listed twice.
+//!
+//! PLANTS: none. (1) and (2) fail as serde's or the loader's plain error without the table.
+mod common;
+
+use common::*;
+use royalesim::removed_arms::{refusal, ARMS_REMOVED_IN, REMOVED_ARMS};
+use royalesim::state::{BattleState, Calib};
+use std::collections::{BTreeMap, BTreeSet};
+
+const KEY: &str = "charge.CHARGED_HIT_TIMING";
+const ARM: &str = "first_attack_pass_no_windup";
+const VARIANT: &str = "FirstAttackPassNoWindup";
+const REMAINING: &str = "client16402_after_a_charged_step";
+
+fn names_all_four(e: &str) {
+    for want in [KEY, ARM, ARMS_REMOVED_IN, REMAINING] {
+        assert!(e.contains(want), "the refusal does not name {want:?}: {e}");
+    }
+}
+
+/// (1)
+#[test]
+fn an_override_naming_a_removed_arm_is_refused_by_name() {
+    let o: BTreeMap<String, String> = [(KEY.to_string(), format!("\"{ARM}\""))].into_iter().collect();
+    let e = Calib::shipped_with_overrides(&o).expect_err("an override naming a removed arm loaded");
+    names_all_four(&e);
+    assert_eq!(refusal(KEY, ARM).as_deref().map(|r| e.contains(r)), Some(true), "the override's error is not the table's: {e}");
+    // the value that remains loads
+    let o: BTreeMap<String, String> = [(KEY.to_string(), format!("\"{REMAINING}\""))].into_iter().collect();
+    Calib::shipped_with_overrides(&o).unwrap_or_else(|e| panic!("the remaining value does not load: {e}"));
+}
+
+/// (2)
+#[test]
+fn a_saved_battle_carrying_a_removed_arm_is_refused_by_name() {
+    let mut s = BattleState::try_new(7, config()).expect("the battle");
+    for _ in 0..5 {
+        s.tick();
+    }
+    let blob = s.save();
+    BattleState::load(&blob).unwrap_or_else(|e| panic!("the battle's own save does not load: {e}"));
+    let mut v: serde_json::Value = serde_json::from_slice(&blob).expect("a save is JSON");
+    let field = v["calib"].get_mut("charged_hit_timing").expect("the save carries charge.CHARGED_HIT_TIMING's field");
+    assert!(field.is_string(), "the field is not a variant name: {field}");
+    *field = serde_json::Value::String(VARIANT.to_string());
+    let e = BattleState::load(&serde_json::to_vec(&v).unwrap()).err().expect("a save carrying a removed arm loaded");
+    names_all_four(&e);
+}
+
+/// (3)
+#[test]
+fn every_removed_arm_names_a_ledger_key_and_its_shipped_value() {
+    let ledger: serde_json::Value = serde_json::from_str(royalesim::py::EMBEDDED_CALIBRATION_JSON).expect("the ledger");
+    let mut seen = BTreeSet::new();
+    for r in REMOVED_ARMS {
+        assert!(seen.insert((r.key, r.arm)), "{} = {} is listed twice", r.key, r.arm);
+        let (sec, key) = r.key.split_once('.').expect("section.KEY");
+        let entry = ledger.get(sec).and_then(|s| s.get(key)).unwrap_or_else(|| panic!("{} is not a ledger key", r.key));
+        assert_eq!(entry["value"].as_str(), Some(r.remaining), "{}: the remaining value is not the shipped one", r.key);
+        assert_ne!(r.arm, r.remaining, "{}: the shipped value is listed as removed", r.key);
+    }
+    // the collapsed ones: their arm has left the key's candidates
+    let collapsed = [(KEY, ARM)];
+    for (k, a) in collapsed {
+        let (sec, key) = k.split_once('.').unwrap();
+        let cands = ledger[sec][key]["candidates"].as_array().expect("candidates");
+        assert!(cands.iter().all(|c| c.as_str() != Some(a)), "{k}: the removed arm {a} is still a candidate");
+    }
+}

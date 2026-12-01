@@ -85,7 +85,7 @@ fn assert_shipped_arms() {
     assert!(c.add_character_range_to_radius, "globals ship ADD_CHARACTER_RANGE_TO_RADIUS = TRUE");
     assert_eq!(c.attack_range_rule, AttackRangeRule::RangePlusBothRadii, "the shipped arm this file pins");
     assert_eq!(c.attack_cycle, AttackCycle::ProgressCredit, "the shipped arm this file pins");
-    // charge.CHARGED_HIT_TIMING ships client16402_after_a_charged_step since r79 (its snap, first_attack_pass_no_windup's, after
+    // charge.CHARGED_HIT_TIMING ships client16402_after_a_charged_step since r79 (its snap on the arrival tick, after
     // one charged step: every charged walker in this file takes many).
     assert_eq!(c.charged_hit_timing, ChargedHitTiming::Client16402AfterAChargedStep, "the shipped arm this file pins");
     assert_eq!(c.projectile_launch, ProjectileLaunch::StartRadiusNextTick, "the shipped arm this file pins");

@@ -447,8 +447,8 @@ fn the_first_landed_hit_on_the_princess_tower_is_damage_special_scaled_and_the_s
     // t328 on seat A: the twins' one-frame skew) and 1878 on the next (t357):
     // 783 = 306 x 256 % and 391 = 153 x 256 %,
     // floor; the tower's 3052 is combat.TOWER_HITPOINT_LADDER at tower level 11. The
-    // TIMING of the first hit is the arrival tick (charge.CHARGED_HIT_TIMING =
-    // first_attack_pass_no_windup; tests/reach.rs).
+    // TIMING of the first hit is the arrival tick (charge.CHARGED_HIT_TIMING's snap
+    // after a charged step; tests/reach.rs).
     let s = bare(config());
     assert_eq!(s.config().card_level[0], 11, "vacuous: the default level is not the live tournament level");
     assert_eq!(s.tower_hp(Team::Red)[1], 3052, "the princess tower at tower level 11 (live 16.402: 3052)");
@@ -1136,9 +1136,9 @@ fn charged_entry(arm: ChargedHitTiming, y0: i32) -> (Option<u32>, Option<u32>, O
 
 /// charge.CHARGED_HIT_TIMING = client16402_after_a_charged_step (client 16.402, parity r79, live13: 2 of 2 entries on the tick
 /// after the run-up completed were plain): a Prince whose run-up completes the tick before it enters its attack hits the tower
-/// for plain Damage, and later than the snap; under first_attack_pass_no_windup the same entry snaps to DamageSpecial (the
-/// vacuity check). The start is searched (a scene check, not a claim): the first on the lane from (3.75, 18) tiles, stepping
-/// 60 native toward the tower, whose entry under the old arm is the completion tick + 1. Plant: charged_hit_on_completion_tick.
+/// for plain Damage, after its windup (later than its entry tick, where a snap would have landed DamageSpecial). The start is
+/// searched (a scene check, not a claim): the first on the lane from (3.75, 18) tiles, stepping 60 native toward the tower,
+/// whose entry is the completion tick + 1. Plant: charged_hit_on_completion_tick (the entry snaps, DamageSpecial on it).
 #[test]
 fn under_client16402_after_a_charged_step_a_charge_completed_the_tick_before_the_swing_is_spent_on_a_plain_hit() {
     let s0 = bare(config());
@@ -1154,15 +1154,12 @@ fn under_client16402_after_a_charged_step_a_charge_completed_the_tick_before_the
     let y0 = (0..120)
         .map(|k| t(375, 1800).y + k * step)
         .find(|&y| {
-            let (c, e, _) = charged_entry(ChargedHitTiming::FirstAttackPassNoWindup, y);
+            let (c, e, _) = charged_entry(ChargedHitTiming::Client16402AfterAChargedStep, y);
             c.is_some() && e == c.map(|c| c + 1)
         })
         .expect("scene: no start whose run-up completes the tick before its entry");
-    let (_, _, old) = charged_entry(ChargedHitTiming::FirstAttackPassNoWindup, y0);
-    let old = old.expect("first_attack_pass_no_windup: the tower was never hit");
-    assert_eq!(old.1, special, "first_attack_pass_no_windup (the vacuity check): the entry on the completion tick + 1 snaps");
-    let (_, _, new) = charged_entry(ChargedHitTiming::Client16402AfterAChargedStep, y0);
-    let new = new.expect("client16402_after_a_charged_step: the tower was never hit");
+    let (_, entry, new) = charged_entry(ChargedHitTiming::Client16402AfterAChargedStep, y0);
+    let (entry, new) = (entry.expect("the entry"), new.expect("client16402_after_a_charged_step: the tower was never hit"));
     assert_eq!(new.1, plain, "client16402_after_a_charged_step: the swing on the completion tick + 1 is plain, the charge spent ({new:?})");
-    assert!(new.0 > old.0, "client16402_after_a_charged_step: the plain hit comes after its windup ({new:?} against {old:?})");
+    assert!(new.0 > entry, "client16402_after_a_charged_step: the plain hit comes after its windup ({new:?}, entry {entry})");
 }

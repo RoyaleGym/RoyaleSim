@@ -53,6 +53,7 @@ pub mod formation;
 pub mod status;
 pub mod state;
 pub mod client_arms;
+pub mod removed_arms;
 pub mod py;
 
 use pyo3::prelude::*;
