@@ -28,6 +28,8 @@ fn his_darts_poison_their_target_and_its_neighbour_every_20_ticks_by_the_stack()
     // The form at (4000, 12500), blue's princess towers down; a red Golem held 5000 ahead (his target) and a red Ice Golem
     // held 1000 beside it, both topped up: the Golem's first loss (a dart) and the Ice Golem's losses (poison alone).
     let mut cfg: BattleConfig = config();
+    // client 15.535.29's measurement: its pulse arm (combat.DART_POISON_PULSE's own test reads both).
+    cfg.calib.dart_poison_pulse = DartPoisonPulse::Client15535PulsesSingleton;
     cfg.decks = [vec!["BlowdartGoblin".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];

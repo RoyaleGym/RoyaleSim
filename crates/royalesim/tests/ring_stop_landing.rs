@@ -18,7 +18,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, RingStopLanding};
+use royalesim::state::{BattleConfig, BattleState, RingStopLanding};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -85,7 +85,12 @@ fn under_client16635_stun_the_ring_clears_the_target_for_its_stop() {
     assert!(old[up..up + 40].iter().all(|r| r.1), "buff_only: the red Knight keeps its target: {:?}", &old[up..]);
 }
 
+/// Since parity r102 for clients 16.402 and 16.635 (buff_only before it; client 15.535.29 keeps buff_only).
 #[test]
-fn the_shipped_arm_is_buff_only() {
-    assert_eq!(Calib::shipped().ring_stop_landing, RingStopLanding::BuffOnly);
+fn the_shipped_arm_is_client16635_stun() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().ring_stop_landing,
+        royalesim::state::RingStopLanding::Client16635Stun
+    );
+    assert_eq!(config().calib.ring_stop_landing, royalesim::state::RingStopLanding::Client16635Stun);
 }

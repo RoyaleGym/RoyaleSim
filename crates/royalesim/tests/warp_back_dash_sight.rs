@@ -20,7 +20,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, Calib, WarpBackDashSight};
+use royalesim::state::{BattleState, WarpBackDashSight};
 use royalesim::Team;
 
 const DECK: [&str; 8] = ["BossBandit", "Knight", "Archers", "Musketeer", "Fireball", "Arrows", "Minions", "Zap"];
@@ -99,9 +99,12 @@ fn under_kept_she_walks_it_in() {
     assert!(big <= 150, "kept (the vacuity check): a step of {big} on the warp + {on}");
 }
 
-/// combat.WARP_BACK_DASH_SIGHT ships at kept (client16635_fresh_sight is a candidate until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (kept before it; client 15.535.29 keeps kept).
 #[test]
-fn the_shipped_arm_is_kept() {
-    assert_eq!(Calib::shipped().warp_back_dash_sight, WarpBackDashSight::Kept);
-    assert_eq!(config().calib.warp_back_dash_sight, WarpBackDashSight::Kept);
+fn the_shipped_arm_is_client16635_fresh_sight() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().warp_back_dash_sight,
+        royalesim::state::WarpBackDashSight::Client16635FreshSight
+    );
+    assert_eq!(config().calib.warp_back_dash_sight, royalesim::state::WarpBackDashSight::Client16635FreshSight);
 }

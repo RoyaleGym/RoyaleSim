@@ -22,7 +22,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, CommandOutcome, DelayedPlayHand};
+use royalesim::state::{BattleConfig, BattleState, CommandOutcome, DelayedPlayHand};
 use royalesim::Team;
 
 const DECK: [&str; 8] = ["Knight", "Cannon", "Tombstone", "Arrows", "Musketeer", "Fireball", "Monk", "Zap"];
@@ -107,9 +107,12 @@ fn under_cycles_at_run_the_card_holds_its_slot_until_its_play_runs() {
     );
 }
 
-/// match.DELAYED_PLAY_HAND ships at cycles_at_run (client16635_cycles_at_touch is a candidate until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (cycles_at_run before it; client 15.535.29 keeps cycles_at_run).
 #[test]
-fn the_shipped_arm_is_cycles_at_run() {
-    assert_eq!(Calib::shipped().delayed_play_hand, DelayedPlayHand::CyclesAtRun);
-    assert_eq!(config().calib.delayed_play_hand, DelayedPlayHand::CyclesAtRun);
+fn the_shipped_arm_is_client16635_cycles_at_touch() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().delayed_play_hand,
+        royalesim::state::DelayedPlayHand::Client16635CyclesAtTouch
+    );
+    assert_eq!(config().calib.delayed_play_hand, royalesim::state::DelayedPlayHand::Client16635CyclesAtTouch);
 }

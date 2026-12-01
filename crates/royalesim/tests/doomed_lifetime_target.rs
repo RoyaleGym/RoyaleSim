@@ -25,7 +25,7 @@ use common::*;
 use royalesim::card::{CardDb, FORM_HERO};
 use royalesim::entity::EntityKind;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, DoomedLifetimeTarget};
+use royalesim::state::{BattleConfig, BattleState, CardTable, DoomedLifetimeTarget};
 use royalesim::{EntityId, Team};
 
 const DECK: [&str; 8] = ["IceWizard", "Knight", "Archer", "Giant", "Musketeer", "Minions", "Fireball", "Zap"];
@@ -200,9 +200,12 @@ fn a_doomed_knight_is_let_go_of_under_both_arms() {
     assert!(!knight_held(DoomedLifetimeTarget::Doomed), "doomed: B kept the doomed Knight");
 }
 
-/// targeting.DOOMED_LIFETIME_TARGET ships at doomed (client16635_lifetime_kept is a candidate until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (doomed before it; client 15.535.29 keeps doomed).
 #[test]
-fn the_shipped_arm_is_doomed() {
-    assert_eq!(Calib::shipped().doomed_lifetime_target, DoomedLifetimeTarget::Doomed);
-    assert_eq!(config().calib.doomed_lifetime_target, DoomedLifetimeTarget::Doomed);
+fn the_shipped_arm_is_client16635_lifetime_kept() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().doomed_lifetime_target,
+        royalesim::state::DoomedLifetimeTarget::Client16635LifetimeKept
+    );
+    assert_eq!(config().calib.doomed_lifetime_target, royalesim::state::DoomedLifetimeTarget::Client16635LifetimeKept);
 }

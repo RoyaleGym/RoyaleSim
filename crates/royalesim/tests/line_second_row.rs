@@ -15,7 +15,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, LineKingBackRow};
+use royalesim::state::{BattleConfig, BattleState, LineKingBackRow};
 use royalesim::Team;
 
 /// A native point.
@@ -71,9 +71,13 @@ fn under_client16635_second_row_members_other_rows_stand_as_under_client16402_op
     }
 }
 
-/// formation.LINE_KING_BACK_ROW ships at client16402_open (client16635_second_row_members is a candidate until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (client16402_open before it; client 15.535.29 keeps
+/// client16402_open).
 #[test]
-fn the_shipped_arm_is_client16402_open() {
-    assert_eq!(Calib::shipped().line_king_back_row, LineKingBackRow::Client16402Open);
-    assert_eq!(config().calib.line_king_back_row, LineKingBackRow::Client16402Open);
+fn the_shipped_arm_is_client16635_second_row_members() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().line_king_back_row,
+        royalesim::state::LineKingBackRow::Client16635SecondRowMembers
+    );
+    assert_eq!(config().calib.line_king_back_row, royalesim::state::LineKingBackRow::Client16635SecondRowMembers);
 }

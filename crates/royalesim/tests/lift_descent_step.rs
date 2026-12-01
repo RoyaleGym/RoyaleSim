@@ -24,7 +24,7 @@ mod common;
 use common::*;
 use royalesim::card::{CardDb, FORM_HERO};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, LiftDescentStep, LiftTiming};
+use royalesim::state::{BattleConfig, BattleState, CardTable, LiftDescentStep, LiftTiming};
 use royalesim::Team;
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -116,9 +116,12 @@ fn under_client16635_goal_cell_step_a_cell_corner_takes_the_first_scanned_cell()
     never_moves((11500, 9500));
 }
 
-/// (3) status.LIFT_DESCENT_STEP ships at stands (client16635_goal_cell_step is a candidate until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (stands before it; client 15.535.29 keeps stands).
 #[test]
-fn the_shipped_arm_is_stands() {
-    assert_eq!(Calib::shipped().lift_descent_step, LiftDescentStep::Stands);
-    assert_eq!(config().calib.lift_descent_step, LiftDescentStep::Stands);
+fn the_shipped_arm_is_client16635_goal_cell_step() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().lift_descent_step,
+        royalesim::state::LiftDescentStep::Client16635GoalCellStep
+    );
+    assert_eq!(config().calib.lift_descent_step, royalesim::state::LiftDescentStep::Client16635GoalCellStep);
 }

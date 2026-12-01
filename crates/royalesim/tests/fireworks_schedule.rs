@@ -22,7 +22,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, FireworksSchedule};
+use royalesim::state::{BattleConfig, BattleState, FireworksSchedule};
 use royalesim::Team;
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -88,7 +88,12 @@ fn under_one_hit_speed_the_rockets_fireworks_first_pulse_on_the_landing_plus_ten
     assert_ne!(h_new[l + 10], h[l + 10], "the arms differ on the landing + 10");
 }
 
+/// Since parity r102 for clients 16.402 and 16.635 (one_hit_speed before it; client 15.535.29 keeps one_hit_speed).
 #[test]
-fn the_shipped_arm_is_one_hit_speed() {
-    assert_eq!(Calib::shipped().fireworks_schedule, FireworksSchedule::OneHitSpeed);
+fn the_shipped_arm_is_client16635_a_tick_later() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().fireworks_schedule,
+        royalesim::state::FireworksSchedule::Client16635ATickLater
+    );
+    assert_eq!(config().calib.fireworks_schedule, royalesim::state::FireworksSchedule::Client16635ATickLater);
 }

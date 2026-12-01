@@ -24,7 +24,7 @@ mod common;
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::spell::SpellMotion;
-use royalesim::state::{BattleState, Calib, DeathProjectileWaterPoint};
+use royalesim::state::{BattleState, DeathProjectileWaterPoint};
 use royalesim::Team;
 
 /// One drop: the death projectile's point, the egg's first point, `nearest_land` of the death point (all native), and
@@ -93,9 +93,13 @@ fn an_egg_dropped_on_land_stands_on_its_death_point_under_both_arms() {
     }
 }
 
-/// spawner.DEATH_PROJECTILE_WATER_POINT ships at half_cell_centre (client16635_nearest_land is a candidate until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (half_cell_centre before it; client 15.535.29 keeps
+/// half_cell_centre).
 #[test]
-fn the_shipped_arm_is_half_cell_centre() {
-    assert_eq!(Calib::shipped().death_projectile_water_point, DeathProjectileWaterPoint::HalfCellCentre);
-    assert_eq!(config().calib.death_projectile_water_point, DeathProjectileWaterPoint::HalfCellCentre);
+fn the_shipped_arm_is_client16635_nearest_land() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().death_projectile_water_point,
+        royalesim::state::DeathProjectileWaterPoint::Client16635NearestLand
+    );
+    assert_eq!(config().calib.death_projectile_water_point, royalesim::state::DeathProjectileWaterPoint::Client16635NearestLand);
 }

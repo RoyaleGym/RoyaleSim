@@ -21,7 +21,7 @@ mod common;
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::formation::{octant_degree, rider_arc_offset, rider_arc_offset_octant, rounded_degree};
-use royalesim::state::{BattleConfig, BattleState, Calib, RiderOffsetDegree};
+use royalesim::state::{BattleConfig, BattleState, RiderOffsetDegree};
 use royalesim::{EntityId, Team};
 
 /// The level of the measured battles.
@@ -119,9 +119,12 @@ fn under_rounded_every_rider_stands_on_the_rounded_arc() {
     }
 }
 
-/// rider.OFFSET_DEGREE ships at rounded (client16635_heading_octant128 is a candidate until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (rounded before it; client 15.535.29 keeps rounded).
 #[test]
-fn the_shipped_arm_is_rounded() {
-    assert_eq!(Calib::shipped().rider_offset_degree, RiderOffsetDegree::Rounded);
-    assert_eq!(config().calib.rider_offset_degree, RiderOffsetDegree::Rounded);
+fn the_shipped_arm_is_client16635_heading_octant128() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().rider_offset_degree,
+        royalesim::state::RiderOffsetDegree::Client16635HeadingOctant128
+    );
+    assert_eq!(config().calib.rider_offset_degree, royalesim::state::RiderOffsetDegree::Client16635HeadingOctant128);
 }

@@ -24,7 +24,7 @@ mod common;
 use common::*;
 use royalesim::entity::AttackPhase;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, Calib, GhostPairHidden, Invisibility};
+use royalesim::state::{BattleState, GhostPairHidden, Invisibility};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -119,9 +119,12 @@ fn after_a_long_hold_both_arms_make_the_pair() {
     }
 }
 
-/// (4) targeting.GHOST_PAIR_HIDDEN ships at hit_window (client16635_swing_start is a candidate until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (hit_window before it; client 15.535.29 keeps hit_window).
 #[test]
-fn the_shipped_arm_is_hit_window() {
-    assert_eq!(Calib::shipped().ghost_pair_hidden, GhostPairHidden::HitWindow);
-    assert_eq!(config().calib.ghost_pair_hidden, GhostPairHidden::HitWindow);
+fn the_shipped_arm_is_client16635_swing_start() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().ghost_pair_hidden,
+        royalesim::state::GhostPairHidden::Client16635SwingStart
+    );
+    assert_eq!(config().calib.ghost_pair_hidden, royalesim::state::GhostPairHidden::Client16635SwingStart);
 }

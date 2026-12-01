@@ -27,7 +27,7 @@ use royalesim::card::{CardDb, FORM_HERO};
 use royalesim::entity::EntityKind;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::move16402::segment_dir;
-use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, IceCubeHeroDeath, IceCubeReplan, SamepathSegment};
+use royalesim::state::{BattleConfig, BattleState, CardTable, IceCubeHeroDeath, IceCubeReplan, SamepathSegment};
 use royalesim::{EntityId, Team};
 
 const DECK: [&str; 8] = ["IceWizard", "Knight", "Archer", "Giant", "Musketeer", "Minions", "Fireball", "Zap"];
@@ -214,9 +214,12 @@ fn under_unarmed_the_cube_restarts_no_segment() {
     assert!(got.is_empty(), "old arm: a hold changed the segment: {got:?}");
 }
 
-/// (3) pathfinding.ICE_CUBE_REPLAN ships at unarmed (client16635_ground_replan is a candidate until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (unarmed before it; client 15.535.29 keeps unarmed).
 #[test]
-fn the_shipped_arm_is_unarmed() {
-    assert_eq!(Calib::shipped().ice_cube_replan, IceCubeReplan::Unarmed);
-    assert_eq!(config().calib.ice_cube_replan, IceCubeReplan::Unarmed);
+fn the_shipped_arm_is_client16635_ground_replan() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().ice_cube_replan,
+        royalesim::state::IceCubeReplan::Client16635GroundReplan
+    );
+    assert_eq!(config().calib.ice_cube_replan, royalesim::state::IceCubeReplan::Client16635GroundReplan);
 }

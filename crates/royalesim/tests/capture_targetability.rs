@@ -18,7 +18,7 @@ mod common;
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::spell::SpellMotion;
-use royalesim::state::{BattleConfig, BattleState, Calib, CaptureTargetability};
+use royalesim::state::{BattleConfig, BattleState, CaptureTargetability};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -84,7 +84,12 @@ fn under_client16635_hidden_after_join_the_tower_lets_the_captive_go_on_the_join
     assert!(f0[j0 + 2].0 && f0[j0 + 4].0, "targetable: the tower let the captive go: {:?}", &f0[j0..j0 + 5]);
 }
 
+/// Since parity r102 for clients 16.402 and 16.635 (targetable before it; client 15.535.29 keeps targetable).
 #[test]
-fn the_shipped_arm_is_targetable() {
-    assert_eq!(Calib::shipped().capture_targetability, CaptureTargetability::Targetable);
+fn the_shipped_arm_is_client16635_hidden_after_join() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().capture_targetability,
+        royalesim::state::CaptureTargetability::Client16635HiddenAfterJoin
+    );
+    assert_eq!(config().calib.capture_targetability, royalesim::state::CaptureTargetability::Client16635HiddenAfterJoin);
 }

@@ -108,7 +108,12 @@ fn a_poison_pulse_on_a_crown_tower_is_the_same_under_both_arms() {
     assert_eq!(old, new, "a once-a-second pulse deals a crown tower the same under both arms");
 }
 
+/// Since parity r102 for clients 16.402 and 16.635 (pulse_percent before it; client 15.535.29 keeps pulse_percent).
 #[test]
-fn the_shipped_arm_is_pulse_percent() {
-    assert_eq!(Calib::shipped().crown_pulse_share, CrownPulseShare::PulsePercent);
+fn the_shipped_arm_is_client16635_per_second_percent() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().crown_pulse_share,
+        royalesim::state::CrownPulseShare::Client16635PerSecondPercent
+    );
+    assert_eq!(config().calib.crown_pulse_share, royalesim::state::CrownPulseShare::Client16635PerSecondPercent);
 }

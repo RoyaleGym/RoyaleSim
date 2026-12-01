@@ -128,11 +128,11 @@ fn under_client16635_first_unit_each_pellet_hits_one_knight() {
     assert_eq!(older, o, "the older Knight takes the whole volley under both arms");
 }
 
-/// (4) combat.FAN_AIM_TURN ships at exact_turn (client16635_table_turn is a candidate until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (exact_turn before it; client 15.535.29 keeps exact_turn).
 #[test]
-fn the_shipped_arm_is_exact_turn() {
-    assert_eq!(Calib::shipped().fan_aim_turn, FanAimTurn::ExactTurn);
-    assert_eq!(config().calib.fan_aim_turn, FanAimTurn::ExactTurn);
+fn the_shipped_arm_is_client16635_table_turn() {
+    assert_eq!(royalesim::state::Calib::shipped().fan_aim_turn, royalesim::state::FanAimTurn::Client16635TableTurn);
+    assert_eq!(config().calib.fan_aim_turn, royalesim::state::FanAimTurn::Client16635TableTurn);
 }
 
 /// (4) combat.COLLISION_HITS ships at every_unit_in_reach (client16635_first_unit is a candidate until scored).

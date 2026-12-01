@@ -21,7 +21,7 @@ mod common;
 use common::*;
 use royalesim::card::{CardDb, FORM_HERO};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, IceKillCubeTick, IceKillLaunch};
+use royalesim::state::{BattleConfig, BattleState, CardTable, IceKillCubeTick, IceKillLaunch};
 use royalesim::{EntityId, Team};
 
 const DECK: [&str; 8] = ["IceWizard", "Knight", "Archer", "Giant", "Musketeer", "Minions", "Fireball", "Zap"];
@@ -139,7 +139,12 @@ fn under_client16635_launch_not_a_kill_a_spirit_launching_on_the_landing_tick_fi
     assert!(parted > 0, "the scene drifted: no distance put the hero's first landing on the spirit's launch tick");
 }
 
+/// Since parity r102 for clients 16.402 and 16.635 (counted before it; client 15.535.29 keeps counted).
 #[test]
-fn the_shipped_arm_is_counted() {
-    assert_eq!(Calib::shipped().ice_kill_launch, IceKillLaunch::Counted);
+fn the_shipped_arm_is_client16635_launch_not_a_kill() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().ice_kill_launch,
+        royalesim::state::IceKillLaunch::Client16635LaunchNotAKill
+    );
+    assert_eq!(config().calib.ice_kill_launch, royalesim::state::IceKillLaunch::Client16635LaunchNotAKill);
 }

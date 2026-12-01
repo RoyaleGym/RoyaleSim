@@ -24,7 +24,7 @@ use common::*;
 use royalesim::card::CardDb;
 use royalesim::entity::EntityKind;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CardTable, Calib, KillHealSizeLevel};
+use royalesim::state::{BattleConfig, BattleState, CardTable, KillHealSizeLevel};
 use royalesim::Team;
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -98,9 +98,13 @@ fn a_card_with_a_level_10_heals_the_same_under_both_arms() {
     assert_eq!(kill_heal(KillHealSizeLevel::OwnLadderOrMaximum, "Knight"), kill_heal(KillHealSizeLevel::Client16635CommonLadder, "Knight"));
 }
 
-/// combat.KILL_HEAL_SIZE_LEVEL ships at own_ladder_or_maximum (client16635_common_ladder is a candidate until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (own_ladder_or_maximum before it; client 15.535.29 keeps
+/// own_ladder_or_maximum).
 #[test]
-fn the_shipped_arm_is_own_ladder_or_maximum() {
-    assert_eq!(Calib::shipped().kill_heal_size_level, KillHealSizeLevel::OwnLadderOrMaximum);
-    assert_eq!(config().calib.kill_heal_size_level, KillHealSizeLevel::OwnLadderOrMaximum);
+fn the_shipped_arm_is_client16635_common_ladder() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().kill_heal_size_level,
+        royalesim::state::KillHealSizeLevel::Client16635CommonLadder
+    );
+    assert_eq!(config().calib.kill_heal_size_level, royalesim::state::KillHealSizeLevel::Client16635CommonLadder);
 }

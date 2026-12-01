@@ -26,7 +26,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, Calib, DeathSlideAim, DeathSlideBirth, DeathSlideStop, DeathSpawnPushback, TroopSlideEnd};
+use royalesim::state::{BattleState, DeathSlideAim, DeathSlideBirth, DeathSlideStop, DeathSpawnPushback, TroopSlideEnd};
 use royalesim::{EntityId, Team};
 
 const NEW: TroopSlideEnd = TroopSlideEnd::Client16635ArenaInset250;
@@ -153,7 +153,12 @@ fn the_pups_whose_ring_points_lie_inside_the_inset_slide_the_same_under_both_arm
     }
 }
 
+/// Since parity r102 for clients 16.402 and 16.635 (ring_point before it; client 15.535.29 keeps ring_point).
 #[test]
-fn the_shipped_arm_is_ring_point() {
-    assert_eq!(Calib::shipped().troop_slide_end, OLD);
+fn the_shipped_arm_is_client16635_arena_inset_250() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().troop_slide_end,
+        royalesim::state::TroopSlideEnd::Client16635ArenaInset250
+    );
+    assert_eq!(config().calib.troop_slide_end, royalesim::state::TroopSlideEnd::Client16635ArenaInset250);
 }

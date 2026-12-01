@@ -21,7 +21,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CommandOutcome, DeployError};
+use royalesim::state::{BattleConfig, BattleState, CommandOutcome, DelayedPlayHand, DeployError};
 use royalesim::Team;
 
 const DECK: [&str; 8] = ["Knight", "Cannon", "Tombstone", "Musketeer", "Fireball", "Arrows", "Monk", "Zap"];
@@ -32,6 +32,8 @@ fn n(p: (i32, i32)) -> Vec2 {
 
 fn battle(delay: [u32; 2]) -> BattleState {
     let mut cfg: BattleConfig = config();
+    // These scenes read the engine's held card through the delay; the touch model's own tests are delayed_play_hand.rs.
+    cfg.calib.delayed_play_hand = DelayedPlayHand::CyclesAtRun;
     cfg.decks = [DECK.iter().map(|s| s.to_string()).collect(), DECK.iter().map(|s| s.to_string()).collect()];
     cfg.command_delay_ticks = delay;
     let mut s = BattleState::try_new(0, cfg).expect("the decks load");

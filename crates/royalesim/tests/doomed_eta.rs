@@ -22,7 +22,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, DoomedEta};
+use royalesim::state::{BattleConfig, BattleState, DoomedEta};
 use royalesim::{EntityId, Team};
 
 const V_AT: (i32, i32) = (9000, 10000);
@@ -130,9 +130,9 @@ fn the_registered_eta_counts_down_where_the_step_count_follows_the_distance() {
     assert_eq!(readings(DoomedEta::Steps), [650, 650], "steps");
 }
 
-/// targeting.DOOMED_ETA ships at steps (client16635_launch_floor is a candidate until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (steps before it; client 15.535.29 keeps steps).
 #[test]
-fn the_shipped_arm_is_steps() {
-    assert_eq!(Calib::shipped().doomed_eta, DoomedEta::Steps);
-    assert_eq!(config().calib.doomed_eta, DoomedEta::Steps);
+fn the_shipped_arm_is_client16635_launch_floor() {
+    assert_eq!(royalesim::state::Calib::shipped().doomed_eta, royalesim::state::DoomedEta::Client16635LaunchFloor);
+    assert_eq!(config().calib.doomed_eta, royalesim::state::DoomedEta::Client16635LaunchFloor);
 }

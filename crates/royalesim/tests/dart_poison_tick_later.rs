@@ -23,7 +23,7 @@ mod common;
 use common::*;
 use royalesim::entity::EntityKind;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, DartPoisonPulse};
+use royalesim::state::{BattleConfig, BattleState, DartPoisonPulse};
 use royalesim::Team;
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -121,9 +121,13 @@ fn under_client16635_pulses_tick_later_a_unit_entering_on_the_first_dart_plus_7_
     assert_eq!(knight_first_loss(DartPoisonPulse::Client15535PulsesSingleton, 7), Some(30), "client15535_pulses_singleton");
 }
 
-/// (3) combat.DART_POISON_PULSE ships at client15535_pulses_singleton (client16635_pulses_tick_later is a candidate until
-/// scored).
+/// Since parity r102 for clients 16.402 and 16.635 (client15535_pulses_singleton before it; client 15.535.29 keeps
+/// client15535_pulses_singleton).
 #[test]
-fn the_shipped_arm_is_client15535_pulses_singleton() {
-    assert_eq!(Calib::shipped().dart_poison_pulse, DartPoisonPulse::Client15535PulsesSingleton);
+fn the_shipped_arm_is_client16635_pulses_tick_later() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().dart_poison_pulse,
+        royalesim::state::DartPoisonPulse::Client16635PulsesTickLater
+    );
+    assert_eq!(config().calib.dart_poison_pulse, royalesim::state::DartPoisonPulse::Client16635PulsesTickLater);
 }

@@ -21,7 +21,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, Calib, GuardLandingStraightShot};
+use royalesim::state::{BattleState, GuardLandingStraightShot};
 use royalesim::Team;
 
 const BLUE: [&str; 8] = ["LittlePrince", "Knight", "Archers", "Musketeer", "Fireball", "Arrows", "Minions", "Zap"];
@@ -114,9 +114,12 @@ fn under_client16635_bodiless_passed_over_a_boulder_takes_a_landed_guard_after_i
     assert!(old.iter().any(|&k| k == 3 || k == 4), "met (the vacuity check): no boulder took the guard on + 3 or + 4: {old:?}");
 }
 
-/// combat.GUARD_LANDING_STRAIGHT_SHOT ships at met (client16635_bodiless_passed_over is a candidate until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (met before it; client 15.535.29 keeps met).
 #[test]
-fn the_shipped_arm_is_met() {
-    assert_eq!(Calib::shipped().guard_landing_straight_shot, GuardLandingStraightShot::Met);
-    assert_eq!(config().calib.guard_landing_straight_shot, GuardLandingStraightShot::Met);
+fn the_shipped_arm_is_client16635_bodiless_passed_over() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().guard_landing_straight_shot,
+        royalesim::state::GuardLandingStraightShot::Client16635BodilessPassedOver
+    );
+    assert_eq!(config().calib.guard_landing_straight_shot, royalesim::state::GuardLandingStraightShot::Client16635BodilessPassedOver);
 }

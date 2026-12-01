@@ -20,7 +20,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, RingBuildingReach};
+use royalesim::state::{BattleConfig, BattleState, RingBuildingReach};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -88,7 +88,13 @@ fn under_client16635_building_square_strict_the_ring_takes_a_cannon_by_its_squar
     assert_eq!(old, new + 1, "client16635_building_square_strict takes the Cannon by its square a tick before the disc");
 }
 
+/// Since parity r102 for clients 16.402 and 16.635 (radius_plus_target_radius before it; client 15.535.29 keeps
+/// radius_plus_target_radius).
 #[test]
-fn the_shipped_arm_is_radius_plus_target_radius() {
-    assert_eq!(Calib::shipped().ring_building_reach, RingBuildingReach::RadiusPlusTargetRadius);
+fn the_shipped_arm_is_client16635_building_square_strict() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().ring_building_reach,
+        royalesim::state::RingBuildingReach::Client16635BuildingSquareStrict
+    );
+    assert_eq!(config().calib.ring_building_reach, royalesim::state::RingBuildingReach::Client16635BuildingSquareStrict);
 }

@@ -23,7 +23,7 @@ mod common;
 use common::*;
 use royalesim::entity::{AttackPhase, EntityKind};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, ChaseHoldScope, TowerHoldHitStarted};
+use royalesim::state::{BattleConfig, BattleState, ChaseHoldScope, TowerHoldHitStarted};
 use royalesim::Team;
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -123,7 +123,13 @@ fn under_client16635_king_too_a_princess_tower_keeps_the_shipped_rule() {
     );
 }
 
+/// Since parity r102 for clients 16.402 and 16.635 (client16402_after_first_tick before it; client 15.535.29 keeps
+/// every_tick).
 #[test]
-fn the_shipped_arm_is_client16402_after_first_tick() {
-    assert_eq!(Calib::shipped().tower_hold_hit_started, TowerHoldHitStarted::Client16402AfterFirstTick, "parity r76");
+fn the_shipped_arm_is_client16635_king_too() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().tower_hold_hit_started,
+        royalesim::state::TowerHoldHitStarted::Client16635KingToo
+    );
+    assert_eq!(config().calib.tower_hold_hit_started, royalesim::state::TowerHoldHitStarted::Client16635KingToo);
 }

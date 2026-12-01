@@ -31,7 +31,7 @@ use royalesim::card::{SpellDef, SpellShape};
 use royalesim::entity::EntityKind;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::spell::{forward_dy, SpellMotion};
-use royalesim::state::{BattleConfig, BattleState, Calib, RollHitShape, TapSnap};
+use royalesim::state::{BattleConfig, BattleState, RollHitShape, TapSnap};
 use royalesim::{EntityId, Team};
 
 const NEW: RollHitShape = RollHitShape::Client16635TroopStrictBuildingSquare;
@@ -165,10 +165,13 @@ fn under_client16635_troop_strict_building_square_a_tower_beside_the_box_is_hit_
     assert_eq!(tower_hit_step(OLD), TOWER_N + 1, "the old arm (the vacuity check): its circle is reached a step later");
 }
 
-/// spells.ROLLING_HIT_SHAPE ships at client15535_max_y_edge_open (client16635_troop_strict_building_square is a candidate
-/// until scored).
+/// Since parity r102 for clients 16.402 and 16.635 (client15535_max_y_edge_open before it; client 15.535.29 keeps
+/// client15535_max_y_edge_open).
 #[test]
-fn the_shipped_arm_is_client15535_max_y_edge_open() {
-    assert_eq!(Calib::shipped().rolling_hit_shape, OLD);
-    assert_eq!(config().calib.rolling_hit_shape, OLD);
+fn the_shipped_arm_is_client16635_troop_strict_building_square() {
+    assert_eq!(
+        royalesim::state::Calib::shipped().rolling_hit_shape,
+        royalesim::state::RollHitShape::Client16635TroopStrictBuildingSquare
+    );
+    assert_eq!(config().calib.rolling_hit_shape, royalesim::state::RollHitShape::Client16635TroopStrictBuildingSquare);
 }

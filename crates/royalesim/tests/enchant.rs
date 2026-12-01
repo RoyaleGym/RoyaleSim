@@ -97,7 +97,7 @@ use royalesim::entity::AttackPhase;
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{
     BattleConfig, BattleState, Calib, EnchantBonusAttacks, EnchantBonusLevel, EnchantCooldownOrigin, EnchantCrownBonus, EnchantDelayOrigin, EnchantEmptyPick,
-    EnchantInstigatorDeath, EnchantLaunchDelay, EnchantMultiplier, EnchantPickOrder, EnchantPickReach, EnchantSlots, EnchantSplashBonus, EnchantStunAtPick,
+    EnchantInstigatorDeath, EnchantLaunchDelay, EnchantLaunchTargets, EnchantMultiplier, EnchantPickOrder, EnchantPickReach, EnchantSlots, EnchantSplashBonus, EnchantStunAtPick,
 };
 use royalesim::{EntityId, Team};
 
@@ -141,6 +141,8 @@ fn shipped() -> BattleConfig {
 /// The shipped config with one or more enchant arms named by the test.
 fn with(f: impl FnOnce(&mut Calib)) -> BattleConfig {
     let mut cfg = shipped();
+    // client 15.535.29's measurements: the targets picked at the look (enchant.LAUNCH_TARGETS' own tests are enchant_claim.rs).
+    cfg.calib.enchant_launch_targets = EnchantLaunchTargets::PickedAtLook;
     f(&mut cfg.calib);
     cfg
 }
