@@ -29,3 +29,9 @@ def test_an_older_client_is_refused(old):
 def test_an_unknown_client_is_refused():
     with pytest.raises(ValueError, match=r"known clients.*16\.635"):
         royalesim.client_arms("17.0")
+
+
+@pytest.mark.parametrize("name", ["17.456", "17.456.261206"])
+def test_the_17456_client_selects_its_table_and_per_pulse(name):
+    assert royalesim.client_arms(name) == {"cards.CARD_TABLE": '"client172612006"',
+                                           "status.BUFF_PULSE_AMOUNT": '"per_pulse"'}

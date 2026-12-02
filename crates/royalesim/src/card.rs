@@ -108,12 +108,25 @@ pub const CARDS_160635007_20261103_FILE: &str = "cards-160635007-20261103.json";
 /// The 16.635 table's `version` (its file's own).
 pub const CARDS_160635007_20261103_VERSION: &str = "cards-160635007-20261103.1";
 
+/// THE 17.456 CLIENT'S TABLE (build 172612006, content 17.456.261206; tools/extract_cards.py `--vintage 172612006`),
+/// compiled in: what a battle under calibration cards.CARD_TABLE = client172612006 loads away from a checkout. Its buffs
+/// give their damage and healing per hit, which status.BUFF_PULSE_AMOUNT = per_pulse reads (`client_arms("17.456")`
+/// sets both); its card ids are the 16.635 table's, the Barbarian King appended.
+pub const EMBEDDED_CARDS_172612006_JSON: &str = include_str!("../../../data/derived/cards-172612006.json");
+
+/// The 17.456 table's file name under data/derived/ (`CardDb::load_table`).
+pub const CARDS_172612006_FILE: &str = "cards-172612006.json";
+
+/// The 17.456 table's `version` (its file's own).
+pub const CARDS_172612006_VERSION: &str = "cards-172612006.1";
+
 /// EVERY TABLE OTHER THAN THE 15.535.29 ONE, as (`version`, file under data/derived/): what a loaded CardDb's
 /// `version` names, so a census or a stamp names the file the table came from (examples/replay_parity/harness.rs
 /// `table_file`). The 15.535.29 table is data/derived/cards.json, a copy of cards-15.535.json, and is not listed.
 pub const TABLE_FILES: &[(&str, &str)] = &[
     (CARDS_160402017_INSTALL_VERSION, CARDS_160402017_INSTALL_FILE),
     (CARDS_160635007_20261103_VERSION, CARDS_160635007_20261103_FILE),
+    (CARDS_172612006_VERSION, CARDS_172612006_FILE),
 ];
 
 /// A projectile an attack launches instead of hitting instantly.
@@ -16096,6 +16109,13 @@ impl CardDb {
                 }
                 Ok((Cow::Borrowed(EMBEDDED_CARDS_160635007_20261103_JSON), CardSource::Embedded))
             }
+            crate::state::CardTable::Client172612006 => {
+                #[cfg(feature = "checkout-data")]
+                if std::path::Path::new(&CardDb::repo_file_path(CARDS_172612006_FILE)).exists() {
+                    return file(CARDS_172612006_FILE);
+                }
+                Ok((Cow::Borrowed(EMBEDDED_CARDS_172612006_JSON), CardSource::Embedded))
+            }
             crate::state::CardTable::Client160402017Install => {
                 if cfg!(feature = "checkout-data") {
                     file(CARDS_160402017_INSTALL_FILE)
@@ -16117,6 +16137,7 @@ impl CardDb {
             T::Client15535 => "cards.json",
             T::Client160402017Install => CARDS_160402017_INSTALL_FILE,
             T::Client160635007Nov03 => CARDS_160635007_20261103_FILE,
+            T::Client172612006 => CARDS_172612006_FILE,
         }
     }
 

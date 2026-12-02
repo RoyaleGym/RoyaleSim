@@ -6545,6 +6545,11 @@ calib_enum!(
         /// cards-160635007-20261103.json, `EMBEDDED_CARDS_160635007_20261103_JSON`. What a capture stamped 16.635.8 is
         /// scored against; cards.CLIENT16402_VALUES does not apply to it. The ledger's table since RoyaleSim 0.1.65.
         Client160635007Nov03 = "client160635007_20261103",
+        /// The 17.456 client's table (build 172612006, content 17.456.261206: buffs per hit, read under
+        /// status.BUFF_PULSE_AMOUNT = per_pulse; the Barbarian King, appended), data/derived/cards-172612006.json,
+        /// `EMBEDDED_CARDS_172612006_JSON`. `client_arms("17.456")` selects it with per_pulse; a battle on it under
+        /// another pulse arm is refused (`BattleState::try_new`).
+        Client172612006 = "client172612006",
     }
 );
 
@@ -6557,6 +6562,7 @@ impl CardTable {
             (c::CARDS_15535_VERSION, CardTable::Client15535),
             (c::CARDS_160402017_INSTALL_VERSION, CardTable::Client160402017Install),
             (c::CARDS_160635007_20261103_VERSION, CardTable::Client160635007Nov03),
+            (c::CARDS_172612006_VERSION, CardTable::Client172612006),
         ]
         .into_iter()
         .find(|(version, _)| *version == v)
@@ -6570,6 +6576,7 @@ impl CardTable {
             CardTable::Client15535 => c::CARDS_15535_VERSION,
             CardTable::Client160402017Install => c::CARDS_160402017_INSTALL_VERSION,
             CardTable::Client160635007Nov03 => c::CARDS_160635007_20261103_VERSION,
+            CardTable::Client172612006 => c::CARDS_172612006_VERSION,
         }
     }
 
@@ -6579,6 +6586,7 @@ impl CardTable {
             CardTable::Client15535 => "client15535",
             CardTable::Client160402017Install => "client160402017",
             CardTable::Client160635007Nov03 => "client160635007_20261103",
+            CardTable::Client172612006 => "client172612006",
         }
     }
 }
@@ -46176,6 +46184,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    it did.
 /// 20, unchanged, cards.CARD_TABLE client160635007_20261103 (the 16.635 client's table): a new arm, no new state, so a
 ///    blob saved before it deserializes and hashes as it did.
+/// 20, unchanged, cards.CARD_TABLE client172612006 (the 17.456 client's table): a new arm, no new state, so a blob saved
+///    before it deserializes and hashes as it did.
 /// 20, unchanged, match.BATTLE_END: Calib gained battle_end (serde default the old arm, rules), no new state (read at
 ///    each Judge phase), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle
 ///    at the old arm.
@@ -48350,11 +48360,13 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
 /// The card table `t` names (cards.CARD_TABLE, card.rs `CardDb::load_table`), loaded once per process, for
 /// `BattleState::load`.
 fn repo_cards(t: CardTable) -> Result<Arc<CardDb>, String> {
-    static CELLS: [OnceLock<Result<Arc<CardDb>, String>>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+    static CELLS: [OnceLock<Result<Arc<CardDb>, String>>; 4] =
+        [OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new()];
     let i = match t {
         CardTable::Client15535 => 0,
         CardTable::Client160402017Install => 1,
         CardTable::Client160635007Nov03 => 2,
+        CardTable::Client172612006 => 3,
     };
     CELLS[i].get_or_init(|| CardDb::load_table(t).map(Arc::new)).clone()
 }

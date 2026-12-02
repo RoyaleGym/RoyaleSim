@@ -273,6 +273,7 @@ def read_text(file_name: str, embedded: str) -> str:
         (None, "cards-160635007-20261103.json", "EMBEDDED_CARDS_160635007_20261103_JSON"),
         ("client15535", "cards.json", "EMBEDDED_CARDS_JSON"),
         ("client160635007_20261103", "cards-160635007-20261103.json", "EMBEDDED_CARDS_160635007_20261103_JSON"),
+        ("client172612006", "cards-172612006.json", "EMBEDDED_CARDS_172612006_JSON"),
     ],
 )
 def test_the_battle_hashes_the_table_it_read(table, file_name, embedded):
@@ -301,3 +302,25 @@ def test_the_override_runs_the_16635_table():
         return [row[0] for row in json.loads(b.catalogue_json())]
 
     assert names("client160635007_20261103") == names(None), "card ids are fixed, append only"
+
+
+def test_the_17456_client_runs_its_table_under_per_pulse():
+    """THE 17.456 CLIENT (client_arms("17.456"): its table, client172612006, and status.BUFF_PULSE_AMOUNT = per_pulse,
+    which its per-hit buffs need): the card ids of the 16.635 table with the Barbarian King appended; a battle resets
+    under its arms and is refused on its table under the shipped pulse arm."""
+    over = royalesim.client_arms("17.456")
+    assert over == {KEY: json.dumps("client172612006"), "status.BUFF_PULSE_AMOUNT": json.dumps("per_pulse")}
+
+    def names(o: dict) -> list[str]:
+        b = royalesim.Battle(None, SLOTS, calibration_overrides=o)
+        return [row[0] for row in json.loads(b.catalogue_json())]
+
+    new, old = names(over), names({KEY: json.dumps("client160635007_20261103")})
+    assert new[: len(old)] == old, "card ids are fixed, append only"
+    assert new[len(old):] == ["BarbarianKing"], new[len(old):]
+    b = royalesim.Battle(None, SLOTS, calibration_overrides=over)
+    assert b.card_table() == "cards-172612006.1"
+    b.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])
+    alone = royalesim.Battle(None, SLOTS, calibration_overrides={KEY: json.dumps("client172612006")})
+    with pytest.raises(ValueError, match="per hit"):
+        alone.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])

@@ -12873,7 +12873,8 @@ def build(t: Tables) -> dict:
     cards = [c for c in cards if c["name"] not in added] + [c for c in cards if c["name"] in added]
     # CARD IDS NEVER MOVE (`Vintage.keeps_order_of`): the reference table's cards in its order, then the new ones.
     if v.keeps_order_of is not None:
-        ref_names = [c["name"] for c in json.loads((OUT.parent / v.keeps_order_of).read_text(encoding="utf-8"))["cards"]]
+        ref = json.loads((OUT.parent / v.keeps_order_of).read_text(encoding="utf-8"))
+        ref_names = [c["name"] for c in ref["cards"]]
         by_name = {c["name"]: c for c in cards}
         lost = [n for n in ref_names if n not in by_name]
         if lost:
