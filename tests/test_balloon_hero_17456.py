@@ -135,7 +135,8 @@ def shape_17456(acts, pt) -> None:
 def check_16635(got: dict) -> None:
     for k, want in THROW_16635.items():
         assert got[k] == want, f"{k}: {got[k]!r}, want {want!r}"
-    assert len(got["speeds"]) == ec.THROW_SPEED_BLOCKS and got["speeds"][:5] == [201, 201, 201, 201, 243], got["speeds"]
+    assert len(got["speeds"]) == ec.THROW_SPEED_BLOCKS, got["speeds"]
+    assert got["speeds"][:5] == [201, 201, 201, 201, 243], got["speeds"]
     extra = set(got) - set(THROW_16635) - {"speeds"}
     assert not extra, f"fields this test does not pin: {sorted(extra)}"
 

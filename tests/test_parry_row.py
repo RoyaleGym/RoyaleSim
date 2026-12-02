@@ -234,7 +234,8 @@ def gated_stun(condition: str, **more):
 
 def test_the_17456_gate_is_read_and_its_stun_keeps_its_place(tables):
     got = block(planted(tables, gated_stun(GATE_17456)))
-    assert got is not None and got.get("stun_gate") == {"unless_data": "GoldenKnight", "unless_tag": "DASHING"}, got
+    assert got is not None, got
+    assert got.get("stun_gate") == {"unless_data": "GoldenKnight", "unless_tag": "DASHING"}, got
     # every other field is the ungated block's: the stun at the filter's place (0), its row, its time
     check_ronin({k: v for k, v in got.items() if k != "stun_gate"})
     # the ungated table writes no gate at all, so every older table is unchanged
