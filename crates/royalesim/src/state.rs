@@ -4225,6 +4225,12 @@ calib_enum!(
         /// last frame + 2 arm that side's replan (the SAMEPATH branch restarts the segment of a walker that keeps its
         /// list); a flier reads the epoch with the cubes taken out. The cube is no obstacle: no box is stamped.
         Client16635GroundReplan = "client16635_ground_replan",
+        /// Client 16.635 (parity r106, the oracle's il-mg-16635 set): as client16635_ground_replan, and each standing cube
+        /// is an occluder of the path grid as a building is (its row sets IsOccluder): a box of its CollisionRadius about
+        /// its point, at the building cost, stamped from the tick its epoch arms the replan to the tick its end does
+        /// (state.rs `build_obstacles`, `Grid16402::refresh`). The move pass and the settle still never meet it as a
+        /// building.
+        Client16635OccluderBox = "client16635_occluder_box",
     }
 );
 calib_enum!(
@@ -15855,6 +15861,10 @@ struct Scratch {
     /// mixed into `occluder_epoch` (0 with none standing, and always 0 under the old arm), so a flier's epoch read can
     /// take it back out. Rebuilt every tick by `build_obstacles`.
     cube_key: [u32; 2],
+    /// pathfinding.ICE_CUBE_REPLAN = client16635_occluder_box: the standing cubes as the path grid stamps them (absolute
+    /// native point and CollisionRadius), in run order; empty under every other arm. Rebuilt every tick by
+    /// `build_obstacles`, read by `Grid16402::refresh` when an epoch moves.
+    cube_occluders: Vec<path16402::Occluder>,
     /// pathfinding.DEATH_BOMB_OBSTACLE = client15535_fused_building: a hash of the fused death bombs `build_obstacles`
     /// added (0 when there are none), mixed into the path grid's refresh key so the grid is re-stamped on the tick a bomb
     /// starts or ends its fuse. Not part of the replan epoch. Rebuilt every tick.
@@ -16140,8 +16150,10 @@ impl Grid16402 {
     }
 
     /// Re-stamp when the building set (or the set of fused death bombs, `Scratch::bomb_key`) changed. `obstacles` is
-    /// Blue's list, which is the absolute one (Blue's frame is the identity) and holds BOTH sides.
-    fn refresh(&mut self, epochs: [u32; 2], obstacles: &[Obstacle]) {
+    /// Blue's list, which is the absolute one (Blue's frame is the identity) and holds BOTH sides. `cubes` are the
+    /// standing Hero Ice Wizard cubes the grid stamps as well (`Scratch::cube_occluders`, empty but under
+    /// pathfinding.ICE_CUBE_REPLAN = client16635_occluder_box), after the buildings.
+    fn refresh(&mut self, epochs: [u32; 2], obstacles: &[Obstacle], cubes: &[path16402::Occluder]) {
         if self.epochs == epochs {
             return;
         }
@@ -16152,6 +16164,7 @@ impl Grid16402 {
                 let c = o.shape.center();
                 path16402::Occluder { x: c.x / K, y: c.y / K, r: o.radius / K }
             })
+            .chain(cubes.iter().copied())
             .collect();
         std::mem::swap(&mut self.occ_prev, &mut self.occ_cur);
         self.occ_cur = path16402::occlusion(&self.terrain, &occluders, &self.costs);
@@ -23894,9 +23907,29 @@ impl BattleState {
         // 1 of 188), the other side's 1 of 826; the own side's fliers 0 of 142. PLANT (regression)
         // ice_cube_arms_no_replan: the new arm's cube still arms nothing.
         #[cfg(not(clash_plant = "ice_cube_arms_no_replan"))]
-        let cube_replan = self.cfg.calib.ice_cube_replan == IceCubeReplan::Client16635GroundReplan;
+        let cube_replan = matches!(self.cfg.calib.ice_cube_replan, IceCubeReplan::Client16635GroundReplan | IceCubeReplan::Client16635OccluderBox);
         #[cfg(clash_plant = "ice_cube_arms_no_replan")]
         let cube_replan = false;
+        // pathfinding.ICE_CUBE_REPLAN = client16635_occluder_box: each standing cube is also an occluder of the path grid
+        // (its row sets IsOccluder), stamped where it stands now as a building of its CollisionRadius. The grid re-stamps
+        // only when an epoch moves, and the cubes are in the epochs, so the box comes and goes with the replan the cube
+        // arms. Measured on client 16.635 (parity r106, the oracle's il-mg-16635 set, 53d97258 t721): a Skeleton of the
+        // cube's side, whose route ran through the cube's cells, took a new 3-node route around them on the cube's first
+        // frame + 1. PLANT (regression) ice_cube_stamps_no_box: the cube is in the epoch and stamps nothing.
+        self.scratch.cube_occluders.clear();
+        #[cfg(not(clash_plant = "ice_cube_stamps_no_box"))]
+        if cube_replan && self.cfg.calib.ice_cube_replan == IceCubeReplan::Client16635OccluderBox {
+            use crate::fixed::SUBTILE_PER_MILLITILE as K;
+            for r in self.warps.ices.iter() {
+                let IcePhase::Standing { cube: Some(c), .. } = r.phase else { continue };
+                if !self.ents.is_alive(c) {
+                    continue;
+                }
+                let ci = c.index as usize;
+                let p = self.ents.pos[ci];
+                self.scratch.cube_occluders.push(path16402::Occluder { x: p.x / K, y: p.y / K, r: self.ents.radius[ci] / K });
+            }
+        }
         for (t, list) in [Team::Blue, Team::Red].into_iter().zip(self.scratch.obstacles.iter()) {
             let mut h = Fnv::new();
             for o in list.iter().filter(|o| o.ally) {
@@ -29284,7 +29317,7 @@ impl BattleState {
         // The grid's refresh key: the two friendly-occluder epochs, the red one mixed with the fused bombs' hash (0 when
         // there are none, so under pathfinding.DEATH_BOMB_OBSTACLE = none the key is the epochs themselves).
         let grid_key = [self.scratch.occluder_epoch[0], self.scratch.occluder_epoch[1] ^ self.scratch.bomb_key];
-        g.refresh(grid_key, &self.scratch.obstacles[0]);
+        g.refresh(grid_key, &self.scratch.obstacles[0], &self.scratch.cube_occluders);
         let cap = self.ents.capacity();
         // A UNIT IN A SLAP'S FLIGHT (`slap_pass`, the Hero Giant's) is out of this pass, as a knockback's slide is: it takes
         // no contact update of its own and no neighbour meets it. Measured on client 15.535.29 (sp-slap-Knight-*): the
