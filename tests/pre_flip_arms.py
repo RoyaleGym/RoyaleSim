@@ -1,8 +1,8 @@
 """THE c4 FLIP'S OLD ARMS (parity r66): the 114 keys whose client 16.402 value the flip moved to the 15.535.29 arm the
 current client shares, each at the value it shipped before (crates/royalesim/tests/common's PRE_FLIP_ARMS). A test
 file written on the engine before the flip runs them through `pre_flip`, as an old-arm pin does; each key's own tests
-read both of its arms. Keys inert since RoyaleSim 0.1.62 (they acted only under an arm removed then) are left out: setting
-them changes nothing."""
+read both of its arms. Keys inert since RoyaleSim 0.1.62 (they acted only under an arm removed then) are left out:
+setting them changes nothing."""
 
 from __future__ import annotations
 

@@ -183,8 +183,9 @@ def paired_first_pull(setup_slot, in_state):
     without = knight_trace(setup_slot, None)
     t_state = next((t for t in range(1, len(without)) if without[t] is not None and in_state(without, t)), None)
     assert t_state is not None, "the Knight never entered the state in 90 ticks; the scene measures nothing"
-    # status.ATTRACT_ONSET = client16402_area_plus_1 pulls from the cast + 2: the Tornado goes in a tick before the state so its
-    # first pull lands on the state's second tick, as client 15.535.29's cast on the state's tick did (its pull from the cast + 1)
+    # status.ATTRACT_ONSET = client16402_area_plus_1 pulls from the cast + 2: the Tornado goes in a tick before the state,
+    # so its first pull lands on the state's second tick, as client 15.535.29's cast on the state's tick did (its pull
+    # from the cast + 1)
     with_ = knight_trace(setup_slot, max(t_state - 1, 1))
     for t, (ra, rb) in enumerate(zip(without, with_, strict=True)):
         assert ra is not None, f"the Knight died by tick {t} without the Tornado; the scene measures nothing"
