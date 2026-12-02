@@ -27998,10 +27998,15 @@ impl BattleState {
     }
 
     /// THE TAUNT AREAS (card.rs `TauntDef`, the Hero Knight's), at the Target phase's start: a taunt ends at its time,
-    /// with its hero or its enemy, or once its enemy's row is the one that stops it; each area on a live hero, within its
-    /// life (whole ticks from the trigger's), takes every enemy not under ground on the layers it hits whose centre is
-    /// within its radius plus the enemy's own of the hero's, once, replacing any taunt that enemy carries (Singleton).
-    /// Read off the table, not measured.
+    /// with its hero or its enemy, or once its enemy's row is the one that stops it; each area on a live hero, on its first
+    /// update alone (the tick it is made: its row's HitSpeed is 0, one hit), takes every enemy not under ground on the
+    /// layers it hits whose centre is within its radius plus the enemy's own of the hero's, replacing any taunt that enemy
+    /// carries (Singleton). It lives on to its LifeDuration (whole ticks from the trigger's) taking no one.
+    ///
+    /// THE FIRST UPDATE ALONE, measured on client 16.635 (parity r105, the oracle's il-mg-16635 set, 0f933aff): the Hero
+    /// Knight's area took two Bats and a deploying Knight on its first update (t1664) and no one after; a third Bat flew
+    /// into its reach from t1678, swinging on a Barrel Goblin, and kept the Goblin to its death, where the engine had
+    /// turned it on the hero. A reference engine hits an area whose HitSpeed is 0 once, on its first update.
     fn taunt_pass(&mut self) {
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let (tick, tick_ms) = (self.tick, self.cfg.calib.tick_ms.max(1));
@@ -28019,6 +28024,12 @@ impl BattleState {
                 && taunt_of(&cards, self.ents.card[r.by.index as usize]).is_some_and(|d| tick < r.made + (whole_ticks_ms(d.life_ms, tick_ms) / tick_ms) as u32)
         });
         for r in runs.iter_mut() {
+            // The area takes on its first update alone (`fire_ability` makes it in the Status phase, before this pass).
+            // PLANT (regression) taunt_takes_late_entrants: it takes on every update of its life.
+            #[cfg(not(clash_plant = "taunt_takes_late_entrants"))]
+            if tick != r.made {
+                continue;
+            }
             let k = r.by.index as usize;
             let d = taunt_of(&cards, self.ents.card[k]).expect("kept above");
             let (team, at) = (self.ents.team[k], self.ents.pos[k]);

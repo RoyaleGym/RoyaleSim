@@ -2172,11 +2172,11 @@ pub enum AbilityAction {
 }
 
 /// A TAUNT AREA (the Hero Knight's; tools/extract_cards.py `taunt_area`; state.rs `TauntBoard`, `taunt_pass`,
-/// `taunt_override`): from the trigger, for `life_ms`, an area on the hero takes each enemy whose centre comes within
-/// `radius` of the hero's plus its own radius, once, on air and ground as set; an enemy it takes must target the hero for
-/// `troop_ms` (`tower_ms` a crown tower), a building-only attacker too, whatever its own search finds, unless its row
-/// turns into `stop_unit` (the Goblin Demolisher's kamikaze form, where it loads). A new taunt replaces the one an enemy
-/// carries. Radius in subtiles.
+/// `taunt_override`): from the trigger, for `life_ms`, an area on the hero; on its first update alone (HitSpeed 0, one hit;
+/// measured, parity r105) it takes each enemy whose centre is within `radius` of the hero's plus its own radius, on air
+/// and ground as set; an enemy it takes must target the hero for `troop_ms` (`tower_ms` a crown tower), a building-only
+/// attacker too, whatever its own search finds, unless its row turns into `stop_unit` (the Goblin Demolisher's kamikaze
+/// form, where it loads). A new taunt replaces the one an enemy carries. Radius in subtiles.
 ///
 /// Read off the table, not measured (the Hero Knight's scene has every enemy on him already): the area's first update
 /// (the tick after the trigger's), its reach (centre to centre, as an area's), a tower (taken only with the hero in its
