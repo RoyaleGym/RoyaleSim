@@ -7,7 +7,8 @@
 //!   2. a saved battle (`BattleState::save`) whose calibration carries the arm's variant (state.rs `load_with`,
 //!      `saved_card_table`).
 //!
-//! The error names the key, the arm, the release that removed it and the value that remains (`refusal`).
+//! The error names the key, the arm, the release that removed it and the value that remains (`refusal`); a save's ends
+//! with the remedy a save has (`SAVE_ADVICE`), not an override's.
 
 /// The release that removed the arms of `REMOVED_ARMS`.
 pub const ARMS_REMOVED_IN: &str = "RoyaleSim 0.1.62";
@@ -318,26 +319,32 @@ pub struct Removal {
     pub release: &'static str,
     /// Why, in the refusal's parentheses.
     pub why: &'static str,
-    /// What the refusal adds after the value that remains (empty, or text starting with a separator).
+    /// What an override's or a ledger's refusal adds after the value that remains (empty, or text starting with a
+    /// separator): advice for a caller who can name another value.
     pub instead: &'static str,
+    /// What a saved battle's refusal adds there in its place (empty, or text starting with a separator), before
+    /// `SAVE_ADVICE`: a save cannot name another value.
+    pub instead_save: &'static str,
     /// The rows.
     pub arms: &'static [RemovedArm],
 }
 
 /// EVERY REMOVAL, oldest release first. A (key, arm) is in one row of one of them.
 pub const REMOVALS: &[Removal] = &[
-    Removal { release: ARMS_REMOVED_IN, why: OLDER_CLIENT, instead: "", arms: REMOVED_ARMS },
-    Removal { release: ARMS_REMOVED_IN_0_1_65, why: OLDER_CLIENT, instead: "", arms: REMOVED_ARMS_0_1_65 },
+    Removal { release: ARMS_REMOVED_IN, why: OLDER_CLIENT, instead: "", instead_save: "", arms: REMOVED_ARMS },
+    Removal { release: ARMS_REMOVED_IN_0_1_65, why: OLDER_CLIENT, instead: "", instead_save: "", arms: REMOVED_ARMS_0_1_65 },
     Removal {
         release: ARMS_REMOVED_IN_0_1_65,
         why: "client 16.635's own battles refuted it",
         instead: "",
+        instead_save: "",
         arms: REFUTED_ARMS_0_1_65,
     },
     Removal {
         release: ARMS_REMOVED_IN_0_1_65,
         why: "it was the 16.402 client's card table; the engine models client 16.635 only",
         instead: ", the current client's table (name it instead, or leave cards.CARD_TABLE out)",
+        instead_save: ", the current client's table",
         arms: REMOVED_CARD_TABLES,
     },
 ];
@@ -347,10 +354,22 @@ pub fn all() -> impl Iterator<Item = (&'static Removal, &'static RemovedArm)> {
     REMOVALS.iter().flat_map(|g| g.arms.iter().map(move |r| (g, r)))
 }
 
+/// What every saved battle's refusal ends with: the remedy a save has (its battle cannot be run on the value that
+/// remains in its place).
+pub const SAVE_ADVICE: &str = "this release cannot restore a battle that ran it, so make the save again with this release";
+
 fn message(g: &Removal, r: &RemovedArm) -> String {
     format!(
         "{} = {} was removed in {} ({}): the value that remains is {}{}",
         r.key, r.arm, g.release, g.why, r.remaining, g.instead
+    )
+}
+
+/// `message` for a saved battle: `instead_save` in place of `instead`, then `SAVE_ADVICE`.
+fn save_message(g: &Removal, r: &RemovedArm) -> String {
+    format!(
+        "{} = {} was removed in {} ({}): the value that remains is {}{}; {SAVE_ADVICE}",
+        r.key, r.arm, g.release, g.why, r.remaining, g.instead_save
     )
 }
 
@@ -365,7 +384,7 @@ pub fn snapshot_refusal(calib: &serde_json::Value) -> Option<String> {
     let c = calib.as_object()?;
     all()
         .find(|(_, r)| c.get(r.field).and_then(|v| v.as_str()) == Some(r.variant))
-        .map(|(g, r)| format!("snapshot: {}", message(g, r)))
+        .map(|(g, r)| format!("snapshot: {}", save_message(g, r)))
 }
 
 /// The refusal for a saved battle made before one of these keys was saved (serde's `missing field` error `err` names its
@@ -374,5 +393,5 @@ pub fn snapshot_refusal(calib: &serde_json::Value) -> Option<String> {
 pub fn missing_field_refusal(calib: &serde_json::Value, err: &str) -> Option<String> {
     let field = err.strip_prefix("missing field `")?.split('`').next()?;
     let (g, r) = all().find(|(_, r)| r.field == field && calib.get(field).is_none())?;
-    Some(format!("snapshot: saved before {} was saved, when it ran {}: {}", r.key, r.arm, message(g, r)))
+    Some(format!("snapshot: saved before {} was saved, when it ran {}: {}", r.key, r.arm, save_message(g, r)))
 }

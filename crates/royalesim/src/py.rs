@@ -1619,7 +1619,7 @@ impl Battle {
                 .iter()
                 .map(|n| {
                     let i = db.index(n).ok_or_else(|| {
-                        let why = db.rejected.iter().find(|(r, _)| r == n).map(|(_, w)| w.as_str()).unwrap_or("not in cards.json");
+                        let why = db.rejected.iter().find(|(r, _)| r == n).map_or_else(|| format!("not in the card table {}", CardDb::table_file_name(table)), |(_, w)| w.clone());
                         BuildError::Value(format!("card {n:?} is not simulable: {why}"))
                     })?;
                     if is_tower(&db.get(i).name) {
@@ -1668,7 +1668,7 @@ impl Battle {
         }
         let tower_lvl = tower_level.unwrap_or(card_lvl);
         for name in [KING_TOWER, PRINCESS_TOWER] {
-            let idx = db.index(name).ok_or_else(|| BuildError::Runtime(format!("cards.json has no {name}")))?;
+            let idx = db.index(name).ok_or_else(|| BuildError::Runtime(format!("the card table {} has no {name}", CardDb::table_file_name(table))))?;
             db.check_levels(idx, tower_lvl).map_err(|e| BuildError::Value(format!("tower_level {tower_lvl}: {e}")))?;
         }
         let id_of_idx = ids_of_indices(&db, &catalogue);
@@ -1726,6 +1726,31 @@ impl Battle {
     fn battle_calib(&self) -> Result<Calib, String> {
         selected_calib(self.calib.as_ref(), self.path_search, self.ground_y_clamp, self.ground_deploy_point, self.death_spawn_pushback, self.tap_snap)
     }
+
+    /// The card table this object's battles run (cards.CARD_TABLE, as `build` read it).
+    fn table(&self) -> crate::state::CardTable {
+        self.calib.as_ref().map_or_else(|| crate::state::Calib::shipped().card_table, |c| c.card_table)
+    }
+}
+
+/// WHY `Battle.load` REFUSES A SAVE MADE ON ANOTHER CARD TABLE, and the remedy: a save is restored on the table it ran,
+/// and a Battle runs one table, so the Battle to load it in is one built on the save's table. A save made by RoyaleSim
+/// 0.1.64 or older with no table chosen ran the 15.535.29 table, the default then; the default since 0.1.65 is the
+/// 16.635 one, so that is the common case and the message names it.
+fn table_mismatch(saved: crate::state::CardTable, mine: crate::state::CardTable) -> String {
+    let older = if saved == crate::state::CardTable::Client15535 {
+        " (the 15.535.29 table: every save made by RoyaleSim 0.1.64 or older with no cards.CARD_TABLE chosen ran it)"
+    } else {
+        ""
+    };
+    format!(
+        r#"snapshot was saved on card table {} ({}){older}, and this Battle runs card table {} ({}): a save is restored only on the table it ran. To load it, build the Battle with calibration_overrides={{"cards.CARD_TABLE": "\"{}\""}}"#,
+        saved.calibration_name(),
+        saved.version(),
+        mine.calibration_name(),
+        mine.version(),
+        saved.calibration_name(),
+    )
 }
 
 /// THE CALIBRATION A `Battle` RUNS: the experiment's (`calibration_overrides`) or the ledger's, then the arms the
@@ -1776,7 +1801,9 @@ pub fn selected_calib(
 #[pymethods]
 impl Battle {
     /// `card_names`: the catalogue, in card-id order (None = every simulable
-    /// non-tower card in cards.json order, the Mirror (code 6) and the cards that
+    /// non-tower card of the card table (calibration cards.CARD_TABLE: the 16.635
+    /// client's unless `calibration_overrides` names another; `card_table()`) in
+    /// catalogue order (CATALOGUE_ORDER first), the Mirror (code 6) and the cards that
     /// travel under ground (the Miner, the Goblin Drill, code 5) included; module doc,
     /// SPELLS). `slot_of_k[team][k]` names engine tower
     /// k (0 king, 1 engine-Left princess, 2 engine-Right) as a protocol TowerSlot.
@@ -1968,7 +1995,7 @@ impl Battle {
     /// the tower is alive. A `team` troop may not be placed inside the rect of any
     /// ALIVE tower of the other team (nor in the river band, save a fallen lane's bridge under
     /// arena.TERRITORY_MODEL = enemy_tower_no_deploy_rects_open_bridge). Sizes are this
-    /// object's cards.json `no_deploy_size_tiles`; centres are the engine's tower
+    /// object's card table's `no_deploy_size_tiles`; centres are the engine's tower
     /// positions.
     fn tower_no_deploy_rects(&self) -> PyResult<Vec<Vec<[i32; 4]>>> {
         let a = Arena::shipped();
@@ -1976,7 +2003,7 @@ impl Battle {
             self.cards
                 .index(n)
                 .and_then(|i| self.cards.get(i).no_deploy_size)
-                .ok_or_else(|| PyRuntimeError::new_err(format!("{n} has no no_deploy_size_tiles in cards.json")))
+                .ok_or_else(|| PyRuntimeError::new_err(format!("{n} has no no_deploy_size_tiles in the card table {}", self.cards.version)))
         };
         let (ks, ps) = (size(KING_TOWER)?, size(PRINCESS_TOWER)?);
         Ok([Team::Blue, Team::Red]
@@ -2510,8 +2537,16 @@ impl Battle {
     /// Restore a snapshot against this object's card data. Every card in a hand,
     /// the queue, the pending spawns or on the board (crown towers aside) must be in
     /// the catalogue (`catalogue_violation`). A snapshot carries its own Calib, so
-    /// a territory model other than this build's is refused too.
+    /// a territory model other than this build's is refused too, and so is a save
+    /// made on another card table than this object's (`table_mismatch`, which says
+    /// how to build a Battle that loads it).
     fn load(&mut self, blob: &[u8]) -> PyResult<()> {
+        // cards.CARD_TABLE: a save names the table it ran (a removed one is refused by name here).
+        let saved = crate::state::saved_card_table(blob).map_err(PyValueError::new_err)?;
+        let mine = self.table();
+        if saved != mine {
+            return Err(PyValueError::new_err(table_mismatch(saved, mine)));
+        }
         let s = BattleState::load_with(blob, self.cards.clone(), Arena::shipped()).map_err(PyValueError::new_err)?;
         catalogue_violation(&s, &self.id_of_idx).map_err(PyValueError::new_err)?;
         if s.config().calib.territory_model != crate::state::Calib::shipped().territory_model {

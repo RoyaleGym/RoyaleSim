@@ -6553,6 +6553,25 @@ impl CardTable {
         .find(|(version, _)| *version == v)
         .map(|(_, t)| t)
     }
+
+    /// The `version` of the table's file (the inverse of `of_version`).
+    pub fn version(self) -> &'static str {
+        use crate::card as c;
+        match self {
+            CardTable::Client15535 => c::CARDS_15535_VERSION,
+            CardTable::Client160402017Install => c::CARDS_160402017_INSTALL_VERSION,
+            CardTable::Client160635007Nov03 => c::CARDS_160635007_20261103_VERSION,
+        }
+    }
+
+    /// The table's cards.CARD_TABLE value, as the ledger and `calibration_overrides` spell it.
+    pub fn calibration_name(self) -> &'static str {
+        match self {
+            CardTable::Client15535 => "client15535",
+            CardTable::Client160402017Install => "client160402017",
+            CardTable::Client160635007Nov03 => "client160635007_20261103",
+        }
+    }
 }
 
 /// THE CARD DATA A BATTLE RUNS (calibration cards.CLIENT16402_VALUES): `cards` itself under the
@@ -47268,6 +47287,9 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("hide_rise_law".into(), serde_json::to_value(RiseLaw::EngineRisingPhase).map_err(|e| e.to_string())?);
     sh.insert("area_buff_source_binding".into(), serde_json::to_value(AreaBuffSourceBinding::NotRead).map_err(|e| e.to_string())?);
     sh.insert("card_values".into(), serde_json::to_value(CardValuesArm::None).map_err(|e| e.to_string())?);
+    // cards.CARD_TABLE: a format-3 battle ran the table every battle ran before the key was saved (`card_table_default`),
+    // whatever the ledger ships now (the same rule), so its migrated save names that table.
+    sh.insert("card_table".into(), serde_json::to_value(card_table_default()).map_err(|e| e.to_string())?);
     // The targeting and combat keys of the chase drop, the leap, the minimum range, the first tower
     // pick, the tower's cancel range and the far hit: a format-3 battle ran none of them; it keeps
     // that whatever the ledger ships (the same rule).
@@ -47889,8 +47911,9 @@ fn repo_cards(t: CardTable) -> Result<Arc<CardDb>, String> {
 
 /// The card table a `save()` blob's own calibration names (cards.CARD_TABLE), read before the blob is: a blob saved
 /// before the key existed names none and ran the 15.535.29 table. One that names a table since removed is refused by
-/// name (removed_arms.rs, through `snapshot_error`).
-fn saved_card_table(bytes: &[u8]) -> Result<CardTable, String> {
+/// name (removed_arms.rs, through `snapshot_error`). py.rs `Battle.load` reads it too, to refuse a save made on another
+/// table than its Battle's with the remedy.
+pub(crate) fn saved_card_table(bytes: &[u8]) -> Result<CardTable, String> {
     #[derive(serde::Deserialize)]
     struct TableOnly {
         #[serde(default = "card_table_default")]
@@ -48044,8 +48067,8 @@ impl BattleState {
         serde_json::to_vec(&snap).expect("snapshot serializes")
     }
 
-    /// Rebuild a battle from `save()` bytes against the card table its own calibration names (cards.CARD_TABLE:
-    /// the repository's data/derived/cards.json unless it ran another) and the shipped arena. Errors (never guesses)
+    /// Rebuild a battle from `save()` bytes against the card table its own calibration names (cards.CARD_TABLE,
+    /// `saved_card_table`: card.rs `CardDb::load_table`) and the shipped arena. Errors (never guesses)
     /// on a format mismatch, different card data or arena, or a failed hash self-check.
     pub fn load(bytes: &[u8]) -> Result<BattleState, String> {
         #[cfg(not(clash_plant = "card_table_unread"))]

@@ -193,6 +193,39 @@ def test_a_saved_battle_that_ran_a_removed_table_is_refused_saying_why():
     with pytest.raises(ValueError, match=r"client160402017_20261006.*removed in RoyaleSim 0\.1\.65") as e:
         b.load(json.dumps(blob).encode())
     assert "client160635007_20261103" in str(e.value), str(e.value)
+    assert "make the save again" in str(e.value), "a save's refusal gives the remedy a save has"
+    assert "name it instead" not in str(e.value), "an override's advice, which a save cannot take"
+
+
+def test_a_save_made_on_another_table_is_refused_naming_both_and_the_remedy():
+    """A SAVE IS RESTORED ON THE TABLE IT RAN (py.rs `Battle.load`, `table_mismatch`). A save made by RoyaleSim 0.1.64
+    or older with no table chosen ran the 15.535.29 table, the default then, as does one made since on client15535. In a
+    default Battle (the 16.635 table since 0.1.65) it is refused with a ValueError naming both tables and the override
+    that loads it, not the generic "different card data"; a Battle built with that override restores it exactly. A save
+    made before the key was saved (no card_table in its calibration) ran the same table and is refused the same way."""
+    old = battle("client15535")
+    old.reset(0, [[0] * 8, [1] * 8], 0, 200, [10_000, 10_000], None, [])
+    old.step([], 20)
+    blob, h = old.save(), old.state_hash()
+    remedy = 'calibration_overrides={"cards.CARD_TABLE": "\\"client15535\\""}'
+    pre_key = json.loads(blob)
+    del pre_key["calib"]["card_table"]
+    for saved in (blob, json.dumps(pre_key).encode()):
+        with pytest.raises(ValueError, match="card table client15535") as e:
+            battle(None).load(saved)
+        msg = str(e.value)
+        for want in ("card table client15535 (cards-15535.1)", "client160635007_20261103 (cards-160635007-20261103.1)",
+                     "RoyaleSim 0.1.64 or older", remedy):
+            assert want in msg, (want, msg)
+        assert "different card data" not in msg, msg
+    again = battle("client15535")
+    again.load(blob)
+    assert again.state_hash() == h, "the Battle the remedy builds restores the save"
+    # the other way round: a 16.635 save in a 15.535.29 Battle names the 16.635 table's override
+    new = battle(None)
+    new.reset(0, [[0] * 8, [1] * 8], 0, 200, [10_000, 10_000], None, [])
+    with pytest.raises(ValueError, match=r'"cards\.CARD_TABLE": "\\"client160635007_20261103\\""'):
+        battle("client15535").load(new.save())
 
 
 def test_a_table_the_key_does_not_list_is_refused():

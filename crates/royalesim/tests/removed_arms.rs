@@ -6,8 +6,9 @@
 //! WHAT IS PINNED, on charge.CHARGED_HIT_TIMING = first_attack_pass_no_windup (removed; client16402_after_a_charged_step
 //! remains):
 //!   1. a calibration override naming the arm is refused, the error naming all four;
-//!   2. a saved battle whose calibration carries the arm's variant is refused at load, the error naming all four; and
-//!      (2b) one saved before a removed arm's key was saved (its field missing, the old default) likewise;
+//!   2. a saved battle whose calibration carries the arm's variant is refused at load, the error naming all four and
+//!      ending with the remedy a save has (`SAVE_ADVICE`); and (2b) one saved before a removed arm's key was saved (its
+//!      field missing, the old default) likewise;
 //!   3. the tables: every row of every removal (`REMOVALS`) names a ledger key, its remaining value is the ledger's shipped
 //!      value, its arm is not one of the key's candidates, and no (key, arm) is listed twice;
 //!   4. a later release's row says its own release: spawner.ABILITY_BOMB_FUSE = client15535_tick_after_fuse (removed in
@@ -18,7 +19,7 @@
 mod common;
 
 use common::*;
-use royalesim::removed_arms::{refusal, ARMS_REMOVED_IN, ARMS_REMOVED_IN_0_1_65, REMOVALS, REMOVED_ARMS};
+use royalesim::removed_arms::{refusal, ARMS_REMOVED_IN, ARMS_REMOVED_IN_0_1_65, REMOVALS, REMOVED_ARMS, SAVE_ADVICE};
 use royalesim::state::{BattleState, Calib};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -60,6 +61,7 @@ fn a_saved_battle_carrying_a_removed_arm_is_refused_by_name() {
     *field = serde_json::Value::String(VARIANT.to_string());
     let e = BattleState::load(&serde_json::to_vec(&v).unwrap()).expect_err("a save carrying a removed arm loaded");
     names_all_four(&e);
+    assert!(e.ends_with(SAVE_ADVICE), "a save's refusal does not end with the save's remedy: {e}");
 }
 
 /// (2b) a save made before collision.GUARD_PRESS_CONTACT was saved (the field missing: such a battle ran `pushed`, the
@@ -74,6 +76,7 @@ fn a_save_made_before_a_removed_arms_key_was_saved_is_refused_by_name() {
     for want in ["collision.GUARD_PRESS_CONTACT", "pushed", ARMS_REMOVED_IN, "client16402_unpushed_attacking"] {
         assert!(e.contains(want), "the refusal does not name {want:?}: {e}");
     }
+    assert!(e.ends_with(SAVE_ADVICE), "a save's refusal does not end with the save's remedy: {e}");
 }
 
 /// (3)

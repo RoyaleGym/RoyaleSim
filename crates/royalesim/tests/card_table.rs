@@ -6,7 +6,8 @@
 //!      15.535.29 one (473);
 //!   2. the 16.402 client's tables with its 2026-10-06 and 2026-10-19 content updates (client160402017_20261006,
 //!      client160402017_20261019) were removed in RoyaleSim 0.1.65: an override naming either, and a saved battle that
-//!      ran either, is refused with an error that names the table, that release and the current client's table;
+//!      ran either, is refused with an error that names the table, that release and the current client's table (a
+//!      save's ending with the remedy a save has, `SAVE_ADVICE`, not the override's advice);
 //!   3. a battle saved under each arm restores on its table (`BattleState::load`);
 //!   4. the install-time arm (client160402017, content 16.402.2) loads that table, with the values from before the
 //!      2026-10-06 update (the Royal Ghost's 473, the Skeletons' 700 ring, where the 16.635 table carries 450 and 500)
@@ -28,7 +29,7 @@ use royalesim::card::{
     EMBEDDED_CARDS_160635007_20261103_JSON,
 };
 use royalesim::fixed::milli;
-use royalesim::removed_arms::ARMS_REMOVED_IN_0_1_65;
+use royalesim::removed_arms::{ARMS_REMOVED_IN_0_1_65, SAVE_ADVICE};
 use royalesim::state::{BattleConfig, BattleState, Calib, CardTable};
 use std::collections::BTreeMap;
 
@@ -58,6 +59,12 @@ fn says_why(e: &str, name: &str) {
     }
 }
 
+/// A save's refusal ends with the remedy a save has (`SAVE_ADVICE`), not the override's advice to name the current table.
+fn advises_a_save(e: &str) {
+    assert!(e.ends_with(SAVE_ADVICE), "a save's refusal does not end with the save's remedy: {e}");
+    assert!(!e.contains("name it instead"), "a save's refusal gives an override's advice: {e}");
+}
+
 /// (1)
 #[test]
 fn the_ledger_ships_the_16635_table() {
@@ -77,6 +84,7 @@ fn an_override_naming_a_removed_table_is_refused_saying_why() {
     for (name, _) in REMOVED {
         let e = try_arm(name).expect_err("a removed table loaded");
         says_why(&e, name);
+        assert!(e.contains("name it instead"), "an override's refusal does not say what to name: {e}");
         assert_eq!(CardTable::from_calibration_name(name), None, "{name} still parses");
     }
     // the ledger's candidates no longer list them
@@ -101,10 +109,12 @@ fn a_saved_battle_that_ran_a_removed_table_is_refused_saying_why() {
         let edited = serde_json::to_vec(&v).unwrap();
         let e = BattleState::load(&edited).err().unwrap_or_else(|| panic!("a save that ran {name} loaded"));
         says_why(&e, name);
+        advises_a_save(&e);
         let e = BattleState::load_with(&edited, s.config().cards.clone(), royalesim::arena::Arena::shipped())
             .err()
             .unwrap_or_else(|| panic!("a save that ran {name} loaded on explicit cards"));
         says_why(&e, name);
+        advises_a_save(&e);
     }
 }
 

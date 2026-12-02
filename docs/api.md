@@ -128,7 +128,10 @@ Without it the rows are exactly as before. They are:
   with no buff, 0 frozen). A charge is not a buff and is in `charge`.
 - `jumping`: 1 while the unit leaps over the river.
 
-**Saving.** `save()` returns bytes, and `load(blob)` restores them into a Battle with the same cards.
+**Saving.** `save()` returns bytes, and `load(blob)` restores them into a Battle with the same cards. A save made on
+another card table raises ValueError naming both tables and the override that loads it. A save made by RoyaleSim 0.1.64
+or older with no table chosen ran the 15.535.29 table, so it loads in a Battle built with
+`calibration_overrides={"cards.CARD_TABLE": '"client15535"'}`.
 
 **Play delay.** `set_command_delay_ticks(blue, red)` makes a play land that many ticks after it is sent, like the
 real client. `pending_commands()` lists what is waiting.
