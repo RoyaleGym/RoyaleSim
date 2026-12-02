@@ -1,13 +1,24 @@
 """Check an INSTALLED royalesim the way a new user meets it: away from any checkout.
 
 CI runs this from an empty folder after `pip install royalesim` from a built wheel. It fails (exit 1) unless the
-engine loads its full compiled-in card table, the shipped data folder is complete, and a battle runs.
+engine loads its full compiled-in card table, the shipped data folder is complete (the default table's file included,
+the very text a default Battle reads), and a battle runs.
 """
 
 import json
 import sys
 
 import royalesim
+
+#: The file of the table a Battle runs with no override (tools/stage_wheel_data.py `DEFAULT_TABLE`).
+DEFAULT_TABLE = "derived/cards-160635007-20261103.json"
+
+
+def fnv1a64(data: bytes) -> str:
+    h = 0xCBF29CE484222325
+    for b in data:
+        h = ((h ^ b) * 0x100000001B3) % 2**64
+    return f"{h:016x}"
 
 
 def main() -> int:
@@ -20,10 +31,12 @@ def main() -> int:
     if source != "embedded":
         errors.append(f"card table source is {source!r}, not the compiled-in table")
     data = royalesim.data_dir()
-    for f in ["calibration.json", "derived/arena.json", "derived/cards.json", "derived/globals.json"]:
+    for f in ["calibration.json", "derived/arena.json", "derived/cards.json", DEFAULT_TABLE, "derived/globals.json"]:
         if not (data / f).is_file():
             errors.append(f"{data / f} is missing")
     b = royalesim.Battle(card_names=None, slot_of_k=[[0, 1, 2], [0, 1, 2]])
+    if (data / DEFAULT_TABLE).is_file() and fnv1a64((data / DEFAULT_TABLE).read_bytes()) != b.card_table_fnv1a64():
+        errors.append(f"{data / DEFAULT_TABLE} is not the table a default Battle reads ({b.card_table()})")
     catalogue = json.loads(b.catalogue_json())
     if len(catalogue) < 100:
         errors.append(f"the catalogue has {len(catalogue)} cards, not the full table")

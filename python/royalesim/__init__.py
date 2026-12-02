@@ -24,8 +24,9 @@ def data_dir() -> Path:
     always the copy shipped inside the package: a wheel never looks at the machine it was built on. The engine reads
     its card table the same way: a checkout build reads the table's file under the checkout's ``derived/`` when it
     exists; a wheel runs the copy compiled into it. A Battle runs the 16.635 client's table unless calibration
-    ``cards.CARD_TABLE`` names another (``royalesim.card_table_source()``); ``derived/cards.json`` shipped here is the
-    15.535.29 table, ``cards.CARD_TABLE = "client15535"``.
+    ``cards.CARD_TABLE`` names another (``royalesim.card_table_source()``): its file here is
+    ``derived/cards-160635007-20261103.json``. ``derived/cards.json`` is the 15.535.29 table,
+    ``cards.CARD_TABLE = "client15535"``. A wheel's folder carries both (tools/stage_wheel_data.py).
     """
     built = getattr(_native, "BUILD_DATA_DIR", None)
     if built is not None and (Path(built) / "derived" / "cards.json").is_file():
