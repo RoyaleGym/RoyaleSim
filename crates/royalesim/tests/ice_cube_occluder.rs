@@ -176,9 +176,14 @@ fn under_client16635_occluder_box_a_walker_routes_around_a_standing_cube_from_it
     assert!(through.is_empty(), "the Giant's walk crosses the standing cube's box {b:?} (frames {first}..={last}): {through:?}");
 }
 
-/// The candidate arm keeps the replan law: the cube is in its side's epoch under it as under client16635_ground_replan.
+/// The arm reads by its ledger name; the cube that stamped no box, client16635_ground_replan, is refused by name (removed
+/// in RoyaleSim 0.1.65, src/removed_arms.rs).
 #[test]
 fn client16635_occluder_box_reads_by_its_ledger_name() {
     assert_eq!(IceCubeReplan::from_calibration_name("client16635_occluder_box"), Some(IceCubeReplan::Client16635OccluderBox));
-    assert_eq!(IceCubeReplan::from_calibration_name("client16635_ground_replan"), Some(IceCubeReplan::Client16635GroundReplan));
+    assert_eq!(IceCubeReplan::from_calibration_name("client16635_ground_replan"), None);
+    let o: std::collections::BTreeMap<String, String> =
+        [("pathfinding.ICE_CUBE_REPLAN".to_string(), "\"client16635_ground_replan\"".to_string())].into_iter().collect();
+    let e = royalesim::state::Calib::shipped_with_overrides(&o).expect_err("the removed arm loaded");
+    assert!(e.contains("RoyaleSim 0.1.65") && e.contains("client16635_occluder_box"), "{e}");
 }

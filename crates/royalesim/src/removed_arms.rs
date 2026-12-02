@@ -1,14 +1,22 @@
 //! THE ARMS RoyaleSim NO LONGER RUNS: the older clients' mechanics, removed when the engine came to model the newest
-//! client (16.635) alone. Each row names its ledger key, the removed arm, the `Calib` field and enum variant that carried
-//! it, and the value that remains (the shipped one). A battle that names a removed arm is refused, never run on another
-//! value in its place, on both ways in:
+//! client (16.635) alone, and the arms removed with later releases (`REMOVALS`: the release and the reason of each
+//! group). Each row names its ledger key, the removed arm, the `Calib` field and enum variant that carried it, and the
+//! value that remains (the shipped one). A battle that names a removed arm is refused, never run on another value in its
+//! place, on both ways in:
 //!   1. a calibration override, or a ledger, whose `section.KEY` names the arm (state.rs `pick`);
-//!   2. a saved battle (`BattleState::save`) whose calibration carries the arm's variant (state.rs `load_with`).
+//!   2. a saved battle (`BattleState::save`) whose calibration carries the arm's variant (state.rs `load_with`,
+//!      `saved_card_table`).
 //!
 //! The error names the key, the arm, the release that removed it and the value that remains (`refusal`).
 
-/// The release that removed the arms below.
+/// The release that removed the arms of `REMOVED_ARMS`.
 pub const ARMS_REMOVED_IN: &str = "RoyaleSim 0.1.62";
+
+/// The release that removed the arms of `REMOVED_ARMS_0_1_65` and `REFUTED_ARMS_0_1_65`.
+pub const ARMS_REMOVED_IN_0_1_65: &str = "RoyaleSim 0.1.65";
+
+/// Why an older client's arm went, as its refusal says it.
+const OLDER_CLIENT: &str = "it ran an older client's mechanics; the engine models client 16.635 only";
 
 /// One removed arm.
 #[derive(Clone, Copy, Debug)]
@@ -275,34 +283,81 @@ pub const REMOVED_ARMS: &[RemovedArm] = &[
 ];
 // END REMOVED_ARMS
 
-fn message(r: &RemovedArm) -> String {
+/// THE OLDER CLIENTS' ARMS REMOVED IN RoyaleSim 0.1.65. The first five acted only under match.TICK_ORDER =
+/// client_sequential_strike or movement.DYING_UNIT_VISIBILITY = client_doomed_static, both removed in RoyaleSim 0.1.62, and
+/// were inert since; their keys stay, read at their shipped values. spawner.ABILITY_BOMB_FUSE's is client 15.535.29's
+/// fuse, a tick shorter than the one 16.402 and 16.635 measured.
+pub const REMOVED_ARMS_0_1_65: &[RemovedArm] = &[
+    RemovedArm { key: "combat.PASS_KILL_CHASE", arm: "client15535_chaser_reads_pass", field: "pass_kill_chase", variant: "Client15535ChaserReadsPass", remaining: "client15535_chaser_past_keep_reads_pass" },
+    RemovedArm { key: "combat.KAMIKAZE_LAUNCH_PASS", arm: "client15535_gone_at_launch", field: "kamikaze_launch_pass", variant: "Client15535GoneAtLaunch", remaining: "client15535_launcher_reads_start_undoomed" },
+    RemovedArm { key: "combat.KAMIKAZE_LAUNCH_PASS", arm: "client15535_launcher_reads_start", field: "kamikaze_launch_pass", variant: "Client15535LauncherReadsStart", remaining: "client15535_launcher_reads_start_undoomed" },
+    RemovedArm { key: "movement.STRUCK_CONTACT_ORDER", arm: "client15535_after_striker", field: "struck_contact_order", variant: "Client15535AfterStriker", remaining: "client15535_before_pass" },
+    RemovedArm { key: "movement.DOOMED_OWN_UPDATE", arm: "client15535_kamikaze_stays", field: "doomed_own_update", variant: "Client15535KamikazeStays", remaining: "client15535_struck_stays" },
+    RemovedArm { key: "spawner.ABILITY_BOMB_FUSE", arm: "client15535_tick_after_fuse", field: "ability_bomb_fuse", variant: "Client15535TickAfterFuse", remaining: "client16402_two_ticks_after_fuse" },
+];
+
+/// THE ARMS CLIENT 16.635'S OWN BATTLES REFUTED, removed in RoyaleSim 0.1.65: the cube that only re-arms the replan, which
+/// the cube that also stamps its box replaced (parity r106).
+pub const REFUTED_ARMS_0_1_65: &[RemovedArm] = &[
+    RemovedArm { key: "pathfinding.ICE_CUBE_REPLAN", arm: "client16635_ground_replan", field: "ice_cube_replan", variant: "Client16635GroundReplan", remaining: "client16635_occluder_box" },
+];
+
+/// One release's removed arms, and why they went, as the refusal says it.
+#[derive(Clone, Copy, Debug)]
+pub struct Removal {
+    /// The release that removed them.
+    pub release: &'static str,
+    /// Why, in the refusal's parentheses.
+    pub why: &'static str,
+    /// What the refusal adds after the value that remains (empty, or text starting with a separator).
+    pub instead: &'static str,
+    /// The rows.
+    pub arms: &'static [RemovedArm],
+}
+
+/// EVERY REMOVAL, oldest release first. A (key, arm) is in one row of one of them.
+pub const REMOVALS: &[Removal] = &[
+    Removal { release: ARMS_REMOVED_IN, why: OLDER_CLIENT, instead: "", arms: REMOVED_ARMS },
+    Removal { release: ARMS_REMOVED_IN_0_1_65, why: OLDER_CLIENT, instead: "", arms: REMOVED_ARMS_0_1_65 },
+    Removal {
+        release: ARMS_REMOVED_IN_0_1_65,
+        why: "client 16.635's own battles refuted it",
+        instead: "",
+        arms: REFUTED_ARMS_0_1_65,
+    },
+];
+
+/// Every removed arm with its removal, in `REMOVALS`' order.
+pub fn all() -> impl Iterator<Item = (&'static Removal, &'static RemovedArm)> {
+    REMOVALS.iter().flat_map(|g| g.arms.iter().map(move |r| (g, r)))
+}
+
+fn message(g: &Removal, r: &RemovedArm) -> String {
     format!(
-        "{} = {} was removed in {} (it ran an older client's mechanics; the engine models client 16.635 only): the value \
-         that remains is {}",
-        r.key, r.arm, ARMS_REMOVED_IN, r.remaining
+        "{} = {} was removed in {} ({}): the value that remains is {}{}",
+        r.key, r.arm, g.release, g.why, r.remaining, g.instead
     )
 }
 
 /// The refusal for a ledger value `arm` of `key` (`section.KEY`), if that arm was removed.
 pub fn refusal(key: &str, arm: &str) -> Option<String> {
-    REMOVED_ARMS.iter().find(|r| r.key == key && r.arm == arm).map(message)
+    all().find(|(_, r)| r.key == key && r.arm == arm).map(|(g, r)| message(g, r))
 }
 
 /// The refusal for a saved battle whose calibration (`calib`, the snapshot's `calib` object) carries a removed arm's
-/// variant: the first such field, in the table's order.
+/// variant: the first such field, in the tables' order.
 pub fn snapshot_refusal(calib: &serde_json::Value) -> Option<String> {
     let c = calib.as_object()?;
-    REMOVED_ARMS
-        .iter()
-        .find(|r| c.get(r.field).and_then(|v| v.as_str()) == Some(r.variant))
-        .map(|r| format!("snapshot: {}", message(r)))
+    all()
+        .find(|(_, r)| c.get(r.field).and_then(|v| v.as_str()) == Some(r.variant))
+        .map(|(g, r)| format!("snapshot: {}", message(g, r)))
 }
 
 /// The refusal for a saved battle made before one of these keys was saved (serde's `missing field` error `err` names its
 /// field, absent from `calib`): such a battle ran the arm that was the key's then, the removed one, which a field missing
-/// once defaulted to.
+/// once defaulted to (the first row of that field, the oldest removal's).
 pub fn missing_field_refusal(calib: &serde_json::Value, err: &str) -> Option<String> {
     let field = err.strip_prefix("missing field `")?.split('`').next()?;
-    let r = REMOVED_ARMS.iter().find(|r| r.field == field && calib.get(field).is_none())?;
-    Some(format!("snapshot: saved before {} was saved, when it ran {}: {}", r.key, r.arm, message(r)))
+    let (g, r) = all().find(|(_, r)| r.field == field && calib.get(field).is_none())?;
+    Some(format!("snapshot: saved before {} was saved, when it ran {}: {}", r.key, r.arm, message(g, r)))
 }

@@ -7,7 +7,9 @@
 //! held him took a tower that tick), (11314, 13178) to (10667, 13224), (10017, 13237), (9367, 13242), (8717, 13243),
 //! (8067, 13244), (7417, 13244) on P + 11 .. P + 16 and his point (6686, 13178) on P + 17, the other lane's mirror; there
 //! he deploys to P + 35 and attacks from P + 37; the bomb's 332 (130 at level 11) on a Knight 3486 from it on P + 30, and
-//! the knockback ladder of 1800 from P + 31 (its first steps 245 and 247 on the diagonal: 250 capped).
+//! the knockback ladder of 1800 from P + 31 (its first steps 245 and 247 on the diagonal: 250 capped). Clients 16.402 and
+//! 16.635 run the bomb's fuse a tick longer (spawner.ABILITY_BOMB_FUSE = client16402_two_ticks_after_fuse, the arm the
+//! engine runs): the 332 on P + 31 and the ladder from P + 32.
 //!
 //! THE SCENE: the Mighty Miner held on the measured point 40 ticks, a red Knight held 2000 west of him (out of every crown
 //! tower's reach) until the bomb's tick; then the press.
@@ -16,7 +18,8 @@
 //! mighty_miner`):
 //!   - lane_switch_never -> `his_press_drops_a_bomb_and_takes_him_under_ground_to_the_other_lane` red;
 //!   - lane_under_at_trigger -> the same red (under ground on P + 10);
-//!   - lane_bomb_unpushed -> `his_bomb_strikes_and_pushes_twenty_ticks_after_the_trigger` red;
+//!   - lane_bomb_unpushed -> `his_bomb_strikes_and_pushes_twenty_one_ticks_after_the_trigger` red;
+//!   - ability_bomb_fuse_unread -> the same red (the 332 on P + 30);
 //!   - lane_first_step_unpushed -> `under_client16635_first_step_pushes_his_first_underground_step_pushes_a_knight_he_lands_on`
 //!     red.
 #![allow(unexpected_cfgs)]
@@ -25,7 +28,6 @@ mod common;
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::BattleState;
-use royalesim::state::AbilityBombFuse;
 use royalesim::{EntityId, Team};
 
 const DECK: [&str; 8] = ["MightyMiner", "Knight", "Archers", "Musketeer", "Fireball", "Arrows", "Minions", "Zap"];
@@ -50,13 +52,7 @@ struct Row {
 
 /// The scene, `ticks` rows from P + 1; the Knight held on its point through P + `hold_knight`.
 fn scene(ticks: u32, hold_knight: u32) -> (Vec<Row>, EntityId) {
-    scene_at(ticks, hold_knight, AbilityBombFuse::Client15535TickAfterFuse)
-}
-
-/// `scene` under spawner.ABILITY_BOMB_FUSE = `fuse`.
-fn scene_at(ticks: u32, hold_knight: u32, fuse: AbilityBombFuse) -> (Vec<Row>, EntityId) {
     let mut cfg = config();
-    cfg.calib.ability_bomb_fuse = fuse;
     cfg.decks = [DECK.iter().map(|s| s.to_string()).collect(), DECK.iter().map(|s| s.to_string()).collect()];
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
@@ -122,19 +118,6 @@ fn his_press_drops_a_bomb_and_takes_him_under_ground_to_the_other_lane() {
     assert!(!row(36).deploying && row(36).miner == row(35).miner, "P + 36: deployed, not moved");
 }
 
-#[test]
-fn his_bomb_strikes_and_pushes_twenty_ticks_after_the_trigger() {
-    let (rows, _) = scene(34, 30);
-    let row = |k: usize| rows[k - 1];
-    // The Knight stands in a princess tower's reach: its arrows (109) land too.
-    let lost: Vec<(usize, i32)> = (12..=34).map(|k| (k, row(k - 1).knight_hp - row(k).knight_hp)).filter(|(_, d)| *d != 0).collect();
-    let at30 = lost.iter().find(|r| r.0 == 30).map(|r| r.1);
-    assert!(matches!(at30, Some(332) | Some(441)), "the bomb's 332 (130 at level 11) on P + 30: {lost:?}");
-    assert!(lost.iter().all(|&(k, d)| k >= 30 || d == 109), "nothing but the towers' arrows before P + 30: {lost:?}");
-    let step = (row(31).knight.0 - row(30).knight.0, row(31).knight.1 - row(30).knight.1);
-    assert_eq!(step, (-250, 0), "P + 31: the ladder of 1800's first step, 250 capped, away from the bomb");
-}
-
 /// His button is a champion's (state.rs `champion_button`): reported so, and charged, before the press.
 #[test]
 fn his_button_is_a_champions() {
@@ -154,11 +137,12 @@ fn his_button_is_a_champions() {
 }
 
 /// spawner.ABILITY_BOMB_FUSE = client16402_two_ticks_after_fuse (client 16.402, parity's r63 census: the blow on the drop +
-/// 21, 2 of 2, where 15.535.29's came on the drop + 20): the bomb's 332 on P + 31, its ladder's first step on P + 32.
-/// Plant: ability_bomb_fuse_unread.
+/// 21, 2 of 2, where 15.535.29's came on the drop + 20, an arm removed in RoyaleSim 0.1.65): the bomb's 332 (130 at level
+/// 11) on P + 31, its ladder of 1800's first step on P + 32. The Knight stands in a princess tower's reach: its arrows (109)
+/// land too. Plants: ability_bomb_fuse_unread, lane_bomb_unpushed.
 #[test]
-fn under_client16402_two_ticks_after_fuse_his_bomb_strikes_a_tick_later() {
-    let (rows, _) = scene_at(35, 31, AbilityBombFuse::Client16402TwoTicksAfterFuse);
+fn his_bomb_strikes_and_pushes_twenty_one_ticks_after_the_trigger() {
+    let (rows, _) = scene(35, 31);
     let row = |k: usize| rows[k - 1];
     let lost: Vec<(usize, i32)> = (12..=35).map(|k| (k, row(k - 1).knight_hp - row(k).knight_hp)).filter(|(_, d)| *d != 0).collect();
     let at31 = lost.iter().find(|r| r.0 == 31).map(|r| r.1);
@@ -315,7 +299,6 @@ fn the_shipped_arm_is_client16635_dropped() {
 #[allow(clippy::type_complexity)]
 fn trigger_hit(arm: royalesim::state::LaneSwitchUnderTick, put_after: u32) -> (i32, i32, ((i32, i32), bool), ((i32, i32), bool)) {
     let mut cfg = config();
-    cfg.calib.ability_bomb_fuse = AbilityBombFuse::Client15535TickAfterFuse;
     cfg.calib.lane_switch_under_tick = arm;
     cfg.decks = [DECK.iter().map(|s| s.to_string()).collect(), DECK.iter().map(|s| s.to_string()).collect()];
     cfg.card_level = [11, 11];
@@ -370,7 +353,6 @@ fn under_client16635_trigger_tick_a_shot_on_the_trigger_tick_does_not_land() {
 #[allow(clippy::type_complexity)]
 fn tunnel_rows(arm: royalesim::state::LaneSwitchTarget) -> (Vec<(Option<EntityId>, royalesim::entity::AttackPhase, i32, bool)>, EntityId) {
     let mut cfg = config();
-    cfg.calib.ability_bomb_fuse = AbilityBombFuse::Client15535TickAfterFuse;
     cfg.calib.lane_switch_target = arm;
     cfg.decks = [DECK.iter().map(|s| s.to_string()).collect(), DECK.iter().map(|s| s.to_string()).collect()];
     cfg.card_level = [11, 11];

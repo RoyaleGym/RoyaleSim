@@ -13,8 +13,10 @@
 //! The scene: tests/death_bomb.rs's: a Blue Giant Skeleton put down on Red's princess tower and killed. Pinned: the ticks
 //! from the death to the tower's hit, under containers the fuse's ticks and one more.
 //!
-//! A BOMB A BUTTON DROPS (the Mighty Miner's, `CardDef::dropped_by_ability`) keeps the tick after its fuse under both arms
-//! (client 15.535.29, sp-champ-MightyMiner-s0 t226): tests/mighty_miner.rs's scene, its bomb's 332 on the Knight on P + 30.
+//! A BOMB A BUTTON DROPS (the Mighty Miner's, `CardDef::dropped_by_ability`) is timed by spawner.ABILITY_BOMB_FUSE, under
+//! both arms of this key: its fuse a tick longer (client16402_two_ticks_after_fuse; the tick after the fuse, client
+//! 15.535.29's sp-champ-MightyMiner-s0 t226, was removed in RoyaleSim 0.1.65): tests/mighty_miner.rs's scene, its bomb's
+//! 332 on the Knight on P + 31.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -69,8 +71,6 @@ fn miner_bomb_row(arm: DeathBombTimingScope) -> u32 {
     let deck: Vec<String> = ["MightyMiner", "Knight", "Archers", "Musketeer", "Fireball", "Arrows", "Minions", "Zap"].iter().map(|s| s.to_string()).collect();
     let mut cfg = config();
     cfg.calib.death_bomb_timing_scope = arm;
-    // the 15.535.29 scene's fuse (spawner.ABILITY_BOMB_FUSE's old arm; tests/mighty_miner.rs holds the new one)
-    cfg.calib.ability_bomb_fuse = royalesim::state::AbilityBombFuse::Client15535TickAfterFuse;
     cfg.decks = [deck.clone(), deck];
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
@@ -99,7 +99,7 @@ fn miner_bomb_row(arm: DeathBombTimingScope) -> u32 {
 
 /// No plant: a timed bomb lands on this tick too (the header).
 #[test]
-fn a_bomb_a_button_drops_lands_on_the_tick_after_its_fuse_under_either_arm() {
-    assert_eq!(miner_bomb_row(DeathBombTimingScope::Containers), 30, "containers: the Mighty Miner's bomb on P + 30");
-    assert_eq!(miner_bomb_row(DeathBombTimingScope::Client15535EveryBomb), 30, "client15535_every_bomb: the Mighty Miner's bomb on P + 30");
+fn a_bomb_a_button_drops_lands_on_its_own_fuse_under_either_arm() {
+    assert_eq!(miner_bomb_row(DeathBombTimingScope::Containers), 31, "containers: the Mighty Miner's bomb on P + 31");
+    assert_eq!(miner_bomb_row(DeathBombTimingScope::Client15535EveryBomb), 31, "client15535_every_bomb: the Mighty Miner's bomb on P + 31");
 }

@@ -12,12 +12,15 @@
 //! No building comes or goes while they walk.
 //!
 //! WHAT IS PINNED, per Barbarian, on every tick its route stays the same (a "hold"):
-//!   1. client16635_ground_replan: some holds change the segment, each on the tick after the cube's first frame or two
-//!      ticks after its last, each to the direction from the start-of-tick position toward the kept next waypoint;
-//!   2. the shipped arm is client16635_occluder_box (parity r106), which keeps this law and stamps the cube's box.
+//!   1. the shipped client16635_occluder_box (the Barbarians walk the other lane, so the cube's box leaves their routes as
+//!      they were): some holds change the segment, each on the tick after the cube's first frame or two ticks after its
+//!      last, each to the direction from the start-of-tick position toward the kept next waypoint;
+//!   2. the shipped arm is client16635_occluder_box (parity r106), which keeps this law and stamps the cube's box
+//!      (tests/ice_cube_occluder.rs). client16635_ground_replan, the cube that stamped no box (parity r102 to r106), was
+//!      removed in RoyaleSim 0.1.65.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test ice_cube_replan`):
-//!   * `ice_cube_arms_no_replan` -- the new arm's cube still arms nothing: (1) goes red.
+//!   * `ice_cube_arms_no_replan` -- the cube arms nothing: (1) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -192,20 +195,20 @@ fn restarts(rows: &[Vec<Row>]) -> Vec<Restart> {
 
 /// (1) Plant: ice_cube_arms_no_replan.
 #[test]
-fn under_client16635_ground_replan_the_cube_restarts_the_walkers_segments_on_its_first_frame_plus_1_or_last_plus_2() {
-    let run = scene(IceCubeReplan::Client16635GroundReplan);
+fn the_cube_restarts_the_walkers_segments_on_its_first_frame_plus_1_or_last_plus_2() {
+    let run = scene(IceCubeReplan::Client16635OccluderBox);
     let (first, last) = (run.first.expect("the scene drifted: no cube"), run.last.expect("the scene drifted: no cube"));
     assert!(last + 3 < TICKS, "the scene drifted: the cube stood to the end ({first}..{last})");
     let got = restarts(&run.rows);
-    assert!(!got.is_empty(), "new arm: no Barbarian's segment restarted when the cube came or went ({first}..{last})");
+    assert!(!got.is_empty(), "no Barbarian's segment restarted when the cube came or went ({first}..{last})");
     let off: Vec<_> = got.iter().filter(|r| r.1 != first + 1 && r.1 != last + 2).collect();
-    assert!(off.is_empty(), "new arm: a restart off the cube's first frame + 1 ({}) and last frame + 2 ({}): {off:?}", first + 1, last + 2);
+    assert!(off.is_empty(), "a restart off the cube's first frame + 1 ({}) and last frame + 2 ({}): {off:?}", first + 1, last + 2);
     let bent: Vec<_> = got.iter().filter(|r| r.3 != r.4).collect();
-    assert!(bent.is_empty(), "new arm: a restart did not refreeze from the start-of-tick position: {bent:?}");
+    assert!(bent.is_empty(), "a restart did not refreeze from the start-of-tick position: {bent:?}");
 }
 
-/// Since parity r106 for clients 16.402 and 16.635 (client16635_ground_replan from parity r102): the arm that keeps this
-/// replan law and stamps the cube's box (tests/ice_cube_occluder.rs).
+/// Since parity r106 for clients 16.402 and 16.635 (client16635_ground_replan from parity r102, removed in RoyaleSim
+/// 0.1.65): the arm that keeps this replan law and stamps the cube's box (tests/ice_cube_occluder.rs).
 #[test]
 fn the_shipped_arm_is_client16635_occluder_box() {
     assert_eq!(

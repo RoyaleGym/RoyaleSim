@@ -758,9 +758,7 @@ pub struct Calib {
     /// SNAPSHOT_FORMAT 20; the default is the old arm, `MeleeOnly`, what a battle saved before it ran.
     #[serde(default = "reflect_ranged_default")]
     pub reflect_ranged: ReflectRanged,
-    /// spawner.ABILITY_BOMB_FUSE (the fuse of the bomb a lane switch drops, the Mighty Miner's, `fire_ability`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
-    /// `Client15535TickAfterFuse`, what a battle saved before it ran.
-    #[serde(default = "ability_bomb_fuse_default")]
+    /// spawner.ABILITY_BOMB_FUSE (the fuse of the bomb a lane switch drops, the Mighty Miner's, `fire_ability`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ability_bomb_fuse: AbilityBombFuse,
     /// status.DEFLECT_BUFF_LANDING (when and for how long the Monk's Deflect buff lands, `fire_ability`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `AtTrigger`, what a battle saved before it ran.
@@ -3072,10 +3070,6 @@ fn reflect_ranged_default() -> ReflectRanged {
     ReflectRanged::MeleeOnly
 }
 
-fn ability_bomb_fuse_default() -> AbilityBombFuse {
-    AbilityBombFuse::Client15535TickAfterFuse
-}
-
 fn deflect_buff_landing_default() -> DeflectBuffLanding {
     DeflectBuffLanding::AtTrigger
 }
@@ -4231,13 +4225,11 @@ calib_enum!(
         /// Client 16.635 (parity r102, the oracle's il-mg-16635 set: 269 cubes in 124 battles): a standing cube is in its
         /// side's friendly-occluder epoch (state.rs `build_obstacles`, `Scratch::cube_key`), so its first frame + 1 and its
         /// last frame + 2 arm that side's replan (the SAMEPATH branch restarts the segment of a walker that keeps its
-        /// list); a flier reads the epoch with the cubes taken out. The cube is no obstacle: no box is stamped.
-        Client16635GroundReplan = "client16635_ground_replan",
-        /// Client 16.635 (parity r106, the oracle's il-mg-16635 set): as client16635_ground_replan, and each standing cube
-        /// is an occluder of the path grid as a building is (its row sets IsOccluder): a box of its CollisionRadius about
-        /// its point, at the building cost, stamped from the tick its epoch arms the replan to the tick its end does
-        /// (state.rs `build_obstacles`, `Grid16402::refresh`). The move pass and the settle still never meet it as a
-        /// building.
+        /// list); a flier reads the epoch with the cubes taken out. And (parity r106, the same set) each standing cube is
+        /// an occluder of the path grid as a building is (its row sets IsOccluder): a box of its CollisionRadius about its
+        /// point, at the building cost, stamped from the tick its epoch arms the replan to the tick its end does (state.rs
+        /// `build_obstacles`, `Grid16402::refresh`). The move pass and the settle still never meet it as a building. (The
+        /// cube that stamped no box, client16635_ground_replan, was removed in RoyaleSim 0.1.65.)
         Client16635OccluderBox = "client16635_occluder_box",
     }
 );
@@ -6841,17 +6833,15 @@ calib_enum!(
         /// The engine's: every attacker reads the hitpoints as the pass found them, so it finds the kill on the next
         /// tick and starts combat.POST_KILL_RETARGET_WAIT's wait there.
         StartOfPass = "start_of_pass",
-        /// An attacker out of reach reads the pass's kills, as a walker out of reach does, and takes the decision's next
-        /// target at once with no wait; one in reach still reads the pass's start and waits. Client 15.535.29: of the
-        /// attackers out of reach whose target a strike felled, 19 of 25 created after the striker took their next
-        /// target on the kill frame and 17 of 19 created before it waited (sp-esk-bank-1500-s0 t999, sp-il-b5e2 t3578);
-        /// in reach, 131 of 131 after the striker waited.
-        Client15535ChaserReadsPass = "client15535_chaser_reads_pass",
-        /// client15535_chaser_reads_pass with the chaser test at the keep reach (Range + LOGIC_RANGE_EXTENSION_TO_KEEP_TARGET
-        /// + both radii): an attacker past its reach but inside the keep reach waits as one in reach. Client 15.535.29: 3
-        /// of 3 created after the striker in the band 1..25 past the reach waited (sp-esk-bank-9500-s0 t1024 at +5, where
-        /// the engine walked; sp-esk-bank-1500-s0 t999 at +8; sp-il-b5e2 t2145 at +13); the smallest margin of any that
-        /// went at once is 28.
+        /// An attacker out of its keep reach (Range + LOGIC_RANGE_EXTENSION_TO_KEEP_TARGET + both radii) reads the
+        /// pass's kills, as a walker out of reach does, and takes the decision's next target at once with no wait; one
+        /// inside it still reads the pass's start and waits. Client 15.535.29: of the attackers out of reach whose target
+        /// a strike felled, 19 of 25 created after the striker took their next target on the kill frame and 17 of 19
+        /// created before it waited (sp-esk-bank-1500-s0 t999, sp-il-b5e2 t3578); in reach, 131 of 131 after the striker
+        /// waited; 3 of 3 created after the striker in the band 1..25 past the reach waited (sp-esk-bank-9500-s0 t1024 at
+        /// +5, where the engine walked; sp-esk-bank-1500-s0 t999 at +8; sp-il-b5e2 t2145 at +13); the smallest margin of
+        /// any that went at once is 28. (Its form with the test at the attack reach, client15535_chaser_reads_pass, was
+        /// removed in RoyaleSim 0.1.65.)
         Client15535ChaserPastKeepReadsPass = "client15535_chaser_past_keep_reads_pass",
     }
 );
@@ -8530,25 +8520,25 @@ calib_enum!(
         /// holding the Ice Spirit that launched at it took Blue's tower on that frame, where the engine took it a tick
         /// later; sp-f2-ice-s0 t271: a Valkyrie in its attack took a Skeleton 3,749 off over the Electro Spirit launching
         /// 3,307 off, where the engine took the Spirit (the scene's first divergence, t299).
-        Client15535GoneAtLaunch = "client15535_gone_at_launch",
-        /// As client15535_gone_at_launch, but a kamikaze whose own launch is due in its turn (in its attack, its progress
-        /// reaching its HitSpeed this tick) reads one that launched earlier in the pass at its start hitpoints, so it keeps
-        /// it and launches at it too. Measured on client 15.535.29 (parity's mutual_launch_census.py: every kamikaze
-        /// launching with a later-created holder in its attack): two enemy spirits holding each other with both launches
-        /// due on one tick launched both, 3 of 3 scored (sp-il-2142 t1850, Ice Spirits 34 and 35; sp-ghost-ab-s0 and
-        /// sp-ghost-summons-s0 t792, a Fire Spirit and an Electro or Ice Spirit), where the engine's later one found its
-        /// target gone and stood (each scene's first divergence); one unscored IL record (sp-il-6a56 t873) has the later
-        /// one walk off. Every holder that is not a launching kamikaze lets it go as under client15535_gone_at_launch (5 of
-        /// 5 in the same census: an Inferno Dragon whose blow was due, a Musketeer, Skeleton Kings).
-        Client15535LauncherReadsStart = "client15535_launcher_reads_start",
-        /// As client15535_launcher_reads_start, but not for a launched kamikaze the homing shots in flight at it doom (their
-        /// sum above 0 against its 0, the last landing within target.rs DOOMED_ETA_LIMIT_MS): that one is gone to the
-        /// launcher as to any holder, and, doomed, frees it from the post-kill wait (clause (c)), so it walks off. Measured
-        /// on client 15.535.29 (launch_doom_census.py, every mutual due launch of the 1,682 frame files, 4 of 4): sp-il-6a56
-        /// t873, a Blue Ice Spirit with a red princess tower's arrow 150 ms out (pending 173) launched first, and the red
-        /// one dropped its windup, took Blue's tower and walked (25 path nodes), where the engine launched it too, 108
-        /// ticks early; in the 3 where both launched (sp-il-2142 t1850, sp-ghost-ab-s0 and sp-ghost-summons-s0 t792) the
-        /// first had nothing in flight at it.
+        ///
+        /// A kamikaze whose own launch is due in its turn (in its attack, its progress reaching its HitSpeed this tick)
+        /// reads one that launched earlier in the pass at its start hitpoints, so it keeps it and launches at it too.
+        /// Measured on client 15.535.29 (parity's mutual_launch_census.py: every kamikaze launching with a later-created
+        /// holder in its attack): two enemy spirits holding each other with both launches due on one tick launched both,
+        /// 3 of 3 scored (sp-il-2142 t1850, Ice Spirits 34 and 35; sp-ghost-ab-s0 and sp-ghost-summons-s0 t792, a Fire
+        /// Spirit and an Electro or Ice Spirit), where the engine's later one found its target gone and stood (each scene's
+        /// first divergence). Every holder that is not a launching kamikaze lets it go (5 of 5 in the same census: an
+        /// Inferno Dragon whose blow was due, a Musketeer, Skeleton Kings).
+        ///
+        /// But not for a launched kamikaze the homing shots in flight at it doom (their sum above 0 against its 0, the last
+        /// landing within target.rs DOOMED_ETA_LIMIT_MS): that one is gone to the launcher as to any holder, and, doomed,
+        /// frees it from the post-kill wait (clause (c)), so it walks off. Measured on client 15.535.29
+        /// (launch_doom_census.py, every mutual due launch of the 1,682 frame files, 4 of 4): sp-il-6a56 t873, a Blue Ice
+        /// Spirit with a red princess tower's arrow 150 ms out (pending 173) launched first, and the red one dropped its
+        /// windup, took Blue's tower and walked (25 path nodes), where the engine launched it too, 108 ticks early; in the 3
+        /// where both launched (sp-il-2142 t1850, sp-ghost-ab-s0 and sp-ghost-summons-s0 t792) the first had nothing in
+        /// flight at it. (The two forms without these clauses, client15535_gone_at_launch and
+        /// client15535_launcher_reads_start, were removed in RoyaleSim 0.1.65.)
         Client15535LauncherReadsStartUndoomed = "client15535_launcher_reads_start_undoomed",
     }
 );
@@ -10492,10 +10482,9 @@ calib_enum!(
         Walks = "walks",
         /// A doomed KAMIKAZE (CardDef::kamikaze: it dies on its own hit) takes no update of its own: it stays where the
         /// tick found it, a static body to the rest (client 15.535.29: a Battle Ram killed by its own hit lays its
-        /// Barbarians on its last point, 29 of 29). Every other doomed troop takes its update as under walks.
-        Client15535KamikazeStays = "client15535_kamikaze_stays",
-        /// As client15535_kamikaze_stays, and under match.TICK_ORDER = client_sequential_strike (removed in RoyaleSim
-        /// 0.1.62) a troop struck down in the
+        /// Barbarians on its last point, 29 of 29). (That clause alone, client15535_kamikaze_stays, was removed in
+        /// RoyaleSim 0.1.65.) And under match.TICK_ORDER = client_sequential_strike (removed in RoyaleSim 0.1.62) a troop
+        /// struck down in the
         /// tick's pass also takes no update of its own when a troop's SINGLE-TARGET strike felled it, or its striker came
         /// before it in the pass; one felled by a later building's strike (an Inferno Tower's beam) or a later troop's
         /// SPLASH strike (the striker's row sets AreaDamageRadius) has walked in its own turn. The splash half: Oracle's
@@ -10519,20 +10508,17 @@ calib_enum!(
     StruckContactOrder {
         /// The engine's: it is a body to every mover's separation for the whole pass and takes its own update.
         WholePass = "whole_pass",
-        /// As if each unit ran its target, attack and move in one turn in creation order: the struck troop is a body to
-        /// the separation of the movers created BEFORE its striker only (it still stood at their turn) and takes no
-        /// update of its own when its striker was created before it (it was dead at its own turn). Its avoidance
-        /// reading is DYING_UNIT_VISIBILITY's, unchanged. Client 15.535.29: Golems struck by an earlier unit laid their
-        /// Golemites on their last point (ub-ds1, ub-ds2), an Elixir Golem struck by a later one one walk step on
-        /// (ub-b1-elg1, -elg3).
-        Client15535AfterStriker = "client15535_after_striker",
         /// The struck troop is a body to NO mover's separation in the move pass (every direct strike of the sequential
-        /// pass has landed before the move pass, which reads the troop as dead), whatever the mover's creation order; its
-        /// own update and its avoidance reading as client15535_after_striker's. Measured on client 15.535.29 (the
-        /// separation law emulated on client bodies over every capture): of the movers overlapping a troop struck to 0 hp
-        /// on its tick, 102 took no push from it and 0 did, 14 of them created before the striker, which
-        /// client15535_after_striker pushes (sp-il-04cb t1221: Skeleton Army member 46 71 off, the scene's first error;
-        /// sp-il-2142 t1907 80 off; sp-rage-4000-s0 / -5000-s0 t304 3 off, those scenes' first errors).
+        /// pass has landed before the move pass, which reads the troop as dead), whatever the mover's creation order. It
+        /// takes no update of its own when its striker was created before it (it was dead at its own turn); its
+        /// avoidance reading is DYING_UNIT_VISIBILITY's, unchanged. Client 15.535.29: Golems struck by an earlier unit
+        /// laid their Golemites on their last point (ub-ds1, ub-ds2), an Elixir Golem struck by a later one one walk step
+        /// on (ub-b1-elg1, -elg3). Measured on client 15.535.29 (the separation law emulated on client bodies over every
+        /// capture): of the movers overlapping a troop struck to 0 hp on its tick, 102 took no push from it and 0 did, 14
+        /// of them created before the striker (sp-il-04cb t1221: Skeleton Army member 46 71 off, the scene's first error;
+        /// sp-il-2142 t1907 80 off; sp-rage-4000-s0 / -5000-s0 t304 3 off, those scenes' first errors). (The arm that
+        /// kept it a body to the movers created before its striker, client15535_after_striker, was removed in RoyaleSim
+        /// 0.1.65.)
         Client15535BeforePass = "client15535_before_pass",
     }
 );
@@ -11202,12 +11188,12 @@ calib_enum!(
     /// spawner.ABILITY_BOMB_FUSE -- see `fire_ability` (`AbilityEffect::LaneSwitch`): when the bomb a champion's button
     /// drops (the Mighty Miner's, card.rs `CardDef::dropped_by_ability`) strikes, from its drop.
     AbilityBombFuse {
-        /// The engine before this key: the tick after its fuse (spell.rs `step_spells`, a plain bomb's arrival): client
-        /// 15.535.29, sp-champ-MightyMiner-s0, the drop on t206 and the blow on t226 (332 and the 1800 ladder on a Knight).
-        Client15535TickAfterFuse = "client15535_tick_after_fuse",
-        /// A tick later: its fuse runs a tick longer. Client 16.402 (parity's r63 census, the ob3 live set and the 160402017
-        /// scenes): the blow on the drop + 21, 2 of 2 (sp-champ-MightyMiner-s0 on 160402017, t227 on the Knight, its push
-        /// the tick after; liveplay-20261007-192911-A t1609, 365 on a princess tower), where 15.535.29's came on the drop + 20.
+        /// Its fuse runs a tick longer than a plain bomb's, which strikes the tick after its fuse (spell.rs `step_spells`,
+        /// a plain bomb's arrival). Client 16.402 (parity's r63 census, the ob3 live set and the 160402017 scenes): the
+        /// blow on the drop + 21, 2 of 2 (sp-champ-MightyMiner-s0 on 160402017, t227 on the Knight, its push the tick
+        /// after; liveplay-20261007-192911-A t1609, 365 on a princess tower), where 15.535.29's came on the drop + 20
+        /// (sp-champ-MightyMiner-s0, the drop on t206 and the blow on t226: client15535_tick_after_fuse, removed in
+        /// RoyaleSim 0.1.65).
         Client16402TwoTicksAfterFuse = "client16402_two_ticks_after_fuse",
     }
 );
@@ -15887,12 +15873,11 @@ struct Scratch {
     /// Hash of each team's OWN buildings as the path grid sees them; a change is
     /// replan trigger 2 (calibration pathfinding.REPLAN_TRIGGERS).
     occluder_epoch: [u32; 2],
-    /// pathfinding.ICE_CUBE_REPLAN = client16635_ground_replan: per team, a hash of its standing Hero Ice Wizard cubes,
-    /// mixed into `occluder_epoch` (0 with none standing, and always 0 under the old arm), so a flier's epoch read can
-    /// take it back out. Rebuilt every tick by `build_obstacles`.
+    /// pathfinding.ICE_CUBE_REPLAN = client16635_occluder_box: per team, a hash of its standing Hero Ice Wizard cubes,
+    /// mixed into `occluder_epoch` (0 with none standing), so a flier's epoch read can take it back out. Rebuilt every tick by `build_obstacles`.
     cube_key: [u32; 2],
     /// pathfinding.ICE_CUBE_REPLAN = client16635_occluder_box: the standing cubes as the path grid stamps them (absolute
-    /// native point and CollisionRadius), in run order; empty under every other arm. Rebuilt every tick by
+    /// native point and CollisionRadius), in run order. Rebuilt every tick by
     /// `build_obstacles`, read by `Grid16402::refresh` when an epoch moves.
     cube_occluders: Vec<path16402::Occluder>,
     /// pathfinding.DEATH_BOMB_OBSTACLE = client15535_fused_building: a hash of the fused death bombs `build_obstacles`
@@ -23929,19 +23914,19 @@ impl BattleState {
         // Hashed in FRAME coordinates, over friendly obstacles only, so a unit and
         // its rotated twin compute the SAME epoch: the two lists are built in one
         // pass in slot order and each red entry is the rotation of its blue one.
-        // pathfinding.ICE_CUBE_REPLAN = client16635_ground_replan: each of a team's standing Hero Ice Wizard cubes (`IceRun`:
+        // pathfinding.ICE_CUBE_REPLAN = client16635_occluder_box: each of a team's standing Hero Ice Wizard cubes (`IceRun`:
         // bound to its run at the end of its first Reap, gone from it in the Reap it dies in) joins the team's epoch at its
         // point in the team's frame, so its first frame + 1 and its last frame + 2 arm the friendly-occluder replan of the
         // team's walkers. The cubes' share is kept apart (`Scratch::cube_key`) for the fliers, whose replan a cube does not
         // arm. It is no obstacle in this list: the move pass and the settle never meet it as a building (the path grid
-        // stamps its box under client16635_occluder_box, `Scratch::cube_occluders` below).
+        // stamps its box, `Scratch::cube_occluders` below).
         // Measured on client 16.635 (parity r102, the oracle's il-mg-16635 set, 269 cubes in 124 battles): the own side's
         // ground walkers that kept their list re-froze their segment from the start of the tick on the cube's first frame
         // + 1 (46 of 164) and on its last frame + 2 (44 of 189), on no tick before or after (0 of 161, 0 of 157, 0 of 201,
         // 1 of 188), the other side's 1 of 826; the own side's fliers 0 of 142. PLANT (regression)
-        // ice_cube_arms_no_replan: the new arm's cube still arms nothing.
+        // ice_cube_arms_no_replan: the cube arms nothing (and stamps nothing).
         #[cfg(not(clash_plant = "ice_cube_arms_no_replan"))]
-        let cube_replan = matches!(self.cfg.calib.ice_cube_replan, IceCubeReplan::Client16635GroundReplan | IceCubeReplan::Client16635OccluderBox);
+        let cube_replan = self.cfg.calib.ice_cube_replan == IceCubeReplan::Client16635OccluderBox;
         #[cfg(clash_plant = "ice_cube_arms_no_replan")]
         let cube_replan = false;
         // pathfinding.ICE_CUBE_REPLAN = client16635_occluder_box: each standing cube is also an occluder of the path grid
@@ -23952,7 +23937,7 @@ impl BattleState {
         // frame + 1. PLANT (regression) ice_cube_stamps_no_box: the cube is in the epoch and stamps nothing.
         self.scratch.cube_occluders.clear();
         #[cfg(not(clash_plant = "ice_cube_stamps_no_box"))]
-        if cube_replan && self.cfg.calib.ice_cube_replan == IceCubeReplan::Client16635OccluderBox {
+        if cube_replan {
             use crate::fixed::SUBTILE_PER_MILLITILE as K;
             for r in self.warps.ices.iter() {
                 let IcePhase::Standing { cube: Some(c), .. } = r.phase else { continue };
@@ -31010,9 +30995,9 @@ impl BattleState {
                 // route keeps the engine's walk unless the arm is client16635_route_kept_fliers_too.
                 let letgo = letgo_kept[i] && (!e.flying[i] || routes[i].is_empty() || fliers_kept);
                 let goal_id = if switch_stand[i] || letgo { None } else { e.target[i].filter(|t| e.is_alive(*t)).or_else(|| target::default_tower(&ctx, i)) };
-                // pathfinding.ICE_CUBE_REPLAN = client16635_ground_replan: a cube arms no flier's replan (its side's fliers
+                // pathfinding.ICE_CUBE_REPLAN = client16635_occluder_box: a cube arms no flier's replan (its side's fliers
                 // kept their segment through every cube's coming and going, 0 of 142), so a flier reads the epoch with
-                // the cubes' share (`Scratch::cube_key`, 0 under the old arm) taken out.
+                // the cubes' share (`Scratch::cube_key`) taken out.
                 let epoch = self.scratch.occluder_epoch[team as usize] ^ if e.flying[i] { self.scratch.cube_key[team as usize] } else { 0 };
                 let actor = (bodies[i].x, bodies[i].y);
                 let node_centre = |p: Vec2| (p.x / K, p.y / K);
@@ -41612,7 +41597,7 @@ impl BattleState {
                     let bomb = self.cfg.cards.get(l.bomb);
                     let fuse_ms = bomb.death_bomb_fuse_ms().expect("a lane switch's bomb is a death bomb (card.rs `UnitUse::LaneSwitchBomb`)");
                     // spawner.ABILITY_BOMB_FUSE = client16402_two_ticks_after_fuse: its fuse runs a tick longer.
-                    // PLANT (regression) ability_bomb_fuse_unread: the new arm's bomb still strikes the tick after its fuse.
+                    // PLANT (regression) ability_bomb_fuse_unread: the bomb strikes the tick after its fuse, as a plain bomb.
                     #[cfg(not(clash_plant = "ability_bomb_fuse_unread"))]
                     let fuse_ms = fuse_ms + if self.cfg.calib.ability_bomb_fuse == AbilityBombFuse::Client16402TwoTicksAfterFuse { self.cfg.calib.tick_ms } else { 0 };
                     let damage = self.cfg.cards.scaled(l.bomb, lvl, bomb.death_damage).expect("the bomb's level is validated at try_new");
@@ -47637,8 +47622,6 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("spark_landing_reach".into(), serde_json::to_value(SparkLandingReach::ProjectileRadius).map_err(|e| e.to_string())?);
     // combat.REFLECT_RANGED: a format-3 battle's reflect answered melee hits only (the same rule).
     sh.insert("reflect_ranged".into(), serde_json::to_value(ReflectRanged::MeleeOnly).map_err(|e| e.to_string())?);
-    // spawner.ABILITY_BOMB_FUSE: a format-3 battle's dropped bomb struck the tick after its fuse (the same rule).
-    sh.insert("ability_bomb_fuse".into(), serde_json::to_value(AbilityBombFuse::Client15535TickAfterFuse).map_err(|e| e.to_string())?);
     // status.DEFLECT_BUFF_LANDING: a format-3 battle's Deflect buff landed at the trigger for its BuffTime (the same rule).
     sh.insert("deflect_buff_landing".into(), serde_json::to_value(DeflectBuffLanding::AtTrigger).map_err(|e| e.to_string())?);
     // status.LIFT_TIMING: a format-3 battle's lift ran the engine's reading (the same rule).
