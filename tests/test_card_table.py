@@ -164,13 +164,35 @@ def test_chef_levels_its_own_troop_and_the_button_points_to_its_hero():
     assert json.loads(b.state_json())["players"][0]["elixir_milli"] == owner["elixir_milli"] - cost * 1000
 
 
-def test_the_override_runs_the_160402017_table():
-    old, new = battle("client15535"), battle("client160402017_20261006")
-    assert new.card_table() == "cards-160402017-20261006.1"
-    assert ghost_hp(new) != ghost_hp(old), "the 160402017 table's own Royal Ghost (450 base, 473 on 15.535.29)"
-    new.reset(0, [[0] * 8, [1] * 8], 0, 200, [10_000, 10_000], None, [])
+def test_the_override_runs_the_15535_table():
+    old, new = battle("client15535"), battle(None)
+    assert old.card_table() == "cards-15535.1"
+    assert ghost_hp(new) != ghost_hp(old), "the 15.535.29 table's own Royal Ghost (473 base, 450 on 16.635)"
+    old.reset(0, [[0] * 8, [1] * 8], 0, 200, [10_000, 10_000], None, [])
     for _ in range(20):
-        new.step([], 1)
+        old.step([], 1)
+
+
+@pytest.mark.parametrize("table", ["client160402017_20261006", "client160402017_20261019"])
+def test_a_removed_table_is_refused_saying_why(table):
+    """The 16.402 client's tables with its 2026-10-06 and 2026-10-19 content updates were removed in RoyaleSim 0.1.65:
+    an override naming one raises a ValueError that names it, the release and the current client's table."""
+    with pytest.raises(ValueError, match=r"removed in RoyaleSim 0\.1\.65") as e:
+        battle(table)
+    assert table in str(e.value), str(e.value)
+    assert "client160635007_20261103" in str(e.value), str(e.value)
+    assert not hasattr(royalesim, "EMBEDDED_CARDS_160402017_JSON"), "the 2026-10-06 table's compiled-in copy"
+    assert not hasattr(royalesim, "EMBEDDED_CARDS_160402017_20261019_JSON"), "the 2026-10-19 table's compiled-in copy"
+
+
+def test_a_saved_battle_that_ran_a_removed_table_is_refused_saying_why():
+    b = battle(None)
+    b.reset(0, [[0] * 8, [1] * 8], 0, 200, [10_000, 10_000], None, [])
+    blob = json.loads(b.save())
+    blob["calib"]["card_table"] = "Client160402017"
+    with pytest.raises(ValueError, match=r"client160402017_20261006.*removed in RoyaleSim 0\.1\.65") as e:
+        b.load(json.dumps(blob).encode())
+    assert "client160635007_20261103" in str(e.value), str(e.value)
 
 
 def test_a_table_the_key_does_not_list_is_refused():
@@ -192,7 +214,6 @@ def test_the_default_table_keeps_every_card_id():
     assert len(new) > 100, len(new)
     assert old[len(new) :] == ["SuperHogRider", "GlobalLightning"], old[len(new) :]
     assert new == old[: len(new)], [(i, a, b) for i, (a, b) in enumerate(zip(old, new, strict=False)) if a != b][:5]
-    assert names("client160402017_20261006") == new, "the 16.402 table's catalogue"
 
 
 def fnv1a64(data: bytes) -> str:
@@ -218,8 +239,6 @@ def read_text(file_name: str, embedded: str) -> str:
     [
         (None, "cards-160635007-20261103.json", "EMBEDDED_CARDS_160635007_20261103_JSON"),
         ("client15535", "cards.json", "EMBEDDED_CARDS_JSON"),
-        ("client160402017_20261006", "cards-160402017-20261006.json", "EMBEDDED_CARDS_160402017_JSON"),
-        ("client160402017_20261019", "cards-160402017-20261019.json", "EMBEDDED_CARDS_160402017_20261019_JSON"),
         ("client160635007_20261103", "cards-160635007-20261103.json", "EMBEDDED_CARDS_160635007_20261103_JSON"),
     ],
 )
@@ -237,27 +256,15 @@ def test_two_tables_hash_apart():
     assert battle(None).card_table_fnv1a64() != battle("client15535").card_table_fnv1a64()
 
 
-def test_the_override_runs_the_20261019_table():
-    """The Season 88 mid-season content (16.402.22): its own table, the same catalogue as the 2026-10-06 one."""
-    new = battle("client160402017_20261019")
-    assert new.card_table() == "cards-160402017-20261019.1"
-
-    def names(table: str) -> list[str]:
-        b = royalesim.Battle(None, SLOTS, calibration_overrides={KEY: json.dumps(table)})
-        return [row[0] for row in json.loads(b.catalogue_json())]
-
-    assert names("client160402017_20261019") == names("client160402017_20261006"), "card ids are fixed, append only"
-
-
 def test_the_override_runs_the_16635_table():
-    """The 16.635 client (build 160635007, content 16.635.8): its own table, the same catalogue as the 2026-10-19 one,
-    and a stamp of its own."""
+    """The 16.635 client (build 160635007, content 16.635.8), named: the default's own table, catalogue and stamp."""
     new = battle("client160635007_20261103")
     assert new.card_table() == "cards-160635007-20261103.1"
-    assert new.card_table_fnv1a64() != battle("client160402017_20261019").card_table_fnv1a64()
+    assert new.card_table_fnv1a64() == battle(None).card_table_fnv1a64()
 
-    def names(table: str) -> list[str]:
-        b = royalesim.Battle(None, SLOTS, calibration_overrides={KEY: json.dumps(table)})
+    def names(table: str | None) -> list[str]:
+        over = None if table is None else {KEY: json.dumps(table)}
+        b = royalesim.Battle(None, SLOTS, calibration_overrides=over)
         return [row[0] for row in json.loads(b.catalogue_json())]
 
-    assert names("client160635007_20261103") == names("client160402017_20261019"), "card ids are fixed, append only"
+    assert names("client160635007_20261103") == names(None), "card ids are fixed, append only"

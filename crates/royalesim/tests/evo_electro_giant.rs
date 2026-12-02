@@ -1,18 +1,19 @@
-//! THE EVO ELECTRO GIANT (16.402 on; card.rs `DelevelPulseDef`; state.rs `pulse_pass`, `level_down`), on the 160402017
+//! THE EVO ELECTRO GIANT (16.402 on; card.rs `DelevelPulseDef`; state.rs `pulse_pass`, `level_down`), on the 16.635
 //! table (calibration cards.CARD_TABLE) at level 11.
 //!
 //! Read off the table, not measured (Oracle request 27 asks the client): the first firing's tick, the drop's
 //! arithmetic and floor. Pinned here as the engine reads the table:
-//!   1. the 160402017 table loads the form, its pulse as written;
+//!   1. the 16.635 table loads the form, its pulse as written;
 //!   2. a clock armed at his creation fires 2750 ms on (the creation tick its first 50) and then every 6000 ms; each
 //!      firing puts a ring on him that grows from Radius 1 to 6000 over 550 ms and takes each enemy once when it
 //!      reaches the enemy's edge; each enemy it takes drops a level: its max hitpoints its card's on the level below,
 //!      its hitpoints kept in proportion (floor);
 //!   3. the drop stops at the card's first level: a level-11 Princess (Legendary, first level 9) drops twice in three
 //!      pulses, a level-11 Golden Knight (Champion, first level 11) never;
-//!   4. on the 2026-10-19 table (content 16.402.22, which carries the 2026-10-08 content's CommonAreaDamageFilterNoClones)
-//!      the ring passes over the Clone spell's copy of a Knight and takes the Knight it copied; on the 2026-10-06 table
-//!      (CommonAreaDamageFilter) it takes both, and on the 16.635 table (CommonAreaDamageFilter again) both.
+//!   4. under CommonAreaDamageFilterNoClones (the 16.402 client's filter from its 2026-10-08 content to the 16.635 client;
+//!      its table, client160402017_20261019, was removed in RoyaleSim 0.1.65, so the filter is written into the 16.635
+//!      table here, `no_clones_table`) the ring passes over the Clone spell's copy of a Knight and takes the Knight it
+//!      copied; on the 16.635 table (CommonAreaDamageFilter) it takes both.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! evo_electro_giant`):
@@ -23,7 +24,7 @@
 mod common;
 
 use common::*;
-use royalesim::card::{CardDb, DelevelPulseDef};
+use royalesim::card::{CardDb, CardSource, DelevelPulseDef, EMBEDDED_CARDS_160635007_20261103_JSON};
 use royalesim::fixed::{milli, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{BattleConfig, BattleState, CardTable};
 use royalesim::{EntityId, Team};
@@ -33,12 +34,30 @@ fn n(x: i32, y: i32) -> Vec2 {
 }
 
 fn table() -> CardDb {
-    CardDb::load_table(CardTable::Client160402017).expect("the 160402017 table")
+    CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table")
+}
+
+/// The 16.635 table with the Evo Electro Giant's pulse on CommonAreaDamageFilterNoClones, as the 16.402 client's
+/// 2026-10-08 to 2026-10-19 content wrote it (its table was removed in RoyaleSim 0.1.65): the filter's name, and
+/// `filter_clones` set.
+fn no_clones_table() -> CardDb {
+    let mut doc: serde_json::Value = serde_json::from_str(EMBEDDED_CARDS_160635007_20261103_JSON).expect("the 16.635 table parses");
+    let evo = doc["evolutions"]
+        .as_array_mut()
+        .expect("its evolutions")
+        .iter_mut()
+        .find(|e| e["name"] == "ElectroGiant_EV1")
+        .expect("the Evo Electro Giant");
+    let filter = evo["evo_delevel_pulse"]["filter"].as_object_mut().expect("his pulse's filter");
+    assert_eq!(filter.get("name").and_then(|v| v.as_str()), Some("CommonAreaDamageFilter"), "the 16.635 row's filter moved");
+    filter.insert("name".into(), "CommonAreaDamageFilterNoClones".into());
+    filter.insert("filter_clones".into(), true.into());
+    CardDb::from_json_str(&doc.to_string(), CardSource::DerivedJson).expect("the table with the filter loads")
 }
 
 fn battle() -> BattleState {
     let mut cfg = BattleConfig::with_cards(table());
-    cfg.calib.card_table = CardTable::Client160402017;
+    cfg.calib.card_table = CardTable::Client160635007Nov03;
     cfg.decks = [vec!["ElectroGiant".into(), "Knight".into()], vec!["Knight".into(), "Princess".into(), "GoldenKnight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];
@@ -48,7 +67,7 @@ fn battle() -> BattleState {
     s
 }
 
-/// The level-`level` max hitpoints of `card` on the 160402017 table.
+/// The level-`level` max hitpoints of `card` on the 16.635 table.
 fn max_hp(card: &str, level: i32) -> i32 {
     let db = table();
     let i = db.index(card).expect("the card");
@@ -69,7 +88,7 @@ fn giant(s: &mut BattleState, at: (i32, i32)) -> EntityId {
 }
 
 #[test]
-fn the_160402017_table_loads_the_evo_electro_giant() {
+fn the_16635_table_loads_the_evo_electro_giant() {
     let db = table();
     let i = db
         .index("ElectroGiant_EV1")
@@ -87,9 +106,9 @@ fn the_160402017_table_loads_the_evo_electro_giant() {
         skips_clones: false,
     };
     assert_eq!(p, want);
-    let s88 = CardDb::load_table(CardTable::Client160402017Oct19).expect("the 2026-10-19 table");
-    let q = s88.get(s88.index("ElectroGiant_EV1").expect("the form loads")).evo.as_ref().and_then(|v| v.delevel_pulse);
-    assert_eq!(q, Some(DelevelPulseDef { skips_clones: true, ..want }), "the 2026-10-19 table's pulse: the same, past the copies");
+    let nc = no_clones_table();
+    let q = nc.get(nc.index("ElectroGiant_EV1").expect("the form loads")).evo.as_ref().and_then(|v| v.delevel_pulse);
+    assert_eq!(q, Some(DelevelPulseDef { skips_clones: true, ..want }), "CommonAreaDamageFilterNoClones: the same, past the copies");
 }
 
 #[test]
@@ -154,11 +173,10 @@ fn the_drop_stops_at_the_cards_first_level() {
     assert_eq!(seen[1], [max_hp("GoldenKnight", 11)], "the Golden Knight keeps his level");
 }
 
-/// Which of a red Knight and the Clone spell's copy of it the pulses took a level off, on table `t`: (the Knight, the
-/// copy). Both are held 3000 and 3162 from the giant, topped up, for 200 ticks (two pulses reach them).
-fn knight_and_copy_dropped(t: CardTable) -> (bool, bool) {
-    let mut cfg = BattleConfig::with_cards(CardDb::load_table(t).expect("the table"));
-    cfg.calib.card_table = t;
+/// Which of a red Knight and the Clone spell's copy of it the pulses took a level off, on `db`: (the Knight, the copy).
+/// Both are held 3000 and 3162 from the giant, topped up, for 200 ticks (two pulses reach them).
+fn knight_and_copy_dropped(db: CardDb) -> (bool, bool) {
+    let mut cfg = BattleConfig::with_cards(db);
     cfg.decks = [vec!["ElectroGiant".into(), "Knight".into()], vec!["Knight".into(), "Clone".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];
@@ -190,8 +208,7 @@ fn knight_and_copy_dropped(t: CardTable) -> (bool, bool) {
 }
 
 #[test]
-fn on_the_20261019_table_the_pulse_passes_over_a_clone_copy() {
-    assert_eq!(knight_and_copy_dropped(CardTable::Client160402017Oct19), (true, false), "the Knight drops, its copy does not");
-    assert_eq!(knight_and_copy_dropped(CardTable::Client160402017), (true, true), "the 2026-10-06 table's ring takes both");
-    assert_eq!(knight_and_copy_dropped(CardTable::Client160635007Nov03), (true, true), "the 16.635 table's ring takes both");
+fn under_the_no_clones_filter_the_pulse_passes_over_a_clone_copy() {
+    assert_eq!(knight_and_copy_dropped(no_clones_table()), (true, false), "the Knight drops, its copy does not");
+    assert_eq!(knight_and_copy_dropped(table()), (true, true), "the 16.635 table's ring takes both");
 }

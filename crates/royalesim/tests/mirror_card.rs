@@ -163,7 +163,7 @@ fn after_playing_with_evo_mirror(
 /// Plant: mirror_evolution_ignored.
 #[test]
 fn the_charged_mirror_evolves_the_target_and_spends_only_its_own_cycle() {
-    let old = CardDb::load_table(CardTable::Client160402017Oct19).unwrap();
+    let old = CardDb::load_table(CardTable::Client15535).unwrap();
     assert!(old.form_card(old.index("Mirror").unwrap(), FORM_EVOLUTION).is_none());
     for (first, target_form, counter, expected) in [
         ("Knight", 0, 0, "Knight"),

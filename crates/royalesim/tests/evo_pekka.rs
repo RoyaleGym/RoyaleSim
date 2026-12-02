@@ -6,7 +6,7 @@
 //! Oracle's sp-pekka-heal-*: a level-14 Knight healed her 320 (its size at level 10), a P.E.K.K.A. 606, and a Giant
 //! killed at her full hitpoints nothing (no overheal, the rows' 150 notwithstanding). That heal at the kill (buff_at_kill)
 //! was removed in RoyaleSim 0.1.62: the shipped combat.EVO_KILL_HEAL = client16402_flight_overheal flies the heal the
-//! 160402017 table's flight_ms (700) and lands it once on the kill + 15, up to the rows' overheal, so this file's scenes run
+//! 16.635 table's flight_ms (700) and lands it once on the kill + 15, up to the rows' overheal, so this file's scenes run
 //! on that table: the heals' sizes as measured, on the kill + 15.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
@@ -28,10 +28,10 @@ fn n(x: i32, y: i32) -> Vec2 {
 }
 
 fn battle(red_level: u8) -> BattleState {
-    // The 160402017 table, whose kill heal has its flight (flight_ms 700; the 15.535 table has none), under the only
+    // The 16.635 table, whose kill heal has its flight (flight_ms 700; the 15.535 table has none), under the only
     // combat.EVO_KILL_HEAL arm (`after_a_kill_16402`'s).
-    let table = royalesim::state::CardTable::Client160402017;
-    let mut cfg = BattleConfig::with_cards(royalesim::card::CardDb::load_table(table).expect("the 160402017 table"));
+    let table = royalesim::state::CardTable::Client160635007Nov03;
+    let mut cfg = BattleConfig::with_cards(royalesim::card::CardDb::load_table(table).expect("the 16.635 table"));
     cfg.calib.card_table = table;
     cfg.calib.evo_kill_heal = EvoKillHeal::Client16402FlightOverheal;
     cfg.decks = [vec!["Pekka".into(), "Knight".into()], vec!["Knight".into()]];
@@ -107,13 +107,13 @@ fn the_victims_size_is_its_hitpoints_at_level_10() {
     assert_one_heal("Knight", &after_a_kill(14, "Knight", 2000), 320);
 }
 
-/// `after_a_kill` on the 160402017 table under combat.EVO_KILL_HEAL = `arm`: her hitpoints on the kill's tick and on each of the
+/// `after_a_kill` on the 16.635 table under combat.EVO_KILL_HEAL = `arm`: her hitpoints on the kill's tick and on each of the
 /// 30 after it.
 fn after_a_kill_16402(arm: royalesim::state::EvoKillHeal, victim: &str, hp: i32) -> Vec<i32> {
     use royalesim::state::CardTable;
-    let db = royalesim::card::CardDb::load_table(CardTable::Client160402017).expect("the 160402017 table");
+    let db = royalesim::card::CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
     let mut cfg = BattleConfig::with_cards(db);
-    cfg.calib.card_table = CardTable::Client160402017;
+    cfg.calib.card_table = CardTable::Client160635007Nov03;
     cfg.calib.evo_kill_heal = arm;
     cfg.decks = [vec!["Pekka".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
@@ -160,7 +160,7 @@ fn heals_on_15(h: &[i32], heal: i32) -> bool {
 }
 
 /// combat.EVO_KILL_HEAL = client16402_flight_overheal (client 16.402, parity's r74 batch-6 census: 54 of 54 readable heals on the
-/// kill + 15, 8 of 8 past her maximum; the engine's 0): on the 160402017 table a Skeleton's kill heals her 168 and a Knight's
+/// kill + 15, 8 of 8 past her maximum; the engine's 0): on the 16.635 table a Skeleton's kill heals her 168 and a Knight's
 /// 320 on the kill + 15 alone, and a Giant's 606 from her maximum takes her past it. Plants: kill_heal_at_kill,
 /// kill_heal_flight_capped.
 #[test]
@@ -171,7 +171,7 @@ fn under_client16402_flight_overheal_a_kill_heals_her_once_on_the_kill_plus_15()
     let h = after_a_kill_16402(E::Client16402FlightOverheal, "Knight", 2000);
     assert!(heals_on_15(&h, 320), "client16402_flight_overheal: a Knight's 320 on the kill + 15: {h:?}");
     let full = {
-        let db = royalesim::card::CardDb::load_table(royalesim::state::CardTable::Client160402017).expect("the 160402017 table");
+        let db = royalesim::card::CardDb::load_table(royalesim::state::CardTable::Client160635007Nov03).expect("the 16.635 table");
         let i = db.index("Pekka_EV1").expect("the form");
         db.scaled(i, 11, db.get(i).hitpoints).expect("her hitpoints at 11")
     };

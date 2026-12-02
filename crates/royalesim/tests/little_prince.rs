@@ -539,15 +539,15 @@ fn under_client16402_cell_aim_the_charge_ends_by_the_cell_centre_ahead() {
     assert!(d2(new, (14250, 13750)) < 400 * 400, "client16402_cell_aim: the end {new:?} not within 400 of (14250, 13750)");
 }
 
-/// The 160402017 table's battle config (its Little Prince's ramp row sets grace_held_while, the guard's hold tag).
+/// The 16.635 table's battle config (its Little Prince's ramp row sets grace_held_while, the guard's hold tag).
 fn config_160402017() -> BattleConfig {
-    let db = CardDb::load_table(CardTable::Client160402017).expect("the 160402017 table");
+    let db = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
     let mut cfg = BattleConfig::with_cards(db);
-    cfg.calib.card_table = CardTable::Client160402017;
+    cfg.calib.card_table = CardTable::Client160635007Nov03;
     cfg
 }
 
-/// His shots at a red Golem held 5000 ahead over 260 ticks on the 160402017 table, his guard pressed `press_at` ticks
+/// His shots at a red Golem held 5000 ahead over 260 ticks on the 16.635 table, his guard pressed `press_at` ticks
 /// in, under combat.RAMP_PRESS_HOLD = `arm`: the shots' ticks and the press's.
 fn pressed_shots(arm: RampPressHold, press_at: u32) -> (Vec<u32>, u32) {
     let (mut s, lp, reds) = scene_cfg(
@@ -558,7 +558,7 @@ fn pressed_shots(arm: RampPressHold, press_at: u32) -> (Vec<u32>, u32) {
         },
         &[("Golem", (AT.0, AT.1 + 5000))],
     );
-    assert!(s.config().cards.get(s.entity(lp).expect("him").card_idx).ramp.as_ref().is_some_and(|r| r.held_by_press), "precondition: the 160402017 row holds its ramp while tagged");
+    assert!(s.config().cards.get(s.entity(lp).expect("him").card_idx).ramp.as_ref().is_some_and(|r| r.held_by_press), "precondition: the 16.635 row holds its ramp while tagged");
     let mine = |s: &BattleState| s.projectiles().iter().filter(|q| q.firer == Some(lp)).count();
     let mut known = mine(&s);
     let (mut out, mut pressed) = (Vec::new(), 0);
@@ -1677,7 +1677,7 @@ fn the_shipped_dash_immune_buffs_is_client16402_guard_charge_unslowed() {
     assert_eq!(royalesim::state::Calib::shipped().dash_immune_buffs, DashImmuneBuffs::Client16402GuardChargeUnslowed);
 }
 
-/// Under combat.PRESS_LOAD_TIMER = `arm` on the 160402017 table: he shoots at a red Golem held 5000 ahead and presses his guard on
+/// Under combat.PRESS_LOAD_TIMER = `arm` on the 16.635 table: he shoots at a red Golem held 5000 ahead and presses his guard on
 /// the tick after a shot; from the press + 2 the Golem is held out of his sight for 8 ticks, then back. (his load timer on the
 /// tick before his first attack after the cast, that attack's entry progress, his LoadTime).
 fn press_entry(arm: PressLoadTimer) -> (i32, i32, i32) {
@@ -2000,7 +2000,7 @@ fn under_client16402_guard_charge_unslowed_a_poison_in_his_guards_charge_does_no
     assert!(after(&old, a0), "client16402_guard_charge_unheld: no slot after the arrival: {old:?}");
 }
 
-/// Under combat.PRESS_LOAD_TIMER = `arm` on the 160402017 table: press_entry's scene with the Golem kept in his sight, and a red
+/// Under combat.PRESS_LOAD_TIMER = `arm` on the 16.635 table: press_entry's scene with the Golem kept in his sight, and a red
 /// Zap on him on the press + 5. (his load timer on each tick from the press to his first attack after the cast, that attack's
 /// entry progress, his LoadTime).
 fn zapped_press(arm: PressLoadTimer) -> (Vec<i32>, i32, i32) {

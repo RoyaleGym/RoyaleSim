@@ -143,9 +143,8 @@ script says so and exits non-zero.
 is committed to this repository: it is the table the simulator was first calibrated against, derived
 from the 2026 client's own data and stored as numbers -- hitpoints, timers, radii. The current client's
 table is committed beside it: `cards-160635007-20261103.json` (the 16.635 client, from its game update of
-2026-11-03), the one a battle runs unless calibration `cards.CARD_TABLE` picks another. So are the 16.402 client's: `cards-160402017-20261019.json` (its Season 88
-mid-season update of 2026-10-19), `cards-160402017-20261006.json` (its 2026-10-06 update), and `cards-160402017.json`
-from before that. Calibration `cards.CARD_TABLE` picks which one a battle runs. `extract_cards.py --vintage 2018` builds the older table beside it, which the
+2026-11-03), the one a battle runs unless calibration `cards.CARD_TABLE` picks another. So is the 16.402 client's
+install-time table, `cards-160402017.json` (from before its 2026-10-06 update). `extract_cards.py --vintage 2018` builds the older table beside it, which the
 engine does not run but which several tests load by name and the calibration registry cites as
 evidence of what shipped in 2018.
 

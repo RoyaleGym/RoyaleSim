@@ -86,36 +86,16 @@ pub const EMBEDDED_CARDS_JSON: &str = include_str!("../../../data/derived/cards-
 /// The 15.535.29 table's `version` (cards.json's own).
 pub const CARDS_15535_VERSION: &str = "cards-15535.1";
 
-/// THE 160402017 CLIENT'S TABLE, with its 2026-10-06 content update (tools/extract_cards.py `--vintage
-/// 160402017-20261006`), compiled in beside the 15.535.29 one: what a battle under calibration cards.CARD_TABLE =
-/// client160402017_20261006 loads away from a checkout (option B: the tables move to the current client).
-pub const EMBEDDED_CARDS_160402017_JSON: &str = include_str!("../../../data/derived/cards-160402017-20261006.json");
-
-/// The 160402017 table's file name under data/derived/ (`CardDb::load_table`).
-pub const CARDS_160402017_FILE: &str = "cards-160402017-20261006.json";
-
-/// The 160402017 table's `version` (its file's own), by which a loaded CardDb names the table it is.
-pub const CARDS_160402017_VERSION: &str = "cards-160402017-20261006.1";
-
-/// THE SAME CLIENT'S INSTALL-TIME TABLE (tools/extract_cards.py `--vintage 160402017`, content 16.402.2: the game
-/// before the 2026-10-06 update), under data/derived/: what a capture recorded before that update is scored against
-/// (calibration cards.CARD_TABLE = client160402017). Read from a checkout only, as cards-2018.json is; a wheel
-/// carries no copy.
+/// THE 160402017 CLIENT'S INSTALL-TIME TABLE (tools/extract_cards.py `--vintage 160402017`, content 16.402.2: the game
+/// before its 2026-10-06 update), under data/derived/: what a capture recorded before that update is scored against
+/// (calibration cards.CARD_TABLE = client160402017). Read from a checkout only, as cards-2018.json is; a wheel carries
+/// no copy. The same client's tables with its 2026-10-06 and 2026-10-19 content updates (client160402017_20261006,
+/// client160402017_20261019) were removed in RoyaleSim 0.1.65 (src/removed_arms.rs); tools/extract_cards.py still
+/// makes them.
 pub const CARDS_160402017_INSTALL_FILE: &str = "cards-160402017.json";
 
 /// The install-time table's `version` (its file's own).
 pub const CARDS_160402017_INSTALL_VERSION: &str = "cards-160402017.1";
-
-/// THE SAME TABLES WITH THE SEASON 88 MID-SEASON CONTENT UPDATE (2026-10-19 16:48Z, content 16.402.22; tools/
-/// extract_cards.py `--vintage 160402017-20261019`), compiled in: what a battle under calibration cards.CARD_TABLE =
-/// client160402017_20261019 loads away from a checkout, and what a capture stamped 16.402.22 is scored against.
-pub const EMBEDDED_CARDS_160402017_20261019_JSON: &str = include_str!("../../../data/derived/cards-160402017-20261019.json");
-
-/// The 2026-10-19 table's file name under data/derived/ (`CardDb::load_table`).
-pub const CARDS_160402017_20261019_FILE: &str = "cards-160402017-20261019.json";
-
-/// The 2026-10-19 table's `version` (its file's own).
-pub const CARDS_160402017_20261019_VERSION: &str = "cards-160402017-20261019.1";
 
 /// THE 16.635 CLIENT'S TABLE (build 160635007, the 2026-11-03 Play update, with its content 16.635.8; tools/
 /// extract_cards.py `--vintage 160635007-20261103`), compiled in: what a battle under calibration cards.CARD_TABLE =
@@ -132,9 +112,7 @@ pub const CARDS_160635007_20261103_VERSION: &str = "cards-160635007-20261103.1";
 /// `version` names, so a census or a stamp names the file the table came from (examples/replay_parity/harness.rs
 /// `table_file`). The 15.535.29 table is data/derived/cards.json, a copy of cards-15.535.json, and is not listed.
 pub const TABLE_FILES: &[(&str, &str)] = &[
-    (CARDS_160402017_VERSION, CARDS_160402017_FILE),
     (CARDS_160402017_INSTALL_VERSION, CARDS_160402017_INSTALL_FILE),
-    (CARDS_160402017_20261019_VERSION, CARDS_160402017_20261019_FILE),
     (CARDS_160635007_20261103_VERSION, CARDS_160635007_20261103_FILE),
 ];
 
@@ -15710,11 +15688,10 @@ impl CardDb {
     }
 
     /// THE CARD TABLE calibration cards.CARD_TABLE names (state.rs `CardTable`; the ledger ships the 16.635 one). The
-    /// 15.535.29 table is `load_repo`.
-    /// The 160402017 table is data/derived/cards-160402017-20261006.json in a checkout build where that file exists,
-    /// else the compiled-in copy (`EMBEDDED_CARDS_160402017_JSON`); as with `load_repo`, a file that exists but does
-    /// not parse is an error. The install-time table (`CARDS_160402017_INSTALL_FILE`) is the checkout's file or an
-    /// error.
+    /// 15.535.29 table is `load_repo`. The 16.635 table is data/derived/cards-160635007-20261103.json in a checkout build
+    /// where that file exists, else the compiled-in copy (`EMBEDDED_CARDS_160635007_20261103_JSON`); as with `load_repo`,
+    /// a file that exists but does not parse is an error. The install-time 16.402 table (`CARDS_160402017_INSTALL_FILE`)
+    /// is the checkout's file or an error.
     pub fn load_table(t: crate::state::CardTable) -> Result<CardDb, String> {
         let (text, source) = CardDb::table_text(t)?;
         CardDb::from_json_str(&text, source)
@@ -15743,20 +15720,6 @@ impl CardDb {
                 }
                 Ok((Cow::Borrowed(EMBEDDED_CARDS_JSON), CardSource::Embedded))
             }
-            crate::state::CardTable::Client160402017 => {
-                #[cfg(feature = "checkout-data")]
-                if std::path::Path::new(&CardDb::repo_file_path(CARDS_160402017_FILE)).exists() {
-                    return file(CARDS_160402017_FILE);
-                }
-                Ok((Cow::Borrowed(EMBEDDED_CARDS_160402017_JSON), CardSource::Embedded))
-            }
-            crate::state::CardTable::Client160402017Oct19 => {
-                #[cfg(feature = "checkout-data")]
-                if std::path::Path::new(&CardDb::repo_file_path(CARDS_160402017_20261019_FILE)).exists() {
-                    return file(CARDS_160402017_20261019_FILE);
-                }
-                Ok((Cow::Borrowed(EMBEDDED_CARDS_160402017_20261019_JSON), CardSource::Embedded))
-            }
             crate::state::CardTable::Client160635007Nov03 => {
                 #[cfg(feature = "checkout-data")]
                 if std::path::Path::new(&CardDb::repo_file_path(CARDS_160635007_20261103_FILE)).exists() {
@@ -15783,9 +15746,7 @@ impl CardDb {
         use crate::state::CardTable as T;
         match t {
             T::Client15535 => "cards.json",
-            T::Client160402017 => CARDS_160402017_FILE,
             T::Client160402017Install => CARDS_160402017_INSTALL_FILE,
-            T::Client160402017Oct19 => CARDS_160402017_20261019_FILE,
             T::Client160635007Nov03 => CARDS_160635007_20261103_FILE,
         }
     }

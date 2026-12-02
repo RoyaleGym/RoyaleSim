@@ -157,7 +157,7 @@ fn the_16635_table_loads_the_evo_giant() {
     assert_eq!(ev.cycles, 1, "one Giant play before each evolved one");
     let card = db.get(i);
     assert_eq!((card.stop_movement_after_ms, card.wait_ms), (0, 0), "no stomp");
-    for t in [CardTable::Client15535, CardTable::Client160402017Install, CardTable::Client160402017, CardTable::Client160402017Oct19] {
+    for t in [CardTable::Client15535, CardTable::Client160402017Install] {
         let old = CardDb::load_table(t).expect("an earlier table");
         assert!(old.index("Giant_EV1").is_none(), "{t:?} carries no Evo Giant");
     }

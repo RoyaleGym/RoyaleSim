@@ -153,16 +153,8 @@ EMBEDDED = [
     # so a stale copy here never shows on a developer's machine and is exactly what every installed user would get.
     ("EMBEDDED_CARDS_JSON", ("data", "derived", "cards-15.535.json"), "json",
      "card table in every wheel built from it, silently"),
-    # The 160402017 client's table (card.rs EMBEDDED_CARDS_160402017_JSON), what a wheel's battle under
-    # calibration cards.CARD_TABLE = client160402017_20261006 runs.
-    ("EMBEDDED_CARDS_160402017_JSON", ("data", "derived", "cards-160402017-20261006.json"), "json",
-     "160402017 card table in every wheel built from it, silently"),
-    # The same tables with the 2026-10-19 content (card.rs EMBEDDED_CARDS_160402017_20261019_JSON), what a wheel's
-    # battle under cards.CARD_TABLE = client160402017_20261019 runs.
-    ("EMBEDDED_CARDS_160402017_20261019_JSON", ("data", "derived", "cards-160402017-20261019.json"), "json",
-     "2026-10-19 card table in every wheel built from it, silently"),
-    # The 16.635 client's table (card.rs EMBEDDED_CARDS_160635007_20261103_JSON), what a wheel's battle under
-    # cards.CARD_TABLE = client160635007_20261103 runs.
+    # The 16.635 client's table (card.rs EMBEDDED_CARDS_160635007_20261103_JSON), what a wheel's battle runs under
+    # cards.CARD_TABLE = client160635007_20261103, the ledger's since RoyaleSim 0.1.65.
     ("EMBEDDED_CARDS_160635007_20261103_JSON", ("data", "derived", "cards-160635007-20261103.json"), "json",
      "16.635 card table in every wheel built from it, silently"),
 ]

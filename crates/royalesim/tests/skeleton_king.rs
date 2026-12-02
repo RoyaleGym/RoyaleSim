@@ -462,9 +462,9 @@ fn copies_with_deaths_at(table: Option<royalesim::state::CardTable>, kill_at: i3
     seen.len()
 }
 
-/// 16.402: A SOUL COUNTS ONCE IT HAS LANDED (card.rs `SoulSummonDef::flight_ms`, the 160402017 table's 1450 = 29 ticks;
+/// 16.402: A SOUL COUNTS ONCE IT HAS LANDED (card.rs `SoulSummonDef::flight_ms`, the 16.635 table's 1450 = 29 ticks;
 /// state.rs `SoulKing::landing`). Three red Skeletons killed 5 ticks after the press (his trigger is P + 10): on the
-/// 160402017 table their souls land on P + 34, after the trigger, so the press puts down his base 6; on 15.535.29 (no
+/// 16.635 table their souls land on P + 34, after the trigger, so the press puts down his base 6; on 15.535.29 (no
 /// flight) they count at their deaths, 9. Killed 40 ticks before the press, they have landed by the trigger on both: 9.
 /// Measured on client 160402017 (Oracle's 017 specials, each count read off the recorded generator's shuffle):
 /// -late-s0 counted a death 56 ticks before the trigger and not two 25 before. Plant souls_land_at_once.
@@ -473,17 +473,17 @@ fn a_16402_soul_counts_once_it_has_landed() {
     use royalesim::state::CardTable;
     assert_eq!(copies_with_deaths_at(None, 5), 9, "15.535.29: a death before the trigger counts at once");
     assert_eq!(copies_with_deaths_at(None, -40), 9);
-    assert_eq!(copies_with_deaths_at(Some(CardTable::Client160402017), -40), 9, "160402017: landed by the trigger");
-    assert_eq!(copies_with_deaths_at(Some(CardTable::Client160402017), 5), 6, "160402017: still in flight at the trigger");
+    assert_eq!(copies_with_deaths_at(Some(CardTable::Client160635007Nov03), -40), 9, "16.635: landed by the trigger");
+    assert_eq!(copies_with_deaths_at(Some(CardTable::Client160635007Nov03), 5), 6, "16.635: still in flight at the trigger");
 }
 
-/// The King held on AT on the 160402017 table under combat.PRESS_LOAD_TIMER = `arm`, a red Golem held 1000 ahead and topped up
+/// The King held on AT on the 16.635 table under combat.PRESS_LOAD_TIMER = `arm`, a red Golem held 1000 ahead and topped up
 /// each tick; his press on the tick after a blow reloads his timer (it jumps up). Returns (his load timer on the tick before his
 /// first attack after the cast, that attack's first progress, his LoadTime).
 fn king_entry(arm: PressLoadTimer) -> (i32, i32, i32) {
-    let db = CardDb::load_table(CardTable::Client160402017).expect("the 160402017 table");
+    let db = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
     let mut cfg = BattleConfig::with_cards(db);
-    cfg.calib.card_table = CardTable::Client160402017;
+    cfg.calib.card_table = CardTable::Client160635007Nov03;
     cfg.calib.press_load_timer = arm;
     cfg.decks = [DECK.iter().map(|s| s.to_string()).collect(), DECK.iter().map(|s| s.to_string()).collect()];
     cfg.card_level = [11, 11];

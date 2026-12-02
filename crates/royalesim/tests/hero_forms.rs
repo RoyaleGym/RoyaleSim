@@ -751,12 +751,12 @@ fn the_turret_is_at_the_heros_level() {
     }
 }
 
-/// `hero_ice_golem_storm_rides_on_the_golem`'s scene on the 160402017 table under spells.ATTACHED_AREA_TIMING = `arm`: the
+/// `hero_ice_golem_storm_rides_on_the_golem`'s scene on the 16.635 table under spells.ATTACHED_AREA_TIMING = `arm`: the
 /// ticks (k from the press, as there) a Red Knight 2500 from the golem loses a wave on.
 fn storm_waves_017(arm: royalesim::state::AttachedAreaTiming) -> Vec<u32> {
-    let db = CardDb::load_table(royalesim::state::CardTable::Client160402017).expect("the 160402017 table");
+    let db = CardDb::load_table(royalesim::state::CardTable::Client160635007Nov03).expect("the 16.635 table");
     let mut cfg = BattleConfig::with_cards(db);
-    cfg.calib.card_table = royalesim::state::CardTable::Client160402017;
+    cfg.calib.card_table = royalesim::state::CardTable::Client160635007Nov03;
     cfg.calib.attached_area_timing = arm;
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
@@ -783,7 +783,7 @@ fn storm_waves_017(arm: royalesim::state::AttachedAreaTiming) -> Vec<u32> {
 }
 
 /// spells.ATTACHED_AREA_TIMING = client16402_offsetless_first_update (client 16.402, sp-h10-s0: the storm pressed t379, its
-/// waves t380, t410, t440): the 160402017 row (life 3000, HitSpeed 1500, no offset) waves on k = 1, 31 and 61, as the
+/// waves t380, t410, t440): the 16.635 row (life 3000, HitSpeed 1500, no offset) waves on k = 1, 31 and 61, as the
 /// 15.535.29 row does. Plant: attached_area_offsetless_unread (30 and 60 alone).
 #[test]
 fn on_the_160402017_table_the_storm_waves_from_its_first_update() {

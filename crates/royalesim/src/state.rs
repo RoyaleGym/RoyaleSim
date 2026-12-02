@@ -6524,20 +6524,12 @@ calib_enum!(
         /// The 15.535.29 extraction (data/derived/cards-15.535.json, `EMBEDDED_CARDS_JSON`), every battle's table
         /// before option B, and the ledger's until RoyaleSim 0.1.65. data/derived/cards.json is a copy of it.
         Client15535 = "client15535",
-        /// The 160402017 client with its 2026-10-06 content update (data/derived/cards-160402017-20261006.json,
-        /// `EMBEDDED_CARDS_160402017_JSON`). cards.CLIENT16402_VALUES does not apply to it: its value.table names the
-        /// 15.535.29 table, and this one carries the client's own values.
-        Client160402017 = "client160402017_20261006",
-        /// The same client's install-time table, content 16.402.2: the game before the 2026-10-06 update
+        /// The 160402017 client's install-time table, content 16.402.2: the game before its 2026-10-06 update
         /// (data/derived/cards-160402017.json, card.rs `CARDS_160402017_INSTALL_FILE`, read from a checkout only).
         /// What a capture recorded before that update is scored against; cards.CLIENT16402_VALUES does not apply to it.
+        /// (The same client's tables with its 2026-10-06 and 2026-10-19 content updates, client160402017_20261006 and
+        /// client160402017_20261019, were removed in RoyaleSim 0.1.65: src/removed_arms.rs.)
         Client160402017Install = "client160402017",
-        /// The same tables with the Season 88 mid-season content update of 2026-10-19 (content 16.402.22: the
-        /// Minion Giant, the Rune Giant's enchant after his death, the Skeletons' ring and eight more; and the
-        /// 2026-10-08 content's Evo Electro Giant pulse, which passes over the Clone spell's copies), data/derived/
-        /// cards-160402017-20261019.json, `EMBEDDED_CARDS_160402017_20261019_JSON`. What a capture stamped 16.402.22 is
-        /// scored against; cards.CLIENT16402_VALUES does not apply to it.
-        Client160402017Oct19 = "client160402017_20261019",
         /// The 16.635 client's table (build 160635007, the 2026-11-03 Play update, with its content 16.635.8:
         /// the 16.402 numbers, hero buttons refunded until their ability is delivered, the Evo Electro Giant's pulse
         /// on CommonAreaDamageFilter again, the Evo Giant and the Evo Mirror), data/derived/
@@ -6554,9 +6546,7 @@ impl CardTable {
         use crate::card as c;
         [
             (c::CARDS_15535_VERSION, CardTable::Client15535),
-            (c::CARDS_160402017_VERSION, CardTable::Client160402017),
             (c::CARDS_160402017_INSTALL_VERSION, CardTable::Client160402017Install),
-            (c::CARDS_160402017_20261019_VERSION, CardTable::Client160402017Oct19),
             (c::CARDS_160635007_20261103_VERSION, CardTable::Client160635007Nov03),
         ]
         .into_iter()
@@ -47888,20 +47878,18 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
 /// The card table `t` names (cards.CARD_TABLE, card.rs `CardDb::load_table`), loaded once per process, for
 /// `BattleState::load`.
 fn repo_cards(t: CardTable) -> Result<Arc<CardDb>, String> {
-    static CELLS: [OnceLock<Result<Arc<CardDb>, String>>; 5] =
-        [OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new()];
+    static CELLS: [OnceLock<Result<Arc<CardDb>, String>>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
     let i = match t {
         CardTable::Client15535 => 0,
-        CardTable::Client160402017 => 1,
-        CardTable::Client160402017Install => 2,
-        CardTable::Client160402017Oct19 => 3,
-        CardTable::Client160635007Nov03 => 4,
+        CardTable::Client160402017Install => 1,
+        CardTable::Client160635007Nov03 => 2,
     };
     CELLS[i].get_or_init(|| CardDb::load_table(t).map(Arc::new)).clone()
 }
 
 /// The card table a `save()` blob's own calibration names (cards.CARD_TABLE), read before the blob is: a blob saved
-/// before the key existed names none and ran the 15.535.29 table.
+/// before the key existed names none and ran the 15.535.29 table. One that names a table since removed is refused by
+/// name (removed_arms.rs, through `snapshot_error`).
 fn saved_card_table(bytes: &[u8]) -> Result<CardTable, String> {
     #[derive(serde::Deserialize)]
     struct TableOnly {
@@ -47912,7 +47900,7 @@ fn saved_card_table(bytes: &[u8]) -> Result<CardTable, String> {
     struct CalibOnly {
         calib: Option<TableOnly>,
     }
-    let c = serde_json::from_slice::<CalibOnly>(bytes).map_err(|e| format!("snapshot: {e}"))?;
+    let c = serde_json::from_slice::<CalibOnly>(bytes).map_err(|e| snapshot_error(bytes, e))?;
     Ok(c.calib.map_or_else(card_table_default, |t| t.card_table))
 }
 

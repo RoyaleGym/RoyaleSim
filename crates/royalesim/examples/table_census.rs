@@ -1,8 +1,8 @@
 //! THE LOADER'S CENSUS OF A CARD TABLE: every `cards` row, evolution and hero form the engine's loader (card.rs
 //! `CardDb::from_json_str`) refuses, with why, and the counts of what it takes. A diagnostic, not a gate: it answers
-//! "what does the engine make of this table" for a table no battle runs yet (the 160402017 one, option B).
+//! "what does the engine make of this table", for a table a battle runs or one no battle runs yet.
 //!
-//!     cargo run --release --example table_census -- data/derived/cards-160402017-20261006.json [more tables]
+//!     cargo run --release --example table_census -- data/derived/cards-160635007-20261103.json [more tables]
 //!
 //! Exit 1 when a table does not load at all (the loader's own Err), else 0, refusals or not.
 

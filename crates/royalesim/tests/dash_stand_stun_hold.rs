@@ -102,8 +102,8 @@ const AT: (i32, i32) = (9000, 7000);
 /// A battle on the current client's table: blue's deck holds the Hero Ice Wizard, blue's princess towers down
 /// (tests/hero_ice_wizard.rs's `battle_with`).
 fn ice_battle(arm: DashStandStunHold) -> BattleState {
-    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160402017).expect("the 160402017 table"));
-    cfg.calib.card_table = CardTable::Client160402017;
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    cfg.calib.card_table = CardTable::Client160635007Nov03;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];

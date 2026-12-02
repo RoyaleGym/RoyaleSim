@@ -16,6 +16,8 @@ cannot move another record unnoticed.
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 DERIVED = ROOT / "data" / "derived"
 OLD, NEW = "cards-160402017-20261019.json", "cards-160635007-20261103.json"
@@ -68,7 +70,13 @@ RECORDS = {
 
 
 def load(name: str) -> dict:
-    return json.loads((DERIVED / name).read_text(encoding="utf-8"))
+    p = DERIVED / name
+    if not p.exists():
+        pytest.skip(
+            f"SKIPPED, NOT PASSED: {p.relative_to(ROOT)} is absent. The 2026-10-19 table is no longer committed (its "
+            "cards.CARD_TABLE arm was removed in RoyaleSim 0.1.65); tools/extract_cards.py --vintage "
+            "160402017-20261019 makes it where the client's pack is, and a clone never has that pack.")
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 def diff(x, y, path: str, out: dict) -> None:

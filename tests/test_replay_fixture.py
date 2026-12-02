@@ -2507,9 +2507,11 @@ def test_a_hero_forms_own_objects_are_its_cards(m):
     """An object only a hero form's own table holds (`form_units`) is its card's: the Hero Musketeer's turret,
     MusketeerTurret, 600 base on the Common ladder, is in no other table, and live all 67 turrets of 25 fixtures (level
     11, 1536 hp) were unknown objects the harness skipped. It is a spawned object, not a deploy summon."""
-    path = os.path.join(ROOT, "data", "derived", "cards-160402017-20261006.json")
+    # The 16.635 table (the 16.402 one this was read on, client160402017_20261006, was removed in RoyaleSim 0.1.65;
+    # these rows are the same on both).
+    path = os.path.join(ROOT, "data", "derived", "cards-160635007-20261103.json")
     if not os.path.exists(path):
-        pytest.skip(f"{path} is absent (the 2026-10-06 table) -- a skip here is not a pass")
+        pytest.skip(f"{path} is absent (the 16.635 table) -- a skip here is not a pass")
     with open(path, encoding="utf-8") as fh:
         doc = json.load(fh)
     ice = next(h for h in doc["hero_forms"] if h["name"] == "IceWizard_hero")
@@ -2581,9 +2583,10 @@ def test_a_lightnings_level_is_read_off_its_bolt(m):
     damage, anywhere in its area, from its first strike on (`effect_leads`: the 2026-10-06 table's bolt 500 ms after the
     cast): a drop on a victim 3000 from the cast point 10 ticks on reads the level, and a bigger chip on the same victim
     3 ticks after the cast is not taken for it. A crown tower takes the bolt's crown share."""
-    path = os.path.join(ROOT, "data", "derived", "cards-160402017-20261006.json")
+    # The 16.635 table: its Lightning row is the 2026-10-06 table's (removed in RoyaleSim 0.1.65), bolt and timing.
+    path = os.path.join(ROOT, "data", "derived", "cards-160635007-20261103.json")
     if not os.path.exists(path):
-        pytest.skip(f"{path} is absent (the 2026-10-06 table) -- a skip here is not a pass")
+        pytest.skip(f"{path} is absent (the 16.635 table) -- a skip here is not a pass")
     with open(path, encoding="utf-8") as fh:
         doc = json.load(fh)
     cards = {c["name"]: c for c in doc["cards"]}
@@ -2658,13 +2661,15 @@ def test_a_spells_level_is_read_off_a_crown_towers_drop(m):
     assert (b["level"], b["level_source"]) == (11, "card level"), b
 
 
-TABLE_16402 = os.path.join(ROOT, "data", "derived", "cards-160402017-20261006.json")
+#: The 16.635 table: the ob10 objects below were read on the 2026-10-06 16.402 one (removed in RoyaleSim 0.1.65), whose
+#: rows for them the 16.635 table carries unchanged.
+TABLE_16402 = os.path.join(ROOT, "data", "derived", "cards-160635007-20261103.json")
 
 
 @pytest.fixture(scope="module")
 def doc16402():
     if not os.path.exists(TABLE_16402):
-        pytest.skip(f"{TABLE_16402} is absent (the 2026-10-06 table) -- a skip here is not a pass")
+        pytest.skip(f"{TABLE_16402} is absent (the 16.635 table) -- a skip here is not a pass")
     with open(TABLE_16402, encoding="utf-8") as fh:
         return json.load(fh)
 
@@ -3643,8 +3648,23 @@ def test_an_evo_zap_is_published_as_one_evolved_cast_on_its_areas_point(m, maker
 
 def _snow_table():
     if not os.path.exists(TABLE_16402):
-        pytest.skip(f"{TABLE_16402} is absent (the 2026-10-06 table) -- a skip here is not a pass")
+        pytest.skip(f"{TABLE_16402} is absent (the 16.635 table) -- a skip here is not a pass")
     with open(TABLE_16402, encoding="utf-8") as fh:
+        doc = json.load(fh)
+    return doc, {c["name"]: c for c in doc["cards"]}
+
+
+#: The 16.402 table with its 2026-10-06 content, on which the live 2026-10-08 captures were played. No longer committed
+#: (its cards.CARD_TABLE arm was removed in RoyaleSim 0.1.65); tools/extract_cards.py --vintage 160402017-20261006 makes
+#: it where the client's pack is.
+TABLE_20261006 = os.path.join(ROOT, "data", "derived", "cards-160402017-20261006.json")
+
+
+def _table_20261006():
+    if not os.path.exists(TABLE_20261006):
+        pytest.skip(f"SKIPPED, NOT PASSED: {TABLE_20261006} is absent (the 2026-10-06 table is no longer committed; "
+                    "tools/extract_cards.py --vintage 160402017-20261006 makes it where the client's pack is)")
+    with open(TABLE_20261006, encoding="utf-8") as fh:
         doc = json.load(fh)
     return doc, {c["name"]: c for c in doc["cards"]}
 
@@ -3829,8 +3849,9 @@ def test_a_laser_balls_level_is_read_off_its_strike_trains(m):
     """DarkMagic (the Void) deals its strike as one pulse of a count tier's buff (`strike_pulses_at`), every 1000 ms:
     at 15, 1011 on a lone victim, 429 on two to four, 223 on more. Read as a pulsing spell's trains (live
     20261008-041851-A t1472: a Giant Buffer took 429 on 1524 and 1544, level 15, where the side mode was 16; 602 on 1504
-    is 429 + a tower's 173). The live set: 6 of 14 casts read, 3 of them off the side mode."""
-    doc, cards = _snow_table()
+    is 429 + a tower's 173). The live set: 6 of 14 casts read, 3 of them off the side mode. On the 2026-10-06 table that
+    capture was played on: the 2026-10-19 update raised the Void's damage (the 16.635 table carries the raise)."""
+    doc, cards = _table_20261006()
     dm = cards["DarkMagic"]
     assert m.strike_pulses_at(doc, dm, 15) == [1011, 429, 223]
     assert m.strike_pulses_at(doc, dm, 16) == [1112, 472, 245]
@@ -4150,7 +4171,9 @@ def test_the_committed_measurement_is_scaled_only_where_the_tables_differ(m):
     nominal = m.load_nominal_offsets()
     before = m.scaled_nominal_offsets(nominal, cards(m.FORMATIONS_TABLE))
     assert before == nominal, "the measurement's own table scales nothing"
-    after = m.scaled_nominal_offsets(nominal, cards("160402017-20261006"))
+    # the 16.635 table, the client the engine models (the 2026-10-06 16.402 one this was first read on is no longer
+    # committed: its cards.CARD_TABLE arm was removed in RoyaleSim 0.1.65)
+    after = m.scaled_nominal_offsets(nominal, cards("160635007-20261103"))
     assert {k[0] for k in nominal if after[k] != nominal[k]} == {"Skeletons"}, after
 
 

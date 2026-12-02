@@ -23,7 +23,7 @@
 //!
 //! combat.WARP_LAW = client16402_brake_and_return (client 16.402, parity's r63 census: 154 of 154 warp ticks of 10
 //! presses): V from 0, + 400 a tick to 1500 unless the distance left is under V (V + 400) / 800, then - 400; the landing
-//! when it covers the rest. The 160402017 row's return block: the tick after its target's first frame gone (7 of 7), or
+//! when it covers the rest. The 16.635 row's return block: the tick after its target's first frame gone (7 of 7), or
 //! its strike frame + 3500 ms + a tick with the target alive (1 case), it warps back by the same law to where it was
 //! pressed (9 of 9).
 #![allow(unexpected_cfgs)]
@@ -255,11 +255,11 @@ fn under_client16402_brake_and_return_the_warp_brakes_before_its_pick() {
     assert_eq!(arrived, Some(first + want.len()), "the seventh step lands it: {steps:?}");
 }
 
-/// The 160402017 table's battle (its Hero Mega Minion row carries the return block, and no after crown share).
+/// The 16.635 table's battle (its Hero Mega Minion row carries the return block, and no after crown share).
 fn battle_017() -> BattleState {
-    let db = CardDb::load_table(CardTable::Client160402017).expect("the 160402017 table");
+    let db = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
     let mut cfg = BattleConfig::with_cards(db);
-    cfg.calib.card_table = CardTable::Client160402017;
+    cfg.calib.card_table = CardTable::Client160635007Nov03;
     cfg.calib.warp_law = WarpLaw::Client16402BrakeAndReturn;
     battle_on(cfg)
 }
@@ -365,9 +365,9 @@ fn under_client16402_walk_to_scanned_target_the_warp_walk_follows_its_own_scan()
 
 /// `battle_017` with `tweak` applied to its config.
 fn battle_017_with(tweak: impl FnOnce(&mut BattleConfig)) -> BattleState {
-    let db = CardDb::load_table(CardTable::Client160402017).expect("the 160402017 table");
+    let db = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
     let mut cfg = BattleConfig::with_cards(db);
-    cfg.calib.card_table = CardTable::Client160402017;
+    cfg.calib.card_table = CardTable::Client160635007Nov03;
     cfg.calib.warp_law = WarpLaw::Client16402BrakeAndReturn;
     tweak(&mut cfg);
     battle_on(cfg)

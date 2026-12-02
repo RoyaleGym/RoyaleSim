@@ -38,8 +38,8 @@ fn n(x: i32, y: i32) -> Vec2 {
 /// blue's deck holds the hero form, both sides at level 11, blue's princess towers down so no crown tower reaches the
 /// scene.
 fn battle(arm: IceKillLaunch) -> BattleState {
-    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160402017).expect("the 160402017 table"));
-    cfg.calib.card_table = CardTable::Client160402017;
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    cfg.calib.card_table = CardTable::Client160635007Nov03;
     cfg.calib.ice_kill_cube_tick = IceKillCubeTick::Client16635KillPlus2;
     cfg.calib.ice_kill_launch = arm;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();

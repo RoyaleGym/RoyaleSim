@@ -41,8 +41,8 @@ fn n(x: i32, y: i32) -> Vec2 {
 /// A battle on the current client's table under `arm` (tests/hero_ice_wizard.rs's `battle_with`): blue's deck holds the
 /// Hero Ice Wizard, both sides at level 11, blue's princess towers down.
 fn battle(arm: DoomedLifetimeTarget) -> BattleState {
-    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160402017).expect("the 160402017 table"));
-    cfg.calib.card_table = CardTable::Client160402017;
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    cfg.calib.card_table = CardTable::Client160635007Nov03;
     let deck: Vec<String> = DECK.iter().map(|c| c.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];

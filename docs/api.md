@@ -136,11 +136,11 @@ real client. `pending_commands()` lists what is waiting.
 **Card table.** A Battle runs the current client's card table (16.635, from its game update of 2026-11-03) unless you
 pass `calibration_overrides={"cards.CARD_TABLE": '"client15535"'}`, which runs the 15.535.29 client's table instead, the
 default before RoyaleSim 0.1.65. The engine does not load two event cards from the 16.635 table, the Super Hog Rider and
-GlobalLightning, the last two ids of the 15.535.29 catalogue. `"client160402017_20261019"` runs the 16.402 client's table
-after its Season 88 mid-season update of 2026-10-19, and `"client160402017_20261006"` the same client's table from
-2026-10-06 to that update. `card_table()` names the table a Battle runs, and `card_table_fnv1a64()` gives the hash
-of the file it read. Card ids are the same on every table. A build from a checkout also takes `"client160402017"`, the
-current client's table from before its 2026-10-06 update; a wheel has no copy.
+GlobalLightning, the last two ids of the 15.535.29 catalogue. `card_table()` names the table a Battle runs, and
+`card_table_fnv1a64()` gives the hash of the file it read. Card ids are the same on every table. A build from a checkout
+also takes `"client160402017"`, the 16.402 client's table from before its 2026-10-06 update; a wheel has no copy. The
+same client's later tables, `"client160402017_20261006"` and `"client160402017_20261019"`, were removed in RoyaleSim
+0.1.65: an override or a saved battle that names one raises ValueError, naming `"client160635007_20261103"`.
 
 **Overrides are JSON.** Each value in `calibration_overrides` is JSON text: pass `json.dumps("none")`, which is
 `'"none"'`. A bare `"none"` raises ValueError.

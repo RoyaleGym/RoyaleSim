@@ -1,7 +1,7 @@
 """The Dagger Duchess's `burst_attack` block (tools/extract_cards.py `burst_attack`).
 
 WHAT THIS PINS. The extractor writes the block on the one row whose OnStartingAction is an inline ActionBurstAttack:
-the DaggerDuchess unit, in the 15.535.29 table and both 160402017 tables (the packs carry the same row), and nothing
+the DaggerDuchess unit, in the 15.535.29, 160402017 and 16.635 tables (the packs carry the same row), and nothing
 else. It carries the charges, their recharge, the attack sequence entry each charged attack takes and the one a depleted
 tower takes, and each entry's HitSpeedMultiplier. The builder fails closed: a key it has never read, a value that is
 not a whole number, or an index past the row's AttackSequenceList gives no block.
@@ -21,7 +21,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 DERIVED = ROOT / "data" / "derived"
-TABLES = ["cards-15.535.json", "cards-160402017.json", "cards-160402017-20261006.json", "cards-160402017-20261019.json",
+TABLES = ["cards-15.535.json", "cards-160402017.json",
           "cards-160635007-20261103.json"]
 RAW_15535 = ROOT / "data" / "raw" / "cr-15.535.29" / "csv_logic"
 

@@ -46,8 +46,7 @@ def test_the_16635_table_carries_the_block():
     assert (r["form_of"], r["evo_cycles"], r["cloned_version"]) == ("Giant", 1, "Giant")
 
 
-@pytest.mark.parametrize("name", ["cards-15.535.json", "cards-160402017.json", "cards-160402017-20261006.json",
-                                  "cards-160402017-20261019.json"])
+@pytest.mark.parametrize("name", ["cards-15.535.json", "cards-160402017.json"])
 def test_no_earlier_table_builds_the_form(name):
     assert record(name) is None
 

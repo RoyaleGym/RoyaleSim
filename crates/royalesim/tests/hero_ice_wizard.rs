@@ -68,7 +68,7 @@ fn native(p: Vec2) -> (i32, i32) {
 }
 
 fn db() -> CardDb {
-    CardDb::load_table(CardTable::Client160402017).expect("the 160402017 table")
+    CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table")
 }
 
 /// A battle on the current client's table: blue's deck holds the hero form, both sides at level 11, blue's princess
@@ -80,7 +80,7 @@ fn battle() -> BattleState {
 /// `battle()` with `f` applied to its config first.
 fn battle_with(f: impl FnOnce(&mut BattleConfig)) -> BattleState {
     let mut cfg = BattleConfig::with_cards(db());
-    cfg.calib.card_table = CardTable::Client160402017;
+    cfg.calib.card_table = CardTable::Client160635007Nov03;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];

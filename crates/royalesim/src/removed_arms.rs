@@ -12,7 +12,7 @@
 /// The release that removed the arms of `REMOVED_ARMS`.
 pub const ARMS_REMOVED_IN: &str = "RoyaleSim 0.1.62";
 
-/// The release that removed the arms of `REMOVED_ARMS_0_1_65` and `REFUTED_ARMS_0_1_65`.
+/// The release that removed the arms of `REMOVED_ARMS_0_1_65`, `REFUTED_ARMS_0_1_65` and `REMOVED_CARD_TABLES`.
 pub const ARMS_REMOVED_IN_0_1_65: &str = "RoyaleSim 0.1.65";
 
 /// Why an older client's arm went, as its refusal says it.
@@ -302,6 +302,15 @@ pub const REFUTED_ARMS_0_1_65: &[RemovedArm] = &[
     RemovedArm { key: "pathfinding.ICE_CUBE_REPLAN", arm: "client16635_ground_replan", field: "ice_cube_replan", variant: "Client16635GroundReplan", remaining: "client16635_occluder_box" },
 ];
 
+/// THE CARD TABLES REMOVED IN RoyaleSim 0.1.65 (cards.CARD_TABLE): the 16.402 client's tables with its 2026-10-06 and
+/// 2026-10-19 content updates. Card ids never moved with them. What remains is the current client's table, the ledger's.
+/// The 160402017 client's install-time table (client160402017) stays; tools/extract_cards.py still makes both removed
+/// ones.
+pub const REMOVED_CARD_TABLES: &[RemovedArm] = &[
+    RemovedArm { key: "cards.CARD_TABLE", arm: "client160402017_20261006", field: "card_table", variant: "Client160402017", remaining: "client160635007_20261103" },
+    RemovedArm { key: "cards.CARD_TABLE", arm: "client160402017_20261019", field: "card_table", variant: "Client160402017Oct19", remaining: "client160635007_20261103" },
+];
+
 /// One release's removed arms, and why they went, as the refusal says it.
 #[derive(Clone, Copy, Debug)]
 pub struct Removal {
@@ -324,6 +333,12 @@ pub const REMOVALS: &[Removal] = &[
         why: "client 16.635's own battles refuted it",
         instead: "",
         arms: REFUTED_ARMS_0_1_65,
+    },
+    Removal {
+        release: ARMS_REMOVED_IN_0_1_65,
+        why: "it was the 16.402 client's card table; the engine models client 16.635 only",
+        instead: ", the current client's table (name it instead, or leave cards.CARD_TABLE out)",
+        arms: REMOVED_CARD_TABLES,
     },
 ];
 

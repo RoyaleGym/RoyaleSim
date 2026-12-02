@@ -218,26 +218,18 @@ fn group_pairing_prefers_the_same_size_inside_the_window_and_leaves_an_extra_wav
 /// file is named for it, so tools/make_replay_fixture.py `--table` reads a census of the card file it reads.
 #[test]
 fn a_census_names_the_table_it_loaded() {
-    use royalesim::card::{CardDb, CARDS_160402017_FILE};
+    use royalesim::card::{CardDb, CARDS_160402017_INSTALL_FILE, CARDS_160635007_20261103_FILE};
     use royalesim::state::CardTable;
     let old = CardDb::load_table(CardTable::Client15535).expect("the 15.535.29 table");
-    let new = CardDb::load_table(CardTable::Client160402017).expect("the 160402017 table");
+    let new = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
     assert_eq!((table_file(&old), census_file(&old)), ("cards.json", "card_census.json".to_string()));
-    assert_eq!((table_file(&new), census_file(&new)), (CARDS_160402017_FILE, "card_census-160402017-20261006.json".to_string()));
-    let file = format!("{}/data/derived/{CARDS_160402017_FILE}", repo_root());
-    let want = fnv1a64(&std::fs::read(&file).expect("the 160402017 table on disk"));
+    assert_eq!((table_file(&new), census_file(&new)), (CARDS_160635007_20261103_FILE, "card_census-160635007-20261103.json".to_string()));
+    let file = format!("{}/data/derived/{CARDS_160635007_20261103_FILE}", repo_root());
+    let want = fnv1a64(&std::fs::read(&file).expect("the 16.635 table on disk"));
     assert_eq!(census(&new).cards_json_fnv1a64.as_deref(), Some(want.as_str()), "the census stamps the table it loaded");
     assert_eq!(census(&old).cards_json_fnv1a64, cards_json_hash().ok(), "the 15.535.29 census stamps cards.json, as before");
-    let oct19 = CardDb::load_table(CardTable::Client160402017Oct19).expect("the 2026-10-19 table");
-    assert_eq!(
-        (table_file(&oct19), census_file(&oct19)),
-        (royalesim::card::CARDS_160402017_20261019_FILE, "card_census-160402017-20261019.json".to_string())
-    );
-    let nov03 = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
-    assert_eq!(
-        (table_file(&nov03), census_file(&nov03)),
-        (royalesim::card::CARDS_160635007_20261103_FILE, "card_census-160635007-20261103.json".to_string())
-    );
+    let install = CardDb::load_table(CardTable::Client160402017Install).expect("the install-time 16.402 table");
+    assert_eq!((table_file(&install), census_file(&install)), (CARDS_160402017_INSTALL_FILE, "card_census-160402017.json".to_string()));
 }
 
 #[test]

@@ -101,8 +101,8 @@ fn step(s: &mut BattleState, giant: EntityId, run: &mut Run) {
 }
 
 fn scene(arm: IceCubeReplan) -> Run {
-    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160402017).expect("the 160402017 table"));
-    cfg.calib.card_table = CardTable::Client160402017;
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    cfg.calib.card_table = CardTable::Client160635007Nov03;
     cfg.calib.ice_cube_replan = arm;
     cfg.calib.samepath_segment = SamepathSegment::ClientRestarted;
     // the hero is killed after the find, so no shot of its lands on the frozen Knight

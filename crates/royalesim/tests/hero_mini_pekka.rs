@@ -253,8 +253,8 @@ fn its_cast_keeps_its_target_and_freezes_its_swing() {
 fn a_level_up_climbs_the_ladder_past_the_last_level() {
     use royalesim::card::CardDb;
     use royalesim::state::CardTable;
-    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160402017).expect("the 160402017 table"));
-    cfg.calib.card_table = CardTable::Client160402017;
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    cfg.calib.card_table = CardTable::Client160635007Nov03;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
