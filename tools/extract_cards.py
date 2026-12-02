@@ -11857,8 +11857,10 @@ def surge_effect(h: Tables, name: str, subs: list, delays: list, units: dict, he
     `attack_start_delay_ms` (AttackStartDelay), the last two unmeasured. At the buff's end (its OnRemoveAction, a group
     at 0): entry 0, `recovery_no_attack_ms` of NO_ATTACK (with the tag; its end sets entry 0 again), and, only if its
     target stands within `recovery_root_range_milli` (target_in_range), `recovery_root_ms` of NO_MOVE_ALLOW_ATTRACT,
-    dropped as soon as it does not (AliveIfTrue), its start an animation (display). Entry 0 is the row's own attack (its
-    Damage, MultipleTargets, HitSpeedMultiplier 100). The row's OnStartingAction (a group at 0): entry 0, an
+    dropped as soon as it does not (AliveIfTrue), its start an animation (display). CLIENT 17.456 drops the recovery:
+    the buff's OnRemoveAction is the entry-0 setter itself, with no hold, no root and no animation, and the block then
+    carries none of the three recovery keys (the engine reads their absence as no recovery). Entry 0 is the row's own
+    attack (its Damage, MultipleTargets, HitSpeedMultiplier 100). The row's OnStartingAction (a group at 0): entry 0, an
     ActionSetInstantHit if its target is within `spawn_instant_range_milli` (target_in_range), and every 50 ms a select
     of animation modifiers on the tag (display). The row's graph is these two roots alone."""
     import re
@@ -11914,34 +11916,41 @@ def surge_effect(h: Tables, name: str, subs: list, delays: list, units: dict, he
     need(tags(brow) == {SURGE_TAG} and brow["SpeedMultiplier"] in (None, 100)
          and (ct is None or (isinstance(ct, int) and 0 <= ct <= 100)), f"its buff {bname}'s columns")
 
-    # THE END: entry 0, the recovery (NO_ATTACK), the root if the target is in range.
-    end = group_subactions(h, brow["OnRemoveAction"], f"hero ability {name} end")
-    need(all(d == 0 for _, d in end), f"its end's delays {end}")
-    ends: dict[str, list[str]] = {}
-    for s, _ in end:
-        ends.setdefault(acts.get(s)["ClassType"], []).append(s)
-    need({k: len(v) for k, v in ends.items()} == {"ActionSetAttackSequenceIndex": 1, "ActionSpawn": 2},
-         f"its end runs {sorted(ends)}")
-    index_of(ends["ActionSetAttackSequenceIndex"][0], 0)
-    spawned = [buff_spawn(s) for s in ends["ActionSpawn"]]
-    plain = [x for x in spawned if x[0]["ExecuteIfTrue"] is None]
-    gated = [x for x in spawned if x[0]["ExecuteIfTrue"] is not None]
-    need(len(plain) == 1 and len(gated) == 1, "its end's two buffs are not one plain and one gated")
-    _, rname, recovery_ms = plain[0]
-    rrow = buffs.get(rname)
-    need(buffs.set_fields.get(rname, set()) <= SURGE_RECOVERY_READ and rrow["AddAsIndividualBuff"] is True
-         and tags(rrow) == {"NO_ATTACK", SURGE_TAG}, f"its recovery buff {rname}")
-    if rrow["OnRemoveAction"] is not None:
-        index_of(rrow["OnRemoveAction"], 0)
-    gsp, gname, root_ms = gated[0]
-    m = re.fullmatch(SURGE_IN_RANGE, str(gsp["ExecuteIfTrue"]))
-    grow = buffs.get(gname)
-    need(m is not None and buffs.set_fields.get(gname, set()) <= SURGE_ROOT_READ and grow["AddAsIndividualBuff"] is True
-         and str(grow["AliveIfTrue"]) == gsp["ExecuteIfTrue"] and tags(grow) == {"NO_MOVE_ALLOW_ATTRACT"},
-         f"its root buff {gname}")
-    root_range = int(m.group(1))
-    if grow["OnStartAction"] is not None:
-        _one_action(acts, grow["OnStartAction"], "ActionRunForcedAnimationOnce", {"ClassType", "PlaybackDuration"})
+    # THE END: entry 0, the recovery (NO_ATTACK), the root if the target is in range; on client 17.456 entry 0 alone
+    # (the buff's OnRemoveAction the setter itself), and the block carries no recovery key.
+    recovery: dict = {}
+    end_row = acts.get(brow["OnRemoveAction"]) if isinstance(brow["OnRemoveAction"], str) else None
+    if end_row is not None and end_row["ClassType"] == "ActionSetAttackSequenceIndex":
+        index_of(brow["OnRemoveAction"], 0)
+    else:
+        end = group_subactions(h, brow["OnRemoveAction"], f"hero ability {name} end")
+        need(all(d == 0 for _, d in end), f"its end's delays {end}")
+        ends: dict[str, list[str]] = {}
+        for s, _ in end:
+            ends.setdefault(acts.get(s)["ClassType"], []).append(s)
+        need({k: len(v) for k, v in ends.items()} == {"ActionSetAttackSequenceIndex": 1, "ActionSpawn": 2},
+             f"its end runs {sorted(ends)}")
+        index_of(ends["ActionSetAttackSequenceIndex"][0], 0)
+        spawned = [buff_spawn(s) for s in ends["ActionSpawn"]]
+        plain = [x for x in spawned if x[0]["ExecuteIfTrue"] is None]
+        gated = [x for x in spawned if x[0]["ExecuteIfTrue"] is not None]
+        need(len(plain) == 1 and len(gated) == 1, "its end's two buffs are not one plain and one gated")
+        _, rname, recovery_ms = plain[0]
+        rrow = buffs.get(rname)
+        need(buffs.set_fields.get(rname, set()) <= SURGE_RECOVERY_READ and rrow["AddAsIndividualBuff"] is True
+             and tags(rrow) == {"NO_ATTACK", SURGE_TAG}, f"its recovery buff {rname}")
+        if rrow["OnRemoveAction"] is not None:
+            index_of(rrow["OnRemoveAction"], 0)
+        gsp, gname, root_ms = gated[0]
+        m = re.fullmatch(SURGE_IN_RANGE, str(gsp["ExecuteIfTrue"]))
+        grow = buffs.get(gname)
+        need(m is not None and buffs.set_fields.get(gname, set()) <= SURGE_ROOT_READ
+             and grow["AddAsIndividualBuff"] is True and str(grow["AliveIfTrue"]) == gsp["ExecuteIfTrue"]
+             and tags(grow) == {"NO_MOVE_ALLOW_ATTRACT"}, f"its root buff {gname}")
+        if grow["OnStartAction"] is not None:
+            _one_action(acts, grow["OnStartAction"], "ActionRunForcedAnimationOnce", {"ClassType", "PlaybackDuration"})
+        recovery = {"recovery_no_attack_ms": recovery_ms, "recovery_root_ms": root_ms,
+                    "recovery_root_range_milli": int(m.group(1))}
 
     # THE ROW: its entries, its swing pick, its start.
     table, row = unit_record(h, hero_unit)
@@ -11975,9 +11984,11 @@ def surge_effect(h: Tables, name: str, subs: list, delays: list, units: dict, he
     need(conds == [f"!{SURGE_TAG}", f"{var} == 0"], f"its pick's conditions {conds}")
     need([index_of(s) for s in _action_list(acts, pick, "SubActions")] == [0, 1, 2], "its pick's entries")
     # The variable and the tag: read by nothing in the hero's files but what is read here (the variable's section, its
-    # setter, its pick; the tag's two buffs, its pick, its aura's stop, its prop select).
+    # setter, its pick; the tag's two buffs, its pick, its aura's stop, its prop select). With no recovery (17.456) the
+    # tag has its one buff.
     text = getattr(h, "hero_text", "")
-    need(text.count(var) == 3 and text.count(SURGE_TAG) == 5, "the variable or the tag is read elsewhere")
+    need(text.count(var) == 3 and text.count(SURGE_TAG) == (5 if recovery else 4),
+         "the variable or the tag is read elsewhere")
     start = row["OnStartingAction"]
     got = _group_leaves(acts, start) if isinstance(start, str) else None
     need(got is not None and all(d == 0 for d in got[1]) and _present(acts.get(start)) == GROUP_KEYS,
@@ -12021,9 +12032,7 @@ def surge_effect(h: Tables, name: str, subs: list, delays: list, units: dict, he
         "remember_targets": bool(e1.get("CustomRememberMultipleTargets")),
         "attack_start_delay_ms": e1.get("AttackStartDelay", 0),
         **({"stun_ms": e1["CustomBuffOnDamageTime"]} if e1.get("CustomBuffOnDamageTime") is not None else {}),
-        "recovery_no_attack_ms": recovery_ms,
-        "recovery_root_ms": root_ms,
-        "recovery_root_range_milli": root_range,
+        **recovery,
         "spawn_instant_range_milli": int(mi.group(1)),
         **({"entry_stand_ms": next(iter(stands))[1]} if stands else {}),
     }

@@ -3837,6 +3837,17 @@
       "promotion_rules": "client16635_remembered SHIPS for clients 16.402 and 16.635 since parity r98 (2026-11-23). Before: Score on il-mg-16635 and Live (the Hero Electro Wizard battles).",
       "engine": "card.rs SurgeDef::remember (the entry's CustomRememberMultipleTargets); state.rs surge_bolts, SurgeRun::reached, selected by Calib::surge_second_bolt; tests/hero_electro_wizard.rs."
     },
+    "SURGE_END_WITHOUT_RECOVERY": {
+      "value": "swing_dropped",
+      "candidates": ["swing_dropped", "swing_kept"],
+      "status": "hypothesis",
+      "confidence": "LOW: no client 17.456 capture exists yet; the measured end with the hold taken away.",
+      "provenance": "Client 17.456 drops the Hero Electro Wizard's recovery. Through 16.635 the surge buff's end is a group at 0 of the entry-0 setter, a 500 ms NO_ATTACK buff and a 500 ms root while his target stands within 5000; on 17.456 it is the entry-0 setter alone, and the two buffs are gone from the table. Measured on client 16.402 (Live, 6 presses; P the cast's first frame): the end set entry 0 and dropped the swing in flight on P + 65, and no swing came until P + 75, the hold's end. Those presses cannot tell whether the setter or the NO_ATTACK hold dropped the swing. swing_dropped keeps the measured drop and takes the hold away.",
+      "meaning": "What the end of a surge with no recovery (client 17.456's table: card.rs SurgeDef with no_attack_ms 0 and a root of 0 ms) does to the swing in flight. swing_dropped: it is dropped on the end tick (his entry 0 again, his attack clock back to 0), and a fresh normal swing may begin in that tick's attacks. swing_kept: it runs on from where its clock stands and lands when the clock reaches the hit.",
+      "open": "Which entry's damage a kept swing would deal (begun under the surge entry, landing under entry 0).",
+      "promotion_rules": "A client 17.456 capture of a Hero Electro Wizard's surge end with his target in reach: his attack clock on the end tick (restarted under swing_dropped, run on under swing_kept) and the tick of his first hit after it.",
+      "engine": "state.rs surge_pass (the drop on the end tick; the hold and the root are SurgeDef's 0, card.rs), read with only() in Calib::from_json: swing_kept has no engine implementation and is refused; tests/electro_wizard_hero_17456.rs."
+    },
     "SPIN_TARGETS": {
       "value": "client16635_ground_characters",
       "status": "measured",

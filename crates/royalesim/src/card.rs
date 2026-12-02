@@ -2046,7 +2046,10 @@ pub const SIEGE_RESET_HOLD_TICKS: i32 = 2;
 /// `damage` (level-scaled on his own ladder) and land his ZapFreeze for `stun_ms` in place of the row's time; his two
 /// bolts are the row's MultipleTargets and AllTargetsHit, as the entry's. A tick after the buff is gone his entry is 0
 /// again and the swing in flight is dropped; he attacks nothing for `no_attack_ms` and walks, and is rooted
-/// (`root`, no walk and no push) for its time while his target stands within `root_range` (subtiles) of him.
+/// (`root`, no walk and no push) for its time while his target stands within `root_range` (subtiles) of him. Client
+/// 17.456's rows drop that recovery (the buff's end only sets entry 0 again): its table carries none of the three
+/// recovery keys, read as `no_attack_ms` 0 and a root of 0 ms, so he attacks and walks from the end on; the swing in
+/// flight is still dropped there (combat.SURGE_END_WITHOUT_RECOVERY, a hypothesis: no 17.456 capture yet).
 ///
 /// Measured on client 16.402 (Live, 6 presses; P the first frame of the cast): the cast holds P..P+8; bolts at 50 x the
 /// level ladder (204 at 16) every 10 ticks, each crown tower bolt halved through P+63; a swing begun on P+61 hit on P+64
@@ -15106,14 +15109,31 @@ impl CardDb {
                     return Err(format!("{what}: a surge's stun with no BuffOnDamage on the row"));
                 }
                 let _ = e.spawn_instant_range_milli; // read, not run (`SurgeDef`)
+                // THE RECOVERY: 16.635's hold and root, or none at all. Client 17.456 drops it (the buff's end only sets
+                // entry 0 again) and tools/extract_cards.py `surge_effect` then writes none of its three keys; they come
+                // together or not at all. With none, the end holds nothing and roots nothing (state.rs `surge_pass`),
+                // and the swing in flight is dropped there as at 16.635's end (combat.SURGE_END_WITHOUT_RECOVERY).
+                let (no_attack_ms, root_ms, root_range) = match (e.recovery_no_attack_ms, e.recovery_root_ms, e.recovery_root_range_milli) {
+                    // PLANT (regression) surge_no_recovery_refused: a surge with no recovery is refused, as before client 17.456.
+                    #[cfg(not(clash_plant = "surge_no_recovery_refused"))]
+                    (None, None, None) => (0, 0, 0),
+                    (hold, root_ms, range) => (time(hold, "recovery hold")?, time(root_ms, "recovery root")?, milli(time(range, "root range")?)),
+                };
+                // PLANT (regression) surge_no_recovery_held: a surge with no recovery holds his attack for its buff's time.
+                #[cfg(clash_plant = "surge_no_recovery_held")]
+                let no_attack_ms = if e.recovery_no_attack_ms.is_none() { buff.time_ms } else { no_attack_ms };
+                // PLANT (regression) surge_no_recovery_rooted: a surge with no recovery roots him for its buff's time while
+                // his target stands within his attack range.
+                #[cfg(clash_plant = "surge_no_recovery_rooted")]
+                let (root_ms, root_range) = if e.recovery_root_ms.is_none() { (buff.time_ms, c.range) } else { (root_ms, root_range) };
                 AbilityEffect::Surge(SurgeDef {
                     buff,
                     rate: BuffApply { buff: rate, time_ms: buff.time_ms },
                     damage,
                     stun_ms: time(e.stun_ms, "stun")?,
-                    no_attack_ms: time(e.recovery_no_attack_ms, "recovery hold")?,
-                    root: BuffApply { buff: root, time_ms: time(e.recovery_root_ms, "recovery root")? },
-                    root_range: milli(time(e.recovery_root_range_milli, "root range")?),
+                    no_attack_ms,
+                    root: BuffApply { buff: root, time_ms: root_ms },
+                    root_range,
                     remember: e.remember_targets == Some(true),
                 })
             }

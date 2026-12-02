@@ -13516,6 +13516,9 @@ impl Calib {
         // measured on the melee Battle Ram; the projectile case is a hypothesis
         // under the same name).
         only(&v, &["combat", "KAMIKAZE_DEATH", "value"], "at_fire")?;
+        // combat.SURGE_END_WITHOUT_RECOVERY: the one implemented arm (a surge whose table carries no recovery, client
+        // 17.456: its end drops the swing in flight as 16.635's does, `surge_pass`); `swing_kept` is refused.
+        only(&v, &["combat", "SURGE_END_WITHOUT_RECOVERY", "value"], "swing_dropped")?;
         // The underground walk's two single-arm keys: a tunnelling card's territory is land on either
         // side (state.rs `deploy_rule`), and a tunneller's building puts its SpawnAreaObject down on the
         // tick the walk ends (`surface`), so the area lands on the building's first frame.
@@ -26928,7 +26931,10 @@ impl BattleState {
     /// begins: no attack until `hold_until` (`WarpBoard::surge_holds_attack`, read in the attack pass), and the root (no
     /// walk, no push) for its time while his target stands within its range by the attack reach's rule, let go for good
     /// the first tick it does not. Measured on client 16.402 (P the cast's first frame, the trigger P + 4): his entry 0 and
-    /// the swing in flight dropped on P + 65, no attack P + 65..P + 74, a fresh swing from P + 75.
+    /// the swing in flight dropped on P + 65, no attack P + 65..P + 74, a fresh swing from P + 75. A surge with no recovery
+    /// (client 17.456's table: `no_attack_ms` 0, a root of 0 ms) holds nothing and roots nothing: its run ends on that tick
+    /// and his fresh swing may begin in this tick's attacks; the swing in flight is still dropped
+    /// (combat.SURGE_END_WITHOUT_RECOVERY = swing_dropped, a hypothesis).
     fn surge_pass(&mut self) {
         let tick_ms = self.cfg.calib.tick_ms.max(1);
         let runs = std::mem::take(&mut self.warps.surges);
