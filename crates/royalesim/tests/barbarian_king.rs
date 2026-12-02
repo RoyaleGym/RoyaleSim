@@ -37,7 +37,9 @@
 //!   3. his rage quest: a play before his creation and four of his own side count nothing; the third red play leaves him
 //!      calm, the fourth (after a spell among them) hangs the rage buff on him;
 //!   4. a 16.635 battle, where the card does not exist, is untouched: the 16.635 table has no such card, the same battle
-//!      hashes alike tick for tick under that table and under the table with the King appended, and it keeps no pull and
+//!      plays alike tick for tick (every entity's id, card, side, point and hitpoints; not the state hash, which hashes
+//!      card slots and so moves with the King's record appended: tests/hash_continuity.rs's WHY) under that table and
+//!      under the table with the King appended, and it keeps no pull and
 //!      no rage quest.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test barbarian_king`):
@@ -352,9 +354,14 @@ fn keeps_king_state(s: &BattleState) -> bool {
     warps.get("pulls").is_some() || warps.get("rages").is_some()
 }
 
-/// The 16.635 battle of (4): both sides play, one tick apart, and it runs 300 ticks: the state hash after each tick, and
-/// whether it kept a pull or a rage quest after its plays or at its end.
-fn plain_battle(db: CardDb) -> (Vec<u64>, bool) {
+/// What a battle plays, by name: each entity's id, card, side, point and hitpoints, in the battle's own order.
+fn play_print(s: &BattleState) -> Vec<String> {
+    s.entities().map(|e| format!("{:?} {} {:?} {:?} {}", e.id, e.card, e.team, e.pos, e.hp)).collect()
+}
+
+/// The 16.635 battle of (4): both sides play, one tick apart, and it runs 300 ticks: what it plays after each tick
+/// (`play_print`), and whether it kept a pull or a rage quest after its plays or at its end.
+fn plain_battle(db: CardDb) -> (Vec<Vec<String>>, bool) {
     let mut s = battle(db, &PLAIN_BLUE, &PLAIN_RED);
     past_deploy_lockout(&mut s);
     let plays: [(Team, &str, (i32, i32)); 6] = [
@@ -369,12 +376,12 @@ fn plain_battle(db: CardDb) -> (Vec<u64>, bool) {
     for (team, card, p) in plays {
         s.spawn_unit(team, card, n(p), None).unwrap_or_else(|e| panic!("{card}: {e:?}"));
         s.tick();
-        hashes.push(s.state_hash());
+        hashes.push(play_print(&s));
     }
     let mut kept = keeps_king_state(&s);
     for _ in 0..300 {
         s.tick();
-        hashes.push(s.state_hash());
+        hashes.push(play_print(&s));
     }
     kept |= keeps_king_state(&s);
     (hashes, kept)
@@ -390,7 +397,7 @@ fn a_16635_battle_where_the_card_does_not_exist_is_untouched() {
     let (b, _) = plain_battle(table_17456());
     assert_eq!(a.len(), b.len());
     if let Some(k) = (0..a.len()).find(|&k| a[k] != b[k]) {
-        panic!("the 16.635 battle hashes otherwise with the King's record in its table, from its step {k}");
+        panic!("the 16.635 battle plays otherwise with the King's record in its table, from its step {k}: {:?} vs {:?}", a[k], b[k]);
     }
     assert!(!kept, "a 16.635 battle keeps a pull or a rage quest");
 }

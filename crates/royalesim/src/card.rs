@@ -10368,6 +10368,11 @@ fn convert_champion_ability(raw: Option<RawAbility>, kind: CardKind, buffs: &mut
         if e.avoid_water != Some(true) {
             return Err(format!("{what}: a pull that may land on water is not simulated"));
         }
+        // Read and not run: the claim's lock (the engine runs one pull at a time, so a second claim never meets it), the
+        // arc's height and its cap (display: a carried unit's targetability is targeting.ARC_PULL_FLIGHT_TARGETABILITY),
+        // and the landing's blocked-tile avoidance (a landing on a building's tile stays where the ring puts it; open
+        // under status.ARC_PULL_LANDING).
+        let _not_run = (e.lock_ms, e.peak_height_milli, e.peak_height_cap_milli, e.avoid_blocked_tiles);
         let air_rb = e.air_stun.as_ref().ok_or_else(|| format!("{what}: an arc pull with no air stun"))?;
         let air_stun = buffs.apply(air_rb, e.air_stun_ms, &what)?;
         let land_rb = e.land_stun.as_ref().ok_or_else(|| format!("{what}: an arc pull with no landing stun"))?;
