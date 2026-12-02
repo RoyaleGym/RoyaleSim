@@ -3,7 +3,7 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
-## Unreleased
+## 0.1.61 (2026-12-01)
 
 - `Battle.reset` takes two new keyword-only arguments. `tower_troops` equips each side's crown tower troop (`None` for
   the Princess, or `"ChefTower"`, `"Cannoneer"` or `"DaggerDuchess"`), and `king_levels` sets each side's king level
