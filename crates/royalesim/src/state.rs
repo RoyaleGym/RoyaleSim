@@ -408,8 +408,9 @@ pub struct Calib {
     /// and its card fingerprint then refuses it rather than running it on other data.
     #[serde(default)]
     pub card_values_table: String,
-    /// cards.CARD_TABLE: the card table a battle under this calibration loads (`CardTable`). Added after
-    /// SNAPSHOT_FORMAT 20; the `default` is the 15.535.29 table, the one every battle saved before it ran.
+    /// cards.CARD_TABLE: the card table a battle under this calibration loads (`CardTable`); the ledger ships the 16.635
+    /// client's since RoyaleSim 0.1.65 (the 15.535.29 one before). Added after SNAPSHOT_FORMAT 20; the serde `default` is
+    /// the 15.535.29 table, the one every battle saved before the field existed ran.
     #[serde(default = "card_table_default")]
     pub card_table: CardTable,
     /// movement.ATTACK_FACING: where a unit in its attack state faces (`phase_attack`). Added after
@@ -2548,6 +2549,8 @@ fn card_values_arm_default() -> CardValuesArm {
     CardValuesArm::None
 }
 
+/// The table a save made before cards.CARD_TABLE was saved ran (the serde default of `Calib::card_table` and of
+/// `saved_card_table`): the 15.535.29 one, whatever the ledger ships now.
 fn card_table_default() -> CardTable {
     CardTable::Client15535
 }
@@ -6514,10 +6517,12 @@ calib_enum!(
 calib_enum!(
     /// cards.CARD_TABLE (value) -- the card table a battle loads (card.rs `CardDb::load_table`): where the Python
     /// binding builds one (py.rs `Battle::build`), where the replay harness starts a run, and where `BattleState::load`
-    /// restores one. A battle runs the CardDb its config carries; this key only says which table that is.
+    /// restores one. A battle runs the CardDb its config carries; this key only says which table that is
+    /// (`BattleConfig::with_cards` sets it from the cards' own `version`). The ledger ships client160635007_20261103
+    /// since RoyaleSim 0.1.65.
     CardTable {
         /// The 15.535.29 extraction (data/derived/cards-15.535.json, `EMBEDDED_CARDS_JSON`), every battle's table
-        /// before option B.
+        /// before option B, and the ledger's until RoyaleSim 0.1.65. data/derived/cards.json is a copy of it.
         Client15535 = "client15535",
         /// The 160402017 client with its 2026-10-06 content update (data/derived/cards-160402017-20261006.json,
         /// `EMBEDDED_CARDS_160402017_JSON`). cards.CLIENT16402_VALUES does not apply to it: its value.table names the
@@ -6537,10 +6542,28 @@ calib_enum!(
         /// the 16.402 numbers, hero buttons refunded until their ability is delivered, the Evo Electro Giant's pulse
         /// on CommonAreaDamageFilter again, the Evo Giant and the Evo Mirror), data/derived/
         /// cards-160635007-20261103.json, `EMBEDDED_CARDS_160635007_20261103_JSON`. What a capture stamped 16.635.8 is
-        /// scored against; cards.CLIENT16402_VALUES does not apply to it.
+        /// scored against; cards.CLIENT16402_VALUES does not apply to it. The ledger's table since RoyaleSim 0.1.65.
         Client160635007Nov03 = "client160635007_20261103",
     }
 );
+
+impl CardTable {
+    /// The table whose file's `version` is `v` (card.rs `CardDb::version`), if one is: what `BattleConfig::with_cards`
+    /// records for the cards it is given.
+    pub fn of_version(v: &str) -> Option<CardTable> {
+        use crate::card as c;
+        [
+            (c::CARDS_15535_VERSION, CardTable::Client15535),
+            (c::CARDS_160402017_VERSION, CardTable::Client160402017),
+            (c::CARDS_160402017_INSTALL_VERSION, CardTable::Client160402017Install),
+            (c::CARDS_160402017_20261019_VERSION, CardTable::Client160402017Oct19),
+            (c::CARDS_160635007_20261103_VERSION, CardTable::Client160635007Nov03),
+        ]
+        .into_iter()
+        .find(|(version, _)| *version == v)
+        .map(|(_, t)| t)
+    }
+}
 
 /// THE CARD DATA A BATTLE RUNS (calibration cards.CLIENT16402_VALUES): `cards` itself under the
 /// old arm `none`, and under client16402 a copy with value.values applied (card.rs
@@ -13740,9 +13763,20 @@ impl BattleConfig {
         self.calib = c;
     }
 
+    ///
+    /// cards.CARD_TABLE is set to the table the given cards are, when their `version` names one (`CardTable::of_version`),
+    /// so a save names the table the battle ran and `BattleState::load` restores it on that table; cards of no listed
+    /// table (the 2018 one, a test's own) leave the ledger's value.
     pub fn with_cards(cards: CardDb) -> BattleConfig {
         let level = cards.lowest_level_valid_for_every_rarity();
-        let calib = Calib::shipped();
+        #[allow(unused_mut)]
+        let mut calib = Calib::shipped();
+        // PLANT (tests/card_table.rs) with_cards_keeps_ledger_table: the config names the ledger's table, whatever its
+        // cards are.
+        #[cfg(not(clash_plant = "with_cards_keeps_ledger_table"))]
+        if let Some(t) = CardTable::of_version(&cards.version) {
+            calib.card_table = t;
+        }
         BattleConfig {
             path_model: calib.path_model,
             push_model: calib.push_model,

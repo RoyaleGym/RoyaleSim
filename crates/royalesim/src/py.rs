@@ -2910,13 +2910,15 @@ fn pushback_step16402(bodies: Vec<Vec<i64>>, me: usize, target: (i32, i32), rema
 #[cfg_attr(not(feature = "checkout-data"), allow(dead_code))]
 pub const BUILD_DATA_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data");
 
-/// Which card table a Battle constructed now would load: `"file:<path>"` (the build checkout's
-/// data/derived/cards.json) or `"embedded"` (the copy compiled into this extension, what an installed wheel runs).
+/// Which card table a Battle constructed now with no cards.CARD_TABLE override would load (the ledger's,
+/// client160635007_20261103 since RoyaleSim 0.1.65): `"file:<path>"` (the build checkout's file of that table under
+/// data/derived/) or `"embedded"` (the copy compiled into this extension, what an installed wheel runs).
 #[pyfunction]
 fn card_table_source() -> PyResult<String> {
-    let db = CardDb::load_repo().map_err(pyo3::exceptions::PyRuntimeError::new_err)?;
-    Ok(match db.source {
-        crate::card::CardSource::DerivedJson => format!("file:{}", CardDb::repo_file_path("cards.json")),
+    let t = crate::state::Calib::shipped().card_table;
+    let (_, source) = CardDb::table_text(t).map_err(pyo3::exceptions::PyRuntimeError::new_err)?;
+    Ok(match source {
+        crate::card::CardSource::DerivedJson => format!("file:{}", CardDb::repo_file_path(CardDb::table_file_name(t))),
         crate::card::CardSource::Embedded => "embedded".to_string(),
         crate::card::CardSource::Fallback => "fallback".to_string(),
     })
@@ -3115,13 +3117,24 @@ mod tests {
     }
 
     /// THE DEFAULT CATALOGUE KEEPS ITS IDS: its first cards are CATALOGUE_ORDER, in that order, every other loadable card
-    /// after them, so a card that begins to load takes the next id and moves no other.
+    /// after them, so a card that begins to load takes the next id and moves no other. On the ledger's table (the 16.635
+    /// one since RoyaleSim 0.1.65) the two event cards CATALOGUE_ORDER lists last, which that table does not load, drop
+    /// out of its end and move no other id; on the 15.535.29 table (cards.CARD_TABLE = client15535) it is whole.
     #[test]
     fn the_default_catalogue_lists_catalogue_order_first() {
+        let names = |b: &Battle| b.catalogue.iter().map(|i| b.cards.get(*i).name.clone()).collect::<Vec<_>>();
         let Ok(b) = Battle::build(None, [[0, 1, 2], [0, 1, 2]], None, None, None, None, None, None, None, None) else { panic!("the default Battle was refused") };
-        let names: Vec<&str> = b.catalogue.iter().map(|i| b.cards.get(*i).name.as_str()).collect();
-        assert!(names.len() >= CATALOGUE_ORDER.len(), "the catalogue lost cards: {} of {}", names.len(), CATALOGUE_ORDER.len());
-        assert_eq!(&names[..CATALOGUE_ORDER.len()], CATALOGUE_ORDER, "the first ids moved");
+        let shipped = names(&b);
+        let kept = CATALOGUE_ORDER.len() - 2;
+        assert_eq!(&CATALOGUE_ORDER[kept..], ["SuperHogRider", "GlobalLightning"], "CATALOGUE_ORDER's last two moved");
+        assert!(shipped.len() >= kept, "the catalogue lost cards: {} of {kept}", shipped.len());
+        assert_eq!(&shipped[..kept], &CATALOGUE_ORDER[..kept], "the first ids moved");
+        assert!(!shipped.iter().any(|n| CATALOGUE_ORDER[kept..].contains(&n.as_str())), "an event card the 16.635 table drops: {shipped:?}");
+        let m: BTreeMap<String, String> = [("cards.CARD_TABLE".to_string(), "\"client15535\"".to_string())].into_iter().collect();
+        let Ok(old) = Battle::build(None, [[0, 1, 2], [0, 1, 2]], None, None, None, Some(m), None, None, None, None) else { panic!("the 15.535.29 Battle was refused") };
+        let old = names(&old);
+        assert!(old.len() >= CATALOGUE_ORDER.len(), "the 15.535.29 catalogue lost cards: {} of {}", old.len(), CATALOGUE_ORDER.len());
+        assert_eq!(&old[..CATALOGUE_ORDER.len()], CATALOGUE_ORDER, "the 15.535.29 table's first ids moved");
     }
 
     /// EVERY REASON CODE HAS A NAME: `reason_of` over every DeployError variant lands inside DEPLOY_REASONS. The
@@ -3508,9 +3521,10 @@ mod tests {
         assert_eq!(fnv1a64_hex(b"a"), "af63dc4c8601ec8c");
         // THE BATTLE'S OWN TABLE (what `Battle.state_json` writes through `state_json_text_with` and `unit_types_json`
         // lists): built from the Battle's card table, the same list as this one's for any card_names, and not two
-        // halves of different tables.
+        // halves of different tables. The Battle runs this one's table, the 15.535.29 one, by cards.CARD_TABLE (the
+        // ledger ships the 16.635 one since RoyaleSim 0.1.65).
         for deck in [&["Knight", "Giant"][..], &["Witch", "Tombstone", "Skeletons", "Graveyard"][..]] {
-            let b = battle_with(deck, &[]);
+            let b = battle_with(deck, &[("cards.CARD_TABLE", "\"client15535\"")]);
             assert_eq!(b.unit_types, names, "the Battle's vocabulary for {deck:?}");
             assert_eq!((b.unit_types.clone(), b.unit_type_of_idx.clone()), unit_types_of(&b.cards), "the Battle's table halves for {deck:?}");
             assert_eq!(b.unit_types_digest(), fnv1a64_hex(serde_json::to_string(&names).unwrap().as_bytes()));

@@ -76,11 +76,15 @@ pub enum CardSource {
     Fallback,
 }
 
-/// THE CARD TABLE AN INSTALLED WHEEL RUNS. data/derived/cards-15.535.json is the committed table this project is
-/// calibrated against, and `cards.json` is a copy of it (stage 3). A wheel built on one machine and installed on
-/// another has no checkout to read `cards.json` from, so the same file goes into the binary. The wheel also ships it
-/// as royalesim/data/derived/cards.json, so `royalesim.data_dir()` and the engine agree on one file.
+/// THE 15.535.29 CARD TABLE AN INSTALLED WHEEL RUNS (calibration cards.CARD_TABLE = client15535, the ledger's table until
+/// RoyaleSim 0.1.65; since then the 16.635 one, `EMBEDDED_CARDS_160635007_20261103_JSON`). data/derived/cards-15.535.json
+/// is committed, and `cards.json` is a copy of it (stage 3). A wheel built on one machine and installed on another has no
+/// checkout to read `cards.json` from, so the same file goes into the binary. The wheel also ships it as
+/// royalesim/data/derived/cards.json.
 pub const EMBEDDED_CARDS_JSON: &str = include_str!("../../../data/derived/cards-15.535.json");
+
+/// The 15.535.29 table's `version` (cards.json's own).
+pub const CARDS_15535_VERSION: &str = "cards-15535.1";
 
 /// THE 160402017 CLIENT'S TABLE, with its 2026-10-06 content update (tools/extract_cards.py `--vintage
 /// 160402017-20261006`), compiled in beside the 15.535.29 one: what a battle under calibration cards.CARD_TABLE =
@@ -15705,7 +15709,8 @@ impl CardDb {
         CardDb::from_json_str(EMBEDDED_CARDS_JSON, CardSource::Embedded)
     }
 
-    /// THE CARD TABLE calibration cards.CARD_TABLE names (state.rs `CardTable`). The 15.535.29 table is `load_repo`.
+    /// THE CARD TABLE calibration cards.CARD_TABLE names (state.rs `CardTable`; the ledger ships the 16.635 one). The
+    /// 15.535.29 table is `load_repo`.
     /// The 160402017 table is data/derived/cards-160402017-20261006.json in a checkout build where that file exists,
     /// else the compiled-in copy (`EMBEDDED_CARDS_160402017_JSON`); as with `load_repo`, a file that exists but does
     /// not parse is an error. The install-time table (`CARDS_160402017_INSTALL_FILE`) is the checkout's file or an
@@ -15769,6 +15774,19 @@ impl CardDb {
                     ))
                 }
             }
+        }
+    }
+
+    /// The file under data/derived/ a checkout build reads table `t` from (`table_text`): cards.json for the 15.535.29
+    /// table, each other table's own file.
+    pub fn table_file_name(t: crate::state::CardTable) -> &'static str {
+        use crate::state::CardTable as T;
+        match t {
+            T::Client15535 => "cards.json",
+            T::Client160402017 => CARDS_160402017_FILE,
+            T::Client160402017Install => CARDS_160402017_INSTALL_FILE,
+            T::Client160402017Oct19 => CARDS_160402017_20261019_FILE,
+            T::Client160635007Nov03 => CARDS_160635007_20261103_FILE,
         }
     }
 

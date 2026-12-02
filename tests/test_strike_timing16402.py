@@ -2,8 +2,10 @@
 striking area ends (spells.STRIKE_AREA_END).
 
 NOT LISTED. cards.CLIENT16402_VALUES ships client16402, and its value.values do not carry the Lightning's AreaHitSpeed:
-the 500 rests on one cast and is not scored, so the shipped Lightning is the tables' 460 row. Every override below adds
-the 500 to the ledger's values itself (`arms`).
+the 500 rests on one cast and is not scored, so on the 15.535.29 tables the values correct the Lightning is the tables'
+460 row. Every override below adds the 500 to the ledger's values itself (`arms`), and every battle here runs the
+15.535.29 table (cards.CARD_TABLE = client15535; `battle`) unless it names another: the ledger's table, the 16.635 one
+since RoyaleSim 0.1.65, carries the client's own 500, and there the shipped Lightning strikes on D + 10 and D + 20.
 
 WHAT THIS PINS. The 16.402 corpus has one Lightning cast that strikes (20260920-070448, seen from both seats). Cast on
 the elixir drop D = tick 2982 at (14500, 21500), it makes its strike objects on D + 10 (the red right princess tower,
@@ -92,6 +94,8 @@ def arms(values: str, end: str | None = None) -> dict:
 
 
 def battle(overrides: dict, spawns: list) -> object:
+    """On the 15.535.29 table unless `overrides` names a cards.CARD_TABLE (the module doc)."""
+    overrides = {"cards.CARD_TABLE": json.dumps("client15535"), **overrides}
     b = royalesim.Battle(card_names=DECK, slot_of_k=[[0, 1, 2], [0, 1, 2]], calibration_overrides=overrides)
     b.reset(0, [IDS, IDS], 0, 200, [100_000, 100_000], None,
             [(1, KNIGHT, x * SUB, y * SUB, hp) for (x, y), hp in spawns])
@@ -188,3 +192,7 @@ def test_the_shipped_engine_runs_the_tables_lightning_and_with_last_strike():
     assert got == [(10, "tower", TOWER_SHARE), (19, "knight", STRIKE)], (
         f"the shipped engine: {got}; with the Lightning unlisted it strikes as the tables' 460 does, on D + 9 and "
         f"D + 18")
+    # the ledger's own table (the 16.635 one) carries the client's 500: the corpus cast's D + 11 and D + 21
+    got = cast({"cards.CARD_TABLE": json.dumps(ledger()["cards"]["CARD_TABLE"]["value"])})
+    assert got == [(11, "tower", TOWER_SHARE), (21, "knight", STRIKE)], (
+        f"the shipped table: {got}; its Lightning row's 500 strikes on D + 10 and D + 20")

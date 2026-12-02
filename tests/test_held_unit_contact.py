@@ -66,13 +66,16 @@ def overrides(arm) -> dict:
 
 
 def tables_freeze(ov: dict) -> dict:
-    """`ov` with the Freeze on the tables' BuffTime (80 ticks), which the freeze scene is laid out for: the shipped
-    cards.CLIENT16402_VALUES lists its 16.402 AreaBuffTime 3500 (70 ticks) since the 2026-09-28 flip, and a 70-tick hold
-    ends before the rear Knight arrives (tests/held_unit_contact.rs `freeze_with` does the same)."""
+    """`ov` with the Freeze on the 15.535.29 tables' BuffTime (80 ticks), which the freeze scene is laid out for: the
+    shipped cards.CLIENT16402_VALUES lists its 16.402 AreaBuffTime 3500 (70 ticks) since the 2026-09-28 flip, the
+    16.635 table (the ledger's since RoyaleSim 0.1.65) carries the same 3500 of its own, and a 70-tick hold ends before
+    the rear Knight arrives (tests/held_unit_contact.rs `freeze_with` does the same). So the scene runs the 15.535.29
+    table (cards.CARD_TABLE = client15535) with the Freeze left out of the overlay."""
     value = json.loads(royalesim.EMBEDDED_CALIBRATION_JSON)["cards"]["CLIENT16402_VALUES"]["value"]
     assert value["values"]["Freeze"] == {"AreaBuffTime": 3500}, "the shipped overlay no longer lists the Freeze"
     values = {card: cols for card, cols in value["values"].items() if card != "Freeze"}
-    return {**ov, "cards.CLIENT16402_VALUES": json.dumps({**value, "values": values})}
+    return {**ov, "cards.CLIENT16402_VALUES": json.dumps({**value, "values": values}),
+            "cards.CARD_TABLE": json.dumps("client15535")}
 
 
 def freeze_scene(arm, rear=True, ticks=95):

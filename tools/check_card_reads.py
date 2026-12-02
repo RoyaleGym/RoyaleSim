@@ -827,8 +827,19 @@ class Result:
         self.lines.append(msg)
 
 
-def loaded_catalogue(names: list[str]) -> tuple[set[str] | None, str]:
-    """The cards of `names` (the file's card rows) the engine actually loads, from the built extension module.
+#: The calibration cards.CARD_TABLE arm that runs a card file, by the file's `version`. A file of no listed table (the
+#: 2018 one, which no battle runs) is held to the 15.535.29 table's catalogue, the engine's default when its count
+#: was pinned (tests/test_card_reads.py).
+CARD_TABLE_OF_VERSION = {
+    "cards-15535.1": "client15535",
+    "cards-160402017.1": "client160402017",
+    "cards-160635007-20261103.1": "client160635007_20261103",
+}
+
+
+def loaded_catalogue(names: list[str], version: str | None = None) -> tuple[set[str] | None, str]:
+    """The cards of `names` (the file's card rows) the engine actually loads, from the built extension module, on the
+    table the file is (calibration cards.CARD_TABLE, `CARD_TABLE_OF_VERSION` by the file's `version`).
 
     The default catalogue (`Battle(None, ...)`) holds every card row that loads, the Mirror and the cards that travel
     under ground included; so that a card left out of it one day is still counted, every card row the default does
@@ -839,14 +850,15 @@ def loaded_catalogue(names: list[str]) -> tuple[set[str] | None, str]:
         import royalesim
 
         slots = [[0, 1, 2], [0, 1, 2]]
-        rows = json.loads(royalesim.Battle(None, slots).catalogue_json())
+        over = {"cards.CARD_TABLE": json.dumps(CARD_TABLE_OF_VERSION.get(version or "", "client15535"))}
+        rows = json.loads(royalesim.Battle(None, slots, calibration_overrides=over).catalogue_json())
         loaded = {r[0] for r in rows}
         named = set()
         for n in names:
             if n in loaded:
                 continue
             try:
-                royalesim.Battle([n], slots)
+                royalesim.Battle([n], slots, calibration_overrides=over)
             except ValueError:
                 continue
             named.add(n)
@@ -865,7 +877,7 @@ def check(
     units = doc["units"]
     slice_names = set(doc.get("thin_slice") or [])
     cards = {c["name"]: c for c in doc["cards"]}
-    loaded, how = loaded_catalogue(list(cards))
+    loaded, how = loaded_catalogue(list(cards), doc.get("version"))
     if loaded is None:
         r.notes.append(how)
         loaded = set(cards)

@@ -42,7 +42,7 @@ ability button costs, for a card with a hero form.
 | Knight | 3 | troop | 1 |  | 1,766 | yes | 2 elixir |
 | Archer | 3 | troop | 2 |  | 304 | yes |  |
 | Goblins | 2 | troop | 4 |  | 202 |  | 1 elixir |
-| Giant | 5 | troop | 1 |  | 3,968 |  | 2 elixir |
+| Giant | 5 | troop | 1 |  | 3,968 | yes | 2 elixir |
 | Pekka | 7 | troop | 1 |  | 3,760 | yes |  |
 | Minions | 3 | troop | 3 | yes | 230 |  |  |
 | Balloon | 5 | troop | 1 | yes | 1,676 |  | 2 elixir |
@@ -62,12 +62,12 @@ ability button costs, for a card with a hero form.
 | GiantSkeleton | 6 | troop | 1 |  | 3,361 |  |  |
 | HogRider | 4 | troop | 1 |  | 1,697 |  |  |
 | MinionHorde | 5 | troop | 6 | yes | 230 | yes |  |
-| IceWizard | 3 | troop | 1 |  | 688 |  |  |
+| IceWizard | 3 | troop | 1 |  | 688 |  | 2 elixir |
 | RoyalGiant | 6 | troop | 1 |  | 3,164 | yes |  |
 | SkeletonWarriors | 3 | troop | 3 |  | 81 |  |  |
 | Princess | 3 | troop | 1 |  | 261 | yes |  |
 | DarkPrince | 4 | troop | 1 |  | 1,200 |  | 3 elixir |
-| ThreeMusketeers | 9 | troop | 3 |  | 883 |  |  |
+| ThreeMusketeers | 9 | troop | 3 |  | 906 |  |  |
 | LavaHound | 7 | troop | 1 | yes | 3,581 |  |  |
 | IceSpirits | 1 | troop | 1 |  | 215 | yes |  |
 | FireSpirits | 1 | troop | 1 |  | 215 |  |  |
@@ -81,7 +81,7 @@ ability button costs, for a card with a hero form.
 | MegaMinion | 3 | troop | 1 | yes | 837 |  | 2 elixir |
 | BlowdartGoblin | 3 | troop | 1 |  | 261 | yes |  |
 | GoblinGang | 3 | troop | 3 |  | 202 |  |  |
-| ElectroWizard | 4 | troop | 1 |  | 714 |  |  |
+| ElectroWizard | 4 | troop | 1 |  | 714 |  | 2 elixir |
 | AngryBarbarians | 6 | troop | 2 |  | 1,341 | yes |  |
 | Hunter | 4 | troop | 1 |  | 885 | yes |  |
 | AxeMan | 5 | troop | 1 |  | 1,280 | yes |  |
@@ -89,7 +89,7 @@ ability button costs, for a card with a hero form.
 | RoyalRecruits | 7 | troop | 6 |  | 547 | yes |  |
 | DarkWitch | 4 | troop | 1 |  | 906 |  |  |
 | Bats | 2 | troop | 5 | yes | 81 | yes |  |
-| Ghost | 3 | troop | 1 |  | 1,210 | yes |  |
+| Ghost | 3 | troop | 1 |  | 1,152 | yes |  |
 | RamRider | 5 | troop | 1 |  | 1,766 |  |  |
 | MiniSparkys | 4 | troop | 3 |  | 529 |  |  |
 | Rascals | 5 | troop | 1 |  | 1,832 |  |  |
@@ -117,8 +117,8 @@ ability button costs, for a card with a hero form.
 | SkeletonDragons | 4 | troop | 2 | yes | 560 |  |  |
 | SuperHogRiderTerry | 4 | troop | 1 |  | 2,300 |  |  |
 | WitchMother | 4 | troop | 1 |  | 529 |  |  |
-| ElectroSpirit | 1 | troop | 1 |  | 217 |  |  |
-| ElectroGiant | 7 | troop | 1 |  | 3,952 |  |  |
+| ElectroSpirit | 1 | troop | 1 |  | 215 |  |  |
+| ElectroGiant | 7 | troop | 1 |  | 3,952 | yes |  |
 | PrinceBuff | 5 | troop | 1 |  | 2,304 |  |  |
 | Phoenix | 4 | troop | 1 | yes | 1,052 |  |  |
 | TriWizards | 7 | troop | 1 |  | 755 |  |  |
@@ -153,7 +153,7 @@ ability button costs, for a card with a hero form.
 | Rocket | 6 | spell |  |  |  |  |  |
 | GoblinBarrel | 3 | spell |  |  |  | yes |  |
 | Freeze | 4 | spell |  |  |  |  |  |
-| Mirror | 1 | spell |  |  |  |  |  |
+| Mirror | 1 | spell |  |  |  | yes |  |
 | Lightning | 6 | spell |  |  |  |  |  |
 | Zap | 2 | spell |  |  |  | yes |  |
 | Poison | 4 | spell |  |  |  |  |  |
@@ -173,7 +173,7 @@ ability button costs, for a card with a hero form.
 | Vines | 3 | spell |  |  |  |  |  |
 | MinionGiant | 4 | troop | 1 | yes | 1,817 |  |  |
 | LittlePrince | 3 | troop | 1 |  | 698 |  |  |
-| Goblinstein | 5 | troop | 1 |  | 2,385 |  |  |
+| Goblinstein | 5 | troop | 1 |  | 2,240 |  |  |
 | BossBandit | 6 | troop | 1 |  | 2,624 |  |  |
 | SuperWitch | 6 | troop | 1 |  | 1,064 |  |  |
 | SuperLavaHound | 8 | troop | 1 | yes | 7,168 |  |  |
@@ -182,5 +182,3 @@ ability button costs, for a card with a hero form.
 | GoblinRocketSilo | 7 | building | 1 |  | 1,999 |  |  |
 | GlobalClone | 3 | spell |  |  |  |  |  |
 | GoblinPartyRocket | 5 | spell |  |  |  |  |  |
-| SuperHogRider | 5 | troop | 1 |  | 1,694 |  |  |
-| GlobalLightning | 1 | spell |  |  |  |  |  |

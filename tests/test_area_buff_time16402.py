@@ -34,16 +34,19 @@ KNIGHT_AT, FREEZE_AT, FREEZE_ON = (3500, 13000), (3500, 13500), 103
 
 
 def overrides(arm, listed):
-    """The key's compiled-in value with `arm` and the `listed` {card: {column: value}} added; None: no override."""
+    """The key's compiled-in value with `arm` and the `listed` {card: {column: value}} added; None: no override of the
+    key. Every battle runs the 15.535.29 table the values correct (cards.CARD_TABLE = client15535; the ledger's table,
+    the 16.635 one since RoyaleSim 0.1.65, carries the 16.402 values of its own)."""
+    table = {"cards.CARD_TABLE": json.dumps("client15535")}
     if arm is None:
-        return {}
+        return table
     ledger = json.loads(royalesim.EMBEDDED_CALIBRATION_JSON)
     value = ledger["cards"]["CLIENT16402_VALUES"]["value"]
     values = {card: {c: v for c, v in cols.items() if c != "AreaBuffTime"} for card, cols in value["values"].items()}
     values = {card: cols for card, cols in values.items() if cols}
     for card, cols in listed.items():
         values.setdefault(card, {}).update(cols)
-    return {KEY: json.dumps({**value, "arm": arm, "values": values})}
+    return {KEY: json.dumps({**value, "arm": arm, "values": values}), **table}
 
 
 def freeze_hold(arm, listed, ticks=120):

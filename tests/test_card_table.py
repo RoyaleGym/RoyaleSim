@@ -1,9 +1,10 @@
 """THE CARD TABLE A BATTLE RUNS, from Python (calibration cards.CARD_TABLE; `Battle.card_table`).
 
-Option B moves the engine's card tables to the current client; until the ledger flips, a caller picks the 160402017
-table by overriding the key. Pinned: the default is the 15.535.29 table; the override builds every battle of the
-object on the 160402017 table, whose values are its own (the Royal Ghost's hitpoints at level 11); a name the key
-does not list is refused; and `Battle.card_table_fnv1a64` is the hash of the very table text the battle read.
+Option B moves the engine's card tables to the current client: since RoyaleSim 0.1.65 the ledger ships the 16.635
+client's, and a caller picks another by overriding the key. Pinned: the default is the 16.635 table and
+`card_table_source` names it; the override builds every battle of the object on its table, whose values are its own
+(the Royal Ghost's hitpoints at level 11); a name the key does not list is refused; and `Battle.card_table_fnv1a64` is
+the hash of the very table text the battle read.
 """
 
 from __future__ import annotations
@@ -30,9 +31,22 @@ def ghost_hp(b) -> int:
     return rows[0][2]
 
 
-def test_the_default_table_is_15535():
-    assert battle(None).card_table() == "cards-15535.1"
+def test_the_default_table_is_16635():
+    assert battle(None).card_table() == "cards-160635007-20261103.1"
+    assert battle("client160635007_20261103").card_table() == "cards-160635007-20261103.1"
     assert battle("client15535").card_table() == "cards-15535.1"
+    assert ghost_hp(battle(None)) != ghost_hp(battle("client15535")), "the 16.635 table's own Royal Ghost"
+
+
+def test_the_card_table_source_names_the_default_table():
+    """`card_table_source()` names the table a Battle with no override runs: its file under the build checkout's
+    data/derived/ in a checkout build, else the copy compiled in."""
+    source = royalesim.card_table_source()
+    if getattr(royalesim, "BUILD_DATA_DIR", None) is None:
+        assert source == "embedded", source
+    else:
+        assert source.startswith("file:"), source
+        assert source.endswith("cards-160635007-20261103.json"), source
 
 
 def test_reset_equips_chef_for_just_one_side_and_preserves_equipment_on_restore():
@@ -164,20 +178,21 @@ def test_a_table_the_key_does_not_list_is_refused():
         battle("client9999")
 
 
-def test_the_160402017_table_keeps_every_card_id():
+def test_the_default_table_keeps_every_card_id():
     """CARD IDS ARE FIXED, APPEND ONLY (option B): the default catalogue's ids (`card_names` None, the positions every
-    trained policy and converted dataset reads) name the same cards on the 160402017 table as on the 15.535.29 one. The
-    newer table refuses two event cards (the Super Hog Rider, GlobalLightning), which CATALOGUE_ORDER lists last, so
-    its catalogue is the older one's less those two at its end; a card either table adds may only come after them."""
+    caller reads) name the same cards on the shipped 16.635 table as on the 15.535.29 one. The engine refuses two event
+    cards of the newer table (the Super Hog Rider, GlobalLightning), which CATALOGUE_ORDER lists last, so its catalogue
+    is the older one's less those two at its end; a card either table adds may only come after them."""
     def names(table: str | None) -> list[str]:
         over = None if table is None else {KEY: json.dumps(table)}
         b = royalesim.Battle(None, SLOTS, calibration_overrides=over)
         return [row[0] for row in json.loads(b.catalogue_json())]
 
-    old, new = names(None), names("client160402017_20261006")
-    assert len(old) > 100, len(old)
+    old, new = names("client15535"), names(None)
+    assert len(new) > 100, len(new)
     assert old[len(new) :] == ["SuperHogRider", "GlobalLightning"], old[len(new) :]
     assert new == old[: len(new)], [(i, a, b) for i, (a, b) in enumerate(zip(old, new, strict=False)) if a != b][:5]
+    assert names("client160402017_20261006") == new, "the 16.402 table's catalogue"
 
 
 def fnv1a64(data: bytes) -> str:
@@ -201,15 +216,17 @@ def read_text(file_name: str, embedded: str) -> str:
 @pytest.mark.parametrize(
     ("table", "file_name", "embedded"),
     [
-        (None, "cards.json", "EMBEDDED_CARDS_JSON"),
+        (None, "cards-160635007-20261103.json", "EMBEDDED_CARDS_160635007_20261103_JSON"),
+        ("client15535", "cards.json", "EMBEDDED_CARDS_JSON"),
         ("client160402017_20261006", "cards-160402017-20261006.json", "EMBEDDED_CARDS_160402017_JSON"),
         ("client160402017_20261019", "cards-160402017-20261019.json", "EMBEDDED_CARDS_160402017_20261019_JSON"),
         ("client160635007_20261103", "cards-160635007-20261103.json", "EMBEDDED_CARDS_160635007_20261103_JSON"),
     ],
 )
 def test_the_battle_hashes_the_table_it_read(table, file_name, embedded):
-    """THE STAMP IS OF THE TABLE THE BATTLE LOADED (py.rs `Battle.card_table_fnv1a64`): an override's table, not the
-    15.535.29 one every override battle was stamped with before (RoyaleGym's card-table stamp reads this name)."""
+    """THE STAMP IS OF THE TABLE THE BATTLE LOADED (py.rs `Battle.card_table_fnv1a64`): the default's (the 16.635
+    table) or an override's, not the 15.535.29 one every battle was stamped with before (RoyaleGym's card-table stamp
+    reads this name)."""
     got = battle(table).card_table_fnv1a64()
     assert got == fnv1a64(read_text(file_name, embedded).encode("utf-8")), (table, got)
     assert len(got) == 16, got
@@ -217,7 +234,7 @@ def test_the_battle_hashes_the_table_it_read(table, file_name, embedded):
 
 
 def test_two_tables_hash_apart():
-    assert battle(None).card_table_fnv1a64() != battle("client160402017_20261006").card_table_fnv1a64()
+    assert battle(None).card_table_fnv1a64() != battle("client15535").card_table_fnv1a64()
 
 
 def test_the_override_runs_the_20261019_table():

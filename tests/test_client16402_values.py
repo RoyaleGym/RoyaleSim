@@ -45,11 +45,13 @@ TEAM, KIND, CARD, SLOT, X, Y, HP = 1, 2, 3, 4, 5, 6, 7
 
 
 def arm(name: str) -> dict:
+    """The key at arm `name`, on the 15.535.29 table the values correct (cards.CARD_TABLE = client15535; the ledger's
+    table, the 16.635 one since RoyaleSim 0.1.65, carries the 16.402 values of its own)."""
     ledger = json.loads(royalesim.EMBEDDED_CALIBRATION_JSON)
     value = ledger.get("cards", {}).get("CLIENT16402_VALUES", {}).get("value")
     if value is None:
         pytest.fail(f"{KEY} is not in the compiled-in ledger: this build predates the key")
-    return {KEY: json.dumps({**value, "arm": name})}
+    return {KEY: json.dumps({**value, "arm": name}), "cards.CARD_TABLE": json.dumps("client15535")}
 
 
 def battle(overrides: dict, spawns: list) -> object:

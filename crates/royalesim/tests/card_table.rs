@@ -1,8 +1,9 @@
 //! THE CARD TABLE A BATTLE LOADS (calibration cards.CARD_TABLE; card.rs `CardDb::load_table`, state.rs `CardTable`).
 //!
-//! Option B moves the engine's card tables to the current client. Until the 160402017 table is scored and the ledger
-//! flips, a battle picks it by the key. Pinned:
-//!   1. the ledger ships the 15.535.29 table, and that arm loads it;
+//! Option B moves the engine's card tables to the current client: since RoyaleSim 0.1.65 the ledger ships the 16.635
+//! client's table, and a battle picks another by the key. Pinned:
+//!   1. the ledger ships the 16.635 table (the Royal Ghost's 450 hitpoints), and the client15535 arm still loads the
+//!      15.535.29 one (473);
 //!   2. the 160402017 arm loads that client's table, with its own values (the Royal Ghost's 450 hitpoints, 473 on
 //!      15.535.29);
 //!   3. its compiled-in copy is the committed file, byte for byte, and loads the same cards;
@@ -19,10 +20,13 @@
 //!      values (the Minion Giant's 60, the Skeletons' 500 ring), the same cards as the 2026-10-19 table, the Evo Electro
 //!      Giant's pulse on CommonAreaDamageFilter again (it takes a Clone copy), the Golden Knight's button refunded until
 //!      delivered (an unmodelled key, listed), its compiled-in copy the committed file, and a battle saved under it
-//!      restores on it.
+//!      restores on it;
+//!   8. `BattleConfig::with_cards` names the table its cards are (`CardTable::of_version`): the 15.535.29 cards under
+//!      client15535 although the ledger ships another, so a battle on them saved and restored by `BattleState::load`
+//!      comes back on them; cards of no listed table keep the ledger's.
 //!
-//! Plant card_table_unread: every arm loads the 15.535.29 table and every blob restores on it, so 2, 4, 5, 6 and 7 go
-//! red.
+//! Plant card_table_unread: every arm loads the 15.535.29 table and every blob restores on it, so 1, 2, 4, 5, 6 and 7 go
+//! red. Plant with_cards_keeps_ledger_table: the config names the ledger's table whatever its cards are, so 8 goes red.
 use royalesim::card::{
     CardDb, CardSource, CARDS_160402017_20261019_FILE, CARDS_160402017_20261019_VERSION, CARDS_160402017_FILE,
     CARDS_160402017_INSTALL_VERSION, CARDS_160635007_20261103_FILE, CARDS_160635007_20261103_VERSION,
@@ -47,12 +51,34 @@ fn ghost_hitpoints(db: &CardDb) -> i32 {
 }
 
 #[test]
-fn the_ledger_ships_the_15535_table() {
-    assert_eq!(Calib::shipped().card_table, CardTable::Client15535);
+fn the_ledger_ships_the_16635_table() {
+    assert_eq!(Calib::shipped().card_table, CardTable::Client160635007Nov03);
     let db = CardDb::load_table(Calib::shipped().card_table).expect("the shipped table loads");
-    assert_eq!(db.version, V15535);
-    assert_eq!(ghost_hitpoints(&db), 473);
-    assert_eq!(arm("client15535").card_table, CardTable::Client15535);
+    assert_eq!(db.version, CARDS_160635007_20261103_VERSION);
+    assert_eq!(ghost_hitpoints(&db), 450, "the 16.635 table's own Royal Ghost");
+    let c = arm("client15535");
+    assert_eq!(c.card_table, CardTable::Client15535);
+    let old = CardDb::load_table(c.card_table).expect("the 15.535.29 table loads");
+    assert_eq!((old.version.as_str(), ghost_hitpoints(&old)), (V15535, 473), "the 15.535.29 table by its key");
+}
+
+/// (8) Plant: with_cards_keeps_ledger_table.
+#[test]
+fn a_config_names_the_table_its_cards_are() {
+    let old = CardDb::load_table(CardTable::Client15535).expect("the 15.535.29 table");
+    let cfg = BattleConfig::with_cards(old);
+    assert_eq!(cfg.calib.card_table, CardTable::Client15535, "the 15.535.29 cards under the 16.635 ledger");
+    let mut s = BattleState::new(7, cfg);
+    for _ in 0..20 {
+        s.tick();
+    }
+    let back = BattleState::load(&s.save()).unwrap_or_else(|e| panic!("a battle on the 15.535.29 cards: {e}"));
+    assert_eq!((back.config().cards.version.as_str(), back.state_hash()), (V15535, s.state_hash()));
+    let new = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
+    assert_eq!(BattleConfig::with_cards(new).calib.card_table, CardTable::Client160635007Nov03);
+    let y2018 = CardDb::load_repo_file("cards-2018.json").expect("cards-2018.json (tools/extract_cards.py --vintage 2018)");
+    assert_eq!(CardTable::of_version(&y2018.version), None, "the 2018 table is no cards.CARD_TABLE arm");
+    assert_eq!(BattleConfig::with_cards(y2018).calib.card_table, Calib::shipped().card_table, "no listed table: the ledger's");
 }
 
 #[test]

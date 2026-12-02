@@ -139,11 +139,11 @@ see one: the match starts with 6 elixir rather than the 5 in the 2018 table, bec
 the live game does. Only a disagreement nobody has written down stops the run, and then the
 script says so and exits non-zero.
 
-`cards.json` is the card table the engine loads, and the copy line is what puts the right one
-there. `cards-15.535.json` is committed to this repository: it is the table the simulator is
-calibrated against, derived from the 2026 client's own data and stored as numbers -- hitpoints,
-timers, radii. The current client's table is committed beside it: `cards-160635007-20261103.json` (the 16.635 client,
-from its game update of 2026-11-03). So are the 16.402 client's: `cards-160402017-20261019.json` (its Season 88
+`cards.json` is the 15.535.29 card table, and the copy line is what puts it there. `cards-15.535.json`
+is committed to this repository: it is the table the simulator was first calibrated against, derived
+from the 2026 client's own data and stored as numbers -- hitpoints, timers, radii. The current client's
+table is committed beside it: `cards-160635007-20261103.json` (the 16.635 client, from its game update of
+2026-11-03), the one a battle runs unless calibration `cards.CARD_TABLE` picks another. So are the 16.402 client's: `cards-160402017-20261019.json` (its Season 88
 mid-season update of 2026-10-19), `cards-160402017-20261006.json` (its 2026-10-06 update), and `cards-160402017.json`
 from before that. Calibration `cards.CARD_TABLE` picks which one a battle runs. `extract_cards.py --vintage 2018` builds the older table beside it, which the
 engine does not run but which several tests load by name and the calibration registry cites as
@@ -246,8 +246,9 @@ older rule for attacking units. A key the file does not have is refused, so a ty
 run the shipped value. Every state that battle writes carries a `calibration_overrides` key, so
 a result says it came from an experiment.
 
-The card table works the other way. Each time you create a `Battle`, the engine reads
-`data/derived/cards.json` from the checkout it was built in. So putting a different table at that
+The card table works the other way. Each time you create a `Battle`, the engine reads its card
+table's file from the checkout it was built in: `data/derived/cards-160635007-20261103.json`, or
+`data/derived/cards.json` under `cards.CARD_TABLE = "client15535"`. So putting a different table at that
 path there changes the cards with no rebuild. `ROYALESIM_DATA_DIR`, the variable RoyaleGym uses to
 find `data/`, does not change which file the engine reads. Build in the checkout whose card table
 you want.
@@ -511,6 +512,9 @@ Working:
   evolved forms plus those 87. Counts from the census against `cards.json` FNV-1a 64 141b46fba8bae4fb. The loadable and refused lists are pinned row by row in
   `crates/royalesim/tests/loadable_census.rs`, which CI runs. The default card list holds every
   card that loads, the Miner, the Goblin Drill and the Mirror included, and the Minion Giant last.
+  Since RoyaleSim 0.1.65 a Battle runs the 16.635 client's table unless `cards.CARD_TABLE` names this one
+  (`"client15535"`): its default card list is this one's less the Super Hog Rider and GlobalLightning, the last
+  two ids, which the engine does not load from that table.
   A clone reads the same 145-row table: it is committed rather than generated. The 2018
   table, 78 cards, is still built beside it and still used by tests.
 - Evolved and hero forms for fifty-eight special cards: Evo Cannon, Evo Skeletons, Evo Musketeer, Evo

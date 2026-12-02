@@ -133,9 +133,10 @@ Without it the rows are exactly as before. They are:
 **Play delay.** `set_command_delay_ticks(blue, red)` makes a play land that many ticks after it is sent, like the
 real client. `pending_commands()` lists what is waiting.
 
-**Card table.** A Battle runs the 15.535.29 client's card table unless you pass
-`calibration_overrides={"cards.CARD_TABLE": '"client160635007_20261103"'}`, which runs the current client's table
-(16.635, from its game update of 2026-11-03) instead. `"client160402017_20261019"` runs the 16.402 client's table
+**Card table.** A Battle runs the current client's card table (16.635, from its game update of 2026-11-03) unless you
+pass `calibration_overrides={"cards.CARD_TABLE": '"client15535"'}`, which runs the 15.535.29 client's table instead, the
+default before RoyaleSim 0.1.65. The engine does not load two event cards from the 16.635 table, the Super Hog Rider and
+GlobalLightning, the last two ids of the 15.535.29 catalogue. `"client160402017_20261019"` runs the 16.402 client's table
 after its Season 88 mid-season update of 2026-10-19, and `"client160402017_20261006"` the same client's table from
 2026-10-06 to that update. `card_table()` names the table a Battle runs, and `card_table_fnv1a64()` gives the hash
 of the file it read. Card ids are the same on every table. A build from a checkout also takes `"client160402017"`, the
@@ -154,7 +155,7 @@ that names a removed value whose engine branch is gone (the error names the valu
 | Name | What it gives you |
 |---|---|
 | `royalesim.data_dir()` | The folder with the engine's data files: calibration, arena and card table. |
-| `royalesim.card_table_source()` | `"embedded"` for an installed wheel, or `"file:<path>"` in a source checkout. |
+| `royalesim.card_table_source()` | Where the default card table comes from: `"embedded"` for an installed wheel, or `"file:<path>"` in a source checkout. |
 | `royalesim.client_arms(client)` | The `calibration_overrides` that run one client's measured setup: `"16.635"` (`{}`). |
 | `Battle.provenance()` | The commit the engine was built from, and whether that tree was clean. |
 | `DEPLOY_REASONS` | Names for the reason codes a command returns. |

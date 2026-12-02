@@ -7,10 +7,13 @@ on the card rows built from them; OmitFromStartingHand reaches exactly the Elixi
 file carries neither, so its Elixir Collector stays refused (no `mana` block, no HitSpeed).
 
 WHAT THIS PINS, 2: THE PAYOUT, through the protocol (it needs an extension built from this tree). A Collector set
-down already deployed pays its owner one elixir 259 ticks later (its first tick's step counts), measured on client
-16.402 as D + 259 from the deploy end; the opponent gains nothing; under
-economy.PRODUCTION_RATE_IN_DOUBLE_ELIXIR = scaled_with_elixir_rate the first payout in double elixir comes after
-129 ticks, and under the shipped fixed_interval after 259, which is what makes the key's two arms tell apart.
+down already deployed pays its owner one elixir its GenerateTime less a tick later (its first tick's step counts),
+measured on client 16.402 as D + 259 from the deploy end on the 13000 ms of its install-time tables and the 15.535.29
+ones; the default table (the 16.635 one since RoyaleSim 0.1.65) carries the 15000 ms of the 2026-10-06 update, so 299.
+The opponent gains nothing. Under economy.PRODUCTION_RATE_IN_DOUBLE_ELIXIR = scaled_with_elixir_rate the first payout
+in double elixir comes after 129 ticks, and under the shipped fixed_interval after 259, which is what makes the key's
+two arms tell apart; that pair runs on the 15.535.29 table (cards.CARD_TABLE = client15535), whose 13000 ms Collector
+pays before double elixir has climbed to the cap from 0 (the 15000 ms one pays after it).
 """
 
 from __future__ import annotations
@@ -103,13 +106,19 @@ def first_payout(rs, overrides: dict, start_tick: int) -> tuple[int, int, int]:
     pytest.fail("the Collector paid nothing in 300 ticks")
 
 
-def test_a_collector_pays_one_elixir_259_ticks_after_it_is_deployed(royalesim):
+#: the 15.535.29 table, whose Collector runs the 13000 ms measured on client 16.402 before its 2026-10-06 update
+TABLE_15535 = {"cards.CARD_TABLE": json.dumps("client15535")}
+
+
+def test_a_collector_pays_one_elixir_its_generate_time_after_it_is_deployed(royalesim):
     k, gain, red = first_payout(royalesim, {}, 200)
-    assert (k, gain, red) == (259, 1000, 0)
+    assert (k, gain, red) == (299, 1000, 0), "the default table's 15000 ms"
+    assert first_payout(royalesim, TABLE_15535, 200) == (259, 1000, 0), "the 15.535.29 table's 13000 ms"
 
 
 def test_the_double_elixir_arm_halves_the_interval(royalesim):
-    scaled = {"economy.PRODUCTION_RATE_IN_DOUBLE_ELIXIR": json.dumps("scaled_with_elixir_rate")}
+    scaled = {"economy.PRODUCTION_RATE_IN_DOUBLE_ELIXIR": json.dumps("scaled_with_elixir_rate"), **TABLE_15535}
     # 2500 ticks is 125 s: inside the last 60 s of regulation, where the regen is double.
-    assert first_payout(royalesim, {}, 2500)[0] == 259, "fixed_interval: the single-elixir cadence in double elixir"
+    fixed = first_payout(royalesim, TABLE_15535, 2500)[0]
+    assert fixed == 259, "fixed_interval: the single-elixir cadence in double elixir"
     assert first_payout(royalesim, scaled, 2500)[0] == 129
