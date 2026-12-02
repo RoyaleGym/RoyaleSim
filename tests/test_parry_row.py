@@ -12,11 +12,13 @@ TRUE AND FALSE ARE PINNED, NOT TRUTHINESS. `deploy_active` and `reflect_level_sc
 None for a column the table does not carry at all. The loader refuses None for both, so a None here would be a
 refused Ronin, and a truthiness check would not see it.
 
-THE BUILDER IS FAIL-CLOSED. An action it does not know, a group inside a group, a second spawn or damage, a spawn of
-anything but a buff, a self group with more than its two actions, a delay list that does not pair, or another root
-naming an action row gives no block, and the loader then refuses the row's graph with today's message. The self-test
-plants each but the last into a copy of the actions table and sees no block every time, so a builder that accepted any
-graph would fail here.
+THE BUILDER IS FAIL-CLOSED AND LOUD. On a row whose graph holds an ActionCounter, an action it does not know, a group
+inside a group, a second spawn or damage, a spawn of anything but a buff, a self group with more than its two actions,
+a delay list that does not pair, a stun behind an ActionFilter (the 17.456 Ronin's: the stun runs only when a Condition
+holds, which the block has no field for), or another root naming an action row stops the build (SystemExit, a refusal
+under --census) instead of writing the row without its block. The self-test plants each but the last into a copy of
+the actions table and sees the build stop every time, so a builder that accepted any graph, or dropped the block in
+silence, would fail here.
 
 THE TABLES. The raw client tables (data/raw/cr-15.535.29) are not in every checkout. Without them the tests that read
 them SKIP LOUDLY, naming the directory: a skip is not a pass. The two tests on the committed card tables need only
@@ -78,6 +80,16 @@ def tables():
 
 def block(t, name: str = "Ronin"):
     return ec.parry(t, t["characters"].get(name))
+
+
+def refusal(t) -> str:
+    """The reason the builder stops on for the Ronin of `t`; when it writes a block instead, a text no refusal starts
+    with."""
+    try:
+        got = block(t)
+    except SystemExit as e:
+        return str(e)
+    return f"no refusal: the builder wrote {got!r}"
 
 
 def check_ronin(got: dict | None) -> None:
@@ -177,6 +189,14 @@ def test_the_builder_refuses_every_other_shape(tables):
     def unpaired_delays(acts):
         acts.arrays["ronin_reflect_target_group"]["SubActionsDelay"] = [50, 300]
 
+    def gated_stun(acts):
+        # the 17.456 shape: an ActionFilter takes the stun's place in the instigator group and runs the stun only
+        # when its Condition holds
+        add_action(acts, "PlantStunGate", "ronin_reflect_vfx", ClassType="ActionFilter",
+                   Condition="!(has_data(GoldenKnight) && DASHING)", OnTrueAction="ronin_reflect_stun")
+        arr = acts.arrays["ronin_reflect_target_group"]
+        arr["SubActions"] = ["PlantStunGate", *arr["SubActions"][1:]]
+
     for plant, edit in [
         ("an extra class", extra_class),
         ("a second stun", second_spawn),
@@ -185,8 +205,13 @@ def test_the_builder_refuses_every_other_shape(tables):
         ("a group inside a group", nested_group),
         ("a self group with more than the animation and the tag", self_group_extra),
         ("a delay list that does not pair", unpaired_delays),
+        ("a stun behind an ActionFilter", gated_stun),
     ]:
-        assert block(planted(tables, edit)) is None, f"the builder accepted {plant}"
+        why = refusal(planted(tables, edit))
+        assert why.startswith("the counter (ActionCounter) of its graph"), f"the builder accepted {plant}: {why}"
+    # the gate's refusal names its condition, not only the shape
+    why = refusal(planted(tables, gated_stun))
+    assert "ActionFilter PlantStunGate's Condition '!(has_data(GoldenKnight) && DASHING)'" in why, why
     # the plants touched a copy only
     check_ronin(block(tables))
 

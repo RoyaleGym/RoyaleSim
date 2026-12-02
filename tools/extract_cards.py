@@ -2832,6 +2832,23 @@ COUNTER_KEYS_16402 = {"ClassType", "Cooldown", "DeployActive", "SelfAction", "In
                       "DefenseScalar", "IncludedFilter", "StatsTags"}
 
 
+def _counter_gate(t: dict, acts, name: str) -> str:
+    """A counter's instigator sub-action `name` that is an ActionFilter, described for its refusal: its Condition and
+    the action it runs when that holds (a BuffType spawn: the buff, its time and its three multipliers)."""
+    f = acts.get(name)
+    then = f["OnTrueAction"]
+    run = acts.get(then) if isinstance(then, str) else None
+    what = f"{then!r}"
+    if run is not None and run["ClassType"] == "ActionSpawn" and run["SpawnType"] == "BuffType":
+        b = t["character_buffs"].get(run["SpawnData"])
+        figures = "" if b is None else (f": SpeedMultiplier {b['SpeedMultiplier']}, HitSpeedMultiplier "
+                                        f"{b['HitSpeedMultiplier']}, SpawnSpeedMultiplier {b['SpawnSpeedMultiplier']}")
+        what = f"its stun {then} ({run['SpawnData']} for {run['SpawnTime']} ms{figures})"
+    extra = sorted(acts.set_fields.get(name, set()) - {"ClassType", "Condition", "OnTrueAction"})
+    return (f"{what} runs only when ActionFilter {name}'s Condition {f['Condition']!r} holds"
+            + (f" (it also sets {extra})" if extra else ""))
+
+
 def parry(t: dict, rec: dict) -> dict | None:
     """THE COUNTER as a named block (15.535: the Ronin). The row's OnStartingAction is an
     ActionGroup of one ActionCounter and cosmetic effects. The counter's SelfAction group is one
@@ -2840,55 +2857,72 @@ def parry(t: dict, rec: dict) -> dict | None:
     effects, each at its SubActionsDelay. Every other root the row names must name no action row
     (the Ronin's VisualActions names a health bar that is not in the action tables).
 
-    Fail-closed: any other action, a nested group, a delay list that does not pair, a second
-    counter, spawn or damage gives None, and the loader then refuses the graph as before. The
+    A row whose graph holds no ActionCounter gives None (not this reader's). A row whose graph holds
+    one is read whole or the build stops (SystemExit, a refusal under --census): any other action, a
+    nested group, a delay list that does not pair, a second counter, spawn or damage. So does a stun
+    behind an ActionFilter (17.456: ronin_reflect_stun_filter, Condition '!(has_data(GoldenKnight) &&
+    DASHING)'), which a block of an ungated stun would drop. The
     delays are written raw, in SubActions order, with each action's place in them: which of the
     two readings of SubActionsDelay the client uses is calibration actions.SUB_ACTIONS_DELAY's.
     `deploy_active` and `reflect_level_scaling` are True or False, and None when the column is not
     in the table at all (`flag`)."""
     g = action_graph(t, rec)
-    if not g or "OnStartingAction" not in g["roots"]:
+    if not g or "ActionCounter" not in g["class_types"]:
         return None
+
+    def refuse(why: str):
+        raise SystemExit(f"the counter (ActionCounter) of its graph {sorted(g['roots'].values())}: {why}; "
+                         "a `parry` block does not read it")
+
+    if "OnStartingAction" not in g["roots"]:
+        refuse("no OnStartingAction runs it")
     acts = t["actions"]
     if any(acts.get(v) is not None for k, v in g["roots"].items() if k != "OnStartingAction"):
-        return None
+        refuse(f"another root names an action ({g['roots']})")
     root = _group_leaves(acts, g["roots"]["OnStartingAction"])
     if root is None:
-        return None
+        refuse(f"OnStartingAction {g['roots']['OnStartingAction']!r} is not one ActionGroup of plain actions")
     root_subs, root_delays = root
     counters = [k for k, s in enumerate(root_subs) if acts.get(s)["ClassType"] == "ActionCounter"]
     others = [s for s in root_subs if acts.get(s)["ClassType"] not in ("ActionCounter", "ActionPlayEffect")]
     if len(counters) != 1 or others:
-        return None
-    counter = acts.get(root_subs[counters[0]])
+        refuse(f"its start group holds {len(counters)} counters and {others}")
+    cname = root_subs[counters[0]]
+    counter = acts.get(cname)
     own = _group_leaves(acts, counter["SelfAction"]) if isinstance(counter["SelfAction"], str) else None
     inst = _group_leaves(acts, counter["InstigatorAction"]) if isinstance(counter["InstigatorAction"], str) else None
     if own is None or inst is None:
-        return None
+        refuse(f"{cname}'s SelfAction {counter['SelfAction']!r} or InstigatorAction {counter['InstigatorAction']!r} "
+               "is not one ActionGroup of plain actions")
     own_subs, own_delays = own
     own_classes = sorted(acts.get(s)["ClassType"] for s in own_subs)
     if own_classes != ["ActionRunForcedAnimationOnce", "ActionWithDuration"]:
-        return None
+        refuse(f"{cname}'s self group holds {own_classes}")
     anim = next(acts.get(s) for s in own_subs if acts.get(s)["ClassType"] == "ActionRunForcedAnimationOnce")
     tag = next(acts.get(s) for s in own_subs if acts.get(s)["ClassType"] == "ActionWithDuration")
     inst_subs, inst_delays = inst
     cls = [acts.get(s)["ClassType"] for s in inst_subs]
+    # 17.456: the stun spawn sits behind an ActionFilter in the instigator group (the 16.635 group held the spawn
+    # itself, run on every countered attacker). A condition on the stun is behaviour a `parry` block has no field
+    # for: refused, never read as the ungated stun.
+    gates = [s for s, c in zip(inst_subs, cls, strict=True) if c == "ActionFilter"]
+    if gates:
+        refuse("; ".join(_counter_gate(t, acts, s) for s in gates))
     spawns = [k for k, c in enumerate(cls) if c == "ActionSpawn"]
     damages = [k for k, c in enumerate(cls) if c in ("ActionDealDamage", "ActionTakeDamage")]
     known = ("ActionSpawn", "ActionDealDamage", "ActionTakeDamage", "ActionPlayEffect")
     if len(spawns) != 1 or len(damages) != 1 or any(c not in known for c in cls):
-        return None
+        refuse(f"{cname}'s instigator group holds {cls}, not one stun spawn, one damage and effects")
     spawn = acts.get(inst_subs[spawns[0]])
     dname = inst_subs[damages[0]]
     damage = acts.get(dname)
     if spawn["SpawnType"] != "BuffType" or not isinstance(spawn["SpawnData"], str):
-        return None
+        refuse(f"its spawn {inst_subs[spawns[0]]} is not a named BuffType")
     included = None
     if damage["ClassType"] == "ActionTakeDamage":
         # 16.402: the reflect is `AddedDamage` = the countered hit (the counter's DamageKey) times n, unscaled
         # (Flags NoScaling): 15.535's DamageScalar n * 100 and a damage type without level scaling, re-encoded. The
         # counter gains an IncludedFilter naming the attackers it also answers (`included_attackers`).
-        cname = root_subs[counters[0]]
         m = REFLECT_ADDED.match(str(damage["AddedDamage"] or ""))
         f = t.filters.get(counter["IncludedFilter"]) if isinstance(counter["IncludedFilter"], str) else None
         if (acts.set_fields.get(cname) != COUNTER_KEYS_16402
@@ -2898,11 +2932,12 @@ def parry(t: dict, rec: dict) -> dict | None:
                 or f is None or set(f) != {"MatchTeamEnemy", "MatchTypeCharacters", "IncludeCharactersWithData"}
                 or f["MatchTeamEnemy"] is not True or f["MatchTypeCharacters"] is not True
                 or not isinstance(f["IncludeCharactersWithData"], list)):
-            return None
+            refuse(f"{cname} (sets {sorted(acts.set_fields.get(cname, set()))}) and its reflect {dname} (sets "
+                   f"{sorted(acts.set_fields.get(dname, set()))}) are not the 16.402 AddedDamage counter")
         scalar, scaling, included = int(m.group(2)) * 100, False, list(f["IncludeCharactersWithData"])
     else:
         if counter["DamageKey"] is not None or counter["IncludedFilter"] is not None:
-            return None
+            refuse(f"{cname} sets DamageKey or IncludedFilter beside an ActionDealDamage reflect")
         dt_name = damage["BaseDamageType"]
         dt = t["damage_types"].get(dt_name) if "damage_types" in t and isinstance(dt_name, str) else None
         scalar, scaling = counter["DamageScalar"], (flag(dt, "EnableLevelScaling") if dt is not None else None)
@@ -4988,6 +5023,9 @@ GUARD_SPAWN_KEYS = {"ClassType", "ActionDelay", "AppearBehindAtDistance", "Conti
 GUARD_HOLD_TAGS = (["NO_MOVE"], ["NO_MOVE", "UNIT_CUSTOM_TAG_1"])
 GUARD_CLEAVE_KEYS = {"Radius", "HitSpeed", "LifeDuration", "Filter", "FollowBehaviour", "OneHitPerTarget", "Damage",
                      "Pushback", "PushbackAll", "RelativePushback", "ContinuousPushback", "Rarity", "StatsTags"}
+# 17.456: the cleave also sets Tags NO_AOE_PUSHBACK_VFX, the tag the Evo Royal Giant's push area carries since 15.535
+# (`attack_area_block`): it leaves out the push's visual effect and nothing else. Any other tag stops the build.
+GUARD_CLEAVE_TAGS = (None, "NO_AOE_PUSHBACK_VFX")
 
 
 def champion_ramp(t, unit: str) -> dict | None:
@@ -5083,7 +5121,8 @@ def champion_guard(t, unit: str) -> dict | None:
     within PushBackRadius of it (PushBackStrength, in proportion to their distance) and hitting each PushBackDamage
     (`push`). TargetRadius is read and not run: measured, the charge's end is a fixed point from him whatever stands
     near (state.rs GUARD_*). 16.402: the hold sets a second tag (`hold_tag`), and the charge puts down an area that
-    follows her (`cleave`: its push and damage the action's own, its hit speed and life its own)."""
+    follows her (`cleave`: its push and damage the action's own, its hit speed and life its own). 17.456: the cleave
+    sets a display tag too (GUARD_CLEAVE_TAGS), and its charge comes 800 on (850 before)."""
     row = t["characters"].get(unit)
     name = row["Ability"] if isinstance(row, Row) and "Ability" in row.columns else None
     a = t.abilities.get(name) if isinstance(name, str) else None
@@ -5114,13 +5153,19 @@ def champion_guard(t, unit: str) -> dict | None:
     if g["SpawnAEO"] is not None:
         atb = t["area_effect_objects"]
         c = atb.get(g["SpawnAEO"])
-        if c is None or atb.set_fields.get(g["SpawnAEO"], set()) != GUARD_CLEAVE_KEYS or not (
+        # The row is the guard's from here (its ActionSpawnGuard): a cleave this reader does not know stops the build.
+        # A None would drop the button, and the ramp read beside it, without a word.
+        if c is None:
+            raise SystemExit(f"{unit}: the guard's cleave {g['SpawnAEO']!r} is no area")
+        off = sorted((atb.set_fields.get(g["SpawnAEO"], set()) - {"Tags"}) ^ GUARD_CLEAVE_KEYS)
+        if off or c["Tags"] not in GUARD_CLEAVE_TAGS or not (
                 c["Radius"] == g["PushBackRadius"] and c["Damage"] == g["PushBackDamage"] and c["TowerDamage"] is None
                 and c["Pushback"] == g["PushBackStrength"] and c["Filter"] == g["HitFilter"]
                 and c["FollowBehaviour"] == "FollowParent" and c["OneHitPerTarget"] is True
                 and c["PushbackAll"] is True and c["RelativePushback"] is True and c["ContinuousPushback"] is True
                 and isinstance(c["HitSpeed"], int) and isinstance(c["LifeDuration"], int)):
-            return None
+            raise SystemExit(f"{unit}: the guard's cleave {g['SpawnAEO']} is not the area this reader knows (keys "
+                             f"added or missing {off}, Tags {c['Tags']!r}, or its push and damage not the charge's)")
         cleave = {"area": g["SpawnAEO"], "hit_speed_ms": c["HitSpeed"], "life_ms": c["LifeDuration"]}
     ints = [a.get(k) for k in ("CastTime", "TriggerDelay", "ManaCost")]
     if not all(isinstance(v, int) and v >= 0 for v in ints):
@@ -5163,6 +5208,31 @@ TETHER_ABILITY_READ = {"CastTime", "TriggerDelay", "ManaCost", "MaxCharges", "On
                        "Stats", "StatsTags", "PopoverIconExportName", "PopoverIconFileName"}
 MONSTER_START = {"ActionGroup", "ActionActivateOnCardDeploy", "ActionWithDuration",
                  "ActionEnabbleHPBarConditionForDuration"}
+# The tether's target filter (TetherDamageTargets). Up to the 16.635 tables it is areadamage_filter: enemy characters,
+# air and ground; not the hidden, the underground, the dash-immune or one with no hitpoints (15.535 also not the
+# cloning). The 17.456 tables delete that filter from game_object_filters.toml and point each of its users (the tether,
+# and the Elite Archer hero form's two projectiles' InitialCollisionCheckFilter) at CommonAreaDamageFilter, whose team,
+# type, exclusions (Filters Hidden, Underground, NoHitpointComponent, DashImmune) and label are the same; it adds
+# FilterTags NO_CHECKAVOIDANCE, NO_CHECKCOLLISIONS (game_tags.csv: the move component's avoidance and collision
+# switches), which leaves out a unit carrying either. In the 17.456 rows only units that also carry NO_DAMAGE and
+# UNTARGETABLE set NO_CHECKCOLLISIONS (the Goblin Hero's flag building, the Tombstone Hero's visual dummy and passive
+# monster) and none sets NO_CHECKAVOIDANCE: the units the tether no longer reaches are ones it never damaged. Read as
+# the old filter only in exactly that shape and only once the old name is gone; any other filter stops the build.
+TETHER_FILTER = "areadamage_filter"
+TETHER_FILTER_17456 = {"name": "CommonAreaDamageFilter", "match_team_enemy": True, "match_type_characters": True,
+                       "filter_hidden": True, "filter_underground": True, "filter_dash_immune": True,
+                       "filter_if_no_hitpoint_component": True, "tags": ["NO_CHECKAVOIDANCE", "NO_CHECKCOLLISIONS"]}
+
+
+def tether_filter_is_old(t, name) -> bool:
+    """The tether's filter `name` is areadamage_filter, or (17.456 on, where that filter is gone) the
+    CommonAreaDamageFilter of TETHER_FILTER_17456's flags and tags."""
+    if name == TETHER_FILTER:
+        return True
+    got = filter_block(t, name)
+    if got is None or TETHER_FILTER in t.filters:
+        return False
+    return {**got, "tags": sorted(got.get("tags") or [])} == TETHER_FILTER_17456
 
 
 def champion_tether(t, unit: str, second: str | None) -> dict | None:
@@ -5199,18 +5269,23 @@ def champion_tether(t, unit: str, second: str | None) -> dict | None:
     teth = acts.get(tn)
     if teth is None or teth["ClassType"] != "ActionGoblinsteinAbility":
         return None
-    if acts.set_fields.get(tn, set()) - TETHER_READ - TETHER_DISPLAY:
-        return None
-    if teth["TetherDamageTargets"] != "areadamage_filter":
-        return None
+    # From here the card is a tether's: a shape this reader does not know stops the build, never drops the button.
+    extra = acts.set_fields.get(tn, set()) - TETHER_READ - TETHER_DISPLAY
+    if extra:
+        raise SystemExit(f"champion ability {name}: the tether {tn} sets keys no reader knows: {sorted(extra)}")
+    if not tether_filter_is_old(t, teth["TetherDamageTargets"]):
+        raise SystemExit(f"champion ability {name}: the tether's TetherDamageTargets {teth['TetherDamageTargets']!r} "
+                         f"is not {TETHER_FILTER}, nor (with {TETHER_FILTER} gone from the table) a "
+                         f"{TETHER_FILTER_17456['name']} of its flags: {filter_block(t, teth['TetherDamageTargets'])}")
     mrow = t["characters"].get(unit)
     mstart = acts.get(mrow["OnStartingAction"]) if isinstance(mrow, Row) else None
     if mstart is None:
-        return None
+        raise SystemExit(f"champion ability {name}: the Monster {unit} has no OnStartingAction action")
     ints = [a.get(k) for k in ("CastTime", "TriggerDelay", "ManaCost")] + [teth[k] for k in (
         "TetherDuration", "TetherWidth", "TetherDamage", "TetherCrownTowerDamage", "TetherHitInterval")]
     if not all(isinstance(v, int) and v >= 0 for v in ints):
-        return None
+        raise SystemExit(f"champion ability {name}: a cast, trigger, cost or tether number is not a whole number "
+                         f"from 0: {ints}")
     cast_ms, trigger_ms, mana, duration, width, damage, crown, every = ints
     return {
         "name": name,
@@ -12642,6 +12717,17 @@ def main() -> int:
                         elif sec == "buffs" and k == "crown_tower_damage_percent" \
                                 and old[n].get("damage_per_second") == 0 and not new[n].get("damage_per_hit"):
                             dropped.append((f"{sec}.{n}", f"crown percent {val} -> null (a buff that deals nothing)"))
+                        # THE RIVER-JUMP GUARD GONE (17.456): the client deletes the whole guard `jump_hack` reads
+                        # (JumpHack_Check_Jump_Interval and its two actions, JumpHack_Self_Jump_Filter,
+                        # JumpHack_Ignore_Pushback_Buff) and every start that ran it, and names nothing in its place
+                        # (the jump hooks its unit schema adds, OnStartingJumpAction / OnAfterJumpAction, are set by no
+                        # row).
+                        # Whether a leaping hog still ignores pushback is then the client's code: the key is one the
+                        # engine does not model (card.rs UNMODELLED_KEYS), so it is listed apart, to measure (a push on
+                        # a leaping unit), rather than refusing every river jumper for a flag nothing runs.
+                        elif k == "jump_ignores_pushback" and t["actions"].get(JUMP_HACK) is None:
+                            dropped.append((f"{sec}.{n}", "jump_ignores_pushback True -> null: this client's data has "
+                                                          "no river-jump guard; unmodelled by the engine, to measure"))
                         else:
                             CENSUS.append((f"{sec}.{n}", f"LOST {k} = {val!r}: {args.against.name} holds it, this "
                                                          f"table gives {nv!r}"))
