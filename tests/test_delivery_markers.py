@@ -9,10 +9,13 @@ client pack needed):
      leads on takes the marker's NextAction, its wait matching;
   3. an ActionRunOnInstigator that only runs a marker goes, its pointer with it, where a group reaching it makes the
      marker's onward variable write itself at delay 0;
-  4. each shape it cannot drop without losing something stops the build: a marker that sets more, sits at a delay
-     or leads on from a group, a wait that differs, a run whose onward write no reaching group makes, a marker still
-     named by another table's row or by a button;
-  5. a graph with no marker is left as it is.
+  4. each shape it cannot drop without losing something stops the build: a marker that sets more, a group of markers
+     alone, a wait that differs, a run whose onward write no reaching group makes, a marker still named by another
+     table's row or by a button;
+  5. a graph with no marker is left as it is;
+  6. a marker in a group's SubActions that is not a bare step at 0 (it sits at a delay, or leads on: 17.456's
+     ArcherQueen_EV1, a NotInUse form) stays where it stands, its group listed in UNSTRIPPED_MARKER_GROUPS, so a card
+     that reaches it carries ActionAbilityDelivered in its graph and is refused by name; the marker's row stays.
 """
 
 from __future__ import annotations
@@ -104,10 +107,6 @@ def test_a_run_of_a_marker_goes_where_its_group_makes_the_write():
 @pytest.mark.parametrize(("why", "actions", "other"), [
     ("sets", {"G": {"ClassType": "ActionGroup", "SubActions": ["M", "A"], "SubActionsDelay": [0, 0]},
               "M": {**MARK, "ExecuteIfTrue": "x"}, "A": {"ClassType": "ActionPlayEffect"}}, {}),
-    ("not a bare step at 0", {"G": {"ClassType": "ActionGroup", "SubActions": ["M", "A"], "SubActionsDelay": [50, 0]},
-                              "M": MARK, "A": {"ClassType": "ActionPlayEffect"}}, {}),
-    ("not a bare step at 0", {"G": {"ClassType": "ActionGroup", "SubActions": ["M", "A"], "SubActionsDelay": [0, 0]},
-                              "M": {**MARK, "NextAction": "A"}, "A": {"ClassType": "ActionPlayEffect"}}, {}),
     ("of delivery markers alone", {"G": {"ClassType": "ActionGroup", "SubActions": ["M"], "SubActionsDelay": [0]},
                                    "M": MARK}, {}),
     ("not the marker's own", {"W": {"ClassType": "ActionSetVariable", "NextAction": "N"},
@@ -127,6 +126,24 @@ def test_a_shape_it_cannot_drop_stops_the_build(why, actions, other):
     t = tables(actions, **other)
     with pytest.raises(SystemExit, match=why):
         ec.strip_delivery_markers(t)
+
+
+@pytest.mark.parametrize("actions", [
+    {"G": {"ClassType": "ActionGroup", "SubActions": ["M", "A"], "SubActionsDelay": [50, 0]},
+     "M": MARK, "A": {"ClassType": "ActionPlayEffect"}},
+    {"G": {"ClassType": "ActionGroup", "SubActions": ["M", "A"], "SubActionsDelay": [0, 0]},
+     "M": {**MARK, "NextAction": "A"}, "A": {"ClassType": "ActionPlayEffect"}},
+], ids=["at a delay", "leading on"])
+def test_a_marker_that_is_not_a_bare_step_at_0_stays_in_its_group(actions, monkeypatch):
+    """(6)"""
+    monkeypatch.setattr(ec, "UNSTRIPPED_MARKER_GROUPS", [])
+    t = tables(actions)
+    before = copy.deepcopy(t["actions"].arrays.get("G"))
+    ec.strip_delivery_markers(t)
+    acts = t["actions"]
+    assert ec.UNSTRIPPED_MARKER_GROUPS == ["G"]
+    assert "M" in acts.records, "the marker its group still names"
+    assert acts.arrays.get("G") == before, "the group as it stood"
 
 
 def test_a_button_still_naming_a_marker_stops_the_build():
