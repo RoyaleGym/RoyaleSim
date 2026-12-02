@@ -226,7 +226,9 @@ fn the_shipped_hook_drag_speed_is_client16402_victim_speed_floor_60() {
     assert_eq!(Calib::shipped().hook_drag_speed, HookDragSpeed::Client16402VictimSpeedFloor60);
 }
 
+/// Since parity r108 (scored on the il-mg-16635 set for the first time: the first divergence later in 1 battle, earlier
+/// in none).
 #[test]
-fn the_shipped_drag_step_is_subtile() {
-    assert_eq!(Calib::shipped().hook_drag_rounding, HookDragRounding::Subtile);
+fn the_shipped_drag_step_is_client16402_native_axes() {
+    assert_eq!(Calib::shipped().hook_drag_rounding, HookDragRounding::Client16402NativeAxes);
 }
