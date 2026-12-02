@@ -3492,7 +3492,7 @@ pub fn doomed_by_shots_in_flight(ents: &Entities, projectiles: &[Projectile], ro
             pending[t] > 0
                 && pending[t] >= (ents.hp[t].max(0) + ents.shield[t].max(0)) as i64
                 && within(t)
-                && heal.map_or(true, |tb| pending[t] >= ents.max_hp[t].max(0) as i64 || !ents.buffs_of(tb, t).any(|b| b.heal_per_second > 0))
+                && heal.map_or(true, |tb| pending[t] >= ents.max_hp[t].max(0) as i64 || !ents.buffs_of(tb, t).any(|b| b.heals()))
         })
         .collect()
 }

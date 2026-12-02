@@ -244,6 +244,11 @@ class Vintage:
     # The forms first in play in the 16.635 client (EVOLUTIONS_16635_ONLY): its packs carry their rows, every earlier
     # pack a NotInUse placeholder.
     forms_16635: bool = False
+    # THE PER-HIT BUFF FORMAT (17.456 on, `normalize_per_hit_buffs`): a buff's damage and heal are nested blocks of
+    # per-HIT figures (Damage {BaseDamage, TowerDamage, BuildingDamage, Flags}, Heal {BaseHealing, MaxHealPercent,
+    # TowerHealing}) in place of the per-SECOND columns (DamagePerSecond, HealPerSecond, CrownTowerDamagePercent /
+    # CrownTowerDamagePerHit, AllowedOverHealPerc).
+    per_hit_buffs: bool = False
 
     @property
     def is_2018(self) -> bool:
@@ -507,6 +512,7 @@ VINTAGES = {
         character_dirs=("characters", "events"),
         filters_format=True,
         forms_16635=True,
+        per_hit_buffs=True,
     ),
 }
 # The 15.535 file became the default once it passed every gate (cargo test, clippy,
@@ -1189,6 +1195,7 @@ def load_tables(vintage: str | Vintage | None = None, hero: dict | None = None) 
     if v.filters_format:
         normalize_16402(t)
         strip_delivery_markers(t)
+    normalize_per_hit_buffs(t, v.per_hit_buffs)
     return t
 
 
@@ -1388,6 +1395,133 @@ def normalize_16402(t: Tables) -> None:
                 if row.get(col) is None:
                     row[col] = val
             tb.columns |= set(AREA_FLAG_COLUMNS)
+
+
+# THE PER-HIT BUFF FORMAT (17.456 on; Vintage.per_hit_buffs). Client 17.456 moved a buff's damage and heal into nested
+# blocks of per-HIT figures: Damage {BaseDamage, TowerDamage, BuildingDamage, Flags, Effect} and Heal {BaseHealing,
+# MaxHealPercent, TowerHealing}, beside HitFrequency. They are not the old per-second columns re-encoded: BaseDamage /
+# BaseHealing is one pulse (16.635's per-second figure x HitFrequency / 1000, truncated on 31 of the 33 buffs that deal
+# or heal in both clients, one higher on BattleHealerSelf and BattleHealerSpawnBuff), TowerDamage the absolute figure a
+# crown tower takes a pulse (truncated off the old percent on 32 of 33; the Poison's 8 where 36 x 22 % is 7.92), and
+# BuildingDamage the absolute figure a building takes (the Earthquake's 112, which still ships its 350 percent beside
+# it). So the old columns cannot be rebuilt: each block is written as its own per-hit columns, read under calibration
+# status.BUFF_PULSE_AMOUNT = per_pulse:
+#   Damage.BaseDamage -> DamagePerHit; TowerDamage -> CrownTowerDamagePerHit (the column a crown tower's pulse already
+#   takes in place of the percent route, status.CROWN_TOWER_DAMAGE_PER_HIT_SCALING); BuildingDamage ->
+#   BuildingDamagePerHit (it must be BuildingDamagePercent's share of BaseDamage, which the row ships beside it);
+#   Flags -> BuffDamageFlags (DamagesHidden: the Earthquake's pulse reaches hidden buildings, which 16.635 kept on the
+#   area); Effect is the hit's visual.
+#   Heal.BaseHealing -> HealPerHit; MaxHealPercent -> AllowedOverHealPerc (the same figures: Evo Bats 200, Evo
+#   P.E.K.K.A. 150, Evo Witch 173); TowerHealing 0 -> NoEffectToCrownTowers (the Warm Up's, which 16.635 set as that
+#   flag).
+# A row that carries a block AND a per-second column, a block key not listed, or a block that is not a table stops the
+# build. Inline buffs (an ActionSpawn of a BuffType whose SpawnData is a table: the Void's laser-ball tiers) are
+# converted where they stand. In every other vintage a buff that carries either block stops the build.
+PER_HIT_DAMAGE_KEYS = frozenset({"BaseDamage", "TowerDamage", "BuildingDamage", "Flags", "Effect"})
+PER_HIT_HEAL_KEYS = frozenset({"BaseHealing", "MaxHealPercent", "TowerHealing"})
+PER_SECOND_BUFF_COLUMNS = ("DamagePerSecond", "HealPerSecond", "CrownTowerDamagePercent", "CrownTowerDamagePerHit",
+                           "AllowedOverHealPerc")
+
+
+def _int(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def per_hit_buff_columns(row: dict, where: str) -> dict[str, object] | None:
+    """A buff row's (or an inline buff's) per-hit columns from its Damage / Heal blocks (module note above), or None
+    when it carries neither block. Stops the build on a shape the note does not describe."""
+    d, h = row.get("Damage"), row.get("Heal")
+    if not isinstance(d, dict) and not isinstance(h, dict):
+        # No block (a Damage that names a [DAMAGE_TYPE] is no buff's): the row keeps its columns. A per-second column
+        # beside no block is the old format, read as before.
+        if d is not None or h is not None:
+            raise SystemExit(f"{where}: Damage {d!r} / Heal {h!r} on a buff, neither a per-hit block")
+        return None
+    mixed = [c for c in PER_SECOND_BUFF_COLUMNS if row.get(c) is not None]
+    if mixed:
+        raise SystemExit(f"{where}: a per-hit Damage / Heal block beside the per-second column(s) {mixed}")
+    out: dict[str, object] = {}
+    if d is not None:
+        if not isinstance(d, dict) or set(d) - PER_HIT_DAMAGE_KEYS or not _int(d.get("BaseDamage")) \
+                or d["BaseDamage"] <= 0:
+            raise SystemExit(f"{where}: Damage {d!r} is not a per-hit block of a positive BaseDamage and "
+                             f"{sorted(PER_HIT_DAMAGE_KEYS - {'BaseDamage'})}")
+        out["DamagePerHit"] = d["BaseDamage"]
+        if d.get("TowerDamage") is not None:
+            if not _int(d["TowerDamage"]) or d["TowerDamage"] < 0:
+                raise SystemExit(f"{where}: Damage.TowerDamage {d['TowerDamage']!r} is not a figure")
+            out["CrownTowerDamagePerHit"] = d["TowerDamage"]
+        if d.get("BuildingDamage") is not None:
+            pct = row.get("BuildingDamagePercent")
+            if not _int(d["BuildingDamage"]) or not _int(pct) or d["BaseDamage"] * pct // 100 != d["BuildingDamage"]:
+                raise SystemExit(f"{where}: Damage.BuildingDamage {d['BuildingDamage']!r} is not BuildingDamagePercent "
+                                 f"{pct!r} of BaseDamage {d['BaseDamage']}")
+            out["BuildingDamagePerHit"] = d["BuildingDamage"]
+        if d.get("Flags") is not None:
+            if not isinstance(d["Flags"], list) or set(d["Flags"]) - {"DamagesHidden"}:
+                raise SystemExit(f"{where}: Damage.Flags {d['Flags']!r}: only DamagesHidden is read")
+            out["BuffDamageFlags"] = list(d["Flags"])
+    if h is not None:
+        if not isinstance(h, dict) or set(h) - PER_HIT_HEAL_KEYS or not _int(h.get("BaseHealing")) \
+                or h["BaseHealing"] <= 0:
+            raise SystemExit(f"{where}: Heal {h!r} is not a per-hit block of a positive BaseHealing and "
+                             f"{sorted(PER_HIT_HEAL_KEYS - {'BaseHealing'})}")
+        out["HealPerHit"] = h["BaseHealing"]
+        if h.get("MaxHealPercent") is not None:
+            if not _int(h["MaxHealPercent"]):
+                raise SystemExit(f"{where}: Heal.MaxHealPercent {h['MaxHealPercent']!r} is not a figure")
+            out["AllowedOverHealPerc"] = h["MaxHealPercent"]
+        if h.get("TowerHealing") is not None:
+            if h["TowerHealing"] != 0:
+                raise SystemExit(f"{where}: Heal.TowerHealing {h['TowerHealing']!r}: only 0 (no effect on a crown "
+                                 "tower) is read")
+            out["NoEffectToCrownTowers"] = True
+    return out
+
+
+def _convert_inline_buffs(node, where: str, per_hit: bool) -> None:
+    """Every ActionSpawn of a BuffType whose SpawnData is a table, anywhere under `node`: its per-hit blocks written as
+    columns (`per_hit_buff_columns`), in place."""
+    if isinstance(node, list):
+        for i, x in enumerate(node):
+            _convert_inline_buffs(x, f"{where}[{i}]", per_hit)
+        return
+    if not isinstance(node, dict):
+        return
+    data = node.get("SpawnData")
+    if node.get("ClassType") == "ActionSpawn" and node.get("SpawnType") == "BuffType" and isinstance(data, dict):
+        cols = per_hit_buff_columns(data, f"{where}.SpawnData")
+        if cols is not None and not per_hit:
+            raise SystemExit(f"{where}.SpawnData: a per-hit Damage / Heal block in a per-second vintage")
+        if cols is not None:
+            data.pop("Damage", None)
+            data.pop("Heal", None)
+            data.update(cols)
+    for k, v in node.items():
+        if isinstance(v, (dict, list)):
+            _convert_inline_buffs(v, f"{where}.{k}", per_hit)
+
+
+def normalize_per_hit_buffs(t: Tables, per_hit: bool) -> None:
+    """Write the per-hit columns of every buff row and inline buff that carries a Damage / Heal block (module note
+    above); in a per-second vintage, stop on any such block."""
+    bf = t["character_buffs"]
+    for name, row in bf.records.items():
+        cols = per_hit_buff_columns(row, f"character_buffs.{name}")
+        if cols is None:
+            continue
+        if not per_hit:
+            raise SystemExit(f"character_buffs.{name}: a per-hit Damage / Heal block in a per-second vintage")
+        for k in ("Damage", "Heal"):
+            row.pop(k, None)
+            bf.set_fields.get(name, set()).discard(k)
+        row.update(cols)
+        bf.set_fields.setdefault(name, set()).update(cols)
+        bf.columns |= set(cols)
+    for key, tb in t.items():
+        if isinstance(tb, OverlayTable) and key != "character_buffs":
+            for name, row in tb.records.items():
+                _convert_inline_buffs(row, f"{key}.{name}", per_hit)
 
 
 # --- normalisation helpers -------------------------------------------------------
@@ -1718,7 +1852,8 @@ FILTER_LIST_FLAGS = {"Hidden": "filter_hidden", "Underground": "filter_undergrou
 FILTER_LABELS = frozenset({"FilterDescriptionTID"})
 # The columns an inline laser-ball tier buff may set (`laser_ball_block`).
 LASER_BALL_BUFF_KEYS = frozenset(
-    {"Name", "Rarity", "DamagePerSecond", "CrownTowerDamagePerHit", "HitFrequency", "AddAsIndividualBuff"}
+    {"Name", "Rarity", "DamagePerSecond", "DamagePerHit", "CrownTowerDamagePerHit", "HitFrequency",
+     "AddAsIndividualBuff"}
 )
 # The keys each action of the two shapes sets, exactly (less the cosmetic ones).
 GROUP_KEYS = frozenset({"ClassType", "SubActions", "SubActionsDelay"})
@@ -2875,7 +3010,37 @@ def norm_buff_row(t: dict[str, Table], name: str | None, b: dict) -> dict:
         # 200, the Evo Witch's 173). Written only where set.
         if b.get("AllowedOverHealPerc") is not None:
             out["allowed_over_heal_pct"] = b["AllowedOverHealPerc"]
+        # THE PER-HIT FIGURES (17.456 on, `normalize_per_hit_buffs`): one pulse's damage, heal and building damage at
+        # level 1, read under calibration status.BUFF_PULSE_AMOUNT = per_pulse in place of damage_per_second /
+        # heal_per_second (null on such a row); the crown tower's figure is crown_tower_damage_per_hit above.
+        # damages_hidden: the pulse reaches a hidden building (the Earthquake's DamagesHidden). Each written only
+        # where set.
+        if b.get("DamagePerHit") is not None:
+            out["damage_per_hit"] = b["DamagePerHit"]
+        if b.get("HealPerHit") is not None:
+            out["heal_per_hit"] = b["HealPerHit"]
+        if b.get("BuildingDamagePerHit") is not None:
+            out["building_damage_per_hit"] = b["BuildingDamagePerHit"]
+        if "DamagesHidden" in (b.get("BuffDamageFlags") or []):
+            out["damages_hidden"] = True
     return out
+
+
+def buff_damages(b: dict | None) -> bool:
+    """A normalised buff that deals damage over time, per second (to 16.635) or per hit (17.456 on)."""
+    return b is not None and bool(b.get("damage_per_second") or b.get("damage_per_hit"))
+
+
+def buff_heals(b: dict | None) -> bool:
+    """A normalised buff that heals over time, per second (to 16.635) or per hit (17.456 on)."""
+    return b is not None and bool(b.get("heal_per_second") or b.get("heal_per_hit"))
+
+
+def one_hit_damage(b: dict) -> int | None:
+    """A one-hit buff's (HitFrequency -1) damage at level 1: its DamagePerSecond to 16.635, which such a buff deals
+    once, and its per-hit BaseDamage from 17.456 on, the same figure on every one-hit buff both clients ship (the Evo
+    Cannon's barrage 102, the Evo Tesla's 58, the Evo Snowball's 70)."""
+    return b.get("damage_per_second") if b.get("damage_per_second") is not None else b.get("damage_per_hit")
 
 
 def norm_projectile(t: dict[str, Table], name: str | None, chain: tuple[str, ...] = ()) -> dict | None:
@@ -5738,7 +5903,10 @@ def barrage_block(t: dict, unit: str) -> dict:
         "projectile_damage": p["Damage"],
         "buff": p["TargetBuff"],
         "buff_time_ms": p["BuffTime"],
-        "buff_damage_per_second": b["DamagePerSecond"],
+        # One hit (HitFrequency -1): DamagePerSecond to 16.635, the per-hit BaseDamage from 17.456 on
+        # (`one_hit_damage`).
+        "buff_damage_per_second": b["DamagePerSecond"] if b["DamagePerSecond"] is not None
+        else (b["DamagePerHit"] if b["HitFrequency"] == -1 else None),
         "buff_crown_tower_damage_per_hit": b["CrownTowerDamagePerHit"],
         "buff_hit_frequency_ms": b["HitFrequency"],
     }
@@ -6451,7 +6619,7 @@ def kill_heal_block(t: Tables, card: dict) -> dict:
              and o.get("ParentGOAsSource") is True and isinstance(o.get("SpawnTime"), int)
              and set(o) <= {"ClassType", "SpawnType", "SpawnTime", "SpawnData", "ParentGOAsSource"}, f"option {o}")
         b = norm_buff(t, o["SpawnData"])
-        need(b is not None and b["heal_per_second"] and b["hit_frequency_ms"], f"option {o}'s buff is not a heal")
+        need(buff_heals(b) and b["hit_frequency_ms"], f"option {o}'s buff is not a heal")
         buffs.append(b)
         times.add(o["SpawnTime"])
     need(len(times) == 1, f"{sel}'s options last {sorted(times)}")
@@ -6797,7 +6965,7 @@ def soul_drain_block(t: Tables, card: dict) -> dict:
          and all(_cosmetic_action(acts, n) for n, _ in reach if (n, 0) not in spawns), f"the soul's arrival {reach}")
     hs = _one_action(acts, spawns[0][0], "ActionSpawn", {"ClassType", "SpawnType", "SpawnData", "SpawnTime"})
     heal = norm_buff(t, hs["SpawnData"])
-    need(hs["SpawnType"] == "BuffType" and heal is not None and heal["heal_per_second"]
+    need(hs["SpawnType"] == "BuffType" and buff_heals(heal)
          and isinstance(hs["SpawnTime"], int),
          "the soul's heal")
     iv_name, iv_delay = by["ActionInterval"]
@@ -7113,7 +7281,7 @@ NET_ROW = {"OnStartingAction", "Projectile", "CustomFirstProjectile", "UseAnimat
 NET_READ = {"ClassType", "Projectile", "Range", "MinRange", "Cooldown", "InitialCooldown", "ActionOnCooldownReady",
             "TrapCastTime", "ProjectileStartExtraRadius", "ActionOnShot", "TargetFilter", "StatsTags"}
 NET_SNARE_COLUMNS = ("SpeedMultiplier", "HitSpeedMultiplier", "SpawnSpeedMultiplier", "DamagePerSecond", "HitFrequency",
-                     "HealPerSecond", "DamageReduction")
+                     "HealPerSecond", "DamageReduction", "DamagePerHit", "HealPerHit")
 
 
 def net_block(t: Tables, card: dict) -> dict:
@@ -7777,8 +7945,8 @@ def ring_block(t: Tables, card: dict) -> dict:
          and hit["AbortIfInstigatorDies"] is not True, f"{r['OnHitAction']}'s keys")
     buff = norm_buff(t, hit["SpawnData"])
     brow = t["character_buffs"].get(hit["SpawnData"])
-    need(buff is not None and brow["HitFrequency"] == -1 and isinstance(buff["damage_per_second"], int)
-         and buff["damage_per_second"] > 0, f"buff {hit['SpawnData']} is not one hit of its DamagePerSecond")
+    need(buff is not None and brow["HitFrequency"] == -1 and isinstance(one_hit_damage(buff), int)
+         and one_hit_damage(buff) > 0, f"buff {hit['SpawnData']} is not one hit of its DamagePerSecond")
     need(all(buff[k] == -100
              for k in ("speed_multiplier_raw", "hit_speed_multiplier_raw", "spawn_speed_multiplier_raw")),
          f"buff {hit['SpawnData']} is not a full stop")
@@ -7786,6 +7954,7 @@ def ring_block(t: Tables, card: dict) -> dict:
     for k in ("damage_per_second", "hit_frequency_ms", "crown_tower_damage_per_hit"):
         if k in stop:
             stop[k] = None
+    stop.pop("damage_per_hit", None)
     return {
         "area": name,
         "on_start": start == appear,
@@ -7796,7 +7965,7 @@ def ring_block(t: Tables, card: dict) -> dict:
         "hit_speed_ms": r["HitSpeed"],
         "hits_air": r["HitsAir"] is True,
         "hits_ground": r["HitsGround"] is True,
-        "damage": buff["damage_per_second"],
+        "damage": one_hit_damage(buff),
         "crown_hit": buff.get("crown_tower_damage_per_hit"),
         "stop": stop,
         "buff_ms": hit["SpawnTime"],
@@ -8111,6 +8280,7 @@ def capture_block(t: Tables, card: dict) -> dict:
     brow = t["character_buffs"].get(roll["BuffOnHit"])
     need(hit_buff is not None and brow["HitFrequency"] == -1, f"the roll's buff {roll['BuffOnHit']}")
     hit_buff = {**hit_buff, "damage_per_second": None, "hit_frequency_ms": None, "crown_tower_damage_per_hit": None}
+    hit_buff.pop("damage_per_hit", None)  # 17.456 on: the hit's figure per hit, the roll's Damage as before
     return {
         "roll_speed": roll["Speed"],
         "roll_len_milli": roll["DistanceY"],
@@ -9204,7 +9374,7 @@ def slap_effect(h: Tables, name: str, subs: list[str], delays: list[int]) -> dic
     need(st["SpawnType"] == "BuffType" and stun is not None and isinstance(st["SpawnTime"], int)
          and all(stun[k] == -100
                  for k in ("speed_multiplier_raw", "hit_speed_multiplier_raw", "spawn_speed_multiplier_raw"))
-         and not stun["damage_per_second"], "the stun")
+         and not buff_damages(stun), "the stun")
     land = _group_leaves(acts, kb["ActionOnLanding"])
     need(land is not None and len(land[0]) == 1 and land[1] == [0], "the landing group")
     sp = _one_action(acts, land[0][0], "ActionSpawn", {"ClassType", "SpawnType", "SpawnData", "StatsTags"})

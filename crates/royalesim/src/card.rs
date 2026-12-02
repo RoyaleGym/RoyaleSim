@@ -1048,8 +1048,8 @@ fn strike_area_shape(aeo: &RawAreaEffect, sa: &RawStrikeArea, buffs: &mut BuffTa
                 let Some(b) = tier.buff.as_ref() else { return refuse("a tier with no buff".into()) };
                 let name = b.name.clone().unwrap_or_default();
                 let def = b.convert(&format!("striking area effect {what}'s tier"))?;
-                let one_pulse = def.damage_per_second > 0
-                    && def.heal_per_second == 0
+                let one_pulse = def.damages()
+                    && !def.heals()
                     && def.speed_pct == 0
                     && def.hit_speed_pct == 0
                     && def.spawn_speed_pct == 0
@@ -7462,6 +7462,13 @@ struct RawBuff {
     character_crown_tower_damage_percent: Option<i32>,
     /// character_buffs AllowedOverHealPerc (`BuffDef::over_heal_pct`); 15.535 only, written where set.
     allowed_over_heal_pct: Option<i32>,
+    /// THE PER-HIT FIGURES (client 17.456 on, tools/extract_cards.py `normalize_per_hit_buffs`; written where set):
+    /// Damage.BaseDamage and Heal.BaseHealing (`BuffDef::damage_per_hit`, `heal_per_hit`), Damage.BuildingDamage (read
+    /// as BuildingDamagePercent's share of the per-hit figure) and Damage.Flags DamagesHidden (not simulated).
+    damage_per_hit: Option<i32>,
+    heal_per_hit: Option<i32>,
+    building_damage_per_hit: Option<i32>,
+    damages_hidden: Option<bool>,
 }
 
 /// cards.json buff `death_spawn` block, every field nullable (the extractor writes the whole block whenever
@@ -7653,6 +7660,8 @@ impl RawBuff {
             char_crown_pct: self.character_crown_tower_damage_percent.unwrap_or(0),
             over_heal_pct: self.allowed_over_heal_pct.unwrap_or(0),
             switch_team: self.switch_team.unwrap_or(false),
+            damage_per_hit: self.damage_per_hit.unwrap_or(0),
+            heal_per_hit: self.heal_per_hit.unwrap_or(0),
         };
         // A CHARM (SwitchTeam) is read alone, the shape measured (the Super Elite Archer's SuperEliteArcherCharm: every
         // other effect column blank): beside another effect, on a stacking row or on one its area controls, refused.
@@ -7662,8 +7671,35 @@ impl RawBuff {
                 return Err(format!("{what}: buff {name} switches its carrier's side beside another effect, a stack or an area's control; not simulated"));
             }
         }
-        if def.over_heal_pct != 0 && (def.over_heal_pct < PERCENT_I32 || def.heal_per_second <= 0) {
+        if def.over_heal_pct != 0 && (def.over_heal_pct < PERCENT_I32 || !def.heals()) {
             return Err(format!("{what}: buff {name} carries AllowedOverHealPerc {} on no heal over 100 %; not simulated", def.over_heal_pct));
+        }
+        // THE PER-HIT FIGURES (client 17.456 on): a row is per second or per hit, never both, and its figures are not
+        // negative. A per-hit damage row names what a crown tower takes a pulse (TowerDamage, `crown_hit`) unless it
+        // has no effect on one: the percent route has no per-hit percent to read. BuildingDamage must be
+        // BuildingDamagePercent's share of the per-hit figure (the Earthquake's 112 = 32 x 350 %), which the pulse pass
+        // takes as that percent of the scaled pulse (state.rs `buff_pulse_pass`; whether the client scales the 112
+        // itself is to measure). DamagesHidden (the 17.456 Earthquake's pulse on a hidden building, which 16.635 kept
+        // on the area) is not simulated.
+        if def.per_hit() && (def.damage_per_second != 0 || def.heal_per_second != 0) {
+            return Err(format!("{what}: buff {name} carries per-hit and per-second figures"));
+        }
+        if def.damage_per_hit < 0 || def.heal_per_hit < 0 {
+            return Err(format!("{what}: buff {name}: a negative per-hit figure"));
+        }
+        if def.damage_per_hit > 0 && def.crown_hit == 0 && !def.no_effect_to_crown_towers {
+            return Err(format!("{what}: buff {name} deals {} a hit and names no crown-tower figure; not simulated", def.damage_per_hit));
+        }
+        if let Some(b) = self.building_damage_per_hit {
+            if def.damage_per_hit <= 0 || b as i64 != def.damage_per_hit as i64 * def.building_pct as i64 / 100 {
+                return Err(format!(
+                    "{what}: buff {name}: BuildingDamage {b} is not BuildingDamagePercent {} of its per-hit damage {}",
+                    def.building_pct, def.damage_per_hit
+                ));
+            }
+        }
+        if self.damages_hidden == Some(true) {
+            return Err(format!("{what}: buff {name} damages hidden buildings (DamagesHidden); not simulated"));
         }
         // CrownTowerDamagePerHit replaces a PULSE's crown-tower damage (state.rs `buff_pulse_pass`); on a buff that
         // does not pulse it would have nothing to replace.
@@ -13543,7 +13579,7 @@ impl CardDb {
             let flight_ms = sd.flight_ms.filter(|m| *m > 0).ok_or("a soul drain with no flight")?;
             let heal = buffs.apply(sd.heal.as_ref().ok_or("a soul drain with no heal")?, sd.heal_ms, "the soul's heal")?;
             let d = buffs.defs[heal.buff as usize];
-            if d.heal_per_second <= 0 || d.hit_frequency_ms <= 0 || d.damage_per_second != 0 {
+            if !d.heals() || d.hit_frequency_ms <= 0 || d.damage_per_second != 0 || d.damage_per_hit != 0 {
                 return Err("a soul drain whose buff is not a heal over time".into());
             }
             let waves = WitchWaves {
@@ -13626,7 +13662,7 @@ impl CardDb {
                 let def = b.convert("a kill heal")?;
                 *slot = buffs.apply_def(crate::status::BuffDef { over_heal_pct: 0, ..def }, b, k.time_ms, "a kill heal")?;
                 let d = buffs.defs[slot.buff as usize];
-                if d.heal_per_second <= 0 || d.damage_per_second != 0 || d.hit_frequency_ms <= 0 {
+                if !d.heals() || d.damage_per_second != 0 || d.damage_per_hit != 0 || d.hit_frequency_ms <= 0 {
                     return Err("a kill heal whose buff is not a heal over time".into());
                 }
             }
@@ -15685,6 +15721,24 @@ impl CardDb {
             return CardDb::load_repo_file("cards.json");
         }
         CardDb::from_json_str(EMBEDDED_CARDS_JSON, CardSource::Embedded)
+    }
+
+    /// THE FORMAT OF THIS TABLE'S PULSING BUFFS: Some(true) when every buff that pulses damage or a heal carries
+    /// per-hit figures (client 17.456 on, status.rs `BuffDef::per_hit`), Some(false) when every one is per second, None
+    /// when none pulses. A table that mixes the two is refused: no arm of status.BUFF_PULSE_AMOUNT reads both.
+    pub fn pulse_format(&self) -> Result<Option<bool>, String> {
+        let mut format: Option<bool> = None;
+        for (i, b) in self.buffs.iter().enumerate().filter(|(_, b)| b.pulses()) {
+            match format {
+                None => format = Some(b.per_hit()),
+                Some(f) if f != b.per_hit() => {
+                    let name = self.buff_names.get(i).map_or("?", String::as_str);
+                    return Err(format!("the card table mixes per-second and per-hit buffs (buff {name})"));
+                }
+                Some(_) => {}
+            }
+        }
+        Ok(format)
     }
 
     /// THE CARD TABLE calibration cards.CARD_TABLE names (state.rs `CardTable`; the ledger ships the 16.635 one). The

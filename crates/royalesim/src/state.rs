@@ -12693,11 +12693,9 @@ impl Calib {
         if string(&v, &["status", "FULL_STOP_BUFF_IS_STUN", "value"])? == "buff_only" {
             return Err("status.FULL_STOP_BUFF_IS_STUN = buff_only has no engine implementation (only stun_timer and stun_timer_speed_and_hit_speed_zero)".into());
         }
-        // status.BUFF_PULSE_AMOUNT: `per_pulse` is not written (status.rs
-        // `BuffDef::pulse_amount` implements the other two arms).
-        if string(&v, &["status", "BUFF_PULSE_AMOUNT", "value"])? == "per_pulse" {
-            return Err("status.BUFF_PULSE_AMOUNT = per_pulse has no engine implementation".into());
-        }
+        // status.BUFF_PULSE_AMOUNT has three arms (status.rs `BuffDef::pulse_amount`); `per_pulse` reads a per-hit
+        // table's figures (client 17.456 on), and a battle refuses an arm its table is not written for
+        // (`BattleState::try_new`).
         // spells.PULSING_AREA_EFFECT has three arms (spell.rs `objects_for`) and is read with `pick` below.
         // status.BUFF_STACKING: `per_source_slot` needs the buff's source as part of
         // its identity, which no entity column carries.
@@ -16889,6 +16887,18 @@ impl BattleState {
         config.cards = with_card_values(&config.calib, config.cards.clone())?;
         let cards = config.cards.clone();
         let c = &config.calib;
+        // THE PULSE FORMAT (status.BUFF_PULSE_AMOUNT): per_pulse reads per-hit figures (client 17.456 on) and the other
+        // two arms per-second ones, so an arm meeting the other format would pulse 0 on every buff. Refused.
+        #[cfg(not(clash_plant = "pulse_format_unchecked"))]
+        match (cards.pulse_format()?, c.buff_pulse_amount) {
+            (Some(true), PulseAmount::PerPulse) | (Some(false), PulseAmount::ScaledPerSecondTimesFrequency | PulseAmount::PerSecondTimesFrequency) | (None, _) => {}
+            (Some(true), arm) => {
+                return Err(format!("status.BUFF_PULSE_AMOUNT = {arm:?}: the card table's buffs are per hit, which only per_pulse reads"));
+            }
+            (Some(false), arm) => {
+                return Err(format!("status.BUFF_PULSE_AMOUNT = {arm:?}: the card table's buffs are per second, which per_pulse does not read"));
+            }
+        }
         let r1 = c.mana_regen_ms_1x as i64;
         let r2 = c.mana_regen_ms_2x as i64;
         // One elixir = lcm(regen_1x, regen_2x) units, so both rates are exact
@@ -23399,7 +23409,7 @@ impl BattleState {
                     pending[j] > 0
                         && pending[j] >= self.ents.hp[j] as i64
                         && eta_limit.map_or(true, |l| last_ms[j] <= l)
-                        && !(heal_arm && pending[j] < self.ents.max_hp[j].max(0) as i64 && self.ents.buffs_of(&cards.buffs, j).any(|b| b.heal_per_second > 0))
+                        && !(heal_arm && pending[j] < self.ents.max_hp[j].max(0) as i64 && self.ents.buffs_of(&cards.buffs, j).any(|b| b.heals()))
                 })
                 .collect()
         } else {

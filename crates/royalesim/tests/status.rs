@@ -835,14 +835,13 @@ fn every_switchable_candidate_moves_something() {
 
 #[test]
 fn an_unimplemented_candidate_is_refused_at_load() {
-    // The two keys whose second candidate has no engine arm are refused by name,
-    // not silently run as the shipped one (state.rs Calib::from_json `only`).
-    // spells.PULSING_AREA_EFFECT = hit_speed_period_delayed has one now (spell.rs `cast`).
+    // The key whose candidate has no engine arm is refused by name, not silently run as the shipped one
+    // (state.rs Calib::from_json `only`). spells.PULSING_AREA_EFFECT = hit_speed_period_delayed has one now (spell.rs
+    // `cast`), and status.BUFF_PULSE_AMOUNT = per_pulse (the per-hit tables of client 17.456 on; a battle refuses it on a
+    // per-second table, tests/per_pulse_buffs.rs).
     let base = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/calibration.json")).expect("calibration.json");
-    for (section, key, bad) in [
-        ("status", "FULL_STOP_BUFF_IS_STUN", "buff_only"),
-        ("status", "BUFF_PULSE_AMOUNT", "per_pulse"),
-    ] {
+    {
+        let (section, key, bad) = ("status", "FULL_STOP_BUFF_IS_STUN", "buff_only");
         let mut v: serde_json::Value = serde_json::from_str(&base).expect("parse");
         v[section][key]["value"] = serde_json::Value::String(bad.into());
         let err = Calib::from_json(&serde_json::to_string(&v).unwrap()).expect_err("{section}.{key} = {bad} must be refused");
@@ -858,6 +857,7 @@ fn an_unimplemented_candidate_is_refused_at_load() {
         ("spells", "PULSING_AREA_EFFECT", "hit_speed_period_delayed"),
         // The old arm: scaled_per_second_times_frequency ships, so naming it here would check nothing.
         ("status", "BUFF_PULSE_AMOUNT", "per_second_times_frequency"),
+        ("status", "BUFF_PULSE_AMOUNT", "per_pulse"),
         ("status", "FULL_STOP_BUFF_IS_STUN", "stun_timer"),
     ] {
         let mut v: serde_json::Value = serde_json::from_str(&base).expect("parse");

@@ -54,8 +54,9 @@ use crate::state::PulseAmount;
 
 /// A `character_buffs` row, as the loader read it. Copy, and printed by CardDef's
 /// Debug through `BuffApply`, so the card fingerprint moves when a buff's numbers
-/// move.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
+/// move. Its Debug is written by hand (below): the derived one, with the per-hit figures (`damage_per_hit`,
+/// `heal_per_hit`) printed only where set, so a per-second table's fingerprint is what it was before they came.
+#[derive(Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct BuffDef {
     /// SpeedMultiplier, RAW (Rage 130, IceWizardSlowDown -30, Freeze -100). 0 = the
     /// column is blank and this buff does not touch the speed at all -- which is NOT
@@ -191,6 +192,62 @@ pub struct BuffDef {
     /// the field still reads.
     #[serde(default)]
     pub switch_team: bool,
+    /// THE PER-HIT FIGURES (client 17.456 on: character_buffs Damage.BaseDamage and Heal.BaseHealing, tools/
+    /// extract_cards.py `normalize_per_hit_buffs`): one pulse's damage and heal at level 1, in place of
+    /// `damage_per_second` / `heal_per_second` (0 on such a row), read under calibration status.BUFF_PULSE_AMOUNT =
+    /// per_pulse (`pulse_amount`). A table's pulsing buffs are all per second or all per hit (`CardDb::pulse_format`),
+    /// and the battle's arm must be the one its table's figures are written for (state.rs `BattleState::try_new`).
+    /// `default` and not serialized at 0, so a record written before the fields still reads and writes as it did.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub damage_per_hit: i32,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub heal_per_hit: i32,
+}
+
+fn is_zero(v: &i32) -> bool {
+    *v == 0
+}
+
+impl std::fmt::Debug for BuffDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("BuffDef");
+        d
+            .field("speed_pct", &self.speed_pct)
+            .field("hit_speed_pct", &self.hit_speed_pct)
+            .field("spawn_speed_pct", &self.spawn_speed_pct)
+            .field("damage_per_second", &self.damage_per_second)
+            .field("heal_per_second", &self.heal_per_second)
+            .field("hit_frequency_ms", &self.hit_frequency_ms)
+            .field("crown_pct", &self.crown_pct)
+            .field("building_pct", &self.building_pct)
+            .field("no_effect_to_crown_towers", &self.no_effect_to_crown_towers)
+            .field("enable_stacking", &self.enable_stacking)
+            .field("attract_pct", &self.attract_pct)
+            .field("hit_tick_from_source", &self.hit_tick_from_source)
+            .field("controlled_by_parent", &self.controlled_by_parent)
+            .field("death_spawn", &self.death_spawn)
+            .field("ignore_buildings", &self.ignore_buildings)
+            .field("crown_hit", &self.crown_hit)
+            .field("clone_hold", &self.clone_hold)
+            .field("not_cloned", &self.not_cloned)
+            .field("invisible", &self.invisible)
+            .field("no_pushed_by_ally", &self.no_pushed_by_ally)
+            .field("no_pushed_by_enemy", &self.no_pushed_by_enemy)
+            .field("no_damage", &self.no_damage)
+            .field("damage_reduction", &self.damage_reduction)
+            .field("damage_pct", &self.damage_pct)
+            .field("unkillable", &self.unkillable)
+            .field("char_crown_pct", &self.char_crown_pct)
+            .field("over_heal_pct", &self.over_heal_pct)
+            .field("switch_team", &self.switch_team);
+        if self.damage_per_hit != 0 {
+            d.field("damage_per_hit", &self.damage_per_hit);
+        }
+        if self.heal_per_hit != 0 {
+            d.field("heal_per_hit", &self.heal_per_hit);
+        }
+        d.finish()
+    }
 }
 
 /// A UNIT THAT DIES WITH THIS BUFF LIVE RELEASES `count` of `unit` (character_buffs DeathSpawn,
@@ -229,6 +286,8 @@ impl BuffDef {
             && self.spawn_speed_pct == 0
             && self.damage_per_second == 0
             && self.heal_per_second == 0
+            && self.damage_per_hit == 0
+            && self.heal_per_hit == 0
             && self.attract_pct == 0
             && self.death_spawn.is_none()
             && self.damage_reduction == 0
@@ -242,7 +301,22 @@ impl BuffDef {
 
     /// Does this buff pulse damage or healing?
     pub fn pulses(&self) -> bool {
-        self.damage_per_second != 0 || self.heal_per_second != 0
+        self.damage_per_second != 0 || self.heal_per_second != 0 || self.per_hit()
+    }
+
+    /// Are its figures per hit (client 17.456 on, `damage_per_hit` / `heal_per_hit`) rather than per second?
+    pub fn per_hit(&self) -> bool {
+        self.damage_per_hit != 0 || self.heal_per_hit != 0
+    }
+
+    /// Does it pulse damage, per second or per hit?
+    pub fn damages(&self) -> bool {
+        self.damage_per_second > 0 || self.damage_per_hit > 0
+    }
+
+    /// Does it pulse a heal, per second or per hit?
+    pub fn heals(&self) -> bool {
+        self.heal_per_second > 0 || self.heal_per_hit > 0
     }
 
     /// THE LEVEL-1 AMOUNT OF ONE PULSE, positive for damage and negative for a heal
@@ -282,12 +356,29 @@ impl BuffDef {
                 let mag = scale(self.pulse_base().abs())?; // PLANT: the share first, then the level (48, not 50).
                 Ok(if per_second < 0 { -mag } else { mag })
             }
-            PulseAmount::PerSecondTimesFrequency | PulseAmount::PerPulse => {
+            PulseAmount::PerSecondTimesFrequency => {
                 let base = self.pulse_base();
                 if base == 0 {
                     return Ok(0);
                 }
                 let mag = scale(base.abs())?;
+                Ok(if base < 0 { -mag } else { mag })
+            }
+            // per_pulse (client 17.456 on): the row's figure IS one pulse (Damage.BaseDamage, Heal.BaseHealing), scaled
+            // by the caster's level. A per-second row reads 0 here, as a per-hit row does under the other two arms: the
+            // battle refuses an arm its table's figures are not written for (state.rs `BattleState::try_new`).
+            PulseAmount::PerPulse => {
+                let base = self.damage_per_hit - self.heal_per_hit;
+                if base == 0 {
+                    return Ok(0);
+                }
+                #[cfg(not(clash_plant = "per_pulse_unscaled"))]
+                let mag = scale(base.abs())?;
+                #[cfg(clash_plant = "per_pulse_unscaled")]
+                let mag = {
+                    let _ = &scale;
+                    base.abs() // PLANT: the per-hit figure at level 1 whatever the caster's level.
+                };
                 Ok(if base < 0 { -mag } else { mag })
             }
         }
