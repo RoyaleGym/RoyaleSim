@@ -91,9 +91,9 @@ ledger disagree, because these figures went stale twice in one afternoon before 
 - **The shape of an entry is worth trusting where a judgement was made, but it is not
   universal, so check rather than assume.** All 740 carry a status. That 740 counts TOP-LEVEL
   entries; one further entry, `pathfinding.PATHFINDING_COSTS.application`, is nested inside
-  another and carries its own `measured` status, so counting every status in the file gives 739
-  and 627 measured. The tools agree on 738 by convention, and the convention undercounts by one. 679 name the rivals the
-  value was chosen against and 482 state what would move it, and 461 do both. The gap is mostly
+  another and carries its own `measured` status, so counting every status in the file gives 741
+  and 628 measured. The tools agree on 740 by convention, and the convention undercounts by one. 681 name the rivals the
+  value was chosen against and 484 state what would move it, and 463 do both. The gap is mostly
   the 30 `datamined` keys, where the number was read out of a shipped table and no choice was
   made, so a candidate list would be a category error; those carry a vintage and an engine
   contract instead, which is the right shape for them. But the gap is not only those. 26 of
