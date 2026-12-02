@@ -11,7 +11,7 @@
 //! (their hitpoints topped up). The button is pressed 6 ticks into their walk; X is the tick the press's shield appears,
 //! the tick the area is made. On X, A is within the area's reach and B is not; B comes within it on a later tick of the
 //! area's life (the scene checks both). WHAT IS PINNED:
-//!   1. A targets the hero from X + 1 (the area took it on X);
+//!   1. A targets the hero from X + 1 and steps east toward him (the area took it on X);
 //!   2. B never targets the hero from X to X + 24, past the area's life and the tick a take within it would turn B.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test taunt_first_update`):
@@ -122,6 +122,7 @@ fn an_enemy_within_reach_on_the_first_update_is_taken() {
     assert!(rows[x].0.within, "the scene drifted: A is not within the area's reach on X: {rows:?}");
     assert_ne!(rows[x - 1].0.target, Some(hero), "the scene drifted: A was on the hero before the area: {rows:?}");
     assert_eq!(rows[x + 1].0.target, Some(hero), "A targets the hero from X + 1: {rows:?}");
+    assert!(rows[x + 1].0.at.0 - rows[x].0.at.0 >= 20, "A steps east toward the hero on X + 1: {rows:?}");
 }
 
 /// Plant: taunt_takes_late_entrants.
