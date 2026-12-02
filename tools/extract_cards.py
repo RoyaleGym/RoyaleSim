@@ -293,6 +293,15 @@ SOURCES_16402 = {
     "rarities": "rarities.csv",
     "spells_evolved": "spells_evolved.csv",
 }
+# THE 17.456 LAYOUT (build 172612006): the 16.402 layout with the four card CSVs renamed *_base.csv (their columns as
+# before, the art columns renamed); the TOMLs keep their names.
+SOURCES_17456 = {
+    "spells_characters": "spells_characters_base.csv",
+    "spells_buildings": "spells_buildings_base.csv",
+    "spells_other": "spells_other_base.csv",
+    "rarities": "rarities.csv",
+    "spells_evolved": "spells_evolved_base.csv",
+}
 OVERLAYS_16402 = {
     "characters": ["characters_base.toml", "characters_evo.toml"],
     "buildings": ["buildings.toml", "buildings_evo.toml"],
@@ -468,6 +477,32 @@ VINTAGES = {
         roster_dating="The build and content are in the files (MANIFEST.json build 160635007, content_version "
                       "16.635.8).",
         sources=SOURCES_16402,
+        overlays=OVERLAYS_16402,
+        character_dirs=("characters", "events"),
+        filters_format=True,
+        forms_16635=True,
+    ),
+    # THE 17.456 CLIENT (build 172612006, the 2026-12-01 Play update, content 17.456.261206): the install-time pack
+    # (data/raw/cr-172612006, content 17.456.261204) is the live set; the first update folder changed only
+    # assets.scdb (Live, RoyaleLive/reports/update-pulls/20261201-1641), so no update overlay.
+    "172612006": Vintage(
+        key="172612006",
+        raw=ROOT / "data" / "raw" / "cr-172612006" / "csv_logic",
+        version="cards-172612006.1",
+        warning=(
+            "LIVE 2026 BUILD (the 172612006 client's install-time asset pack, content 17.456.261204, which the "
+            "2026-12-01 live content 17.456.261206 leaves unchanged but for assets.scdb; decoded by "
+            "tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT SPEC: the columns are the "
+            "client's, what the engine does with each is calibration.json's. Stats are UNIFIED LEVEL-1 base values "
+            "(calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML rows; evolutions and hero "
+            "forms are excluded from `cards`."
+        ),
+        source="Supercell csv_logic/ of the 172612006 client's install-time pack, decoded by "
+        "tools/decode_sc_assets.py (its MANIFEST.json carries the per-file hashes)",
+        vintage="172612006 client, content 17.456.261206 (the 2026-12-01 update)",
+        roster_dating="The build is in the pull (RoyaleLive/reports/apk-172612006); the pack's content is "
+                      "17.456.261204 and the live content 17.456.261206 differs only in assets.scdb.",
+        sources=SOURCES_17456,
         overlays=OVERLAYS_16402,
         character_dirs=("characters", "events"),
         filters_format=True,
