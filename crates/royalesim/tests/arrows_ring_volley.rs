@@ -24,7 +24,8 @@
 //!      where the single disc's is a tick earlier (18, 22, 26), one hit a wave;
 //!   3. each victim is hit at most once a wave: with four arrows of each wave reaching the tower over two ticks (three on
 //!      one tick), it takes three hits in all, each one hit's damage;
-//!   4. the arm reads by its ledger name (and the ledger's other two candidates are refused).
+//!   4. the arm reads by its ledger name and is the shipped value (parity r107); the single disc still loads by override,
+//!      and the ledger's other two candidates are refused.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test arrows_ring_volley`):
 //!   * `arrows_one_flight_per_wave` -- the new arm draws and still flies each wave as its one flight from the king tower's
@@ -214,10 +215,12 @@ fn client16635_ring_chain_reads_by_its_ledger_name() {
     assert_eq!(WaveAreaModel::from_calibration_name("client16635_ring_chain"), Some(WaveAreaModel::Client16635RingChain));
     let disc = WaveAreaModel::from_calibration_name("single_disc_one_hit_per_wave");
     assert_eq!(disc, Some(WaveAreaModel::SingleDiscOneHitPerWave));
-    assert_eq!(Calib::shipped().wave_area_model, WaveAreaModel::SingleDiscOneHitPerWave, "the shipped value moved");
-    let o = overrides("\"client16635_ring_chain\"");
-    let (c, _) = Calib::shipped_with_overrides(&o).expect("the override loads");
-    assert_eq!(c.wave_area_model, WaveAreaModel::Client16635RingChain);
+    // shipped since parity r107
+    assert_eq!(Calib::shipped().wave_area_model, WaveAreaModel::Client16635RingChain, "the shipped value moved");
+    assert_eq!(config().calib.wave_area_model, WaveAreaModel::Client16635RingChain);
+    let o = overrides("\"single_disc_one_hit_per_wave\"");
+    let (c, _) = Calib::shipped_with_overrides(&o).expect("the old arm still loads by override");
+    assert_eq!(c.wave_area_model, WaveAreaModel::SingleDiscOneHitPerWave);
     for refused in ["ten_subareas_dedupe", "ten_subareas_no_dedupe"] {
         let o = overrides(&format!("\"{refused}\""));
         let e = Calib::shipped_with_overrides(&o).expect_err(refused);
