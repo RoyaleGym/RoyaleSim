@@ -157,6 +157,10 @@ EMBEDDED = [
     # cards.CARD_TABLE = client160635007_20261103, the ledger's since RoyaleSim 0.1.65.
     ("EMBEDDED_CARDS_160635007_20261103_JSON", ("data", "derived", "cards-160635007-20261103.json"), "json",
      "16.635 card table in every wheel built from it, silently"),
+    # The 17.456 client's table (card.rs EMBEDDED_CARDS_172612006_JSON), what a wheel's battle runs under
+    # cards.CARD_TABLE = client172612006 (client_arms("17.456")).
+    ("EMBEDDED_CARDS_172612006_JSON", ("data", "derived", "cards-172612006.json"), "json",
+     "17.456 card table in every wheel built from it, silently"),
 ]
 
 
