@@ -1444,6 +1444,8 @@ pub enum AbilityEffect {
     IceCube(IceCubeDef),
     /// THE SURGE (the Hero Electro Wizard's; `SurgeDef`).
     Surge(SurgeDef),
+    /// THE ARC PULL (the Barbarian King's, client 17.456; `ArcPullDef`).
+    ArcPull(ArcPullDef),
 }
 
 /// The parts of an ice cube's areas (spell.rs `attached_def`): the bridge, then the freeze.
@@ -1613,6 +1615,64 @@ pub struct TetherDef {
 /// The ticks from the tether's trigger to its first hit: FITTED on one scene (Oracle's sp-champ-Goblinstein-s0: the
 /// trigger t215 under EARLY_TRIGGER_TICKS, the first hit t234: the cast's end, t232, and two).
 pub const TETHER_FIRST_HIT_TICKS: u32 = 19;
+
+/// THE ARC PULL (client 17.456: the Barbarian King's BarbarianKing_Ability; tools/extract_cards.py `champion_arc_pull`;
+/// state.rs `PullRun`, `pull_pick`, `pull_pass`). One use (MaxCharges 1, a Cooldown that outlasts the battle). At the
+/// trigger two areas go down on one point, the King's x and his y - `dy` x team_y_direction (actions.TEAM_Y_DIRECTION:
+/// `dy` ahead of him), and `root` (no push) lands on him:
+///   - the PULL area: on its first update + `claim_ms` it claims every enemy its resolver takes (a Circle of `radius`
+///     about the point; enemy troops, air and ground, less the hidden, the underground, the dash-immune, the dashing and
+///     the untargetable; the closest first, `max_targets` at most), and `yank_ms` on each is pulled: `air_stun` lands, and
+///     over `pull_ms` it is carried to a ring of `ring` about the point, fixed at the pull's start, landing off water,
+///     where `land_stun` lands;
+///   - the SLASH area (`slash`, part ARC_PULL_SLASH): one hit of its level-scaled Damage on every enemy within its radius,
+///     its HitSpeedOffset into its life (spells.OFFSET_ONE_HIT_AREA); it stands where it was put and outlives him.
+///
+/// His RAGE QUEST (`rage`, his row's start): each card his enemy plays counts one; the play that makes the count
+/// `rage.required` hangs `rage.buff` on him for its time (the table's 999999 ms: the rest of the battle).
+///
+/// Read off the client 17.456 tables; NOTHING here is measured (no 17.456 capture exists yet). Every timing the rows do
+/// not settle is a ledger key: combat.ARC_PULL_TRIGGER, status.ARC_PULL_CLOCK, status.ARC_PULL_PATH,
+/// status.ARC_PULL_LANDING, status.ARC_PULL_BUILDINGS, targeting.ARC_PULL_FLIGHT_TARGETABILITY,
+/// spells.OFFSET_ONE_HIT_AREA and actions.RAGE_QUEST_COUNT. Read and not run: the claim's lock beyond one pull at a time,
+/// the arc's height (display) and a landing on a blocked tile (left to the contact pass).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ArcPullDef {
+    /// The areas' point from the King: y - `dy` x team_y_direction, subtiles (the table's 2000 native).
+    pub dy: i32,
+    /// The resolver's Circle, subtiles.
+    pub radius: i32,
+    pub max_targets: i32,
+    /// The pull area's start: the claim's delay and the pulls' (SubActionsDelay), ms.
+    pub claim_ms: i32,
+    pub yank_ms: i32,
+    /// The arc's time (TimeExpression), ms.
+    pub pull_ms: i32,
+    /// The landing ring's radius (SpreadRadiusExpression), subtiles.
+    pub ring: i32,
+    pub air_stun: BuffApply,
+    pub land_stun: BuffApply,
+    /// His root (NO_MOVE_ALLOW_ATTRACT, read as the Monk's stay: an own buff of no push) and its ActionDuration.
+    pub root: BuffApply,
+    pub slash: AttachedArea,
+    pub rage: RageQuestDef,
+}
+
+/// THE BARBARIAN KING'S RAGE QUEST (`ArcPullDef::rage`; state.rs `RageRun`, `note_rage_play`): the enemy plays it takes
+/// and the buff it hangs on him then.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RageQuestDef {
+    pub required: i32,
+    pub buff: BuffApply,
+}
+
+/// The arc pull's slash, as an ability area's part (spell.rs `attached_def`).
+pub const ARC_PULL_SLASH: u8 = 0;
+
+/// THE ARC PULL'S FILTER, the one its pick runs (state.rs `pull_pick`), sorted: the categories it leaves out (the hidden,
+/// the underground, a unit with no hitpoints, the dash-immune) and the tags it passes over. The loader refuses another.
+pub const ARC_PULL_EXCLUDES: [&str; 4] = ["DashImmune", "Hidden", "NoHitpointComponent", "Underground"];
+pub const ARC_PULL_TAGS: [&str; 4] = ["DASHING", "NO_CHECKAVOIDANCE", "NO_CHECKCOLLISIONS", "UNTARGETABLE"];
 
 /// THE LITTLE PRINCE'S ATTACK-SPEED RAMP (tools/extract_cards.py `champion_ramp`; state.rs `RampRun`, `ramp_pass`,
 /// `swing_started`). Each shot counts one (to 99) and sets a grace of `grace_ms`; each swing's start sets the grace too,
@@ -6908,6 +6968,39 @@ struct RawAbilityEffect {
     recovery_root_range_milli: Option<i32>,
     spawn_instant_range_milli: Option<i32>,
     entry_stand_ms: Option<i32>,
+    /// `arc_pull` (tools/extract_cards.py `champion_arc_pull`, client 17.456; `ahead_milli`, `radius_milli` and `filter`
+    /// above: the areas' point ahead of the King, the resolver's circle, its filter): the pull area's life, the claim's
+    /// cap, the start's two delays, the arc's time and the claim's lock, the arc's height (display), the landing ring
+    /// and its water and blocked-tile rules, the two stuns and their times, his root's time, the slash area and his
+    /// rage quest.
+    area_life_ms: Option<i32>,
+    max_targets: Option<i32>,
+    claim_ms: Option<i32>,
+    yank_ms: Option<i32>,
+    pull_ms: Option<i32>,
+    lock_ms: Option<i32>,
+    peak_height_milli: Option<i32>,
+    peak_height_cap_milli: Option<i32>,
+    ring_milli: Option<i32>,
+    avoid_water: Option<bool>,
+    avoid_blocked_tiles: Option<bool>,
+    air_stun: Option<RawBuff>,
+    air_stun_ms: Option<i32>,
+    land_stun: Option<RawBuff>,
+    land_stun_ms: Option<i32>,
+    root_ms: Option<i32>,
+    slash: Option<RawHeroArea>,
+    rage_quest: Option<RawRageQuest>,
+}
+
+/// An `arc_pull`'s rage quest (tools/extract_cards.py `rage_quest`): the enemy plays it takes, whose plays count, and
+/// the buff the last one hangs on the champion for `buff_ms`.
+#[derive(Deserialize)]
+struct RawRageQuest {
+    required: i32,
+    accepted_owners: String,
+    buff: RawBuff,
+    buff_ms: i32,
 }
 
 /// An `ice_cube` find's resolver (tools/extract_cards.py `ice_cube_button`).
@@ -10143,6 +10236,87 @@ fn convert_champion_ability(raw: Option<RawAbility>, kind: CardKind, buffs: &mut
             area_radius: milli(pos(e.radius_milli, "area radius")?),
             life_ms: pos(e.duration_ms, "life")?,
             flight_ms: e.soul_flight_ms.filter(|x| *x >= 0).unwrap_or(0),
+        });
+        return Ok(Some(AbilityDef { cost: a.mana_cost, cast_ms: a.cast_ms, trigger_ms: a.trigger_delay_ms, keep_target: a.keep_current_target, effect }));
+    }
+    // PLANT (tests/barbarian_king.rs) arc_pull_unread: the button is dropped and the King loads as a plain troop.
+    #[cfg(clash_plant = "arc_pull_unread")]
+    if a.effect.kind == "arc_pull" {
+        return Ok(None);
+    }
+    // THE BARBARIAN KING'S ARC PULL (client 17.456): one use; its slash an ability area on his ladder, its stuns and his
+    // rage on the table's buffs, his root an own buff of no push (the Monk's stay).
+    if a.effect.kind == "arc_pull" {
+        let e = &a.effect;
+        if a.max_charges != Some(1) || a.cooldown_ms.is_some() || a.mana_cost < 0 || a.cast_ms < 0 || a.trigger_delay_ms < 0 {
+            return Err(format!("{what}: an arc pull other than one charge with no cooldown is not simulated"));
+        }
+        let pos = |v: Option<i32>, k: &str| v.filter(|x| *x > 0).ok_or_else(|| format!("{what}: an arc pull with no {k}"));
+        let nonneg = |v: Option<i32>, k: &str| v.filter(|x| *x >= 0).ok_or_else(|| format!("{what}: an arc pull with no {k}"));
+        // ITS FILTER is the one the pull's pick runs (state.rs `pull_pick`): enemy characters less these categories,
+        // passing over these tags. Any other is refused, not run as this one.
+        let words = |k: &str| -> Vec<String> {
+            let mut v: Vec<String> = e.filter.as_ref().and_then(|f| f.get(k)).and_then(serde_json::Value::as_array).map_or(Vec::new(), |xs| xs.iter().filter_map(|x| x.as_str().map(str::to_string)).collect());
+            v.sort();
+            v
+        };
+        if words("excludes") != ARC_PULL_EXCLUDES || words("tags") != ARC_PULL_TAGS {
+            return Err(format!("{what}: a pull filter other than enemy characters less {:?}, passing over {:?}, is not simulated", ARC_PULL_EXCLUDES, ARC_PULL_TAGS));
+        }
+        let claim_ms = nonneg(e.claim_ms, "claim delay")?;
+        let yank_ms = nonneg(e.yank_ms, "pull delay")?;
+        let pull_ms = pos(e.pull_ms, "pull time")?;
+        let life_ms = pos(e.area_life_ms, "pull area life")?;
+        if yank_ms < claim_ms || yank_ms >= life_ms {
+            return Err(format!("{what}: its pulls ({yank_ms} ms) come before its claim ({claim_ms} ms) or after its area ({life_ms} ms)"));
+        }
+        // A landing on water is moved to land (state.rs `pull_pass`); a pull that may land on water is not simulated.
+        if e.avoid_water != Some(true) {
+            return Err(format!("{what}: a pull that may land on water is not simulated"));
+        }
+        let air_rb = e.air_stun.as_ref().ok_or_else(|| format!("{what}: an arc pull with no air stun"))?;
+        let air_stun = buffs.apply(air_rb, e.air_stun_ms, &what)?;
+        let land_rb = e.land_stun.as_ref().ok_or_else(|| format!("{what}: an arc pull with no landing stun"))?;
+        let land_stun = buffs.apply(land_rb, e.land_stun_ms, &what)?;
+        let root_ms = pos(e.root_ms, "root")?;
+        let root = buffs.push_own(crate::status::BuffDef { no_pushed_by_ally: true, no_pushed_by_enemy: true, ..Default::default() }, &format!("{} root", a.name))?;
+        // THE SLASH, an ability area at the point (`ARC_PULL_SLASH`): one hit, its HitSpeed outlasting its life.
+        let sr = e.slash.as_ref().ok_or_else(|| format!("{what}: an arc pull with no slash"))?;
+        let mut parts = Vec::new();
+        let k = push_hero_area(sr, &mut parts, buffs)?.ok_or_else(|| format!("{what}: a slash that lands nothing"))?;
+        let mut slash = parts[k as usize];
+        if parts.len() != 1 || slash.follow || !slash.stay || slash.hit.buff.is_some() || slash.hit_speed_ms < slash.life_ms {
+            return Err(format!("{what}: a slash other than one standing hit is not simulated"));
+        }
+        let offset = sr.hit_speed_offset_ms.filter(|o| *o > 0 && *o < slash.life_ms).ok_or_else(|| format!("{what}: a slash with no offset in its life"))?;
+        // spells.OFFSET_ONE_HIT_AREA = client16402_offset_plus_update: its one hit comes its HitSpeedOffset into its life and
+        // an update later, as the 16.402 Evo Royal Ghost's offset area's (`GHOST_OFFSET_HIT_LAG_MS`, measured), not at
+        // HitSpeed - HitSpeedOffset (the Ice Golem storm's clock, which would put it past its life). Unmeasured on the slash.
+        // PLANT (tests/barbarian_king.rs) arc_pull_slash_storm_clock: the storm's clock, so the slash never lands.
+        #[cfg(not(clash_plant = "arc_pull_slash_storm_clock"))]
+        {
+            slash.first_ms = offset + GHOST_OFFSET_HIT_LAG_MS;
+        }
+        #[cfg(clash_plant = "arc_pull_slash_storm_clock")]
+        let _ = offset;
+        let rq = e.rage_quest.as_ref().ok_or_else(|| format!("{what}: an arc pull with no rage quest"))?;
+        if rq.accepted_owners != "EnemyOnly" || rq.required <= 0 {
+            return Err(format!("{what}: a rage quest of {} {} plays is not simulated", rq.required, rq.accepted_owners));
+        }
+        let rage = RageQuestDef { required: rq.required, buff: buffs.apply(&rq.buff, Some(rq.buff_ms), &what)? };
+        let effect = AbilityEffect::ArcPull(ArcPullDef {
+            dy: milli(pos(e.ahead_milli, "point ahead")?),
+            radius: milli(pos(e.radius_milli, "radius")?),
+            max_targets: pos(e.max_targets, "target cap")?,
+            claim_ms,
+            yank_ms,
+            pull_ms,
+            ring: milli(nonneg(e.ring_milli, "landing ring")?),
+            air_stun,
+            land_stun,
+            root: BuffApply { buff: root, time_ms: root_ms },
+            slash,
+            rage,
         });
         return Ok(Some(AbilityDef { cost: a.mana_cost, cast_ms: a.cast_ms, trigger_ms: a.trigger_delay_ms, keep_target: a.keep_current_target, effect }));
     }
@@ -15045,7 +15219,7 @@ impl CardDb {
     }
 
     /// IS CARD `idx` A CHAMPION: does its own row carry a champion's button (a dash chain, a deflect, a self buff, a warp
-    /// back, a lane switch, a soul summon, a guard or a tether)? The battle gives such a deck entry an ability button
+    /// back, a lane switch, a soul summon, a guard, a tether or an arc pull)? The battle gives such a deck entry an ability button
     /// with no form chosen (state.rs `champion_button`); the catalogue reports it (`catalogue_json`'s "champion").
     pub fn is_champion(&self, idx: u16) -> bool {
         matches!(
@@ -15059,6 +15233,7 @@ impl CardDb {
                     | AbilityEffect::SoulSummon(_)
                     | AbilityEffect::Guard(_)
                     | AbilityEffect::Tether(_)
+                    | AbilityEffect::ArcPull(_)
             )
         )
     }

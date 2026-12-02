@@ -1029,6 +1029,16 @@
       "open": "combat.POST_KILL_DOOM_ETA's doomed test (state.rs phase_target_with's post-kill wait) keeps the step count: its rows were not re-read. A registration of more than 1000 ms: no row in the set (a reference engine caps it at 1000). Client 15.535.29's ETA gate rows (44 keeps 650 to 750 ms out by the step count) were not re-read on the launch reading. Live's 16.635 battles: their truth carries no target column.",
       "promotion_rules": "client16635_launch_floor SHIPS for clients 16.402 and 16.635 since parity r102 (2026-11-29). Before: Score by override on il-mg-16635; the registered prediction: the first divergence later or unchanged in 9e938639 (t770), 84aefbf5 (t1784), b285f023 (t2573), 5810a3aa (t3982), 223c91a3 (t3311), 1e0ea895 (t2818) and c2832541 (t3239), and nothing earlier.",
       "engine": "state.rs doom_eta_pass (first in phase_target), combat.rs launch_eta_ms and doom_eta_ms (read by shots_in_flight_at), Projectile::doom_eta, selected by Calib::doomed_eta; tests/doomed_eta.rs."
+    },
+    "ARC_PULL_FLIGHT_TARGETABILITY": {
+      "value": "airborne",
+      "candidates": ["airborne", "ground"],
+      "status": "hypothesis",
+      "confidence": "LOW: no client 17.456 capture exists yet; two measured flights taken for the arc.",
+      "provenance": "The arc lifts each pulled unit up to 5000 (PeakHeight) for 700 ms. A unit thrown through the air by the Hero Giant's slap (targeting.SLAP_FLIGHT_TARGETABILITY, client 15.535.29: 5 of 5 ground-only holders let it go on its first flight step) or by the Evo Mega Knight's uppercut (targeting.UPPERCUT_FLIGHT_TARGETABILITY, client 16.402) is no ground target while in the air. airborne takes that for the arc: from its first step to its landing a ground-only attacker drops a pulled unit, and may take it again on the tick after the landing.",
+      "meaning": "Whether a unit an arc pull carries is a target for ground-only attackers. airborne: not from its first step to its landing. ground: it stays one.",
+      "promotion_rules": "A client 17.456 capture of a pulled unit held by a ground-only attacker: the frame the attacker lets it go, against the arc's first step.",
+      "engine": "state.rs pull_air_slots, merged into TargetCtx::upper_air in the Target phase, read with only() in Calib::from_json; tests/barbarian_king.rs."
     }
   },
   "collision": {
@@ -3991,6 +4001,16 @@
       "open": "The order across a 1024-unit bucket boundary of the client's spatial scan (7d1fd1b1 t3345: the younger Bat, whose start-of-tick box met the scan first). Whether an untouchable unit stops the pellet. Shots other than the Hunter's pellets (the Evo Hunter's shotgun row is CheckCollisions too, unmeasured). client16635_first_unit, scored in parity r102 and not shipped: the oracle's il-mg-16635 set, the first divergence later in 1, earlier in none (+0.04 points), but the winner agreeing in one complete battle fewer (242 of 296 against 243); Live's sets, none moved.",
       "promotion_rules": "Score by override on il-mg-16635 with combat.FAN_AIM_TURN; the registered prediction is 9be03666's first divergence t462 later, nothing earlier.",
       "engine": "combat.rs straight_hits (the candidates in creation order and the break after the first hit), selected by Calib::collision_hits; tests/hunter_pellets.rs."
+    },
+    "ARC_PULL_TRIGGER": {
+      "value": "early_trigger",
+      "candidates": ["early_trigger", "whole_ticks"],
+      "status": "hypothesis",
+      "confidence": "LOW: no client 17.456 capture exists yet; the champions' measured trigger is taken for the Barbarian King's.",
+      "provenance": "Client 17.456's BarbarianKing_Ability (CastTime 1200, TriggerDelay 300) runs its effect from an OnActivationAction group, as the Little Prince's, the Skeleton King's, Goblinstein's, the Mighty Miner's and the Boss Bandit's buttons do, and each of those was measured to land EARLY_TRIGGER_TICKS (one tick) before the cast's start + TriggerDelay (clients 15.535.29 and 16.402; state.rs press_ability_button). early_trigger takes that for the King: his two areas go down on P + 6, P the last tick run before the press. whole_ticks (the Hero Musketeer's turret, put down through a placeholder building) would put them on P + 7.",
+      "meaning": "The tick the Barbarian King's button puts its pull and slash areas down, from the press. early_trigger: the cast's start + TriggerDelay, less a tick. whole_ticks: the cast's start + TriggerDelay.",
+      "promotion_rules": "A client 17.456 capture of a free Barbarian King's press: the first frame a pulled unit moves, or the slash's damage, against the press tick, read through status.ARC_PULL_CLOCK and spells.OFFSET_ONE_HIT_AREA.",
+      "engine": "state.rs press_ability_button (EARLY_TRIGGER_TICKS for AbilityEffect::ArcPull), read with only() in Calib::from_json; tests/barbarian_king.rs."
     }
   },
   "match": {
@@ -5242,6 +5262,16 @@
       "open": "A crown tower taken by a ring (none in the set). The square's strict edge (no building on it). Client 15.535.29 unread.",
       "promotion_rules": "client16635_building_square_strict SHIPS for clients 16.402 and 16.635 since parity r102 (2026-11-29). Before: The test file passes. Score client16635_building_square_strict by override on il-mg-16635 (the Evo Tesla battles), alone and with status.RING_STOP_LANDING = client16635_stun. Registered prediction: 58049697's and 9d3b9433's Cannons are taken on the client's tick; no battle earlier.",
       "engine": "state.rs `ring_pass` (the building's square), selected by Calib::ring_building_reach; tests/ring_building_reach.rs."
+    },
+    "OFFSET_ONE_HIT_AREA": {
+      "value": "client16402_offset_plus_update",
+      "candidates": ["client16402_offset_plus_update", "offset", "hit_speed_less_offset"],
+      "status": "hypothesis",
+      "confidence": "LOW: no client 17.456 capture exists yet; a measured 16.402 law for an offset area taken for the slash.",
+      "provenance": "The Barbarian King's slash area (BarbarianKing_Damage_AeO) sets HitSpeed 999999 and HitSpeedOffset 550 in a life of 2000: one hit. The engine's ability-area clock (the Hero Ice Golem's storm, measured on client 15.535.29: HitSpeed 1500, HitSpeedOffset 1450, waves at 50, 1550 and 3050) puts a first hit at HitSpeed - HitSpeedOffset, which is past this area's life (hit_speed_less_offset: the slash never lands, though the ability's stats name its damage). An area whose HitSpeedOffset is its one hit's delay (the 16.402 Evo Royal Ghost's summon area, HitSpeedOffset 150 and no HitSpeed) was measured to hit an update after that delay (card.rs GHOST_OFFSET_HIT_LAG_MS: the hit + 7 where 15.535.29's HitSpeed 150 gave + 6). client16402_offset_plus_update takes that law: the slash hits 600 ms into its life, on the trigger T + 12, while the pulled units are 10 of their 14 steps in (status.ARC_PULL_CLOCK). offset would hit on T + 11.",
+      "meaning": "When an area whose HitSpeed outlasts its life and that sets a HitSpeedOffset strikes its one hit. client16402_offset_plus_update: HitSpeedOffset and one update into its life. offset: HitSpeedOffset. hit_speed_less_offset: HitSpeed - HitSpeedOffset (never, inside its life).",
+      "promotion_rules": "A client 17.456 capture of the slash on a unit: its damage tick against the trigger (combat.ARC_PULL_TRIGGER).",
+      "engine": "card.rs convert_champion_ability (the arc pull's slash, AttachedArea::first_ms), read with only() in Calib::from_json; tests/barbarian_king.rs."
     }
   },
   "knockback": {
@@ -6213,6 +6243,46 @@
       "open": "A walking descent: the client walks on through P+74..P+76 even once in reach (Live 175403 P1998: the engine stood from P+75, 118 short), a separate hold rule. A hero whose target goes out of reach on the descent's tick (one row, 47110774 P1361, fits the step at 63; the in-reach gate leaves it to the engine's walk, unchecked: the engine had parted from the client there before). The arena's edge (2f2247e4 P2931). The step under the old LIFT_TIMING arm (engine_reading) is not taken.",
       "promotion_rules": "client16635_goal_cell_step SHIPS for clients 16.402 and 16.635 since parity r102 (2026-11-29). Before: Score by override on il-mg-16635 and Live's 16.635 battles; the registered prediction is the Hero Wizard's point on P+73..P+76 of the swinging descents listed exact, and nothing earlier.",
       "engine": "state.rs lift_pass (the late arm's descent tick) and lift_descent_step, selected by Calib::lift_descent_step, reading path16402.rs choose_goal_cell on the path grid and move16402.rs tunnel_step; tests/lift_descent_step.rs."
+    },
+    "ARC_PULL_CLOCK": {
+      "value": "claim_first_update_first_step_after_start",
+      "candidates": ["claim_first_update_first_step_after_start", "claim_first_update_first_step_on_start", "claim_on_trigger_first_step_after_start"],
+      "status": "hypothesis",
+      "confidence": "LOW: no client 17.456 capture exists yet; read off the rows and two measured analogues.",
+      "provenance": "The pull area's OnStartingAction (a group in a context of its own) runs its claim (ActionClaimLocksOnResolvedGameObjects) at SubActionsDelay 0 and its pulls (ActionRunActionOnObjectsInContext of an ActionArcPullToPosition) at 50; the arc lasts BarbarianKing_Pull_Duration, 700 ms. An area a button makes acts from the tick after it is made (ABILITY_AREA_FIRST_UPDATE_TICKS, measured on the Hero Ice Golem's storm, client 15.535.29), so the claim is on the trigger T + 1 and the pull's start S on T + 2, where the air stun (OnPullStartAction, 700 ms) lands. A move begun by an action takes its first step on the next tick, as the Hero Giant's slap flight was measured to (client 15.535.29: its first step the tick after the throw), so the units step on S + 1 .. S + 14 and stand on their landing on S + 14 (T + 16), where the landing stun (OnLandingAction, 250 ms) lands. The other candidates: the first step on S itself (landing on S + 13), or the claim on the area's creation tick T.",
+      "meaning": "The pull's clock from the trigger T. claim_first_update_first_step_after_start: the claim on T + 1, the start S on T + 2 (the air stun), steps on S + 1 .. S + N, the landing (and its stun) on S + N, N = 700 / TICK_MS. claim_first_update_first_step_on_start: steps on S .. S + N - 1. claim_on_trigger_first_step_after_start: the claim on T, the start on T + 1.",
+      "promotion_rules": "The pulled units' points frame by frame in a client 17.456 capture: the first frame one moves off its point and the frame it stands on its landing, against the trigger (combat.ARC_PULL_TRIGGER).",
+      "engine": "state.rs pull_pass and pull_air_slots, read with only() in Calib::from_json; tests/barbarian_king.rs."
+    },
+    "ARC_PULL_PATH": {
+      "value": "straight_even_steps",
+      "candidates": ["straight_even_steps", "eased"],
+      "status": "hypothesis",
+      "confidence": "LOW: no client 17.456 capture exists yet; the plainest reading of the rows.",
+      "provenance": "ActionArcPullToPosition carries a time (700 ms) and an arc's height (PeakHeight 5000, PeakHeightCap 6000) and no ground speed or curve. straight_even_steps reads the ground track as a straight line covered in equal steps, from + (to - from) k / N on step k of N, truncated on each axis, the height shown and not a gameplay figure. eased would need a curve the rows do not carry.",
+      "meaning": "Where a pulled unit stands on each step of its arc. straight_even_steps: from + (to - from) k / N, truncated per axis. eased: a curve slower at its ends.",
+      "promotion_rules": "A pulled unit's points frame by frame in a client 17.456 capture: equal steps along the line, or not.",
+      "engine": "state.rs pull_pass, read with only() in Calib::from_json; tests/barbarian_king.rs."
+    },
+    "ARC_PULL_LANDING": {
+      "value": "ring_toward_start",
+      "candidates": ["ring_toward_start", "ring_even_by_claim_order", "on_point"],
+      "status": "hypothesis",
+      "confidence": "LOW: no client 17.456 capture exists yet; the rows name the ring and not each unit's place on it.",
+      "provenance": "LandingSpread Ring with SpreadRadiusExpression 800 spreads the pulled units on a ring of 800 about the pull's point, fixed at the pull's start (DestinationMode Frozen); the rows do not say where on the ring each lands. ring_toward_start puts each on the ring's point on the line to where its arc began, which keeps the side the unit came from and needs no angle of its own; ring_even_by_claim_order would space them evenly by angle in the claim's order, from an angle the rows do not give; on_point ignores the spread. A ground unit's landing on water goes to the nearest land (AvoidWaterOnLanding; arena.rs nearest_land_grid, measured for a dash's end and the Skeleton King's copies on client 15.535.29). AvoidBlockedTilesOnLanding is read and not run: a landing on a building is left to the contact pass.",
+      "meaning": "Where on the ring a pulled unit lands. ring_toward_start: the ring's point toward its arc's start (the point itself for a unit already on it). ring_even_by_claim_order: evenly by angle, in claim order. on_point: the point itself.",
+      "promotion_rules": "The landing points of two or more pulled units in a client 17.456 capture, against where each began.",
+      "engine": "state.rs pull_landing, read with only() in Calib::from_json; tests/barbarian_king.rs."
+    },
+    "ARC_PULL_BUILDINGS": {
+      "value": "unpulled",
+      "candidates": ["unpulled", "pulled"],
+      "status": "hypothesis",
+      "confidence": "LOW: no client 17.456 capture exists yet; read from the filter scheme and the ability's stats.",
+      "provenance": "The pull's filter (BarbarianKing_Pull_Filter) matches enemy characters, which in this client's filter scheme take in buildings and crown towers unless the filter leaves out Buildings or Towers (CommonAreaDamageFilter hits both); this one leaves out neither. A building does not move in the client's arena or the engine's, and the ability's stats name the pull's targets air and ground units: unpulled takes troops alone. The slash (the same filter less DASHING) does hit buildings and crown towers, at its full Damage (it names no TowerDamage).",
+      "meaning": "Whether the arc pull takes buildings and crown towers. unpulled: troops alone. pulled: buildings too.",
+      "promotion_rules": "A client 17.456 capture of a pull whose circle holds an enemy building: whether it moves.",
+      "engine": "state.rs pull_pick, read with only() in Calib::from_json; tests/barbarian_king.rs."
     }
   },
   "hide": {
@@ -7812,6 +7882,16 @@
       "meaning": "The sign of team_y_direction(team) in a position expression. against_forward: -1 for a side whose forward is +y (side 0), +1 for the other. forward: the side's forward.",
       "promotion_rules": "Settled for the Graveyard.",
       "engine": "state.rs scheduled_point"
+    },
+    "RAGE_QUEST_COUNT": {
+      "value": "enemy_play_tick",
+      "candidates": ["enemy_play_tick", "enemy_unit_landed"],
+      "status": "hypothesis",
+      "confidence": "LOW: no client 17.456 capture exists yet; the engine's play notes taken for the listener.",
+      "provenance": "The Barbarian King's OnStartingAction is an ActionRunOnCardDeploy (AcceptedOwners EnemyOnly) that adds one to BarbarianKing_Rage_Quest_Progress for each card his enemy deploys while the count is below BarbarianKing_Rage_Quest_Requirement (4); the deploy that makes them equal hangs BarbarianKing_Rage_Buff (the Rage spell's buff) on him for 999999 ms, and the listener stops (ForceStopIfTrue). enemy_play_tick counts each play on the tick it is taken, from the King's creation on, every card kind alike (a spell is a card deploy), where the engine notes a play for the Hero Goblins' flag and the Hero Tombstone (state.rs note_flag_play, note_tomb_play); the rage lands on the counting play's tick. enemy_unit_landed would count a troop at its deploy's end.",
+      "meaning": "When an enemy play counts for the Barbarian King's rage quest. enemy_play_tick: on the tick the play is taken. enemy_unit_landed: when its unit's deploy ends.",
+      "promotion_rules": "A client 17.456 capture of the King's fourth counted enemy play: the first frame he moves or swings at the Rage rate, against the play's tick.",
+      "engine": "state.rs note_rage_play (called from enqueue_with), read with only() in Calib::from_json; tests/barbarian_king.rs."
     }
   },
   "charge": {

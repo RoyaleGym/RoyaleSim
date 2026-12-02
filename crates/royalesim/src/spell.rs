@@ -520,6 +520,8 @@ pub(crate) fn attached_def(cards: &CardDb, card: u16, part: u8) -> Option<&Attac
         // The Hero Ice Wizard's bridge and freeze (`AbilityEffect::IceCube`).
         Some(AbilityEffect::IceCube(d)) if part == crate::card::ICE_BRIDGE => Some(&d.bridge),
         Some(AbilityEffect::IceCube(d)) if part == crate::card::ICE_FREEZE => Some(&d.freeze),
+        // The Barbarian King's slash (`AbilityEffect::ArcPull`, client 17.456).
+        Some(AbilityEffect::ArcPull(d)) if part == crate::card::ARC_PULL_SLASH => Some(&d.slash),
         _ => None,
     }
 }

@@ -13521,6 +13521,17 @@ impl Calib {
         // tick the walk ends (`surface`), so the area lands on the building's first frame.
         only(&v, &["placement", "SPAWN_PATHFIND_TERRITORY", "value"], "anywhere_but_water")?;
         only(&v, &["spawner", "SPAWN_AREA_OBJECT_TIMING", "value"], "on_surfacing_tick")?;
+        // THE BARBARIAN KING'S ONE-ARM KEYS (client 17.456; card.rs `ArcPullDef`; `press_ability_button`, `pull_pick`,
+        // `pull_landing`, `pull_pass`, `pull_air_slots`, `note_rage_play`): each the reading the rows and the measured
+        // analogues argue for, unmeasured until a 17.456 capture; the other candidates are listed, not run.
+        only(&v, &["combat", "ARC_PULL_TRIGGER", "value"], "early_trigger")?;
+        only(&v, &["status", "ARC_PULL_CLOCK", "value"], "claim_first_update_first_step_after_start")?;
+        only(&v, &["status", "ARC_PULL_PATH", "value"], "straight_even_steps")?;
+        only(&v, &["status", "ARC_PULL_LANDING", "value"], "ring_toward_start")?;
+        only(&v, &["status", "ARC_PULL_BUILDINGS", "value"], "unpulled")?;
+        only(&v, &["targeting", "ARC_PULL_FLIGHT_TARGETABILITY", "value"], "airborne")?;
+        only(&v, &["spells", "OFFSET_ONE_HIT_AREA", "value"], "client16402_offset_plus_update")?;
+        only(&v, &["actions", "RAGE_QUEST_COUNT", "value"], "enemy_play_tick")?;
         // THE ELIXIR ECONOMY'S ONE-ARM KEYS (`mana_pass`, `phase_reap`): a payout due at the cap is held and paid on
         // the first tick below it, the timer reloaded that tick; an overflowing payout fills to the cap and loses the
         // rest; any death pays ManaOnDeath. And an interval spawner's point (`spawner_pass`): half tiles in the
@@ -14793,6 +14804,43 @@ pub struct WarpBoard {
     /// snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ice_marks: Vec<(EntityId, EntityId, u32)>,
+    /// The Barbarian Kings' arc pulls under way (`PullRun`, client 17.456). Absent in older snapshots, and hashed only when
+    /// not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pulls: Vec<PullRun>,
+    /// The Barbarian Kings' rage quests (`RageRun`, client 17.456), from the first enemy play one counts. Absent in older
+    /// snapshots, and hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rages: Vec<RageRun>,
+}
+
+/// A BARBARIAN KING'S ARC PULL UNDER WAY (card.rs `ArcPullDef`; `pull_pass`): its side, its card, the trigger's tick, the
+/// areas' point, and the units it claimed (empty before its claim).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PullRun {
+    pub team: Team,
+    pub card: u16,
+    pub made: u32,
+    pub at: Vec2,
+    pub victims: Vec<PullVictim>,
+}
+
+/// ONE UNIT AN ARC PULL CARRIES (`PullRun::victims`): where its arc starts and where it lands, both fixed at the pull's
+/// start (the claim's point until then).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PullVictim {
+    pub id: EntityId,
+    pub from: Vec2,
+    pub to: Vec2,
+}
+
+/// A BARBARIAN KING'S RAGE QUEST (card.rs `RageQuestDef`; `note_rage_play`): the King, the enemy plays counted, and
+/// whether its buff has landed (the count stops there).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RageRun {
+    pub id: EntityId,
+    pub count: i32,
+    pub done: bool,
 }
 
 /// A SKELETON KING'S SOULS (card.rs `SoulSummonDef`; `count_souls`): the troops' deaths since his last trigger.
@@ -14957,7 +15005,7 @@ pub struct FlagRun {
 
 impl WarpBoard {
     fn is_empty(&self) -> bool {
-        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty()
+        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
     }
 
     /// A surge's recovery holds its hero's attack (card.rs `SurgeDef::no_attack_ms`; `surge_pass` sets `hold_until`): from
@@ -16980,7 +17028,7 @@ impl BattleState {
             let champions: Vec<u16> = config.decks[t]
                 .iter()
                 .filter_map(|n| cards.index(n))
-                .filter(|&idx| matches!(cards.get(idx).ability.as_ref().map(|a| &a.effect), Some(crate::card::AbilityEffect::DashChain { .. } | crate::card::AbilityEffect::Deflect { .. } | crate::card::AbilityEffect::SelfBuff { .. } | crate::card::AbilityEffect::WarpBack(_) | crate::card::AbilityEffect::LaneSwitch(_) | crate::card::AbilityEffect::SoulSummon(_) | crate::card::AbilityEffect::Guard(_) | crate::card::AbilityEffect::Tether(_))))
+                .filter(|&idx| matches!(cards.get(idx).ability.as_ref().map(|a| &a.effect), Some(crate::card::AbilityEffect::DashChain { .. } | crate::card::AbilityEffect::Deflect { .. } | crate::card::AbilityEffect::SelfBuff { .. } | crate::card::AbilityEffect::WarpBack(_) | crate::card::AbilityEffect::LaneSwitch(_) | crate::card::AbilityEffect::SoulSummon(_) | crate::card::AbilityEffect::Guard(_) | crate::card::AbilityEffect::Tether(_) | crate::card::AbilityEffect::ArcPull(_))))
                 .fold(Vec::new(), |mut v, idx| {
                     if !v.contains(&idx) {
                         v.push(idx);
@@ -23288,7 +23336,18 @@ impl BattleState {
             self.ents.stun_ms[i] = 0;
         }
         let slap_air = self.slap_air_mask();
-        let upper_air = self.upper_air_mask();
+        #[allow(unused_mut)]
+        let mut upper_air = self.upper_air_mask();
+        // targeting.ARC_PULL_FLIGHT_TARGETABILITY = airborne: a unit an arc pull carries is in the air for every attacker
+        // (`pull_air_slots`), read as an uppercut's flight is (`TargetCtx::upper_air` 1). PLANT (tests/barbarian_king.rs)
+        // arc_pull_flight_ground_target: it stays a ground target through its arc.
+        #[cfg(not(clash_plant = "arc_pull_flight_ground_target"))]
+        for j in self.pull_air_slots() {
+            if upper_air.len() < self.ents.capacity() {
+                upper_air.resize(self.ents.capacity(), 0);
+            }
+            upper_air[j] = 1;
+        }
         {
             let ctx = TargetCtx {
                 ents: &self.ents,
@@ -24799,6 +24858,167 @@ impl BattleState {
         if moved {
             self.hash.rebuild(&self.ents);
         }
+    }
+
+    /// THE ARC PULL'S POINT (card.rs `ArcPullDef::dy`): the King's x, and his y - `dy` x team_y_direction(his side)
+    /// (actions.TEAM_Y_DIRECTION, measured on the Graveyard: -1 for side 0, so `dy` ahead of him), kept on the arena.
+    fn arc_pull_point(&self, team: Team, at: Vec2, dy: i32) -> Vec2 {
+        let t = match self.cfg.calib.team_y_direction {
+            TeamYDirection::AgainstForward => -spell::forward_dy(team),
+            TeamYDirection::Forward => spell::forward_dy(team),
+        };
+        Vec2::new(at.x, (at.y - dy * t).clamp(0, self.cfg.arena.height))
+    }
+
+    /// THE ARC PULL'S CLAIM (card.rs `ArcPullDef`; its resolver and its filter): the enemies of `team`, air and ground,
+    /// alive, above ground, not hidden, not dash-immune, not dashing, not mid-leap, not riding, not passed over (a body
+    /// on its birth frames), not untargetable, and not carried by a pull already (`locked`, the claim's lock), whose
+    /// centre is within `radius` of `at` plus their own radius (a Circle shape's reach, the Hero Giant's slap pick's
+    /// measured law), the closest first, then the earliest made, `max` at most. status.ARC_PULL_BUILDINGS = unpulled: the
+    /// filter's characters take in buildings and crown towers, and none is pulled.
+    fn pull_pick(&self, team: Team, at: Vec2, radius: i32, max: i32, locked: &[EntityId]) -> Vec<EntityId> {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        let e = &self.ents;
+        let tick = self.tick;
+        // PLANT (tests/barbarian_king.rs) arc_pull_takes_buildings: a building or a crown tower in reach is pulled too.
+        #[cfg(not(clash_plant = "arc_pull_takes_buildings"))]
+        let troops_only = true;
+        #[cfg(clash_plant = "arc_pull_takes_buildings")]
+        let troops_only = false;
+        let mut picked: Vec<(i64, u32, usize)> = (0..e.capacity())
+            .filter(|&j| e.alive[j] && e.hp[j] > 0 && e.team[j] != team && (!troops_only || e.kind[j] == EntityKind::Troop))
+            .filter(|&j| {
+                !e.underground(j)
+                    && e.hide[j] != HideState::Hidden
+                    && !e.dash_immune(j, tick)
+                    && e.dash_state[j] != DashState::Dashing
+                    && !e.jumping[j]
+                    && !e.attached(j)
+                    && !e.passes_over(j)
+                    && !self.cfg.cards.get(e.card[j]).untargetable
+                    && !locked.contains(&e.id_of(j))
+            })
+            .filter_map(|j| {
+                let reach = ((radius + e.radius[j]) / K) as i64;
+                let (dx, dy) = ((e.pos[j].x / K - at.x / K) as i64, (e.pos[j].y / K - at.y / K) as i64);
+                let d2 = dx * dx + dy * dy;
+                (d2 <= reach * reach).then_some((d2, e.creation_seq[j], j))
+            })
+            .collect();
+        picked.sort_unstable();
+        picked.into_iter().take(max.max(0) as usize).map(|(_, _, j)| e.id_of(j)).collect()
+    }
+
+    /// WHERE AN ARC PULL PUTS A UNIT DOWN (card.rs `ArcPullDef::ring`; LandingSpread Ring): status.ARC_PULL_LANDING =
+    /// ring_toward_start, the point of the ring of `ring` about `at` on the line to where its arc starts (`at` itself for a
+    /// unit already on it), kept on the arena; a ground unit's point on water is put on the nearest land as a dash's end is
+    /// (arena.rs `nearest_land_grid`; the table's AvoidWaterOnLanding). Its AvoidBlockedTilesOnLanding is read and not run:
+    /// a landing on a building is left to the contact pass.
+    fn pull_landing(&self, at: Vec2, from: Vec2, ring: i32, j: usize) -> Vec2 {
+        let d = from.sub(at);
+        let len = d.len();
+        // PLANT (tests/barbarian_king.rs) arc_pull_lands_on_point: every unit lands on the point itself, no ring.
+        #[cfg(not(clash_plant = "arc_pull_lands_on_point"))]
+        let spread = ring;
+        #[cfg(clash_plant = "arc_pull_lands_on_point")]
+        let spread = {
+            let _ = ring;
+            0
+        };
+        let p = if len == 0 { at } else { at.add(Vec2::new(crate::fixed::mul_div(d.x, spread, len), crate::fixed::mul_div(d.y, spread, len))) };
+        let a = &self.cfg.arena;
+        let p = Vec2::new(p.x.clamp(0, a.width), p.y.clamp(0, a.height));
+        if self.ents.flying[j] {
+            p
+        } else {
+            a.nearest_land_grid(p, self.ents.team[j]).unwrap_or(p)
+        }
+    }
+
+    /// THE ARC PULLS (card.rs `ArcPullDef`, the Barbarian King's; `PullRun`), in the Projectile phase on this tick's moved
+    /// points, before the spells step (the slash meets each carried unit where its arc has it). From the trigger T, on the
+    /// pull area's clock (its first update T + ABILITY_AREA_FIRST_UPDATE_TICKS, as a button's area acts):
+    ///   - status.ARC_PULL_CLOCK = claim_first_update_first_step_after_start: the claim on that update + `claim_ms`
+    ///     (`pull_pick`); the pull's start S on it + `yank_ms`, where each claimed unit still alive takes `air_stun` (in
+    ///     this tick's Resolve) and its arc is fixed, from its point now to its landing (`pull_landing`); its first step on
+    ///     S + 1;
+    ///   - status.ARC_PULL_PATH = straight_even_steps: on S + k, k = 1 ..= N (N = `pull_ms` / TICK_MS), it stands on
+    ///     from + (to - from) k / N, truncated on each axis, so on `to` at k = N, where it takes `land_stun`;
+    ///   - a carried unit that dies leaves its run, and the run ends after S + N. The King's death ends nothing (the
+    ///     table's AbortIfInstigatorDies false: the areas are not his).
+    fn pull_pass(&mut self) {
+        let (tick, dt) = (self.tick, self.cfg.calib.tick_ms.max(1));
+        let cards = self.cfg.cards.clone();
+        let runs = std::mem::take(&mut self.warps.pulls);
+        let mut locked: Vec<EntityId> = runs.iter().flat_map(|r| r.victims.iter().map(|v| v.id)).collect();
+        let first = ABILITY_AREA_FIRST_UPDATE_TICKS.max(0) as u32;
+        let mut keep = Vec::new();
+        let mut moved = false;
+        for mut r in runs {
+            let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::ArcPull(d), .. }) = cards.get(r.card).ability.clone() else { continue };
+            let claim_at = r.made + first + (d.claim_ms / dt) as u32;
+            let start = r.made + first + (d.yank_ms / dt) as u32;
+            let steps = (d.pull_ms / dt).max(1) as u32;
+            if tick == claim_at {
+                let taken = self.pull_pick(r.team, r.at, d.radius, d.max_targets, &locked);
+                locked.extend(taken.iter().copied());
+                r.victims = taken.into_iter().map(|id| PullVictim { id, from: r.at, to: r.at }).collect();
+            }
+            r.victims.retain(|v| self.ents.is_alive(v.id) && self.ents.hp[v.id.index as usize] > 0);
+            if tick == start {
+                for v in r.victims.iter_mut() {
+                    let j = v.id.index as usize;
+                    v.from = self.ents.pos[j];
+                    v.to = self.pull_landing(r.at, v.from, d.ring, j);
+                    // PLANT (tests/barbarian_king.rs) arc_pull_unstunned: the pull's start lands no stun.
+                    #[cfg(not(clash_plant = "arc_pull_unstunned"))]
+                    self.effects.buffs.push(crate::status::BuffHit::plain(v.id, d.air_stun.buff, d.air_stun.time_ms, 0));
+                }
+            }
+            if tick > start && tick <= start + steps {
+                let (k, n) = ((tick - start) as i32, steps as i32);
+                for v in &r.victims {
+                    let j = v.id.index as usize;
+                    let p = Vec2::new(v.from.x + crate::fixed::mul_div(v.to.x - v.from.x, k, n), v.from.y + crate::fixed::mul_div(v.to.y - v.from.y, k, n));
+                    self.ents.pos[j] = p;
+                    moved = true;
+                    if k == n {
+                        self.effects.buffs.push(crate::status::BuffHit::plain(v.id, d.land_stun.buff, d.land_stun.time_ms, 0));
+                    }
+                }
+            }
+            if tick < start + steps {
+                keep.push(r);
+            }
+        }
+        // A run made while this pass ran (none can be: the trigger is in the Status phase) is kept after these.
+        keep.append(&mut self.warps.pulls);
+        self.warps.pulls = keep;
+        if moved {
+            self.hash.rebuild(&self.ents);
+        }
+    }
+
+    /// targeting.ARC_PULL_FLIGHT_TARGETABILITY = airborne: the slots of the units an arc pull carries at this tick's Target
+    /// phase, from its first step (S + 1, `pull_pass`) to its landing (S + N): a ground-only attacker drops one on its first
+    /// step and may take it again on the tick after its landing, as a Hero Giant's slap flight (`slap_air_mask`, measured on
+    /// client 15.535.29), which the arc's height (PeakHeight 5000) reads as.
+    fn pull_air_slots(&self) -> Vec<usize> {
+        if self.warps.pulls.is_empty() {
+            return Vec::new();
+        }
+        let (tick, dt) = (self.tick, self.cfg.calib.tick_ms.max(1));
+        let first = ABILITY_AREA_FIRST_UPDATE_TICKS.max(0) as u32;
+        let mut out = Vec::new();
+        for r in &self.warps.pulls {
+            let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::ArcPull(d), .. }) = self.cfg.cards.get(r.card).ability.as_ref() else { continue };
+            let start = r.made + first + (d.yank_ms / dt) as u32;
+            let steps = (d.pull_ms / dt).max(1) as u32;
+            if tick > start && tick <= start + steps {
+                out.extend(r.victims.iter().filter(|v| self.ents.is_alive(v.id)).map(|v| v.id.index as usize));
+            }
+        }
+        out
     }
 
     /// THE EVO GOBLIN CAGES (card.rs `CageDef`), in the Projectile phase on this tick's moved points: a free cage past its
@@ -34939,6 +35159,10 @@ impl BattleState {
         if !self.slaps.runs.is_empty() {
             self.slap_pass();
         }
+        // The Barbarian Kings' arc pulls, on this tick's moved points, before the spells step (`pull_pass`).
+        if !self.warps.pulls.is_empty() {
+            self.pull_pass();
+        }
         // The Evo Mega Knights' uppercuts, on this tick's moved points (`uppercut_pass`).
         if !self.evo.uppercuts.is_empty() || !self.evo.uppercut_counts.is_empty() {
             self.uppercut_pass();
@@ -37229,6 +37453,57 @@ impl BattleState {
         }
     }
 
+    /// A PLAY A BARBARIAN KING'S RAGE QUEST TAKES (card.rs `RageQuestDef`, client 17.456), from every path that puts a
+    /// card's units down (`enqueue_with`, as `note_flag_play`). actions.RAGE_QUEST_COUNT = enemy_play_tick: a card `team`
+    /// plays counts one, on the tick it is taken, for every live King of the other side whose quest still runs (a play
+    /// before his creation finds no King); the play that makes his count `required` lands his rage buff now for its time,
+    /// and his count stops there (the table's ForceStopIfTrue). His own side's plays count nothing (AcceptedOwners
+    /// EnemyOnly). A King gone leaves the list.
+    fn note_rage_play(&mut self, team: Team) {
+        // PLANT (tests/barbarian_king.rs) rage_quest_unread: no play counts.
+        #[cfg(clash_plant = "rage_quest_unread")]
+        if team == Team::Blue || team == Team::Red {
+            return;
+        }
+        let (e, cards) = (&self.ents, &self.cfg.cards);
+        // PLANT (tests/barbarian_king.rs) rage_quest_counts_own: his own side's plays count too.
+        #[cfg(not(clash_plant = "rage_quest_counts_own"))]
+        let enemy_only = true;
+        #[cfg(clash_plant = "rage_quest_counts_own")]
+        let enemy_only = false;
+        let kings: Vec<(usize, crate::card::RageQuestDef)> = (0..e.capacity())
+            .filter(|&j| e.alive[j] && e.hp[j] > 0 && (!enemy_only || e.team[j] != team))
+            .filter_map(|j| match cards.get(e.card[j]).ability.as_ref().map(|a| &a.effect) {
+                Some(crate::card::AbilityEffect::ArcPull(d)) => Some((j, d.rage)),
+                // PLANT (tests/barbarian_king.rs) rage_quest_unguarded: every unit is counted, as though it held a quest.
+                #[cfg(clash_plant = "rage_quest_unguarded")]
+                _ if e.kind[j] == EntityKind::Troop => Some((j, crate::card::RageQuestDef { required: i32::MAX, buff: crate::status::BuffApply { buff: 0, time_ms: 1 } })),
+                _ => None,
+            })
+            .collect();
+        for (j, q) in kings {
+            let id = self.ents.id_of(j);
+            let k = match self.warps.rages.iter().position(|r| r.id == id) {
+                Some(k) => k,
+                None => {
+                    self.warps.rages.push(RageRun { id, count: 0, done: false });
+                    self.warps.rages.len() - 1
+                }
+            };
+            if self.warps.rages[k].done {
+                continue;
+            }
+            self.warps.rages[k].count += 1;
+            if self.warps.rages[k].count >= q.required {
+                self.warps.rages[k].done = true;
+                let h = crate::status::BuffHit::plain(id, q.buff.buff, q.buff.time_ms, 0);
+                land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, j, &h);
+            }
+        }
+        let ents = &self.ents;
+        self.warps.rages.retain(|r| ents.is_alive(r.id));
+    }
+
     /// Is unit `i` of flag form `form` tagged: did its side play the form's card group after the unit was made?
     fn flag_tagged(&self, i: usize, form: u16) -> bool {
         let team = self.ents.team[i];
@@ -39344,6 +39619,7 @@ impl BattleState {
     fn enqueue_with(&mut self, team: Team, idx: u16, level: i32, pos: Vec2, observed: bool) {
         self.note_flag_play(team, idx);
         self.note_tomb_play(team, idx);
+        self.note_rage_play(team);
         let card = self.cfg.cards.get(idx).clone();
         if card.kind == CardKind::Spell {
             // A SPELL SUMMON deploys its unit as a troop card deploys: the unit's own formation and
@@ -41106,6 +41382,13 @@ impl BattleState {
         if matches!(a.effect, crate::card::AbilityEffect::DecoyWarp(_) | crate::card::AbilityEffect::Surge(_) | crate::card::AbilityEffect::Siege(_) | crate::card::AbilityEffect::WarpBack(_) | crate::card::AbilityEffect::LaneSwitch(_) | crate::card::AbilityEffect::SoulSummon(_) | crate::card::AbilityEffect::FlagSpawns(_) | crate::card::AbilityEffect::Guard(_) | crate::card::AbilityEffect::Tether(_) | crate::card::AbilityEffect::ReRoll(_) | crate::card::AbilityEffect::Dismount(_)) {
             ms -= EARLY_TRIGGER_TICKS * self.cfg.calib.tick_ms;
         }
+        // combat.ARC_PULL_TRIGGER = early_trigger: the Barbarian King's arc pull (client 17.456, an OnActivationAction group
+        // as every champion's above) lands EARLY_TRIGGER_TICKS early too. Unmeasured: the champions' measured early trigger
+        // taken for his. PLANT (tests/barbarian_king.rs) arc_pull_trigger_whole_ticks: his trigger counts whole ticks.
+        #[cfg(not(clash_plant = "arc_pull_trigger_whole_ticks"))]
+        if matches!(a.effect, crate::card::AbilityEffect::ArcPull(_)) {
+            ms -= EARLY_TRIGGER_TICKS * self.cfg.calib.tick_ms;
+        }
         self.scheduled.push(Scheduled { ms, action: ScheduledAction::Ability { hero: id, team, cost: a.cost, started: false, waited: false } });
         Ok(id)
     }
@@ -41724,6 +42007,23 @@ impl BattleState {
                     self.warps.dismounts.push(DismountRun { id: hero, team, card, made: self.tick, at, mount: None, mount_due: at_hop.then_some(!leapt) });
                 }
                 let _ = (team, level, pos, d);
+            }
+            // THE ARC PULL (the Barbarian King's, client 17.456; `PullRun`): his root lands now; his two areas go down on the
+            // point `dy` ahead of him (`arc_pull_point`): the slash an ability area that acts from the next tick
+            // (ABILITY_AREA_FIRST_UPDATE_TICKS, its one hit on spells.OFFSET_ONE_HIT_AREA's clock), the pull's claim and arcs
+            // on the pull area's clock (`pull_pass`).
+            crate::card::AbilityEffect::ArcPull(d) => {
+                let h = crate::status::BuffHit::plain(hero, d.root.buff, d.root.time_ms, 0);
+                land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
+                let at = self.arc_pull_point(team, pos, d.dy);
+                let mut sp = spell::attached_area(&self.cfg.cards, &self.cfg.calib, team, card, level, hero, at, crate::card::ARC_PULL_SLASH).expect("the ability's areas load with their card");
+                if let spell::SpellMotion::Attached { life_ms, next_ms, .. } = &mut sp.motion {
+                    let late = ABILITY_AREA_FIRST_UPDATE_TICKS * self.cfg.calib.tick_ms;
+                    *life_ms += late;
+                    *next_ms += late;
+                }
+                self.spells.push(sp);
+                self.warps.pulls.push(PullRun { team, card, made: self.tick, at, victims: Vec::new() });
             }
             // THE LEVEL SET (the Hero Mini PEKKA's; `level_up`): its quest's stack picks the gain.
             crate::card::AbilityEffect::LevelUp { levels, heal_missing_pct, .. } => {
@@ -44561,6 +44861,35 @@ impl BattleState {
                     h.u32(*t);
                 }
             }
+            // The Barbarian Kings' arc pulls and rage quests (client 17.456), only when there are some.
+            if !self.warps.pulls.is_empty() {
+                h.u32(0x5055_4c4c);
+                h.u32(self.warps.pulls.len() as u32);
+                for r in &self.warps.pulls {
+                    h.u32(r.team as u32);
+                    h.u32(u32::from(r.card));
+                    h.u32(r.made);
+                    h.i32(r.at.x);
+                    h.i32(r.at.y);
+                    h.u32(r.victims.len() as u32);
+                    for v in &r.victims {
+                        h.id(v.id);
+                        h.i32(v.from.x);
+                        h.i32(v.from.y);
+                        h.i32(v.to.x);
+                        h.i32(v.to.y);
+                    }
+                }
+            }
+            if !self.warps.rages.is_empty() {
+                h.u32(0x5241_4745);
+                h.u32(self.warps.rages.len() as u32);
+                for r in &self.warps.rages {
+                    h.id(r.id);
+                    h.i32(r.count);
+                    h.bool(r.done);
+                }
+            }
             // combat.SURGE_SECOND_BOLT = client16635_remembered: the surges' remembered reach, written only when not empty.
             if self.warps.surges.iter().any(|r| !r.reached.is_empty()) {
                 h.u32(0x5352_4d42);
@@ -46771,6 +47100,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    post-format-3 tail; Some on every Arrows row but the 2018 one), so the card fingerprint moves: a blob saved by an
 ///    earlier build is refused as saved against different card data (a battle's hash is unchanged). migrate_v3 runs a
 ///    migrated battle at the old arm.
+/// 20, unchanged, parity bk (the Barbarian King, client 17.456): WarpBoard gained pulls and rages (serde default empty,
+///    skipped when empty, written only by a Barbarian King's button and rage quest, hashed only when not empty), and the
+///    ledger's arc-pull keys are one-arm keys with no Calib field, so a blob saved before them loads and hashes as it did.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
