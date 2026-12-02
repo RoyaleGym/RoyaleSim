@@ -104,7 +104,7 @@ mod common;
 use royalesim::entity::{AttackPhase, EntityKind};
 use royalesim::fixed::{milli, Vec2, SUBTILE, SUBTILE_PER_MILLITILE as K};
 use royalesim::card::CardColumn;
-use royalesim::state::{BattleConfig, BattleState, Calib, CardValuesArm, DeployError, KnockLaw, ReleaseTiming, RollDirection, StunClearsTarget, TapSnap, TroopTowerTaps};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardValuesArm, DeployError, KnockLaw, ReleaseTiming, RollDirection, StunClearsTarget, TapSnap, TroopTowerTaps, WaveAreaModel};
 use royalesim::{EntityId, Team};
 use common::*;
 use serde_json::Value;
@@ -770,7 +770,12 @@ fn arrows_waves_come_from_the_data() {
     let tick = calib().tick_ms;
     let run = |doc: &Value| -> Vec<(u32, i32)> {
         let db = royalesim::card::CardDb::from_json_str(&doc.to_string(), royalesim::card::CardSource::DerivedJson).unwrap();
-        let mut s = bare(BattleConfig::with_cards(db));
+        // The waves' columns are what this pins, so the wave lands as ONE flight (the single disc): under the shipped
+        // client16635_ring_chain each wave's first arrow to reach the Cannon depends on its draws
+        // (tests/arrows_ring_volley.rs pins that).
+        let mut cfg = BattleConfig::with_cards(db);
+        cfg.calib.wave_area_model = WaveAreaModel::SingleDiscOneHitPerWave;
+        let mut s = bare(cfg);
         let tap = stage();
         let cannon = s.scenario_spawn_now(Team::Red, "Cannon", tap, None).unwrap();
         // The Cannon bleeds its own LifeTime away every tick (lifetime.HP_DECAY), so
