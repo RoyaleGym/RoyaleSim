@@ -3,6 +3,37 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.62 (2026-12-02)
+
+- **The engine models one client, 16.635.** `client_arms("16.635")` (or `"16.635.<build>"`) returns `{}`, because the
+  shipped settings are that client's. `client_arms("15.535.29")` and `client_arms("16.402")` (and their builds) raise
+  `ValueError` saying that client's own mechanics were removed in 0.1.62; any other name raises `ValueError` listing
+  the known clients. `replay_parity` no longer keeps an older client's values for its battles.
+- 245 settings lose a value that only an older client used. None of them is a default, so apart from the two changes
+  below, a battle on the shipped settings plays as on 0.1.61. Selecting a removed value, through
+  `calibration_overrides`, a ledger, or one of the binding's direct arguments (`path_search`, `ground_y_clamp`,
+  `ground_deploy_point`, `death_spawn_pushback`, `tap_snap`), raises an error that names the setting, the removed
+  value and the value that remains, instead of running it. Among them, `placement.ILLEGAL_TROOP_TAP` keeps `"refuse"`
+  and `"client16635_nearest_legal_tile"`; `"client15535_clamp_to_legal_edge"` is gone.
+- **Battles and banks saved by earlier versions no longer load.** A save keeps the settings it ran, and every save
+  from 0.1.61 or earlier ran `targeting.TAUNT_ENDS_WAIT = "waits"`, a removed value (see below), so it is refused at
+  load with the same message rather than played on another value. Save again on 0.1.62.
+- Two settings default to the current client's behaviour, each measured against its recorded battles:
+  - A Little Prince's guard knocked back during its charge lands two ticks after the knockback lets it go, whatever its
+    charge reached (`combat.GUARD_KNOCKED_CHARGE`, value `"client16635_lands_after_ladder"`).
+  - A taunt ends a unit's wait after a kill, and the unit takes the hero on the taunt's tick
+    (`targeting.TAUNT_ENDS_WAIT`, value `"client16402_taunt_ends_wait"`; the old value, `"waits"`, is removed).
+- Five more behaviours follow the current client, with no setting: a Little Prince's guard is born from his point
+  after his press tick's moves; a Hero Magic Archer's arrow tests its first step's segment; a unit holding a hiding
+  building lets it go once the building is fully under; a Hero Wizard walks during his lift's descent; and a first
+  attack whose target is lost runs on only with full credit.
+- Nine settings no longer change anything a battle computes, because each acted only together with a removed value:
+  `combat.DOOMED_READ_IN_PASS`, `combat.PASS_KILL_CHASE`, `combat.KAMIKAZE_LAUNCH_PASS`, `combat.DEATH_BLOW_VICTIM_REAP`,
+  `movement.STRUCK_CONTACT_ORDER`, `movement.KNOCKED_DOOMED_AVOIDANCE`, `movement.KAMIKAZE_DEATH_CONTACT`,
+  `movement.DOOMED_OWN_UPDATE` and `spawner.DEATH_BOMB_TIMING_SCOPE` (which still changes one tick's state hash, and
+  nothing else, when a death bomb's fuse ends).
+- Some engine code is now under the Apache License 2.0; `THIRD_PARTY_NOTICES.md` lists it. The rest stays MIT.
+
 ## 0.1.61 (2026-12-01)
 
 - `Battle.reset` takes two new keyword-only arguments. `tower_troops` equips each side's crown tower troop (`None` for
