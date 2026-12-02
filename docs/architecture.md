@@ -162,10 +162,12 @@ The crate itself has no Python dependency and builds alone.
   returning to Python, with the GIL released (`py.allow_threads`), so a threaded vectorised env is
   not serialised by it. Bulk state crosses as one JSON byte string (`state_json()`), which the env
   layer decodes with msgspec's typed C decoder.
-- **The catalogue.** `Battle(card_names=None, ...)` loads every simulable non-tower card in
-  `cards.json` order. The table holds 145 cards (103 troops, 15 buildings, 27 spells)
-  and 335 units, the 15.535.29 client's 144 and the Minion Giant added last (`data/client_additions`), and `catalogue_json()` lists the ones that loaded while `CardDb::rejected` names
-  the rest with the reason. That includes the Mirror (code 6) and the cards that travel under
+- **The catalogue.** `Battle(card_names=None, ...)` loads every simulable non-tower card of its
+  card table (`cards.CARD_TABLE`: the 16.635 client's, `cards-160635007-20261103.json`, unless an
+  override names another), in catalogue order. That table holds 145 cards, of which 143 load (the
+  event cards Super Hog Rider and GlobalLightning do not), and `catalogue_json()` lists the ones that
+  loaded while `CardDb::rejected` names the rest with the reason. Card ids are the 15.535.29
+  table's, whose 145 all load. That includes the Mirror (code 6) and the cards that travel under
   ground (the Miner and the Goblin Drill, code 5), which RoyaleGym places. `path_search="trace_fitted_astar"`
   selects the frame-planned arm and `ground_y_clamp="deploy_column_range_own_frame"` the own-frame
   summon clamp (see "Selectable model arms"); each defaults to the ledger's value,

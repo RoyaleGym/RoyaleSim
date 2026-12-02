@@ -94,11 +94,11 @@ engine is usable for your purpose.
 
 ### Cards outside the slice
 
-`data/derived/cards.json` holds **145 cards** (103 troops, 15 buildings, 27 spells) and 335
-units: the 15.535.29 table's 144 and the Minion Giant, a later client's card added last
-(`data/client_additions`). The engine loads every simulable non-tower card of it;
-`Battle(card_names=None).catalogue_json()` lists what loaded and `CardDb::rejected` what did
-not, with the reason. That default includes the Mirror (code 6) and the cards that travel under
+A battle runs the 16.635 client's table, `data/derived/cards-160635007-20261103.json`: **145
+cards**, of which the engine loads 143 (the event cards Super Hog Rider and GlobalLightning are
+refused). `Battle(card_names=None).catalogue_json()` lists what loaded and `CardDb::rejected` what
+did not, with the reason. The 15.535.29 table (`data/derived/cards.json`, `cards.CARD_TABLE =
+"client15535"`) loads all of its 145 cards. That default includes the Mirror (code 6) and the cards that travel under
 ground (the Miner and the Goblin Drill, code 5), which RoyaleGym places. Some of the loaded
 cards carry a mechanic `card.rs` never parses, so an 8-card deck drawn uniformly from the whole
 catalogue is much more likely than not to hold one.
@@ -308,12 +308,12 @@ These need a recording or a decision, not more code:
    post-hit pause, attack interval or knockback. Measured live on client 16.402: charge progress
    accumulates `tdiv(step * 1000, ChargeRange)` per walking tick with `step = min(S, dist, 250)`,
    which doubles the unit's speed from its 43rd walking tick.
-4. **Vintage differences between the two card tables.** `cards.json` is the 15.535.29 table and
+4. **Vintage differences between the card tables.** `cards.json` is the 15.535.29 table and
    `cards-2018.json` the older one beside it; they disagree wherever a flag or a radius changed
    in between (Baby Dragon's `IgnorePushback` true in 2018 and false now; the Prince's collision
    radius 650 then and 600 now). Anything loaded from the 2018 table carries the 2018 answers;
-   the shipped default is the 15.535 one.
+   the shipped default is the 16.635 client's table (`cards-160635007-20261103.json`).
 5. **Card level.** The engine's default is `CardDb::lowest_level_valid_for_every_rarity`, the
-   lowest unified level that exists for every rarity in the loaded table: 11 on the 15.535 table
-   (Champion's `RelativeLevel` is 10) and 9 on the 2018 one. 11 is also the live game's
+   lowest unified level that exists for every rarity in the loaded table: 11 on the 16.635 and
+   15.535 tables (Champion's `RelativeLevel` is 10) and 9 on the 2018 one. 11 is also the live game's
    tournament standard. The default is overridable.

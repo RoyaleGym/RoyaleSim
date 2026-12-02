@@ -19,7 +19,7 @@
 //! row that moved and prints both lists in full, ready to paste over the old ones, so
 //! the diff of that edit is the list of rows the change reached.
 //!
-//! THE TABLES. data/derived/cards.json, the 15.535.29 table the engine loads (the
+//! THE TABLES. data/derived/cards.json, the 15.535.29 table (cards.CARD_TABLE = client15535; the
 //! README's stage 3 copies the committed cards-15.535.json there), and
 //! data/derived/cards-2018.json (tools/extract_cards.py --vintage 2018). Each list
 //! belongs to one table `version`. This file does not go through `common::cards()`,

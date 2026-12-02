@@ -12,7 +12,7 @@ status. The short version is the [README](../README.md).
 
 <p align="center">
   <img alt="Engine" src="https://img.shields.io/badge/engine-Rust%2C%20whole%20numbers%20only-DEA584?style=flat-square&logo=rust&logoColor=white">
-  <img alt="Card table: 145 cards, the same table in a clone as here" src="https://img.shields.io/badge/card%20table-145%2C%20same%20in%20a%20clone-555?style=flat-square">
+  <img alt="Card table: the 16.635 client's, 143 cards, the same table in a clone as here" src="https://img.shields.io/badge/card%20table-16.635%2C%20143%20cards%2C%20same%20in%20a%20clone-555?style=flat-square">
   <img alt="Tick" src="https://img.shields.io/badge/tick-50%20ms%2C%2020%20per%20second-555?style=flat-square">
   <img alt="Coordinates: 18000 units to one tile" src="https://img.shields.io/badge/coordinates-18%2C000%20per%20tile-555?style=flat-square">
   <img alt="Routes reproduced" src="https://img.shields.io/badge/recorded%20routes-743%20of%20744-2ea043?style=flat-square">
@@ -70,7 +70,7 @@ layer bots train in. Install steps are below, under "Install".
     <td width="33%" align="center"><img src="media/throughput.png" width="100%" alt="The throughput tool's own output: the median of five runs, with the spread of all five"><br><b>The engine is not the slow part</b><br><sub>A three-minute battle is 3,600 ticks and an hour is 3,600 seconds, so the tool's ticks per second is also battles per hour on one core. Yours will differ with load.</sub></td>
   </tr>
   <tr>
-    <td width="33%" align="center"><img src="media/cards-and-spells.gif" width="100%" alt="A spell landing on a crowd late in an engine battle"><br><b>Cards, towers, spells, overtime</b><br><sub>The engine plays all 145 cards in its card table (the 15.535 client's, plus the Minion Giant), the event-only ones included, and fifty-eight of them also in their evolved or hero form. Counted by the loader itself (its census against `cards.json` FNV-1a 64 141b46fba8bae4fb). That table is committed, so a clone reads the same one. A match runs through overtime to the 3-crown win or the tiebreak.</sub></td>
+    <td width="33%" align="center"><img src="media/cards-and-spells.gif" width="100%" alt="A spell landing on a crowd late in an engine battle"><br><b>Cards, towers, spells, overtime</b><br><sub>A battle runs the 16.635 client's card table and plays 143 of its 145 cards (the two left out are event cards), with 63 evolved and hero forms. Counted by the loader itself (its census against `cards-160635007-20261103.json` FNV-1a 64 576dcd7ed0214abd). That table is committed, so a clone reads the same one. A match runs through overtime to the 3-crown win or the tiebreak.</sub></td>
     <td width="33%" align="center"><img src="media/snapshots.png" width="100%" alt="One 12 kB snapshot loaded into four engines, each played on differently, with the resulting board hashes"><br><b>Save a battle, branch it</b><br><sub>A battle saves to about 12 kB and loads back to the identical state hash. Four branches off one save, each reaching a different board.</sub></td>
     <td width="33%" align="center"><img src="media/ledger.png" width="100%" alt="The engine's constants, graded by how well each one is known"><br><b>Every number says how well it is known</b><br><sub>All 373 carry a status from guess to measured, and 258 are measured (RoyaleSim e70e458). 318 also name the rivals they were chosen against, and 327 say what would change them. A ledger entry is one `section.KEY`, which is how the docs and the code address them.</sub></td>
   </tr>
@@ -139,12 +139,13 @@ see one: the match starts with 6 elixir rather than the 5 in the 2018 table, bec
 the live game does. Only a disagreement nobody has written down stops the run, and then the
 script says so and exits non-zero.
 
-`cards.json` is the 15.535.29 card table, and the copy line is what puts it there. `cards-15.535.json`
-is committed to this repository: it is the table the simulator was first calibrated against, derived
-from the 2026 client's own data and stored as numbers -- hitpoints, timers, radii. The current client's
-table is committed beside it: `cards-160635007-20261103.json` (the 16.635 client, from its game update of
-2026-11-03), the one a battle runs unless calibration `cards.CARD_TABLE` picks another. So is the 16.402 client's
-install-time table, `cards-160402017.json` (from before its 2026-10-06 update). `extract_cards.py --vintage 2018` builds the older table beside it, which the
+A battle runs the current client's card table, `cards-160635007-20261103.json` (the 16.635 client, from
+its game update of 2026-11-03), unless calibration `cards.CARD_TABLE` picks another. It is committed to
+this repository, as numbers derived from the client's own data -- hitpoints, timers, radii. So are
+`cards-15.535.json`, the table the simulator was first calibrated against, and the 16.402 client's
+install-time table, `cards-160402017.json` (from before its 2026-10-06 update). The copy line puts the
+15.535 table at `cards.json`: the Rust tests load it, and a battle runs it under
+`cards.CARD_TABLE = "client15535"`. `extract_cards.py --vintage 2018` builds the older table beside it, which the
 engine does not run but which several tests load by name and the calibration registry cites as
 evidence of what shipped in 2018.
 
@@ -197,14 +198,14 @@ which generate `data/derived/`, and the `maturin develop` line, which builds the
 
 ### About the card tables
 
-There are two card tables, and the difference decides which tests you can run.
+There are several card tables, and which one a test reads decides whether a clone can run it.
 
 `extract_cards.py` defaults to the 15.535 card table, which needs the client's own asset pack
 (`data/raw/cr-15.535.29/`). **That pack is still not redistributed and a fresh clone does not have
 it.** What changed is that it is no longer what a clone needs: the table BUILT from it,
 `data/derived/cards-15.535.json`, is committed, and stage 3 copies it into place as
-`data/derived/cards.json`, which is what the engine loads. A clone reads the same 145-row table
-this repository does.
+`data/derived/cards.json`, which the Rust tests load. A battle runs the committed 16.635 table. A
+clone reads the same tables this repository does.
 
 The 2018 path did not go away and is not vestigial. Stage 3 still runs `extract_cards.py
 --vintage 2018`, which writes `data/derived/cards-2018.json`; `crates/royalesim/tests/charge.rs`
@@ -293,7 +294,8 @@ t=490  giant at (3.77, 22.58)  hp=2442  red left tower hp=2040
 t=570  giant at (3.77, 22.58)  hp=1897  red left tower hp=1534
 ```
 
-Run on engine build `6853996a9f7dcdf3`, RoyaleSim `5310e33`, with the 15.535 card table. The
+Run on engine build `6853996a9f7dcdf3`, RoyaleSim `5310e33`, with the 15.535 card table. The 16.635
+table, which a battle runs since RoyaleSim 0.1.65, gives the same six lines. The
 `play: OK` line is there on purpose. `step` does not raise when a play is refused, it returns the
 reason. An earlier version of this program played at tick 0, was refused as `TOO_EARLY`, and then
 failed looking for a Giant that was never placed.
@@ -310,9 +312,8 @@ the display name for the card the data calls `Archer`, and the engine takes eith
 
 On the same engine and card table, every column above will be the same on your machine. The engine
 keeps changing, though, so if yours differs, compare your build with the one named above first.
-Card levels come from the card table your engine reads, so the two right-hand columns move between
-the 15.535 table the install sets up and the `--vintage 2018` one. If your hitpoints differ and the
-route does not, nothing is wrong.
+Card levels come from the card table your battle runs, so the two right-hand columns can move with
+the table. If your hitpoints differ and the route does not, nothing is wrong.
 
 To watch a battle instead of reading numbers, go to the `RoyaleSim` folder and run
 `..\.venv\Scripts\python tools\watch_battle.py --open`. It plays a three-minute match with both
@@ -481,8 +482,9 @@ just be the thing underneath that plays the match.
 
 What comes in: Supercell's card and arena tables under `data/raw/`, which `tools/extract_*.py` turn
 into `data/derived/`. And recordings of real battles, which the constants were measured against.
-Neither the recordings nor the 15.535 asset pack is distributed. A clone has the 2018 tables and
-the committed 15.535 card table. The tests that need the pack or the recordings skip and say so.
+Neither the recordings nor the clients' asset packs are distributed. A clone has the 2018 tables and
+the committed card tables: the 16.635 client's, which a battle runs, the 15.535 one and the 16.402
+client's install-time one. The tests that need a pack or the recordings skip and say so.
 
 What goes out: the `royalesim` module, one JSON state per step, engine traces that RoyaleGym records
 and RoyaleViser plays, and the `data/` folder every sibling reads. RoyaleGym finds it at
@@ -497,26 +499,23 @@ Working:
 - The full match loop: elixir, deploys, formations for multi-unit cards, fighting, Fireball,
   Arrows, Zap, The Log and Goblin Barrel, king activation, double elixir, 120 s overtime with
   triple elixir in its last minute, the 3-crown win and the tiebreak. Card levels and the tower ladder are measured on 2026 recordings.
-- Cards. **The engine loads all 145 rows of the card table** (the event-only cards included: GlobalClone, GlobalLightning, the
-  Super Witch, the Super Elite Archer, the Super Mini PEKKA, the Super Lava Hound, the Super Hog Rider, the Goblin Party Rocket
-  and the Goblin Rocket Silo). 144 rows are the 15.535 client's own table; the 145th, the Minion Giant, is a
-  card the live client has and that table lacks, taken from a later client's table and added
-  last. The engine's own census reports **189 loadable, 0 rejected and 87 summon-only**, and
-  those do not sum to 145 for a reason worth stating: the 189 is the 145 plus the King and
-  Princess towers plus 42 evolved forms (the `_EV1` rows), which load as cards of their own, and
-  the 87 summon-only are unit definitions that are not rows of the card table at all - a
-  Barbarian is what *Barbarians* puts on the board, a BalloonBomb is what a *Balloon* drops, the
-  MusketeerTurret is what the Hero Musketeer's ability makes, and no hand can play either. The
-  three lists are disjoint and their union is 276: the 145 rows plus the 2 towers plus the 42
-  evolved forms plus those 87. Counts from the census against `cards.json` FNV-1a 64 141b46fba8bae4fb. The loadable and refused lists are pinned row by row in
-  `crates/royalesim/tests/loadable_census.rs`, which CI runs. The default card list holds every
-  card that loads, the Miner, the Goblin Drill and the Mirror included, and the Minion Giant last.
-  Since RoyaleSim 0.1.65 a Battle runs the 16.635 client's table unless `cards.CARD_TABLE` names this one
-  (`"client15535"`): its default card list is this one's less the Super Hog Rider and GlobalLightning, the last
-  two ids, which the engine does not load from that table.
-  A clone reads the same 145-row table: it is committed rather than generated. The 2018
-  table, 78 cards, is still built beside it and still used by tests.
-- Evolved and hero forms for fifty-eight special cards: Evo Cannon, Evo Skeletons, Evo Musketeer, Evo
+- Cards. **A battle runs the 16.635 client's card table** (`cards-160635007-20261103.json`, from its game update
+  of 2026-11-03) and loads 143 of its 145 cards: the two it refuses are event cards, the Super Hog Rider and
+  GlobalLightning (`CardDb::rejected` says why). The engine's own census of it reports **190 loadable, 2 rejected
+  and 93 summon-only**. The 190 are the 143 cards plus the King and Princess towers plus 45 evolved forms (the
+  `_EV1` rows), which load as cards of their own; the 93 summon-only are unit definitions that are not rows of the
+  card table at all - a Barbarian is what *Barbarians* puts on the board, a BalloonBomb is what a *Balloon* drops,
+  and no hand can play either. Counts from the census against `cards-160635007-20261103.json` FNV-1a 64
+  576dcd7ed0214abd. The default card list holds every card that loads, the Miner, the Goblin Drill and the Mirror
+  included. A clone reads the same table: it is committed rather than generated.
+  Card ids are those of the 15.535 table (`cards.CARD_TABLE = "client15535"`, `cards.json`), which loads all
+  145 of its cards, the event-only ones included (189 loadable, 0 rejected, 90 summon-only, against `cards.json`
+  FNV-1a 64 803ec02c7eac9fd3; its lists are pinned row by row in `crates/royalesim/tests/loadable_census.rs`,
+  which CI runs). The 16.635 table's card list is that one's less its last two ids. The 2018 table, 78 cards,
+  is still built beside them and still used by tests.
+- Evolved and hero forms for sixty-three special cards on the 16.635 table: the Evo Electro Giant, the Evo Giant,
+  the Evo Mirror, the Hero Ice Wizard and the Hero Electro Wizard (see [Mechanics](mechanics.md)), and the
+  fifty-eight the 15.535 table also has: Evo Cannon, Evo Skeletons, Evo Musketeer, Evo
   Elite Barbarians, Evo Zap, Evo Battle Ram, Evo Inferno Dragon, Evo Baby Dragon, Evo Royal Ghost,
   Evo Skeleton Army, Evo Giant Snowball, Evo Skeleton Barrel, Evo Mortar, Evo Royal Hogs, Evo Minion Horde, Evo Tesla, Evo Royal Recruits, Evo Wizard, Evo Knight, Evo Barbarians, Evo Bomber, Evo Valkyrie, Evo Archer, Evo Royal Giant, Evo Mega Knight, Evo P.E.K.K.A., Evo Bats, Evo Wall Breakers, Evo Ice Spirits, Evo Firecracker, Evo Witch, Evo Goblin Cage, Evo Executioner, Evo Goblin Giant, Evo Princess, Evo Hunter, Evo Dart Goblin, Evo Furnace, Evo Electro Dragon, Evo Goblin Drill, Evo Goblin Barrel, Evo Lumberjack, Hero Musketeer, Hero Ice Golem, Hero Berserker, Hero Balloon,
   Hero Valkyrie, Hero Wizard, Hero Mini P.E.K.K.A., Hero Knight, Hero Mega Minion, Hero Giant, Hero Magic
@@ -563,8 +562,8 @@ Working:
 
 Not modelled yet, in plain words:
 
-- The 18 cards in `thin_slice` (`data/derived/cards.json`) are the ones the engine has been
-  checked on. For the other cards it loads from the 15.535 table, only some rules are measured
+- The 18 cards in the card table's `thin_slice` are the ones the engine has been
+  checked on. For the other cards it loads, only some rules are measured
   against recordings, such as the Inferno damage ramp and the Mortar's minimum range. A few of
   those cards show up in tests of one mechanic, such as the Golem's death spawn. Some, such as the Mega Knight, carry a
   mechanic the engine does not read, and a deck of 8 drawn at random from everything it plays
@@ -572,9 +571,9 @@ Not modelled yet, in plain words:
 - Event-only morphs and air units beyond flying straight at their target. For card forms and tower troop equipment,
   see [Mechanics](mechanics.md) and [Python API](api.md).
 - The growing damage of the Inferno Tower and the Inferno Dragon on the 2018 table. That table
-  has no columns for it, so there the Infernos keep their first damage. (On the 15.535 table the
-  growing damage and the Mortar's minimum range run since `126992a`, measured on the 16.402
-  corpus.)
+  has no columns for it, so there the Infernos keep their first damage. (On the 15.535 and 16.635
+  tables the growing damage and the Mortar's minimum range run, since `126992a`, measured on the
+  16.402 corpus.)
 - One known collision defect: a unit overlapping several obstacles gets the push-outs summed
   instead of one chosen. The 47-tick overlap was retired on 2026-09-22 (docs/mechanics.md, Known
   defects).

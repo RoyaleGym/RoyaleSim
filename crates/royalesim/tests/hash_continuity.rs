@@ -51,7 +51,7 @@
 //! card's behaviour on purpose records at itself once the movement is named, so the
 //! next change is held to the new battles.
 //!
-//! THE TABLES. data/derived/cards.json (the 15.535.29 table the engine loads) and
+//! THE TABLES. data/derived/cards.json (the 15.535.29 table, cards.CARD_TABLE = client15535) and
 //! data/derived/cards-2018.json (tools/extract_cards.py --vintage 2018). The record
 //! holds one entry per table `version`. This file does not go through
 //! `common::cards()`, which panics without cards.json: a table that is absent, or that

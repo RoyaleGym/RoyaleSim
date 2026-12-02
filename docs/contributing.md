@@ -65,12 +65,13 @@ Copy-Item data\derived\cards-15.535.json data\derived\cards.json
 ```
 
 The first writes `data\derived\cards-2018.json`. The second puts the 15.535.29 table in
-`data\derived\cards.json`, which is the file the engine loads. So in this recipe `cards.json`
-comes from a copy, not from an extractor. Do not write the 2018 table over `cards.json`: the
+`data\derived\cards.json`, the file the Rust tests load and a battle runs under `cards.CARD_TABLE =
+"client15535"` (by default a battle runs the committed 16.635 table, `cards-160635007-20261103.json`).
+So in this recipe `cards.json` comes from a copy, not from an extractor. Do not write the 2018 table over `cards.json`: the
 ledger's measured card values (`cards.CLIENT16402_VALUES`) correct the 15.535.29 table and no
 other, so on the 2018 table they do not apply.
 
-Both files are needed. The engine reads `cards.json`, and some tests load `cards-2018.json` by
+Both files are needed. The Rust tests read `cards.json`, and some tests load `cards-2018.json` by
 that name (`crates/royalesim/tests/charge.rs`, `crates/royalesim/tests/loadable_census.rs` and
 `tests/test_card_reads.py` among them). Two Rust tests about the 15.535 table itself read it from
 `cards.json`, so the copy is what they need: `tests/levels.rs` (the level ladder against recorded
@@ -185,10 +186,11 @@ catalogue needs the built extension module, and the per-object pass needs
   against that pack's `spells_*.csv` row order. Their committed fixtures stand on their own; only
   re-deriving them needs the inputs.
 - The replay sample `crates/royalesim/tests/fixtures/replay/sample.json` is the recording
-  `20260920-003751-B`, cut at tick 1440. This line checks that it is current:
+  `20260920-003751-B`, cut at tick 1440, made on the 15.535.29 card table (`--table 15.535.29`; the
+  tool's default is the table a battle runs). This line checks that it is current:
 
   ```
-  ROYALELIVE_REPORTS=<the recordings folder> python tools/make_replay_fixture.py 20260920-003751-B --until-tick 1440 --check crates/royalesim/tests/fixtures/replay/sample.json
+  ROYALELIVE_REPORTS=<the recordings folder> python tools/make_replay_fixture.py 20260920-003751-B --until-tick 1440 --table 15.535.29 --check crates/royalesim/tests/fixtures/replay/sample.json
   ```
 
   It prints `is current` or `STALE`. To rebuild the sample, put `--out <dir>` in place of

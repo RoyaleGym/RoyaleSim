@@ -107,8 +107,10 @@ jobs:
       - name: the tools the README's install names
         run: python -m pip install maturin pytest hypothesis ruff numpy msgspec mypy
 
-      # The README's stage 3. The copy line is what gives a runner the card table this project
-      # is calibrated against; the 2018 table is built beside it because tests load it by name.
+      # The README's stage 3. The copy line puts the 15.535.29 table at cards.json, which the Rust
+      # tests and a battle under cards.CARD_TABLE = "client15535" read (a default battle runs the
+      # committed 16.635 table since RoyaleSim 0.1.65); the 2018 table is built beside it because
+      # tests load it by name.
       - name: stage 3, generate the data files
         shell: bash
         working-directory: RoyaleSim
@@ -160,12 +162,14 @@ jobs:
             args: ""
           # THE SAME REPO AGAIN, ON THE OTHER CARD TABLE, and it is not a duplicate. Six of
           # gym's cross-engine comparisons skip under the row above because MockEngine reads
-          # the 2018 raw CSVs while the compiled engine reads `cards.json`, which stage 3
-          # fills with the 15.535 table -- so a comparison between them would measure the
-          # DATA rather than the engines, and the skip is correct. The engine re-reads
-          # `cards.json` every time one is constructed, so writing the 2018 table there moves
-          # the engine's half with NO REBUILD and the comparison becomes engine-against-engine
-          # again. This row exists so that coverage is taken rather than declared away.
+          # the 2018 raw CSVs while the compiled engine reads another table -- so a comparison
+          # between them would measure the DATA rather than the engines, and the skip is
+          # correct. The engine re-reads its table's file every time one is constructed, so
+          # writing the 2018 table at `cards.json` moves the engine's half with NO REBUILD and the
+          # comparison becomes engine-against-engine again. This row exists so that coverage is
+          # taken rather than declared away. SINCE RoyaleSim 0.1.65 that holds only for a battle
+          # under cards.CARD_TABLE = "client15535": a default battle reads
+          # `cards-160635007-20261103.json`, so gym's engine side has to name that table here.
           - repo: RoyaleGym
             cards: "2018"
             args: tests/test_rust_engine.py tests/test_rust_spells.py tests/test_building_footprint.py
