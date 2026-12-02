@@ -11321,6 +11321,16 @@ def throw_effect(h: Tables, name: str, seeker: str, units: dict) -> dict:
         no target, stopped by the tag;
       - the unit's SpawnAreaObject, its landing: one hit (life = pulse) on enemy ground units in `landing.radius_milli`,
         `landing.damage` (level-scaled), `landing.crown_tower_damage_percent`.
+    THE TARGET INDICATOR is display, and two shapes of it are read, each whole (any other stops the build):
+      - through client 16.635: the seeker's per-target action plays it on the pick (an effect), and the projectile's
+        OnHitTargetAction, a tag held a moment on what it hit (one the client's tag list keeps for the indicator
+        alone), stops it; the projectile's OnStartingAction is the ramp itself;
+      - client 17.456: the seeker's per-target action is an empty group, the projectile has no OnHitTargetAction, and
+        its OnStartingAction is a group, every entry at 0, of the same ramp and an effect that plays the indicator on
+        the projectile's own target. The spawner throws an [EXT] of the old projectile that names only its Base and
+        that start; its other columns are the base row's.
+    Both give the same block: the ramp starts with the projectile either way (an entry at 0 is the group's start,
+    actions.SUB_ACTIONS_DELAY; a group with no SubActionsDelay is read as every entry at 0, as everywhere).
     The unit is added to `units`."""
     import math
 
@@ -11329,6 +11339,11 @@ def throw_effect(h: Tables, name: str, seeker: str, units: dict) -> dict:
     def need(cond: bool, what: str) -> None:
         if not cond:
             raise SystemExit(f"hero ability {name}: {what}")
+
+    def empty_group(n) -> bool:
+        a = acts.get(n) if isinstance(n, str) else None
+        return (a is not None and a["ClassType"] == "ActionGroup" and _present(a) == {"ClassType"}
+                and acts.set_fields.get(n, set()) <= GROUP_KEYS and not _action_list(acts, n, "SubActions"))
 
     sk = _one_action(acts, seeker, "ActionRunActionListOnObjectsInShapeWithPrio", THROW_SEEKER_KEYS)
     need(sk["OncePerTarget"] is True and sk["TargetSelectionMode"] == "Closest" and sk["TargetFilter"] == THROW_FILTER
@@ -11339,7 +11354,10 @@ def throw_effect(h: Tables, name: str, seeker: str, units: dict) -> dict:
     shape = h.shapes.get(sk["Shape"]) if isinstance(sk["Shape"], str) else None
     need(shape is not None and shape.get("ClassType") == "Circle" and isinstance(shape.get("Radius"), int),
          f"the seeker's Shape {sk['Shape']!r} is not a circle")
-    need(_cosmetic_action(acts, sk["Actions"]), "the seeker's per-target action is not an effect")
+    # The indicator's shape (the docstring): the seeker plays it (through 16.635) or the projectile does (17.456).
+    seeker_shows = _cosmetic_action(acts, sk["Actions"])
+    need(seeker_shows or (_action_list(acts, seeker, "Actions") == [sk["Actions"]] and empty_group(sk["Actions"])),
+         "the seeker's per-target action is not an effect")
     group = group_subactions(h, sk["ActionOnSelfWhenTriggered"], f"hero ability {name} activation")
     classes = [acts.get(n)["ClassType"] for n, _ in group]
     need(classes == ["ActionWithDuration", "ActionRunForcedAnimationOnce", "ActionWriteResolverResultToContext",
@@ -11361,14 +11379,35 @@ def throw_effect(h: Tables, name: str, seeker: str, units: dict) -> dict:
     pname = spawner["SpawnData"]
     pr = pt.get(pname)
     need(pr is not None, f"no projectile row {pname}")
+    fields = pt.set_fields.get(pname, set())
+    # 17.456: an [EXT] of the old projectile naming its Base and its start alone; read as the base row's columns with
+    # that start over them.
+    if "Base" in fields:
+        base = str(pr["Base"]).removeprefix("PROJECTILE.")
+        need(pr["Base"] == f"PROJECTILE.{base}" and base != pname and pt.get(base) is not None
+             and "Base" not in pt.set_fields.get(base, set()) and fields <= {"Base", "OnStartingAction"},
+             f"the projectile {pname} is not an [EXT] of a projectile row that names only its start")
+        fields = (pt.set_fields.get(base, set()) | fields) - {"Base"}
     off = {k: pr.get(k) for k, v in THROW_PROJECTILE_PINNED.items() if pr.get(k) != v}
-    unread = pt.set_fields.get(pname, set()) - set(THROW_PROJECTILE_PINNED) - THROW_PROJECTILE_COSMETIC - {
+    unread = fields - set(THROW_PROJECTILE_PINNED) - THROW_PROJECTILE_COSMETIC - {
         "SpawnCharacter", "SpawnCharacterDeployTime", "OnStartingAction", "OnHitTargetAction"}
     need(not off and not unread, f"the projectile reads {off} off, {sorted(unread)} unread")
-    tag_keys = {"ClassType", "ActionDuration", "GameTagsToSet"}
-    need(_one_action(acts, pr["OnHitTargetAction"], "ActionWithDuration", tag_keys) is not None,
-         "the projectile's OnHitTargetAction is not a tag")
-    ramp = _one_action(acts, pr["OnStartingAction"], "ActionInterval",
+    ramp_name = pr["OnStartingAction"]
+    if seeker_shows:
+        tag_keys = {"ClassType", "ActionDuration", "GameTagsToSet"}
+        need(_one_action(acts, pr["OnHitTargetAction"], "ActionWithDuration", tag_keys) is not None,
+             "the projectile's OnHitTargetAction is not a tag")
+    else:
+        # 17.456: the projectile plays the indicator itself, from its start group, beside the ramp.
+        need(pr["OnHitTargetAction"] is None, "the projectile's OnHitTargetAction beside an empty seeker action")
+        got = _group_leaves(acts, ramp_name) if isinstance(ramp_name, str) else None
+        need(got is not None and acts.set_fields.get(ramp_name, set()) <= GROUP_KEYS and all(d == 0 for d in got[1]),
+             f"the projectile's start {ramp_name!r} is not a group at 0")
+        ivs = [s for s in got[0] if acts.get(s)["ClassType"] == "ActionInterval"]
+        need(len(got[0]) == 2 and len(ivs) == 1 and all(_cosmetic_action(acts, s) for s in got[0] if s not in ivs),
+             f"the projectile's start group runs {got[0]}, not the ramp and the indicator")
+        ramp_name = ivs[0]
+    ramp = _one_action(acts, ramp_name, "ActionInterval",
                        {"ClassType", "StartCounterAt", "Interval", "ActionToExecute"})
     rsubs = group_subactions(h, ramp["ActionToExecute"], f"hero ability {name} ramp")
     need(len(rsubs) == 2 and all(d == 0 for _, d in rsubs), f"the ramp group {rsubs}")
