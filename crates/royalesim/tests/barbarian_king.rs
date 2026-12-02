@@ -6,8 +6,8 @@
 //! rows do not settle is a ledger key at `hypothesis`, its value the reading the rows and the measured champions argue for.
 //!   - His row: 1375 hitpoints and 136 damage at level 1, a swing every 1500 ms (LoadTime 1000), range 1600, sight 5500,
 //!     the Knight's speed (60), radius 750, mass 18, no pushback, ground targets only, a 1000 ms deploy.
-//!   - His button: 3 elixir, one use, CastTime 1200, TriggerDelay 300, KeepCurrentTarget. On the trigger T, the press P
-//!     + 6 (combat.ARC_PULL_TRIGGER), two areas go down 2000 ahead of him (actions.TEAM_Y_DIRECTION). The pull area claims
+//!   - His button: 3 elixir, one use, CastTime 1200, TriggerDelay 300, KeepCurrentTarget. On the trigger T, six ticks
+//!     after the press P (combat.ARC_PULL_TRIGGER), two areas go down 2000 ahead of him (actions.TEAM_Y_DIRECTION). The pull area claims
 //!     every enemy troop, air or ground, whose centre is within 5500 and its own radius of its point on T + 1, and on
 //!     S = T + 2 stuns each 700 ms and carries it in 14 equal steps (S + 1 .. S + 14) to the point of a ring of 800 about
 //!     the area's point on the line to where it stood, where a 250 ms stun lands (status.ARC_PULL_CLOCK,
