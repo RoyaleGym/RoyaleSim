@@ -29,7 +29,6 @@
 #![allow(unexpected_cfgs)]
 mod common;
 
-use common::*;
 use royalesim::card::CardDb;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, DeployError, IllegalTroopTap, TapRefusal};
