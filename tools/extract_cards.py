@@ -1081,6 +1081,10 @@ def route_sections(t: Tables, p: Path, doc: dict, label: str) -> None:
                 t.variables.update({n: f for n, f in body.items() if isinstance(f, dict)})
             if section == "SHAPE" and isinstance(body, dict):
                 t.shapes.update({n: f for n, f in body.items() if isinstance(f, dict)})
+            # 17.456 on: a champion's [TARGET_RESOLVER.*] (the Barbarian King's pull picks its targets through one), by
+            # name, as the hero pass keeps the hero files' (`overlay_hero_files`); only `champion_arc_pull` reads it.
+            if section == "TARGET_RESOLVER" and isinstance(body, dict):
+                t.resolvers.update({n: f for n, f in body.items() if isinstance(f, dict)})
             # A champion's [ABILITY.*] is read by name by `champion_dash_chain` (the hero forms' are the hero
             # pass's, `overlay_hero_files`); nothing else reads it.
             if section == "ABILITY" and isinstance(body, dict):
@@ -5301,6 +5305,312 @@ def champion_tether(t, unit: str, second: str | None) -> dict | None:
     }
 
 
+# THE ARC PULL (17.456: the Barbarian King's BarbarianKing_Ability; `champion_arc_pull`): every column the reader takes
+# off the ability, and those that only show (the cast's facing, the charging effect, the popover).
+ARC_PULL_ABILITY_READ = {
+    "IsChampion", "CastTime", "TriggerDelay", "RefundWindow", "ManaCost", "MaxCharges", "Cooldown",
+    "KeepCurrentTarget", "OnActivationAction", "Name", "Stats", "StatsTags",
+}
+ARC_PULL_ABILITY_COSMETIC = {"CastOrientationAngleExpression", "DeployedEffectAbsolutePositionToParent",
+                             "PopoverIconExportName", "PopoverIconFileName"}
+# A ONE-USE BUTTON: one charge whose Cooldown outlasts any battle, read as no recharge (`cooldown_ms` null).
+ONE_USE_COOLDOWN_MS = 999999
+# The two areas' point (and the pull's destination): the King's x, and his y less dy x team_y_direction(his side)
+# (calibration actions.TEAM_Y_DIRECTION gives the sign).
+ARC_PULL_POINT_Y = re.compile(r"^y - (\d+) \* team_y_direction\(team_index\)$")
+ARC_PULL_SPAWN_KEYS = {"ClassType", "SpawnType", "SpawnData", "XPositionExpression", "YPositionExpression"}
+ARC_PULL_ROOT_KEYS = {"ClassType", "ActionDuration", "GameTagsToSet"}
+ARC_PULL_AREA_KEYS = {"Rarity", "Radius", "LifeDuration", "OnStartingAction"}
+ARC_PULL_SLASH_KEYS = {"Rarity", "Radius", "LifeDuration", "Filter", "HitSpeed", "HitSpeedOffset", "Damage",
+                       "StatsTags"}
+ARC_PULL_START_KEYS = {"ClassType", "ContextMode", "SubActions", "SubActionsDelay"}
+ARC_PULL_CLAIM_KEYS = {"ClassType", "Resolver", "Amount", "ResultKey", "LockDurationExpression"}
+ARC_PULL_EXECUTE_KEYS = {"ClassType", "Key", "ActionToExecute", "AbortIfInstigatorDies"}
+ARC_PULL_YANK_KEYS = {
+    "ClassType", "TimeExpression", "XPositionExpression", "YPositionExpression", "DestinationMode", "PeakHeight",
+    "PeakHeightCap", "LandingSpread", "TargetListKey", "SpreadRadiusExpression", "AvoidWaterOnLanding",
+    "AvoidBlockedTilesOnLanding", "OnPullStartAction", "OnLandingAction", "AbortIfInstigatorDies",
+}
+ARC_PULL_STUN_KEYS = {"ClassType", "SpawnType", "SpawnData", "SpawnTime", "AbortIfInstigatorDies", "StatsTags"}
+ARC_PULL_LOCK = re.compile(r"^(\w+) \+ (\d+)$")
+ARC_PULL_STRATEGY = ["RESOLVER_STRATEGY_CLOSEST_TARGET"]
+# The pull's and the slash's target filters: enemy characters less these categories, passing over these tags.
+ARC_PULL_FILTER_EXCLUDES = {"Hidden", "Underground", "NoHitpointComponent", "DashImmune"}
+ARC_PULL_FILTER_TAGS = {"NO_CHECKAVOIDANCE", "NO_CHECKCOLLISIONS", "UNTARGETABLE", "DASHING"}
+# The rage quest (`rage_quest`): the keys of its listener, its count and its payoff group.
+RAGE_QUEST_LISTEN_KEYS = {"ClassType", "ActionToRunOnAcceptedCard", "AcceptedOwners", "ForceStopIfTrue"}
+RAGE_QUEST_COUNT_KEYS = {"ClassType", "Variable", "Value", "ExecuteIfTrue", "NextAction", "NextActionWait"}
+RAGE_QUEST_DONE_KEYS = {"ClassType", "SubActions", "SubActionsDelay", "ExecuteIfTrue"}
+RAGE_QUEST_STOP = re.compile(r"^(\w+) >= (\w+)$")
+RAGE_QUEST_CLASSES = {"ActionGroup", "ActionPlayEffect", "ActionRunOnCardDeploy", "ActionSetVariable", "ActionSpawn"}
+
+
+def arc_pull_filter(t, name) -> dict | None:
+    """17.456: an arc pull's or its slash's target filter, read exactly: enemy characters (MatchTeamEnemy,
+    MatchTypeCharacters) less categories of ARC_PULL_FILTER_EXCLUDES, passing over tags of ARC_PULL_FILTER_TAGS, as
+    {name, excludes, tags}. None for any other shape."""
+    f = t.filters.get(name) if isinstance(name, str) else None
+    if f is None or set(f) != {"MatchTeamEnemy", "MatchTypeCharacters", "Filters", "FilterTags"}:
+        return None
+    if f["MatchTeamEnemy"] is not True or f["MatchTypeCharacters"] is not True:
+        return None
+    excl = f["Filters"] if isinstance(f["Filters"], list) else None
+    tags = [s.strip() for s in f["FilterTags"].split(",") if s.strip()] if isinstance(f["FilterTags"], str) else None
+    if excl is None or tags is None or not set(excl) <= ARC_PULL_FILTER_EXCLUDES \
+            or not set(tags) <= ARC_PULL_FILTER_TAGS:
+        return None
+    return {"name": name, "excludes": sorted(excl), "tags": sorted(tags)}
+
+
+def rage_quest(t, row) -> dict | None:
+    """17.456: THE BARBARIAN KING'S RAGE QUEST (his row's OnStartingAction), read whole, or None for any other shape.
+    A group, at 0, of one ActionRunOnCardDeploy that takes each card its side's enemy plays (AcceptedOwners
+    EnemyOnly) until its count reaches the requirement (ForceStopIfTrue `count >= requirement`). Each play adds one to
+    the count (a VARIABLE, default 0) while it is below the requirement (a VARIABLE's DefaultValue: `required`), and
+    the play that makes the two equal runs a group, at 0, of one buff on him for its SpawnTime (`buff`, `buff_ms`)
+    and effects."""
+    acts = t["actions"]
+    start = row["OnStartingAction"] if isinstance(row, Row) and "OnStartingAction" in row.columns else None
+    got = _group_leaves(acts, start) if isinstance(start, str) else None
+    if got is None or len(got[0]) != 1 or got[1] != [0]:
+        return None
+    ln = got[0][0]
+    listen = acts.get(ln)
+    if listen["ClassType"] != "ActionRunOnCardDeploy" or acts.set_fields.get(ln) != RAGE_QUEST_LISTEN_KEYS \
+            or listen["AcceptedOwners"] != "EnemyOnly":
+        return None
+    m = RAGE_QUEST_STOP.fullmatch(listen["ForceStopIfTrue"] or "")
+    if m is None:
+        return None
+    var, req = m.group(1), m.group(2)
+    if var not in t.variables or t.variables[var].get("DefaultValue", 0) != 0:
+        return None
+    required = (t.variables.get(req) or {}).get("DefaultValue")
+    if not isinstance(required, int) or isinstance(required, bool) or required <= 0:
+        return None
+    un = listen["ActionToRunOnAcceptedCard"]
+    up = acts.get(un) if isinstance(un, str) else None
+    if up is None or up["ClassType"] != "ActionSetVariable" or acts.set_fields.get(un) != RAGE_QUEST_COUNT_KEYS:
+        return None
+    if up["Variable"] != var or up["Value"] != f"{var} + 1" or up["ExecuteIfTrue"] != f"{var} < {req}" \
+            or up["NextActionWait"] is not True:
+        return None
+    dn = up["NextAction"]
+    done = acts.get(dn) if isinstance(dn, str) else None
+    if done is None or acts.set_fields.get(dn) != RAGE_QUEST_DONE_KEYS or done["ExecuteIfTrue"] != f"{var} == {req}":
+        return None
+    leaves = _group_leaves(acts, dn)
+    if leaves is None or any(leaves[1]):
+        return None
+    spawns = [s for s in leaves[0] if not _cosmetic_action(acts, s)]
+    if len(spawns) != 1:
+        return None
+    sp = acts.get(spawns[0])
+    if sp["ClassType"] != "ActionSpawn" or sp["SpawnType"] != "BuffType" \
+            or acts.set_fields.get(spawns[0]) != {"ClassType", "SpawnType", "SpawnData", "SpawnTime"}:
+        return None
+    buff = norm_buff(t, sp["SpawnData"])
+    if buff is None or not isinstance(sp["SpawnTime"], int) or isinstance(sp["SpawnTime"], bool) \
+            or sp["SpawnTime"] <= 0:
+        return None
+    return {"required": required, "accepted_owners": "EnemyOnly", "buff": buff, "buff_ms": sp["SpawnTime"]}
+
+
+def champion_arc_pull(t, unit: str) -> dict | None:
+    """17.456: THE BUTTON OF A CHAMPION WHOSE PRESS PULLS ITS ENEMIES IN (the Barbarian King's BarbarianKing_Ability),
+    read whole, or None for any other shape (the card then loads as a plain troop). One use: one charge whose
+    Cooldown outlasts a battle. Its OnActivationAction is a group, every step at 0, of two ActionSpawnToLocation of an
+    area at one point (the King's x; his y - `ahead_milli` x team_y_direction) and one ActionWithDuration that roots
+    him (`root_ms`, NO_MOVE_ALLOW_ATTRACT).
+      - The PULL area (Radius, LifeDuration; its OnStartingAction a group in a context of its own): at `claim_ms` it
+        claims, through a resolver (a Circle of `radius_milli`, its filter, the closest first, `max_targets` at most),
+        the enemies the pull takes, each locked `lock_ms`; at `yank_ms` each is pulled (ActionArcPullToPosition) in an
+        arc of `pull_ms` (a VARIABLE's DefaultValue) to the area's point, fixed at the start (DestinationMode Frozen),
+        landing on a ring of `ring_milli` about it (LandingSpread Ring) off water and blocked tiles; the pull's start
+        hangs `air_stun` for `air_stun_ms`, its landing `land_stun` for `land_stun_ms`. The arc's peak only shows.
+      - The SLASH area (`slash`, a hero area's shape): one hit of its Damage on its filter's enemies within its Radius,
+        HitSpeedOffset into its life (its HitSpeed outlasts the life); no TowerDamage, so a crown tower takes it whole.
+        Put down to a location, it is no child of the King's: it outlives him (`stay_after_parent_dies`).
+    His row's start is his rage quest (`rage_quest`), read into the effect. Any other column or shape gives None."""
+    row = t["characters"].get(unit)
+    name = row["Ability"] if isinstance(row, Row) and "Ability" in row.columns else None
+    a = t.abilities.get(name) if isinstance(name, str) else None
+    if a is None or set(a) - ARC_PULL_ABILITY_READ - ARC_PULL_ABILITY_COSMETIC - DEFLECT_ABILITY_COSMETIC:
+        return None
+    if a.get("IsChampion") is not True or a.get("MaxCharges") != 1 or a.get("Cooldown") != ONE_USE_COOLDOWN_MS:
+        return None
+
+    def whole(v, low: int = 0) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool) and v >= low
+
+    acts, atb = t["actions"], t["area_effect_objects"]
+    on = a.get("OnActivationAction")
+    got = _group_leaves(acts, on) if isinstance(on, str) else None
+    if got is None or any(got[1]) or len(got[0]) != 3:
+        return None
+    spawns = [s for s in got[0] if acts.get(s)["ClassType"] == "ActionSpawnToLocation"]
+    roots = [s for s in got[0] if acts.get(s)["ClassType"] == "ActionWithDuration"]
+    if len(spawns) != 2 or len(roots) != 1:
+        return None
+    dys, made = set(), []
+    for s in spawns:
+        sa = acts.get(s)
+        m = ARC_PULL_POINT_Y.fullmatch(sa["YPositionExpression"] or "")
+        if acts.set_fields.get(s) != ARC_PULL_SPAWN_KEYS or sa["SpawnType"] != "AreaEffectType" \
+                or sa["XPositionExpression"] != "x" or m is None or atb.get(sa["SpawnData"]) is None:
+            return None
+        dys.add(int(m.group(1)))
+        made.append(sa["SpawnData"])
+    if len(dys) != 1:
+        return None
+    root = acts.get(roots[0])
+    if acts.set_fields.get(roots[0]) != ARC_PULL_ROOT_KEYS or root["GameTagsToSet"] != "NO_MOVE_ALLOW_ATTRACT" \
+            or not whole(root["ActionDuration"], 1):
+        return None
+    pulls = [n for n in made if atb.get(n)["OnStartingAction"] is not None]
+    slashes = [n for n in made if n not in pulls]
+    if len(pulls) != 1 or len(slashes) != 1:
+        return None
+    pn, sn = pulls[0], slashes[0]
+    pa, sa_ = atb.get(pn), atb.get(sn)
+    if atb.set_fields.get(pn) != ARC_PULL_AREA_KEYS or not whole(pa["Radius"], 1) or not whole(pa["LifeDuration"], 1):
+        return None
+    # The pull area's start: the claim, the pulls, an effect.
+    sg = pa["OnStartingAction"]
+    leaves = _group_leaves(acts, sg) if isinstance(sg, str) else None
+    if leaves is None or acts.set_fields.get(sg) != ARC_PULL_START_KEYS or acts.get(sg)["ContextMode"] != "Create":
+        return None
+    by: dict[str, list[tuple[str, int]]] = {}
+    for s, d in zip(*leaves, strict=True):
+        if not _cosmetic_action(acts, s):
+            by.setdefault(acts.get(s)["ClassType"], []).append((s, d))
+    if set(by) != {"ActionClaimLocksOnResolvedGameObjects", "ActionRunActionOnObjectsInContext"} \
+            or any(len(v) != 1 for v in by.values()):
+        return None
+    (cn, claim_ms), = by["ActionClaimLocksOnResolvedGameObjects"]
+    (en, yank_ms), = by["ActionRunActionOnObjectsInContext"]
+    claim, execute = acts.get(cn), acts.get(en)
+    if acts.set_fields.get(cn) != ARC_PULL_CLAIM_KEYS or acts.set_fields.get(en) != ARC_PULL_EXECUTE_KEYS:
+        return None
+    if not whole(claim_ms) or not whole(yank_ms) or yank_ms < claim_ms or not whole(claim["Amount"], 1) \
+            or execute["Key"] != claim["ResultKey"] or execute["AbortIfInstigatorDies"] is not False:
+        return None
+    res = t.resolvers.get(claim["Resolver"]) if isinstance(claim["Resolver"], str) else None
+    if res is None or set(res) != {"Shape", "Filter", "StrategyList"} or res["StrategyList"] != ARC_PULL_STRATEGY:
+        return None
+    shape = t.shapes.get(res["Shape"]) if isinstance(res["Shape"], str) else None
+    pull_filter = arc_pull_filter(t, res["Filter"])
+    if shape is None or shape.get("ClassType") != "Circle" or shape.get("Radius") != pa["Radius"] \
+            or pull_filter is None:
+        return None
+    # Each pulled unit: an effect and the arc, at 0.
+    xg = execute["ActionToExecute"]
+    xl = _group_leaves(acts, xg) if isinstance(xg, str) else None
+    if xl is None or any(xl[1]) or acts.set_fields.get(xg) != ARC_PULL_START_KEYS \
+            or acts.get(xg)["ContextMode"] != "Inherit":
+        return None
+    yanks = [s for s in xl[0] if not _cosmetic_action(acts, s)]
+    if len(yanks) != 1 or acts.get(yanks[0])["ClassType"] != "ActionArcPullToPosition" \
+            or acts.set_fields.get(yanks[0]) != ARC_PULL_YANK_KEYS:
+        return None
+    y = acts.get(yanks[0])
+    dur_var = y["TimeExpression"]
+    pull_ms = (t.variables.get(dur_var) or {}).get("DefaultValue") if isinstance(dur_var, str) else None
+    lock = ARC_PULL_LOCK.fullmatch(claim["LockDurationExpression"] or "")
+    ring = y["SpreadRadiusExpression"]
+    if not whole(pull_ms, 1) or lock is None or lock.group(1) != dur_var or not isinstance(ring, str) \
+            or not ring.isdigit():
+        return None
+    if y["XPositionExpression"] != "x" or y["YPositionExpression"] != "y" or y["DestinationMode"] != "Frozen" \
+            or y["LandingSpread"] != "Ring" or y["TargetListKey"] != claim["ResultKey"] \
+            or y["AbortIfInstigatorDies"] is not False or not whole(y["PeakHeight"]) \
+            or not whole(y["PeakHeightCap"]) or not isinstance(y["AvoidWaterOnLanding"], bool) \
+            or not isinstance(y["AvoidBlockedTilesOnLanding"], bool):
+        return None
+
+    def stun(sn_: str):
+        s_ = acts.get(sn_) if isinstance(sn_, str) else None
+        if s_ is None or s_["ClassType"] != "ActionSpawn" or s_["SpawnType"] != "BuffType" \
+                or acts.set_fields.get(sn_, set()) - ARC_PULL_STUN_KEYS \
+                or s_["AbortIfInstigatorDies"] is not False or not whole(s_["SpawnTime"], 1):
+            return None
+        b_ = norm_buff(t, s_["SpawnData"])
+        return None if b_ is None else (b_, s_["SpawnTime"])
+
+    air, land = stun(y["OnPullStartAction"]), stun(y["OnLandingAction"])
+    if air is None or land is None:
+        return None
+    # The slash: one hit, HitSpeedOffset into a life its HitSpeed outlasts.
+    slash_filter = arc_pull_filter(t, sa_["Filter"])
+    if atb.set_fields.get(sn) != ARC_PULL_SLASH_KEYS or slash_filter is None or not whole(sa_["Damage"], 1) \
+            or not whole(sa_["Radius"], 1) or not whole(sa_["LifeDuration"], 1) \
+            or not whole(sa_["HitSpeedOffset"], 1) or not whole(sa_["HitSpeed"], 1) \
+            or sa_["HitSpeed"] < sa_["LifeDuration"] or sa_["HitSpeedOffset"] >= sa_["LifeDuration"] \
+            or sa_.get("TowerDamage") is not None:
+        return None
+    quest = rage_quest(t, row)
+    ints = [a.get(k) for k in ("CastTime", "TriggerDelay", "ManaCost")]
+    if quest is None or not all(whole(v) for v in ints):
+        return None
+    cast_ms, trigger_ms, mana = ints
+    return {
+        "name": a.get("Name", name),
+        "mana_cost": mana,
+        "max_charges": 1,
+        # One use: its Cooldown outlasts the battle (ONE_USE_COOLDOWN_MS).
+        "cooldown_ms": None,
+        "cast_ms": cast_ms,
+        "trigger_delay_ms": trigger_ms,
+        **({"refund_window_ms": a["RefundWindow"]} if a.get("RefundWindow") is not None else {}),
+        "keep_current_target": a.get("KeepCurrentTarget") is True,
+        "is_champion": True,
+        "effect": {
+            "kind": "arc_pull",
+            "ahead_milli": dys.pop(),
+            "radius_milli": pa["Radius"],
+            "area_life_ms": pa["LifeDuration"],
+            "filter": pull_filter,
+            "max_targets": claim["Amount"],
+            "claim_ms": claim_ms,
+            "yank_ms": yank_ms,
+            "pull_ms": pull_ms,
+            "lock_ms": pull_ms + int(lock.group(2)),
+            "peak_height_milli": y["PeakHeight"],
+            "peak_height_cap_milli": y["PeakHeightCap"],
+            "ring_milli": int(ring),
+            "avoid_water": y["AvoidWaterOnLanding"],
+            "avoid_blocked_tiles": y["AvoidBlockedTilesOnLanding"],
+            "air_stun": air[0],
+            "air_stun_ms": air[1],
+            "land_stun": land[0],
+            "land_stun_ms": land[1],
+            "root_ms": root["ActionDuration"],
+            "slash": {
+                "name": sn,
+                "life_ms": sa_["LifeDuration"],
+                "hit_speed_ms": sa_["HitSpeed"],
+                "hit_speed_offset_ms": sa_["HitSpeedOffset"],
+                "damage": sa_["Damage"],
+                # No damage type: the area scales with the King's level, as every ability area does.
+                "damage_level_scaling": True,
+                "crown_tower_damage_percent": ct_percent(sa_["CrownTowerDamagePercent"]),
+                "radius_milli": sa_["Radius"],
+                "hits_ground": flag(sa_, "HitsGround"),
+                "hits_air": flag(sa_, "HitsAir"),
+                "only_enemies": True,
+                "pushback_milli": None,
+                "follow_parent": False,
+                "stay_after_parent_dies": True,
+                "filter": slash_filter,
+                "buff": None,
+                "buff_time_ms": None,
+                "end_area": None,
+            },
+            "rage_quest": quest,
+        },
+    }
+
+
 def raw_filter_columns(filt: dict) -> dict:
     """A filter row as its 15.535 columns: 16.402 lists its exclusions as one Filters list of names, each the Filter*
     column of that name (NoHitpointComponent is FilterIfNoHitpointComponent). A 15.535 row comes back as it was."""
@@ -5515,6 +5825,7 @@ def summon_card(t, rarities, kind, key, s) -> dict:
         or champion_soul_summon(t, res["character"])
         or champion_guard(t, res["character"])
         or champion_tether(t, res["character"], s["SummonCharacterSecond"])
+        or champion_arc_pull(t, res["character"])
     )
     if chain is not None:
         card["ability"] = chain
@@ -5530,6 +5841,10 @@ def summon_card(t, rarities, kind, key, s) -> dict:
         # 16.402: THE SKELETON KING'S OWN GRAPH is his soul count (`soul_script`), read whole into the ability.
         if chain["effect"]["kind"] == "soul_summon" and "soul_flight_ms" in chain["effect"] and g \
                 and not g["spawns"] and set(g["class_types"]) <= SOUL_SCRIPT_CLASSES:
+            card["action_graph"] = None
+        # 17.456: THE BARBARIAN KING'S OWN GRAPH is his rage quest (`rage_quest`), read whole into the ability.
+        if chain["effect"]["kind"] == "arc_pull" and g and set(g["class_types"]) <= RAGE_QUEST_CLASSES \
+                and g["spawns"] == [f"BuffType:{chain['effect']['rage_quest']['buff']['name']}"]:
             card["action_graph"] = None
         # THE LITTLE PRINCE'S RAMP (`champion_ramp`): his row's graph is the ramp, read whole.
         ramp = champion_ramp(t, res["character"]) if chain["effect"]["kind"] == "guard" else None
