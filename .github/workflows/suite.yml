@@ -72,7 +72,8 @@ jobs:
         run: .venv/bin/python -m pip install maturin pytest hypothesis ruff numpy msgspec mypy
 
       # Stage 3, verbatim. The copy line is the one that matters: `cards.json` is the table the
-      # engine loads, and until the owner's 2026-09-23 ruling a clone could only build the 2018
+      # Rust tests load (a battle runs the committed 16.635 table since RoyaleSim 0.1.65, and the
+      # 15.535 one under cards.CARD_TABLE = "client15535"), and until the owner's 2026-09-23 ruling a clone could only build the 2018
       # one, because the 15.535 data existed solely as a decoded asset pack that cannot be
       # redistributed. 32 Rust tests failed on this workflow's first run for exactly that. The
       # DERIVED 15.535 table is committed now -- numbers, not the pack -- so a runner reads what
@@ -184,22 +185,31 @@ jobs:
             echo "commit=$(git rev-parse HEAD)"
             echo "os=${{ matrix.os }}"
             "$py" -c "import royalesim; print('build_commit=%s tree=%s' % royalesim.Battle.provenance())" || true
-            echo "card_table=$("$py" -c "import json;print(json.load(open('data/derived/cards.json'))['version'])")"
-            echo "python_collected=$("$py" -m pytest --collect-only -q 2>/dev/null | tail -1)"
-            # READ FROM THE FILE THE CENSUS STEP WROTE, rather than re-running it. Two runs
-            # of the same measurement can disagree, and a summary quoting a second run of a
-            # figure the log already shows is a second instrument nobody asked for.
+            # THE TABLE A BATTLE RUNS is the ledger's cards.CARD_TABLE (the 16.635 client's since RoyaleSim 0.1.65), not
+            # cards.json, which holds the 15.535.29 table the Rust tests' configs run. The census step censuses the
+            # ledger's table and names its file for it (harness.rs `census_file`); tools/make_replay_fixture.py's
+            # TABLES and `ledger_table` give both names, so this step reads the file that step wrote.
             "$py" -c "
-          import json, pathlib
-          p = pathlib.Path('data/derived/replay/card_census.json')
+          import json, pathlib, sys
+          sys.path.insert(0, 'tools')
+          import make_replay_fixture as m
+          t = m.ledger_table()
+          cards, _, census = m.TABLES[t]
+          v = json.loads(pathlib.Path('data/derived', cards).read_text(encoding='utf-8'))['version']
+          print('card_table=%s (data/derived/%s, version %s)' % (t, cards, v))
+          # READ FROM THE FILE THE CENSUS STEP WROTE, rather than re-running it. Two runs
+          # of the same measurement can disagree, and a summary quoting a second run of a
+          # figure the log already shows is a second instrument nobody asked for.
+          p = pathlib.Path('data/derived/replay', census)
           if p.is_file():
               c = json.loads(p.read_text(encoding='utf-8'))
-              print('card_census=%d loadable, %d rejected, %d summon-only (cards.json %s)' % (
-                  len(c['loadable']), len(c['rejected']), len(c['summon_only']),
+              print('card_census=%d loadable, %d rejected, %d summon-only (%s %s)' % (
+                  len(c['loadable']), len(c['rejected']), len(c['summon_only']), cards,
                   c.get('cards_json_fnv1a64') or 'unhashed'))
           else:
-              print('card_census=NOT TAKEN: the census step did not write it')
+              print('card_census=NOT TAKEN: the census step did not write %s' % p)
           "
+            echo "python_collected=$("$py" -m pytest --collect-only -q 2>/dev/null | tail -1)"
             echo ""
             echo "WHAT THIS RUN COULD NOT CHECK. A runner has no recorded corpus and builds the"
             echo "2018 card table from the tracked tables, so the oracle and replay fixtures skip"

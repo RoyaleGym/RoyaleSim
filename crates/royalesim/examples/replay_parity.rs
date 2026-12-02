@@ -1,7 +1,8 @@
 //! replay_parity -- play recorded real battles through the engine and score the two
 //! per-tick states against each other.
 //!
-//!     cargo run --example replay_parity -- --census                   # what the loader accepts -> data/derived/replay/card_census.json
+//!     cargo run --example replay_parity -- --census                   # what the loader accepts -> data/derived/replay/card_census-<table>.json
+//!                                                                     # (harness.rs `census_file`; card_census.json on the 15.535.29 table)
 //!     cargo run --example replay_parity -- <fixture.replay.json> ...  # one or more fixtures
 //!     cargo run --example replay_parity -- --all [--stride N]         # every fixture in data/derived/replay/, plus the aggregate
 //!     ... [--out <dir>]                                               # default data/derived/replay/results/
@@ -125,7 +126,7 @@ fn run(args: &[String]) -> Result<(), String> {
     // cards.CARD_TABLE: the run's table, from its overrides (the ledger's when it names none).
     let db = CardDb::load_table(royalesim::state::Calib::shipped_with_overrides(&opts.calibration_overrides)?.0.card_table)?;
     if db.source != CardSource::DerivedJson {
-        return Err("cards.json did not load from data/derived (fallback cards are not the game's)".into());
+        return Err(format!("the card table {} did not load from data/derived (fallback cards are not the game's)", table_file(&db)));
     }
     if census_only {
         std::fs::create_dir_all(&replay_dir).map_err(|e| e.to_string())?;

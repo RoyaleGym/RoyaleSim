@@ -11,9 +11,15 @@ copy again), the Evo Cannon's and Evo Firecracker's damage buffs stack by cast (
 Skeletons copy takes no duplication. The Evo Giant's unit and rage areas are new rows. The November table appends
 the Giant and Mirror evolutions in that order. The tests pin both clients' values so a change to the table reader
 cannot move another record unnoticed.
+
+The 2026-10-19 table is no longer committed (its cards.CARD_TABLE arm was removed in RoyaleSim 0.1.65), so the three
+diffs skip where it is absent, a clone and CI included. What runs everywhere, on committed tables only: every 16.635
+value they name is the 16.635 table's own (a None one absent from it), the added records and forms are there, and its
+catalogue is the 16.402 client's install-time table's (data/derived/cards-160402017.json), card for card in order.
 """
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -79,6 +85,38 @@ def load(name: str) -> dict:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
+def committed(name: str) -> dict:
+    """A table this repository commits: its absence is a broken checkout, not a skip."""
+    return json.loads((DERIVED / name).read_text(encoding="utf-8"))
+
+
+#: A path segment naming a list element, as `diff` writes it: key[name] or key[index].
+ELEMENT = re.compile(r"(.+)\[(.+)\]")
+
+
+def value_at(record, path: str):
+    """The leaf at `path`, named as `diff` names it (a list element by its `name`, else by its index), or None where the
+    record has none: the inverse of `diff`'s naming, so its pins can be read off one table alone."""
+    x = record
+    for seg in path.split("/"):
+        m = ELEMENT.fullmatch(seg)
+        key, label = (m.group(1), m.group(2)) if m else (seg, None)
+        if not isinstance(x, dict):
+            return None
+        x = x.get(key)
+        if label is not None:
+            if not isinstance(x, list):
+                return None
+            named = [e for e in x if isinstance(e, dict) and e.get("name") == label]
+            if named:
+                x = named[0]
+            elif label.isdigit() and int(label) < len(x):
+                x = x[int(label)]
+            else:
+                return None
+    return x
+
+
 def diff(x, y, path: str, out: dict) -> None:
     """Every leaf that differs, as path -> (x, y). A list element is named by its `name`, else by its index."""
     if isinstance(x, dict) and isinstance(y, dict):
@@ -130,6 +168,47 @@ def test_the_records_differ_by_the_clients_changes_alone():
         got[sec] = (sorted(set(b) - set(a)), {n: d for n, d in changed.items() if d})
     assert got == RECORDS
     assert changes(old["globals"], new["globals"]) == {"MIRROR_EVO_LEVEL_OFFSET": (None, 1)}
+
+
+def test_the_16635_table_carries_the_clients_changes():
+    """ON THE COMMITTED 16.635 TABLE ALONE: every 16.635-side value CARDS, FORMS and RECORDS name is the table's own, a
+    None one absent from it; the records the client added are there, the November evolutions are the last two, and the
+    one global it added is 1."""
+    new = committed(NEW)
+    cards = {c["name"]: c for c in new["cards"]}
+    forms = {e["name"]: e for sec in ("evolutions", "hero_forms") for e in new[sec]}
+    got, want = {}, {}
+    for by_name, pins in ((cards, CARDS), (forms, FORMS)):
+        for name, fields in pins.items():
+            for path, (_, value) in fields.items():
+                got[(name, path)], want[(name, path)] = value_at(by_name[name], path), value
+    for sec, (added, changed) in RECORDS.items():
+        assert [n for n in added if n not in new[sec]] == [], f"{sec}: an added record is missing"
+        for name, fields in changed.items():
+            for path, (_, value) in fields.items():
+                got[(name, path)], want[(name, path)] = value_at(new[sec][name], path), value
+    assert got == want
+    assert len(want) >= 20, "the pins read nothing"
+    assert [e["name"] for e in new["evolutions"]][-2:] == ["Giant_EV1", "Mirror_EV1"]
+    assert new["globals"]["MIRROR_EVO_LEVEL_OFFSET"] == 1
+
+
+def test_the_16635_table_keeps_the_install_time_catalogue():
+    """CARD IDS DO NOT MOVE: the 16.635 table's cards are the 16.402 client's install-time table's (both committed),
+    the same names in the same order."""
+    old, new = committed("cards-160402017.json"), committed(NEW)
+    assert [c["name"] for c in new["cards"]] == [c["name"] for c in old["cards"]]
+
+
+def test_the_path_reader_is_the_diffs_naming():
+    """`value_at` reads back every leaf `diff` names, by name, by index and nested, and None where there is none."""
+    a = {"l": [{"name": "p", "x": 1}, {"x": 2}], "t": {"u": {"k": [{"x": 5}, {"x": 6}]}}}
+    b = {"l": [{"name": "p", "x": 3}, {"x": 4}], "t": {"u": {"k": [{"x": 5}, {"x": 7}]}}, "n": 9}
+    d = changes(a, b)
+    assert d == {"l[p]/x": (1, 3), "l[1]/x": (2, 4), "t/u/k[1]/x": (6, 7), "n": (None, 9)}
+    assert {path: (value_at(a, path), value_at(b, path)) for path in d} == d
+    assert value_at(a, "l[q]/x") is None
+    assert value_at(a, "l[5]/x") is None
 
 
 def test_the_diff_names_an_unnamed_entry_by_its_index():

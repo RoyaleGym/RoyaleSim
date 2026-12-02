@@ -68,18 +68,29 @@ Then the corpus run, whole battles and prefixes together. The last line is the w
 run, which is the smaller population and the one to quote when a figure is about complete
 battles.
 
+Both tools default to the card table a battle runs, the ledger's `cards.CARD_TABLE`: since
+RoyaleSim 0.1.65 the 16.635 client's, whose census is
+`data/derived/replay/card_census-160635007-20261103.json`. That is the table for captures of
+client 16.635. This page's corpus is client 16.402's, recorded before captures carried a content
+stamp, and it was run on the 15.535.29 table, so the commands below name that table on every
+step: `--calibration-override` for the census and the runs (its census is `card_census.json`), and
+`--table 15.535.29` for the fixtures. Leave both out for 16.635 captures.
+
 ```
 cd crates\royalesim
-cargo run --release --example replay_parity -- --census
+cargo run --release --example replay_parity -- --census --calibration-override 'cards.CARD_TABLE=\"client15535\"'
 cd ..\..
 $env:ROYALELIVE_REPORTS = "<the recordings folder>"
-python tools\make_replay_fixture.py --all
+python tools\make_replay_fixture.py --all --table 15.535.29
 cd crates\royalesim
-cargo run --release --example replay_parity -- --all --prefix
-cargo run --release --example replay_parity -- --all
+cargo run --release --example replay_parity -- --all --prefix --calibration-override 'cards.CARD_TABLE=\"client15535\"'
+cargo run --release --example replay_parity -- --all --calibration-override 'cards.CARD_TABLE=\"client15535\"'
 ```
 
-The fixtures and the census must be built against the card table the engine loads. A fixture
+The quotes go to the engine as JSON, so in Windows PowerShell they are written `\"`; in bash,
+`'cards.CARD_TABLE="client15535"'`.
+
+The fixtures and the census must be built against the card table the run loads. A fixture
 built against another one classifies a unit as a spawn that the engine deploys, and the run
 scores the difference as the engine's error. Both carry the table's hash, and the manifest and
 the per-fixture report each say when they disagree. The run below carries no such note.

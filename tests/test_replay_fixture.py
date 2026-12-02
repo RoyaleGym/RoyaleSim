@@ -637,7 +637,9 @@ def test_the_committed_sample_is_the_documented_battle(m):
 
 # The committed sample's recipe (the maker's docstring, THE COMMITTED SAMPLE).
 SAMPLE_CAPTURE = "20260920-003751-B"
-SAMPLE_ARGS = ["--until-tick", "1440"]
+#: The sample's recipe. Its capture is client 16.402's, recorded before any content stamp, and it was made on the
+#: 15.535.29 table, which the maker takes by name since its default became the ledger's table (RoyaleSim 0.1.65).
+SAMPLE_ARGS = ["--until-tick", "1440", "--table", "15.535.29"]
 
 
 @needs_cards
@@ -735,7 +737,7 @@ def test_the_corpus_hero_musketeer_is_published_as_a_hero(m, tmp_path):
         pytest.skip("SKIPPED, NOT PASSED: the capture 20260918-122757.b2 or the 15.535.29 pack is not here")
     maker = os.path.join(ROOT, "tools", "make_replay_fixture.py")
     run = subprocess.run(
-        [sys.executable, maker, "20260918-122757.b2", "--out", str(tmp_path)],
+        [sys.executable, maker, "20260918-122757.b2", "--table", "15.535.29", "--out", str(tmp_path)],
         capture_output=True,
         text=True,
         timeout=600,
@@ -2203,8 +2205,10 @@ def test_a_battle_recorded_from_both_seats_dates_a_row_by_the_other_seat(m, tmp_
     _write_capture(seat_b, *_seat_battle(list(range(31))))
     out = tmp_path / "out"
     tool = os.path.join(ROOT, "tools", "make_replay_fixture.py")
-    run = subprocess.run([sys.executable, tool, "--all", "--reports", str(reports), "--out", str(out)],
-                         capture_output=True, text=True, timeout=600, cwd=ROOT)
+    # made on the 15.535.29 table (needs_modern_cards), named: the maker's default is the ledger's table, on which a
+    # capture without a content stamp is refused
+    run = subprocess.run([sys.executable, tool, "--all", "--table", "15.535.29", "--reports", str(reports),
+                          "--out", str(out)], capture_output=True, text=True, timeout=600, cwd=ROOT)
     assert run.returncode == 0, run.stdout + run.stderr
 
     def knight(name):
@@ -2220,7 +2224,8 @@ def test_a_battle_recorded_from_both_seats_dates_a_row_by_the_other_seat(m, tmp_
     assert (b["tick"], b["tick_evidence"]) == (12, "exact"), b
     check = subprocess.run(
         # --reports names the test's own folder: without it the seat letters come from ROYALELIVE_REPORTS's captures,
-        # and the check passed only while their seat tags happened to sort the same way as these two.
+        # and the check passed only while their seat tags happened to sort the same way as these two. No --table: a
+        # check reads the table the fixture was made on (`fixture_table`).
         [sys.executable, tool, str(seat_a), "--reports", str(reports),
          "--check", str(out / "20260920-120000-A.replay.json")],
         capture_output=True, text=True, timeout=600, cwd=ROOT,
@@ -2272,6 +2277,33 @@ def test_the_table_switch_sets_the_card_file_the_id_pack_and_the_census_together
         assert saved == (m.CARDS, m.RAW, m.CENSUS, m.TABLE), "the default table is the module's own constants"
     finally:
         m.CARDS, m.RAW, m.CENSUS, m.TABLE = saved
+
+
+def test_the_default_table_is_the_ledgers_and_a_check_reads_the_fixtures_own(m, tmp_path):
+    """--table's default is the ledger's cards.CARD_TABLE (`ledger_table`): the table a Battle and replay_parity run
+    with no override, whose census replay_parity --census writes (harness.rs `census_file`), so the maker and the census
+    agree with no flag. Every value the ledger may take names a table. A --check with no --table reads the table the
+    fixture was made on (`fixture_table`: its cards_json_fnv1a64 is that file's hash), so a fixture made on another
+    table still checks; one whose hash no card file here has names none."""
+    with open(os.path.join(ROOT, "data", "calibration.json"), encoding="utf-8") as fh:
+        entry = json.load(fh)["cards"]["CARD_TABLE"]
+    assert m.ledger_table() == m.LEDGER_TABLES[entry["value"]] == "160635007-20261103"
+    assert m.TABLES[m.ledger_table()][2] == "card_census-160635007-20261103.json", "replay_parity's census file"
+    assert set(entry["candidates"]) == set(m.LEDGER_TABLES), "a ledger value with no table, or a table no value names"
+    ledger = tmp_path / "calibration.json"
+    ledger.write_text(json.dumps({"cards": {"CARD_TABLE": {"value": "client15535"}}}), encoding="utf-8")
+    assert m.ledger_table(str(ledger)) == "15.535.29", "the default follows the ledger"
+    new = os.path.join(ROOT, "data", "derived", m.TABLES["160635007-20261103"][0])
+    with open(new, "rb") as fh:
+        made = {"cards_json_fnv1a64": m.fnv1a64(fh.read())}
+    fx = tmp_path / "fixture.json"
+    fx.write_text(json.dumps(made), encoding="utf-8")
+    assert m.fixture_table(str(fx)) == "160635007-20261103"
+    if _cards_version() == MODERN_CARDS:
+        assert m.fixture_table(SAMPLE) == "15.535.29", "the committed sample was made on cards.json"
+    fx.write_text(json.dumps({"cards_json_fnv1a64": "0" * 16}), encoding="utf-8")
+    assert m.fixture_table(str(fx)) is None
+    assert m.fixture_table(str(tmp_path / "absent.json")) is None
 
 
 def test_a_capture_is_made_on_the_table_of_its_own_content(m):
@@ -3654,17 +3686,16 @@ def _snow_table():
     return doc, {c["name"]: c for c in doc["cards"]}
 
 
-#: The 16.402 table with its 2026-10-06 content, on which the live 2026-10-08 captures were played. No longer committed
-#: (its cards.CARD_TABLE arm was removed in RoyaleSim 0.1.65); tools/extract_cards.py --vintage 160402017-20261006 makes
-#: it where the client's pack is.
-TABLE_20261006 = os.path.join(ROOT, "data", "derived", "cards-160402017-20261006.json")
+#: The 16.402 client's install-time table (committed). The live 2026-10-08 captures were played on its 2026-10-06
+#: update, whose table is no longer committed (its cards.CARD_TABLE arm was removed in RoyaleSim 0.1.65); the rows the
+#: tests below read (the Void's DarkMagicAOE) are the same on both, value for value.
+TABLE_160402017 = os.path.join(ROOT, "data", "derived", "cards-160402017.json")
 
 
-def _table_20261006():
-    if not os.path.exists(TABLE_20261006):
-        pytest.skip(f"SKIPPED, NOT PASSED: {TABLE_20261006} is absent (the 2026-10-06 table is no longer committed; "
-                    "tools/extract_cards.py --vintage 160402017-20261006 makes it where the client's pack is)")
-    with open(TABLE_20261006, encoding="utf-8") as fh:
+def _table(path: str):
+    if not os.path.exists(path):
+        pytest.skip(f"SKIPPED, NOT PASSED: {path} is absent (it is committed: a checkout without it is broken)")
+    with open(path, encoding="utf-8") as fh:
         doc = json.load(fh)
     return doc, {c["name"]: c for c in doc["cards"]}
 
@@ -3849,9 +3880,10 @@ def test_a_laser_balls_level_is_read_off_its_strike_trains(m):
     """DarkMagic (the Void) deals its strike as one pulse of a count tier's buff (`strike_pulses_at`), every 1000 ms:
     at 15, 1011 on a lone victim, 429 on two to four, 223 on more. Read as a pulsing spell's trains (live
     20261008-041851-A t1472: a Giant Buffer took 429 on 1524 and 1544, level 15, where the side mode was 16; 602 on 1504
-    is 429 + a tower's 173). The live set: 6 of 14 casts read, 3 of them off the side mode. On the 2026-10-06 table that
-    capture was played on: the 2026-10-19 update raised the Void's damage (the 16.635 table carries the raise)."""
-    doc, cards = _table_20261006()
+    is 429 + a tower's 173). The live set: 6 of 14 casts read, 3 of them off the side mode. That capture was played on
+    the 2026-10-06 table; its Void row is the install-time table's (TABLE_160402017). The 2026-10-19 update raised the
+    two-to-four tier, which the 16.635 table carries: its twin is the next test."""
+    doc, cards = _table(TABLE_160402017)
     dm = cards["DarkMagic"]
     assert m.strike_pulses_at(doc, dm, 15) == [1011, 429, 223]
     assert m.strike_pulses_at(doc, dm, 16) == [1112, 472, 245]
@@ -3863,6 +3895,28 @@ def test_a_laser_balls_level_is_read_off_its_strike_trains(m):
     rows = _snow_timeline(m, ticks, {26: (3500, 13900, {1472: 4000, 1504: 4000 - 602, 1524: 4000 - 602 - 429,
                                                    1544: 4000 - 602 - 858}),
                                 43: (3300, 13200, {1472: 2000, 1504: 2000 - 429, 1524: 2000 - 858, 1544: 2000 - 1287})})
+    d = {"tick": 1472, "first_seen": 1472, "side": 0, "card": "DarkMagic", "kind": "spell", "level": 16,
+         "level_source": "side mode", "pos": [3500, 13500], "source": "effect"}
+    m.spell_levels_from_damage([d], doc, cards, ents, rows, ticks)
+    assert (d["level"], d["level_source"]) == (15, "damage"), d
+    assert "level votes {15: 5}" in d["level_evidence"], d["level_evidence"]
+
+
+def test_a_laser_balls_level_is_read_off_its_strike_trains_on_the_16635_table(m):
+    """THE SAME READ ON THE TABLE A BATTLE RUNS (the 16.635 one, `TABLE_16402`): the 2026-10-19 update raised the Void's
+    two-to-four tier (DarkMagicAOE_Damage_lv2 DamagePerSecond 1155 -> 1200), so at 15 a strike deals 1011 on a lone
+    victim, 446 on two to four, 223 on more; at 16 1112, 490, 245. The live scene above, replayed at those numbers (446
+    on 1524 and 1544, 619 = 446 + the tower's 173 on 1504), reads level 15 again, on five votes."""
+    doc, cards = _snow_table()
+    dm = cards["DarkMagic"]
+    assert m.strike_pulses_at(doc, dm, 15) == [1011, 446, 223]
+    assert m.strike_pulses_at(doc, dm, 16) == [1112, 490, 245]
+    assert m.pulse_period_ticks(dm) == 20
+    ticks = list(range(1472, 1600))
+    ents = {26: {"key": 26, "side": 1, "card_id": 26000000}, 43: {"key": 43, "side": 1, "card_id": 26000001}}
+    rows = _snow_timeline(m, ticks, {26: (3500, 13900, {1472: 4000, 1504: 4000 - 619, 1524: 4000 - 619 - 446,
+                                                   1544: 4000 - 619 - 892}),
+                                43: (3300, 13200, {1472: 2000, 1504: 2000 - 446, 1524: 2000 - 892, 1544: 2000 - 1338})})
     d = {"tick": 1472, "first_seen": 1472, "side": 0, "card": "DarkMagic", "kind": "spell", "level": 16,
          "level_source": "side mode", "pos": [3500, 13500], "source": "effect"}
     m.spell_levels_from_damage([d], doc, cards, ents, rows, ticks)
@@ -4157,8 +4211,9 @@ def test_a_ring_measured_on_another_table_is_scaled_to_this_ones_radius(m):
 
 
 def test_the_committed_measurement_is_scaled_only_where_the_tables_differ(m):
-    """The measurement's table and the 2026-10-06 table differ on one formation radius only (the Skeletons): every
-    other measured card keeps its offsets, so a fixture of the 2026-09 corpus is made exactly as before."""
+    """The measurement's table (FORMATIONS_TABLE, the 16.402 client's install-time one) and the 16.635 table, the one a
+    battle runs, differ on one measured formation radius only (the Skeletons' SummonRadius, 700 there and 500 here):
+    every other measured card keeps its offsets on the 16.635 table."""
     import os
 
     def cards(name):

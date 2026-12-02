@@ -5,17 +5,28 @@ r"""A live capture -> a whole-battle REPLAY FIXTURE (script + truth) for replay_
                     [--placements <p.jsonl> ...] [--out <dir>] [--truth-stride N] [--until-tick T]
     python tools/make_replay_fixture.py --all [--reports <dir>] [--out <dir>] [--truth-stride N]
     python tools/make_replay_fixture.py <capture> --check <fixture.json>   # STALE or current
+    ... [--table <name>]   # the card table; default the ledger's (cards.CARD_TABLE), as replay_parity
 
     <capture> is a *.native.oracle.jsonl.gz file, or its fixture name (NAMES below), which
     the tool looks up in --reports. `--check` ignores the `census` note, which records the
     state of the run rather than anything about the battle.
 
+    `--table` (TABLES) picks the card file, the id pack and the census together. Its default is
+    the ledger's table (data/calibration.json cards.CARD_TABLE, `ledger_table`), the one
+    `replay_parity` runs and `replay_parity --census` writes the census of, so the two agree
+    with no flag: the 16.635 client's since RoyaleSim 0.1.65. `--table 15.535.29` (cards.json)
+    stays a choice. `--check` with no `--table` reads the table the fixture was made on (its
+    `cards_json_fnv1a64` names that file, `fixture_table`), so a fixture made on another table
+    still checks. The module's own constants (CARDS, RAW, CENSUS, TABLE) are the 15.535.29
+    table's until `select_table` moves them.
+
 THE COMMITTED SAMPLE
     crates/royalesim/tests/fixtures/replay/sample.json is this tool run on the capture
-    20260920-003751-B, cut at tick 1440. With ROYALELIVE_REPORTS set to the captures folder,
-    this says whether it is still current:
+    20260920-003751-B, cut at tick 1440, on the 15.535.29 table (`--table 15.535.29`: the
+    capture is client 16.402's, from before any content stamp). With ROYALELIVE_REPORTS set to
+    the captures folder, this says whether it is still current:
 
-      python tools/make_replay_fixture.py 20260920-003751-B --until-tick 1440 \
+      python tools/make_replay_fixture.py 20260920-003751-B --until-tick 1440 --table 15.535.29 \
           --check crates/royalesim/tests/fixtures/replay/sample.json
 
     It prints "is current" and exits 0, or prints STALE and exits 1. To rebuild the sample,
@@ -998,6 +1009,43 @@ def select_table(name: str) -> None:
     CARDS = os.path.join(ROOT, "data", "derived", cards)
     RAW = os.path.join(ROOT, "data", "raw", raw, "csv_logic")
     CENSUS = census
+
+
+#: THE LEDGER'S cards.CARD_TABLE VALUES, by the TABLES key of their table (`ledger_table`). A value missing here is a
+#: table no fixture can be made against.
+LEDGER_TABLES = {
+    "client15535": "15.535.29",
+    "client160402017": "160402017",
+    "client160635007_20261103": "160635007-20261103",
+}
+
+
+def ledger_table(path: str | None = None) -> str:
+    """The TABLES key of the table the ledger ships (data/calibration.json cards.CARD_TABLE, or the ledger at `path`):
+    what a Battle and `replay_parity` run with no override, so `--table`'s default, whose census `replay_parity
+    --census` writes (harness.rs `census_file`)."""
+    with open(path or os.path.join(ROOT, "data", "calibration.json"), encoding="utf-8") as fh:
+        value = json.load(fh)["cards"]["CARD_TABLE"]["value"]
+    if value not in LEDGER_TABLES:
+        raise SystemExit(f"the ledger's cards.CARD_TABLE {value!r} is no table a fixture is made on (LEDGER_TABLES)")
+    return LEDGER_TABLES[value]
+
+
+def fixture_table(path: str) -> str | None:
+    """The TABLES key of the card file the fixture at `path` was made on: its `cards_json_fnv1a64` is that file's hash.
+    None when the fixture does not read, or no card file here has that hash (the file has changed since)."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            want = json.load(fh).get("cards_json_fnv1a64")
+    except (OSError, ValueError, AttributeError):
+        return None
+    for name, (cards, _, _) in TABLES.items():
+        p = os.path.join(ROOT, "data", "derived", cards)
+        if want and os.path.isfile(p):
+            with open(p, "rb") as fh:
+                if fnv1a64(fh.read()) == want:
+                    return name
+    return None
 
 #: THE 2026-10-06 UPDATE'S CONTENT (a capture header's `client.content_version`, which the live reader writes from that
 #: update on): 16.402.19, and the later stamp 16.402.21 (build 160402020 runs 160402017's tables). 16.402.21 changed one
@@ -5739,8 +5787,10 @@ def main() -> int:
     ap.add_argument(
         "--table",
         choices=sorted(TABLES),
-        default="15.535.29",
-        help="the card table (calibration cards.CARD_TABLE): its card file, id pack and census together",
+        default=None,
+        help="the card table (calibration cards.CARD_TABLE): its card file, id pack and census together."
+        " Default: the ledger's (data/calibration.json cards.CARD_TABLE, the table replay_parity runs and"
+        " censuses); with --check, the table the fixture was made on",
     )
     ap.add_argument("--truth-stride", type=int, default=1)
     ap.add_argument(
@@ -5762,7 +5812,12 @@ def main() -> int:
         help="compare with this existing fixture instead of writing (exit 1 if it differs)",
     )
     args = ap.parse_args()
-    select_table(args.table)
+    table = args.table
+    if table is None and args.check:
+        table = fixture_table(args.check)
+        if table is None:
+            print(f"note: {args.check} names no card file here; checking it on the ledger's table", file=sys.stderr)
+    select_table(table or ledger_table())
     if not args.capture and not args.all:
         ap.error("a capture or --all")
     if args.check and args.all:
