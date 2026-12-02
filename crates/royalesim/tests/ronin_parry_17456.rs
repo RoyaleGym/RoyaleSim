@@ -12,10 +12,12 @@
 //!     flight, or a dash chain's Dash phase). The gate is read when the stun lands: on the counter tick for a stun of one
 //!     tick or less (the Ronin's 50 ms), when its scheduled entry fires for a later one.
 //!
-//! THE 17.456 TABLE: the engine ships no 17.456 card table yet, so the table here is the 16.635 one with the Ronin's card
-//! and unit records swapped for the 17.456 ones the extractor writes (tests/data/ronin_17456.json: the two records of
-//! `tools/extract_cards.py --vintage 172612006 --census --out`; they differ from 16.635's in the counter block and the
-//! graph's filter alone).
+//! THE 17.456 TABLE: the engine's 17.456 table (CardTable::Client172612006, data/derived/cards-172612006.json) under
+//! client_arms("17.456"): cards.CARD_TABLE = client172612006 and status.BUFF_PULSE_AMOUNT = per_pulse (tests/common
+//! `calib_17456`). Its Ronin's card and unit records differ from 16.635's in the counter block and the graph's filter
+//! alone; the Golden Knight's and the Knight's rows are 16.635's. A 16.635 battle is on the 16.635 table under the
+//! shipped ledger (tests/common `calib_for_table`). The late stun moves the stun's delay in the Ronin's card and unit
+//! records of either table.
 //!
 //! THE SCENES. The duel: a blue Ronin on (9000, 13500), a red Knight on (9000, 14700), from tick 200 (tests/parry.rs's).
 //! The chain: Blue's princess towers down, a red Golden Knight on (7500, 14000) and a blue Knight held on (12700, 14000),
@@ -43,9 +45,9 @@
 mod common;
 
 use common::*;
-use royalesim::card::{CardDb, CardSource, ParryStunGate, EMBEDDED_CARDS_160635007_20261103_JSON};
+use royalesim::card::{CardDb, CardSource, ParryStunGate, EMBEDDED_CARDS_160635007_20261103_JSON, EMBEDDED_CARDS_172612006_JSON};
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CardTable, ScheduledAction};
+use royalesim::state::{BattleConfig, BattleState, ScheduledAction};
 use royalesim::{EntityId, Team};
 use serde_json::Value;
 
@@ -72,21 +74,11 @@ fn dist(a: Vec2, b: Vec2) -> i64 {
     isqrt(a.dist2(b)) / K as i64
 }
 
-/// The 16.635 table as JSON, with the Ronin's 17.456 records in place of its own when `c17456`, and its stun moved
-/// `delay` ms into its instigator group when given (the scheduled path).
+/// The 17.456 table (`c17456`) or the 16.635 one as JSON, the Ronin's stun moved `delay` ms into its instigator group
+/// when given (the scheduled path).
 fn table_doc(c17456: bool, delay: Option<i32>) -> Value {
-    let mut doc: Value = serde_json::from_str(EMBEDDED_CARDS_160635007_20261103_JSON).expect("the 16.635 table is JSON");
-    if c17456 {
-        let rec: Value = serde_json::from_str(include_str!("data/ronin_17456.json")).expect("the Ronin's records are JSON");
-        for c in rec["cards"].as_array().expect("the records' cards") {
-            let cards = doc["cards"].as_array_mut().expect("the table's cards");
-            let k = cards.iter().position(|x| x["name"] == c["name"]).expect("the card is in the 16.635 table");
-            cards[k] = c.clone();
-        }
-        for (name, u) in rec["units"].as_object().expect("the records' units") {
-            doc["units"][name.as_str()] = u.clone();
-        }
-    }
+    let text = if c17456 { EMBEDDED_CARDS_172612006_JSON } else { EMBEDDED_CARDS_160635007_20261103_JSON };
+    let mut doc: Value = serde_json::from_str(text).expect("the table is JSON");
     if let Some(d) = delay {
         let k = doc["cards"].as_array().expect("the table's cards").iter().position(|c| c["name"] == "Ronin").expect("the Ronin");
         doc["cards"][k]["parry"]["instigator_delays_ms"][0] = Value::from(d);
@@ -99,9 +91,11 @@ fn table(c17456: bool, delay: Option<i32>) -> CardDb {
     CardDb::from_json_str(&table_doc(c17456, delay).to_string(), CardSource::DerivedJson).unwrap_or_else(|e| panic!("the table does not load: {e}"))
 }
 
+/// A battle on `db` under its own client's arms (tests/common `calib_for_table`).
 fn battle(db: CardDb) -> BattleState {
+    let calib = calib_for_table(&db);
     let mut cfg = BattleConfig::with_cards(db);
-    cfg.calib.card_table = CardTable::Client160635007Nov03;
+    cfg.calib = calib;
     cfg.decks = [BLUE.iter().map(|s| s.to_string()).collect(), RED.iter().map(|s| s.to_string()).collect()];
     cfg.card_level = [LEVEL, LEVEL];
     cfg.tower_level = [LEVEL, LEVEL];

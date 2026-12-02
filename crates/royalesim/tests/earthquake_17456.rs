@@ -16,12 +16,10 @@
 //!     building_figure), against BuildingDamagePercent of the scaled base under percent_of_base (the engine before the
 //!     key, and 16.635's per-second row under every arm) and the two stacked under figure_times_percent.
 //!
-//! THE 17.456 TABLE: the engine ships no 17.456 card table yet, so the table here is the 16.635 one with the Earthquake's
-//! card record (and its area and buff rows) swapped for the 17.456 ones the extractor writes (tests/data/
-//! earthquake_17456.json: the records of `tools/extract_cards.py --vintage 172612006 --census --out`) and the split
-//! area's row removed. A battle runs per-hit buffs only under status.BUFF_PULSE_AMOUNT = per_pulse, and only on a table
-//! whose buffs are all per hit, so every other pulsing buff of the table is moved to per hit here as a 17.456 table
-//! writes it (tests/per_pulse_buffs.rs's share); the Earthquake's are its own.
+//! THE 17.456 TABLE: the engine's 17.456 table (CardTable::Client172612006, data/derived/cards-172612006.json) under
+//! client_arms("17.456"): cards.CARD_TABLE = client172612006 and status.BUFF_PULSE_AMOUNT = per_pulse (tests/common
+//! `calib_17456`), the arm a table whose buffs are all per hit runs under. It has no split area; the Tesla and the Cannon
+//! are the 16.635 rows. A 16.635 battle is on the 16.635 table under the shipped ledger (tests/common `calib_for_table`).
 //!
 //! THE SCENE: Blue's Tesla on (7500, 9500), left alone until it is under, and Blue's Cannon on (11500, 9500); Red's
 //! Earthquake cast on (9500, 9500), between them. Each building's loss is read against a copy of the battle without the
@@ -45,10 +43,10 @@
 mod common;
 
 use common::*;
-use royalesim::card::{CardDb, CardSource, SpellShape, EMBEDDED_CARDS_160635007_20261103_JSON};
+use royalesim::card::{CardDb, CardSource, SpellShape, EMBEDDED_CARDS_160635007_20261103_JSON, EMBEDDED_CARDS_172612006_JSON};
 use royalesim::entity::HideState;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, BuildingDamagePerHit, CardTable, PulseAmount};
+use royalesim::state::{BattleConfig, BattleState, BuildingDamagePerHit};
 use royalesim::status::BuffDef;
 use royalesim::{EntityId, Team};
 use serde_json::Value;
@@ -66,25 +64,13 @@ fn n(p: (i32, i32)) -> Vec2 {
     Vec2::new(p.0 * K, p.1 * K)
 }
 
-/// The 16.635 table as JSON, with the Earthquake's 17.456 records in place of its own when `c17456`; `hidden` false
-/// rewrites the 17.456 area as one that does not take hidden targets.
+/// The 17.456 table (`c17456`) or the 16.635 one as JSON; `hidden` false rewrites the 17.456 Earthquake's area as one
+/// that does not take hidden targets.
 fn table_doc(c17456: bool, hidden: bool) -> Value {
-    let mut doc: Value = serde_json::from_str(EMBEDDED_CARDS_160635007_20261103_JSON).expect("the 16.635 table is JSON");
     if !c17456 {
-        return doc;
+        return serde_json::from_str(EMBEDDED_CARDS_160635007_20261103_JSON).expect("the 16.635 table is JSON");
     }
-    let rec: Value = serde_json::from_str(include_str!("data/earthquake_17456.json")).expect("the Earthquake's records are JSON");
-    for c in rec["cards"].as_array().expect("the records' cards") {
-        let cards = doc["cards"].as_array_mut().expect("the table's cards");
-        let k = cards.iter().position(|x| x["name"] == c["name"]).expect("the card is in the 16.635 table");
-        cards[k] = c.clone();
-    }
-    for sec in ["area_effect_objects", "buffs"] {
-        for (name, r) in rec[sec].as_object().expect("a map of records") {
-            doc[sec][name.as_str()] = r.clone();
-        }
-    }
-    doc["area_effect_objects"].as_object_mut().expect("the table's areas").remove("EarthquakeHiddenDamage");
+    let mut doc: Value = serde_json::from_str(EMBEDDED_CARDS_172612006_JSON).expect("the 17.456 table is JSON");
     if !hidden {
         let k = doc["cards"].as_array().expect("the table's cards").iter().position(|c| c["name"] == "Earthquake").expect("the Earthquake");
         doc["cards"][k]["spell"]["area_effect_object"]["affects_hidden"] = Value::from(false);
@@ -92,25 +78,18 @@ fn table_doc(c17456: bool, hidden: bool) -> Value {
     doc
 }
 
-/// The table (the module doc): under the 17.456 records every other pulsing buff moved to per hit.
+/// The table (the module doc).
 fn table(c17456: bool) -> CardDb {
-    let mut db = CardDb::from_json_str(&table_doc(c17456, true).to_string(), CardSource::DerivedJson).unwrap_or_else(|e| panic!("the table does not load: {e}"));
-    if c17456 {
-        for b in db.buffs.iter_mut().filter(|b| b.pulses() && !b.per_hit()) {
-            let f = b.hit_frequency_ms;
-            let share = |ps: i32| if f > 0 { (ps as i64 * f as i64 / 1000) as i32 } else { ps };
-            *b = BuffDef { damage_per_hit: share(b.damage_per_second), heal_per_hit: share(b.heal_per_second), damage_per_second: 0, heal_per_second: 0, ..*b };
-        }
-    }
-    db
+    CardDb::from_json_str(&table_doc(c17456, true).to_string(), CardSource::DerivedJson).unwrap_or_else(|e| panic!("the table does not load: {e}"))
 }
 
+/// A battle on the table under its own client's arms (tests/common `calib_for_table`), status.BUILDING_DAMAGE_PER_HIT
+/// at `arm`.
 fn battle(c17456: bool, arm: BuildingDamagePerHit) -> BattleState {
-    let mut cfg = BattleConfig::with_cards(table(c17456));
-    cfg.calib.card_table = CardTable::Client160635007Nov03;
-    if c17456 {
-        cfg.calib.buff_pulse_amount = PulseAmount::PerPulse;
-    }
+    let db = table(c17456);
+    let calib = calib_for_table(&db);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = calib;
     cfg.calib.building_damage_per_hit = arm;
     cfg.decks = [BLUE.iter().map(|s| s.to_string()).collect(), RED.iter().map(|s| s.to_string()).collect()];
     cfg.card_level = [LEVEL, LEVEL];

@@ -17,9 +17,10 @@
 //!   - His rage quest: the fourth card his enemy plays from his creation on, a spell as a troop, hangs the Rage spell's
 //!     buff on him for 999999 ms on its tick (actions.RAGE_QUEST_COUNT); his own side's plays count nothing.
 //!
-//! THE 17.456 TABLE: the engine ships no 17.456 card table yet, so the table here is the 16.635 one (whose unit columns
-//! client 17.456 keeps) with the King's card record appended as the 17.456 extractor writes it
-//! (tests/data/barbarian_king_17456.json: his record from `tools/extract_cards.py --vintage 172612006 --census --out`).
+//! THE 17.456 TABLE: the engine's 17.456 table (CardTable::Client172612006, data/derived/cards-172612006.json) under
+//! client_arms("17.456"): cards.CARD_TABLE = client172612006 and status.BUFF_PULSE_AMOUNT = per_pulse (tests/common
+//! `calib_17456`). Its card ids are the 16.635 table's with the King appended, so his id is the first after the 16.635
+//! catalogue. A 16.635 battle runs on the 16.635 table under the shipped ledger (tests/common `calib_for_table`).
 //!
 //! THE SCENE (the pull, `pull_scene`): blue's princess towers down (so no tower shot lands on the scene); the blue King on
 //! (9000, 10500), his point (9000, 12500); red Knights A on (9000, 14500) and B on (11500, 12000) (B the nearer: his
@@ -28,19 +29,19 @@
 //! trigger, then let go.
 //!
 //! WHAT IS PINNED:
-//!   1. under the 17.456 table the King deploys with his row's stats at level 11 and a champion's button of 3 elixir (a
-//!      plain read of the rows, but for the button);
+//!   1. under the 17.456 table the King, his id the first after the 16.635 catalogue, deploys with his row's stats at
+//!      level 11 and a champion's button of 3 elixir (a plain read of the rows, but for the button);
 //!   2. his button: (a) the trigger on P + 6, the slash area on the point 2000 ahead; (b) Knights A and B and the Baby
 //!      Dragon stunned from S and carried S + 1 .. S + 14 in even steps to their ring points, the Cannon and Knight C
 //!      left where they are; (c) the slash's level-scaled 170 on each carried unit on T + 12 and on no tick before;
 //!      (d) the King lets his held Knight B go while it is carried;
 //!   3. his rage quest: a play before his creation and four of his own side count nothing; the third red play leaves him
 //!      calm, the fourth (after a spell among them) hangs the rage buff on him;
-//!   4. a 16.635 battle, where the card does not exist, is untouched: the 16.635 table has no such card, the same battle
-//!      plays alike tick for tick (every entity's id, card, side, point and hitpoints; not the state hash, which hashes
-//!      card slots and so moves with the King's record appended: tests/hash_continuity.rs's WHY) under that table and
-//!      under the table with the King appended, and it keeps no pull and
-//!      no rage quest.
+//!   4. a 16.635 battle, where the card does not exist, is untouched: the 16.635 table has no such card, and a battle
+//!      whose decks hold only cards the two tables write alike (`PLAIN_BLUE`, `PLAIN_RED`) plays alike tick for tick
+//!      (every entity's id, card, side, point and hitpoints; not the state hash, which hashes card slots, and the
+//!      towers' slots sit one on past the King's: tests/hash_continuity.rs's WHY) on the 16.635 table under the shipped
+//!      ledger and on the 17.456 table under its client's arms, and it keeps no pull and no rage quest.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test barbarian_king`):
 //!   * `arc_pull_unread` -- the loader drops his button: (1) goes red.
@@ -67,7 +68,8 @@ use royalesim::{EntityId, Team};
 const KING: &str = "BarbarianKing";
 const BLUE: [&str; 8] = ["BarbarianKing", "Knight", "Archer", "Musketeer", "Fireball", "Arrows", "Minions", "Zap"];
 const RED: [&str; 8] = ["Knight", "BabyDragon", "Cannon", "Archer", "Musketeer", "Fireball", "Arrows", "Zap"];
-/// The 16.635 decks of (4), neither holding the King.
+/// The decks of (4), neither holding the King: cards whose records, and every unit, projectile and area each names, the
+/// 16.635 and the 17.456 tables write byte for byte alike.
 const PLAIN_BLUE: [&str; 8] = ["Knight", "Archer", "Musketeer", "Giant", "Fireball", "Arrows", "Minions", "Zap"];
 const PLAIN_RED: [&str; 8] = ["Knight", "BabyDragon", "Cannon", "Archer", "Musketeer", "Fireball", "Arrows", "Zap"];
 const LEVEL: i32 = 11;
@@ -89,17 +91,16 @@ fn table_16635() -> CardDb {
     CardDb::from_json_str(EMBEDDED_CARDS_160635007_20261103_JSON, CardSource::DerivedJson).expect("the 16.635 table")
 }
 
-/// The 17.456 table this file runs on (the module note): the 16.635 table with the King's 17.456 record appended.
+/// The 17.456 table this file runs on (the module note): the engine's.
 fn table_17456() -> CardDb {
-    let mut doc: serde_json::Value = serde_json::from_str(EMBEDDED_CARDS_160635007_20261103_JSON).expect("the 16.635 table is JSON");
-    let king: serde_json::Value = serde_json::from_str(include_str!("data/barbarian_king_17456.json")).expect("the King's record is JSON");
-    doc["cards"].as_array_mut().expect("the table's cards").push(king);
-    CardDb::from_json_str(&doc.to_string(), CardSource::DerivedJson).unwrap_or_else(|e| panic!("the table with the King does not load: {e}"))
+    CardDb::load_table(CardTable::Client172612006).unwrap_or_else(|e| panic!("the 17.456 table does not load: {e}"))
 }
 
+/// A battle on `db` under its own client's arms (tests/common `calib_for_table`).
 fn battle(db: CardDb, blue: &[&str], red: &[&str]) -> BattleState {
+    let calib = calib_for_table(&db);
     let mut cfg = BattleConfig::with_cards(db);
-    cfg.calib.card_table = CardTable::Client160635007Nov03;
+    cfg.calib = calib;
     cfg.decks = [blue.iter().map(|s| s.to_string()).collect(), red.iter().map(|s| s.to_string()).collect()];
     cfg.card_level = [LEVEL, LEVEL];
     cfg.tower_level = [LEVEL, LEVEL];
@@ -123,6 +124,7 @@ fn under_the_17456_table_the_king_deploys_with_his_rows_stats_and_a_champions_bu
     assert_eq!((c.range, c.sight_range, c.collision_radius, c.mass, c.deploy_time_ms), (milli(1600), milli(5500), milli(750), Some(18), 1000));
     assert!(c.attacks_ground && !c.attacks_air && c.ignore_pushback && c.speed == knight.speed, "{c:?}");
     let idx = s.cards().index(KING).expect("the King is a card");
+    assert_eq!(Some(idx), table_16635().index("PrincessTower"), "the King's id: the first after the 16.635 catalogue");
     assert!(s.cards().is_champion(idx), "the King's row carries no champion's button");
     past_deploy_lockout(&mut s);
     s.spawn_unit(Team::Blue, KING, n(KAT), None).expect("the King's deploy");
@@ -359,8 +361,8 @@ fn play_print(s: &BattleState) -> Vec<String> {
     s.entities().map(|e| format!("{:?} {} {:?} {:?} {}", e.id, e.card, e.team, e.pos, e.hp)).collect()
 }
 
-/// The 16.635 battle of (4): both sides play, one tick apart, and it runs 300 ticks: what it plays after each tick
-/// (`play_print`), and whether it kept a pull or a rage quest after its plays or at its end.
+/// The battle of (4) on `db`, under its client's arms: both sides play, one tick apart, and it runs 300 ticks: what it
+/// plays after each tick (`play_print`), and whether it kept a pull or a rage quest after its plays or at its end.
 fn plain_battle(db: CardDb) -> (Vec<Vec<String>>, bool) {
     let mut s = battle(db, &PLAIN_BLUE, &PLAIN_RED);
     past_deploy_lockout(&mut s);
@@ -397,7 +399,7 @@ fn a_16635_battle_where_the_card_does_not_exist_is_untouched() {
     let (b, _) = plain_battle(table_17456());
     assert_eq!(a.len(), b.len());
     if let Some(k) = (0..a.len()).find(|&k| a[k] != b[k]) {
-        panic!("the 16.635 battle plays otherwise with the King's record in its table, from its step {k}: {:?} vs {:?}", a[k], b[k]);
+        panic!("the 16.635 battle plays otherwise on the 17.456 table, from its step {k}: {:?} vs {:?}", a[k], b[k]);
     }
     assert!(!kept, "a 16.635 battle keeps a pull or a rage quest");
 }

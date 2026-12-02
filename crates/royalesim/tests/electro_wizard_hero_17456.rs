@@ -16,10 +16,11 @@
 //! The fresh swing's first pair comes no later than 16.635's after its hold: his load timer runs through that hold, so
 //! under the engine's attack cycle (combat.ATTACK_CYCLE) the hold costs nothing while the timer still runs.
 //!
-//! THE 17.456 TABLE: the engine ships no 17.456 card table yet, so the table here is the 16.635 one (whose Electro Wizard
-//! rows client 17.456 keeps) with the hero form's record swapped for the one the 17.456 extractor writes
-//! (tests/data/electro_wizard_hero_17456.json: the form's record from `tools/extract_cards.py --vintage 172612006 --census
-//! --out`, which differs from the 16.635 record only by the three recovery keys it leaves out).
+//! THE 17.456 TABLE: the engine's 17.456 table (CardTable::Client172612006, data/derived/cards-172612006.json) under
+//! client_arms("17.456"): cards.CARD_TABLE = client172612006 and status.BUFF_PULSE_AMOUNT = per_pulse (tests/common
+//! `calib_17456`). Its hero form's record differs from the 16.635 one only by the three recovery keys it leaves out; the
+//! Electro Wizard's card and unit rows and the Knight's are 16.635's. A 16.635 run is on the 16.635 table under the
+//! shipped ledger (tests/common `calib_for_table`).
 //!
 //! THE SCENE (tests/hero_electro_wizard.rs's): blue's princess towers down; the blue hero on (9000, 9000), a red Knight on
 //! (9000, 12000) in his reach, both held on their points and topped up every tick; the press once both stand, and the
@@ -75,18 +76,9 @@ fn table_16635() -> CardDb {
     CardDb::from_json_str(EMBEDDED_CARDS_160635007_20261103_JSON, CardSource::DerivedJson).expect("the 16.635 table")
 }
 
-/// The 17.456 table this file runs on (the module note): the 16.635 table with the hero form's 17.456 record in place of
-/// its own.
+/// The 17.456 table this file runs on (the module note): the engine's.
 fn table_17456() -> CardDb {
-    let mut doc: serde_json::Value = serde_json::from_str(EMBEDDED_CARDS_160635007_20261103_JSON).expect("the 16.635 table is JSON");
-    let form: serde_json::Value = serde_json::from_str(include_str!("data/electro_wizard_hero_17456.json")).expect("the 17.456 record is JSON");
-    let forms = doc["hero_forms"].as_array_mut().expect("the table's hero forms");
-    let at = forms
-        .iter()
-        .position(|f| f.get("name").and_then(serde_json::Value::as_str) == Some(HERO))
-        .expect("the 16.635 table's Hero Electro Wizard");
-    forms[at] = form;
-    let db = CardDb::from_json_str(&doc.to_string(), CardSource::DerivedJson).unwrap_or_else(|e| panic!("the table with the 17.456 form does not load: {e}"));
+    let db = CardDb::load_table(CardTable::Client172612006).unwrap_or_else(|e| panic!("the 17.456 table does not load: {e}"));
     assert!(
         db.rejected_forms.iter().all(|(name, _)| name != HERO),
         "the 17.456 form is refused: {:?}",
@@ -103,11 +95,13 @@ fn surge(db: &CardDb) -> SurgeDef {
     }
 }
 
-/// A battle on `db`, blue's deck holding the hero form, both sides at LEVEL, blue's princess towers down so no crown tower
-/// of blue's reaches the Knight (as tests/hero_electro_wizard.rs).
+/// A battle on `db` under its own client's arms (tests/common `calib_for_table`), blue's deck holding the hero form, both
+/// sides at LEVEL, blue's princess towers down so no crown tower of blue's reaches the Knight (as
+/// tests/hero_electro_wizard.rs).
 fn battle(db: CardDb) -> BattleState {
+    let calib = calib_for_table(&db);
     let mut cfg = BattleConfig::with_cards(db);
-    cfg.calib.card_table = CardTable::Client160635007Nov03;
+    cfg.calib = calib;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];

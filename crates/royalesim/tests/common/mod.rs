@@ -40,6 +40,25 @@ pub fn config() -> BattleConfig {
     BattleConfig::with_cards(cards())
 }
 
+/// THE 17.456 CLIENT'S CALIBRATION: the shipped ledger under `client_arms("17.456")`, its table (cards.CARD_TABLE =
+/// client172612006) and the pulse arm its per-hit buffs need (status.BUFF_PULSE_AMOUNT = per_pulse).
+pub fn calib_17456() -> royalesim::state::Calib {
+    let o = royalesim::client_arms::client_overrides("17.456").expect("the 17.456 client");
+    royalesim::state::Calib::shipped_with_overrides(&o).expect("its overrides apply").0
+}
+
+/// The calibration of a battle on `db` in a test that runs the 16.635 and the 17.456 tables side by side, each under
+/// its own client's arms: the engine's 17.456 table (its `version`, whatever records a test patched) takes
+/// `calib_17456`, any other the shipped ledger with cards.CARD_TABLE = client160635007_20261103 (the 16.635 table).
+pub fn calib_for_table(db: &CardDb) -> royalesim::state::Calib {
+    if db.version == royalesim::card::CARDS_172612006_VERSION {
+        return calib_17456();
+    }
+    let mut c = royalesim::state::Calib::shipped();
+    c.card_table = royalesim::state::CardTable::Client160635007Nov03;
+    c
+}
+
 /// The shipped config with the FRAME-PLANNED pathfinder, the FIXED-DISTANCE
 /// knockback and the OWN-FRAME formation clamp selected. The shipped search
 /// (path16402.rs, pathfinding.PATH_SEARCH = client16402) reproduces the client's recorded
