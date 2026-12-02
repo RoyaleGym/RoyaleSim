@@ -12,7 +12,9 @@
 //!                 card cycled, a PendingSpawn queued -- so a cast has exactly a
 //!                 troop's latency and both seats' same-tick casts materialise in
 //!                 the same Spawn phase.
-//!     Spawn       `cast` turns it into `Spell` objects (one per Arrows wave).
+//!     Spawn       `cast` turns it into `Spell` objects (one per Arrows wave; under
+//!                 spells.WAVE_AREA_MODEL = client16635_ring_chain state.rs
+//!                 `ring_volley_of` makes each wave a ring volley, `ring_volley`).
 //!     Reap        a death that carries card.rs `death_area_effect` (the Ice Golem's)
 //!                 calls the SAME `cast` at the death point, under the dying card's
 //!                 index and level, and its area applies in the next tick's
@@ -121,6 +123,21 @@ pub enum SpellMotion {
     /// the card's ability, centred on `pos`, which is `parent`'s position on every update while the parent lives and
     /// the area follows it. `life_ms` left and `next_ms` to its next hit, as a pulsing area's clocks.
     Attached { parent: EntityId, pos: Vec2, part: u8, life_ms: i32, next_ms: i32 },
+    /// ONE WAVE OF A RING VOLLEY (spells.WAVE_AREA_MODEL = client16635_ring_chain; `ring_volley`, the Arrows): `arrows` its
+    /// projectiles still in the air, in the order they were made, each landing on its own (`volley_step`); `tap` the cast
+    /// point, the centre of the spell's Radius every victim of the wave stands in; `delay_ms` the wave's wait before its
+    /// arrows move; `struck` every entity the wave has hit, sorted (each at most once). Made under no other arm.
+    Volley { tap: Vec2, delay_ms: i32, arrows: Vec<VolleyArrow>, struck: Vec<EntityId> },
+}
+
+/// ONE ARROW OF A RING VOLLEY (`SpellMotion::Volley`): where it is, the point it flies to, its sub-subtile carry
+/// (combat.PROJECTILE_STEP), and its RING POINT, the centre of the disc its damage lands on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct VolleyArrow {
+    pub pos: Vec2,
+    pub aim: Vec2,
+    pub frac: Vec2,
+    pub ring: Vec2,
 }
 
 /// One live spell object.
@@ -145,10 +162,10 @@ pub struct Spell {
     /// depth 1, the damage area depth 2.
     #[serde(default)]
     pub depth: u8,
-    /// THE TICKS A FLIGHT HAS MOVED (`SpellMotion::Flight` only): 0 while it waits out its delay, then one more for
-    /// each tick it travels. `state_json`'s spell rows carry it (`ticks_flown`), so an observer can date how long an
-    /// arc has been in the air. `default` 0 for a spell saved before the field; not hashed (it follows from the
-    /// motion the hash already carries).
+    /// THE TICKS A FLIGHT HAS MOVED (`SpellMotion::Flight`, and a ring volley's wave, `SpellMotion::Volley`): 0 while it
+    /// waits out its delay, then one more for each tick it travels. `state_json`'s spell rows carry it (`ticks_flown`),
+    /// so an observer can date how long an arc has been in the air. `default` 0 for a spell saved before the field; not
+    /// hashed (it follows from the motion the hash already carries).
     #[serde(default)]
     pub flown: u16,
 }
@@ -797,6 +814,67 @@ pub(crate) fn objects_for(cards: &CardDb, calib: &Calib, arena: Option<&Arena>, 
         }
     }
     Ok(out)
+}
+
+/// `(x, y)` turned `deg` degrees counter-clockwise on the 1024 sine table (formation.rs `sin1024`), each axis truncated
+/// toward zero: the client's turn of a ring volley's offsets (`ring_volley`).
+fn turn1024(x: i32, y: i32, deg: i32) -> (i32, i32) {
+    let (c, s) = (i64::from(crate::formation::sin1024(deg + 90)), i64::from(crate::formation::sin1024(deg)));
+    let (x, y) = (i64::from(x), i64::from(y));
+    (((c * x - s * y) / 1024) as i32, ((s * x + c * y) / 1024) as i32)
+}
+
+// Ported from crforge core/src/main/java/org/crforge/core/battle/unit/BattleWorld.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/math/FixedMath.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+// (BattleWorld.castProjectiles, FixedMath.rotate1024 and FixedMath.normalize; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+/// THE RING VOLLEY (spells.WAVE_AREA_MODEL = client16635_ring_chain; state.rs `ring_volley_of`): each wave of a volley
+/// cast, one `SpellMotion::Flight` as `cast` makes it, becomes one `SpellMotion::Volley` of `def.count` arrows, its team,
+/// card, level, damage, pulse and delay kept. In native units, read on the native grid in `team`'s frame (path.rs
+/// `native_in_frame`), with R the spell's Radius and r 60 % of the carrier's (`VolleyDef`):
+///   - arrow 0's ring point is the tap; arrow i's is the tap plus (R - r, 0) turned (360 / (count - 1)) x (i - 1) degrees;
+///   - its offset from the tap is its ring point's plus (0, r) turned by its draw (`draws`: one a projectile, wave by
+///     wave, each below 359), set to 90 % of R (each axis times it over the length, truncated) when longer than that;
+///   - it aims at the tap plus its offset, and starts at the caster's king tower centre plus (the offset's x >> 2, its y).
+///
+/// Every turn is on the 1024 sine table, each axis truncated toward zero (`turn1024`). Both seats run the same
+/// arithmetic in arena coordinates: the client does not mirror it, so one seat's volley is not the rotation of the
+/// other's. A draw past the end of `draws` reads 0. Measured on client 16.635 (parity r107, the oracle's il-mg-16635
+/// set): on 1,103 of 1,105 victim waves of 225 Arrows casts the victim's hit falls on the tick these arrows give.
+pub fn ring_volley(arena: &Arena, team: Team, def: &crate::card::VolleyDef, tap: Vec2, waves: Vec<Spell>, draws: &[u32]) -> Vec<Spell> {
+    let native = |v: i32| crate::path::native_in_frame(v, team) as i32;
+    let (x, y) = (native(tap.x), native(tap.y));
+    let king = arena.king_tower_pos(team);
+    let (kx, ky) = (native(king.x), native(king.y));
+    let count = def.count.max(1);
+    let radius = def.radius / K;
+    let jitter = def.arrow_radius / K * 60 / 100;
+    let step = if count > 1 { 360 / (count - 1) } else { 0 };
+    let r90 = i64::from(radius * 90 / 100);
+    let at = |px: i32, py: i32| Vec2::new(px * K, py * K);
+    let mut draw = draws.iter().copied();
+    let mut out = Vec::with_capacity(waves.len());
+    for w in waves {
+        let SpellMotion::Flight { delay_ms, .. } = w.motion else {
+            out.push(w);
+            continue;
+        };
+        let mut arrows = Vec::with_capacity(count as usize);
+        for i in 0..count {
+            // The ring point's offset from the tap: none for arrow 0.
+            let (rx, ry) = if i == 0 { (0, 0) } else { turn1024(radius - jitter, 0, step * (i - 1)) };
+            let (jx, jy) = turn1024(0, jitter, draw.next().unwrap_or(0) as i32);
+            let (mut vx, mut vy) = (i64::from(jx + rx), i64::from(jy + ry));
+            let len2 = vx * vx + vy * vy;
+            if len2 > r90 * r90 {
+                let len = isqrt(len2);
+                (vx, vy) = (vx * r90 / len, vy * r90 / len);
+            }
+            let (vx, vy) = (vx as i32, vy as i32);
+            arrows.push(VolleyArrow { pos: at(kx + (vx >> 2), ky + vy), aim: at(x + vx, y + vy), frac: Vec2::default(), ring: at(x + rx, y + ry) });
+        }
+        out.push(Spell { motion: SpellMotion::Volley { tap: at(x, y), delay_ms, arrows, struck: Vec::new() }, ..w });
+    }
+    out
 }
 
 /// Read-only world a spell step needs.
@@ -2237,6 +2315,75 @@ fn capture_roll(
     true
 }
 
+// Ported from crforge core/src/main/java/org/crforge/core/battle/projectile/ProjectileFlight.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+// Ported from crforge core/src/main/java/org/crforge/core/battle/projectile/ProjectileChain.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/combat/AreaDamage.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+// (ProjectileFlight.fly, arrive, impact and areaImpact; ProjectileChain; AreaDamage.damage's chain; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+/// ONE TICK OF A RING VOLLEY'S WAVE past its delay (`SpellMotion::Volley`; spells.WAVE_AREA_MODEL = client16635_ring_chain).
+/// Each arrow in turn, in the order they were made, steps toward its aim at `speed` (SUBTILES a tick) as a flight does
+/// (combat.PROJECTILE_STEP, combat.rs `projectile_advance`: under client_native_truncated it arrives on the step that
+/// finds the distance left at most its speed). An arrow that arrives leaves the wave and lands: `hit` with the carrier's
+/// own Radius, `arrow_radius`, about its RING POINT (`impact`, with every reach test an impact runs), on the victims that
+/// also stand in `hit`'s own Radius (the spell's) about `tap` -- whom the wave's disc there reaches now, by the same tests
+/// -- and that the wave has not hit yet (`struck`, which they join). Its damage, buff and push are the impact's own:
+/// the push from the ring point. Two arrows landing on one tick land in the order they were made, so a victim both reach
+/// takes the first.
+#[allow(clippy::too_many_arguments)]
+fn volley_step(
+    ctx: &SpellCtx,
+    team: Team,
+    card: u16,
+    level: i32,
+    damage: i32,
+    pulse: i32,
+    tap: Vec2,
+    hit: &SpellHit,
+    arrow_radius: i32,
+    speed: i32,
+    arrows: &mut Vec<VolleyArrow>,
+    struck: &mut Vec<EntityId>,
+    dmg: &mut DamageBuffer,
+    fx: &mut EffectBuffer,
+    nb: &mut Vec<u32>,
+) {
+    let arrow = SpellHit { radius: arrow_radius, ..*hit };
+    let mut k = 0;
+    while k < arrows.len() {
+        let a = &mut arrows[k];
+        let np = crate::combat::projectile_advance(ctx.calib.projectile_step, a.pos, a.aim, speed, &mut a.frac, team);
+        a.pos = np;
+        if np != a.aim {
+            k += 1;
+            continue;
+        }
+        let ring = a.ring;
+        arrows.remove(k);
+        let (h0, b0, k0) = (dmg.hits.len(), fx.buffs.len(), fx.knocks.len());
+        impact(ctx, team, card, level, ring, &arrow, damage, pulse, dmg, fx, nb, None);
+        if dmg.hits.len() == h0 && fx.buffs.len() == b0 && fx.knocks.len() == k0 {
+            continue;
+        }
+        // THE WAVE'S CIRCLE: whom the wave's disc about the tap reaches now, by the same tests, on scratch buffers.
+        let (mut cd, mut cf) = (DamageBuffer::default(), EffectBuffer::default());
+        impact(ctx, team, card, level, tap, hit, damage, pulse, &mut cd, &mut cf, nb, None);
+        let mut circle: Vec<EntityId> = cd.hits.iter().map(|x| x.target).chain(cf.buffs.iter().map(|b| b.target)).chain(cf.knocks.iter().map(Knock::id)).collect();
+        circle.sort();
+        circle.dedup();
+        let keep = |id: EntityId| circle.binary_search(&id).is_ok() && struck.binary_search(&id).is_err();
+        let hits: Vec<Hit> = dmg.hits.drain(h0..).filter(|x| keep(x.target)).collect();
+        let buffs: Vec<BuffHit> = fx.buffs.drain(b0..).filter(|b| keep(b.target)).collect();
+        let knocks: Vec<Knock> = fx.knocks.drain(k0..).filter(|x| keep(x.id())).collect();
+        for id in hits.iter().map(|x| x.target).chain(buffs.iter().map(|b| b.target)).chain(knocks.iter().map(Knock::id)) {
+            if let Err(at) = struck.binary_search(&id) {
+                struck.insert(at, id);
+            }
+        }
+        dmg.hits.extend(hits);
+        fx.buffs.extend(buffs);
+        fx.knocks.extend(knocks);
+    }
+}
+
 /// Advance every spell by one tick. What the step hands on comes back in `out`
 /// (`SpellOut`, drained by the caller): units released by landing spells in
 /// `out.released`, in `spells` order (deterministic; team_seq is per team, and a
@@ -2399,6 +2546,21 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                 #[cfg(clash_plant = "party_rocket_lands_nothing")]
                 let _ = area; // PLANT: the landing makes nothing.
                 false
+            }
+            // A RING VOLLEY'S WAVE (spells.WAVE_AREA_MODEL = client16635_ring_chain; `ring_volley`): it waits out its delay
+            // as a flight does, then each of its arrows steps and lands on its own (`volley_step`); it is gone with its
+            // last arrow.
+            (SpellMotion::Volley { tap, delay_ms, arrows, struck }, SpellShape::Projectile { speed, hit, .. }) => {
+                if *delay_ms > 0 {
+                    *delay_ms -= tick;
+                    return true;
+                }
+                s.flown = s.flown.saturating_add(1);
+                // A volley's carrier deals damage (card.rs `VolleyDef`); a wave without a hit has nothing to land.
+                let Some(h) = hit.as_ref() else { return false };
+                let arrow_radius = def.volley.map_or(h.radius, |v| v.arrow_radius);
+                volley_step(ctx, s.team, s.card, s.level, s.damage, s.pulse, *tap, h, arrow_radius, *speed * mult, arrows, struck, dmg, fx, nb);
+                !arrows.is_empty()
             }
             // THE EVO GIANT SNOWBALL'S FLIGHT: as a projectile spell's (combat.PROJECTILE_STEP); on the tick it arrives the
             // ball stands on the tap, its first point.

@@ -1491,6 +1491,9 @@ pub fn state_json_text_opts(
             SpellMotion::Scheduled { pos, fired, .. } => (MOTION_SCHEDULED, *pos, *pos, 0, fired.count_ones() as i32, 0, 0),
             // an area riding on a unit (a hero's button): a pulsing area whose centre moves, its delay its life left
             SpellMotion::Attached { pos, life_ms, .. } => (MOTION_PULSING, *pos, *pos, *life_ms, 0, 0, 0),
+            // a ring volley's wave (spells.WAVE_AREA_MODEL = client16635_ring_chain): a flight, at its first arrow still in
+            // the air, aimed at the tap
+            SpellMotion::Volley { tap, delay_ms, arrows, .. } => (MOTION_FLIGHT, arrows.first().map_or(*tap, |a| a.pos), *tap, *delay_ms, 0, 0, 0),
         };
         let _ = write!(
             o,

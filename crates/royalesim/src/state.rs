@@ -2402,6 +2402,10 @@ pub struct Calib {
     /// default is the old arm, `TouchedCells`, what a battle saved before it ran.
     #[serde(default = "tap_refusal_default")]
     pub tap_refusal: TapRefusal,
+    /// spells.WAVE_AREA_MODEL (a volley spell's wave: one disc, or ten arrows on a ring, spell.rs `ring_volley`). Added
+    /// after SNAPSHOT_FORMAT 20; the default is the old arm, `SingleDiscOneHitPerWave`, what a battle saved before it ran.
+    #[serde(default = "wave_area_model_default")]
+    pub wave_area_model: WaveAreaModel,
 }
 
 impl Calib {
@@ -3378,6 +3382,10 @@ fn collision_hits_default() -> CollisionHits {
 
 fn tap_refusal_default() -> TapRefusal {
     TapRefusal::TouchedCells
+}
+
+fn wave_area_model_default() -> WaveAreaModel {
+    WaveAreaModel::SingleDiscOneHitPerWave
 }
 
 
@@ -4681,6 +4689,26 @@ calib_enum!(
         /// fit (`building_placement`'s search, the box judged by every rule), a troop's under placement.ILLEGAL_TROOP_TAP
         /// (`troop_tap_target`).
         Client16635OwnCell = "client16635_own_cell",
+    }
+);
+calib_enum!(
+    /// spells.WAVE_AREA_MODEL -- how one wave of a volley spell (card.rs `VolleyDef`: MultipleProjectiles > 1, the Arrows)
+    /// flies and lands (spell.rs `ring_volley`, `step_spells`; `ring_volley_of`)
+    WaveAreaModel {
+        /// The engine's: one flight a wave from the caster's king tower centre to the tap, whose landing hits every victim
+        /// in the spell's Radius about the tap, once.
+        SingleDiscOneHitPerWave = "single_disc_one_hit_per_wave",
+        /// Client 16.635 (parity r107, the oracle's il-mg-16635 set): a wave is MultipleProjectiles projectiles, each with
+        /// a draw of the client's generator, rnd(359), made at the cast, wave by wave and projectile by projectile (30 for
+        /// the Arrows; 225 of 225 casts left the generator where those draws put it). Projectile 0's ring point is the
+        /// tap, projectile i's the tap plus (Radius - 60 % of the carrier's Radius, 0) turned (360 / (count - 1)) x (i - 1)
+        /// degrees; each aims at its ring point plus (0, 60 % of the carrier's Radius) turned by its draw, the offset from
+        /// the tap kept within 90 % of the Radius, and flies from the caster's king tower centre plus (a quarter of that
+        /// offset across, floored, the whole of it along) at the carrier's Speed. Each lands on its own; its damage falls
+        /// on the carrier's Radius about its RING POINT, on victims that also stand in the spell's Radius about the tap,
+        /// each victim at most once a wave. 1,103 of 1,105 victim waves on the client's hit tick, where the single disc
+        /// puts 809.
+        Client16635RingChain = "client16635_ring_chain",
     }
 );
 calib_enum!(
@@ -13389,6 +13417,7 @@ impl Calib {
             deflect_return_tower_share: pick(&v, &["combat", "DEFLECT_RETURN_TOWER_SHARE", "value"], DeflectReturnTowerShare::from_calibration_name)?,
             fixed_ring_facing: pick(&v, &["spawner", "FIXED_RING_FACING", "value"], FixedRingFacing::from_calibration_name)?,
             tap_refusal: pick(&v, &["placement", "TAP_REFUSAL", "value"], TapRefusal::from_calibration_name)?,
+            wave_area_model: pick(&v, &["spells", "WAVE_AREA_MODEL", "value"], WaveAreaModel::from_calibration_name)?,
             throw_landing_blow: pick(&v, &["combat", "THROW_LANDING_BLOW", "value"], ThrowLandingBlow::from_calibration_name)?,
             thrown_unit_first_update: pick(&v, &["spawner", "THROWN_UNIT_FIRST_UPDATE", "value"], ThrownUnitFirstUpdate::from_calibration_name)?,
             spin_reach_step: pick(&v, &["combat", "SPIN_REACH_STEP", "value"], SpinReachStep::from_calibration_name)?,
@@ -13458,8 +13487,9 @@ impl Calib {
             return Err("hide.HIDDEN_OCCLUDES_PATH = false has no engine implementation (only true)".into());
         }
         // Single-implementation keys: read so the registry cannot silently disagree.
+        // spells.LAUNCH_POINT names a single-projectile spell's launch; a volley's under spells.WAVE_AREA_MODEL =
+        // client16635_ring_chain launches each projectile from its own point (spell.rs `ring_volley`).
         only(&v, &["spells", "LAUNCH_POINT", "value"], "caster_king_tower_centre")?;
-        only(&v, &["spells", "WAVE_AREA_MODEL", "value"], "single_disc_one_hit_per_wave")?;
         only(&v, &["spells", "ONE_SHOT_AREA_EFFECT_APPLICATION", "value"], "first_update_only")?;
         only(&v, &["knockback", "WATER_RESOLUTION", "value"], "eject_to_nearest_land")?;
         // spawner.LIMIT_RULE: one implemented arm (the `only()` rule); the other
@@ -22321,6 +22351,9 @@ impl BattleState {
                     // which is the canonical (team, slot) deploy order.
                     let cast = spell::cast(&self.cfg.cards, &self.cfg.calib, &self.cfg.arena, p.team, p.card, p.level, p.pos, self.tick)
                         .expect("spell level validated at enqueue");
+                    // spells.WAVE_AREA_MODEL = client16635_ring_chain: a volley's waves become its ring volley, its draws
+                    // made now (`ring_volley_of`); every other cast is kept as it is.
+                    let cast = self.ring_volley_of(p.team, p.card, p.pos, cast);
                     self.spells.extend(cast);
                     // THE EVO GOBLIN BARREL'S DECOY (card.rs `EvoDef::mirror`): cast with it at the point mirrored across the
                     // arena's middle. Measured on client 15.535.29 (sp-form-GoblinBarrel-evo-s0): played at (14500, 13500),
@@ -27288,6 +27321,36 @@ impl BattleState {
     /// draws from it (`soul_pass`).
     fn client_rnd(&mut self, n: u32) -> u32 {
         client_draw(&mut self.client_rng, &mut self.rng, n)
+    }
+
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/BattleWorld.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+    // (BattleWorld.castProjectiles' draws; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    /// spells.WAVE_AREA_MODEL = client16635_ring_chain: the waves of a VOLLEY cast (card.rs `VolleyDef`, the Arrows), one
+    /// `SpellMotion::Flight` each as `spell::cast` makes them, become as many ring volleys (`spell::ring_volley`), on
+    /// MultipleProjectiles draws of rnd(359) a wave from the client's generator (`client_rnd`), all made here, at the cast,
+    /// wave by wave and projectile by projectile. Measured on client 16.635 (parity r107, the oracle's il-mg-16635 set): of
+    /// 225 Arrows casts, the generator after 30 such draws from its state before the cast tick is its recorded state after
+    /// it in 225. Under the shipped single_disc_one_hit_per_wave, and for any other cast, `cast` comes back as it is and
+    /// nothing is drawn.
+    /// PLANT (regression) arrows_one_flight_per_wave: the new arm draws and still flies each wave as its one flight from the
+    /// king tower's centre to the tap.
+    fn ring_volley_of(&mut self, team: Team, card: u16, tap: Vec2, cast: Vec<Spell>) -> Vec<Spell> {
+        if self.cfg.calib.wave_area_model != WaveAreaModel::Client16635RingChain {
+            return cast;
+        }
+        let Some(v) = self.cfg.cards.get(card).volley else { return cast };
+        if cast.is_empty() || !cast.iter().all(|s| matches!(s.motion, spell::SpellMotion::Flight { .. })) {
+            return cast;
+        }
+        let draws: Vec<u32> = (0..cast.len() * v.count.max(1) as usize).map(|_| self.client_rnd(359)).collect();
+        #[cfg(not(clash_plant = "arrows_one_flight_per_wave"))]
+        let ring = true;
+        #[cfg(clash_plant = "arrows_one_flight_per_wave")]
+        let ring = false;
+        if !ring {
+            return cast;
+        }
+        spell::ring_volley(&self.cfg.arena, team, &v, tap, cast, &draws)
     }
 
     /// THE SKELETON KINGS' SOULS (card.rs `SoulSummonDef`), at the top of Reap: each troop's death this tick, either side,
@@ -43882,6 +43945,23 @@ impl BattleState {
                         h.i32(*life_ms);
                         h.i32(*next_ms);
                     }
+                    // A ring volley's wave (spells.WAVE_AREA_MODEL = client16635_ring_chain; made under no other arm).
+                    spell::SpellMotion::Volley { tap, delay_ms, arrows, struck } => {
+                        h.u32(10);
+                        h.vec(*tap);
+                        h.i32(*delay_ms);
+                        h.u32(arrows.len() as u32);
+                        for a in arrows {
+                            h.vec(a.pos);
+                            h.vec(a.aim);
+                            h.vec(a.frac);
+                            h.vec(a.ring);
+                        }
+                        h.u32(struck.len() as u32);
+                        for id in struck {
+                            h.id(*id);
+                        }
+                    }
                 }
             }
         }
@@ -46647,6 +46727,12 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, parity r103 (the hide counter): Entities gained hide_ctr_ms (serde default empty, skipped when empty,
 ///    written by the hide pass for a hiding building, hashed per unit only when not 0), so a blob saved before it loads and
 ///    hashes as it did.
+/// 20, unchanged, parity r107 (spells.WAVE_AREA_MODEL = client16635_ring_chain): Calib gained wave_area_model (serde
+///    default the old arm, single_disc_one_hit_per_wave) and SpellMotion gained Volley (made only under the new arm, hashed
+///    as its own motion), so a blob saved before it deserializes and hashes as it did. CardDef gained volley (the
+///    post-format-3 tail; Some on every Arrows row but the 2018 one), so the card fingerprint moves: a blob saved by an
+///    earlier build is refused as saved against different card data (a battle's hash is unchanged). migrate_v3 runs a
+///    migrated battle at the old arm.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -46969,12 +47055,13 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
                 // ~~... ability~~ -- the idle buff (still format 20) added `idle_buff` and `idle_area` after it.
                 // ~~... idle_area~~ -- the Tri Wizards (still format 20) added `deploy_spawn_area` after it.
                 // ~~... deploy_spawn_area~~ -- the combo (still format 20) added `combo` after it.
+                // ~~... inert_attack_row~~ -- spells.WAVE_AREA_MODEL (still format 20) added `volley` after it.
                 // That keeps the strip itself working and does NOT make a format-3 blob load:
                 // `unit_name`, declared second, is in the head this leaves, and format 3 never
                 // printed it, so the rebuilt text cannot match a format-3 fingerprint and every
                 // such blob is refused below as saved against different card data.
                 let tail = format!(
-                    ", ignore_pushback: {}, spell: None, summon_only: false, stop_movement_after_ms: {}, wait_ms: {}, hide: {:?}, spawner: {:?}, death_spawn: {:?}, charge: {:?}, jump: {:?}, level_base: {:?}, formation: {:?}, projectile_start_radius: {}, kamikaze: {}, attack_buff: {:?}, projectile_homing: {}, death_area_effect: {:?}, death_spawn_pushback: {}, dash: {:?}, reflect: {:?}, range_shot: {:?}, multiple_projectiles: {}, custom_first_projectile: {:?}, multiple_targets: {}, all_targets_hit: {}, deploy_projectile: {:?}, load_first_hit: {}, variable_damage: {:?}, attack_pushback: {}, special: {:?}, death_projectile: {:?}, deploy_area_effect: {:?}, spawn_area_effect: {:?}, hovering: {}, minimum_range: {}, spark: {:?}, projectile_area: {:?}, life_state: {:?}, invisible_when_idle: {:?}, spawn_pathfind: {:?}, can_deploy_on_enemy_side: {}, mana: {:?}, omit_from_starting_hand: {}, attach: {:?}, target_only_troops: {}, deprioritize_buff: {:?}, summon_members: {:?}, summon_offsets_x_mirrored: {}, attack_select: {:?}, ignore_buffs: {:?}, attack_buff_first: {}, enchant: {:?}, transform_at_hp: {:?}, parry: {:?}, kamikaze_time_ms: {}, death_pushback: {}, ignore_clone: {}, projectile_y_offset: {}, evo: {:?}, form_of: {:?}, ability: {:?}, idle_buff: {:?}, idle_area: {:?}, deploy_spawn_area: {:?}, combo: {:?}, override_attack_finish: {}, chain_hit: {:?}, ramp: {:?}, avoidance_as_obstacle: {}, row_attacks_ground: {}, row_attacks_air: {}, inert_attack_row: {} }}",
+                    ", ignore_pushback: {}, spell: None, summon_only: false, stop_movement_after_ms: {}, wait_ms: {}, hide: {:?}, spawner: {:?}, death_spawn: {:?}, charge: {:?}, jump: {:?}, level_base: {:?}, formation: {:?}, projectile_start_radius: {}, kamikaze: {}, attack_buff: {:?}, projectile_homing: {}, death_area_effect: {:?}, death_spawn_pushback: {}, dash: {:?}, reflect: {:?}, range_shot: {:?}, multiple_projectiles: {}, custom_first_projectile: {:?}, multiple_targets: {}, all_targets_hit: {}, deploy_projectile: {:?}, load_first_hit: {}, variable_damage: {:?}, attack_pushback: {}, special: {:?}, death_projectile: {:?}, deploy_area_effect: {:?}, spawn_area_effect: {:?}, hovering: {}, minimum_range: {}, spark: {:?}, projectile_area: {:?}, life_state: {:?}, invisible_when_idle: {:?}, spawn_pathfind: {:?}, can_deploy_on_enemy_side: {}, mana: {:?}, omit_from_starting_hand: {}, attach: {:?}, target_only_troops: {}, deprioritize_buff: {:?}, summon_members: {:?}, summon_offsets_x_mirrored: {}, attack_select: {:?}, ignore_buffs: {:?}, attack_buff_first: {}, enchant: {:?}, transform_at_hp: {:?}, parry: {:?}, kamikaze_time_ms: {}, death_pushback: {}, ignore_clone: {}, projectile_y_offset: {}, evo: {:?}, form_of: {:?}, ability: {:?}, idle_buff: {:?}, idle_area: {:?}, deploy_spawn_area: {:?}, combo: {:?}, override_attack_finish: {}, chain_hit: {:?}, ramp: {:?}, avoidance_as_obstacle: {}, row_attacks_ground: {}, row_attacks_air: {}, inert_attack_row: {}, volley: {:?} }}",
                     c.ignore_pushback,
                     c.stop_movement_after_ms,
                     c.wait_ms,
@@ -47044,7 +47131,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
                     c.avoidance_as_obstacle,
                     c.row_attacks_ground,
                     c.row_attacks_air,
-                    c.inert_attack_row
+                    c.inert_attack_row,
+                    c.volley
                 );
                 let d = format!("{c:?}");
                 d.strip_suffix(&tail).map(|head| format!("{head} }}")).ok_or_else(|| bad("CardDef Debug layout changed; the v3 fingerprint cannot be rebuilt"))
@@ -47655,6 +47743,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("collision_hits".into(), serde_json::to_value(CollisionHits::EveryUnitInReach).map_err(|e| e.to_string())?);
     // placement.TAP_REFUSAL: a format-3 battle ran its old arm.
     sh.insert("tap_refusal".into(), serde_json::to_value(TapRefusal::TouchedCells).map_err(|e| e.to_string())?);
+    // spells.WAVE_AREA_MODEL: a format-3 battle cast no spell (the same rule), so its old arm.
+    sh.insert("wave_area_model".into(), serde_json::to_value(WaveAreaModel::SingleDiscOneHitPerWave).map_err(|e| e.to_string())?);
     for (k, val) in sh.iter() {
         calib.entry(k.clone()).or_insert_with(|| val.clone());
     }

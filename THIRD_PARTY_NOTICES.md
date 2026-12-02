@@ -12,12 +12,16 @@ Version 2.0. Each ported function or block carries a comment naming the crforge 
 Files ported from, and where the adapted code lives in this repository:
 
 - `core/src/main/java/org/crforge/core/battle/action/Taunt.java`: `crates/royalesim/src/state.rs`
-- `core/src/main/java/org/crforge/core/battle/unit/BattleWorld.java`: `crates/royalesim/src/combat.rs`, `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/battle/projectile/ProjectileChain.java`: `crates/royalesim/src/spell.rs`
+- `core/src/main/java/org/crforge/core/battle/projectile/ProjectileFlight.java`: `crates/royalesim/src/spell.rs`
+- `core/src/main/java/org/crforge/core/battle/unit/BattleWorld.java`: `crates/royalesim/src/combat.rs`, `crates/royalesim/src/spell.rs`, `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java`: `crates/royalesim/src/state.rs`, `crates/royalesim/src/target.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/CharacterSpawns.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/GroundToAirRun.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/TauntRun.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/combat/AreaDamage.java`: `crates/royalesim/src/spell.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/index/SegmentTests.java`: `crates/royalesim/src/combat.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/math/FixedMath.java`: `crates/royalesim/src/spell.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/move/MovementVisit.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/move/RouteFollower.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/state/HideHandler.java`: `crates/royalesim/src/target.rs`

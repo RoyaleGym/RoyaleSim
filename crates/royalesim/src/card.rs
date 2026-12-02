@@ -1336,6 +1336,21 @@ pub struct SpellDef {
     pub placement: SpellPlacement,
 }
 
+/// A VOLLEY SPELL'S ARROWS (spells_other MultipleProjectiles > 1 over a damage carrier with a Radius of its own: the
+/// 15.535 and 16.635 Arrows, ten ArrowsSpell of Radius 1400 a wave over the spell's Radius 3500). What calibration
+/// spells.WAVE_AREA_MODEL = client16635_ring_chain lays out on its ring (spell.rs `ring_volley`); the shipped
+/// single_disc_one_hit_per_wave reads none of it (the wave's disc is the shape's hit radius, `convert_spell`). Distances
+/// SUBTILES.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct VolleyDef {
+    /// The projectiles of one wave (MultipleProjectiles).
+    pub count: i32,
+    /// The spell's Radius: the circle every victim of a wave stands in.
+    pub radius: i32,
+    /// The damage carrier's own Radius: each arrow's disc about its ring point.
+    pub arrow_radius: i32,
+}
+
 /// A HERO FORM'S BUTTON (characters/hero_form [ABILITY.*]; cards.json `hero_forms[].ability`, tools/extract_cards.py
 /// `ability_block`). One charge per hero unit (MaxCharges 1, no Cooldown: the loader refuses any other), paid at the
 /// press, usable from the hero's first frame (state.rs `check_ability_button`); the press starts on the hero's first
@@ -3550,6 +3565,11 @@ pub struct CardDef {
     /// (the Goblin Drill's GoblinDrill and GoblinDrill_EV1, also the GoblinCage's and the GoblinDrill card row); target.rs
     /// `fixed_ring_attacker` reads it only for the buildings on spawner.DEATH_SPAWN_RING's fixed-ring list.
     pub inert_attack_row: bool,
+    /// A spell row's volley (`VolleyDef`: MultipleProjectiles > 1 over a damage carrier with its own Radius and Damage,
+    /// `convert_spell`), which spells.WAVE_AREA_MODEL = client16635_ring_chain lays out (spell.rs `ring_volley`). None on
+    /// every other card, and on a row whose damage rides a CustomFirstProjectile (the 2018 Arrows, whose
+    /// MultipleProjectiles is visual).
+    pub volley: Option<VolleyDef>,
     // ^ THE POST-FORMAT-3 TAIL IS DECLARED LAST ON PURPOSE (in declared order; new fields
     // append here in landing order). state.rs `migrate_v3` rebuilds the FORMAT-3 card
     // fingerprint by stripping the fields added after format 3 off the END of this
@@ -8485,6 +8505,7 @@ fn stat_less(name: String, rarity: String, elixir: i32) -> CardDef {
         row_attacks_ground: false,
         row_attacks_air: false,
         inert_attack_row: false,
+        volley: None,
     }
 }
 
@@ -9484,6 +9505,7 @@ fn convert_spell(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<(
         // DAMAGE CARRIER (docs/spell-spec.md): CustomFirstProjectile when present (the
         // 2018 Arrows pattern -- `projectile` is then the damage-less ArrowsSpellDeco and
         // MultipleProjectiles is visual); otherwise Projectile itself.
+        let custom_first = spell.first_projectile.is_some();
         let carrier = match (spell.first_projectile, proj) {
             (Some(f), _) => f,
             (None, Some(p)) => p,
@@ -9604,11 +9626,20 @@ fn convert_spell(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<(
             // Arrows fires 10 homing 1400-radius arrows per wave over a 3500 spell
             // radius (the 2018 row's carrier radius equalled the spell's, 4000, so
             // that file reads the same either way). A single projectile's disc is its
-            // own radius. The ten_subareas_* candidates would model each arrow.
+            // own radius. client16635_ring_chain models each arrow (`VolleyDef` below; spell.rs `ring_volley`), and the
+            // disc stays the circle every victim of a wave stands in.
             let volley = spell.multiple_projectiles.unwrap_or(1);
             if volley < 1 {
                 return Err(format!("MultipleProjectiles {volley} out of range"));
             }
+            // THE VOLLEY'S OWN GEOMETRY (`VolleyDef`), which spells.WAVE_AREA_MODEL = client16635_ring_chain lays out on its
+            // ring (spell.rs `ring_volley`): the count, the spell's Radius and each arrow's own Radius, read whatever the
+            // arm. None for a single projectile, for a carrier without a Radius or Damage of its own, and for a row whose
+            // damage rides a CustomFirstProjectile (the 2018 Arrows: its MultipleProjectiles is visual).
+            def.volley = match (volley > 1 && !custom_first, spell.radius_milli.filter(|r| *r > 0), carrier.radius_milli.filter(|r| *r > 0), carrier.damage) {
+                (true, Some(r), Some(a), Some(_)) => Some(VolleyDef { count: volley, radius: milli(r), arrow_radius: milli(a) }),
+                _ => None,
+            };
             let disc = || -> Result<i32, String> {
                 if volley > 1 {
                     spell.radius_milli.filter(|r| *r > 0).ok_or_else(|| format!("projectile {what}: a volley of {volley} with no spell Radius to spread over"))
@@ -11268,6 +11299,7 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
         row_attacks_ground: raw.attacks_ground.unwrap_or(true),
         row_attacks_air: raw.attacks_air.unwrap_or(false),
         inert_attack_row: inert_building && raw.range_milli.is_some() && raw.hit_speed_ms.is_some(),
+        volley: None,
     }, display, units))
 }
 

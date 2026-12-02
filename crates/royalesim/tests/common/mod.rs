@@ -591,6 +591,11 @@ pub fn canon_spells(s: &BattleState, team: Team) -> Vec<CanonSpell> {
                 SpellMotion::Scheduled { pos, born, fired } => (7, [frame(s, team, *pos), (0, 0), (0, 0), (0, 0)], [*born as i32, *fired as i32, 0], 0),
                 SpellMotion::Attached { pos, part, life_ms, next_ms, .. } => (8, [frame(s, team, *pos), (0, 0), (0, 0), (0, 0)], [*life_ms, *next_ms, *part as i32], 0),
                 SpellMotion::CaptureRoll { pos, travelled, age, captives, .. } => (9, [frame(s, team, *pos), (0, 0), (0, 0), (0, 0)], [*age as i32, *travelled, 0], captives.len()),
+                // A ring volley's wave (spells.WAVE_AREA_MODEL = client16635_ring_chain): its tap and its first arrow in the
+                // air. The client does not mirror a volley, so twins' waves differ under that arm.
+                SpellMotion::Volley { tap, delay_ms, arrows, struck } => {
+                    (10, [frame(s, team, *tap), arrows.first().map_or((0, 0), |a| frame(s, team, a.pos)), (0, 0), (0, 0)], [*delay_ms, arrows.len() as i32, 0], struck.len())
+                }
             };
             (name, sp.level, sp.damage, kind, pts, nums, hits)
         })
