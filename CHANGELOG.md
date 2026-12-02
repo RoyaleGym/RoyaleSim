@@ -3,6 +3,15 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.64 (2026-12-02)
+
+- Arrows: each wave is ten projectiles on a ring, each with one draw of the battle generator (30 per cast), landing on
+  its own tick and dealing damage about its ring point, as the client does (`spells.WAVE_AREA_MODEL =
+  "client16635_ring_chain"`). Saves from earlier builds are refused: the card data carries the volley.
+- The ring is not mirrored between the two seats (each cast draws its own), so `spells.WAVE_AREA_MODEL` joins the
+  settings a seat-symmetric setup selects: `"single_disc_one_hit_per_wave"`, the old behaviour, through
+  `calibration_overrides`.
+
 ## 0.1.63 (2026-12-02)
 
 - `match.DELAYED_PLAY_HAND` now defaults to `"client16635_cycles_at_touch"`. With a command delay, a played card
