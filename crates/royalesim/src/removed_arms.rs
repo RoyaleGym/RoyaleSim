@@ -155,7 +155,7 @@ pub const REMOVED_ARMS: &[RemovedArm] = &[
     RemovedArm { key: "knockback.PINGPONG_WAIT_RESET", arm: "reset", field: "pingpong_wait_reset", variant: "Reset", remaining: "client16402_wait_kept" },
     RemovedArm { key: "knockback.RECOIL_ROUTE", arm: "client15535_replanned", field: "recoil_route", variant: "Client15535Replanned", remaining: "kept" },
     RemovedArm { key: "knockback.TROOP_DEATH_PUSHBACK", arm: "client15535_ladder", field: "troop_death_pushback", variant: "Client15535Ladder", remaining: "client16402_with_blow" },
-    RemovedArm { key: "knockback.UPPERCUT_FLIGHT_CONTACT", arm: "client15535_out_of_pass", field: "uppercut_flight_contact", variant: "Client15535OutOfPass", remaining: "stunned_body" },
+    RemovedArm { key: "knockback.UPPERCUT_FLIGHT_CONTACT", arm: "client15535_out_of_pass", field: "uppercut_flight_contact", variant: "Client15535OutOfPass", remaining: "client16402_out_of_pass_from_hit_plus_1" },
     RemovedArm { key: "knockback.UPPERCUT_ROOT_WINDOW", arm: "on_delay", field: "uppercut_root_window", variant: "OnDelay", remaining: "client16402_after_a_free_step" },
     RemovedArm { key: "knockback.UPPERCUT_THROW_AIM", arm: "own_king", field: "uppercut_throw_aim", variant: "OwnKing", remaining: "client16402_nearest_own_tower" },
     RemovedArm { key: "match.TICK_ORDER", arm: "client_sequential_strike", field: "tick_order", variant: "ClientSequentialStrike", remaining: "client16402" },
