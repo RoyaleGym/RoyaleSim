@@ -249,6 +249,11 @@ class Vintage:
     # TowerHealing}) in place of the per-SECOND columns (DamagePerSecond, HealPerSecond, CrownTowerDamagePercent /
     # CrownTowerDamagePerHit, AllowedOverHealPerc).
     per_hit_buffs: bool = False
+    # CARD IDS NEVER MOVE (owner, option B): the derived table (data/derived/<file>) whose card order this one keeps. A
+    # card's place in `cards` is its id (the engine's CardDb index, which Gym's actions and observations carry), so
+    # every card that table holds keeps its place and a card new to this client goes after them, in this table's order;
+    # a card that table holds and this one lacks stops the build. None: the pack's own order (every older vintage).
+    keeps_order_of: str | None = None
 
     @property
     def is_2018(self) -> bool:
@@ -513,6 +518,7 @@ VINTAGES = {
         filters_format=True,
         forms_16635=True,
         per_hit_buffs=True,
+        keeps_order_of="cards-160635007-20261103.json",
     ),
 }
 # The 15.535 file became the default once it passed every gate (cargo test, clippy,
@@ -1214,6 +1220,8 @@ def load_tables(vintage: str | Vintage | None = None, hero: dict | None = None) 
 # Hero Ice Wizard's death group resets the in-flight flag it leads to; `ice_cube_button` reads the reset), so dropping
 # it loses nothing. Once stripped, nothing in any table or button may still name a marker.
 DELIVERY_MARKER_KEYS = {"ClassType", "NextAction", "NextActionWait"}
+# The action groups `strip_delivery_markers` left with their delivery marker (a marker that is not a bare step at 0).
+UNSTRIPPED_MARKER_GROUPS: list[str] = []
 
 
 def _named_actions(v) -> list[str]:
@@ -1271,6 +1279,7 @@ def strip_delivery_markers(t: Tables) -> None:
             raise SystemExit(f"actions.{r}: the delivery marker {m} leads on to {nxt}, which no group reaching it "
                              "makes itself at delay 0")
     gone = marks | runs
+    unstripped: list[str] = []
     for name, rec in acts.records.items():
         if name in gone:
             continue
@@ -1281,9 +1290,15 @@ def strip_delivery_markers(t: Tables) -> None:
             delays = acts.arrays.get(name, {}).get("SubActionsDelay") or (
                 [rec["SubActionsDelay"]] if rec.get("SubActionsDelay") is not None else [])
             marked = [s for s, h_ in zip(subs, hit, strict=True) if h_]
+            # A MARKER THAT IS NOT A BARE STEP AT 0 (17.456's ArcherQueen_EV1, a NotInUse form: its ability start group
+            # delivers at 200 ms beside a new ActionRunOnMatchingUnitsInGroup) is left where it stands and the group
+            # listed in UNSTRIPPED_MARKER_GROUPS: a card that reaches it carries ActionAbilityDelivered in its graph,
+            # which no reader reads, so that card is refused by name; a form no card fields (NotInUse) is not read.
             if len(delays) != len(subs) or any(d != 0 for h_, d in zip(hit, delays, strict=True) if h_) \
                     or any(acts.records[s].get("NextAction") is not None for s in marked):
-                raise SystemExit(f"actions.{name}: a delivery marker in its SubActions that is not a bare step at 0")
+                UNSTRIPPED_MARKER_GROUPS.append(name)
+                unstripped.append(name)
+                continue
             keep = [(s, d) for s, d, h_ in zip(subs, delays, hit, strict=True) if not h_]
             if not keep:
                 raise SystemExit(f"actions.{name}: SubActions of delivery markers alone")
@@ -1306,6 +1321,10 @@ def strip_delivery_markers(t: Tables) -> None:
                 if m.get("NextActionWait") != rec.get("NextActionWait"):
                     raise SystemExit(f"actions.{name}: its wait on the delivery marker {nxt} is not the marker's own")
                 rec["NextAction"] = after
+    # The markers a group left with its marker still names stay in the table (that group would dangle otherwise).
+    for g in unstripped:
+        subs = acts.arrays.get(g, {}).get("SubActions") or [acts.records[g].get("SubActions")]
+        gone -= {s for s in subs if isinstance(s, str) and s in marks}
     for n in gone:
         for d in (acts.records, acts.arrays, acts.set_fields, acts.overlaid):
             d.pop(n, None)
@@ -12852,6 +12871,14 @@ def build(t: Tables) -> dict:
         if any(lb.startswith("client_additions/") for lb in labels)
     }
     cards = [c for c in cards if c["name"] not in added] + [c for c in cards if c["name"] in added]
+    # CARD IDS NEVER MOVE (`Vintage.keeps_order_of`): the reference table's cards in its order, then the new ones.
+    if v.keeps_order_of is not None:
+        ref_names = [c["name"] for c in json.loads((OUT.parent / v.keeps_order_of).read_text(encoding="utf-8"))["cards"]]
+        by_name = {c["name"]: c for c in cards}
+        lost = [n for n in ref_names if n not in by_name]
+        if lost:
+            raise SystemExit(f"cards {lost} are in {v.keeps_order_of} and not in this table: their ids would move")
+        cards = [by_name[n] for n in ref_names] + [c for c in cards if c["name"] not in set(ref_names)]
     doc = {
         "version": v.version,
         "vintage_warning": v.warning,
