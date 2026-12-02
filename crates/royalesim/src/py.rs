@@ -1743,13 +1743,20 @@ fn table_mismatch(saved: crate::state::CardTable, mine: crate::state::CardTable)
     } else {
         ""
     };
+    // The 17.456 table runs only under its client's arms (its buffs are per hit): name those, so the Battle the remedy
+    // builds can also reset, not only restore.
+    let remedy = if saved == crate::state::CardTable::Client172612006 {
+        "calibration_overrides=royalesim.client_arms(\"17.456\")".to_string()
+    } else {
+        format!(r#"calibration_overrides={{"cards.CARD_TABLE": "\"{}\""}}"#, saved.calibration_name())
+    };
     format!(
-        r#"snapshot was saved on card table {} ({}){older}, and this Battle runs card table {} ({}): a save is restored only on the table it ran. To load it, build the Battle with calibration_overrides={{"cards.CARD_TABLE": "\"{}\""}}"#,
+        "snapshot was saved on card table {} ({}){older}, and this Battle runs card table {} ({}): a save is restored \
+         only on the table it ran. To load it, build the Battle with {remedy}",
         saved.calibration_name(),
         saved.version(),
         mine.calibration_name(),
         mine.version(),
-        saved.calibration_name(),
     )
 }
 
@@ -2959,10 +2966,12 @@ fn card_table_source() -> PyResult<String> {
     })
 }
 
-/// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP (client_arms.rs `client_overrides`): a dict of
+/// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S SETUP (client_arms.rs `client_overrides`): a dict of
 /// `section.KEY` -> JSON value to pass as a Battle's `calibration_overrides`. "16.635" (or any "16.635.<build>") gives
-/// {}: the ledger is that client's. The older clients ("15.535.29", "16.402") are a ValueError naming the release that
-/// removed their mechanics; so is any other client, naming the known one.
+/// {}: the ledger is that client's. "17.456" (or any "17.456.<build>") gives its table and the pulse arm its per-hit
+/// buffs need (cards.CARD_TABLE = client172612006, status.BUFF_PULSE_AMOUNT = per_pulse), unmeasured. The older
+/// clients ("15.535.29", "16.402") are a ValueError naming the release that removed their mechanics; so is any other
+/// client, naming the known ones.
 #[pyfunction]
 fn client_arms(client: &str) -> PyResult<BTreeMap<String, String>> {
     crate::client_arms::client_overrides(client).map_err(PyValueError::new_err)
