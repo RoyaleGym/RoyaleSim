@@ -3,6 +3,23 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.63 (2026-12-02)
+
+- `match.DELAYED_PLAY_HAND` now defaults to `"client16635_cycles_at_touch"`. With a command delay, a played card
+  leaves the hand at the touch, as a play at once does, so the card it brings in can be played before the first play
+  runs; the elixir is spent and the units go down when the play runs. Without a command delay nothing changes. Pass
+  `calibration_overrides={"match.DELAYED_PLAY_HAND": "cycles_at_run"}` for the old behaviour. The live client's own
+  hand display still cycles a waiting play's card when the play runs.
+- The Hero Knight's taunt takes the enemies within its reach as it starts, and no enemy that comes within it later in
+  its 1.1 seconds.
+- A standing Hero Ice Wizard cube is an obstacle for pathfinding, as a building is: troops route around its cells
+  (`pathfinding.ICE_CUBE_REPLAN`, new value `"client16635_occluder_box"`).
+- A battle or bank saved by 0.1.62 loads on 0.1.63 and keeps the `match.DELAYED_PLAY_HAND` and
+  `pathfinding.ICE_CUBE_REPLAN` it was saved with.
+- The package's licence reads `MIT AND Apache-2.0`, and the wheel and the source package carry
+  `THIRD_PARTY_NOTICES.md` (the Apache-2.0 licence and notice for the adapted engine code) beside `LICENSE`. 0.1.62
+  shipped that file in the repository only.
+
 ## 0.1.62 (2026-12-02)
 
 - **The engine models one client, 16.635.** `client_arms("16.635")` (or `"16.635.<build>"`) returns `{}`, because the
