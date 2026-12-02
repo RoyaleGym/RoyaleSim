@@ -1668,6 +1668,11 @@ pub struct Calib {
     /// held a troop with a LifeTime.
     #[serde(default = "troop_lifetime_default")]
     pub troop_lifetime: TroopLifetime,
+    /// status.BUILDING_DAMAGE_PER_HIT (spell.rs `building_pulse`, `buff_pulse_pass`): how a buff's per-hit BuildingDamage
+    /// (client 17.456 on) reaches an ordinary building. Added after SNAPSHOT_FORMAT 20; the `default` is the engine before
+    /// it, `PercentOfBase`, and no battle saved before it held a buff with the figure.
+    #[serde(default = "building_damage_per_hit_default")]
+    pub building_damage_per_hit: BuildingDamagePerHit,
     /// parry.COUNTERED_HITS, SAME_TICK_PICK, SELF_LOCK, COOLDOWN_START and READY_AT (the counter: card.rs `ParryDef`,
     /// `note_parry`, `parry_pass`). Added after SNAPSHOT_FORMAT 20; no battle saved before them held a counter.
     #[serde(default = "parry_hits_default")]
@@ -4119,6 +4124,10 @@ fn death_bomb_obstacle_default() -> DeathBombObstacle {
 
 fn troop_lifetime_default() -> TroopLifetime {
     TroopLifetime::SameAsBuildings
+}
+
+fn building_damage_per_hit_default() -> BuildingDamagePerHit {
+    BuildingDamagePerHit::PercentOfBase
 }
 
 fn parry_hits_default() -> ParryHits {
@@ -9546,6 +9555,21 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// status.BUILDING_DAMAGE_PER_HIT -- what one pulse of a buff that sets a per-hit BuildingDamage (client 17.456 on:
+    /// the Earthquake's 112 beside its BuildingDamagePercent 350 and BaseDamage 32) deals an ordinary building (spell.rs
+    /// `building_pulse`, `buff_pulse_pass`). A row without the figure takes BuildingDamagePercent of its pulse under
+    /// every arm, so no table before 17.456 moves.
+    BuildingDamagePerHit {
+        /// The figure, level-scaled as the base is, in place of the percent.
+        BuildingFigure = "building_figure",
+        /// BuildingDamagePercent of the scaled base pulse, the figure only its level-1 display (the engine before the
+        /// key).
+        PercentOfBase = "percent_of_base",
+        /// The scaled figure, and BuildingDamagePercent on top of it (the two stack).
+        FigureTimesPercent = "figure_times_percent",
+    }
+);
+calib_enum!(
     /// parry.READY_AT -- when a new unit's counter is first ready (`parry_pass`).
     ParryReadyAt {
         /// From its creation, through its deploy, when the row sets DeployActive; otherwise at its deploy end.
@@ -13219,6 +13243,7 @@ impl Calib {
             line_lane: pick(&v, &["formation", "LINE_LANE", "value"], LineLane::from_calibration_name)?,
             death_bomb_obstacle: pick(&v, &["pathfinding", "DEATH_BOMB_OBSTACLE", "value"], DeathBombObstacle::from_calibration_name)?,
             troop_lifetime: pick(&v, &["lifetime", "TROOP_LIFETIME", "value"], TroopLifetime::from_calibration_name)?,
+            building_damage_per_hit: pick(&v, &["status", "BUILDING_DAMAGE_PER_HIT", "value"], BuildingDamagePerHit::from_calibration_name)?,
             // THE COUNTER (card.rs `ParryDef`). entity_attacks (COUNTERED_HITS) and hold_move_and_attack_paused
             // (SELF_LOCK) are listed in the ledger with no code: `pick` refuses them by name.
             parry_hits: pick(&v, &["parry", "COUNTERED_HITS", "value"], ParryHits::from_calibration_name)?,
@@ -16734,10 +16759,12 @@ fn land_buff(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, h: &crate::s
                 slots[k].crown_amount = h.crown_amount;
             }
             slots[k].reach_hidden = h.reach_hidden;
+            // The latest application's building pulse (status.BUILDING_DAMAGE_PER_HIT), like its pulse amount.
+            slots[k].building_amount = h.building_amount;
         }
         None => {
             if let Some(k) = slots.iter().position(|s| s.is_empty()) {
-                slots[k] = BuffSlot { id, ms: time_ms, pulse_ms, pulse_amount, source, src_level: h.src_level, crown_amount: h.crown_amount, reach_hidden: h.reach_hidden };
+                slots[k] = BuffSlot { id, ms: time_ms, pulse_ms, pulse_amount, source, src_level: h.src_level, crown_amount: h.crown_amount, reach_hidden: h.reach_hidden, building_amount: h.building_amount };
             }
         }
     }
@@ -21708,6 +21735,7 @@ impl BattleState {
         self.scratch.heals.clear();
         let dt = self.cfg.calib.tick_ms;
         let rounding = self.cfg.calib.crown_rounding;
+        let building_arm = self.cfg.calib.building_damage_per_hit;
         let table = &self.cfg.cards.buffs;
         for i in 0..self.ents.capacity() {
             if !self.ents.alive[i] || self.ents.hp[i] <= 0 {
@@ -21756,10 +21784,24 @@ impl BattleState {
                     let per_hit = slot.crown_amount;
                     #[cfg(clash_plant = "crown_per_hit_ignored")]
                     let per_hit = 0; // PLANT: the percent route for every buff.
+                    // A buff whose row sets a per-hit BuildingDamage (client 17.456's Earthquake) deals an ordinary
+                    // building that figure a pulse, already scaled by the caster (`BuffSlot::building_amount`), under
+                    // status.BUILDING_DAMAGE_PER_HIT = building_figure, and BuildingDamagePercent of it under
+                    // figure_times_percent; 0 (percent_of_base, and every other row) takes the percent of the pulse.
+                    #[cfg(not(clash_plant = "building_figure_unread"))]
+                    let building_hit = slot.building_amount;
+                    #[cfg(clash_plant = "building_figure_unread")]
+                    let building_hit = 0; // PLANT (tests/earthquake_17456.rs): the percent of the pulse for every buff.
                     let dealt = if kind.is_crown_tower() && per_hit > 0 {
                         per_hit * fired
                     } else if kind.is_crown_tower() {
                         crate::combat::damage_against(kind, amount, def.crown_pct, rounding)
+                    } else if kind == EntityKind::Building && building_hit > 0 {
+                        let figure = building_hit * fired;
+                        match building_arm {
+                            BuildingDamagePerHit::FigureTimesPercent => (figure as i64 * def.building_pct as i64 / 100) as i32,
+                            BuildingDamagePerHit::BuildingFigure | BuildingDamagePerHit::PercentOfBase => figure,
+                        }
                     } else if kind == EntityKind::Building {
                         (amount as i64 * def.building_pct as i64 / 100) as i32
                     } else {
@@ -43687,6 +43729,11 @@ impl BattleState {
                     #[cfg(not(clash_plant = "hash_skips_reach_hidden"))]
                     if slot.reach_hidden {
                         h.u32(0x5248_4944);
+                    }
+                    // A slot's building pulse (status.BUILDING_DAMAGE_PER_HIT), only when set.
+                    if slot.building_amount > 0 {
+                        h.u32(0x424c_4447);
+                        h.i32(slot.building_amount);
                     }
                 }
                 h.i32(e.stomp_clock[i]);

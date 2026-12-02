@@ -7629,8 +7629,8 @@ struct RawBuff {
     /// character_buffs AllowedOverHealPerc (`BuffDef::over_heal_pct`); 15.535 only, written where set.
     allowed_over_heal_pct: Option<i32>,
     /// THE PER-HIT FIGURES (client 17.456 on, tools/extract_cards.py `normalize_per_hit_buffs`; written where set):
-    /// Damage.BaseDamage and Heal.BaseHealing (`BuffDef::damage_per_hit`, `heal_per_hit`), Damage.BuildingDamage (read
-    /// as BuildingDamagePercent's share of the per-hit figure) and Damage.Flags DamagesHidden (not simulated).
+    /// Damage.BaseDamage and Heal.BaseHealing (`BuffDef::damage_per_hit`, `heal_per_hit`), Damage.BuildingDamage
+    /// (`BuffDef::building_hit`) and Damage.Flags DamagesHidden (`BuffDef::damages_hidden`).
     damage_per_hit: Option<i32>,
     heal_per_hit: Option<i32>,
     building_damage_per_hit: Option<i32>,
@@ -7828,6 +7828,11 @@ impl RawBuff {
             switch_team: self.switch_team.unwrap_or(false),
             damage_per_hit: self.damage_per_hit.unwrap_or(0),
             heal_per_hit: self.heal_per_hit.unwrap_or(0),
+            building_hit: self.building_damage_per_hit.unwrap_or(0),
+            #[cfg(not(clash_plant = "damages_hidden_unread"))]
+            damages_hidden: self.damages_hidden == Some(true),
+            #[cfg(clash_plant = "damages_hidden_unread")]
+            damages_hidden: false, // PLANT (tests/earthquake_17456.rs): the flag dropped, the pulse passes a hidden building by.
         };
         // A CHARM (SwitchTeam) is read alone, the shape measured (the Super Elite Archer's SuperEliteArcherCharm: every
         // other effect column blank): beside another effect, on a stacking row or on one its area controls, refused.
@@ -7843,10 +7848,11 @@ impl RawBuff {
         // THE PER-HIT FIGURES (client 17.456 on): a row is per second or per hit, never both, and its figures are not
         // negative. A per-hit damage row names what a crown tower takes a pulse (TowerDamage, `crown_hit`) unless it
         // has no effect on one: the percent route has no per-hit percent to read. BuildingDamage must be
-        // BuildingDamagePercent's share of the per-hit figure (the Earthquake's 112 = 32 x 350 %), which the pulse pass
-        // takes as that percent of the scaled pulse (state.rs `buff_pulse_pass`; whether the client scales the 112
-        // itself is to measure). DamagesHidden (the 17.456 Earthquake's pulse on a hidden building, which 16.635 kept
-        // on the area) is not simulated.
+        // BuildingDamagePercent's share of the per-hit figure (the Earthquake's 112 = 32 x 350 %), equal at level 1;
+        // how a pulse reads the two above it is calibration status.BUILDING_DAMAGE_PER_HIT's (`BuffDef::building_hit`).
+        // DamagesHidden (the 17.456 Earthquake's pulse on a hidden building, which 16.635 split off to an area of its
+        // own) is read on a damage pulse alone (`BuffDef::damages_hidden`; the area that hangs it must take hidden
+        // targets, `area_effect_shape_hits`).
         if def.per_hit() && (def.damage_per_second != 0 || def.heal_per_second != 0) {
             return Err(format!("{what}: buff {name} carries per-hit and per-second figures"));
         }
@@ -7864,8 +7870,8 @@ impl RawBuff {
                 ));
             }
         }
-        if self.damages_hidden == Some(true) {
-            return Err(format!("{what}: buff {name} damages hidden buildings (DamagesHidden); not simulated"));
+        if self.damages_hidden == Some(true) && !def.damages() {
+            return Err(format!("{what}: buff {name} flags DamagesHidden on no damage pulse; not simulated"));
         }
         // CrownTowerDamagePerHit replaces a PULSE's crown-tower damage (state.rs `buff_pulse_pass`); on a buff that
         // does not pulse it would have nothing to replace.
@@ -8107,6 +8113,9 @@ struct RawAreaEffect {
     hits_ground: Option<bool>,
     hits_air: Option<bool>,
     ignore_buildings: Option<bool>,
+    /// AffectsHidden (16.402 on: its Filter leaves Hidden in): the area takes buildings hidden under ground. Read only
+    /// beside a buff whose damage reaches them (`BuffDef::damages_hidden`, `area_effect_shape_hits`).
+    affects_hidden: Option<bool>,
     pushback_milli: Option<i32>,
     maximum_targets: Option<i32>,
     projectile: Option<serde_json::Value>,
@@ -9525,6 +9534,18 @@ fn area_effect_shape_hits(aeo: &RawAreaEffect, buffs: &mut BuffTable, ctx: &Load
             })
         }
     };
+    // A BUFF WHOSE DAMAGE REACHES HIDDEN BUILDINGS (DamagesHidden, client 17.456's Earthquake) lands on one only from an
+    // enemy area that takes hidden targets (AffectsHidden: its Filter leaves Hidden in), as the Earthquake's does
+    // (spell.rs `impact` hangs it there, `BuffHit::reach_hidden`). On any other area, or as the second buff an
+    // OnHitAction hangs, the flag would have no reading here: refused.
+    #[cfg(not(clash_plant = "damages_hidden_any_area"))]
+    for (b, first) in [(area_buff, true), (hit_buff2, false)] {
+        if b.is_some_and(|b| buffs.defs[b.buff as usize].damages_hidden) && (!first || only_own || aeo.affects_hidden != Some(true)) {
+            return Err(format!("area effect {what} hangs a buff whose damage reaches hidden buildings, but does not take hidden enemies itself; not simulated"));
+        }
+    }
+    #[cfg(clash_plant = "damages_hidden_any_area")]
+    let _ = aeo.affects_hidden; // PLANT (tests/earthquake_17456.rs): the flag loads on any area.
     // AN OWN-SIDE AREA WHOSE BUFF IS A FULL STOP is refused: the 2018 Clone row would otherwise load
     // as "hold your own troops", a different card (its copy is an action this loader does not run).
     #[cfg(not(clash_plant = "own_full_stop_area_loads"))]

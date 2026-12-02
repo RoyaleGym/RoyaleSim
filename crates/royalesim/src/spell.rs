@@ -66,7 +66,7 @@ use crate::fixed::{in_range_edge, isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
 use crate::path::{advance, Obstacle};
 use crate::state::{
     AirToGroundWindow, DashImmunePush, AoeHitTest, AreaBuffSourceBinding, AreaProjectileIgnoreBuildings, AreaSpawnedAreaStart, BarrageReach, Calib, ChildAreaBirth, CrownPerHitScaling,
-    BuildingSpellReach, CrownSquareHalfSide, CrownTowerSpellReach,
+    BuildingDamagePerHit, BuildingSpellReach, CrownSquareHalfSide, CrownTowerSpellReach,
     DeathBombSpawnTiming, DeathPushbackScope, KnockLaw, KnockZeroVector, LaunchModel, OwnSideScope, PulsingArea, RollDirection, RollFirstStep, RollHitShape,
     StrikeAreaEnd, StrikeDue, StrikeHpRank, StrikeLeftover, StrikeReach, SubTickDelayRounding, SummonFuseStart, TargetBuffScope,
 };
@@ -1194,6 +1194,32 @@ fn crown_pulse(ctx: &SpellCtx, card: u16, level: i32, b: BuffApply) -> i32 {
     }
 }
 
+/// status.BUILDING_DAMAGE_PER_HIT: WHAT ONE PULSE OF BUFF `b` DEALS AN ORDINARY BUILDING when its row sets a per-hit
+/// BuildingDamage (`BuffDef::building_hit`; client 17.456's Earthquake, 112), hung by card `card` at unified `level`:
+/// under building_figure and figure_times_percent that figure, level-scaled as every other level-1 figure is, carried on
+/// the slot (`BuffSlot::building_amount`; state.rs `buff_pulse_pass` takes BuildingDamagePercent of it under
+/// figure_times_percent). 0 under percent_of_base and for every row without the figure: the pulse then takes
+/// BuildingDamagePercent of itself, as before the key. The one site this is computed.
+fn building_pulse(ctx: &SpellCtx, card: u16, level: i32, b: BuffApply) -> i32 {
+    let figure = ctx.cards.buffs.get(b.buff as usize).map_or(0, |d| d.building_hit);
+    if figure <= 0 || ctx.calib.building_damage_per_hit == BuildingDamagePerHit::PercentOfBase {
+        return 0;
+    }
+    // Level validated when the cast was accepted.
+    ctx.cards.scaled(card, level, figure).unwrap_or(figure)
+}
+
+/// AN AREA'S BUFF THAT REACHES HIDDEN BUILDINGS (`BuffDef::damages_hidden`, DamagesHidden: client 17.456's Earthquake,
+/// loaded on an area that takes hidden enemies alone, card.rs `area_effect_shape_hits`): it lands on and pulses on a
+/// building hidden under ground (`BuffHit::reach_hidden`), as the Vines' snare does, where 16.635 split those targets
+/// off to an area of their own. Every other area's buff passes a hidden building by. Unmeasured: no client 17.456
+/// capture exists yet.
+fn area_reaches_hidden(ctx: &SpellCtx, b: BuffApply) -> bool {
+    #[cfg(clash_plant = "damages_hidden_area_unreached")]
+    let b = BuffApply { buff: u16::MAX, ..b }; // PLANT (tests/earthquake_17456.rs): no row read, a hidden building passed by.
+    ctx.cards.buffs.get(b.buff as usize).is_some_and(|d| d.damages_hidden)
+}
+
 /// spells.CROWN_TOWER_SPELL_REACH = client_square_1000_strict: the half-side of a crown tower's square, native, both
 /// kinds (parity, round 9 item 35: a king square of 1,400 would have taken a Zap the client's king did not).
 pub const CROWN_SQUARE_HALF_MILLI: i32 = 1000;
@@ -1275,7 +1301,15 @@ fn impact(ctx: &SpellCtx, team: Team, card: u16, level: i32, centre: Vec2, hit: 
     let hung: [(Option<BuffApply>, i32); 2] = [(hit.buff, pulse), (second, 0)];
     let application = |id: EntityId, b: BuffApply, pulse: i32| -> BuffHit {
         let (time_ms, first_pulse_ms, source) = area_bound(ctx, hit, b, area);
-        BuffHit { first_pulse_ms, source, src_level: level, crown_amount: crown_pulse(ctx, card, level, b), ..BuffHit::plain(id, b.buff, time_ms, pulse) }
+        BuffHit {
+            first_pulse_ms,
+            source,
+            src_level: level,
+            crown_amount: crown_pulse(ctx, card, level, b),
+            building_amount: building_pulse(ctx, card, level, b),
+            reach_hidden: area_reaches_hidden(ctx, b),
+            ..BuffHit::plain(id, b.buff, time_ms, pulse)
+        }
     };
     // spells.CROWN_TOWER_SPELL_REACH = client_square_1000_strict reaches a tower's corner, 1415 from its centre.
     let square = ctx.calib.crown_tower_spell_reach == CrownTowerSpellReach::Square1000Strict;
@@ -1786,7 +1820,13 @@ fn deliver(ctx: &SpellCtx, card: u16, level: i32, target: EntityId, b: BuffApply
     let Some(def) = ctx.cards.buffs.get(b.buff as usize) else { return };
     // Level validated when the cast was accepted.
     let pulse = def.pulse_amount(ctx.calib.buff_pulse_amount, |m| ctx.cards.scaled(card, level, m)).unwrap_or(0);
-    fx.buffs.push(BuffHit { src_level: level, crown_amount: crown_pulse(ctx, card, level, b), reach_hidden, ..BuffHit::plain(target, b.buff, b.time_ms, pulse) });
+    fx.buffs.push(BuffHit {
+        src_level: level,
+        crown_amount: crown_pulse(ctx, card, level, b),
+        building_amount: building_pulse(ctx, card, level, b),
+        reach_hidden,
+        ..BuffHit::plain(target, b.buff, b.time_ms, pulse)
+    });
 }
 
 /// ONE CATCH OF THE VINES (`StrikePick::RankedCatches`; `k` catches done before it). Measured on client 15.535.29 (the

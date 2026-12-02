@@ -13004,6 +13004,20 @@ def main() -> int:
                     if nn not in o_names and {k: v for k, v in nr.items() if k not in skip} == mine]
             return hits[0] if len(hits) == 1 else None
 
+        # THE HIDDEN SPLIT MOVED ONTO THE BUFF (17.456): the reference's area that split its hidden targets off
+        # (`hidden_split`: 16.635's Earthquake and its EarthquakeHiddenDamage) whose record here has no split, takes
+        # hidden targets (affects_hidden) and hangs a buff whose damage reaches hidden buildings (`damages_hidden`,
+        # which the engine runs). The split area's name, or None.
+        def split_moved_to_buff(area: str):
+            o, nw = old_areas.get(area) or {}, new_areas.get(area) or {}
+            hs = o.get("hidden_split")
+            if isinstance(hs, dict) and not nw.get("hidden_split") and nw.get("affects_hidden") is True \
+                    and (nw.get("buff") or {}).get("damages_hidden") is True:
+                return hs.get("area")
+            return None
+
+        split_gone = {s: a for a in old_areas if (s := split_moved_to_buff(a))}
+
         # Every record of the reference as text, to tell a gone row some record named from an orphan.
         ref_texts = [(name, json.dumps(rec)) for sec in ("cards", "units", "evolutions", "hero_forms",
                                                          "area_effect_objects", "projectiles", "buffs")
@@ -13028,6 +13042,9 @@ def main() -> int:
                     dropped.append((f"{sec}.{n}", "GONE: a plain KingTower; its cooking is the support card "
                                                   f"{doc['chef_cooking']['support_card']}'s SummonerAction, the same "
                                                   "values (`support_card_cooking`)"))
+                elif sec == "area_effect_objects" and n in split_gone:
+                    dropped.append((f"{sec}.{n}", f"GONE: {split_gone[n]}'s hidden split; that area's buff now reaches "
+                                                  "hidden buildings itself (damages_hidden)"))
                 elif n not in refused:
                     CENSUS.append((f"{sec}.{n}", f"GONE: {args.against.name} holds it, this table has no such record"))
             for n in sorted(set(old) & set(new)):
@@ -13065,6 +13082,11 @@ def main() -> int:
                     if sec == "area_effect_objects" and k == "schedule" and nv in (None, [], {}) \
                             and new[n].get("strike_area"):
                         dropped.append((f"{sec}.{n}", "schedule: its strike, now read as its strike_area"))
+                        continue
+                    # The hidden split moved onto the area's own buff (`split_moved_to_buff`): listed apart.
+                    if sec == "area_effect_objects" and k == "hidden_split" and split_moved_to_buff(n):
+                        dropped.append((f"{sec}.{n}", "hidden_split: its buff's damage now reaches hidden buildings "
+                                                      "(damages_hidden)"))
                         continue
                     if isinstance(val, (dict, list)) and val and nv in (None, [], {}):
                         CENSUS.append((f"{sec}.{n}",

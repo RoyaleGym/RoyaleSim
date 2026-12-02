@@ -6294,6 +6294,17 @@
       "meaning": "Whether the arc pull takes buildings and crown towers. unpulled: troops alone. pulled: buildings too.",
       "promotion_rules": "A client 17.456 capture of a pull whose circle holds an enemy building: whether it moves.",
       "engine": "state.rs pull_pick, read with only() in Calib::from_json; tests/barbarian_king.rs."
+    },
+    "BUILDING_DAMAGE_PER_HIT": {
+      "value": "building_figure",
+      "candidates": ["building_figure", "percent_of_base", "figure_times_percent"],
+      "status": "hypothesis",
+      "confidence": "LOW: no client 17.456 capture exists yet; the three agree at level 1 but for the stacked reading, and part by rounding above it.",
+      "provenance": "Client 17.456 writes a buff's damage as one pulse's block: the Earthquake's gives a base figure of 32, a crown-tower figure of 19 and a building figure of 112, and its row still ships BuildingDamagePercent 350 beside them (112 is exactly 350 % of 32). The crown-tower figure replaced a percent the row dropped, and the engine reads such a figure as a level-1 value of its own, level-scaled (status.CROWN_TOWER_DAMAGE_PER_HIT_SCALING). The building figure is the same kind of field, and the spell's stat screen lists the building damage per HitFrequency as its building DPS, so building_figure reads it as what a building takes a pulse, level-scaled as the base is, in place of the percent. percent_of_base keeps the percent on the scaled base and reads 112 as its level-1 display (the engine before this key): at a 256 % level multiplier 81 x 350 % = 283 a pulse against 286 for the scaled 112. figure_times_percent stacks the two, 392 a pulse at level 1, which the stat screen's figure contradicts. A row with no building figure (every table before 17.456) takes the percent of its pulse under every arm.",
+      "meaning": "What one pulse of a buff that sets a per-hit BuildingDamage deals an ordinary building (a crown tower takes its own figure). building_figure: the figure, scaled by the caster's level. percent_of_base: BuildingDamagePercent of the scaled base pulse. figure_times_percent: BuildingDamagePercent of the scaled figure.",
+      "open": "Whether the building figure is level-scaled at all (a figure that is not would deal 112 at every level).",
+      "promotion_rules": "A client 17.456 capture of an Earthquake on a building at a level above 1: its hitpoints a pulse against the three figures.",
+      "engine": "spell.rs building_pulse (the scaled figure on the slot, BuffSlot::building_amount) and state.rs buff_pulse_pass, selected by Calib::building_damage_per_hit; tests/earthquake_17456.rs."
     }
   },
   "hide": {

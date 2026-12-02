@@ -55,7 +55,8 @@ use crate::state::PulseAmount;
 /// A `character_buffs` row, as the loader read it. Copy, and printed by CardDef's
 /// Debug through `BuffApply`, so the card fingerprint moves when a buff's numbers
 /// move. Its Debug is written by hand (below): the derived one, with the per-hit figures (`damage_per_hit`,
-/// `heal_per_hit`) printed only where set, so a per-second table's fingerprint is what it was before they came.
+/// `heal_per_hit`, `building_hit`) and `damages_hidden` printed only where set, so a per-second table's fingerprint is
+/// what it was before they came.
 #[derive(Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct BuffDef {
     /// SpeedMultiplier, RAW (Rage 130, IceWizardSlowDown -30, Freeze -100). 0 = the
@@ -202,10 +203,27 @@ pub struct BuffDef {
     pub damage_per_hit: i32,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub heal_per_hit: i32,
+    /// Damage.BuildingDamage (client 17.456 on), level 1, 0 when blank: what one pulse deals an ordinary building, the
+    /// Earthquake's 112 (BuildingDamagePercent 350 of its 32, which the row ships beside it). How the pulse reads it
+    /// beside the percent is calibration status.BUILDING_DAMAGE_PER_HIT's (spell.rs `building_pulse`, state.rs
+    /// `buff_pulse_pass`); a spell area's application carries it scaled (`BuffSlot::building_amount`), and a buff hung
+    /// any other way takes the percent of its pulse. `default` and not serialized at 0, as the per-hit figures.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub building_hit: i32,
+    /// Damage.Flags DamagesHidden (client 17.456 on: the Earthquake's): the pulse reaches a building hidden under ground.
+    /// A spell area that takes hidden targets (card.rs `area_effect_shape_hits` refuses any other) hangs the buff on
+    /// one and its pulses hit it there (spell.rs `impact`, `BuffHit::reach_hidden`), where 16.635 split those targets
+    /// off to an area of their own. `default` and not serialized when false.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub damages_hidden: bool,
 }
 
 fn is_zero(v: &i32) -> bool {
     *v == 0
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
 }
 
 impl std::fmt::Debug for BuffDef {
@@ -245,6 +263,12 @@ impl std::fmt::Debug for BuffDef {
         }
         if self.heal_per_hit != 0 {
             d.field("heal_per_hit", &self.heal_per_hit);
+        }
+        if self.building_hit != 0 {
+            d.field("building_hit", &self.building_hit);
+        }
+        if self.damages_hidden {
+            d.field("damages_hidden", &self.damages_hidden);
         }
         d.finish()
     }
@@ -481,6 +505,12 @@ pub struct BuffSlot {
     /// idle Tesla). Hashed only when set. `default` so a snapshot saved before it still loads.
     #[serde(default)]
     pub reach_hidden: bool,
+    /// What one pulse deals an ORDINARY BUILDING, already scaled by the caster (BuffDef::building_hit under
+    /// status.BUILDING_DAMAGE_PER_HIT = building_figure or figure_times_percent, spell.rs `building_pulse`); 0 takes
+    /// BuildingDamagePercent of the pulse, as before the key. Hashed only when positive. `default` and not written at 0,
+    /// so a snapshot saved before it loads and one without it saves as before.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub building_amount: i32,
 }
 
 impl BuffSlot {
@@ -553,14 +583,17 @@ pub struct BuffHit {
     /// Electro Wizard's bolt), held a tick longer (state.rs `apply_effects`). `default` false.
     #[serde(default)]
     pub hit_span: bool,
+    /// The scaled building pulse (`BuffSlot::building_amount`); 0 for the percent route. `default` and not written at 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub building_amount: i32,
 }
 
 impl BuffHit {
     /// A plain application: `buff` for `time_ms` with `pulse_amount` a pulse, bound to nothing, carrying no
-    /// source level, no crown-tower pulse and no before-damage flag. What every hit that is not an area's,
+    /// source level, no crown-tower or building pulse and no before-damage flag. What every hit that is not an area's,
     /// a curse's or the Mother Witch's hangs.
     pub fn plain(target: crate::EntityId, buff: u16, time_ms: i32, pulse_amount: i32) -> BuffHit {
-        BuffHit { target, buff, time_ms, pulse_amount, first_pulse_ms: None, source: None, src_level: 0, before_damage: false, crown_amount: 0, reach_hidden: false, by_hit: false, reach_rider: false, hit_span: false }
+        BuffHit { target, buff, time_ms, pulse_amount, first_pulse_ms: None, source: None, src_level: 0, before_damage: false, crown_amount: 0, reach_hidden: false, by_hit: false, reach_rider: false, hit_span: false, building_amount: 0 }
     }
 }
 
