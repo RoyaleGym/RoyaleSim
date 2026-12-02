@@ -7,7 +7,7 @@
 //! Goblin, kept the Goblin to its death, where the engine had turned it on the hero.
 //!
 //! THE SCENE (taunt_after_update.rs's, with a second red Knight): the hero form held at (9000, 10000); a blue Giant held at
-//! (4000, 9500); red Knight A put at (4000, 13500) and red Knight B at (4000, 15600), both walking south toward the Giant
+//! (4000, 9500); red Knight A put at (4000, 13500) and red Knight B at (4000, 15800), both walking south toward the Giant
 //! (their hitpoints topped up). The button is pressed 6 ticks into their walk; X is the tick the press's shield appears,
 //! the tick the area is made. On X, A is within the area's reach and B is not; B comes within it on a later tick of the
 //! area's life (the scene checks both). WHAT IS PINNED:
@@ -33,7 +33,7 @@ const DECK: [&str; 8] = ["Knight", "Archer", "Giant", "Musketeer", "MiniPekka", 
 const HERO_AT: (i32, i32) = (9000, 10000);
 const GIANT_AT: (i32, i32) = (4000, 9500);
 const A_AT: (i32, i32) = (4000, 13500);
-const B_AT: (i32, i32) = (4000, 15600);
+const B_AT: (i32, i32) = (4000, 15800);
 /// The Hero Knight's taunt area's Radius on client 16.635's table (milli-tiles = native).
 const TAUNT_RADIUS: i32 = 6500;
 /// The area's LifeDuration in ticks (1,100 ms).
