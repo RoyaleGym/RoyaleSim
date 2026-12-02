@@ -37,4 +37,5 @@ print(json.loads(b.state_json())["tick"], royalesim.DEPLOY_REASONS[r[0][1]])   #
 - How it works inside, how fast and how accurate it is, building from source: [Engine](https://royalegym.github.io/RoyaleGym/repos/royalesim/engine/)
 - Questions: [Discord](https://discord.gg/8BxaHHVT2u)
 
-MIT License.
+MIT License, except some engine code adapted from an Apache-2.0 project, which keeps that licence: see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

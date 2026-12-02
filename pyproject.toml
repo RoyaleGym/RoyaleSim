@@ -11,7 +11,10 @@ description = "RoyaleSim: deterministic, integer-only Clash Royale battle engine
 # the 2026-09-21 repo split.
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+# MIT, except the engine code adapted from an Apache-2.0 project (THIRD_PARTY_NOTICES.md names it and carries its
+# licence and NOTICE). PEP 639: both files go into the wheel's and the sdist's .dist-info/licenses.
+license = "MIT AND Apache-2.0"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 dependencies = []
 
 [project.optional-dependencies]
@@ -50,6 +53,7 @@ bindings = "pyo3"
 include = [
     # The licence the sdist's metadata names (License-File: LICENSE): PyPI refuses an sdist without it.
     { path = "LICENSE", format = "sdist" },
+    { path = "THIRD_PARTY_NOTICES.md", format = "sdist" },
     { path = "data/calibration.json", format = "sdist" },
     { path = "data/derived/**/*", format = "sdist" },
     { path = "data/raw/retroroyale-2018/README.md", format = "sdist" },
