@@ -2273,6 +2273,15 @@ def test_the_table_switch_sets_the_card_file_the_id_pack_and_the_census_together
         assert m.CARDS.endswith(os.path.join("derived", "cards-160635007-20261103.json"))
         assert m.RAW.endswith(os.path.join("raw", "cr-160635007", "csv_logic")), "the 16.635 client's own pack"
         assert m.CENSUS == "card_census-160635007-20261103.json"
+        m.select_table("172612006")
+        assert m.CARDS.endswith(os.path.join("derived", "cards-172612006.json"))
+        assert m.RAW.endswith(os.path.join("raw", "cr-172612006", "csv_logic")), "the 17.456 client's own pack"
+        assert m.CENSUS == "card_census-172612006.json"
+        if os.path.isdir(m.RAW):
+            # its card CSVs are named *_base.csv (`id_file`); their rows are the 16.635 pack's, the King appended
+            assert m.missing_id_files() == [], m.missing_id_files()
+            ids = m.load_id_table()
+            assert (ids[26_000_000], ids[26_000_000 + 108]) == ("Knight", "BarbarianKing"), "the King, appended"
         m.select_table("15.535.29")
         assert saved == (m.CARDS, m.RAW, m.CENSUS, m.TABLE), "the default table is the module's own constants"
     finally:

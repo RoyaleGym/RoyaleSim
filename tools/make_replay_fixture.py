@@ -999,6 +999,9 @@ TABLES = {
     # The 16.635 client (build 160635007, the 2026-11-03 Play update) with its content 16.635.8: its own install pack
     # names every card id (the update folder's spells_evolved.csv has the same rows, two flags cleared).
     "160635007-20261103": ("cards-160635007-20261103.json", "cr-160635007", "card_census-160635007-20261103.json"),
+    # The 17.456 client (build 172612006): its own install pack names every card id (its card CSVs are named *_base.csv,
+    # `id_file`; their rows are the 16.635 pack's with the Barbarian King appended).
+    "172612006": ("cards-172612006.json", "cr-172612006", "card_census-172612006.json"),
 }
 
 
@@ -1018,6 +1021,7 @@ LEDGER_TABLES = {
     "client15535": "15.535.29",
     "client160402017": "160402017",
     "client160635007_20261103": "160635007-20261103",
+    "client172612006": "172612006",
 }
 
 
@@ -1310,10 +1314,18 @@ def hp_unread(per_tick_rows: list, key: int, i: int) -> bool:
 # id table
 
 
+def id_file(f: str) -> str:
+    """The path of ID_CLASSES file `f` in RAW: `f` itself, or, where the pack has no such file, its *_base.csv (the
+    17.456 pack's name for its card CSVs, the same columns: tools/extract_cards.py SOURCES_17456)."""
+    path = os.path.join(RAW, f)
+    base = os.path.join(RAW, f[: -len(".csv")] + "_base.csv")
+    return base if not os.path.exists(path) and os.path.exists(base) else path
+
+
 def missing_id_files() -> list[str]:
     """The ID_CLASSES files absent from RAW. The 15.535.29 pack is not committed, so a checkout
     or worktree without it has none of them."""
-    return [os.path.join(RAW, f) for f in ID_CLASSES.values() if not os.path.exists(os.path.join(RAW, f))]
+    return [id_file(f) for f in ID_CLASSES.values() if not os.path.exists(id_file(f))]
 
 
 def load_id_table() -> dict[int, str]:
@@ -1330,7 +1342,7 @@ def load_id_table() -> dict[int, str]:
         )
     table: dict[int, str] = {}
     for cls, f in ID_CLASSES.items():
-        path = os.path.join(RAW, f)
+        path = id_file(f)
         with open(path, encoding="utf-8-sig") as fh:
             rows = [r[0].strip() for r in list(csv.reader(fh))[2:] if r and r[0].strip()]
         for ix, name in enumerate(rows):
@@ -1345,7 +1357,7 @@ def load_form_rows() -> dict[int, str]:
     class-13 or class-203 card id, counting rows as `load_id_table` does. Refuses when a file is absent."""
     rows: dict[int, str] = {}
     for cls in FORM_SUFFIX:
-        path = os.path.join(RAW, ID_CLASSES[cls])
+        path = id_file(ID_CLASSES[cls])
         if not os.path.exists(path):
             raise SystemExit(f"the 15.535.29 pack lacks {path}: deploy forms cannot be read")
         with open(path, encoding="utf-8-sig") as fh:
