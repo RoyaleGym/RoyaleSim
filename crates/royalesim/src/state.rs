@@ -23900,7 +23900,8 @@ impl BattleState {
         // bound to its run at the end of its first Reap, gone from it in the Reap it dies in) joins the team's epoch at its
         // point in the team's frame, so its first frame + 1 and its last frame + 2 arm the friendly-occluder replan of the
         // team's walkers. The cubes' share is kept apart (`Scratch::cube_key`) for the fliers, whose replan a cube does not
-        // arm. It is no obstacle here: no box is stamped, and the move pass and the settle never meet it as a building.
+        // arm. It is no obstacle in this list: the move pass and the settle never meet it as a building (the path grid
+        // stamps its box under client16635_occluder_box, `Scratch::cube_occluders` below).
         // Measured on client 16.635 (parity r102, the oracle's il-mg-16635 set, 269 cubes in 124 battles): the own side's
         // ground walkers that kept their list re-froze their segment from the start of the tick on the cube's first frame
         // + 1 (46 of 164) and on its last frame + 2 (44 of 189), on no tick before or after (0 of 161, 0 of 157, 0 of 201,
