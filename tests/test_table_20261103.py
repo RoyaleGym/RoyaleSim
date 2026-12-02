@@ -1,8 +1,8 @@
-"""THE 16.635 TABLE IS THE 2026-10-19 ONE WITH THE 16.635 CLIENT'S CHANGES, AND NOTHING ELSE.
+"""THE 16.635 TABLE CARRIES THE 16.635 CLIENT'S CHANGES.
 
 data/derived/cards-160635007-20261103.json (tools/extract_cards.py --vintage 160635007-20261103: build 160635007, the
-2026-11-03 Play update, content 16.635.8) against data/derived/cards-160402017-20261019.json (content 16.402.22). The
-new client moves no card's numbers. What differs is how a few mechanics are written: the hero buttons and the Golden
+2026-11-03 Play update, content 16.635.8). Against the 2026-10-19 table (content 16.402.22) the new client moved no
+card's numbers. What differs is how a few mechanics are written: the hero buttons and the Golden
 Knight's are refunded until their ability is delivered (RefundUntilDelivered, in place of a 50 ms RefundWindow), the
 Little Prince's guard charge leaves out the dash-immune, the Evo Battle Ram's push damage is flagged NoCounter, the Evo
 Mega Knight stands while its uppercut runs and its root lets a pull move the victim, the Hero Electro Wizard's surge
@@ -12,21 +12,20 @@ Skeletons copy takes no duplication. The Evo Giant's unit and rage areas are new
 the Giant and Mirror evolutions in that order. The tests pin both clients' values so a change to the table reader
 cannot move another record unnoticed.
 
-The 2026-10-19 table is no longer committed (its cards.CARD_TABLE arm was removed in RoyaleSim 0.1.65), so the three
-diffs skip where it is absent, a clone and CI included. What runs everywhere, on committed tables only: every 16.635
-value they name is the 16.635 table's own (a None one absent from it), the added records and forms are there, and its
-catalogue is the 16.402 client's install-time table's (data/derived/cards-160402017.json), card for card in order.
+The 2026-10-19 table left the repository with its cards.CARD_TABLE arm in RoyaleSim 0.1.65, and the three tests that
+diffed it against the 16.635 table went with it (they could only skip). What is pinned, on committed tables only: every
+16.635-side value CARDS, FORMS and RECORDS name is the 16.635 table's own (a None one absent from it), the added records
+and forms are there, and its catalogue is the 16.402 client's install-time table's (data/derived/cards-160402017.json),
+card for card in order.
 """
 
 import json
 import re
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parent.parent
 DERIVED = ROOT / "data" / "derived"
-OLD, NEW = "cards-160402017-20261019.json", "cards-160635007-20261103.json"
+NEW = "cards-160635007-20261103.json"
 
 REFUND = {"ability/refund_until_delivered": (None, True), "ability/refund_window_ms": (50, None)}
 SURGE_STUN = "list_columns/AttackSequenceList[{}]/CustomBuffOnDamageTime"
@@ -73,16 +72,6 @@ RECORDS = {
                    "FirecrackerFireworks_EV1": {"cast_id_specific": CAST},
                    "SkeletonDuplication_EV1": {"not_cloned": CAST}}),
 }
-
-
-def load(name: str) -> dict:
-    p = DERIVED / name
-    if not p.exists():
-        pytest.skip(
-            f"SKIPPED, NOT PASSED: {p.relative_to(ROOT)} is absent. The 2026-10-19 table is no longer committed (its "
-            "cards.CARD_TABLE arm was removed in RoyaleSim 0.1.65); tools/extract_cards.py --vintage "
-            "160402017-20261019 makes it where the client's pack is, and a clone never has that pack.")
-    return json.loads(p.read_text(encoding="utf-8"))
 
 
 def committed(name: str) -> dict:
@@ -134,40 +123,6 @@ def changes(a: dict, b: dict) -> dict:
     d: dict = {}
     diff(a, b, "", d)
     return d
-
-
-def test_the_cards_differ_by_the_clients_changes_alone():
-    old, new = load(OLD), load(NEW)
-    assert [c["name"] for c in old["cards"]] == [c["name"] for c in new["cards"]], "the same catalogue"
-    got = {a["name"]: changes(a, b) for a, b in zip(old["cards"], new["cards"], strict=True)}
-    assert {n: d for n, d in got.items() if d} == CARDS
-
-
-def test_the_evolutions_and_hero_forms_differ_by_the_clients_changes_alone():
-    old, new = load(OLD), load(NEW)
-    got = {}
-    for sec, added in (("evolutions", ["Giant_EV1", "Mirror_EV1"]), ("hero_forms", [])):
-        a = {e["name"]: e for e in old[sec]}
-        b = {e["name"]: e for e in new[sec]}
-        assert [e["name"] for e in new[sec]] == [e["name"] for e in old[sec]] + added, (
-            f"{sec}: November appends only its newly supported forms")
-        for n in sorted(a):
-            d = changes(a[n], b[n])
-            if d:
-                got[n] = d
-    assert got == FORMS
-
-
-def test_the_records_differ_by_the_clients_changes_alone():
-    old, new = load(OLD), load(NEW)
-    got = {}
-    for sec in RECORDS:
-        a, b = old[sec], new[sec]
-        assert not set(a) - set(b), f"{sec}: nothing removed"
-        changed = {n: changes(a[n], b[n]) for n in sorted(set(a) & set(b))}
-        got[sec] = (sorted(set(b) - set(a)), {n: d for n, d in changed.items() if d})
-    assert got == RECORDS
-    assert changes(old["globals"], new["globals"]) == {"MIRROR_EVO_LEVEL_OFFSET": (None, 1)}
 
 
 def test_the_16635_table_carries_the_clients_changes():
