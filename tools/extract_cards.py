@@ -3648,19 +3648,50 @@ def chef_cooking(t, c) -> dict | None:
     start = c["OnStartingAction"]
     names = [start] if isinstance(start, str) else list((start or {}).get("SubActions") or []) \
         if isinstance(start, dict) else []
-    acts = t["actions"]
     for n in names:
-        a = acts.get(n) if isinstance(n, str) else None
-        if a is None or a["ClassType"] != "ActionChefTower":
-            continue
-        out: dict = {"name": n}
-        for col, key in CHEF_COOKING_FIELDS.items():
-            v = a[col]
-            if col == "HoldFullBarTime" and v is not None:
-                v = round(v * 1000)
-            out[key] = v
-        return out
+        out = chef_cooking_action(t, n)
+        if out is not None:
+            return out
     return None
+
+
+def chef_cooking_action(t, n) -> dict | None:
+    """The ActionChefTower named `n` as {name, <CHEF_COOKING_FIELDS>}, or None when `n` names no such action."""
+    a = t["actions"].get(n) if isinstance(n, str) else None
+    if a is None or a["ClassType"] != "ActionChefTower":
+        return None
+    out: dict = {"name": n}
+    for col, key in CHEF_COOKING_FIELDS.items():
+        v = a[col]
+        if col == "HoldFullBarTime" and v is not None:
+            v = round(v * 1000)
+        out[key] = v
+    return out
+
+
+def support_card_cooking(t, v) -> tuple[dict | None, Path | None]:
+    """THE ROYAL CHEF'S COOKING FROM HIS SUPPORT CARD (17.456 on): the client dropped the Chef towers' own king
+    (ChefTowerKing, a KingTower whose OnStartingAction grouped the king's start with ChefTower_CookingAction; the
+    King_ChefTowers spawn groups now put a plain KingTower down) and runs the same ActionChefTower as the support card's
+    SummonerAction (support_cards.toml [King_ChefTowers] SummonerAction = ChefTower_CookingAction). Returns the
+    `chef_cooking` block with `support_card` naming the card, and the file read; (None, None) when no support card sets
+    a SummonerAction (every pack before 17.456). A SummonerAction that runs anything but an ActionChefTower, or a second
+    one, stops the build: it would be a tower troop's mechanic no block reads."""
+    p = v.file("support_cards.toml")
+    if not p.is_file():
+        return None, None
+    found = []
+    for name, row in client_toml(p).items():
+        if not isinstance(row, dict) or row.get("SummonerAction") is None:
+            continue
+        ck = chef_cooking_action(t, row["SummonerAction"])
+        if ck is None:
+            raise SystemExit(f"support_cards.{name}: SummonerAction {row['SummonerAction']!r} runs no ActionChefTower, "
+                             "which is the only summoner action this reader reads")
+        found.append({**ck, "support_card": name})
+    if len(found) > 1:
+        raise SystemExit(f"support cards {[f['support_card'] for f in found]} each run a SummonerAction; one is read")
+    return (found[0], p) if found else (None, None)
 
 
 def norm_unit(t: dict[str, Table], name: str, with_raw: bool = False) -> dict:
@@ -12405,6 +12436,15 @@ def build(t: Tables) -> dict:
     else:
         # The live globals the loader reads, by name (`globals_block`). The 2018 file needs none.
         doc["globals"] = globals_block(v)
+        # THE ROYAL CHEF'S COOKING from his support card (17.456 on, `support_card_cooking`), written only where a
+        # support card runs it; a table whose king also runs it would cook twice.
+        cooking, sc_file = support_card_cooking(t, v)
+        if cooking is not None:
+            if any(u.get("chef_cooking") for u in units.values()):
+                raise SystemExit("the Chef's cooking is both a unit's OnStartingAction and a support card's "
+                                 "SummonerAction")
+            doc["chef_cooking"] = cooking
+            provenance["files"][v.rel(sc_file)] = {"sha256": sha256_of(sc_file)}
         # The evolved forms the engine loads (`evolution_records`), after every other list, 15.535 only.
         doc["evolutions"] = evolution_records(t, rarities)
         # THE HERO FORMS (`hero_form_records`), last, from a load of their own: no other record changes.
@@ -12521,6 +12561,11 @@ def main() -> int:
                     dropped.append((f"{sec}.{n}", f"GONE: renamed {to} (each record that named it names that)"))
                 elif sec in ("area_effect_objects", "projectiles", "buffs") and (to := same_but_name(old[n], sec)):
                     dropped.append((f"{sec}.{n}", f"GONE: renamed {to} (its values, a new name)"))
+                elif sec == "units" and old[n].get("chef_cooking") and doc.get("chef_cooking") and all(
+                        doc["chef_cooking"].get(k) == val for k, val in old[n]["chef_cooking"].items()):
+                    dropped.append((f"{sec}.{n}", "GONE: a plain KingTower; its cooking is the support card "
+                                                  f"{doc['chef_cooking']['support_card']}'s SummonerAction, the same "
+                                                  "values (`support_card_cooking`)"))
                 elif n not in refused:
                     CENSUS.append((f"{sec}.{n}", f"GONE: {args.against.name} holds it, this table has no such record"))
             for n in sorted(set(old) & set(new)):
@@ -12583,6 +12628,20 @@ def main() -> int:
                         elif k == "crown_tower_damage_percent_raw" and new[n].get("tower_damage") is not None:
                             dropped.append((f"{sec}.{n}", f"crown percent {val} -> TowerDamage "
                                                           f"{new[n]['tower_damage']}"))
+                        # THE PER-HIT BUFF FORMAT (17.456 on, `normalize_per_hit_buffs`): a per-second figure the
+                        # table now gives per hit, a crown percent it now gives as the per-hit crown figure, and the
+                        # percent a buff that deals nothing carried beside its DamagePerSecond 0.
+                        elif sec == "buffs" and k in ("damage_per_second", "heal_per_second") \
+                                and new[n].get(k.replace("per_second", "per_hit")) is not None:
+                            kh = k.replace("per_second", "per_hit")
+                            dropped.append((f"{sec}.{n}", f"{k} {val} -> {kh} {new[n][kh]} (per hit)"))
+                        elif sec == "buffs" and k == "crown_tower_damage_percent" \
+                                and new[n].get("crown_tower_damage_per_hit") is not None:
+                            dropped.append((f"{sec}.{n}", f"crown percent {val} -> crown figure "
+                                                          f"{new[n]['crown_tower_damage_per_hit']} a hit"))
+                        elif sec == "buffs" and k == "crown_tower_damage_percent" \
+                                and old[n].get("damage_per_second") == 0 and not new[n].get("damage_per_hit"):
+                            dropped.append((f"{sec}.{n}", f"crown percent {val} -> null (a buff that deals nothing)"))
                         else:
                             CENSUS.append((f"{sec}.{n}", f"LOST {k} = {val!r}: {args.against.name} holds it, this "
                                                          f"table gives {nv!r}"))

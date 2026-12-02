@@ -15662,8 +15662,11 @@ impl CardDb {
     /// slot. The Duchess's dagger charges and the Chef's cooking run in state.rs.
     fn load_tower_troops(&mut self, s: &str, buffs: &mut BuffTable, ctx: &LoadCtx) {
         let Ok(doc) = serde_json::from_str::<serde_json::Value>(s) else { return };
-        // THE ROYAL CHEF'S COOKING (`ChefCookingDef`): the king's block, its pancake's Speed off the projectiles table.
-        if let Some(cc) = doc.get("units").and_then(|u| u.get("ChefTowerKing")).and_then(|r| r.get("chef_cooking")).filter(|v| !v.is_null()) {
+        // THE ROYAL CHEF'S COOKING (`ChefCookingDef`): the king's block (ChefTowerKing, to 16.635), or the table's own
+        // `chef_cooking` (17.456 on: the client dropped that king and runs the same action as the Chef support card's
+        // SummonerAction; tools/extract_cards.py `support_card_cooking`), its pancake's Speed off the projectiles table.
+        let king = doc.get("units").and_then(|u| u.get("ChefTowerKing")).and_then(|r| r.get("chef_cooking")).filter(|v| !v.is_null());
+        if let Some(cc) = king.or_else(|| doc.get("chef_cooking").filter(|v| !v.is_null())) {
             if let Ok(mut def) = serde_json::from_value::<ChefCookingDef>(cc.clone()) {
                 let shot = cc.get("buff_projectile").and_then(|p| p.as_str()).unwrap_or_default();
                 def.pancake_speed = doc
