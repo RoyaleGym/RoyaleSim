@@ -3,6 +3,44 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.65 (2026-12-02)
+
+- **The default card table is the current client's** (16.635, content 16.635.8): `cards.CARD_TABLE` now ships
+  `"client160635007_20261103"`, so a `Battle` with no override runs it and `Battle.card_table()` returns
+  `"cards-160635007-20261103.1"`. Card values and the playable evolved and hero forms follow that table (among them
+  the Evo Giant, Evo Mirror, Evo Electro Giant, Hero Ice Wizard and Hero Electro Wizard). The default catalogue has 143
+  cards: the Super Hog Rider and GlobalLightning (ids 143 and 144 before) do not load from it; every other card id is
+  unchanged. For the old default pass `calibration_overrides={"cards.CARD_TABLE": '"client15535"'}`;
+  `cards.CLIENT16402_VALUES` only changes that table.
+- A save is restored only on the card table it ran. `Battle.load` of a save made on another table raises ValueError
+  naming both tables and the override that loads it: a save made by 0.1.64 or older with no table chosen ran
+  `"client15535"`.
+- A wheel's `royalesim.data_dir()` also carries the default table's file
+  (`derived/cards-160635007-20261103.json`) and the 17.456 table's (`derived/cards-172612006.json`).
+- **The 17.456 client's table, as an option**: `royalesim.client_arms("17.456")` returns
+  `{"cards.CARD_TABLE": "\"client172612006\"", "status.BUFF_PULSE_AMOUNT": "\"per_pulse\""}`; pass it as
+  `calibration_overrides`. Its buffs give their damage and healing per hit, which only `per_pulse` reads, so a battle
+  on that table under another pulse setting is refused. It adds the Barbarian King (id 143, after the 16.635 cards) and
+  the client's reworked Ronin parry, Earthquake, Hero Balloon and Hero Electro Wizard. No 17.456 battle has been
+  measured against it yet.
+- The Fisherman's drag steps on native axes, and the Evo Mega Knight's thrown unit holds and leaves the push pass from
+  the hit's next tick, as client 16.402 measured and the 16.635 battles now confirm (combat.HOOK_DRAG_ROUNDING,
+  knockback.UPPERCUT_FLIGHT_CONTACT, knockback.UPPERCUT_FLIGHT_HOLD).
+- `Battle.set_command_delay_ticks` also applies to the battle running now, so a call right after `reset` takes effect
+  in that battle (before, it reached only the next battle and was silently ignored for this one). It raises ValueError
+  while a command is already waiting under the old delay.
+- Removed: the 16.402 client's 2026-10-06 and 2026-10-19 card tables (`cards.CARD_TABLE` `"client160402017_20261006"`
+  and `"client160402017_20261019"`) and the constants `royalesim.EMBEDDED_CARDS_160402017_JSON` and
+  `royalesim.EMBEDDED_CARDS_160402017_20261019_JSON`. An override or a save that names either raises ValueError: use
+  `"client160635007_20261103"`. `"client160402017"`, the 16.402 table from before its 2026-10-06 update, still works in
+  a build from a checkout.
+- Removed calibration values: `combat.PASS_KILL_CHASE` `"client15535_chaser_reads_pass"`, `combat.KAMIKAZE_LAUNCH_PASS`
+  `"client15535_gone_at_launch"` and `"client15535_launcher_reads_start"`, `movement.STRUCK_CONTACT_ORDER`
+  `"client15535_after_striker"` and `movement.DOOMED_OWN_UPDATE` `"client15535_kamikaze_stays"` (these five did nothing
+  since 0.1.62), `spawner.ABILITY_BOMB_FUSE` `"client15535_tick_after_fuse"` and `pathfinding.ICE_CUBE_REPLAN`
+  `"client16635_ground_replan"`. An override or a save that names one raises ValueError naming 0.1.65 and the value that
+  remains; so does a save made before `spawner.ABILITY_BOMB_FUSE` existed.
+
 ## 0.1.64 (2026-12-02)
 
 - Arrows: each wave is ten projectiles on a ring, each with one draw of the battle generator (30 per cast), landing on

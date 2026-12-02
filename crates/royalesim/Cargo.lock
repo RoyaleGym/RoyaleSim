@@ -151,7 +151,7 @@ dependencies = [
 
 [[package]]
 name = "royalesim"
-version = "0.1.64"
+version = "0.1.65"
 dependencies = [
  "pyo3",
  "serde",
