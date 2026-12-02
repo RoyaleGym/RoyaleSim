@@ -121,6 +121,12 @@ fn scene(mut s: BattleState) -> Drops {
     past_deploy_lockout(&mut s);
     let tesla = s.scenario_spawn_now(Team::Blue, "Tesla", n(TESLA_AT), None).expect("the Tesla");
     let cannon = s.scenario_spawn_now(Team::Blue, "Cannon", n(CANNON_AT), None).expect("the Cannon");
+    // Hitpoints for every arm's pulses: a level-11 Cannon holds about 824 and the building figure takes 286 a pulse (the
+    // stacked arm about 1,000), so it died on the third pulse and its loss read as the rest of its hitpoints. The scene
+    // reads each pulse's loss, not a death.
+    for id in [tesla, cannon] {
+        assert!(s.debug_set_hp(id, 100_000), "the building is alive");
+    }
     // Under and shut: past the window in which a building going under still takes hits (hide.HIDING_DAMAGE_WINDOW).
     let shut = |s: &BattleState| s.entity(tesla).is_some_and(|e| e.hide_state == HideState::Hidden && e.hide_ms <= 0);
     let under = run_until(&mut s, 200, shut);
