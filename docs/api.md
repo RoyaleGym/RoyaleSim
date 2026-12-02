@@ -144,6 +144,9 @@ GlobalLightning, the last two ids of the 15.535.29 catalogue. `card_table()` nam
 also takes `"client160402017"`, the 16.402 client's table from before its 2026-10-06 update; a wheel has no copy. The
 same client's later tables, `"client160402017_20261006"` and `"client160402017_20261019"`, were removed in RoyaleSim
 0.1.65: an override or a saved battle that names one raises ValueError, naming `"client160635007_20261103"`.
+`calibration_overrides=royalesim.client_arms("17.456")` runs the 17.456 client's table (`"client172612006"`: the
+16.635 table's card ids with the Barbarian King appended) under `status.BUFF_PULSE_AMOUNT = "per_pulse"`, which its
+per-hit buffs need; that table under another pulse arm raises ValueError at `reset`.
 
 **Overrides are JSON.** Each value in `calibration_overrides` is JSON text: pass `json.dumps("none")`, which is
 `'"none"'`. A bare `"none"` raises ValueError.
@@ -151,7 +154,8 @@ same client's later tables, `"client160402017_20261006"` and `"client160402017_2
 **Older clients.** The engine models the current client, 16.635. The older clients' own mechanics were removed in
 RoyaleSim 0.1.62: `client_arms("15.535.29")` and `client_arms("16.402")` raise ValueError, and so does an override
 that names a removed value whose engine branch is gone (the error names the value that remains).
-`client_arms("16.635")` is `{}`.
+`client_arms("16.635")` is `{}`. `client_arms("17.456")` selects the 17.456 client's table and the pulse arm its
+per-hit buffs need; its other mechanics are the ledger's, and no 17.456 battle has been scored yet.
 
 ## Module-level helpers
 
@@ -159,7 +163,7 @@ that names a removed value whose engine branch is gone (the error names the valu
 |---|---|
 | `royalesim.data_dir()` | The folder with the engine's data files: calibration, arena and card table. |
 | `royalesim.card_table_source()` | Where the default card table comes from: `"embedded"` for an installed wheel, or `"file:<path>"` in a source checkout. |
-| `royalesim.client_arms(client)` | The `calibration_overrides` that run one client's measured setup: `"16.635"` (`{}`). |
+| `royalesim.client_arms(client)` | The `calibration_overrides` that run one client's setup: `"16.635"` (`{}`), `"17.456"` (its card table and `per_pulse`). |
 | `Battle.provenance()` | The commit the engine was built from, and whether that tree was clean. |
 | `DEPLOY_REASONS` | Names for the reason codes a command returns. |
 | `ENTITY_FIELDS` | Names for the values in each unit's row of `state_json()`, in order. |

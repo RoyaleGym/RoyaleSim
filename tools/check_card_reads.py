@@ -834,6 +834,7 @@ CARD_TABLE_OF_VERSION = {
     "cards-15535.1": "client15535",
     "cards-160402017.1": "client160402017",
     "cards-160635007-20261103.1": "client160635007_20261103",
+    "cards-172612006.1": "client172612006",
 }
 
 
