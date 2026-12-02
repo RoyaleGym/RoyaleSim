@@ -152,6 +152,12 @@ pub fn symmetric_config() -> BattleConfig {
     // written and turns y with the side, so a Red drop is not the rotation of a Blue one; owner_frame, the old arm, turns both.
     // No kwarg: {"spawner.EVO_BARREL_OFFSET_FRAME": "owner_frame"} (py.rs SYMMETRY_SELECTABLE_CALIB_FIELDS).
     c.calib.evo_barrel_offset_frame = royalesim::state::EvoBarrelOffsetFrame::OwnerFrame;
+    // An Arrows wave (spells.WAVE_AREA_MODEL): the shipped client16635_ring_chain (parity r107) gives each cast its own draws
+    // of the battle's generator and lays the ring out unmirrored, as the client does, so a Red volley is not the rotation of
+    // its Blue twin's (mirror.rs `mirror_zap_arrows_and_goblin_barrels_from_both_seats` parted on its tick 21);
+    // single_disc_one_hit_per_wave, the old arm, lands each wave on the tap for both seats. No kwarg:
+    // {"spells.WAVE_AREA_MODEL": "single_disc_one_hit_per_wave"} (py.rs SYMMETRY_SELECTABLE_CALIB_FIELDS).
+    c.calib.wave_area_model = royalesim::state::WaveAreaModel::SingleDiscOneHitPerWave;
     c.calib.validate().unwrap_or_else(|e| panic!("symmetric_config() is a calibration the loader refuses: {e}"));
     c
 }

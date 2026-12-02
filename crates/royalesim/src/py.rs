@@ -229,6 +229,10 @@ pub const SYMMETRY_SELECTABLE_CALIB_FIELDS: &[&str] = &[
     // offset's y with the side and leaves its x as written, so a Red Evo Skeleton Barrel's drop is not the rotation of its Blue
     // twin's; owner_frame turns both for both seats. (Found by Sim's 0.1.52 changelog review: the mirror gates drop no barrel.)
     "evo_barrel_offset_frame",
+    // No kwarg: {"spells.WAVE_AREA_MODEL": "single_disc_one_hit_per_wave"}. The shipped client16635_ring_chain (parity r107)
+    // gives each Arrows cast its own draws of the battle's generator and lays its ring out unmirrored, as the client does, so
+    // a Red volley is not the rotation of its Blue twin's; the single disc lands each wave on the tap for both seats.
+    "wave_area_model",
 ];
 pub const EMBEDDED_ARENA_JSON: &str = include_str!("../../../data/derived/arena.json");
 
