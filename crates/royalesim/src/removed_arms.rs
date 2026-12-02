@@ -163,7 +163,7 @@ pub const REMOVED_ARMS: &[RemovedArm] = &[
     RemovedArm { key: "movement.SPAWN_PATHFIND_SURFACE_CONTACT", arm: "body_on_surface", field: "spawn_pathfind_surface_contact", variant: "BodyOnSurface", remaining: "client16402_from_surface_plus_2" },
     RemovedArm { key: "pathfinding.HELD_PRESS_ROUTE", arm: "client15535_replanned", field: "held_press_route", variant: "Client15535Replanned", remaining: "client16402_replanned_after_stand" },
     RemovedArm { key: "pathfinding.HERO_TOMB_DUMMY_OBSTACLE", arm: "client15535_dummy_box", field: "hero_tomb_dummy_obstacle", variant: "Client15535DummyBox", remaining: "none" },
-    RemovedArm { key: "pathfinding.ICE_CUBE_REPLAN", arm: "unarmed", field: "ice_cube_replan", variant: "Unarmed", remaining: "client16635_ground_replan" },
+    RemovedArm { key: "pathfinding.ICE_CUBE_REPLAN", arm: "unarmed", field: "ice_cube_replan", variant: "Unarmed", remaining: "client16635_occluder_box" },
     RemovedArm { key: "pathfinding.LADDER_PLAN_SEGMENT", arm: "client15535_plan_tick", field: "ladder_plan_segment", variant: "Client15535PlanTick", remaining: "walk_tick" },
     RemovedArm { key: "placement.ILLEGAL_TROOP_TAP", arm: "client15535_clamp_to_legal_edge", field: "illegal_troop_tap", variant: "Client15535ClampToLegalEdge", remaining: "refuse" },
     RemovedArm { key: "rider.MOUNT_BUFFS_ON_CLOCK", arm: "own_buffs", field: "mount_buffs_on_clock", variant: "OwnBuffs", remaining: "client16635_mount_buffs" },
