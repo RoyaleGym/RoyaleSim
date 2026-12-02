@@ -68,16 +68,17 @@ ALLOWED: dict[str, dict[str, str]] = {
     "RoyaleGym": {
         # THE VINTAGE SPLIT, and it is declared rather than waved through because the
         # comparison it names runs in another row. MockEngine reads the 2018 raw CSVs under
-        # data_dir(); the compiled engine reads data/derived/cards.json, which RoyaleSim's
-        # stage 3 fills with the committed 15.535 table. Two different tables, so a
-        # cross-engine comparison would measure the DATA. The matrix row that passes
-        # `cards: 2018` writes the 2018 table into cards.json instead, which moves the
-        # engine's half with no rebuild, and these same tests run there for real.
+        # data_dir(); a default compiled engine runs the 16.635 table
+        # (data/derived/cards-160635007-20261103.json), and only an engine built with
+        # cards.CARD_TABLE = "client15535" reads data/derived/cards.json. Two different tables, so
+        # a cross-engine comparison would measure the DATA. The matrix row that passes
+        # `cards: 2018` writes the 2018 table into cards.json, which moves only a client15535
+        # engine's half: these tests run there for real once RoyaleGym builds that engine for them.
         "test_mock_and_rust_agree_on_setup_state": (
-            "MockEngine reads the 2018 CSVs and the engine reads the 15.535 cards.json, so "
-            "under this row the comparison would measure the data rather than the engines. "
-            "It is not written off: the `cards: 2018` row runs this file with both halves on "
-            "the same table."
+            "MockEngine reads the 2018 CSVs and a default engine runs the 16.635 table, so under "
+            "this row the comparison would measure the data rather than the engines. The "
+            "`cards: 2018` row moves cards.json, which only a client15535 engine reads, so it "
+            "compares the two halves on one table once RoyaleGym builds that engine there."
         ),
         "test_thin_slice_catalogue_agrees_between_engines_and_the_default_catalogue_builds": (
             "same vintage split as the entry above, and the same `cards: 2018` row runs it"

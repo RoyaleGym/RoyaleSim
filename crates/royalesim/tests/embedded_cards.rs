@@ -1,6 +1,8 @@
-//! THE CARD TABLE AN INSTALLED WHEEL RUNS (card.rs `EMBEDDED_CARDS_JSON`, `CardDb::load_repo`).
+//! THE 15.535.29 TABLE'S COMPILED-IN COPY (card.rs `EMBEDDED_CARDS_JSON`, `CardDb::load_repo`): what an installed
+//! wheel runs under cards.CARD_TABLE = "client15535" (a default battle runs the 16.635 table's copy,
+//! `EMBEDDED_CARDS_160635007_20261103_JSON`; tests/card_table.rs pins that one).
 //!
-//! Away from the checkout it was built in, the engine loads the compiled-in copy of data/derived/cards-15.535.json.
+//! Away from the checkout it was built in, that arm loads the compiled-in copy of data/derived/cards-15.535.json.
 //! Pinned:
 //!   1. the compiled-in copy is the committed file, byte for byte;
 //!   2. it loads as `CardSource::Embedded` with the same cards, in the same order, as the file read from disk.

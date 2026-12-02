@@ -912,8 +912,9 @@ PLAYABILITY
     card's spells_*.csv in the 15.535 files -- 26 characters, 27 buildings, 28 spells,
     203 hero forms whose rows are the base cards' with a `_hero` suffix) does not
     resolve; a deploy card the ENGINE cannot load, when a card
-    census is present (data/derived/replay/card_census.json, written by
-    `cargo run --example replay_parity -- --census`; the engine's loader is the only
+    census is present (data/derived/replay/<the table's census file>: card_census.json for
+    15.535.29, card_census-160635007-20261103.json for the ledger's default, written by
+    `cargo run --example replay_parity -- --census` under that table; the engine's loader is the only
     authority on that list, so it is not re-derived here); a tapped deploy whose entity
     is an unknown object (above); a capture that starts mid-battle with non-tower
     entities already on the board; a capture with no frames; a battle of a game mode that

@@ -71,7 +71,8 @@ Nothing in the crate hardcodes a number that belongs to data:
 | Source | Holds | Loaded by |
 |---|---|---|
 | `data/calibration.json` | every physics constant, with its evidence, and ten measured card values that replace the 15.535 table's (`cards.CLIENT16402_VALUES`) | compiled in with `include_str!`; parsed in `state.rs` into `Calib` |
-| `data/derived/cards.json` | card stats, generated from `data/raw/` | read by `card.rs` (through the env layer for Python callers) |
+| `data/derived/cards-160635007-20261103.json` | the 16.635 client's card table, the one a battle runs by default (`cards.CARD_TABLE`) | read by `card.rs`; compiled in as well, for a wheel |
+| `data/derived/cards.json` | the 15.535.29 card table (stage 3's copy of the committed `cards-15.535.json`), which the Rust test configs and `cards.CARD_TABLE = "client15535"` run | read by `card.rs`; compiled in as well |
 | `data/derived/arena.json` | the arena grid and tower geometry | compiled in with `include_str!`; `arena.rs` |
 
 `calibration.json` is the ledger, and it is the subject of `calibration.md`. Because the crate

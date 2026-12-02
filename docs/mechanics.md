@@ -98,7 +98,7 @@ A battle runs the 16.635 client's table, `data/derived/cards-160635007-20261103.
 cards**, of which the engine loads 143 (the event cards Super Hog Rider and GlobalLightning are
 refused). `Battle(card_names=None).catalogue_json()` lists what loaded and `CardDb::rejected` what
 did not, with the reason. The 15.535.29 table (`data/derived/cards.json`, `cards.CARD_TABLE =
-"client15535"`) loads all of its 145 cards. That default includes the Mirror (code 6) and the cards that travel under
+"client15535"`) loads all of its 145 cards. The default catalogue (`Battle(card_names=None)`) includes the Mirror (code 6) and the cards that travel under
 ground (the Miner and the Goblin Drill, code 5), which RoyaleGym places. Some of the loaded
 cards carry a mechanic `card.rs` never parses, so an 8-card deck drawn uniformly from the whole
 catalogue is much more likely than not to hold one.
