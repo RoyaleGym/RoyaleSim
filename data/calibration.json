@@ -7855,6 +7855,17 @@
       "open": "Whether a deploying Ronin counters.",
       "promotion_rules": "A melee hit on a Ronin within its first 20 ticks.",
       "engine": "state.rs parry_pass; tests/parry.rs the_counter_is_ready_while_deploying"
+    },
+    "STUN_GATE_DASHING": {
+      "value": "dash_flight",
+      "candidates": ["dash_flight", "chain_from_first_dash"],
+      "status": "hypothesis",
+      "confidence": "LOW: no client 17.456 capture exists yet; the reading the rows and the engine's own dash states argue for.",
+      "provenance": "Client 17.456 puts the Ronin's counter stun behind a filter at the stun's place in its instigator group: the stun runs only when the attacker is not the Golden Knight's unit row while it carries the DASHING tag (cards.json parry.stun_gate, read by tools/extract_cards.py). The rows do not say which ticks of the Golden Knight's dash chain carry the tag. His ability's keep-alive action ends when DASHING is first set, so the tag is set from his first dash on. The engine already reads DASHING as a dash's flight elsewhere: a unit in an ordinary dash's Dashing state is no body and takes no push (the tables' GameTagsToDisallowPush), and a chaining champion is no body in his Dash phase. dash_flight takes that: an ordinary dash's Dashing state, or a dash chain's Dash phase, from its first dash tick to its blow; the Landed and Poise ticks between two dashes, where he stands, are not DASHING. chain_from_first_dash would hold the tag from his first dash to the chain's end, those standing ticks included.",
+      "meaning": "What DASHING is to a counter stun's gate. dash_flight: the attacker is in a dash's flight (Entities::dash_state Dashing, or its ChainRun in ChainPhase::Dash). chain_from_first_dash: as dash_flight, and through a running chain's Landed and Poise phases too.",
+      "open": "Whether the client counters a Golden Knight's dash blow at all: the engine counts no dash blow (parry.COUNTERED_HITS, its open item), and the gate exists to spare a dashing Golden Knight the stun, which suggests the client does. With the Ronin's 50 ms stun the gate is read on the counter tick, where the engine's attacker has just swung, so it holds there; it bites for a stun scheduled later than one tick.",
+      "promotion_rules": "A client 17.456 capture of a Ronin countering a Golden Knight whose chain runs: whether the Golden Knight is stopped, against the chain's phase on the stun's tick.",
+      "engine": "state.rs parry_stun_gate_holds (read by parry_pass and fire_scheduled), read with only() in Calib::from_json; tests/ronin_parry_17456.rs."
     }
   },
   "actions": {

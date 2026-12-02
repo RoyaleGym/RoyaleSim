@@ -2540,7 +2540,10 @@ pub struct ReflectDef {
 /// percent. The attacker gets `stun` from the next tick and takes `reflect_pct` percent of the countered hit later,
 /// each at its place in the instigator group (`delays_ms`, read by calibration actions.SUB_ACTIONS_DELAY). The
 /// counter is then spent for `cooldown_ms` (state.rs `parry_pass`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// Its Debug is written by hand (below): the derived one, with `stun_gate` printed only where set, so a table without
+/// a gate (every table before client 17.456) keeps the card fingerprint it had.
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ParryDef {
     /// Cooldown, ms. The self group's cooldown tag (ActionWithDuration) must say the same, or the row is refused.
     pub cooldown_ms: i32,
@@ -2565,6 +2568,40 @@ pub struct ParryDef {
     /// The stun's place and the reflect's place in that group (0 and 1 on the Ronin).
     pub stun_at: u8,
     pub reflect_at: u8,
+    /// THE STUN'S GATE (client 17.456 on: ronin_reflect_stun_filter, an ActionFilter at the stun's place whose
+    /// OnTrueAction is the stun's spawn; tools/extract_cards.py `parry`, cards.json `parry.stun_gate`): the stun lands
+    /// only when the gate holds at that moment (state.rs `parry_stun_gate_holds`, read on both of its paths in
+    /// `parry_pass` and `fire_scheduled`). None on every earlier table, whose stun lands on every countered attacker.
+    pub stun_gate: Option<ParryStunGate>,
+}
+
+impl std::fmt::Debug for ParryDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("ParryDef");
+        d.field("cooldown_ms", &self.cooldown_ms)
+            .field("ready_at_deploy", &self.ready_at_deploy)
+            .field("taken_pct", &self.taken_pct)
+            .field("reflect_pct", &self.reflect_pct)
+            .field("self_lock_ms", &self.self_lock_ms)
+            .field("stun", &self.stun)
+            .field("delays_ms", &self.delays_ms)
+            .field("group_len", &self.group_len)
+            .field("stun_at", &self.stun_at)
+            .field("reflect_at", &self.reflect_at);
+        if let Some(g) = &self.stun_gate {
+            d.field("stun_gate", g);
+        }
+        d.finish()
+    }
+}
+
+/// A COUNTER STUN'S GATE (`ParryDef::stun_gate`): the client 17.456 Condition '!(has_data(N) && DASHING)'. The gate
+/// holds unless the attacker's unit row is N's and it is DASHING (calibration parry.STUN_GATE_DASHING). `unless` is
+/// the CardDb index of the first loaded record whose unit row is N (`CardDb::from_json_str` resolves it once every
+/// record has loaded); u16::MAX names no loaded record, and the gate then always holds: no attacker carries that row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ParryStunGate {
+    pub unless: u16,
 }
 
 /// SummonCharacterSecond: a second kind of unit the same card summons on the same
@@ -4909,13 +4946,26 @@ struct RawParry {
     stun: Option<RawBuff>,
     stun_time_ms: Option<i32>,
     reflect_level_scaling: Option<bool>,
+    /// 17.456 on, written only where the stun runs behind a gate (`ParryDef::stun_gate`).
+    stun_gate: Option<RawStunGate>,
+}
+
+/// cards.json `parry.stun_gate` (tools/extract_cards.py `parry`): the unit row the Condition's has_data names, and the
+/// game tag it names beside it (DASHING, the one the extractor reads).
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct RawStunGate {
+    unless_data: Option<String>,
+    unless_tag: Option<String>,
 }
 
 /// The classes a counter's graph may hold: the counter, its three groups, the forced animation, the cooldown tag,
-/// the stun's spawn, the reflect's damage and cosmetic effects.
-const PARRY_CLASSES: [&str; 7] = [
+/// the stun's spawn, the reflect's damage and cosmetic effects, and (client 17.456 on) the ActionFilter that runs the
+/// stun behind its gate, held only by a graph whose block carries that gate (`parry_of`).
+const PARRY_CLASSES: [&str; 8] = [
     "ActionCounter",
     "ActionDealDamage",
+    "ActionFilter",
     "ActionGroup",
     "ActionPlayEffect",
     "ActionRunForcedAnimationOnce",
@@ -4941,7 +4991,10 @@ fn parry_of(raw: &RawParry, graph: &Option<RawActionGraph>, buffs: &mut BuffTabl
         let reflect_ok = g.class_types.iter().filter(|c| matches!(c.as_str(), "ActionDealDamage" | "ActionTakeDamage")).count() == 1;
         #[cfg(clash_plant = "parry_take_damage_refused")]
         let reflect_ok = !g.class_types.iter().any(|c| c == "ActionTakeDamage"); // PLANT (tests/parry.rs): the 16.402 reflect refused.
-        let known = reflect_ok && g.class_types.iter().all(|c| PARRY_CLASSES.contains(&c.as_str()) || c == "ActionTakeDamage");
+        // 17.456: an ActionFilter is the stun's gate and nothing else, so a graph holds one exactly when the block
+        // carries the gate (`stun_gate`); a filter the block does not read, or a gate no filter runs, is refused.
+        let filtered = g.class_types.iter().any(|c| c == "ActionFilter");
+        let known = reflect_ok && filtered == raw.stun_gate.is_some() && g.class_types.iter().all(|c| PARRY_CLASSES.contains(&c.as_str()) || c == "ActionTakeDamage");
         let spawns_stun = g.spawns.len() == 1 && g.spawns[0] == format!("BuffType:{stun_name}");
         if !known || !spawns_stun || !g.class_types.iter().any(|c| c == "ActionCounter") {
             refuse_action_mechanic(graph, "the unit")?;
@@ -5002,6 +5055,22 @@ fn parry_of(raw: &RawParry, graph: &Option<RawActionGraph>, buffs: &mut BuffTabl
     // `counter_at` names the counter's place in its own group; every entry there is 0 (checked above), so it
     // moves nothing, and it is read here so a block without it is refused like any other half-blank block.
     raw.counter_at.filter(|k| *k >= 0).ok_or("the unit's counter: no place in its group; not simulated")?;
+    // THE STUN'S GATE (client 17.456 on, `ParryStunGate`): a named unit row and the DASHING tag, the one Condition the
+    // extractor reads. The row resolves to a record once every record has loaded (`CardDb::from_json_str`).
+    #[cfg(not(clash_plant = "parry_stun_gate_unread"))]
+    let gated = raw.stun_gate.as_ref();
+    #[cfg(clash_plant = "parry_stun_gate_unread")]
+    let gated: Option<&RawStunGate> = None; // PLANT (tests/ronin_parry_17456.rs): the gate dropped, the stun ungated.
+    let stun_gate = match gated {
+        None => None,
+        Some(sg) => {
+            let named = sg.unless_data.as_deref().is_some_and(|n| !n.is_empty());
+            if !named || sg.unless_tag.as_deref() != Some("DASHING") {
+                return refuse(format!("a stun gate on {:?} and {:?}, not a unit row and DASHING", sg.unless_data, sg.unless_tag));
+            }
+            Some(ParryStunGate { unless: u16::MAX })
+        }
+    };
     Ok(ParryDef {
         cooldown_ms,
         ready_at_deploy,
@@ -5013,6 +5082,7 @@ fn parry_of(raw: &RawParry, graph: &Option<RawActionGraph>, buffs: &mut BuffTabl
         group_len: group.len() as u8,
         stun_at,
         reflect_at,
+        stun_gate,
     })
 }
 
@@ -11740,9 +11810,12 @@ impl CardDb {
         let mut unloadable: Vec<(u16, String)> = Vec::new();
         // Each loaded record's IgnoreBuff names, resolved once every buff is interned (below).
         let mut ignore_names: Vec<(u16, Vec<String>)> = Vec::new();
+        // Each loaded record's counter stun gate, by the unit row it names, resolved once every record is loaded (below).
+        let mut gate_names: Vec<(u16, String)> = Vec::new();
         for raw in file.cards.into_iter().chain(file.towers) {
             let name = raw.name.clone();
             let ignore = raw.ignore_buffs.clone().unwrap_or_default();
+            let gate = raw.parry.as_ref().and_then(|p| p.stun_gate.as_ref()).and_then(|g| g.unless_data.clone());
             match convert(raw, &mut buffs, &ctx) {
                 Ok((c, display, units)) => {
                     if !db.rarities.iter().any(|r| r.name == c.rarity) {
@@ -11768,6 +11841,9 @@ impl CardDb {
                     }
                     if !ignore.is_empty() {
                         ignore_names.push((idx, ignore));
+                    }
+                    if let Some(g) = gate.filter(|_| db.cards[idx as usize].parry.is_some_and(|p| p.stun_gate.is_some())) {
+                        gate_names.push((idx, g));
                     }
                 }
                 Err(e) => db.rejected.push((name, e)),
@@ -12120,6 +12196,11 @@ impl CardDb {
                     }
                     let ignore = raw.ignore_buffs.clone().unwrap_or_default();
                     let (mut c, _, nested) = convert(raw, &mut buffs, &ctx).map_err(|e| format!("units.{unit}: {e}"))?;
+                    // A COUNTER WHOSE STUN RUNS BEHIND A GATE (client 17.456) has its gate resolved on a record of the card
+                    // list alone (`gate_names`); on a spawned unit the gate would stay unresolved, so that unit is refused.
+                    if c.parry.is_some_and(|p| p.stun_gate.is_some()) {
+                        return Err(format!("units.{unit}: a counter whose stun runs behind a gate, on a spawned unit; not simulated"));
+                    }
                     // A SPAWNED UNIT THAT HANGS A BUFF WHOSE CARRIER RELEASES A UNIT WHEN IT DIES would put units on the
                     // board in turn. Other spawn chains load (down to MAX_CHAIN_DEPTH), but a buff's death spawn is
                     // queued as a need of a played card only (the card loop above), so such a unit is refused.
@@ -12620,6 +12701,16 @@ impl CardDb {
             db.towers_from_fallback = true;
         }
         db.resolve_enchants(&ctx);
+        // THE COUNTERS' STUN GATES (`ParryStunGate::unless`; client 17.456 on), now that every record of the lists has
+        // loaded: the registered record that puts the named unit row on the board, the first by index. A row no
+        // registered record carries leaves u16::MAX, and the gate then always holds, as has_data does on a row nobody
+        // plays.
+        for (idx, row) in gate_names {
+            let found = db.by_name.values().copied().filter(|&k| db.cards[k as usize].unit_name == row).min().unwrap_or(u16::MAX);
+            if let Some(g) = db.cards[idx as usize].parry.as_mut().and_then(|p| p.stun_gate.as_mut()) {
+                g.unless = found;
+            }
+        }
         // THE HERO FORMS, after every other record, unit and buff, so no index of a battle without one moves.
         db.load_hero_forms(hero_forms, &mut buffs, &ctx);
         // THE CROWN TOWER TROOPS (`TOWER_TROOPS`), after the hero forms, so no index of a battle without one moves.

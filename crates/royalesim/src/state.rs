@@ -12712,6 +12712,8 @@ impl Calib {
         only(&v, &["spells", "COUNT_TIER_RULE", "value"], "by_count")?;
         only(&v, &["spells", "TARGET_FILTER_ABSENT_FLAG", "value"], "absent_means_not_filtered")?;
         only(&v, &["movement", "CONTACT_DOMAIN", "value"], "isolated_unit_only")?;
+        // parry.STUN_GATE_DASHING: what DASHING is to a counter stun's gate (client 17.456 on; `parry_stun_gate_holds`).
+        only(&v, &["parry", "STUN_GATE_DASHING", "value"], "dash_flight")?;
         {
             // REPLAN_TRIGGERS is a SET, and the engine implements exactly this set.
             let want = ["goal_cell_changed", "friendly_building_set_changed"];
@@ -15395,8 +15397,17 @@ pub enum ScheduledAction {
     /// A delayed buff (a counter's stun whose SubActionsDelay is longer than one tick): `buff` for `time_ms` on
     /// `target`, into the effect buffer at the top of the Status phase, so it lands in that tick's Resolve. Dropped
     /// when the target is gone by then. The Ronin's own stun is never scheduled: its 50 ms is the next tick, which the
-    /// effect buffer gives at once (`parry_pass`).
-    Buff { target: EntityId, buff: u16, time_ms: i32 },
+    /// effect buffer gives at once (`parry_pass`). `gate`: the counter's stun gate (card.rs `ParryDef::stun_gate`,
+    /// client 17.456 on), read when the entry fires: the buff is dropped when the gate does not hold then
+    /// (`parry_stun_gate_holds`). Absent (None) in a snapshot saved before it, and not written when None, so such an
+    /// entry saves and hashes as before.
+    Buff {
+        target: EntityId,
+        buff: u16,
+        time_ms: i32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gate: Option<crate::card::ParryStunGate>,
+    },
     /// A hero's button taking effect (card.rs `AbilityEffect`), one tick plus TriggerDelay after the press, the clock
     /// running only while the hero is free (`fire_scheduled`, `fire_ability`). When the hero is gone first, the entry
     /// is dropped and `team` gets `cost` back (measured on client 15.535.29). `team` and `cost` were added after the
@@ -21923,8 +21934,14 @@ impl BattleState {
                         self.dmg.hits.push(Hit { target, amount, ignores_hide: false, own: false, shot: false });
                     }
                 }
-                ScheduledAction::Buff { target, buff, time_ms } => {
-                    if self.ents.is_alive(target) {
+                ScheduledAction::Buff { target, buff, time_ms, gate } => {
+                    // A counter's gated stun (client 17.456 on) lands only when its gate holds now, at its landing.
+                    #[cfg(clash_plant = "scheduled_stun_gate_unread")]
+                    let gate: Option<crate::card::ParryStunGate> = {
+                        let _ = gate;
+                        None // PLANT (tests/ronin_parry_17456.rs): the gate is not read when the entry fires.
+                    };
+                    if self.ents.is_alive(target) && self.parry_stun_gate_holds(gate, target) {
                         self.effects.buffs.push(crate::status::BuffHit::plain(target, buff, time_ms, 0));
                     }
                 }
@@ -34574,12 +34591,16 @@ impl BattleState {
                 }
                 let group = &p.delays_ms[..p.group_len as usize];
                 let dt = c.tick_ms.max(1);
-                // The stun: the next tick through the effect buffer, or later through `scheduled`.
+                // The stun: the next tick through the effect buffer, or later through `scheduled`. A gated stun (client
+                // 17.456 on, `ParryDef::stun_gate`) lands only when its gate holds at its landing: read here for the
+                // effect buffer's, and when the entry fires for a scheduled one (`fire_scheduled`).
                 let stun_ms = sub_action_delay_ms(&c, group, p.stun_at as usize);
                 if stun_ms <= dt {
-                    self.effects.buffs.push(crate::status::BuffHit::plain(pick.attacker, p.stun.buff, p.stun.time_ms, 0));
+                    if self.parry_stun_gate_holds(p.stun_gate, pick.attacker) {
+                        self.effects.buffs.push(crate::status::BuffHit::plain(pick.attacker, p.stun.buff, p.stun.time_ms, 0));
+                    }
                 } else {
-                    self.scheduled.push(Scheduled { ms: stun_ms - dt, action: ScheduledAction::Buff { target: pick.attacker, buff: p.stun.buff, time_ms: p.stun.time_ms } });
+                    self.scheduled.push(Scheduled { ms: stun_ms - dt, action: ScheduledAction::Buff { target: pick.attacker, buff: p.stun.buff, time_ms: p.stun.time_ms, gate: p.stun_gate } });
                 }
                 // The reflect: DamageScalar percent of the countered hit, not scaled by level.
                 #[cfg(not(clash_plant = "parry_reflect_level_scaled"))]
@@ -34597,6 +34618,34 @@ impl BattleState {
             cands.clear();
             self.scratch.parry = cands;
         }
+    }
+
+    /// A COUNTER STUN'S GATE (card.rs `ParryStunGate`; client 17.456's ronin_reflect_stun_filter, whose Condition is
+    /// '!(has_data(GoldenKnight) && DASHING)'): whether a stun behind `gate` lands on `attacker` now. No gate: it does.
+    /// The gate holds unless the attacker's unit row is the one the gate names (has_data: its record's unit row is the
+    /// named record's) and it is DASHING. DASHING is read under calibration parry.STUN_GATE_DASHING = dash_flight: the
+    /// attacker is in a dash's flight, an ordinary dash's Dashing state (the Bandit's, the Mega Knight's jump) or its
+    /// dash chain's Dash phase (the Golden Knight's, `ChainRun`), from its first dash tick to its blow; its chain's
+    /// Landed and Poise ticks, where he stands, are not. Read at the stun's landing (`parry_pass` for a stun of one tick
+    /// or less, `fire_scheduled` for a later one). Nothing measured: no client 17.456 capture exists yet.
+    pub fn parry_stun_gate_holds(&self, gate: Option<crate::card::ParryStunGate>, attacker: EntityId) -> bool {
+        let Some(g) = gate else { return true };
+        if !self.ents.is_alive(attacker) || g.unless == u16::MAX {
+            return true;
+        }
+        let a = attacker.index as usize;
+        #[cfg(not(clash_plant = "parry_stun_gate_any_attacker"))]
+        let named = self.cfg.cards.get(self.ents.card[a]).unit_name == self.cfg.cards.get(g.unless).unit_name;
+        #[cfg(clash_plant = "parry_stun_gate_any_attacker")]
+        let named = true; // PLANT (tests/ronin_parry_17456.rs): has_data unread, every dashing attacker passes the gate by.
+        if !named {
+            return true;
+        }
+        #[cfg(not(clash_plant = "parry_stun_gate_never_dashing"))]
+        let dashing = self.ents.dash_state[a] == DashState::Dashing || self.chains.iter().any(|r| r.id == attacker && r.phase == ChainPhase::Dash);
+        #[cfg(clash_plant = "parry_stun_gate_never_dashing")]
+        let dashing = false; // PLANT (tests/ronin_parry_17456.rs): DASHING unread, the gate always holds.
+        !dashing
     }
 
     /// THE REFLECT (calibration combat.REFLECT_ATTACK = client_reflect_stun; card.rs
@@ -45464,11 +45513,17 @@ impl BattleState {
                             h.u32(0x5741_4954);
                         }
                     }
-                    ScheduledAction::Buff { target, buff, time_ms } => {
+                    ScheduledAction::Buff { target, buff, time_ms, gate } => {
                         h.u32(0x4255_4646);
                         h.id(target);
                         h.u32(buff as u32);
                         h.i32(time_ms);
+                        // The counter's stun gate (client 17.456 on): only when set, so an entry without one hashes as
+                        // before.
+                        if let Some(g) = gate {
+                            h.u32(0x4741_5445);
+                            h.u32(g.unless as u32);
+                        }
                     }
                 }
             }
@@ -48592,7 +48647,10 @@ impl BattleState {
                 // A delayed hit or buff names an entity of the table, and a buff a row of this card data's table.
                 ScheduledAction::Damage { target, .. } => (target.index as usize) >= n,
                 ScheduledAction::Ability { hero, .. } => (hero.index as usize) >= n,
-                ScheduledAction::Buff { target, buff, .. } => (target.index as usize) >= n || (buff as usize) >= cards.buffs.len(),
+                // A gate names a record of this card data, or none (u16::MAX).
+                ScheduledAction::Buff { target, buff, gate, .. } => {
+                    (target.index as usize) >= n || (buff as usize) >= cards.buffs.len() || gate.is_some_and(|g| g.unless != u16::MAX && (g.unless as usize) >= cards.cards.len())
+                }
             })
         {
             return Err("snapshot entity tables are inconsistent".into());

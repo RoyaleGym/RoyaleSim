@@ -70,7 +70,7 @@ equally well checked.
 
 A re-read on 2026-09-22 went through 24 entries against the corpus, of the 148 the ledger held
 that day. The ledger has grown since. Counted against it today, the re-read
-went through 24 of the 749 entries. It moved no status and no value. What it turned up was in
+went through 24 of the 750 entries. It moved no status and no value. What it turned up was in
 the evidence the statuses rest on: 42 places where a cited number, recording name or piece of
 arithmetic does not hold. Take that as a reason to re-derive, not as 42 established defects.
 Only a handful of the 42 have since been recomputed by hand, and one of those did not survive
@@ -83,17 +83,17 @@ pinned by 34 members over 17 clean groups, the two seats' back-edge bounds are a
 rather than half a row, side 1's river bound is one native unit looser than the rotation rather
 than tighter, and side 0's range is pinned by nothing at all, which the entry now says.
 
-725 entries have not been re-read. So, concretely (every count on this page comes from
+726 entries have not been re-read. So, concretely (every count on this page comes from
 `python tools/ledger_census.py`, and `tests/test_ledger_census.py` fails when the page and the
 ledger disagree, because these figures went stale twice in one afternoon before that gate existed):
 
 - **The status on a key is worth trusting.** No status moved in the re-read.
 - **The shape of an entry is worth trusting where a judgement was made, but it is not
-  universal, so check rather than assume.** All 749 carry a status. That 749 counts TOP-LEVEL
+  universal, so check rather than assume.** All 750 carry a status. That 750 counts TOP-LEVEL
   entries; one further entry, `pathfinding.PATHFINDING_COSTS.application`, is nested inside
-  another and carries its own `measured` status, so counting every status in the file gives 750
-  and 628 measured. The tools agree on 749 by convention, and the convention undercounts by one. 690 name the rivals the
-  value was chosen against and 493 state what would move it, and 472 do both. The gap is mostly
+  another and carries its own `measured` status, so counting every status in the file gives 751
+  and 628 measured. The tools agree on 750 by convention, and the convention undercounts by one. 691 name the rivals the
+  value was chosen against and 494 state what would move it, and 473 do both. The gap is mostly
   the 30 `datamined` keys, where the number was read out of a shipped table and no choice was
   made, so a candidate list would be a category error; those carry a vintage and an engine
   contract instead, which is the right shape for them. But the gap is not only those. 26 of
@@ -154,7 +154,7 @@ Everything below is at `guess`, `hypothesis`, `community` or `datamined`-but-unv
 engine runs on a placeholder for these, so the behaviour it produces is not evidence about the
 real game. Each row names what a recording would have to show. The ledger is the authority; this
 table is a reading guide over it, and a key's own `status` and `promotion_rules` win where the two
-disagree. Of the 749 top-level keys with a status, 627 are `measured`; one more entry, nested inside another, is measured too (750 in all).
+disagree. Of the 750 top-level keys with a status, 627 are `measured`; one more entry, nested inside another, is measured too (751 in all).
 
 | Key | Value today | Status | Settled by |
 |---|---|---|---|

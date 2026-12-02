@@ -14,11 +14,15 @@ refused Ronin, and a truthiness check would not see it.
 
 THE BUILDER IS FAIL-CLOSED AND LOUD. On a row whose graph holds an ActionCounter, an action it does not know, a group
 inside a group, a second spawn or damage, a spawn of anything but a buff, a self group with more than its two actions,
-a delay list that does not pair, a stun behind an ActionFilter (the 17.456 Ronin's: the stun runs only when a Condition
-holds, which the block has no field for), or another root naming an action row stops the build (SystemExit, a refusal
-under --census) instead of writing the row without its block. The self-test plants each but the last into a copy of
-the actions table and sees the build stop every time, so a builder that accepted any graph, or dropped the block in
+a delay list that does not pair, or another root naming an action row stops the build (SystemExit, a refusal under
+--census) instead of writing the row without its block. The self-test plants each but the last into a copy of the
+actions table and sees the build stop every time, so a builder that accepted any graph, or dropped the block in
 silence, would fail here.
+
+THE 17.456 STUN GATE. Client 17.456 runs the Ronin's stun behind an ActionFilter whose Condition is
+'!(has_data(GoldenKnight) && DASHING)'. That one shape is read into `stun_gate` (the stun at the filter's place); a
+gate of any other condition, or a filter that sets anything else, is still refused with its condition named. The
+self-test plants the 17.456 gate and two other gates into the 15.535.29 actions.
 
 THE TABLES. The raw client tables (data/raw/cr-15.535.29) are not in every checkout. Without them the tests that read
 them SKIP LOUDLY, naming the directory: a skip is not a pass. The two tests on the committed card tables need only
@@ -189,14 +193,6 @@ def test_the_builder_refuses_every_other_shape(tables):
     def unpaired_delays(acts):
         acts.arrays["ronin_reflect_target_group"]["SubActionsDelay"] = [50, 300]
 
-    def gated_stun(acts):
-        # the 17.456 shape: an ActionFilter takes the stun's place in the instigator group and runs the stun only
-        # when its Condition holds
-        add_action(acts, "PlantStunGate", "ronin_reflect_vfx", ClassType="ActionFilter",
-                   Condition="!(has_data(GoldenKnight) && DASHING)", OnTrueAction="ronin_reflect_stun")
-        arr = acts.arrays["ronin_reflect_target_group"]
-        arr["SubActions"] = ["PlantStunGate", *arr["SubActions"][1:]]
-
     for plant, edit in [
         ("an extra class", extra_class),
         ("a second stun", second_spawn),
@@ -205,15 +201,44 @@ def test_the_builder_refuses_every_other_shape(tables):
         ("a group inside a group", nested_group),
         ("a self group with more than the animation and the tag", self_group_extra),
         ("a delay list that does not pair", unpaired_delays),
-        ("a stun behind an ActionFilter", gated_stun),
+        ("a gate of another condition", gated_stun("DASHING")),
+        ("a gate that also sets a delay", gated_stun(GATE_17456, ActionDelay=100)),
     ]:
         why = refusal(planted(tables, edit))
         assert why.startswith("the counter (ActionCounter) of its graph"), f"the builder accepted {plant}: {why}"
-    # the gate's refusal names its condition, not only the shape
-    why = refusal(planted(tables, gated_stun))
-    assert "ActionFilter PlantStunGate's Condition '!(has_data(GoldenKnight) && DASHING)'" in why, why
+    # a refused gate's reason names its condition, not only the shape
+    why = refusal(planted(tables, gated_stun("DASHING")))
+    assert "ActionFilter PlantStunGate's Condition 'DASHING'" in why, why
     # the plants touched a copy only
     check_ronin(block(tables))
+
+
+# The 17.456 Ronin's stun gate (ronin_reflect_stun_filter's Condition).
+GATE_17456 = "!(has_data(GoldenKnight) && DASHING)"
+
+
+def gated_stun(condition: str, **more):
+    """An edit putting an ActionFilter of `condition` (and `more` columns) in the stun's place in the instigator group,
+    running the stun when it holds: the 17.456 shape when `condition` is GATE_17456 and `more` is empty."""
+
+    def edit(acts):
+        add_action(acts, "PlantStunGate", "ronin_reflect_vfx", ClassType="ActionFilter", Condition=condition,
+                   OnTrueAction="ronin_reflect_stun", **more)
+        # the copied effect row's own columns are not the filter's: it sets exactly these
+        acts.set_fields["PlantStunGate"] = {"ClassType", "Condition", "OnTrueAction", *more}
+        arr = acts.arrays["ronin_reflect_target_group"]
+        arr["SubActions"] = ["PlantStunGate", *arr["SubActions"][1:]]
+
+    return edit
+
+
+def test_the_17456_gate_is_read_and_its_stun_keeps_its_place(tables):
+    got = block(planted(tables, gated_stun(GATE_17456)))
+    assert got is not None and got.get("stun_gate") == {"unless_data": "GoldenKnight", "unless_tag": "DASHING"}, got
+    # every other field is the ungated block's: the stun at the filter's place (0), its row, its time
+    check_ronin({k: v for k, v in got.items() if k != "stun_gate"})
+    # the ungated table writes no gate at all, so every older table is unchanged
+    assert "stun_gate" not in block(tables)
 
 
 def load_or_skip(path: pathlib.Path, make: str) -> dict:

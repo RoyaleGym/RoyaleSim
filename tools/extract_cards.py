@@ -2832,6 +2832,9 @@ def _group_leaves(acts, name: str) -> tuple[list[str], list[int]] | None:
 
 
 REFLECT_ADDED = re.compile(r"^as_int\(#(\w+)\) \* (\d+)$")
+# 17.456: the one condition a counter's stun gate is read in (`parry`, `stun_gate`): not (the attacker is unit row N
+# and it is DASHING).
+STUN_GATE_CONDITION = re.compile(r"^!\(has_data\((\w+)\) && DASHING\)$")
 COUNTER_KEYS_16402 = {"ClassType", "Cooldown", "DeployActive", "SelfAction", "InstigatorAction", "DamageKey",
                       "DefenseScalar", "IncludedFilter", "StatsTags"}
 
@@ -2863,13 +2866,20 @@ def parry(t: dict, rec: dict) -> dict | None:
 
     A row whose graph holds no ActionCounter gives None (not this reader's). A row whose graph holds
     one is read whole or the build stops (SystemExit, a refusal under --census): any other action, a
-    nested group, a delay list that does not pair, a second counter, spawn or damage. So does a stun
-    behind an ActionFilter (17.456: ronin_reflect_stun_filter, Condition '!(has_data(GoldenKnight) &&
-    DASHING)'), which a block of an ungated stun would drop. The
+    nested group, a delay list that does not pair, a second counter, spawn or damage. The
     delays are written raw, in SubActions order, with each action's place in them: which of the
     two readings of SubActionsDelay the client uses is calibration actions.SUB_ACTIONS_DELAY's.
     `deploy_active` and `reflect_level_scaling` are True or False, and None when the column is not
-    in the table at all (`flag`)."""
+    in the table at all (`flag`).
+
+    17.456: THE STUN BEHIND A GATE (ronin_reflect_stun_filter). The instigator group's stun spawn is
+    run by an ActionFilter at the spawn's place, whose Condition is that the attacker is not a named
+    unit row while DASHING ('!(has_data(GoldenKnight) && DASHING)'). That one shape is read
+    (`stun_gate`, written only where a gate stands, so every older table is unchanged): a filter that
+    sets nothing but its Condition and its OnTrueAction, the Condition in exactly that form, and an
+    OnTrueAction that is an ActionSpawn the group does not also run. The spawn then stands at the
+    filter's place (the filter runs it at once). Any other gate stops the build, naming its
+    condition."""
     g = action_graph(t, rec)
     if not g or "ActionCounter" not in g["class_types"]:
         return None
@@ -2907,11 +2917,23 @@ def parry(t: dict, rec: dict) -> dict | None:
     inst_subs, inst_delays = inst
     cls = [acts.get(s)["ClassType"] for s in inst_subs]
     # 17.456: the stun spawn sits behind an ActionFilter in the instigator group (the 16.635 group held the spawn
-    # itself, run on every countered attacker). A condition on the stun is behaviour a `parry` block has no field
-    # for: refused, never read as the ungated stun.
-    gates = [s for s, c in zip(inst_subs, cls, strict=True) if c == "ActionFilter"]
+    # itself, run on every countered attacker). The one gate a `parry` block reads is `stun_gate` (the docstring);
+    # any other condition on the stun is refused, never read as the ungated stun.
+    gates = [k for k, c in enumerate(cls) if c == "ActionFilter"]
+    stun_gate = None
     if gates:
-        refuse("; ".join(_counter_gate(t, acts, s) for s in gates))
+        gname = inst_subs[gates[0]]
+        f = acts.get(gname)
+        then = f["OnTrueAction"]
+        run = acts.get(then) if isinstance(then, str) else None
+        m = STUN_GATE_CONDITION.match(str(f["Condition"] or ""))
+        if (len(gates) != 1 or acts.set_fields.get(gname) != {"ClassType", "Condition", "OnTrueAction"} or m is None
+                or run is None or run["ClassType"] != "ActionSpawn" or then in inst_subs):
+            refuse("; ".join(_counter_gate(t, acts, inst_subs[k]) for k in gates))
+        stun_gate = {"unless_data": m.group(1), "unless_tag": "DASHING"}
+        # The gated spawn stands at the filter's place in the group.
+        inst_subs = [then if k == gates[0] else s for k, s in enumerate(inst_subs)]
+        cls = [acts.get(s)["ClassType"] for s in inst_subs]
     spawns = [k for k, c in enumerate(cls) if c == "ActionSpawn"]
     damages = [k for k, c in enumerate(cls) if c in ("ActionDealDamage", "ActionTakeDamage")]
     known = ("ActionSpawn", "ActionDealDamage", "ActionTakeDamage", "ActionPlayEffect")
@@ -2964,6 +2986,8 @@ def parry(t: dict, rec: dict) -> dict | None:
     }
     if included is not None:
         out["included_attackers"] = included
+    if stun_gate is not None:
+        out["stun_gate"] = stun_gate
     return out
 
 
