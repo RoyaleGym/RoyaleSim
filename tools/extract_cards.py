@@ -1196,6 +1196,7 @@ def load_tables(vintage: str | Vintage | None = None, hero: dict | None = None) 
         normalize_16402(t)
         strip_delivery_markers(t)
     normalize_per_hit_buffs(t, v.per_hit_buffs)
+    normalize_heal_actions(t, v.per_hit_buffs)
     return t
 
 
@@ -1524,6 +1525,47 @@ def normalize_per_hit_buffs(t: Tables, per_hit: bool) -> None:
                 _convert_inline_buffs(row, f"{key}.{name}", per_hit)
 
 
+# THE HEAL-DATA ACTION FORMAT (17.456 on, the client change that brought the per-hit buffs: Vintage.per_hit_buffs).
+# Client 17.456 split an ActionHeal's amount in two: BaseValue, an expression, and a HealData block {BaseHealing,
+# LevelScaling}, a flat heal (level-scaled unless LevelScaling is false). Every ActionHeal the loaded files run in
+# 17.456 (the Hero Mini P.E.K.K.A.'s level-up heal and the Hero Barbarian Barrel's re-roll heal, `(max_hp - hp) *
+# <VAR> / 100` on an unchanged [VARIABLE]; the Hero Tombstone's monster's heal, `max_hp`) carries as BaseValue the very
+# expression 16.635 shipped as Value, beside HealData {BaseHealing = 0, LevelScaling = false}: no flat part and nothing
+# scaled, so the heal is 16.635's. Such a row is written back as Value = BaseValue and the block goes. A HealData of
+# another figure, flag or key (a flat heal, a level-scaled one), a BaseValue without one or one without a BaseValue, or
+# a Value beside them stops the build; so does either key on an ActionHeal of an earlier vintage. Only named action
+# rows are written back: an inline ActionHeal keeps its keys, and a reader of its Value refuses it.
+HEAL_DATA_KEYS = frozenset({"BaseHealing", "LevelScaling"})
+
+
+def normalize_heal_actions(t: Tables, heal_data: bool) -> None:
+    """Write every named ActionHeal of the heal-data format back as its Value (module note above); before 17.456, stop
+    on any such row."""
+    acts = t["actions"]
+    for name, row in acts.records.items():
+        if row.get("ClassType") != "ActionHeal":
+            continue
+        bv, hd = row.get("BaseValue"), row.get("HealData")
+        if bv is None and hd is None:
+            continue
+        where = f"actions.{name}"
+        if not heal_data:
+            raise SystemExit(f"{where}: an ActionHeal's BaseValue / HealData in a vintage before 17.456")
+        expr = (isinstance(bv, str) and bv.strip() != "") or _int(bv)
+        if not expr or not isinstance(hd, dict) or set(hd) != HEAL_DATA_KEYS or not _int(hd["BaseHealing"]) \
+                or hd["BaseHealing"] != 0 or hd["LevelScaling"] is not False:
+            raise SystemExit(f"{where}: BaseValue {bv!r} with HealData {hd!r} is not an expression alone (a HealData "
+                             "of BaseHealing 0 and LevelScaling false)")
+        if row.get("Value") is not None:
+            raise SystemExit(f"{where}: Value {row['Value']!r} beside BaseValue {bv!r}")
+        for k in ("BaseValue", "HealData"):
+            row.pop(k, None)
+            acts.set_fields.get(name, set()).discard(k)
+        row["Value"] = bv
+        acts.set_fields.setdefault(name, set()).add("Value")
+        acts.columns.add("Value")
+
+
 # --- normalisation helpers -------------------------------------------------------
 
 
@@ -1850,6 +1892,11 @@ FILTER_LIST_FLAGS = {"Hidden": "filter_hidden", "Underground": "filter_undergrou
                      # copies). Only CommonAreaDamageFilterNoClones names it (the Evo Electro Giant's pulse).
                      "Clones": "filter_clones"}
 FILTER_LABELS = frozenset({"FilterDescriptionTID"})
+# 17.456 on: the buffed-check's creator rule is a list of its own (FilterIfNotBuffedConditions) beside the buff list
+# (FilterIfNotBuffed), where 16.402 and 16.635 had the one key FilterIfNotBuffedByChecker (their client knows only the
+# ByChecker pair, FilterIfNotBuffedByChecker / FilterIfBuffedByChecker). The one list read: a mark counts only where
+# the checking object made it, the old key's rule. Any other condition list (or none) is a rule no block holds.
+FILTER_BUFFED_BY_CHECKER = ["CreatedByChecker"]
 # The columns an inline laser-ball tier buff may set (`laser_ball_block`).
 LASER_BALL_BUFF_KEYS = frozenset(
     {"Name", "Rarity", "DamagePerSecond", "DamagePerHit", "CrownTowerDamagePerHit", "HitFrequency",
@@ -1907,6 +1954,14 @@ def filter_block(t: dict, name) -> dict | None:
                 and all(isinstance(x, str) and t["character_buffs"].get(x) is not None for x in v):
             # 16.402 (the Hero Ice Wizard's resolvers): a unit that carries none of these buffs is filtered out.
             out["only_buffed_by"] = list(v)
+        elif k == "FilterIfNotBuffed" and isinstance(v, list) and v \
+                and all(isinstance(x, str) and t["character_buffs"].get(x) is not None for x in v) \
+                and f.get("FilterIfNotBuffedConditions") == FILTER_BUFFED_BY_CHECKER \
+                and "FilterIfNotBuffedByChecker" not in f:
+            # 17.456 (the same resolvers): FilterIfNotBuffedByChecker as a buff list and its creator condition.
+            out["only_buffed_by"] = list(v)
+        elif k == "FilterIfNotBuffedConditions" and v == FILTER_BUFFED_BY_CHECKER and "FilterIfNotBuffed" in f:
+            continue  # read with FilterIfNotBuffed
         elif k == "Filters" and isinstance(v, list) and set(v) <= set(FILTER_LIST_FLAGS):
             out.update({FILTER_LIST_FLAGS[x]: True for x in v})
         else:
@@ -5760,6 +5815,8 @@ CAPTURE_KEYS = {
 }
 CAPTURE_ROLL_KEYS = {"ClassType", "Speed", "DistanceY", "DistanceX", "Radius", "TargetFilter", "BuffOnHit", "BuffTime",
                      "StatsTags"}
+# 17.456 on: the capture is the roll's start itself and chains the roll (no ActionGroup); the two keys of that chain.
+CAPTURE_CHAIN_KEYS = {"NextAction", "NextActionWait"}
 CAPTURE_FILTER = "characters_no_buildings_no_deflecting_including_invisible"
 CAPTURE_ROLL_FILTER = "characters_no_deflecting_including_invisible"
 # Evolved rows the 15.535.29 spells_evolved.csv marks NotInUse that the client puts down all the same, each with the
@@ -8222,7 +8279,10 @@ def capture_block(t: Tables, card: dict) -> dict:
       - the flight (the card's projectile, SnowballSpell_EV1): no damage, no push, no buff; it lands a rolling
         projectile (SpawnProjectile, SpawnChain 1, SpawnAxisY) whose MinDistance is the roll's DistanceY;
       - the roll (SnowballSpell_EV1_Rolling): its Damage and crown-tower percent are the hit; its OnStartingAction an
-        ActionGroup of the capture and the ActionRollingProjectile, both at 0;
+        ActionGroup of the capture and the ActionRollingProjectile, both at 0. 17.456 on: the capture itself, whose
+        NextAction is the ActionRollingProjectile with NextActionWait false (an action that does not wait is
+        scheduled with the one that chains it, at its delay and after it) and neither sets an ActionDelay: the
+        group's two entries at 0, in the group's order;
       - the ActionRollingProjectile: `roll_speed` (Speed, native a tick) along the owner's forward for `roll_len_milli`
         (DistanceY; DistanceX 0) through CAPTURE_ROLL_FILTER, its Radius the capture's CaptureRadius, hanging BuffOnHit
         for BuffTime (`hit_buff`): a slow whose DamagePerSecond is written as none (its HitFrequency -1 never pulses:
@@ -8250,12 +8310,24 @@ def capture_block(t: Tables, card: dict) -> dict:
          "the flight's SpawnChain / SpawnAxisY")
     roll_row = pt.get(flight_row["SpawnProjectile"])
     need(roll_row is not None, f"no rolling row {flight_row['SpawnProjectile']}")
-    group = group_subactions(t, roll_row["OnStartingAction"], "Snowball_EV1 roll")
-    classes = [acts.get(n)["ClassType"] for n, _ in group]
-    need(classes == ["ActionCaptureCharacter", "ActionRollingProjectile"] and all(d == 0 for _, d in group),
-         f"the roll's group runs {classes}")
-    cap = _one_action(acts, group[0][0], "ActionCaptureCharacter", CAPTURE_KEYS)
-    roll = _one_action(acts, group[1][0], "ActionRollingProjectile", CAPTURE_ROLL_KEYS)
+    start = roll_row["OnStartingAction"]
+    head = acts.get(start) if isinstance(start, str) else None
+    if head is not None and head["ClassType"] == "ActionCaptureCharacter":
+        # 17.456 on: no group; the capture chains the roll, scheduled with it (NextActionWait false), neither delayed
+        # (CAPTURE_KEYS and CAPTURE_ROLL_KEYS hold no ActionDelay; the roll chains nothing on).
+        cap = _one_action(acts, start, "ActionCaptureCharacter", CAPTURE_KEYS | CAPTURE_CHAIN_KEYS)
+        nxt = cap["NextAction"]
+        need(isinstance(nxt, str) and cap["NextActionWait"] is False,
+             f"the capture's chain {nxt!r} (NextActionWait {cap['NextActionWait']!r})")
+        need((acts.get(nxt) or {}).get("ClassType") == "ActionRollingProjectile", f"the capture chains {nxt!r}")
+        roll = _one_action(acts, nxt, "ActionRollingProjectile", CAPTURE_ROLL_KEYS)
+    else:
+        group = group_subactions(t, start, "Snowball_EV1 roll")
+        classes = [acts.get(n)["ClassType"] for n, _ in group]
+        need(classes == ["ActionCaptureCharacter", "ActionRollingProjectile"] and all(d == 0 for _, d in group),
+             f"the roll's group runs {classes}")
+        cap = _one_action(acts, group[0][0], "ActionCaptureCharacter", CAPTURE_KEYS)
+        roll = _one_action(acts, group[1][0], "ActionRollingProjectile", CAPTURE_ROLL_KEYS)
     need(cap["TargetFilter"] == CAPTURE_FILTER and roll["TargetFilter"] == CAPTURE_ROLL_FILTER, "the filters")
     need(roll["DistanceX"] == 0 and roll["DistanceY"] == flight_row["MinDistance"]
          and roll["Radius"] == cap["CaptureRadius"] and roll["Radius"] == rp["radius_milli"],
@@ -8324,9 +8396,13 @@ DELEVEL_AREA_FILTERS = ("CommonAreaDamageFilter", "CommonAreaDamageFilterNoClone
 DELEVEL_HIT_DAMAGE = {"ClassType", "Damage"}
 DELEVEL_HIT_DEBUFF = {"ClassType", "SpawnType", "SpawnData", "SpawnTime", "ParentGOAsSource", "ExecuteIfTrue"}
 DELEVEL_SPARES = "!is_crown_tower"
-# The debuff row: the columns read, and Scale (the carrier's drawn size, per cent) display.
+# The debuff row: the columns read, and the carrier's drawn size, per cent, display: Scale, a constant (80 up to the
+# 16.635 tables), or from the 17.456 tables on ScaleExpression, the same size as an expression of the debuff's level
+# counter (max(70, 100 - <counter> * 10): 10 smaller for each level it has taken off, never under 70).
 DELEVEL_BUFF_READ = {"Rarity", "EnableStacking", "OnStartAction", "OnStackedAction", "OnRemoveAction"}
-DELEVEL_BUFF_DISPLAY = {"Scale"}
+DELEVEL_BUFF_DISPLAY = {"Scale", "ScaleExpression"}
+# The words a ScaleExpression may name beside the counter: the clamps.
+DELEVEL_SCALE_WORDS = {"max", "min"}
 # The level steps: the drop (on start and on every stack), its count, and the give-back on removal.
 DELEVEL_DOWN = {"ClassType", "RelativeLevelAdjustmentExpression", "ExecuteIfTrue", "NextAction", "NextActionWait"}
 DELEVEL_DOWN_IF = re.compile(r"^character_level >= (\d+)$")
@@ -8374,7 +8450,8 @@ def delevel_pulse_block(t: Tables, card: dict) -> dict:
         run only while `character_level >= k` (`down_while_level_at_least` = k), whose NextAction (NextActionWait) is
         an ActionGroup of effects and, at `count_delay_ms`, an ActionSetVariable <counter> = <counter> - <amount>;
         OnRemoveAction an ActionSetCharacterLevel of RelativeLevelAdjustmentExpression <counter> (`restores_on_remove`)
-        whose NextAction sets <counter> to 0. The counter's DefaultValue is 0 and nothing else writes it.
+        whose NextAction sets <counter> to 0. The counter's DefaultValue is 0 and nothing else writes it. The
+        debuff's drawn size is display: Scale, or (17.456 on) ScaleExpression, which may name the counter alone.
     Every [VARIABLE] named for the unit (its name and "_") is one of the two, the charge flag above, or one no action
     names (16.402.19: ElectroGiant_EV1_First_Delevel_Amount)."""
     unit = card["summon_character"]
@@ -8494,6 +8571,11 @@ def delevel_pulse_block(t: Tables, card: dict) -> dict:
     need(set(_mentions(acts, amount)) == {b["OnStartAction"], sets[0][0]}, f"{amount} is named elsewhere")
     need(set(_mentions(acts, counter)) == {sets[0][0], b["OnRemoveAction"], up["NextAction"]},
          f"{counter} is named elsewhere")
+    # The drawn size (display): a ScaleExpression names the counter and the clamps alone, so it reads nothing above.
+    size = b["ScaleExpression"]
+    need(size is None or (isinstance(size, str)
+                          and set(re.findall(r"[A-Za-z_]\w*", size)) <= {counter} | DELEVEL_SCALE_WORDS),
+         f"the debuff's drawn size {size!r}")
     # Every [VARIABLE] of the unit: read above, the charge flag, or named by no action.
     for var in sorted(n for n in t.variables if n.startswith(f"{unit}_")):
         need(var in {amount, counter} | flags or not _mentions(acts, var), f"the [VARIABLE] {var} is read")
@@ -10588,10 +10670,10 @@ def tomb_button(h: Tables, form: str, group: dict, units: dict, card: dict) -> d
         shows the champion gone, and `fade_ms` after that the monster dies unless it casts. A play of its card group
         kills it unless it is active.
     The press (CastTime and TriggerDelay 0): the monster becomes `active` (ActionChangeGameObjectData), healed to its
-    full hitpoints (an ActionHeal of max_hp, then one of 0), takes UNIT_CUSTOM_TAG_1 (its wait's buff, hide and watch
-    end, and its tomb's check finds it), and `hold` lands on it for `hold_ms` (SpeedMultiplier and DamageMultiplier
-    -100). The active monster's death area puts four skeletons down around its point (its schedule, the skeleton read
-    as the Skeleton), written under `aeos` for the form's tables."""
+    full hitpoints (an ActionHeal of max_hp, then one of 0; in 17.456 the first alone), takes UNIT_CUSTOM_TAG_1 (its
+    wait's buff, hide and watch end, and its tomb's check finds it), and `hold` lands on it for `hold_ms`
+    (SpeedMultiplier and DamageMultiplier -100). The active monster's death area puts four skeletons down around its
+    point (its schedule, the skeleton read as the Skeleton), written under `aeos` for the form's tables."""
     import re
 
     acts = h["actions"]
@@ -10736,10 +10818,17 @@ def tomb_button(h: Tables, form: str, group: dict, units: dict, card: dict) -> d
     heal = _one_action(acts, change["NextAction"], "ActionHeal",
                        {"ClassType", "Value", "MaxOverHealPercent", "NextAction",
                                                                    "NextActionWait"})
-    need(str(heal["Value"]) == "max_hp" and heal["MaxOverHealPercent"] == 0, "its press's heal")
-    heal2 = _one_action(acts, heal["NextAction"], "ActionHeal",
-                        {"ClassType", "Value", "MaxOverHealPercent", "StatsTags"})
-    need(str(heal2["Value"]) == "0" and not heal2["NextAction"], "its press's second heal heals something")
+    # 17.456 (the heal-data format, `normalize_heal_actions`): the heal of max_hp stands alone. The second heal, of 0,
+    # is gone, and so is the first's MaxOverHealPercent 0: no ActionHeal of 17.456 sets an over-heal, and a heal block
+    # with none (a buff's Heal without MaxHealPercent) heals to full hitpoints at most, as 16.635's 0 did.
+    if h.vintage.per_hit_buffs and heal["MaxOverHealPercent"] is None and heal["NextAction"] is None \
+            and heal["NextActionWait"] is None:
+        need(str(heal["Value"]) == "max_hp", "its press's heal")
+    else:
+        need(str(heal["Value"]) == "max_hp" and heal["MaxOverHealPercent"] == 0, "its press's heal")
+        heal2 = _one_action(acts, heal["NextAction"], "ActionHeal",
+                            {"ClassType", "Value", "MaxOverHealPercent", "StatsTags"})
+        need(str(heal2["Value"]) == "0" and not heal2["NextAction"], "its press's second heal heals something")
     [tg] = by["ActionWithDuration"]
     need(acts.get(tg)["GameTagsToSet"] == "UNIT_CUSTOM_TAG_1", "its press's tag")
     [hs] = by["ActionSpawn"]
