@@ -2358,12 +2358,18 @@ impl Battle {
     }
 
     /// PURE: the reason code `step` would give this command alone.
-    /// THE COMMAND DELAY, in ticks, for every battle this object starts from the next `reset` on (Blue, Red): a play or
-    /// a button press accepted on tick T runs on T + k, checked again in full then; the hand and the elixir change
-    /// only when it runs; a waiting card or button reads reason 18 (CardPending), and a waiting command's cost counts
-    /// against the side's elixir. 0 runs every command at once (the default). Measured on the live client: 21-22.
-    fn set_command_delay_ticks(&mut self, blue: u32, red: u32) {
+    /// THE COMMAND DELAY, in ticks (Blue, Red), for the battle running now and every battle this object starts from the
+    /// next `reset` on: a play or a button press accepted on tick T runs on T + k, checked again in full then; the
+    /// hand and the elixir change only when it runs; a waiting card or button reads reason 18 (CardPending), and a
+    /// waiting command's cost counts against the side's elixir. 0 runs every command at once (the default). Measured on
+    /// the live client: 21-22. Set it before `reset` or right after it: once a command waits under the old delay this
+    /// raises ValueError (before RoyaleSim 0.1.65 a call after `reset` reached only the next battle, silently).
+    fn set_command_delay_ticks(&mut self, blue: u32, red: u32) -> PyResult<()> {
+        if let Some(s) = self.state.as_mut() {
+            s.set_command_delay_ticks([blue, red]).map_err(PyValueError::new_err)?;
+        }
         self.command_delay_ticks = [blue, red];
+        Ok(())
     }
 
     /// The command delay the next `reset` uses, (Blue, Red).

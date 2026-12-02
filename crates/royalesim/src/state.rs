@@ -43116,6 +43116,22 @@ impl BattleState {
     pub fn config(&self) -> &BattleConfig {
         &self.cfg
     }
+
+    /// THE COMMAND DELAY OF THIS BATTLE, set while it runs (py.rs `set_command_delay_ticks` after a `reset`): the commands
+    /// accepted from now on run `ticks` later (Blue, Red). Refused while a command waits, whose run tick the old delay
+    /// set. The delay is not part of the state hash; the commands waiting are.
+    pub fn set_command_delay_ticks(&mut self, ticks: [u32; 2]) -> Result<(), String> {
+        if !self.commands.is_empty() {
+            return Err(format!(
+                "{} command(s) are waiting under the command delay {:?}: set the delay before the first play, or \
+                 before the next reset",
+                self.commands.len(),
+                self.cfg.command_delay_ticks
+            ));
+        }
+        self.cfg.command_delay_ticks = ticks;
+        Ok(())
+    }
     pub fn arena(&self) -> &Arena {
         &self.cfg.arena
     }
