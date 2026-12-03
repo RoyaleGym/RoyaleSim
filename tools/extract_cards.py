@@ -494,7 +494,7 @@ VINTAGES = {
     ),
     # THE 17.456 CLIENT (build 172612006, the 2026-12-01 Play update, content 17.456.261206): the install-time pack
     # (data/raw/cr-172612006, content 17.456.261204) is the live set; the first update folder changed only
-    # assets.scdb (Live, RoyaleLive/reports/update-pulls/20261201-1641), so no update overlay.
+    # assets.scdb, so no update overlay.
     "172612006": Vintage(
         key="172612006",
         raw=ROOT / "data" / "raw" / "cr-172612006" / "csv_logic",
@@ -510,8 +510,8 @@ VINTAGES = {
         source="Supercell csv_logic/ of the 172612006 client's install-time pack, decoded by "
         "tools/decode_sc_assets.py (its MANIFEST.json carries the per-file hashes)",
         vintage="172612006 client, content 17.456.261206 (the 2026-12-01 update)",
-        roster_dating="The build is in the pull (RoyaleLive/reports/apk-172612006); the pack's content is "
-                      "17.456.261204 and the live content 17.456.261206 differs only in assets.scdb.",
+        roster_dating="The build and content are in the files (MANIFEST.json build 172612006, content "
+                      "17.456.261204); the live content 17.456.261206 differs only in assets.scdb.",
         sources=SOURCES_17456,
         overlays=OVERLAYS_16402,
         character_dirs=("characters", "events"),

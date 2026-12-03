@@ -4,7 +4,7 @@
  "provenance": {
   "source": "Supercell csv_logic/ of the 172612006 client's install-time pack, decoded by tools/decode_sc_assets.py (its MANIFEST.json carries the per-file hashes)",
   "vintage": "172612006 client, content 17.456.261206 (the 2026-12-01 update)",
-  "roster_dating": "The build is in the pull (RoyaleLive/reports/apk-172612006); the pack's content is 17.456.261204 and the live content 17.456.261206 differs only in assets.scdb.",
+  "roster_dating": "The build and content are in the files (MANIFEST.json build 172612006, content 17.456.261204); the live content 17.456.261206 differs only in assets.scdb.",
   "files": {
    "actions.toml": {
     "sha256": "197adfa7c034bbdc00d95777ca68defdb7d7be0eff04c051dc3d9812bfdb22f6"
