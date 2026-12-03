@@ -2584,6 +2584,13 @@ impl Battle {
         Ok(self.s()?.hand_costs(t).to_vec())
     }
 
+    /// `team`'s CYCLE QUEUE as catalogue card ids, front first: the order the cards come into the hand (state.rs
+    /// `cycle_queue`). The same list `save_state` carries, read without a save.
+    fn cycle_queue(&self, team: i64) -> PyResult<Vec<i64>> {
+        let t = team_of(team).ok_or_else(|| PyValueError::new_err(format!("team {team} is not 0 or 1")))?;
+        Ok(self.s()?.cycle_queue(t).into_iter().map(|i| self.id_of_idx[i as usize] as i64).collect())
+    }
+
     /// How catalogue card `card_id` stands to `reset`'s `spells_in_flight` (spell.rs `in_flight_kind`): "flies" (it can
     /// be put on its way), "rolls" (a roll, the Log or the Barbarian Barrel: not yet), "at_once" (an area, a strike, a
     /// summon: no flight to be on) or "not_a_spell". A copy's builder asks first and leaves out what does not fly.

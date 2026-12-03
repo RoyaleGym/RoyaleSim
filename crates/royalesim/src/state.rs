@@ -42332,6 +42332,12 @@ impl BattleState {
         self.players[team as usize].hand.get(slot).copied().filter(|c| *c != NO_CARD).ok_or(DeployError::EmptySlot)
     }
 
+    /// `team`'s CYCLE QUEUE, front first: the cards that come into the hand, in the order they come (`PlayerState::queue`;
+    /// a played card joins the back when it leaves the hand). Read-only.
+    pub fn cycle_queue(&self, team: Team) -> Vec<u16> {
+        self.players[team as usize].queue.iter().copied().collect()
+    }
+
     /// PURE query by hand slot (the protocol's `DeployCommand` names a slot,
     /// not a card name). Check order is protocol.py's: game over, slot, elixir,
     /// out of arena, water, no-deploy, territory, occupied.
