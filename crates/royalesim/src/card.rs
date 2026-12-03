@@ -108,8 +108,8 @@ pub const CARDS_160635007_20261103_FILE: &str = "cards-160635007-20261103.json";
 /// The 16.635 table's `version` (its file's own).
 pub const CARDS_160635007_20261103_VERSION: &str = "cards-160635007-20261103.1";
 
-/// THE 17.456 CLIENT'S TABLE (build 172612006, content 17.456.261206; tools/extract_cards.py `--vintage 172612006`),
-/// compiled in: what a battle under calibration cards.CARD_TABLE = client172612006 loads away from a checkout. Its buffs
+/// THE 17.456 CLIENT'S TABLE (build 172612006, content 17.456.261209 since the 2026-12-03 update;
+/// tools/extract_cards.py `--vintage 172612006`), compiled in: what a battle under calibration cards.CARD_TABLE = client172612006 loads away from a checkout. Its buffs
 /// give their damage and healing per hit, which status.BUFF_PULSE_AMOUNT = per_pulse reads (`client_arms("17.456")`
 /// sets both); its card ids are the 16.635 table's, the Barbarian King appended.
 pub const EMBEDDED_CARDS_172612006_JSON: &str = include_str!("../../../data/derived/cards-172612006.json");
@@ -118,7 +118,7 @@ pub const EMBEDDED_CARDS_172612006_JSON: &str = include_str!("../../../data/deri
 pub const CARDS_172612006_FILE: &str = "cards-172612006.json";
 
 /// The 17.456 table's `version` (its file's own).
-pub const CARDS_172612006_VERSION: &str = "cards-172612006.1";
+pub const CARDS_172612006_VERSION: &str = "cards-172612006.2";
 
 /// EVERY TABLE OTHER THAN THE 15.535.29 ONE, as (`version`, file under data/derived/): what a loaded CardDb's
 /// `version` names, so a census or a stamp names the file the table came from (examples/replay_parity/harness.rs

@@ -319,7 +319,7 @@ def test_the_17456_client_runs_its_table_under_per_pulse():
     assert new[: len(old)] == old, "card ids are fixed, append only"
     assert new[len(old):] == ["BarbarianKing"], new[len(old):]
     b = royalesim.Battle(None, SLOTS, calibration_overrides=over)
-    assert b.card_table() == "cards-172612006.1"
+    assert b.card_table() == "cards-172612006.2"
     b.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])
     alone = royalesim.Battle(None, SLOTS, calibration_overrides={KEY: json.dumps("client172612006")})
     with pytest.raises(ValueError, match="per hit"):

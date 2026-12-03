@@ -4,7 +4,7 @@
 //!
 //! THE LAW, read off the client 17.456 rows. No 17.456 capture exists yet, so nothing here is measured: every timing the
 //! rows do not settle is a ledger key at `hypothesis`, its value the reading the rows and the measured champions argue for.
-//!   - His row: 1375 hitpoints and 136 damage at level 1, a swing every 1500 ms (LoadTime 1000), range 1600, sight 5500,
+//!   - His row: 1375 hitpoints and 150 damage at level 1 (136 before the 17.456.261209 content), a swing every 1500 ms (LoadTime 1000), range 1600, sight 5500,
 //!     the Knight's speed (60), radius 750, mass 18, no pushback, ground targets only, a 1000 ms deploy.
 //!   - His button: 3 elixir, one use, CastTime 1200, TriggerDelay 300, KeepCurrentTarget. On the trigger T, six ticks
 //!     after the press P (combat.ARC_PULL_TRIGGER), two areas go down 2000 ahead of him (actions.TEAM_Y_DIRECTION). The pull area claims
@@ -12,7 +12,7 @@
 //!     S = T + 2 stuns each 700 ms and carries it in 14 equal steps (S + 1 .. S + 14) to the point of a ring of 800 about
 //!     the area's point on the line to where it stood, where a 250 ms stun lands (status.ARC_PULL_CLOCK,
 //!     status.ARC_PULL_PATH, status.ARC_PULL_LANDING). No building is pulled (status.ARC_PULL_BUILDINGS). A carried unit is
-//!     no ground target (targeting.ARC_PULL_FLIGHT_TARGETABILITY). The slash area strikes once, 170 level-scaled, on every
+//!     no ground target (targeting.ARC_PULL_FLIGHT_TARGETABILITY). The slash area strikes once, 220 level-scaled (170 before 17.456.261209), on every
 //!     enemy within 2000 of the point, on T + 12 (spells.OFFSET_ONE_HIT_AREA).
 //!   - His rage quest: the fourth card his enemy plays from his creation on, a spell as a troop, hangs the Rage spell's
 //!     buff on him for 999999 ms on its tick (actions.RAGE_QUEST_COUNT); his own side's plays count nothing.
@@ -33,7 +33,7 @@
 //!      level 11 and a champion's button of 3 elixir (a plain read of the rows, but for the button);
 //!   2. his button: (a) the trigger on P + 6, the slash area on the point 2000 ahead; (b) Knights A and B and the Baby
 //!      Dragon stunned from S and carried S + 1 .. S + 14 in even steps to their ring points, the Cannon and Knight C
-//!      left where they are; (c) the slash's level-scaled 170 on each carried unit on T + 12 and on no tick before;
+//!      left where they are; (c) the slash's level-scaled 220 on each carried unit on T + 12 and on no tick before;
 //!      (d) the King lets his held Knight B go while it is carried;
 //!   3. his rage quest: a play before his creation and four of his own side count nothing; the third red play leaves him
 //!      calm, the fourth (after a spell among them) hangs the rage buff on him;
@@ -120,7 +120,7 @@ fn arc_pull(s: &BattleState) -> ArcPullDef {
 fn under_the_17456_table_the_king_deploys_with_his_rows_stats_and_a_champions_button() {
     let mut s = battle(table_17456(), &BLUE, &RED);
     let (c, knight) = (card_stat(&s, KING).clone(), card_stat(&s, "Knight").clone());
-    assert_eq!((c.elixir, c.rarity.as_str(), c.hitpoints, c.damage, c.hit_speed_ms, c.load_time_ms), (7, "Champion", 1375, 136, 1500, 1000));
+    assert_eq!((c.elixir, c.rarity.as_str(), c.hitpoints, c.damage, c.hit_speed_ms, c.load_time_ms), (7, "Champion", 1375, 150, 1500, 1000));
     assert_eq!((c.range, c.sight_range, c.collision_radius, c.mass, c.deploy_time_ms), (milli(1600), milli(5500), milli(750), Some(18), 1000));
     assert!(c.attacks_ground && !c.attacks_air && c.ignore_pushback && c.speed == knight.speed, "{c:?}");
     let idx = s.cards().index(KING).expect("the King is a card");
@@ -288,7 +288,7 @@ fn the_slash_strikes_each_carried_unit_once_on_the_trigger_plus_12() {
     let run = pull_scene();
     let s = battle(table_17456(), &BLUE, &RED);
     let idx = s.cards().index(KING).expect("the King is a card");
-    let slash = s.cards().scaled(idx, LEVEL, 170).expect("the slash at level 11");
+    let slash = s.cards().scaled(idx, LEVEL, 220).expect("the slash at level 11");
     let t = run.trigger;
     for k in 0..3 {
         for tick in t..t + 12 {

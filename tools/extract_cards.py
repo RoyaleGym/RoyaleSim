@@ -492,26 +492,28 @@ VINTAGES = {
         filters_format=True,
         forms_16635=True,
     ),
-    # THE 17.456 CLIENT (build 172612006, the 2026-12-01 Play update, content 17.456.261206): the install-time pack
-    # (data/raw/cr-172612006, content 17.456.261204) is the live set; the first update folder changed only
-    # assets.scdb, so no update overlay.
+    # THE 17.456 CLIENT (build 172612006): its install-time pack (data/raw/cr-172612006, content 17.456.261204) with the
+    # 2026-12-03 server content update laid over it (data/raw/cr-172612006-20261203, content 17.456.261209: the
+    # Barbarian King's damage 136 -> 150 and his slash 170 -> 220 behind an ability delivery step, the unreleased Evo
+    # Archer Queen's spell, the Rune Giant's bola, the Evo P.E.K.K.A.'s stat tags). The 2026-12-01 content (261206)
+    # changed only assets.scdb. The newest content only: the table follows each update in place.
     "172612006": Vintage(
         key="172612006",
         raw=ROOT / "data" / "raw" / "cr-172612006" / "csv_logic",
-        version="cards-172612006.1",
+        update=ROOT / "data" / "raw" / "cr-172612006-20261203" / "csv_logic",
+        version="cards-172612006.2",
         warning=(
-            "LIVE 2026 BUILD (the 172612006 client's install-time asset pack, content 17.456.261204, which the "
-            "2026-12-01 live content 17.456.261206 leaves unchanged but for assets.scdb; decoded by "
-            "tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT SPEC: the columns are the "
-            "client's, what the engine does with each is calibration.json's. Stats are UNIFIED LEVEL-1 base values "
-            "(calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML rows; evolutions and hero "
-            "forms are excluded from `cards`."
+            "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with its 2026-12-03 content update, "
+            "content 17.456.261209; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT "
+            "SPEC: the columns are the client's, what the engine does with each is calibration.json's. Stats are "
+            "UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML "
+            "rows; evolutions and hero forms are excluded from `cards`."
         ),
-        source="Supercell csv_logic/ of the 172612006 client's install-time pack, decoded by "
-        "tools/decode_sc_assets.py (its MANIFEST.json carries the per-file hashes)",
-        vintage="172612006 client, content 17.456.261206 (the 2026-12-01 update)",
+        source="Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-03 content update "
+        "laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
+        vintage="172612006 client, content 17.456.261209 (the 2026-12-03 update)",
         roster_dating="The build and content are in the files (MANIFEST.json build 172612006, content "
-                      "17.456.261204); the live content 17.456.261206 differs only in assets.scdb.",
+                      "17.456.261209).",
         sources=SOURCES_17456,
         overlays=OVERLAYS_16402,
         character_dirs=("characters", "events"),
@@ -1315,8 +1317,12 @@ def strip_delivery_markers(t: Tables) -> None:
             if after is None:
                 rec.pop("NextAction", None)
                 seen.discard("NextAction")
+                # A WAIT ON A MARKER THAT ENDS THE CHAIN (17.456.261209's Barbarian King: his damage area's spawn waits
+                # on BarbarianKing_Ability_Delivered, the last step): the delivery is that action's end, which only
+                # times the refund (RefundUntilDelivered, recorded, not run); nothing follows it, so the wait goes too.
                 if rec.get("NextActionWait") is not None:
-                    raise SystemExit(f"actions.{name}: waits on a delivery marker that leads nowhere")
+                    rec.pop("NextActionWait", None)
+                    seen.discard("NextActionWait")
             else:
                 if m.get("NextActionWait") != rec.get("NextActionWait"):
                     raise SystemExit(f"actions.{name}: its wait on the delivery marker {nxt} is not the marker's own")
@@ -5353,6 +5359,9 @@ def champion_tether(t, unit: str, second: str | None) -> dict | None:
 ARC_PULL_ABILITY_READ = {
     "IsChampion", "CastTime", "TriggerDelay", "RefundWindow", "ManaCost", "MaxCharges", "Cooldown",
     "KeepCurrentTarget", "OnActivationAction", "Name", "Stats", "StatsTags",
+    # 17.456.261209 on, in place of the RefundWindow (550): refunded until the ability's delivery step (the damage
+    # area's spawn; `strip_delivery_markers`). Recorded as `refund_until_delivered`, as the window is.
+    "RefundUntilDelivered",
 }
 ARC_PULL_ABILITY_COSMETIC = {"CastOrientationAngleExpression", "DeployedEffectAbsolutePositionToParent",
                              "PopoverIconExportName", "PopoverIconFileName"}
@@ -5605,6 +5614,7 @@ def champion_arc_pull(t, unit: str) -> dict | None:
         "cast_ms": cast_ms,
         "trigger_delay_ms": trigger_ms,
         **({"refund_window_ms": a["RefundWindow"]} if a.get("RefundWindow") is not None else {}),
+        **({"refund_until_delivered": True} if a.get("RefundUntilDelivered") is True else {}),
         "keep_current_target": a.get("KeepCurrentTarget") is True,
         "is_champion": True,
         "effect": {

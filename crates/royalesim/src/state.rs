@@ -6545,7 +6545,7 @@ calib_enum!(
         /// cards-160635007-20261103.json, `EMBEDDED_CARDS_160635007_20261103_JSON`. What a capture stamped 16.635.8 is
         /// scored against; cards.CLIENT16402_VALUES does not apply to it. The ledger's table since RoyaleSim 0.1.65.
         Client160635007Nov03 = "client160635007_20261103",
-        /// The 17.456 client's table (build 172612006, content 17.456.261206: buffs per hit, read under
+        /// The 17.456 client's table (build 172612006, content 17.456.261209: buffs per hit, read under
         /// status.BUFF_PULSE_AMOUNT = per_pulse; the Barbarian King, appended), data/derived/cards-172612006.json,
         /// `EMBEDDED_CARDS_172612006_JSON`. `client_arms("17.456")` selects it with per_pulse; a battle on it under
         /// another pulse arm is refused (`BattleState::try_new`).

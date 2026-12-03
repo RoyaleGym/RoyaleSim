@@ -1,10 +1,10 @@
 {
- "version": "cards-172612006.1",
- "vintage_warning": "LIVE 2026 BUILD (the 172612006 client's install-time asset pack, content 17.456.261204, which the 2026-12-01 live content 17.456.261206 leaves unchanged but for assets.scdb; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT SPEC: the columns are the client's, what the engine does with each is calibration.json's. Stats are UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML rows; evolutions and hero forms are excluded from `cards`.",
+ "version": "cards-172612006.2",
+ "vintage_warning": "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with its 2026-12-03 content update, content 17.456.261209; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT SPEC: the columns are the client's, what the engine does with each is calibration.json's. Stats are UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML rows; evolutions and hero forms are excluded from `cards`.",
  "provenance": {
-  "source": "Supercell csv_logic/ of the 172612006 client's install-time pack, decoded by tools/decode_sc_assets.py (its MANIFEST.json carries the per-file hashes)",
-  "vintage": "172612006 client, content 17.456.261206 (the 2026-12-01 update)",
-  "roster_dating": "The build and content are in the files (MANIFEST.json build 172612006, content 17.456.261204); the live content 17.456.261206 differs only in assets.scdb.",
+  "source": "Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-03 content update laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
+  "vintage": "172612006 client, content 17.456.261209 (the 2026-12-03 update)",
+  "roster_dating": "The build and content are in the files (MANIFEST.json build 172612006, content 17.456.261209).",
   "files": {
    "actions.toml": {
     "sha256": "197adfa7c034bbdc00d95777ca68defdb7d7be0eff04c051dc3d9812bfdb22f6"
@@ -19,7 +19,7 @@
     "sha256": "29151156894b5aabb3a8182f4688194ff22a2d8423c4b2bcf61d7d15bbf483cd"
    },
    "characters/archer_queen_ev1.toml": {
-    "sha256": "34e09d6e33d52a904d88d550d684364a0f47a4dd2aa5010644bdc541cb9679d7"
+    "sha256": "90e981eea5102e8ea3841bc8f62de8c7de43b340b5e86a898ff2c97396be3a16"
    },
    "characters/arrows.toml": {
     "sha256": "eb06e43270691993bc140cddac8dd3c1e663b2b09b8b9bb4e98529c5453291ef"
@@ -34,7 +34,7 @@
     "sha256": "4ddd98cf69f82575fcaf9da28a0880cb1d520bf7e9f2728012cd2f6beaa5ee8e"
    },
    "characters/barbarian_king.toml": {
-    "sha256": "5524d3c63c93a515b6a92a252d5288ef111f9a558d43cd8a9012bf6ae4a31504"
+    "sha256": "058ad92a96ce6d3de0670e6aa086b6d46fe64ffad206042b9ab4d9c5c73f7d3d"
    },
    "characters/barbarian_king_spell.toml": {
     "sha256": "63e2d9d795e9654b9c79f80d9cb7693d48f5909f0db08b6e4b7f4327c5363cf6"
@@ -88,7 +88,7 @@
     "sha256": "5581162b56097caf6039fdcb0c432796e9d6fecd81f36587fcc1b393f9913abe"
    },
    "characters/giant_buffer_v2.toml": {
-    "sha256": "7291956b3ebca15ec16ff1f799d24d8878fbb5bd5d5d85a0ec646d8efb167710"
+    "sha256": "c215b908e6bcaf96b71bb3ac304e7917418cca062c8a47084876914f634cd156"
    },
    "characters/giant_ev1.toml": {
     "sha256": "5ee74554b964fc6423f9fba1182ab0c279815b50350fe5a2c710f93b5169c605"
@@ -289,7 +289,7 @@
     "sha256": "3e4d23cc39942a95bc133c7c06945142684fcd47b0048536d4298860725a53c6"
    },
    "characters/pekka_ev1.toml": {
-    "sha256": "39007ce5471be262037d4e954ba2cc8393c24c6c985b9661aca1cbffa3895fbf"
+    "sha256": "91b7acbe72237678db1b742d57d5c17c8f1940270f1d4efe40e5347e5db2d551"
    },
    "characters/princess_ev1.toml": {
     "sha256": "115adecffe100aefb6ec3601fadaea0c972a9b99bf00201556d4730a3e128ce3"
@@ -13737,6 +13737,10 @@
       [
        "BerserkerHero_BearForm",
        340
+      ],
+      [
+       "buffed_bola",
+       0
       ]
      ]
     },
@@ -21414,7 +21418,7 @@
    "rarity": "Champion",
    "summon_character": "BarbarianKing",
    "hitpoints": 1375,
-   "damage": 136,
+   "damage": 150,
    "damage_source": "characters.BarbarianKing.Damage",
    "hit_speed_ms": 1500,
    "load_time_ms": 1000,
@@ -21481,7 +21485,7 @@
     "cooldown_ms": null,
     "cast_ms": 1200,
     "trigger_delay_ms": 300,
-    "refund_window_ms": 550,
+    "refund_until_delivered": true,
     "keep_current_target": true,
     "is_champion": true,
     "effect": {
@@ -21566,7 +21570,7 @@
       "life_ms": 2000,
       "hit_speed_ms": 999999,
       "hit_speed_offset_ms": 550,
-      "damage": 170,
+      "damage": 220,
       "damage_level_scaling": true,
       "crown_tower_damage_percent": 100,
       "radius_milli": 2000,
@@ -23870,7 +23874,7 @@
    "source_table": "characters",
    "rarity": "Common",
    "hitpoints": 119,
-   "damage": 44,
+   "damage": 41,
    "damage_source": "projectiles.ArcherQueen_EV1_Ranger_Arrow.Damage",
    "hit_speed_ms": 1300,
    "load_time_ms": 900,
@@ -23893,7 +23897,7 @@
    "projectile": {
     "name": "ArcherQueen_EV1_Ranger_Arrow",
     "speed": 600,
-    "damage": 44,
+    "damage": 41,
     "crown_tower_damage_percent": 100,
     "crown_tower_damage_percent_raw": null,
     "homing": true,
@@ -24900,7 +24904,7 @@
    "source_table": "characters",
    "rarity": "Common",
    "hitpoints": 1375,
-   "damage": 136,
+   "damage": 150,
    "damage_source": "characters.BarbarianKing.Damage",
    "hit_speed_ms": 1500,
    "load_time_ms": 1000,
@@ -24983,7 +24987,7 @@
     "OnStartingAction": "BarbarianKing_Start_Group",
     "OnStartingClientActions": "Healthbar_High",
     "Hitpoints": 1375,
-    "Damage": 136,
+    "Damage": 150,
     "HitSpeed": 1500,
     "Range": 1600,
     "Speed": 60,
@@ -30735,6 +30739,10 @@
       [
        "BerserkerHero_BearForm",
        340
+      ],
+      [
+       "buffed_bola",
+       0
       ]
      ]
     },
@@ -60231,7 +60239,7 @@
   "ArcherQueen_EV1_Ranger_Arrow": {
    "name": "ArcherQueen_EV1_Ranger_Arrow",
    "speed": 600,
-   "damage": 44,
+   "damage": 41,
    "crown_tower_damage_percent": 100,
    "crown_tower_damage_percent_raw": null,
    "homing": true,
@@ -67271,7 +67279,7 @@
    "life_duration_ms": 2000,
    "radius_milli": 2000,
    "hit_speed_ms": 999999,
-   "damage": 170,
+   "damage": 220,
    "crown_tower_damage_percent": 100,
    "crown_tower_damage_percent_raw": null,
    "no_effect_to_crown_towers": false,
