@@ -10098,8 +10098,9 @@ def siege_effect(h: Tables, name: str, subs: list, delays: list, units: dict, he
     share CustomRange, CustomSightRange and HitSpeedMultiplier (`range_milli`, `sight_range_milli`,
     `hit_speed_multiplier`); each has its projectile and its CustomProjectileStartRadius (StartZ and the near row's
     arc are its flight's height alone). Entry 0 is the row's Projectile at `normal_start_radius_milli`. The siege form
-    (`unit`, added to `units`) is the hero's row with the far entry's range, sight, shot, start radius and, where the
-    hero's row sets no AreaDamageRadius, splash (the shot's Radius, as every such row's). The row's
+    (`unit`, added to `units`) is the hero's row with the far entry's range, sight, shot, start radius, the shot's
+    damage and crown tower percent (the hero's row sets no Damage: its damage is its shot's, as every such row's) and,
+    where the hero's row sets no AreaDamageRadius, splash (the shot's Radius, as every such row's). The row's
     OnStartingAction only shows a crown tower in reach (display variables and effects), and is read so."""
     import re
 
@@ -10180,9 +10181,18 @@ def siege_effect(h: Tables, name: str, subs: list, delays: list, units: dict, he
         need(shots["far"]["projectile"][k] == shots["near"]["projectile"][k], f"its two shots' {k}")
     siege = f"{hero_unit}_Siege"
     rec = norm_unit(h, hero_unit, with_raw=True)
+    # Its damage is its shell's, as `norm_unit` reads a row with no Damage of its own (the hero's sets none: its
+    # damage is its boulder's): so are the damage's source and its crown tower percent (the shell rows'
+    # CrownTowerDamagePercent -50, a crown tower takes half; the hero's boulder sets none, 100).
+    shell = shots["far"]["projectile"]
+    need(row["Damage"] is None, "the hero's row sets a Damage of its own")
+    need(shell["damage"] is not None, "its shell sets no Damage")
     rec.update({"name": siege, "range_milli": far["CustomRange"], "sight_range_milli": far["CustomSightRange"],
-                "projectile": shots["far"]["projectile"], "damage": shots["far"]["projectile"]["damage"],
+                "projectile": shell, "damage": shell["damage"], "damage_source": f"projectiles.{shell['name']}.Damage",
+                "crown_tower_damage_percent": shell["crown_tower_damage_percent"],
                 "projectile_start_radius_milli": far["CustomProjectileStartRadius"], "action_graph": None})
+    rec["defaults_applied"] = [d for d in rec["defaults_applied"] if d != "crown_tower_damage_percent"
+                               or shell["crown_tower_damage_percent_raw"] is None]
     # Its splash is its shell's, as `norm_unit` reads a row with no AreaDamageRadius of its own: the hero's row sets
     # none, so the hero's 1800 is its boulder's Radius, and the siege's shells splash their own 2000.
     if unit_record(h, hero_unit)[1]["AreaDamageRadius"] is None:

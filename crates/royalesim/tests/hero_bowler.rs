@@ -10,7 +10,8 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! hero_bowler`): siege_never, siege_never_ends, siege_always_far, early_trigger_late, siege_reset_unheld
 //! (`its_first_shell_comes_on_the_press_plus_60_under_client15535_two_tick_hold` red), siege_end_on_buff_end
-//! (`under_client16635_after_attack_the_hero_walks_a_tick_after_its_siege_buff` red).
+//! (`under_client16635_after_attack_the_hero_walks_a_tick_after_its_siege_buff` red), siege_crown_from_hero_row
+//! (`its_siege_shells_take_half_their_damage_off_a_crown_tower` red).
 //!
 //! combat.SIEGE_RESET_HOLD = client15535_two_tick_hold (client 15.535.29, 2 of 2 sieges): held two ticks after the
 //! siege's target reset, the hero swings on P + 53 and makes its first shell on P + 60; the engine's on P + 58.
@@ -54,6 +55,11 @@ fn start_with(arm: SiegeResetHold, units: &[(&str, (i32, i32))]) -> (BattleState
 
 /// `start` with `f` laid over the shipped config (combat.SIEGE_END_TICK's arms, `siege_end`).
 fn start_cfg(f: impl FnOnce(&mut BattleConfig), units: &[(&str, (i32, i32))]) -> (BattleState, EntityId, Vec<(EntityId, Vec2)>) {
+    start_cfg_at(f, AT, units)
+}
+
+/// `start_cfg` with the hero put and held at `at`.
+fn start_cfg_at(f: impl FnOnce(&mut BattleConfig), at: (i32, i32), units: &[(&str, (i32, i32))]) -> (BattleState, EntityId, Vec<(EntityId, Vec2)>) {
     let mut cfg = config();
     f(&mut cfg);
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
@@ -76,11 +82,11 @@ fn start_cfg(f: impl FnOnce(&mut BattleConfig), units: &[(&str, (i32, i32))]) ->
         .iter()
         .map(|(card, p)| (s.scenario_spawn_now(Team::Red, card, n(p.0, p.1), None).expect("a red unit"), n(p.0, p.1)))
         .collect();
-    s.spawn_unit(Team::Blue, "Bowler_hero", n(AT.0, AT.1), None).expect("the hero");
+    s.spawn_unit(Team::Blue, "Bowler_hero", n(at.0, at.1), None).expect("the hero");
     s.tick();
     let hero = find_live(&s, Team::Blue, "Bowler_hero")[0].id;
     for _ in 0..40 {
-        assert!(s.debug_set_pos(hero, n(AT.0, AT.1)));
+        assert!(s.debug_set_pos(hero, n(at.0, at.1)));
         hold(&mut s, &reds);
         s.tick();
     }
@@ -333,5 +339,57 @@ fn its_siege_shells_splash_their_own_2000() {
             }
         }
         assert!(seen > 0, "{table:?}: vacuous, no shell in flight");
+    }
+}
+
+/// ITS SHELLS TAKE HALF THEIR DAMAGE OFF A CROWN TOWER (tools/extract_cards.py `siege_effect`): the shell rows'
+/// CrownTowerDamagePercent -50 (BowlerHero_SiegeProjectile sets it, its _CloseRange inherits it), where the siege row
+/// once kept the hero's 100 (its boulder, BowlerProjectile, sets none). The hero's row sets no Damage, so its siege
+/// row's damage is its shell's, and so is its crown percent. Read off the tables of clients 16.635 and 17.456, each
+/// battle under its own client's calibration: the hero held 11000 short of red's left princess tower (out of the
+/// tower's 7500, inside the far entry's 11500), every shell takes 192 off the tower, half its 384 at level 11. The
+/// hero's own row keeps its boulder's 100. The 15.535.29 table this file's measurements ran is not regenerated.
+/// Plant: siege_crown_from_hero_row (the siege row takes the hero's 100: 384 a shell).
+#[test]
+fn its_siege_shells_take_half_their_damage_off_a_crown_tower() {
+    use royalesim::card::CardDb;
+    use royalesim::entity::EntityKind;
+    use royalesim::state::CardTable;
+    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006] {
+        let db = CardDb::load_table(table).expect("the table");
+        let calib = calib_for_table(&db);
+        let (mut s, hero, _) = start_cfg_at(
+            |c| {
+                *c = BattleConfig::with_cards(db);
+                c.calib = calib;
+            },
+            (3500, 14500),
+            &[],
+        );
+        let cards = s.cards().clone();
+        let siege = cards.index("BowlerHero_Siege").expect("the siege form");
+        let own = cards.index("Bowler_hero").expect("the hero's row");
+        assert_eq!(cards.get(siege).crown_tower_damage_percent, 50, "{table:?}: the siege row's crown percent");
+        assert_eq!(cards.get(own).crown_tower_damage_percent, 100, "{table:?}: the hero's own row's");
+        let shell = cards.scaled(siege, 11, 150).unwrap();
+        assert_eq!(shell, 384, "{table:?}: the shell at level 11");
+        let tower = s.entities().find(|e| e.team == Team::Red && e.kind == EntityKind::PrincessTower && e.pos.x < n(9000, 0).x).expect("red's left princess tower");
+        assert_eq!(dist(tower.pos, n(3500, 14500)), 11000, "{table:?}: the scene drifted");
+        let (tid, mut hp) = (tower.id, tower.hp);
+        s.press_ability_button(Team::Blue, 0).expect("the press");
+        let mut drops = Vec::new();
+        let mut in_siege = false;
+        for _ in 0..200 {
+            s.tick();
+            in_siege |= s.entity(hero).expect("the hero").card_idx == siege;
+            let now = s.entity(tid).expect("the tower").hp;
+            if now != hp {
+                drops.push(hp - now);
+                hp = now;
+            }
+        }
+        assert!(in_siege, "{table:?}: vacuous, the hero never stood in its siege");
+        assert!(drops.len() >= 2, "{table:?}: vacuous, {} shells landed on the tower", drops.len());
+        assert!(drops.iter().all(|d| *d == 192), "{table:?}: every shell takes half its 384 off the tower: {drops:?}");
     }
 }

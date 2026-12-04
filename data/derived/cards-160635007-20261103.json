@@ -89387,7 +89387,7 @@
       "rarity": "Common",
       "hitpoints": 813,
       "damage": 150,
-      "damage_source": "projectiles.BowlerProjectile.Damage",
+      "damage_source": "projectiles.BowlerHero_SiegeProjectile.Damage",
       "hit_speed_ms": 2500,
       "load_time_ms": 2000,
       "load_first_hit": false,
@@ -89444,7 +89444,7 @@
        "apply_buff_before_damage": false
       },
       "shield_hitpoints": 0,
-      "crown_tower_damage_percent": 100,
+      "crown_tower_damage_percent": 50,
       "lifetime_ms": null,
       "ignore_pushback": true,
       "tile_size_override": null,
@@ -89478,7 +89478,6 @@
       "special": null,
       "attached_character": null,
       "defaults_applied": [
-       "crown_tower_damage_percent",
        "flying_height",
        "shield_hitpoints"
       ],

@@ -2026,7 +2026,8 @@ pub struct DecoyWarpDef {
 /// entry pick in `phase_attack_for`; combat.rs `fire`, the near start). At the trigger `buff` (SpeedMultiplier -100: it
 /// stands) and `rate` (its entries' HitSpeedMultiplier, an own buff) land for their time, its attack is held
 /// `no_attack_ms` (NO_ATTACK), and the hero becomes `unit` (state.rs `rebind_unit`, its target and swing kept): its row
-/// with the far entry's CustomRange, CustomSightRange, mortar shot and start radius. `reset_target_ms` on it drops its
+/// with the far entry's CustomRange, CustomSightRange, mortar shot (its Damage, splash and CrownTowerDamagePercent: on the
+/// 16.635 and 17.456 tables a crown tower takes half of each shell) and start radius. `reset_target_ms` on it drops its
 /// target. Each swing's start picks the near entry (its shot from `near_start`) for a target within `near_range` (the
 /// attack reach's rule) and the far one for any other. At `buff`'s end the hero is its own row again, its target
 /// dropped, its entry 0.
@@ -15000,6 +15001,12 @@ impl CardDb {
                 }
                 if far.projectile.get("name") == near.projectile.get("name") {
                     return Err(format!("{what}: its two entries fire one row"));
+                }
+                // Its crown tower percent is its shell's (the table's siege row: tools/extract_cards.py `siege_effect`;
+                // the 16.635 and 17.456 shells' -50, half), as its damage is.
+                #[cfg(clash_plant = "siege_crown_from_hero_row")]
+                {
+                    u.crown_tower_damage_percent = c.crown_tower_damage_percent; // PLANT (regression): the hero's 100.
                 }
                 if !self.rarities.iter().any(|r| r.name == u.rarity) {
                     return Err(format!("{what}: units.{name}: rarity {} not in rarities.csv", u.rarity));
