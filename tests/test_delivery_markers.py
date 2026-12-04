@@ -5,13 +5,14 @@ nothing else. The strip takes every marker out so the readers meet the 16.402 gr
 client pack needed):
   1. a marker in a group's SubActions (at delay 0) is dropped with its delay; a group left with one step keeps it as
      its scalar value;
-  2. a NextAction to a marker that leads nowhere is removed (the row and its set fields), and one to a marker that
-     leads on takes the marker's NextAction, its wait matching;
+  2. a NextAction to a marker that leads nowhere is removed (the row and its set fields), its wait with it (17.456's
+     Barbarian King: his damage area's spawn waits on the marker that ends his chain), and one to a marker that leads
+     on takes the marker's NextAction, its wait matching;
   3. an ActionRunOnInstigator that only runs a marker goes, its pointer with it, where a group reaching it makes the
      marker's onward variable write itself at delay 0;
   4. each shape it cannot drop without losing something stops the build: a marker that sets more, a group of markers
-     alone, a wait that differs, a run whose onward write no reaching group makes, a marker still named by another
-     table's row or by a button;
+     alone, a wait on a marker that leads on that differs from the marker's own, a run whose onward write no reaching
+     group makes, a marker still named by another table's row or by a button;
   5. a graph with no marker is left as it is;
   6. a marker in a group's SubActions that is not a bare step at 0 (it sits at a delay, or leads on: 17.456's
      ArcherQueen_EV1, a NotInUse form) stays where it stands, its group listed in UNSTRIPPED_MARKER_GROUPS, so a card
@@ -66,6 +67,7 @@ def test_a_marker_step_is_dropped_from_its_group():
 def test_a_next_action_to_a_marker_is_removed_or_passed_on():
     t = tables({
         "S": {"ClassType": "ActionSpawn", "NextAction": "M"},
+        "K": {"ClassType": "ActionSpawn", "NextAction": "M", "NextActionWait": True},
         "W": {"ClassType": "ActionSetVariable", "NextAction": "N", "NextActionWait": True},
         "M": MARK,
         "N": {"ClassType": "ActionAbilityDelivered", "NextAction": "R", "NextActionWait": True},
@@ -75,6 +77,8 @@ def test_a_next_action_to_a_marker_is_removed_or_passed_on():
     acts = t["actions"]
     assert "NextAction" not in acts.records["S"]
     assert "NextAction" not in acts.set_fields["S"]
+    left = set(acts.records["K"]) | set(acts.set_fields["K"])
+    assert not {"NextAction", "NextActionWait"} & left, "a wait on a marker that ends the chain goes with it"
     assert (acts.records["W"]["NextAction"], acts.records["W"]["NextActionWait"]) == ("R", True)
     assert not {"M", "N"} & set(acts.records)
 
@@ -112,8 +116,6 @@ def test_a_run_of_a_marker_goes_where_its_group_makes_the_write():
     ("not the marker's own", {"W": {"ClassType": "ActionSetVariable", "NextAction": "N"},
                               "N": {**MARK, "NextAction": "R", "NextActionWait": True},
                               "R": {"ClassType": "ActionSetVariable"}}, {}),
-    ("leads nowhere", {"W": {"ClassType": "ActionSetVariable", "NextAction": "M", "NextActionWait": True},
-                       "M": MARK}, {}),
     ("which no group reaching it", death_path(group_writes=False), {}),
     ("still names the delivery marker", {"M": MARK},
      {"characters": {"Hero": {"OnStartingAction": "M"}}}),
