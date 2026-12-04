@@ -1012,9 +1012,22 @@ fn push_along(d: Vec2, distance: i32, fallback: Option<Vec2>) -> Option<Vec2> {
     Some(Vec2::new(((d.x as i128) * s / len256) as i32, ((d.y as i128) * s / len256) as i32))
 }
 
+/// THE GATES A PUSH WITHOUT PushbackAll STOPS AT: the victim's row's IgnorePushback, or a buff it carries whose
+/// IgnorePushBack is set (`BuffDef::ignore_pushback`: on the 16.635 and 17.456 tables the Monk's ShieldBoostMonk while
+/// he deflects). The client asks the two in turn, and PushbackAll (IsMeleePushbackAll) lifts both, so the Log still
+/// rolls a deflecting Monk back. Read by `pushable` and by the Evo Battle Ram's push (state.rs `ram_pass`), which has
+/// no PushbackAll.
+/// PLANT (regression) buff_ignore_pushback_unread: the buff is never asked, a Fireball pushes a deflecting Monk.
+pub(crate) fn ignores_pushback(e: &Entities, cards: &CardDb, v: usize) -> bool {
+    if cards.get(e.card[v]).ignore_pushback {
+        return true;
+    }
+    cfg!(not(clash_plant = "buff_ignore_pushback_unread")) && e.buffs_of(&cards.buffs, v).any(|b| b.ignore_pushback)
+}
+
 /// Should victim `v` be displaced by knockback `k`? Troops only (buildings and crown
-/// towers have no Speed column and are never moved); IgnorePushback unless PushbackAll;
-/// deploying units per knockback.AFFECTS_DEPLOYING_UNITS.
+/// towers have no Speed column and are never moved); IgnorePushback (the row's, or a buff's: `ignores_pushback`)
+/// unless PushbackAll; deploying units per knockback.AFFECTS_DEPLOYING_UNITS.
 #[inline]
 fn pushable(ctx: &SpellCtx, v: usize, k: &KnockbackDef) -> bool {
     let e = ctx.ents;
@@ -1034,7 +1047,7 @@ fn pushable(ctx: &SpellCtx, v: usize, k: &KnockbackDef) -> bool {
         return false;
     }
     #[cfg(not(clash_plant = "ignore_flag_not_read"))]
-    if !k.all && ctx.cards.get(e.card[v]).ignore_pushback {
+    if !k.all && ignores_pushback(e, ctx.cards, v) {
         return false;
     }
     #[cfg(clash_plant = "ignore_flag_not_read")]

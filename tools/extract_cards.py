@@ -3147,6 +3147,11 @@ def norm_buff_row(t: dict[str, Table], name: str | None, b: dict) -> dict:
         # MinionHorde_EV1_GhostBuff). Written only where set.
         if "NO_DAMAGE" in [x.strip() for x in str(b["GameTagsToSet"] or "").split(",")]:
             out["no_damage"] = True
+        # IgnorePushBack: while the buff lasts its carrier is not pushed back by a push that its row's IgnorePushback
+        # would refuse (the Monk's ShieldBoostMonk while he deflects; PushbackAll lifts it as it lifts the row's).
+        # Written only where set.
+        if flag(b, "IgnorePushBack"):
+            out["ignore_pushback"] = True
         if b["CharacterCrownTowerDamagePercent"] is not None:
             out["character_crown_tower_damage_percent"] = b["CharacterCrownTowerDamagePercent"]
         # AllowedOverHealPerc: the buff's heal may take its carrier to this per cent of its maximum (the Evo Bats'

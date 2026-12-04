@@ -7713,6 +7713,8 @@ struct RawBuff {
     heal_per_hit: Option<i32>,
     building_damage_per_hit: Option<i32>,
     damages_hidden: Option<bool>,
+    /// character_buffs IgnorePushBack (`BuffDef::ignore_pushback`); written where set.
+    ignore_pushback: Option<bool>,
 }
 
 /// cards.json buff `death_spawn` block, every field nullable (the extractor writes the whole block whenever
@@ -7911,6 +7913,7 @@ impl RawBuff {
             damages_hidden: self.damages_hidden == Some(true),
             #[cfg(clash_plant = "damages_hidden_unread")]
             damages_hidden: false, // PLANT (tests/earthquake_17456.rs): the flag dropped, the pulse passes a hidden building by.
+            ignore_pushback: self.ignore_pushback == Some(true),
         };
         // A CHARM (SwitchTeam) is read alone, the shape measured (the Super Elite Archer's SuperEliteArcherCharm: every
         // other effect column blank): beside another effect, on a stacking row or on one its area controls, refused.

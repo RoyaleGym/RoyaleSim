@@ -55,8 +55,8 @@ use crate::state::PulseAmount;
 /// A `character_buffs` row, as the loader read it. Copy, and printed by CardDef's
 /// Debug through `BuffApply`, so the card fingerprint moves when a buff's numbers
 /// move. Its Debug is written by hand (below): the derived one, with the per-hit figures (`damage_per_hit`,
-/// `heal_per_hit`, `building_hit`) and `damages_hidden` printed only where set, so a per-second table's fingerprint is
-/// what it was before they came.
+/// `heal_per_hit`, `building_hit`), `damages_hidden` and `ignore_pushback` printed only where set, so a table without
+/// them keeps the fingerprint it had before they came.
 #[derive(Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct BuffDef {
     /// SpeedMultiplier, RAW (Rage 130, IceWizardSlowDown -30, Freeze -100). 0 = the
@@ -216,6 +216,12 @@ pub struct BuffDef {
     /// off to an area of their own. `default` and not serialized when false.
     #[serde(default, skip_serializing_if = "is_false")]
     pub damages_hidden: bool,
+    /// character_buffs IgnorePushBack (the Monk's ShieldBoostMonk while he deflects): while it lasts its carrier is
+    /// refused every push its row's IgnorePushback would refuse, and PushbackAll lifts it as it lifts the row's
+    /// (spell.rs `ignores_pushback`). `default` and not serialized when false, so a table without it keeps its
+    /// fingerprint.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub ignore_pushback: bool,
 }
 
 fn is_zero(v: &i32) -> bool {
@@ -270,6 +276,9 @@ impl std::fmt::Debug for BuffDef {
         if self.damages_hidden {
             d.field("damages_hidden", &self.damages_hidden);
         }
+        if self.ignore_pushback {
+            d.field("ignore_pushback", &self.ignore_pushback);
+        }
         d.finish()
     }
 }
@@ -321,6 +330,7 @@ impl BuffDef {
             && !self.no_pushed_by_enemy
             && !self.no_damage
             && !self.switch_team
+            && !self.ignore_pushback
     }
 
     /// Does this buff pulse damage or healing?

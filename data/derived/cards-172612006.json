@@ -10948,7 +10948,8 @@
       "controlled_by_parent": false,
       "death_spawn": null,
       "ignore_buildings": false,
-      "crown_tower_damage_per_hit": null
+      "crown_tower_damage_per_hit": null,
+      "ignore_pushback": true
      },
      "time_ms": 4000,
      "active_ms": 4000,
@@ -70941,7 +70942,8 @@
     "controlled_by_parent": false,
     "death_spawn": null,
     "ignore_buildings": false,
-    "crown_tower_damage_per_hit": null
+    "crown_tower_damage_per_hit": null,
+    "ignore_pushback": true
    },
    "buff_time_ms": 4000,
    "only_enemies": false,
@@ -74139,7 +74141,8 @@
    "controlled_by_parent": false,
    "death_spawn": null,
    "ignore_buildings": false,
-   "crown_tower_damage_per_hit": null
+   "crown_tower_damage_per_hit": null,
+   "ignore_pushback": true
   },
   "Stun": {
    "name": "Stun",
@@ -76318,7 +76321,8 @@
    "controlled_by_parent": false,
    "death_spawn": null,
    "ignore_buildings": false,
-   "crown_tower_damage_per_hit": null
+   "crown_tower_damage_per_hit": null,
+   "ignore_pushback": true
   },
   "PekkaEV1_HealMin": {
    "name": "PekkaEV1_HealMin",

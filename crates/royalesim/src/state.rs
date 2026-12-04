@@ -18543,7 +18543,8 @@ impl BattleState {
     ///     radius of the point `offset` ahead of the ram along its facing takes `damage` (the ram's level) once per
     ///     charge, in this tick's Resolve, and is pushed aside: the knockback ladder of `strength` from the point on the
     ///     ram's line beside it (spell.rs `Knock::Push`, Resolve's gates), so straight away from that line, stepping
-    ///     from the next tick. An IgnorePushback troop takes the damage alone.
+    ///     from the next tick. An IgnorePushback troop, or one carrying a buff with IgnorePushBack (spell.rs
+    ///     `ignores_pushback`), takes the damage alone.
     ///
     /// Measured on client 15.535.29 (Oracle's Evo Battle Ram scenes, level 11, the ram charging from t922 / t925):
     ///   - the switch-on: the first charged step comes on C + 1 and the push on C + 16; a walking Knight inside the
@@ -18626,7 +18627,8 @@ impl BattleState {
                 r.struck.push(vid);
                 let amount = self.cfg.cards.scaled(card, level, ram.push.damage).expect("the ram's level validated at deploy");
                 self.dmg.hits.push(Hit { target: vid, amount, ignores_hide: false, own: false, shot: false });
-                if self.cfg.cards.get(e.card[v]).ignore_pushback {
+                // The row's IgnorePushback, or a buff's IgnorePushBack (a deflecting Monk's): the damage alone.
+                if spell::ignores_pushback(e, &self.cfg.cards, v) {
                     continue;
                 }
                 // The point on the ram's line beside the troop, NATIVE: the push runs from it straight to the troop.
