@@ -3,6 +3,27 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.66 (2026-12-04)
+
+- `Battle.progress_json()` returns, as JSON text, the progress of what is under way, with no save:
+  `{"tick", "projectiles", "spells", "entities"}`, each list in `state_json()`'s order for that key. A shot carries a
+  stable `uid`, its firer's `firer_uid` (kept after the firer is gone), its projectile `row`, `start_z`, `gravity`,
+  `ticks_flown`, `total_ticks` and its height `z`; a spell object its `uid`, `row`, `left_ticks` until it ends and
+  `drop_ticks` until it puts units down; a unit its `uid`, `deploy_total_ms` and, mid river-jump or dash,
+  `leap_ticks` and `leap_left_ticks`. The height follows an arc law measured for three firers only (the Princess
+  Tower, the Ice Wizard and the Cannon); for every other shot it is the card table's flight columns read through that
+  law. A homing shot's `total_ticks` assumes its target stays where it stood at the shot's last step. Saves are
+  unchanged and `state_hash()` does not read any of it.
+- `Battle.cycle_queue(team)` returns a side's cycle queue as catalogue card ids, front first.
+- The 17.456 table follows the client's 2026-12-03 content (17.456.261209): `card_table()` on it returns
+  `"cards-172612006.2"`. The Barbarian King's damage and his ability's slash move with that content. A save made on
+  that table by 0.1.65 is refused: its card data changed.
+- `Battle.load` of a save made on another card table names the override that loads it only when the save's own table
+  restores it. When that table refuses it too (a save from an older release), the error gives that table's reason
+  instead.
+- New module constants `EMBEDDED_FLIGHT_15535_JSON`, `EMBEDDED_FLIGHT_160635007_20261103_JSON` and
+  `EMBEDDED_FLIGHT_172612006_JSON`: the flight columns compiled into the build, which `progress_json` reads.
+
 ## 0.1.65 (2026-12-02)
 
 - **The default card table is the current client's** (16.635, content 16.635.8): `cards.CARD_TABLE` now ships
