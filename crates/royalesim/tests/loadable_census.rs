@@ -21,8 +21,11 @@
 //!
 //! THE TABLES. data/derived/cards.json, the 15.535.29 table (cards.CARD_TABLE = client15535; the
 //! README's stage 3 copies the committed cards-15.535.json there), and
-//! data/derived/cards-2018.json (tools/extract_cards.py --vintage 2018). Each list
-//! belongs to one table `version`. This file does not go through `common::cards()`,
+//! data/derived/cards-2018.json (tools/extract_cards.py --vintage 2018), and the two compiled in beside the
+//! 15.535.29 one: data/derived/cards-160635007-20261103.json, the 16.635 table every Battle runs with no override since
+//! RoyaleSim 0.1.65 (cards.CARD_TABLE = client160635007_20261103), and data/derived/cards-172612006.json, the 17.456
+//! one (client172612006), which follows each content update in place, so an update that moves a row moves its list
+//! in the same change. Each list belongs to one table `version`. This file does not go through `common::cards()`,
 //! which panics without cards.json: a table that is absent, or that holds another
 //! version, is SKIPPED LOUDLY instead. The skip is one line on stderr, written past
 //! the harness's output capture so that it shows in a passing run too, naming the
@@ -40,9 +43,13 @@
 //!      broken link of its spawn chain, the fallback towers last);
 //!   4. `the_comparison_names_every_row_that_moved`: a row admitted, a row refused at
 //!      another site and a pure reorder are each reported, and an unmoved row is not;
-//!   5. `a_first_clause_ends_at_a_colon_or_semicolon_outside_parentheses`.
+//!   5. `a_first_clause_ends_at_a_colon_or_semicolon_outside_parentheses`;
+//!   6. `the_16635_table_loads_exactly_the_pinned_rows`: the same over the 16.635 table, the default catalogue of
+//!      every Battle with no override, so its list is that catalogue's ids;
+//!   7. `the_17456_table_loads_exactly_the_pinned_rows`: the same over the 17.456 table.
 //!
-//! 3, 4 and 5 need no table.
+//! 3, 4 and 5 need no table. 6 and 7 were pinned after their tables landed (RoyaleSim 0.1.66), from the loader of
+//! that day: they guard every later change, not the landing itself.
 //!
 //! PLANT: `RUSTFLAGS='--cfg clash_plant="census_admits_one"' CARGO_TARGET_DIR=target/plant
 //! cargo test --test loadable_census`: `from_json_str` keeps a card it rejects after
@@ -88,6 +95,22 @@ const TABLE_2018: Table = Table {
     version: "cards-2018.1",
     make: "tools/extract_cards.py --vintage 2018 writes it",
     tag: "2018",
+};
+
+const TABLE_16635: Table = Table {
+    test: "the_16635_table_loads_exactly_the_pinned_rows",
+    file: "cards-160635007-20261103.json",
+    version: "cards-160635007-20261103.1",
+    make: "committed; tools/extract_cards.py --vintage 160635007-20261103 writes it",
+    tag: "16635",
+};
+
+const TABLE_17456: Table = Table {
+    test: "the_17456_table_loads_exactly_the_pinned_rows",
+    file: "cards-172612006.json",
+    version: "cards-172612006.2",
+    make: "committed; tools/extract_cards.py --vintage 172612006 writes it",
+    tag: "17456",
 };
 
 /// A table's two lists.
@@ -557,6 +580,334 @@ fn the_15535_table_loads_exactly_the_pinned_rows() {
 #[test]
 fn the_2018_table_loads_exactly_the_pinned_rows() {
     check_table(&TABLE_2018, PIN_2018.as_ref());
+}
+
+// ---------------------------------------------------------------------------
+// (6), (7)
+
+/// cards-160635007-20261103.json at `version` cards-160635007-20261103.1, the shipped default table, FNV-1a 64
+/// 576dcd7ed0214abd: 145 rows load (the towers last) and 2 are refused.
+const PIN_16635: Option<Pin> = Some(Pin { loadable: LOADABLE_16635, rejected: REJECTED_16635 });
+
+const LOADABLE_16635: &[&str] = &[
+    "Knight",
+    "Archer",
+    "Goblins",
+    "Giant",
+    "Pekka",
+    "Minions",
+    "Balloon",
+    "Witch",
+    "Barbarians",
+    "Golem",
+    "Skeletons",
+    "Valkyrie",
+    "SkeletonArmy",
+    "Bomber",
+    "Musketeer",
+    "BabyDragon",
+    "Prince",
+    "Wizard",
+    "MiniPekka",
+    "SpearGoblins",
+    "GiantSkeleton",
+    "HogRider",
+    "MinionHorde",
+    "IceWizard",
+    "RoyalGiant",
+    "SkeletonWarriors",
+    "Princess",
+    "DarkPrince",
+    "ThreeMusketeers",
+    "LavaHound",
+    "IceSpirits",
+    "FireSpirits",
+    "Miner",
+    "ZapMachine",
+    "Bowler",
+    "RageBarbarian",
+    "BattleRam",
+    "InfernoDragon",
+    "IceGolemite",
+    "MegaMinion",
+    "BlowdartGoblin",
+    "GoblinGang",
+    "ElectroWizard",
+    "AngryBarbarians",
+    "Hunter",
+    "AxeMan",
+    "Assassin",
+    "RoyalRecruits",
+    "DarkWitch",
+    "Bats",
+    "Ghost",
+    "RamRider",
+    "MiniSparkys",
+    "Rascals",
+    "MovingCannon",
+    "MegaKnight",
+    "SkeletonBalloon",
+    "DartBarrell",
+    "Wallbreakers",
+    "RoyalHogs",
+    "GoblinGiant",
+    "Fisherman",
+    "EliteArcher",
+    "ElectroDragon",
+    "Firecracker",
+    "MightyMiner",
+    "SuperWitch",
+    "ElixirGolem",
+    "BattleHealer",
+    "SkeletonKing",
+    "SuperLavaHound",
+    "SuperEliteArcher",
+    "ArcherQueen",
+    "GoldenKnight",
+    "SuperIceGolemite",
+    "Monk",
+    "SuperArcher",
+    "RoyalRecruits_Chess",
+    "SkeletonDragons",
+    "SuperHogRiderTerry",
+    "SuperMiniPekka",
+    "WitchMother",
+    "ElectroSpirit",
+    "ElectroGiant",
+    "PrinceBuff",
+    "Phoenix",
+    "LittlePrince",
+    "TriWizards",
+    "GoblinDemolisher",
+    "GoblinMachine",
+    "SuspiciousBush",
+    "SuperKnight",
+    "Goblinstein",
+    "SkeletonWarriors_SpookyChess",
+    "GiantBuffer",
+    "Berserker",
+    "BossBandit",
+    "MergeMaiden_Normal",
+    "MergeMaiden_Mounted",
+    "Ronin",
+    "MinionGiant",
+    "Cannon",
+    "GoblinHut",
+    "Mortar",
+    "InfernoTower",
+    "BombTower",
+    "BarbarianHut",
+    "Tesla",
+    "Elixir Collector",
+    "Xbow",
+    "Tombstone",
+    "FirespiritHut",
+    "BarbarianLauncher",
+    "GoblinCage",
+    "GoblinDrill",
+    "GoblinPartyHut",
+    "GoblinRocketSilo",
+    "Fireball",
+    "Arrows",
+    "Rage",
+    "Rocket",
+    "GoblinBarrel",
+    "Freeze",
+    "Mirror",
+    "Lightning",
+    "Zap",
+    "Poison",
+    "Graveyard",
+    "Log",
+    "Tornado",
+    "Clone",
+    "Earthquake",
+    "BarbLog",
+    "Heal",
+    "Snowball",
+    "RoyalDelivery",
+    "GlobalClone",
+    "GoblinPartyRocket",
+    "WarmSpell",
+    "DarkMagic",
+    "GoblinCurse",
+    "MergeMaiden",
+    "Vines",
+    "PrincessTower",
+    "KingTower",
+];
+
+const REJECTED_16635: &[(&str, &str)] = &[
+    ("GlobalLightning", "area effect Event_Global_Lightning_Charge1 runs an action graph this loader does not read (ActionSpawnToLocation; spawns AreaEffectType:Event_Global_Lightning_Strike)"),
+    ("SuperHogRider", "units.SantaPresent"),
+];
+
+/// cards-172612006.json at `version` cards-172612006.2, content 17.456.261209, FNV-1a 64 61809ebc6f5de6ab: 146
+/// rows load (the Barbarian King appended, the towers last) and 2 are refused.
+const PIN_17456: Option<Pin> = Some(Pin { loadable: LOADABLE_17456, rejected: REJECTED_17456 });
+
+const LOADABLE_17456: &[&str] = &[
+    "Knight",
+    "Archer",
+    "Goblins",
+    "Giant",
+    "Pekka",
+    "Minions",
+    "Balloon",
+    "Witch",
+    "Barbarians",
+    "Golem",
+    "Skeletons",
+    "Valkyrie",
+    "SkeletonArmy",
+    "Bomber",
+    "Musketeer",
+    "BabyDragon",
+    "Prince",
+    "Wizard",
+    "MiniPekka",
+    "SpearGoblins",
+    "GiantSkeleton",
+    "HogRider",
+    "MinionHorde",
+    "IceWizard",
+    "RoyalGiant",
+    "SkeletonWarriors",
+    "Princess",
+    "DarkPrince",
+    "ThreeMusketeers",
+    "LavaHound",
+    "IceSpirits",
+    "FireSpirits",
+    "Miner",
+    "ZapMachine",
+    "Bowler",
+    "RageBarbarian",
+    "BattleRam",
+    "InfernoDragon",
+    "IceGolemite",
+    "MegaMinion",
+    "BlowdartGoblin",
+    "GoblinGang",
+    "ElectroWizard",
+    "AngryBarbarians",
+    "Hunter",
+    "AxeMan",
+    "Assassin",
+    "RoyalRecruits",
+    "DarkWitch",
+    "Bats",
+    "Ghost",
+    "RamRider",
+    "MiniSparkys",
+    "Rascals",
+    "MovingCannon",
+    "MegaKnight",
+    "SkeletonBalloon",
+    "DartBarrell",
+    "Wallbreakers",
+    "RoyalHogs",
+    "GoblinGiant",
+    "Fisherman",
+    "EliteArcher",
+    "ElectroDragon",
+    "Firecracker",
+    "MightyMiner",
+    "SuperWitch",
+    "ElixirGolem",
+    "BattleHealer",
+    "SkeletonKing",
+    "SuperLavaHound",
+    "SuperEliteArcher",
+    "ArcherQueen",
+    "GoldenKnight",
+    "SuperIceGolemite",
+    "Monk",
+    "SuperArcher",
+    "RoyalRecruits_Chess",
+    "SkeletonDragons",
+    "SuperHogRiderTerry",
+    "SuperMiniPekka",
+    "WitchMother",
+    "ElectroSpirit",
+    "ElectroGiant",
+    "PrinceBuff",
+    "Phoenix",
+    "LittlePrince",
+    "TriWizards",
+    "GoblinDemolisher",
+    "GoblinMachine",
+    "SuspiciousBush",
+    "SuperKnight",
+    "Goblinstein",
+    "SkeletonWarriors_SpookyChess",
+    "GiantBuffer",
+    "Berserker",
+    "BossBandit",
+    "MergeMaiden_Normal",
+    "MergeMaiden_Mounted",
+    "Ronin",
+    "MinionGiant",
+    "Cannon",
+    "GoblinHut",
+    "Mortar",
+    "InfernoTower",
+    "BombTower",
+    "BarbarianHut",
+    "Tesla",
+    "Elixir Collector",
+    "Xbow",
+    "Tombstone",
+    "FirespiritHut",
+    "BarbarianLauncher",
+    "GoblinCage",
+    "GoblinDrill",
+    "GoblinPartyHut",
+    "GoblinRocketSilo",
+    "Fireball",
+    "Arrows",
+    "Rage",
+    "Rocket",
+    "GoblinBarrel",
+    "Freeze",
+    "Mirror",
+    "Lightning",
+    "Zap",
+    "Poison",
+    "Graveyard",
+    "Log",
+    "Tornado",
+    "Clone",
+    "Earthquake",
+    "BarbLog",
+    "Heal",
+    "Snowball",
+    "RoyalDelivery",
+    "GlobalClone",
+    "GoblinPartyRocket",
+    "WarmSpell",
+    "DarkMagic",
+    "GoblinCurse",
+    "MergeMaiden",
+    "Vines",
+    "BarbarianKing",
+    "PrincessTower",
+    "KingTower",
+];
+
+const REJECTED_17456: &[(&str, &str)] = &[
+    ("GlobalLightning", "area effect Event_Global_Lightning_Charge1 runs an action graph this loader does not read (ActionSpawnToLocation; spawns AreaEffectType:Event_Global_Lightning_Strike)"),
+    ("SuperHogRider", "units.SantaPresent"),
+];
+
+#[test]
+fn the_16635_table_loads_exactly_the_pinned_rows() {
+    check_table(&TABLE_16635, PIN_16635.as_ref());
+}
+
+#[test]
+fn the_17456_table_loads_exactly_the_pinned_rows() {
+    check_table(&TABLE_17456, PIN_17456.as_ref());
 }
 
 // ---------------------------------------------------------------------------
