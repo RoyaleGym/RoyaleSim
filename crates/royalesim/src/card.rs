@@ -220,6 +220,23 @@ pub struct CustomShotDef {
     pub crown_pct: i32,
 }
 
+/// THE SPLASH OF A TROOP'S OR A BUILDING'S SHOT THAT IS NO STRAIGHT SHOT TO A RANGE (`shot_splash_of`): its projectile
+/// row splashes (a Radius) and has no ProjectileRadius. The splash it lands is filtered by the ROW's AoeToAir / AoeToGround,
+/// not by its attacker's AttacksAir / AttacksGround (combat.rs `fire`), as a straight shot's (`RangeShotDef`) and a
+/// CustomFirstProjectile's (`CustomShotDef`) are; each unit it hits is pushed from the landing point by the row's Pushback
+/// (combat.rs `step_projectiles`). The row's filters are the attacker's on every splash row of the client's tables but
+/// the Wall Breakers' (WallbreakerProjectile, its _EV1 and WallbreakerMiniProjectile: AoeToAir and AoeToGround on a
+/// troop that targets ground buildings) and the Goblin Rocket Silo's GoblinRocketSpell (the same, with Pushback 1800, the
+/// one such row that pushes). On the card, not on `ProjectileDef`, whose Debug is inside the format-3 card fingerprint.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ShotSplashDef {
+    /// AoeToAir / AoeToGround: the layers the splash reaches.
+    pub hits_air: bool,
+    pub hits_ground: bool,
+    /// Pushback / PushbackAll: each unit the splash hits is pushed radially from the landing point.
+    pub knockback: Option<KnockbackDef>,
+}
+
 /// THE SPARKS A TROOP'S SHOT RELEASES WHERE IT LANDS: its projectile row's SpawnProjectile when
 /// that row is the measured shape (`spark_of`: the Firecracker's FirecrackerExplosion, SpawnCount
 /// 5, Scatter "Line"). Read by combat.rs `fire` and `release_sparks` under calibration
@@ -3668,6 +3685,9 @@ pub struct CardDef {
     /// every other card, and on a row whose damage rides a CustomFirstProjectile (the 2018 Arrows, whose
     /// MultipleProjectiles is visual).
     pub volley: Option<VolleyDef>,
+    /// THE SPLASH OF THE ROW'S SHOT (`ShotSplashDef`, `shot_splash_of`): its projectile splashes and is no straight shot to a
+    /// range. None on every other card (a direct shot, a straight one, no projectile).
+    pub shot_splash: Option<ShotSplashDef>,
     // ^ THE POST-FORMAT-3 TAIL IS DECLARED LAST ON PURPOSE (in declared order; new fields
     // append here in landing order). state.rs `migrate_v3` rebuilds the FORMAT-3 card
     // fingerprint by stripping the fields added after format 3 off the END of this
@@ -8787,6 +8807,7 @@ fn stat_less(name: String, rarity: String, elixir: i32) -> CardDef {
         row_attacks_air: false,
         inert_attack_row: false,
         volley: None,
+        shot_splash: None,
     }
 }
 
@@ -11059,6 +11080,7 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
     let mut projectile_name: Option<String> = None;
     let mut range_shot: Option<RangeShotDef> = None;
     let mut range_point: Option<i32> = None;
+    let mut shot_splash: Option<ShotSplashDef> = None;
     let mut spark: Option<SparkDef> = None;
     let mut chain_hit: Option<ChainHitDef> = None;
     let mut projectile_area_need: Option<String> = None;
@@ -11099,6 +11121,7 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
             projectile_name = p.name.clone();
             range_shot = range_shot_of(&p);
             range_point = range_point_of(&p);
+            shot_splash = shot_splash_of(&p);
             chain_hit = p.chained_hit_count.filter(|c| *c > 1).map(|count| ChainHitDef { count, radius: milli(p.chained_hit_radius_milli.unwrap_or(0).max(0)) });
             spark = p.spawn_projectile.as_ref().and_then(spark_of);
             #[cfg(not(clash_plant = "projectile_area_unread"))]
@@ -11679,6 +11702,7 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
         row_attacks_air: raw.attacks_air.unwrap_or(false),
         inert_attack_row: inert_building && raw.range_milli.is_some() && raw.hit_speed_ms.is_some(),
         volley: None,
+        shot_splash,
     }, display, units))
 }
 
@@ -11713,6 +11737,22 @@ fn range_point_of(p: &RawProjectileObj) -> Option<i32> {
     }
     #[allow(unreachable_code)]
     p.projectile_range_milli.filter(|r| *r > 0 && p.projectile_radius_milli.filter(|q| *q > 0).is_none()).map(milli)
+}
+
+/// THE SPLASH OF A SHOT THAT IS NO STRAIGHT SHOT TO A RANGE (`ShotSplashDef`): the row's AoeToAir / AoeToGround and Pushback
+/// / PushbackAll when it carries a positive Radius and is not a straight shot to a range (`range_shot_of`, which carries
+/// its own). None on a direct shot: its hit lands on its target whatever the columns say (they are blank on every direct
+/// row), and its chained hops keep the attacker's filters. A splash row that names neither layer (none in the tables)
+/// reaches neither, as its row says.
+fn shot_splash_of(p: &RawProjectileObj) -> Option<ShotSplashDef> {
+    if range_shot_of(p).is_some() || !p.radius_milli.is_some_and(|r| r > 0) {
+        return None;
+    }
+    Some(ShotSplashDef {
+        hits_air: p.aoe_to_air.unwrap_or(false),
+        hits_ground: p.aoe_to_ground.unwrap_or(false),
+        knockback: knockback(p.pushback_milli, p.pushback_all),
+    })
 }
 
 /// One arrow of a power shot (`PowerArrow`) off its projectile object: a straight shot to a range with a speed and a

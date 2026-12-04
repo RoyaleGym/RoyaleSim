@@ -20589,6 +20589,7 @@ impl BattleState {
                     bounce: None,
                     pancake: false,
                     doom_eta: None,
+                    push: None,
                     tag: ObjTag::OTHER,
                 });
             }
@@ -25976,6 +25977,7 @@ impl BattleState {
                 bounce: None,
                 pancake: false,
                 doom_eta: None,
+                push: None,
                 tag: ObjTag::OTHER,
             });
         }
@@ -26035,6 +26037,7 @@ impl BattleState {
             bounce: None,
             pancake: false,
             doom_eta: None,
+            push: None,
             tag: ObjTag::OTHER,
         });
     }
@@ -28709,6 +28712,7 @@ impl BattleState {
                     self.projectiles.push(Projectile {
                         pancake: true,
                         doom_eta: None,
+                        push: None,
                         team,
                         pos: Vec2::new(from.x + off.x, from.y + off.y),
                         target: th.target,
@@ -44619,6 +44623,13 @@ impl BattleState {
                         h.u32(e.shot);
                     }
                 }
+                // A splash shot's pushback (`Projectile::push`, the Goblin Rocket Silo's rocket), only on one, so a battle
+                // without one hashes as before.
+                if let Some((distance, all)) = p.push {
+                    h.u32(0x5055_5348);
+                    h.i32(distance);
+                    h.bool(all);
+                }
             }
             // A spark carrier (combat.SPAWN_PROJECTILE new arm) hashes its own state; every other
             // shot writes nothing more, so a battle without one hashes as it did.
@@ -47606,6 +47617,11 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, parity bk (the Barbarian King, client 17.456): WarpBoard gained pulls and rages (serde default empty,
 ///    skipped when empty, written only by a Barbarian King's button and rage quest, hashed only when not empty), and the
 ///    ledger's arc-pull keys are one-arm keys with no Calib field, so a blob saved before them loads and hashes as it did.
+/// 20, unchanged, a splash shot's own layers and pushback (card.rs `ShotSplashDef`): Projectile gained push (serde default
+///    None, skipped when None, set only on a shot whose row pushes, the Goblin Rocket Silo's rocket, hashed only when set),
+///    so a blob saved before it deserializes and hashes as it did. CardDef gained shot_splash (the post-format-3 tail; Some
+///    on every row whose shot splashes and is no straight shot), so the card fingerprint moves: a blob saved by an earlier
+///    build is refused as saved against different card data.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -47994,12 +48010,13 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
                 // ~~... idle_area~~ -- the Tri Wizards (still format 20) added `deploy_spawn_area` after it.
                 // ~~... deploy_spawn_area~~ -- the combo (still format 20) added `combo` after it.
                 // ~~... inert_attack_row~~ -- spells.WAVE_AREA_MODEL (still format 20) added `volley` after it.
+                // ~~... volley~~ -- a splash shot's own layers and pushback (still format 20) added `shot_splash` after it.
                 // That keeps the strip itself working and does NOT make a format-3 blob load:
                 // `unit_name`, declared second, is in the head this leaves, and format 3 never
                 // printed it, so the rebuilt text cannot match a format-3 fingerprint and every
                 // such blob is refused below as saved against different card data.
                 let tail = format!(
-                    ", ignore_pushback: {}, spell: None, summon_only: false, stop_movement_after_ms: {}, wait_ms: {}, hide: {:?}, spawner: {:?}, death_spawn: {:?}, charge: {:?}, jump: {:?}, level_base: {:?}, formation: {:?}, projectile_start_radius: {}, kamikaze: {}, attack_buff: {:?}, projectile_homing: {}, death_area_effect: {:?}, death_spawn_pushback: {}, dash: {:?}, reflect: {:?}, range_shot: {:?}, multiple_projectiles: {}, custom_first_projectile: {:?}, multiple_targets: {}, all_targets_hit: {}, deploy_projectile: {:?}, load_first_hit: {}, variable_damage: {:?}, attack_pushback: {}, special: {:?}, death_projectile: {:?}, deploy_area_effect: {:?}, spawn_area_effect: {:?}, hovering: {}, minimum_range: {}, spark: {:?}, projectile_area: {:?}, life_state: {:?}, invisible_when_idle: {:?}, spawn_pathfind: {:?}, can_deploy_on_enemy_side: {}, mana: {:?}, omit_from_starting_hand: {}, attach: {:?}, target_only_troops: {}, deprioritize_buff: {:?}, summon_members: {:?}, summon_offsets_x_mirrored: {}, attack_select: {:?}, ignore_buffs: {:?}, attack_buff_first: {}, enchant: {:?}, transform_at_hp: {:?}, parry: {:?}, kamikaze_time_ms: {}, death_pushback: {}, ignore_clone: {}, projectile_y_offset: {}, evo: {:?}, form_of: {:?}, ability: {:?}, idle_buff: {:?}, idle_area: {:?}, deploy_spawn_area: {:?}, combo: {:?}, override_attack_finish: {}, chain_hit: {:?}, ramp: {:?}, avoidance_as_obstacle: {}, row_attacks_ground: {}, row_attacks_air: {}, inert_attack_row: {}, volley: {:?} }}",
+                    ", ignore_pushback: {}, spell: None, summon_only: false, stop_movement_after_ms: {}, wait_ms: {}, hide: {:?}, spawner: {:?}, death_spawn: {:?}, charge: {:?}, jump: {:?}, level_base: {:?}, formation: {:?}, projectile_start_radius: {}, kamikaze: {}, attack_buff: {:?}, projectile_homing: {}, death_area_effect: {:?}, death_spawn_pushback: {}, dash: {:?}, reflect: {:?}, range_shot: {:?}, multiple_projectiles: {}, custom_first_projectile: {:?}, multiple_targets: {}, all_targets_hit: {}, deploy_projectile: {:?}, load_first_hit: {}, variable_damage: {:?}, attack_pushback: {}, special: {:?}, death_projectile: {:?}, deploy_area_effect: {:?}, spawn_area_effect: {:?}, hovering: {}, minimum_range: {}, spark: {:?}, projectile_area: {:?}, life_state: {:?}, invisible_when_idle: {:?}, spawn_pathfind: {:?}, can_deploy_on_enemy_side: {}, mana: {:?}, omit_from_starting_hand: {}, attach: {:?}, target_only_troops: {}, deprioritize_buff: {:?}, summon_members: {:?}, summon_offsets_x_mirrored: {}, attack_select: {:?}, ignore_buffs: {:?}, attack_buff_first: {}, enchant: {:?}, transform_at_hp: {:?}, parry: {:?}, kamikaze_time_ms: {}, death_pushback: {}, ignore_clone: {}, projectile_y_offset: {}, evo: {:?}, form_of: {:?}, ability: {:?}, idle_buff: {:?}, idle_area: {:?}, deploy_spawn_area: {:?}, combo: {:?}, override_attack_finish: {}, chain_hit: {:?}, ramp: {:?}, avoidance_as_obstacle: {}, row_attacks_ground: {}, row_attacks_air: {}, inert_attack_row: {}, volley: {:?}, shot_splash: {:?} }}",
                     c.ignore_pushback,
                     c.stop_movement_after_ms,
                     c.wait_ms,
@@ -48070,7 +48087,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
                     c.row_attacks_ground,
                     c.row_attacks_air,
                     c.inert_attack_row,
-                    c.volley
+                    c.volley,
+                    c.shot_splash
                 );
                 let d = format!("{c:?}");
                 d.strip_suffix(&tail).map(|head| format!("{head} }}")).ok_or_else(|| bad("CardDef Debug layout changed; the v3 fingerprint cannot be rebuilt"))

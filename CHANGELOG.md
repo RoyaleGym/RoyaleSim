@@ -17,6 +17,8 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 - The Hero Bowler's siege shells splash their own radius, 2000, not the 1800 of his boulder. The 16.635 and 17.456
   tables move to `"cards-160635007-20261103.2"` and `"cards-172612006.3"`, so a save made on either by 0.1.66 is
   refused: its card data changed.
+- A save made by 0.1.66 on the 15.535 or the 16.402 table is refused too: each card the engine loads now carries its
+  splash shot's own layers and pushback, so the card data a save is checked against changed.
 
 ## 0.1.66 (2026-12-04)
 

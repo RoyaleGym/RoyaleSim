@@ -112,7 +112,7 @@ PLANT_AIM = {
     "blind_ledger": "ChargeRange",
     "null_block": "is not on this row",
     "loaded_not_run": "combat.REFLECT_ATTACK",
-    "range_row_everywhere": "KNOWN_SLICE_GAPS names projectile.aoe_to_air",
+    "range_row_everywhere": "KNOWN_SLICE_GAPS names projectile.only_enemies",
 }
 
 

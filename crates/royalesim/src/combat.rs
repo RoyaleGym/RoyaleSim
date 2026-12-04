@@ -284,6 +284,12 @@ pub struct Projectile {
     /// `default` so a snapshot saved before it still loads, skipped when None, hashed only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doom_eta: Option<(EntityId, i32)>,
+    /// THE PUSHBACK OF A SPLASH SHOT that is no straight shot (card.rs `ShotSplashDef::knockback`: the Goblin Rocket Silo's
+    /// rocket): (Pushback in subtiles, PushbackAll). Each unit its landing splash hits is pushed radially from the landing
+    /// point (`step_projectiles`, spell.rs `push_from`). None on every other shot. `default` so a snapshot saved before it
+    /// still loads, skipped when None, hashed only when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub push: Option<(i32, bool)>,
     /// FOR READERS ONLY (py.rs `projectile_rows`): the shot's stable id and its ticks in flight, kept by state.rs
     /// `tag_for_readers` at each tick's end, and whether it flies on another row than its firer's own attack (`ObjTag`).
     /// Nothing the simulation does reads it, so it is NOT in the state hash. `default` so a snapshot saved before it
@@ -1581,6 +1587,7 @@ pub fn fire(
             bounce: None,
             pancake: false,
             doom_eta: None,
+            push: None,
             tag: ObjTag::OTHER,
         });
         return;
@@ -1797,6 +1804,7 @@ pub fn fire(
                         bounce: None,
                         pancake: false,
                         doom_eta: None,
+                        push: None,
                         tag: ObjTag::default(),
                     };
                     // THE CREATION TICK'S TEST (a one-way shot born on its launch point): the
@@ -1863,10 +1871,25 @@ pub fn fire(
                 return;
             }
         }
+        // THE SHOT'S OWN SPLASH (card.rs `ShotSplashDef`): a splash shot that is no straight shot lands its splash on the
+        // layers its ROW's AoeToAir / AoeToGround name, not on the ones its attacker targets, and pushes what it hits by the
+        // row's Pushback (`Projectile::push`). Seen on client 16.402 (liveplay-20261007-154147-A): a level-12 Wall
+        // Breaker's blast, two frames after its last, took all five of an enemy Bats' 81 off them, 122 to 1,510 from its
+        // last point, on the frame it took 331 off a Barbarian and a princess tower; the engine's blast reached ground alone
+        // (the Wall Breaker's AttacksAir is false, its row's AoeToAir true). The Goblin Rocket Silo's rocket is the one such
+        // row that pushes (GoblinRocketSpell, Pushback 1800), read off its row, not measured. Every other splash row names
+        // its attacker's own layers. A direct shot keeps its attacker's (its chained hops read them).
+        // PLANT (regression) shot_splash_attacker_layers: the splash reaches the attacker's layers, as before.
+        #[cfg(not(clash_plant = "shot_splash_attacker_layers"))]
+        let (row_air, row_ground) = card.shot_splash.map_or((card.attacks_air, card.attacks_ground), |s| (s.hits_air, s.hits_ground));
+        #[cfg(clash_plant = "shot_splash_attacker_layers")]
+        let (row_air, row_ground) = (card.attacks_air, card.attacks_ground);
         let (speed, amount, splash_r, hits_air, hits_ground, pct) = match custom {
             Some(cf) => (cf.speed, cards.scaled(ents.card[a], ents.level[a], cf.damage).expect("level validated at spawn"), cf.radius, cf.hits_air, cf.hits_ground, cf.crown_pct),
-            None => (p.speed, amount, splash_r, card.attacks_air, card.attacks_ground, pct),
+            None => (p.speed, amount, splash_r, row_air, row_ground, pct),
         };
+        // A CustomFirstProjectile is a row of its own (`custom_shot_of` refuses one that pushes).
+        let push = card.shot_splash.and_then(|s| s.knockback).filter(|_| custom.is_none()).map(|k| (k.distance, k.all));
         // ProjectileYOffset (`CardDef::projectile_y_offset`): always on a record the hero pass loaded (measured on client
         // 16.402: the Hero Musketeer's shots first appear at 1800 x the aim + 300 x her side's forward, 100 launches over
         // five captures; the base Musketeer's at 450 x the aim), under combat.PROJECTILE_Y_OFFSET on every other.
@@ -1972,6 +1995,8 @@ pub fn fire(
             bounce: card.evo.as_ref().and_then(|v| v.bounce).map(|b| BounceHop { left: b.count, range: b.range, from: pos, hit: Vec::new() }),
             pancake: false,
             doom_eta: None,
+            // A carrier lands nothing itself, so it pushes nothing.
+            push: push.filter(|_| carrier.is_none()),
             tag: ObjTag::default(),
         });
         return;
@@ -2262,6 +2287,7 @@ pub fn launch_hook(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, tar
         bounce: None,
         pancake: false,
         doom_eta: None,
+        push: None,
         tag: ObjTag::OTHER,
     });
 }
@@ -3111,6 +3137,29 @@ pub fn step_projectiles(
                 }
             }
             add_splash_bonus(ents, calib, &mut dmg.hits[from..], bonus, p.target);
+            // THE SHOT'S PUSHBACK (`Projectile::push`, card.rs `ShotSplashDef::knockback`: the Goblin Rocket Silo's rocket):
+            // each unit the splash hits is pushed radially from the landing point, as a spell projectile's impact pushes (a
+            // Fireball's), its ladder's first step on the next tick. Read off the row, not measured. A unit `resolve` drops the
+            // hit on is not pushed either, as a straight shot passes it (`straight_hits`) and a spell's area spares it
+            // (spell.rs `eligible`): a member still waiting out its stagger (formation.STAGGER_WAIT: unhittable and
+            // immovable), a unit under ground.
+            // PLANT (regression) shot_splash_unpushed: the splash pushes nothing, as before.
+            // PLANT (regression) shot_splash_pushes_the_spared: the push reaches a unit the hit spares.
+            #[cfg(not(clash_plant = "shot_splash_unpushed"))]
+            if let Some((distance, all)) = p.push {
+                let ctx = SpellCtx { ents, hash, cards, calib, steps: &[], tick };
+                let k = KnockbackDef { distance, all };
+                for h in &dmg.hits[from..] {
+                    let v = h.target.index as usize;
+                    #[cfg(not(clash_plant = "shot_splash_pushes_the_spared"))]
+                    if stagger_untouchable(calib, ents, v)
+                        || untouchable_now(ents, v, calib.hide_hidden_immune, calib.spawn_pathfind_body == SpawnPathfindBody::Untouchable, h.ignores_hide)
+                    {
+                        continue;
+                    }
+                    push_from(&ctx, p.team, v, p.aim, &k, false, fx);
+                }
+            }
             if let Some(f) = p.firer.filter(|_| ice_firer(cards, p.firer_card)) {
                 // spawner.ICE_KILL_LAUNCH = client16635_launch_not_a_kill: a kamikaze that launched this tick died by its own
                 // launch, not by this shot (`launched_kamikaze`).
@@ -3236,6 +3285,7 @@ pub fn step_projectiles(
                     bounce: None,
                     pancake: false,
                     doom_eta: None,
+                    push: None,
                     bonus: 0,
                     bonus_crown: 0,
                     tag: ObjTag::OTHER,
@@ -3449,6 +3499,7 @@ fn release_sparks(
             bounce: None,
             pancake: false,
             doom_eta: None,
+            push: None,
             tag: ObjTag::other_from(&p.tag),
         };
         // combat.SPARK_LANDING_REACH = client16402_start_extra: on the landing tick the spark reaches ProjectileRadius +

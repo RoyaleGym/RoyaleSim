@@ -1672,6 +1672,7 @@ fn strike(ctx: &SpellCtx, team: Team, card: u16, level: i32, damage: i32, def: &
         bounce: None,
         pancake: false,
         doom_eta: None,
+        push: None,
         tag: ObjTag::OTHER,
     });
 }
@@ -1743,6 +1744,7 @@ fn launch_hop(ctx: &SpellCtx, team: Team, card: u16, level: i32, hd: &crate::car
         bounce: Some(crate::combat::BounceHop { left: hd.count.saturating_sub(1), range: hd.range, from: at, hit }),
         pancake: false,
         doom_eta: None,
+        push: None,
         tag: ObjTag::OTHER,
     });
 }

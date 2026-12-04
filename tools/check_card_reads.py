@@ -76,9 +76,10 @@ WHAT COULD MAKE THIS WRONG (read this before trusting a green run)
       RANGE_ROW_ONLY: a troop projectile's range keys are read for a RANGE projectile
       only (ProjectileRange and ProjectileRadius set), so under the shipped
       combat.RANGE_PROJECTILE = straight_to_range (since the 2026-09-27 flip) they are
-      called run on a range row and still unread on every other row (the Wizard's
-      projectile).  The per-card splash check below (AoeToAir / AoeToGround against the
-      attacker's own flags) does not depend on it.
+      called run on a range row and still unread on every other row (the Musketeer's
+      projectile), but for SPLASH_ROW_READ: a splash row's layers and pushback (the
+      Wizard's projectile) are read under every value.  The per-card splash check below
+      (a splash row that names neither layer) does not depend on it.
     - "Loaded" is every card the engine loads when the extension module imports:
       its default catalogue (royalesim.Battle(None, ...)) and every other card row
       a catalogue that names it alone builds with (royalesim.Battle([name], ...)).
@@ -317,19 +318,9 @@ KNOWN_SLICE_GAPS = {
         "opposite its owner and no other, so a false here would have nothing to act "
         "on; 6 of 166 rows ship false. Loaded for range projectiles only (RANGE_ROW_ONLY)",
     ),
-    "projectile.aoe_to_air": (
-        "both",
-        "Wizard, Baby Dragon, Arrows. The engine filters a splash by the ATTACKER's "
-        "AttacksAir / AttacksGround (`combat.rs` fire -> splash), never by these two "
-        "columns. The gate checks the two agree on every row it scores, so the gap "
-        "is inert where they do and named per card where they do not. Loaded for range "
-        "projectiles only (RANGE_ROW_ONLY)",
-    ),
-    "projectile.aoe_to_ground": (
-        "both",
-        "Wizard, Baby Dragon, Arrows, the Goblin Barrel carrier. The same splash "
-        "filter and the same per-row check as aoe_to_air",
-    ),
+    # projectile.aoe_to_air / aoe_to_ground RETIRED (0.1.67): card.rs `ShotSplashDef` reads a splash row's layers
+    # (the Wizard's, the Baby Dragon's), so no thin-slice card carries them unread; a direct row ships them blank
+    # (SPLASH_ROW_READ).
     "projectile.radius_y_milli": (
         "both",
         "The Log. The airborne row's elliptical radius. The engine's Log does no "
@@ -437,8 +428,9 @@ LOADED_NOT_RUN = {
 # combat.RANGE_PROJECTILE gates are read only for a RANGE projectile: card.rs `range_shot_of` takes a
 # row whose ProjectileRange and ProjectileRadius are both above 0 (the Bowler's boulder, the Hunter's
 # pellets, the Elite Archer's arrow, the Executioner's axe). On any other row (the Wizard's, the Wall
-# Breakers' range 1 with no radius) nothing reads them under any value. straight_to_range ships since the
-# 2026-09-27 flip, and a per-key reading would call them run on every row.
+# Breakers' range 1 with no radius) nothing reads them under any value, but for SPLASH_ROW_READ's keys on a
+# splash row. straight_to_range ships since the 2026-09-27 flip, and a per-key reading would call them run on
+# every row.
 RANGE_ROW_ONLY = {
     k for k, (key, _) in LOADED_NOT_RUN.items() if key == "combat.RANGE_PROJECTILE" and k.startswith("projectile.")
 }
@@ -456,6 +448,26 @@ def is_range_row(projectile) -> bool:
         isinstance(projectile.get(k), int) and not isinstance(projectile.get(k), bool) and projectile[k] > 0
         for k in ("projectile_range_milli", "projectile_radius_milli")
     )
+
+
+# THE SPLASH ROW'S OWN COLUMNS (card.rs `shot_splash_of`, `ShotSplashDef`): a troop's or a building's shot that
+# splashes (a Radius above 0) and is no range projectile has its layers and its pushback read off its row and run under
+# every value of combat.RANGE_PROJECTILE (combat.rs `fire`, `step_projectiles`): the Wizard's and the Baby Dragon's
+# layers, the Wall Breakers' blast, the Goblin Rocket Silo's rocket and its push.
+SPLASH_ROW_READ = {
+    "projectile.aoe_to_air",
+    "projectile.aoe_to_ground",
+    "projectile.pushback_milli",
+    "projectile.pushback_all",
+}
+
+
+def is_splash_row(projectile) -> bool:
+    """card.rs `shot_splash_of`'s test: a Radius above 0 on a row that is no range projectile."""
+    if not isinstance(projectile, dict) or is_range_row(projectile):
+        return False
+    r = projectile.get("radius_milli")
+    return isinstance(r, int) and not isinstance(r, bool) and r > 0
 
 
 def is_cards_json_path(name: str) -> bool:
@@ -967,6 +979,8 @@ def check(
             # read through another struct and run under every value (the table's note).
             if kind == "spell" and path.startswith("projectile."):
                 return None
+            if path in SPLASH_ROW_READ and is_splash_row(rec.get("projectile")):
+                return None
             why = consumed.off.get(path)
             if why is None and path in RANGE_ROW_ONLY and not is_range_row(rec.get("projectile")):
                 return RANGE_ROW_WHY
@@ -1058,22 +1072,24 @@ def check(
             if (rec.get("raw") or {}).get("IsBuilding") and rec.get("source_table") not in (None, "buildings"):
                 tbl = rec.get("source_table")
                 r.fail(f"{where}: the row says IsBuilding and the loader takes its kind from source_table={tbl!r}")
-            # The engine filters a splash by the ATTACKER's AttacksAir / AttacksGround,
-            # so a projectile whose own AoeToAir / AoeToGround disagree splashes the
-            # wrong layers. Reported per card; only a thin-slice disagreement fails.
+            # The engine filters a splash shot by its ROW's AoeToAir / AoeToGround (card.rs `ShotSplashDef`, a range
+            # projectile's `RangeShotDef`), so a splash row that names neither layer splashes nothing. Reported per
+            # card; only a thin-slice one fails. A row whose layers part from its attacker's (the Wall Breakers', the
+            # Goblin Rocket Silo's rocket) is said, as the engine runs the row's.
             p = rec.get("projectile")
             splashes = rec.get("kind") != "spell" and isinstance(p, dict) and carries(p.get("radius_milli"))
-            if splashes and (p["aoe_to_air"], p["aoe_to_ground"]) != (rec["attacks_air"], rec["attacks_ground"]):
-                msg = (
-                    f"{where}: the splash of {p['name']} is AoeToAir={p['aoe_to_air']} "
-                    f"AoeToGround={p['aoe_to_ground']} and the engine filters it by the row's "
-                    f"AttacksAir={rec['attacks_air']} AttacksGround={rec['attacks_ground']}, "
-                    "so it touches the wrong layers"
-                )
+            if splashes and not (p["aoe_to_air"] or p["aoe_to_ground"]):
+                msg = f"{where}: the splash of {p['name']} names neither AoeToAir nor AoeToGround: it reaches nothing"
                 if name in slice_names:
                     r.fail(msg)
                 else:
                     r.say("   " + msg)
+            elif splashes and (p["aoe_to_air"], p["aoe_to_ground"]) != (rec["attacks_air"], rec["attacks_ground"]):
+                r.say(
+                    f"   {where}: the splash of {p['name']} reaches AoeToAir={p['aoe_to_air']} "
+                    f"AoeToGround={p['aoe_to_ground']}, its row's, where its attacker targets "
+                    f"AttacksAir={rec['attacks_air']} AttacksGround={rec['attacks_ground']}"
+                )
         if not found:
             continue
         fams = sorted({fam for _, _, _, fam in found})
@@ -1223,8 +1239,8 @@ def plant_loaded_not_run(doc, consumed, colmap):
 def plant_range_row_everywhere(doc, consumed, colmap):
     # RANGE_ROW_ONLY must be what keeps the slice's projectile gaps in view under straight_to_range: every
     # non-spell projectile grows a ProjectileRange and a ProjectileRadius, so every row is a range row, with
-    # the arm forced on so the plant lands whatever calibration.json ships. The three projectile gaps of
-    # KNOWN_SLICE_GAPS must then go stale.
+    # the arm forced on so the plant lands whatever calibration.json ships. The range-row projectile gap of
+    # KNOWN_SLICE_GAPS (projectile.only_enemies) must then go stale.
     for rec in [*doc["cards"], *doc["units"].values()]:
         p = rec.get("projectile")
         if rec.get("kind") != "spell" and isinstance(p, dict):
