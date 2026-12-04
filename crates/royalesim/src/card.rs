@@ -386,7 +386,9 @@ pub enum SpellShape {
     /// spells.PULSING_AREA_EFFECT says when the pulses fall.
     ///
     /// `child` is SpawnAreaEffectObject: a ONE-SHOT area born on this area's first update
-    /// (spells.CHILD_AREA_BIRTH; Rage's RageDamage). None on Poison, Earthquake and Tornado.
+    /// (spells.CHILD_AREA_BIRTH; Rage's RageDamage), or the area its OnStartingAction puts down for the units it leaves
+    /// out (`SpellShape::HiddenSplit`: the 16.402 and 16.635 Earthquake's). None on Poison, Tornado and the 15.535 and
+    /// 17.456 Earthquake.
     PulsingAreaEffect { hit: SpellHit, life_ms: i32, hit_speed_ms: i32, child: Option<Box<SpellShape>> },
     /// SpellAsDeploy airborne projectile that releases a rolling projectile (The Log).
     /// All distances SUBTILES; speeds raw.
@@ -428,6 +430,29 @@ pub enum SpellShape {
     /// the copies appear in the Reap phase of that tick (state.rs `materialise_clones`) under `rules` (the table's
     /// CLONE_* globals) and calibration spells.CLONE_*. It deals nothing itself.
     Clone { hit: SpellHit, hold: BuffApply, rules: CloneRules },
+    /// THE AREA A PULSING AREA PUTS DOWN FOR THE UNITS IT LEAVES OUT (`HiddenSplitDef`; the 16.402 and 16.635
+    /// Earthquake's EarthquakeHiddenDamage): its parent's `child`.
+    HiddenSplit(Box<HiddenSplitDef>),
+}
+
+/// THE EARTHQUAKE'S HIDDEN-TARGET AREA (tools/extract_cards.py `hidden_split`; client 16.402 and 16.635, read off the
+/// client's rows, unmeasured). The Earthquake's own filter leaves the units `units` names out (ExcludeCharactersWithData:
+/// Tesla, Tesla_EV1), and its OnStartingAction puts this area down at the tap: of the Earthquake's Radius, it hits each
+/// enemy building on a record `units` names (IncludeCharactersWithData) for `hit`'s damage (BaseDamage 112, level-scaled
+/// on the Earthquake's card), every `every_ms` from `first_ms` (HitSpeed 1000, HitSpeedOffset 1000), for `life_ms`
+/// (3050), and that damage reaches a building hidden under ground (Flags DamagesHidden). It is the pulsing area's
+/// `child`: made on the parent's first update and acting from the next tick (spells.CHILD_AREA_BIRTH), its offset
+/// waited as a pulsing area's (spells.PULSING_AREA_EFFECT; spell.rs `objects_for`). Client 17.456 has no such area: its
+/// Earthquake's buff reaches hidden buildings itself (`BuffDef::damages_hidden`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct HiddenSplitDef {
+    /// The area's hit: its damage (level 1), the parent's Radius, enemies only, no buff.
+    pub hit: SpellHit,
+    /// The records it takes, and its parent leaves out, by name (a plain card's and its evolution's).
+    pub units: Vec<String>,
+    pub first_ms: i32,
+    pub every_ms: i32,
+    pub life_ms: i32,
 }
 
 /// A PICKUP AREA (`SpellShape::Boost`, area_effect_objects Boost; the Super Hog Rider's present's BoostInvisibilityBottle:
@@ -704,8 +729,8 @@ fn strike_clock(aeo: &RawAreaEffect) -> Result<(i32, i32), &'static str> {
 
 /// THE STRIKING AREA a HitBiggestTargets row is (`StrikeDef`), or the reason it is refused. Exactly one shape is
 /// accepted, Lightning's: HitSpeed and LifeDuration set, a Projectile row, and no Damage, Buff, MaximumTargets,
-/// SpawnCharacter, child area or own-side filter of the area's own; the projectile deals Damage to one target (no
-/// Radius, no Pushback) and releases nothing.
+/// SpawnCharacter, child area, own-side filter or hidden targets of the area's own; the projectile deals Damage to one
+/// target (no Radius, no Pushback) and releases nothing.
 fn strike_shape(aeo: &RawAreaEffect, buffs: &mut BuffTable) -> Result<StrikeDef, String> {
     let what = aeo.name.clone().unwrap_or_default();
     let refuse = |why: &str| Err(format!("striking area effect {what}: {why}; not simulated"));
@@ -720,6 +745,13 @@ fn strike_shape(aeo: &RawAreaEffect, buffs: &mut BuffTable) -> Result<StrikeDef,
     }
     if aeo.spawn_area_effect_object.is_some() || aeo.only_own_troops.unwrap_or(false) || aeo.pushback_milli.is_some() {
         return refuse("the area makes a child area, reaches its own side or pushes");
+    }
+    // Its Filter leaves Hidden out (the Lightning's CommonAreaDamageFilter: AffectsHidden false), so no strike picks a
+    // building hidden under ground (spell.rs `strike`). A striking area that takes hidden targets is refused.
+    // PLANT (tests/hidden_targets.rs) strike_hidden_area_loads: the flag is not read, so such an area loads.
+    #[cfg(not(clash_plant = "strike_hidden_area_loads"))]
+    if aeo.affects_hidden == Some(true) {
+        return refuse("it takes hidden targets");
     }
     let p: RawSpellProjectile = match &aeo.projectile {
         Some(v) if !v.is_null() => serde_json::from_value(v.clone()).map_err(|e| format!("striking area effect {what}: its projectile: {e}"))?,
@@ -1314,6 +1346,7 @@ impl SpellShape {
             SpellShape::Strikes(d) => Some(&d.hit),
             SpellShape::Clone { hit, .. } => Some(hit),
             SpellShape::CaptureRoll(d) => Some(&d.hit),
+            SpellShape::HiddenSplit(h) => Some(&h.hit),
             SpellShape::Fuse { .. } | SpellShape::Summon { .. } | SpellShape::Mirror | SpellShape::Variant { .. } | SpellShape::ScheduledArea { .. } | SpellShape::Boost(_) => None,
         };
         if let Some(h) = hit {
@@ -7197,7 +7230,6 @@ pub const UNMODELLED_KEYS: &[(&str, &str)] = &[
     ("units{}.parry.included_attackers", "the Ronin's parry also takes the named attackers; unmeasured"),
     ("cards[].spawn_area_unless_clone", "a Clone's copy puts no spawn area down; unmeasured"),
     ("units{}.spawn_area_unless_clone", "a Clone's copy puts no spawn area down; unmeasured"),
-    ("cards[].spell.area_effect_object.hidden_split", "the Earthquake's own hit on hidden buildings; unmeasured"),
     ("evolutions[].evo_cage.captive_buff", "the Evo Goblin Cage's buff on its captive; unmeasured"),
     ("evolutions[].evo_kill_heal.counts_shield", "the Evo P.E.K.K.A.'s heal counts a shield; unmeasured"),
     ("evolutions[].evo_kill_heal.flight_ms", "the Evo P.E.K.K.A.'s heal flies before it lands; unmeasured"),
@@ -8264,6 +8296,21 @@ struct RawAreaEffect {
     /// Boost is set): a pickup area (`boost_shape`).
     boost: Option<bool>,
     death_spawn_character: Option<String>,
+    /// 16.402 on: the area its OnStartingAction puts down for the units its filter leaves out by name (tools/
+    /// extract_cards.py `hidden_split`; the Earthquake's EarthquakeHiddenDamage): `hidden_split_shape`.
+    hidden_split: Option<RawHiddenSplit>,
+}
+
+/// cards.json `hidden_split` (tools/extract_cards.py `hidden_split`), every field nullable. `area` (the split area's
+/// row name) and `matches_buff` (its damage equals the buff's pulse on a building) are not read.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct RawHiddenSplit {
+    units: Option<Vec<String>>,
+    damage: Option<i32>,
+    every_ms: Option<i32>,
+    first_ms: Option<i32>,
+    life_ms: Option<i32>,
 }
 
 /// cards.json `strike_area` (tools/extract_cards.py `strike_area_block`), every field nullable: the fields of both
@@ -9550,6 +9597,45 @@ fn convert_one_hit_area(aeo: &RawAreaEffect, buffs: &mut BuffTable, ctx: &LoadCt
     area_effect_shape_hits(aeo, buffs, ctx, true)
 }
 
+/// THE HIDDEN-TARGET AREA (`HiddenSplitDef`) of the pulsing area `what` whose hit is `parent`, off its `hidden_split`,
+/// or why it is refused: it names units, deals a positive damage every positive HitSpeed from an offset inside its life,
+/// and its parent takes enemies alone. Its hit is the parent's Radius over enemy buildings on the ground (its filter's
+/// MatchTypeBuildings), with no buff of its own.
+fn hidden_split_shape(what: &str, hs: &RawHiddenSplit, parent: &SpellHit) -> Result<SpellShape, String> {
+    let refuse = |why: &str| Err(format!("area effect {what}'s hidden-target area: {why}; not simulated"));
+    let units = hs.units.clone().unwrap_or_default();
+    if units.is_empty() {
+        return refuse("it names no unit");
+    }
+    let (Some(damage), Some(every_ms), Some(first_ms), Some(life_ms)) = (hs.damage, hs.every_ms, hs.first_ms, hs.life_ms) else {
+        return refuse("its damage, HitSpeed, offset or LifeDuration is blank");
+    };
+    if damage <= 0 || every_ms <= 0 || first_ms < 0 || life_ms <= first_ms {
+        return refuse("no hit inside its life");
+    }
+    if !parent.only_enemies || parent.only_own_troops {
+        return refuse("its parent reaches its own side");
+    }
+    let hit = SpellHit {
+        damage,
+        crown_pct: crown(None),
+        tower_damage: None,
+        radius: parent.radius,
+        hits_air: false,
+        hits_ground: true,
+        only_enemies: true,
+        only_own_troops: false,
+        ignore_buildings: false,
+        no_effect_to_crown_towers: false,
+        knockback: None,
+        buff: None,
+        buff2: None,
+        caps_buff_time: false,
+        controls_buff: false,
+    };
+    Ok(SpellShape::HiddenSplit(Box::new(HiddenSplitDef { hit, units, first_ms, every_ms, life_ms })))
+}
+
 /// `area_effect_shape`, with `one_hit`: whether a pulse that hits once (HitSpeed = LifeDuration) may deal its own
 /// Damage (`convert_one_hit_area`).
 fn area_effect_shape_hits(aeo: &RawAreaEffect, buffs: &mut BuffTable, ctx: &LoadCtx, one_hit: bool) -> Result<(SpellShape, UnitNeeds), String> {
@@ -9713,6 +9799,17 @@ fn area_effect_shape_hits(aeo: &RawAreaEffect, buffs: &mut BuffTable, ctx: &Load
             }
             Some(Box::new(cs))
         }
+    };
+    // 16.402 on: THE AREA ITS OnStartingAction PUTS DOWN FOR THE UNITS ITS FILTER LEAVES OUT BY NAME (`HiddenSplitDef`;
+    // the Earthquake's EarthquakeHiddenDamage), its child. Only a pulsing area with no other child carries one.
+    // PLANT (tests/hidden_targets.rs) hidden_split_unread: the split is not read, so the named units take nothing.
+    #[cfg(not(clash_plant = "hidden_split_unread"))]
+    let child = match &aeo.hidden_split {
+        None => child,
+        Some(_) if pulse_ms.is_none() || child.is_some() => {
+            return Err(format!("area effect {what}: a hidden-target area beside no pulse or beside another child; not simulated"));
+        }
+        Some(hs) => Some(Box::new(hidden_split_shape(&what, hs, &hit)?)),
     };
     let shape = match pulse_ms {
         None => {
@@ -16485,7 +16582,7 @@ impl CardDb {
                                 h.crown_pct = pct;
                             }
                         }
-                        Some(SpellShape::Fuse { .. } | SpellShape::Summon { .. } | SpellShape::Mirror | SpellShape::Variant { .. } | SpellShape::ScheduledArea { .. } | SpellShape::Clone { .. } | SpellShape::Boost(_)) => {
+                        Some(SpellShape::Fuse { .. } | SpellShape::Summon { .. } | SpellShape::Mirror | SpellShape::Variant { .. } | SpellShape::ScheduledArea { .. } | SpellShape::Clone { .. } | SpellShape::Boost(_) | SpellShape::HiddenSplit(_)) => {
                             return Err(format!("{what}: the spell's own object carries no crown-tower share"))
                         }
                         // An echoing area's two hits are the table's own; a value for one of them is refused.

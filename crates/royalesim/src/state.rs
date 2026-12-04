@@ -38172,6 +38172,11 @@ impl BattleState {
                 }
                 let spell::SpellMotion::Pulsing(p) = &s.motion else { return None };
                 let def = spell::shape_of(self.cfg.cards.get(s.card))?;
+                // The Earthquake's hidden-target area (its child, card.rs `SpellShape::HiddenSplit`) is no area of the
+                // buff's row: it hangs none.
+                if matches!(spell::shape_at(&def.shape, s.depth), Some(crate::card::SpellShape::HiddenSplit(_))) {
+                    return None;
+                }
                 let crate::card::SpellShape::PulsingAreaEffect { hit, hit_speed_ms, .. } = &def.shape else { return None };
                 // An area kept one tick past its life for its last pull (status.ATTRACT_ONSET = client_next_tick) has
                 // ended: its bound buffs go as they did before that key. One kept for its last update under

@@ -811,6 +811,20 @@ pub(crate) fn objects_for(cards: &CardDb, calib: &Calib, arena: Option<&Arena>, 
             let next_ms = (b.hit_speed_ms - calib.tick_ms).max(0);
             out.push(Spell { team, card, level, damage: 0, pulse: 0, motion: SpellMotion::Pulsing(Pulse { pos: tap, life_ms: b.life_ms, next_ms }), depth, flown: 0, uid: 0 });
         }
+        // THE EARTHQUAKE'S HIDDEN-TARGET AREA (card.rs `HiddenSplitDef`): its damage scaled on the card, its offset (its
+        // own row's HitSpeedOffset) waited as a pulsing area's under spells.PULSING_AREA_EFFECT, so its hits fall on its
+        // first update + offset / TICK_MS and every HitSpeed after: 1000 / 2000 / 3000 ms, on the parent's first update
+        // + 21, + 41 and + 61 (spells.CHILD_AREA_BIRTH: it first acts the tick after that update).
+        SpellShape::HiddenSplit(h) => {
+            let wait_ms = match calib.pulsing_area_effect {
+                PulsingArea::FromLanding => 0,
+                PulsingArea::Delayed => h.every_ms,
+                PulsingArea::HitSpeedOffsetFullWait => h.first_ms,
+            };
+            let full = calib.pulsing_area_effect == PulsingArea::HitSpeedOffsetFullWait && wait_ms > calib.tick_ms;
+            let next_ms = if full { wait_ms } else { (wait_ms - calib.tick_ms).max(0) };
+            out.push(Spell { team, card, level, damage: scaled(&h.hit)?, pulse: 0, motion: SpellMotion::Pulsing(Pulse { pos: tap, life_ms: h.life_ms, next_ms }), depth, flown: 0, uid: 0 });
+        }
         // THE CLONE: a one-shot area at the tap, which copies on its first update (`step_spells`). It deals nothing.
         SpellShape::Clone { .. } => {
             out.push(Spell { team, card, level, damage: 0, pulse: 0, motion: SpellMotion::Area { pos: tap }, depth, flown: 0, uid: 0 });
@@ -1315,12 +1329,38 @@ fn tower_damage_of(hit: &SpellHit) -> Option<i32> {
     }
 }
 
+/// THE RECORDS AN IMPACT TAKES BY NAME (`impact`; card.rs `HiddenSplitDef`, the 16.402 and 16.635 Earthquake's): every
+/// record (`All`), all but the named ones (`Spare`: the Earthquake's own area, its filter's ExcludeCharactersWithData),
+/// or the named buildings alone, through their hide (`HiddenOnly`: its hidden-target area, IncludeCharactersWithData
+/// and DamagesHidden).
+#[derive(Clone, Copy)]
+enum Named<'a> {
+    All,
+    Spare(&'a [String]),
+    HiddenOnly(&'a [String]),
+}
+
+impl Named<'_> {
+    /// Does an impact under this filter take victim `v`?
+    fn takes(self, ctx: &SpellCtx, v: usize) -> bool {
+        let named = |units: &[String]| {
+            let name = &ctx.cards.get(ctx.ents.card[v]).name;
+            units.iter().any(|u| u == name)
+        };
+        match self {
+            Named::All => true,
+            Named::Spare(units) => !named(units),
+            Named::HiddenOnly(units) => ctx.ents.kind[v] == EntityKind::Building && named(units),
+        }
+    }
+}
+
 /// Apply one circular impact of `hit` at `centre` for `team`, of card `card` cast at unified `level`. `damage` is
 /// level-scaled. `area`: the clock of the pulsing area this impact is one application of (`area_bound`), None for every
 /// other impact. Each buff the impact hangs (`buff`, then `buff2`) carries `level` (`BuffHit::src_level`) and its
-/// crown-tower pulse (`crown_pulse`).
+/// crown-tower pulse (`crown_pulse`). `named`: the records it takes by name (`Named`).
 #[allow(clippy::too_many_arguments)]
-fn impact(ctx: &SpellCtx, team: Team, card: u16, level: i32, centre: Vec2, hit: &SpellHit, damage: i32, pulse: i32, dmg: &mut DamageBuffer, fx: &mut EffectBuffer, nb: &mut Vec<u32>, area: Option<AreaClock>) {
+fn impact(ctx: &SpellCtx, team: Team, card: u16, level: i32, centre: Vec2, hit: &SpellHit, damage: i32, pulse: i32, dmg: &mut DamageBuffer, fx: &mut EffectBuffer, nb: &mut Vec<u32>, area: Option<AreaClock>, named: Named) {
     let e = ctx.ents;
     // `buff` with the spell's pulse, then `buff2`, which never pulses (the loader puts the pulsing one first).
     #[cfg(not(clash_plant = "curse_mark_dropped"))]
@@ -1375,9 +1415,15 @@ fn impact(ctx: &SpellCtx, team: Team, card: u16, level: i32, centre: Vec2, hit: 
     let skip_newborn = area.is_some() && ctx.calib.live_spawn_area_birth == crate::state::LiveSpawnAreaBirth::Client16402UnseenOnBirthTick;
     #[cfg(clash_plant = "live_spawn_seen_on_birth")]
     let skip_newborn = false;
+    // The hidden-target area's damage lands on a building hidden under ground (DamagesHidden; combat.rs `resolve` drops
+    // every other hit on one). PLANT (tests/hidden_targets.rs) hidden_split_blocked_by_hide: it is dropped too.
+    #[cfg(not(clash_plant = "hidden_split_blocked_by_hide"))]
+    let through_hide = matches!(named, Named::HiddenOnly(_));
+    #[cfg(clash_plant = "hidden_split_blocked_by_hide")]
+    let through_hide = false;
     for &v in nb.iter() {
         let v = v as usize;
-        if !eligible(e, v, team, hit, ctx.calib) {
+        if !eligible(e, v, team, hit, ctx.calib) || !named.takes(ctx, v) {
             continue;
         }
         if skip_newborn && e.spawned_by[v].is_some() && e.spawn_tick[v] == ctx.tick {
@@ -1473,7 +1519,7 @@ fn impact(ctx: &SpellCtx, team: Team, card: u16, level: i32, centre: Vec2, hit: 
             let pct = hit.crown_pct;
             #[cfg(clash_plant = "crown_pct_ignored")]
             let pct = 100; // PLANT: crown towers take full spell damage.
-            dmg.hits.push(Hit { target: id, amount: damage_against(e.kind[v], damage, pct, ctx.calib.crown_rounding), ignores_hide: false, own: false, shot: false });
+            dmg.hits.push(Hit { target: id, amount: damage_against(e.kind[v], damage, pct, ctx.calib.crown_rounding), ignores_hide: through_hide, own: false, shot: false });
         }
         if hit.buff.is_some() || second.is_some() {
             // THE BUFF RIDES THE IMPACT and lands on every victim the impact lands on
@@ -1539,7 +1585,8 @@ fn impact(ctx: &SpellCtx, team: Team, card: u16, level: i32, centre: Vec2, hit: 
 /// ONE STRIKE of a striking area at `pos` (`SpellShape::Strikes`; Lightning). Measured on client 15.535.29 (28 casts,
 /// 40 strikes):
 /// - the candidates are the enemies `eligible` admits within spells.STRIKE_REACH of `pos` (on this tick's post-move
-///   position and on the predicted next one), less every enemy this cast has struck;
+///   position and on the predicted next one), less every enemy this cast has struck and every building hidden under
+///   ground (read off the client's rows: the area's Filter leaves Hidden out; unmeasured);
 /// - the pick is the highest hp (spells.STRIKE_HP_RANK), ties to the earliest created (`team_seq`: every candidate is
 ///   of one team, so this is the creation order and the same for both seats);
 /// - the strike is a projectile born on the victim, appended after this tick's projectiles stepped, so its damage and
@@ -1593,6 +1640,15 @@ fn strike(ctx: &SpellCtx, team: Team, card: u16, level: i32, damage: i32, def: &
         }
         // combat.GUARD_LANDING_AREA = client16402_bodiless_passed_over: nor a landed guard through its arrival + 4.
         if e.landing_unscanned(v, ctx.tick, false) {
+            continue;
+        }
+        // Nor a building hidden under ground and shut (a Tesla with nothing to shoot; entity.rs `hide_shut`): the area's
+        // Filter leaves Hidden out (the Lightning's CommonAreaDamageFilter; card.rs `strike_shape` refuses one that does
+        // not), as a selector's FilterHidden does (`selector_candidates`). PLANT (tests/hidden_targets.rs)
+        // strike_picks_hidden: the strike picks it, and its projectile lands through the hide (combat.rs
+        // `shot_passes_hide`).
+        #[cfg(not(clash_plant = "strike_picks_hidden"))]
+        if e.hide_shut(v) {
             continue;
         }
         let id = e.id_of(v);
@@ -2303,7 +2359,7 @@ fn capture_roll(
     if *age == CAPTURE_DELAY_TICKS {
         // THE CAPTURE: the hit, and every troop it struck taken, held to the release's tick.
         let from = dmg.hits.len();
-        impact(ctx, team, card, level, *pos, &d.hit, damage, 0, dmg, fx, nb, None);
+        impact(ctx, team, card, level, *pos, &d.hit, damage, 0, dmg, fx, nb, None, Named::All);
         if rolling {
             for h in &dmg.hits[from..] {
                 if !struck.contains(&h.target) {
@@ -2330,7 +2386,7 @@ fn capture_roll(
     // THE ROLLING STRIKES (client16402_rolling_strikes): after the capture, every enemy within reach not yet struck.
     if rolling && *age > CAPTURE_DELAY_TICKS {
         let (from, fx_from) = (dmg.hits.len(), fx.buffs.len());
-        impact(ctx, team, card, level, *pos, &d.hit, damage, 0, dmg, fx, nb, None);
+        impact(ctx, team, card, level, *pos, &d.hit, damage, 0, dmg, fx, nb, None, Named::All);
         let hits: Vec<_> = dmg.hits.drain(from..).filter(|h| !struck.contains(&h.target)).collect();
         let buffs: Vec<_> = fx.buffs.drain(fx_from..).filter(|b| !struck.contains(&b.target)).collect();
         for h in &hits {
@@ -2434,13 +2490,13 @@ fn volley_step(
         let ring = a.ring;
         arrows.remove(k);
         let (h0, b0, k0) = (dmg.hits.len(), fx.buffs.len(), fx.knocks.len());
-        impact(ctx, team, card, level, ring, &arrow, damage, pulse, dmg, fx, nb, None);
+        impact(ctx, team, card, level, ring, &arrow, damage, pulse, dmg, fx, nb, None, Named::All);
         if dmg.hits.len() == h0 && fx.buffs.len() == b0 && fx.knocks.len() == k0 {
             continue;
         }
         // THE WAVE'S CIRCLE: whom the wave's disc about the tap reaches now, by the same tests, on scratch buffers.
         let (mut cd, mut cf) = (DamageBuffer::default(), EffectBuffer::default());
-        impact(ctx, team, card, level, tap, hit, damage, pulse, &mut cd, &mut cf, nb, None);
+        impact(ctx, team, card, level, tap, hit, damage, pulse, &mut cd, &mut cf, nb, None, Named::All);
         let mut circle: Vec<EntityId> = cd.hits.iter().map(|x| x.target).chain(cf.buffs.iter().map(|b| b.target)).chain(cf.knocks.iter().map(Knock::id)).collect();
         circle.sort();
         circle.dedup();
@@ -2490,7 +2546,7 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
             let was_live = *life_ms > 0;
             while *next_ms <= 0 && *life_ms > 0 {
                 let clock = AreaClock { pos: *pos, age_ms: a.life_ms - *life_ms + tick, left_ms: *life_ms, hit_speed_ms: a.hit_speed_ms };
-                impact(ctx, s.team, s.card, s.level, *pos, &a.hit, s.damage, s.pulse, dmg, fx, nb, Some(clock));
+                impact(ctx, s.team, s.card, s.level, *pos, &a.hit, s.damage, s.pulse, dmg, fx, nb, Some(clock), Named::All);
                 // HitSpeed 0: one hit, on the first update, and the area is gone.
                 if a.hit_speed_ms == 0 {
                     return false;
@@ -2587,7 +2643,7 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                         None => h,
                     };
                     let first = dmg.hits.len();
-                    impact(ctx, s.team, s.card, s.level, *aim, &h, s.damage, s.pulse, dmg, fx, nb, None);
+                    impact(ctx, s.team, s.card, s.level, *aim, &h, s.damage, s.pulse, dmg, fx, nb, None, Named::All);
                     // A DEATH PROJECTILE THAT HOPS ON (card.rs `HopDef`, the Super Lava Hound's fire wall): its first hop stands
                     // on the landing point, sparing what this landing hit (`launch_hop`).
                     #[cfg(not(clash_plant = "fire_wall_never_hops"))]
@@ -2652,7 +2708,7 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
             }
             (SpellMotion::Area { pos }, SpellShape::AreaEffect { hit } | SpellShape::Echo { hit, .. }) => {
                 let first_new = fx.buffs.len();
-                impact(ctx, s.team, s.card, s.level, *pos, hit, s.damage, s.pulse, dmg, fx, nb, None);
+                impact(ctx, s.team, s.card, s.level, *pos, hit, s.damage, s.pulse, dmg, fx, nb, None, Named::All);
                 // A UNIT'S SPAWN AREA (card.rs `spawn_area_effect`, the Battle Healer's BattleHealerSpawnHeal; cast only
                 // under spawner.SPAWN_AREA_OBJECT_SCOPE = every_row, state.rs `spawn_now`): the tick its buff lands
                 // counts on the buff's pulse clock, so the first pulse falls HitFrequency - TICK_MS after it. Measured
@@ -2775,10 +2831,20 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                         out.born.extend(v);
                     }
                 }
+                // The units its hidden-target child takes (the 16.402 and 16.635 Earthquake's Teslas) it leaves out
+                // (card.rs `HiddenSplitDef`). PLANT (tests/hidden_targets.rs) hidden_split_spares_nothing: it takes them
+                // too.
+                #[cfg(not(clash_plant = "hidden_split_spares_nothing"))]
+                let named = match child.as_deref() {
+                    Some(SpellShape::HiddenSplit(h)) => Named::Spare(&h.units),
+                    _ => Named::All,
+                };
+                #[cfg(clash_plant = "hidden_split_spares_nothing")]
+                let named = Named::All;
                 let floor = area_life_floor(ctx.calib, ctx.cards, hit, *hit_speed_ms);
                 while p.next_ms <= 0 && p.life_ms > floor {
                     let clock = AreaClock { pos: p.pos, age_ms: *total_ms - p.life_ms + tick, left_ms: p.life_ms, hit_speed_ms: *hit_speed_ms };
-                    impact(ctx, s.team, s.card, s.level, p.pos, hit, s.damage, s.pulse, dmg, fx, nb, Some(clock));
+                    impact(ctx, s.team, s.card, s.level, p.pos, hit, s.damage, s.pulse, dmg, fx, nb, Some(clock), named);
                     p.next_ms += (*hit_speed_ms).max(tick);
                 }
                 p.next_ms -= tick;
@@ -2790,6 +2856,20 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                 // (the loop above needs life left), so that its last update's pull moves its victims on the next tick
                 // (state.rs `phase_path16402`); it goes on that tick's update.
                 p.life_ms > 0 || (attract_lags(ctx, hit) && p.life_ms > -tick)
+            }
+            // THE EARTHQUAKE'S HIDDEN-TARGET AREA (card.rs `HiddenSplitDef`): a pulsing area that hits the buildings it
+            // names alone, through their hide, every `every_ms` once its offset is waited (`objects_for`), its life ending
+            // as a pulsing area's (`area_life_floor`). Read off the client 16.402 and 16.635 rows; unmeasured.
+            (SpellMotion::Pulsing(p), SpellShape::HiddenSplit(h)) => {
+                let floor = area_life_floor(ctx.calib, ctx.cards, &h.hit, h.every_ms);
+                while p.next_ms <= 0 && p.life_ms > floor {
+                    let clock = AreaClock { pos: p.pos, age_ms: h.life_ms - p.life_ms + tick, left_ms: p.life_ms, hit_speed_ms: h.every_ms };
+                    impact(ctx, s.team, s.card, s.level, p.pos, &h.hit, s.damage, 0, dmg, fx, nb, Some(clock), Named::HiddenOnly(&h.units));
+                    p.next_ms += h.every_ms.max(tick);
+                }
+                p.next_ms -= tick;
+                p.life_ms -= tick;
+                p.life_ms > floor.min(0)
             }
             // A PICKUP AREA (card.rs `BoostDef`, the Super Hog Rider's present): on each due pulse, the first own troop within
             // its radius plus the troop's own ends it, and its bottle is made on its point (acting from the next tick).

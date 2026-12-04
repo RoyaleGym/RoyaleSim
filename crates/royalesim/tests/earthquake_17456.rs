@@ -6,8 +6,8 @@
 //!   - The area is 16.635's: radius 3500, 3000 ms, re-applying its buff (1000 ms, capped to its life) every 100 ms to
 //!     every enemy ground character with hitpoints, through a filter that leaves the hidden in. 16.635's area left the
 //!     Teslas out by name and put down a second area of the same radius whose ActionTakeDamage hit enemy Teslas alone,
-//!     112 every 1000 ms from 1000 ms, flagged DamagesHidden (an unmodelled key: the engine runs neither, so a hidden
-//!     Tesla takes nothing under the 16.635 table). 17.456 has no second area and no exclusion.
+//!     112 every 1000 ms from 1000 ms, flagged DamagesHidden (card.rs `HiddenSplitDef`; tests/hidden_targets.rs: its
+//!     hits fall two ticks after the area's pulses on an ordinary building). 17.456 has no second area and no exclusion.
 //!   - The buff (speed -50, stacking, pulsing every 1000 ms on the area's clock) carries one pulse's damage: 32, 19 for a
 //!     crown tower, 112 for a building (BuildingDamagePercent 350 still beside it), flagged DamagesHidden. So a hidden
 //!     building takes the buff and its pulses where it stands (`BuffHit::reach_hidden`), on the ticks every other victim
@@ -30,7 +30,8 @@
 //!      the flag; the 16.635 buff carries neither new field, and its Debug (inside the card fingerprint) is what it was;
 //!      a DamagesHidden buff on an area that does not take hidden targets is refused;
 //!   2. under the 17.456 table the hidden Tesla takes the scaled building figure on every pulse, on the Cannon's pulse
-//!      ticks, two or more, hidden before each; under 16.635 it takes nothing;
+//!      ticks, two or more, hidden before each; under 16.635 it takes the scaled 112 of the second area two ticks after
+//!      each of the Cannon's pulses (tests/hidden_targets.rs pins that area);
 //!   3. the Cannon takes the scaled 112 a pulse under building_figure, 350 % of the scaled 32 under percent_of_base and
 //!      under the 16.635 table, 350 % of the scaled 112 under figure_times_percent (the three part at level 11).
 //!
@@ -179,7 +180,7 @@ fn the_17456_earthquake_loads_its_per_hit_figures_and_its_hidden_flag() {
 
 /// (2) Plants: damages_hidden_unread, damages_hidden_area_unreached.
 #[test]
-fn under_the_17456_table_a_hidden_tesla_takes_every_pulse_where_16635_took_none() {
+fn under_the_17456_table_a_hidden_tesla_takes_every_pulse_where_16635_takes_its_second_area() {
     let s = battle(true, BuildingDamagePerHit::BuildingFigure);
     let figure = scaled(&s, 112);
     let d = scene(s);
@@ -190,7 +191,8 @@ fn under_the_17456_table_a_hidden_tesla_takes_every_pulse_where_16635_took_none(
 
     let d0 = scene(battle(false, BuildingDamagePerHit::BuildingFigure));
     assert!(d0.cannon.len() >= 2, "the scene drifted under 16.635: the Cannon took {:?}", d0.cannon);
-    assert_eq!(d0.tesla, Vec::new(), "under the 16.635 table the hidden Tesla took the Earthquake");
+    let second: Vec<(u32, i32, bool)> = d0.cannon.iter().map(|c| (c.0 + 2, figure, true)).collect();
+    assert_eq!(d0.tesla, second, "under the 16.635 table the hidden Tesla: its second area's hits, two ticks after the Cannon's pulses");
 }
 
 /// (3) Plant: building_figure_unread.
