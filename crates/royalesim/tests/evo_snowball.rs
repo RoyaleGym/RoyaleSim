@@ -407,8 +407,10 @@ fn tower_and_knight_drops(table: royalesim::state::CardTable, level: i32) -> (Ve
 /// `SpellHit::tower_damage`): 46 at level 11, floor(18 x 256 / 100), and 73 at level 16, where the rolling projectile's
 /// CrownTowerDamagePercent -75 (inherited from SnowballSpell) gave 45 and 72. 46 is the figure client 16.402 showed
 /// (spells.CAPTURE_ROLL_STRIKES's provenance: crown towers took 34 or 46 from the ball; no level's 25 % gives 46). Troops
-/// still take the 70 (179 at level 11). Read off the 16.635 and 17.456 tables, each under its own client's
-/// calibration; the 15.535.29 table this file's measurements ran is not regenerated and keeps the percent.
+/// still take the 70 (179 at level 11, 286 at level 16). Read off the 16.635 and 17.456 tables, each under its own
+/// client's calibration; the 15.535.29 table this file's measurements ran, and the 16.402 one, are not regenerated and
+/// keep the percent (their clients' rows carry the same 18: a known gap until they are). The figure always scales by
+/// level, whatever status.CROWN_TOWER_DAMAGE_PER_HIT_SCALING says (that arm governs a hanging buff's pulses only).
 /// Plant: capture_crown_by_percent (the hit's own figure unread: 45 and 72).
 #[test]
 fn the_balls_hit_takes_its_buffs_own_crown_tower_figure_off_a_crown_tower() {
@@ -421,7 +423,8 @@ fn the_balls_hit_takes_its_buffs_own_crown_tower_figure_off_a_crown_tower() {
             panic!("{table:?}: the evolved Snowball is not a capture roll");
         };
         assert_eq!((d.hit.damage, d.hit.crown_pct, d.hit.tower_damage), (70, 25, Some(18)), "{table:?}: the ball's hit");
-        for (level, crown, troop) in [(11, 46, 179), (16, 73, db.scaled(evo, 16, 70).unwrap())] {
+        // Troops: 70 x 256 % = 179 at level 11, 70 x 409 % = 286 at level 16 (the Common ladder).
+        for (level, crown, troop) in [(11, 46, 179), (16, 73, 286)] {
             assert_eq!(db.scaled(evo, level, 18).unwrap(), crown, "{table:?}: 18 at level {level}");
             let (towers, knights, rolled) = tower_and_knight_drops(table, level);
             assert!(rolled, "{table:?} level {level}: vacuous, no ball rolled");

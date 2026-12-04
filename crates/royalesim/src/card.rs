@@ -2234,7 +2234,9 @@ pub struct QuestDef {
 /// ball's point, two RELEASE_SPREAD either side of it along the owner's forward, the first made ahead. Distances in
 /// subtiles; `flight_speed` raw. A crown tower takes `hit`'s own figure where the table gives one (`SpellHit::
 /// tower_damage`: the hit buff's CrownTowerDamagePerHit, 18 at level 1 on the 16.635 and 17.456 tables, 46 at level
-/// 11), the percent of the damage on the older tables (25 %: 45); client 16.402 showed 46.
+/// 11), the percent of the damage on the older tables (25 %: 45); client 16.402 showed 46. Known gap: the 15.535 and
+/// 16.402 clients' rows carry the same 18, but their committed tables predate the key and keep the percent until they
+/// are regenerated.
 ///
 /// Measured on client 15.535.29 (sp-form-Snowball-evo-s0; Oracle's sp-snow-* lone-unit scenes; level 11): the ball's
 /// first point is the tap on the flight's arrival tick R; it moves 300 a tick; the hit (70 at level 1: 179) and the
@@ -6496,6 +6498,9 @@ fn capture_of(r: &RawCapture, flight_speed: i32, buffs: &mut BuffTable) -> Resul
     let release = buffs.apply(need(&r.release_buff, "release buff")?, r.release_ms, "the release's buff")?;
     // THE CROWN TOWER'S OWN FIGURE: the hit is the buff's one hit, and a crown tower takes its CrownTowerDamagePerHit
     // (18, level-scaled as the Zap's tower figure is: 46 at level 11), not the roll's percent of the damage (25 %: 45).
+    // It lands through the hit (spell.rs `impact`), so it always scales, as the Evo Tesla ring's and the Evo Cannon
+    // barrage's one-hit crown figures do; status.CROWN_TOWER_DAMAGE_PER_HIT_SCALING governs only the pulses of a buff
+    // left hanging (spell.rs `crown_pulse`), and this buff hangs no pulse.
     // PLANT capture_crown_by_percent: the figure unread, the percent applies.
     if let Some(x) = r.crown_hit.filter(|x| *x <= 0) {
         return Err(format!("{what}: a crown hit of {x}"));
