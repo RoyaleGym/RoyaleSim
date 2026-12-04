@@ -11,14 +11,22 @@
 //! his death Rage its walking steps were 125 or less 67 of 67 (the engine's 155-156 before the fix) and its attack
 //! progress +50 a tick 261 of 261 (sp-lumber-fight-s0, sp-form-RageBarbarian-evo-s0).
 //!
+//! THE 17.456 TABLE (client 17.456): the ghost's row still lists IgnoreBuff Rage, and the table adds the Barbarian King's
+//! BarbarianKing_Rage_Buff (Base Rage: the Rage's columns, a row of its own). Each row keeps a buff index of its own
+//! (card.rs `BuffTable::sigs`), so the form loads on the 16.635 and the 17.456 tables alike, its ghost ignores the Rage
+//! alone, and the King's rage is another index; on the 17.456 table the ghost walks at its own speed inside his Rage too.
+//!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
-//! evo_lumberjack`): rage_ghost_never, rage_ghost_never_killed, ghost_ignore_buffs_unread.
+//! evo_lumberjack`): rage_ghost_never, rage_ghost_never_killed, ghost_ignore_buffs_unread, ignored_buff_merges_by_value
+//! (`its_form_loads_on_the_16635_and_17456_tables_its_ghost_ignoring_the_rage_alone` and
+//! `on_the_17456_table_its_ghost_walks_at_its_own_speed_inside_his_rage` go red: the 17.456 form is refused).
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
+use royalesim::card::{AbilityEffect, CardDb, FORM_EVOLUTION};
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState};
+use royalesim::state::{BattleConfig, BattleState, CardTable};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -34,8 +42,16 @@ fn dist(a: Vec2, b: Vec2) -> i64 {
 const AT: (i32, i32) = (9000, 12500);
 const GHOST: &str = "RageBarbarianEvoGhost";
 
-fn battle() -> BattleState {
-    let mut cfg: BattleConfig = config();
+/// The 17.456 table under its client's arms (tests/common `calib_for_table`).
+fn config_17456() -> BattleConfig {
+    let db = CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table");
+    let calib = calib_for_table(&db);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = calib;
+    cfg
+}
+
+fn battle(mut cfg: BattleConfig) -> BattleState {
     cfg.decks = [vec!["RageBarbarian".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];
@@ -55,7 +71,12 @@ fn battle() -> BattleState {
 /// `unit` put at AT on 1 hitpoint with a red Knight held 1200 ahead, until the Knight's blow kills it: the battle, the
 /// Knight and D (the first tick it is gone).
 fn killed(unit: &str) -> (BattleState, EntityId, u32) {
-    let mut s = battle();
+    killed_on(config(), unit)
+}
+
+/// `killed` on the table of `cfg`.
+fn killed_on(cfg: BattleConfig, unit: &str) -> (BattleState, EntityId, u32) {
+    let mut s = battle(cfg);
     let (at, k_at) = (n(AT.0, AT.1), n(AT.0, AT.1 + 1200));
     s.spawn_unit(Team::Blue, unit, at, None).expect("the Lumberjack");
     let knight = s.scenario_spawn_now(Team::Red, "Knight", k_at, None).expect("the Knight");
@@ -129,7 +150,53 @@ fn the_base_lumberjack_leaves_no_ghost() {
 /// Plant: ghost_ignore_buffs_unread.
 #[test]
 fn its_ghost_walks_at_its_own_speed_inside_his_rage() {
-    let (mut s, knight, _) = killed("RageBarbarian_EV1");
+    let (s, knight, _) = killed("RageBarbarian_EV1");
+    walks_at_its_own_speed(s, knight);
+}
+
+/// Plant: ignored_buff_merges_by_value.
+#[test]
+fn on_the_17456_table_its_ghost_walks_at_its_own_speed_inside_his_rage() {
+    let (s, knight, _) = killed_on(config_17456(), "RageBarbarian_EV1");
+    walks_at_its_own_speed(s, knight);
+}
+
+/// THE ROWS KEPT APART (card.rs `BuffTable::sigs`): on each compiled table every evolution loads, the Evo Lumberjack
+/// among them, and its ghost ignores exactly the buff indices the Rage interned to, each of them the Rage's alone. On
+/// the 17.456 table the King's rage quest hangs BarbarianKing_Rage_Buff, whose columns are the Rage's: an index of its
+/// own, which the ghost does not ignore.
+/// Plant: ignored_buff_merges_by_value.
+#[test]
+fn its_form_loads_on_the_16635_and_17456_tables_its_ghost_ignoring_the_rage_alone() {
+    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006] {
+        let db = CardDb::load_table(table).expect("the table");
+        assert_eq!(db.rejected_evolutions, Vec::<(String, String)>::new(), "{table:?}: an evolution refused");
+        let base = db.index("RageBarbarian").expect("the Lumberjack");
+        let form = db.index("RageBarbarian_EV1").expect("the form");
+        assert_eq!(db.form_card(base, FORM_EVOLUTION), Some(form), "{table:?}: the Lumberjack's evolution");
+        let ghost = db.index(GHOST).expect("the ghost");
+        let rage: Vec<u16> = (0..db.buff_names.len()).filter(|&k| db.buff_names[k].split('|').any(|n| n == "Rage")).map(|k| k as u16).collect();
+        assert!(!rage.is_empty(), "{table:?}: no Rage buff");
+        assert!(rage.iter().all(|&b| db.buff_names[b as usize] == "Rage"), "{table:?}: a Rage index shared: {:?}", rage.iter().map(|&b| &db.buff_names[b as usize]).collect::<Vec<_>>());
+        assert_eq!(db.get(ghost).ignore_buffs, rage, "{table:?}: the ghost's IgnoreBuff");
+        let king = db.index("BarbarianKing");
+        if table == CardTable::Client160635007Nov03 {
+            assert!(king.is_none(), "the 16.635 table has no Barbarian King");
+            continue;
+        }
+        let king = king.expect("the 17.456 Barbarian King");
+        let quest = match db.get(king).ability.as_ref().map(|a| &a.effect) {
+            Some(AbilityEffect::ArcPull(d)) => d.rage.buff.buff,
+            other => panic!("the King's button: {other:?}"),
+        };
+        assert_eq!(db.buff_names[quest as usize], "BarbarianKing_Rage_Buff", "the King's rage, its own index");
+        assert_eq!(db.buffs[quest as usize], db.buffs[rage[0] as usize], "the King's rage has the Rage's columns");
+        assert!(!db.get(ghost).ignore_buffs.contains(&quest), "the ghost ignores the King's rage too");
+    }
+}
+
+/// From the Lumberjack's death: the ghost walks at most its own 125 a tick inside his Rage, at least five steps of it.
+fn walks_at_its_own_speed(mut s: BattleState, knight: EntityId) {
     let rows = ghost_rows(&mut s, knight, 100, false);
     // Each walking step (both ticks seen, neither deploying) and whether it ends inside the Rage (3000 of the point).
     let steps: Vec<(u32, i64, bool)> = rows

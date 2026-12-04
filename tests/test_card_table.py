@@ -324,6 +324,31 @@ def test_the_override_runs_the_16635_table():
     assert names("client160635007_20261103") == names(None), "card ids are fixed, append only"
 
 
+@pytest.mark.parametrize(
+    ("over", "file_name", "embedded"),
+    [
+        (None, "cards-160635007-20261103.json", "EMBEDDED_CARDS_160635007_20261103_JSON"),
+        ("17.456", "cards-172612006.json", "EMBEDDED_CARDS_172612006_JSON"),
+    ],
+)
+def test_every_evolution_of_the_table_loads(over, file_name, embedded):
+    """EVERY EVOLVED FORM OF A COMPILED TABLE LOADS: each card's catalogue evo_cycle is the evo_cycles of the table's
+    evolution row for it, and 0 where it has none. On the 17.456 table the Evo Lumberjack's ghost lists IgnoreBuff Rage
+    while the Barbarian King's BarbarianKing_Rage_Buff (Base Rage) carries the Rage's columns: each row keeps a buff of
+    its own, so the form loads there too, and a battle resets with it."""
+    o = None if over is None else royalesim.client_arms(over)
+    b = royalesim.Battle(None, SLOTS, calibration_overrides=o)
+    rows = json.loads(b.catalogue_json())
+    cycle = royalesim.CATALOGUE_FIELDS.index("evo_cycle")
+    want = {e["form_of"]: e["evo_cycles"] for e in json.loads(read_text(file_name, embedded))["evolutions"]}
+    assert len(want) == 45, len(want)
+    assert {r[0]: r[cycle] for r in rows if r[cycle]} == want
+    ids = {r[0]: i for i, r in enumerate(rows)}
+    names = ["RageBarbarian", "Knight", "Archer", "Giant", "Musketeer", "Valkyrie", "HogRider", "Minions"]
+    deck = [ids[n] for n in names]
+    b.reset(9, [deck, deck], 0, 100, [10000, 10000], None, [], forms=[[1, 0, 0, 0, 0, 0, 0, 0], []])
+
+
 def test_the_17456_client_runs_its_table_under_per_pulse():
     """THE 17.456 CLIENT (client_arms("17.456"): its table, client172612006, and status.BUFF_PULSE_AMOUNT = per_pulse,
     which its per-hit buffs need): the card ids of the 16.635 table with the Barbarian King appended; a battle resets

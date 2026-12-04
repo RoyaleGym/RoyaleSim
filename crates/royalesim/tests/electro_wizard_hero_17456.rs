@@ -172,12 +172,20 @@ fn first_hit(f: &[Frame], from: usize) -> (usize, i32) {
 /// (1) Plant: surge_no_recovery_refused.
 #[test]
 fn the_17456_form_loads_with_no_recovery_and_the_16635_form_keeps_its_own() {
-    let (sg16, sg17) = (surge(&table_16635()), surge(&table_17456()));
+    let (db16, db17) = (table_16635(), table_17456());
+    let (sg16, sg17) = (surge(&db16), surge(&db17));
     assert_eq!((sg16.no_attack_ms, sg16.root.time_ms, sg16.root_range), (500, 500, 5000 * K), "16.635's recovery");
     assert_eq!((sg17.no_attack_ms, sg17.root.time_ms, sg17.root_range), (0, 0, 0), "17.456's: none");
-    // Every other figure carries over: the buff, the rate, the damage, the stun, the remembered targets.
+    // Every other figure carries over: the buff, the rate, the damage, the stun, the remembered targets. A buff by its row
+    // and its name, not its index: the 17.456 table interns a row the 16.635 one lacks (BarbarianKing_Rage_Buff) ahead of
+    // the form's, so the indices sit one apart.
+    let row = |db: &CardDb, b: BuffApply| (db.buffs[b.buff as usize], db.buff_names[b.buff as usize].clone(), b.time_ms);
+    for (what, a, b) in [("buff", sg16.buff, sg17.buff), ("rate", sg16.rate, sg17.rate), ("root", BuffApply { time_ms: 0, ..sg16.root }, sg17.root)] {
+        assert_eq!(row(&db17, b), row(&db16, a), "the surge's {what} row");
+    }
     let unrecovered = SurgeDef { no_attack_ms: 0, root: BuffApply { time_ms: 0, ..sg16.root }, root_range: 0, ..sg16 };
-    assert_eq!(sg17, unrecovered, "the 17.456 surge differs from 16.635's beyond its recovery");
+    let by_16635_index = SurgeDef { buff: sg16.buff, rate: sg16.rate, root: BuffApply { buff: sg16.root.buff, ..sg17.root }, ..sg17 };
+    assert_eq!(by_16635_index, unrecovered, "the 17.456 surge differs from 16.635's beyond its recovery");
     assert_eq!((sg17.damage, sg17.stun_ms, sg17.buff.time_ms), (50, 600, 3000));
 }
 

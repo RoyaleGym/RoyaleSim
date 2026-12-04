@@ -7935,13 +7935,49 @@ fn buff_death_spawn(ds: &RawBuffDeathSpawn, name: &str, what: &str) -> Result<Bu
 pub(crate) struct BuffTable {
     defs: Vec<BuffDef>,
     /// Every name that interned to each index, in load order. Several, where two buffs
-    /// carry identical columns: `intern` merges by VALUE, so one index can stand for
-    /// more than one row of the card data.
+    /// carry identical columns and no IgnoreBuff list tells them apart (`sigs`): `intern`
+    /// merges by VALUE, so one index can stand for more than one row of the card data.
     names: Vec<Vec<String>>,
     /// The NAME of each index's death-spawn unit (`BuffDef::death_spawn`), for the loader to load it
     /// (`death_needs`, `set_death_unit`); None on every buff without one. Part of an index's identity:
     /// two rows whose columns agree but whose death units differ never merge.
     death_names: Vec<Option<String>>,
+    /// Every IgnoreBuff list the file carries (`ignore_lists_in`), each once: set before the first intern.
+    ignore_lists: Vec<Vec<String>>,
+    /// Each index's IgnoreBuff signature (`signature`): the positions in `ignore_lists` of the lists that name its rows.
+    /// Part of an index's identity: two rows whose columns agree merge only when every list names both or neither, so
+    /// an immunity never reaches a row its list does not name (17.456's BarbarianKing_Rage_Buff, Base Rage, keeps
+    /// an index apart from the Rage the Evo Lumberjack's ghost ignores).
+    sigs: Vec<Vec<u16>>,
+}
+
+/// Every IgnoreBuff list of a cards.json document (any record's `ignore_buffs`, wherever it stands: a card, a tower, a
+/// unit, an evolution's ghost, a hero form's units), each set of names once and none empty: what `BuffTable` keeps
+/// apart while it interns.
+fn ignore_lists_in(doc: &serde_json::Value) -> Vec<Vec<String>> {
+    fn walk(v: &serde_json::Value, out: &mut Vec<Vec<String>>) {
+        match v {
+            serde_json::Value::Object(m) => {
+                for (k, x) in m {
+                    if k == "ignore_buffs" {
+                        let mut l: Vec<String> = x.as_array().into_iter().flatten().filter_map(|n| n.as_str().map(str::to_string)).collect();
+                        l.sort_unstable();
+                        l.dedup();
+                        if !l.is_empty() && !out.contains(&l) {
+                            out.push(l);
+                        }
+                    } else {
+                        walk(x, out);
+                    }
+                }
+            }
+            serde_json::Value::Array(a) => a.iter().for_each(|x| walk(x, out)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    walk(doc, &mut out);
+    out
 }
 
 /// `def` with its death-spawn unit set to the unresolved u16::MAX: what `BuffTable::intern` compares, so a row
@@ -7971,14 +8007,36 @@ impl BuffTable {
         (self.defs, names)
     }
 
+    /// A table whose interning keeps apart the rows `ignore_lists` tell apart (`sigs`).
+    fn with_ignore_lists(ignore_lists: Vec<Vec<String>>) -> BuffTable {
+        BuffTable { ignore_lists, ..BuffTable::default() }
+    }
+
+    /// Row `name`'s IgnoreBuff signature: the positions of the lists that name it, ascending (empty for a row no list
+    /// names, and for an unnamed one).
+    fn signature(&self, name: &str) -> Vec<u16> {
+        if name.is_empty() {
+            return Vec::new();
+        }
+        (0..self.ignore_lists.len()).filter(|&k| self.ignore_lists[k].iter().any(|n| n == name)).map(|k| k as u16).collect()
+    }
+
     fn intern(&mut self, def: BuffDef, name: &str, death: Option<&str>) -> Result<u16, String> {
         let key = death_unit_masked(&def);
+        let sig = self.signature(name);
+        // THE ROWS AN IgnoreBuff LIST TELLS APART stay apart: a row merges only into an index every list names alike.
+        // PLANT (regression) ignored_buff_merges_by_value: rows merge by value alone again, so the 17.456 Evo
+        // Lumberjack's ghost (IgnoreBuff Rage) finds Rage merged with BarbarianKing_Rage_Buff and the form is refused.
+        #[cfg(not(clash_plant = "ignored_buff_merges_by_value"))]
+        let same_lists = |k: usize| self.sigs[k] == sig;
+        #[cfg(clash_plant = "ignored_buff_merges_by_value")]
+        let same_lists = |_: usize| true;
         #[cfg(not(clash_plant = "buff_interns_without_death_unit"))]
-        let found = (0..self.defs.len()).find(|&k| death_unit_masked(&self.defs[k]) == key && self.death_names[k].as_deref() == death);
+        let found = (0..self.defs.len()).find(|&k| death_unit_masked(&self.defs[k]) == key && self.death_names[k].as_deref() == death && same_lists(k));
         #[cfg(clash_plant = "buff_interns_without_death_unit")]
         let found = {
             let _ = death; // PLANT (regression): two rows whose death units differ merge into one index.
-            (0..self.defs.len()).find(|&k| death_unit_masked(&self.defs[k]) == key)
+            (0..self.defs.len()).find(|&k| death_unit_masked(&self.defs[k]) == key && same_lists(k))
         };
         if let Some(i) = found {
             if !name.is_empty() && !self.names[i].iter().any(|n| n == name) {
@@ -7992,6 +8050,7 @@ impl BuffTable {
         self.defs.push(def);
         self.names.push(if name.is_empty() { Vec::new() } else { vec![name.to_string()] });
         self.death_names.push(death.map(str::to_string));
+        self.sigs.push(sig);
         Ok((self.defs.len() - 1) as u16)
     }
 
@@ -8001,9 +8060,11 @@ impl BuffTable {
         if self.defs.len() >= u16::MAX as usize {
             return Err("more distinct buffs than the table can index".into());
         }
+        let sig = self.signature(name);
         self.defs.push(def);
         self.names.push(if name.is_empty() { Vec::new() } else { vec![name.to_string()] });
         self.death_names.push(None);
+        self.sigs.push(sig);
         Ok((self.defs.len() - 1) as u16)
     }
 
@@ -8079,8 +8140,9 @@ impl BuffTable {
     }
 
     /// A record's IgnoreBuff names as the buff indices they interned to, sorted. A name no buff carries is dropped; a name
-    /// whose index also stands for a row the list does not name is refused (interning merges rows by value, so the
-    /// immunity would reach a buff the row never listed).
+    /// whose index also stands for a row the list does not name is refused (the immunity would reach a buff the row never
+    /// listed). Interning keeps apart every row a list of the file tells apart (`sigs`), so only a list the file did not
+    /// carry can meet such an index.
     fn ignore_ids(&self, names: &[String]) -> Result<Vec<u16>, String> {
         let mut ids: Vec<u16> = Vec::new();
         let mut why: Option<String> = None;
@@ -11785,7 +11847,11 @@ impl CardDb {
         let mut file: RawCardsFile = serde_json::from_str(s).map_err(|e| format!("cards.json: {e}"))?;
         // The keys no model reads, from the file as written (`UNMODELLED_KEYS`): the Raw structs ignore what they do not
         // declare, so this pass is what keeps a dropped key in view.
-        let unmodelled = unmodelled_in(&serde_json::from_str(s).map_err(|e| format!("cards.json: {e}"))?);
+        // And every IgnoreBuff list it carries, which the buff table keeps apart while it interns (`BuffTable::sigs`).
+        let (unmodelled, ignore_lists) = {
+            let doc: serde_json::Value = serde_json::from_str(s).map_err(|e| format!("cards.json: {e}"))?;
+            (unmodelled_in(&doc), ignore_lists_in(&doc))
+        };
         let hero_forms = std::mem::take(&mut file.hero_forms);
         // PLANT hero_forms_in_first_pass (tests/hero_forms.rs): the forms load as ordinary rows of `cards`, ahead of
         // the towers and every summon-only unit, so those slots move.
@@ -11814,7 +11880,7 @@ impl CardDb {
                 })
                 .collect::<Result<Vec<_>, String>>()?
         };
-        let mut buffs = BuffTable::default();
+        let mut buffs = BuffTable::with_ignore_lists(ignore_lists);
         let globals = CardGlobals::from_map(&file.globals)?;
         let mut db = CardDb {
             chef_cooking: None,
@@ -12540,7 +12606,7 @@ impl CardDb {
         buffs.drop_unresolved_deaths();
         // IgnoreBuff, resolved now that every buff is interned: each name becomes the indices it interned to. A name no
         // buff carries is dropped (the towers' event buff). A name whose index also stands for a row the list does not
-        // name is refused: interning merges rows by value, so the immunity would reach a buff the row never listed.
+        // name is refused (`BuffTable::ignore_ids`): the immunity would reach a buff the row never listed.
         for (idx, names) in ignore_names {
             if unloadable.iter().any(|(i, _)| *i == idx) {
                 continue;
