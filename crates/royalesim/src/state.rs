@@ -59,7 +59,7 @@
 use crate::arena::{Arena, FootprintModel, Lane, Rect, Shape, Territory, TerritoryModel};
 use crate::card::{CardDb, CardDef, CardKind, ChargeDef, SpawnerDef, SpawnerSource, SpellPlacement, SpellShape, FORM_EVOLUTION, FORM_HERO, KING_TOWER, PRINCESS_TOWER};
 use crate::collide::{self, CollideScratch};
-use crate::combat::{self, CrownRounding, DamageBuffer, Hit, Projectile};
+use crate::combat::{self, CrownRounding, DamageBuffer, Hit, ObjTag, Projectile};
 use crate::spell::{self, EffectBuffer, Spell};
 use crate::entity::{AttackPhase, DashState, EntityKind, Entities, HideState, SpatialHash, SpawnInit};
 use crate::fixed::{isqrt, Vec2, SUBTILE};
@@ -16618,6 +16618,8 @@ pub struct BattleState {
     ladder_asks: Vec<(EntityId, Option<EntityId>, bool)>,
     /// THE COMMANDS WAITING (`BattleConfig::command_delay_ticks`), in the order they were accepted.
     commands: Vec<PendingCommand>,
+    /// FOR READERS ONLY (`ReadTags`, `tag_for_readers`): not hashed, nothing the simulation does reads it.
+    read_tags: ReadTags,
     /// What the commands run at the top of the last tick came to (`commands_run`); not state (a report of the tick).
     commands_run: Vec<CommandRun>,
     /// True while `run_due_commands` runs one: the ordinary deploy and press take it at once, and the waiting ones'
@@ -17171,6 +17173,7 @@ impl BattleState {
             deflects: Vec::new(),
             ladder_asks: Vec::new(),
             commands: Vec::new(),
+            read_tags: ReadTags::default(),
             commands_run: Vec::new(),
             running_command: false,
             mana_unit,
@@ -18298,7 +18301,7 @@ impl BattleState {
             let damage = self.cfg.cards.scaled(card, level, h.damage).expect("level validated at spawn");
             let delay_ms = g.strike_delay_ms + GHOST_STRIKE_EXTRA_TICKS * self.cfg.calib.tick_ms;
             let motion = spell::SpellMotion::Flight { pos: at, aim: at, frac: Vec2::default(), delay_ms };
-            self.spells.push(Spell { team, card, level, damage, pulse: 0, motion, depth: 0, flown: 0 });
+            self.spells.push(Spell { team, card, level, damage, pulse: 0, motion, depth: 0, flown: 0, uid: 0 });
         }
     }
 
@@ -20568,6 +20571,7 @@ impl BattleState {
                     bounce: None,
                     pancake: false,
                     doom_eta: None,
+                    tag: ObjTag::OTHER,
                 });
             }
             self.ents.enchant_state[i] = ENCHANT_WAITING;
@@ -21266,6 +21270,8 @@ impl BattleState {
         }
         // status.ATTRACT_VICTIM_ONSET: no attract pre-pass has run in this tick yet (`Scratch::attract_seen`).
         self.scratch.attract_seen = false;
+        // What was put down since the last tick (a scenario's unit, shot or cast) is tagged before anything moves.
+        self.tag_for_readers(false);
         self.run_due_commands();
         self.refill_hands();
         // rider.OFFSET_LAW: the mounts' facings as the last tick left them, before anything turns one. Under
@@ -21390,7 +21396,257 @@ impl BattleState {
         // status.ATTRACT_VICTIM_ONSET: a unit put down between ticks (a scenario's) counts as made before the next tick's
         // pre-pass.
         self.scratch.attract_seen = false;
+        self.tag_for_readers(true);
         self.tick += 1;
+    }
+
+    /// THE READERS' BOOKKEEPING (`ReadTags`), at each tick's start (`advance` false: what was put down since the last
+    /// tick) and end (`advance` true): a shot or spell object not yet tagged takes the next stable id, each live unit's
+    /// deploy total follows its deploy timer; at the end a shot already tagged counts one more tick in flight and a unit's
+    /// leap ticks count on. Writes only what no phase reads and the state hash leaves out.
+    fn tag_for_readers(&mut self, advance: bool) {
+        let r = &mut self.read_tags;
+        let mut next = r.next_uid.max(1);
+        for p in self.projectiles.iter_mut() {
+            if p.tag.uid == 0 {
+                p.tag.uid = next;
+                next += 1;
+                p.tag.firer_uid = p.firer.filter(|f| self.ents.is_alive(*f)).map(|f| {
+                    let fi = f.index as usize;
+                    self.ents.team_seq[fi] * 2 + self.ents.team[fi] as u32
+                });
+            } else if advance {
+                p.tag.flown = p.tag.flown.saturating_add(1);
+            }
+        }
+        for sp in self.spells.iter_mut().filter(|sp| sp.uid == 0) {
+            sp.uid = next;
+            next += 1;
+        }
+        r.next_uid = next;
+        self.note_units(advance);
+    }
+
+    /// The units' part of `tag_for_readers`, also run at the head of `deploy_countdown`, so a unit's deploy total is the
+    /// timer it came out with, before the countdown of its first tick takes a tick off it (match.TICK_ORDER =
+    /// client16402 counts a unit down on the tick it is made).
+    fn note_units(&mut self, advance: bool) {
+        let r = &mut self.read_tags;
+        let n = self.ents.capacity();
+        r.gen.resize(n, u32::MAX);
+        r.deploy_total_ms.resize(n, 0);
+        r.leap_ticks.resize(n, 0);
+        for i in 0..n {
+            if !self.ents.alive[i] {
+                continue;
+            }
+            if r.gen[i] != self.ents.generation[i] {
+                r.gen[i] = self.ents.generation[i];
+                r.deploy_total_ms[i] = 0;
+                r.leap_ticks[i] = 0;
+            }
+            let d = self.ents.deploy_ms[i];
+            r.deploy_total_ms[i] = if d <= 0 { 0 } else { r.deploy_total_ms[i].max(d) };
+            if advance {
+                let leaping = self.ents.jumping[i] || self.ents.dash_state.get(i).is_some_and(|s| *s == DashState::Dashing);
+                r.leap_ticks[i] = if leaping { r.leap_ticks[i].saturating_add(1) } else { 0 };
+            }
+        }
+    }
+
+    /// The readers' tags (`ReadTags`, `tag_for_readers`).
+    pub fn read_tags(&self) -> &ReadTags {
+        &self.read_tags
+    }
+
+    /// THE STEPS SHOT `k` (`projectiles()` order) STILL TAKES to its aim at its speed, under the battle's step law
+    /// (`steps_to`): for a homing shot, to where its target stood at its last step, so an estimate while the target
+    /// moves. For a reader (`progress_json`); None past the list.
+    pub fn shot_steps_left(&self, k: usize) -> Option<u32> {
+        let p = self.projectiles.get(k)?;
+        Some(steps_to(self.cfg.calib.projectile_step, p.pos, p.aim, p.speed, p.frac, p.team))
+    }
+
+    /// SPELL OBJECT `k`'S CLOCKS (`spells()` order) for a reader (`SpellTiming`, `progress_json`); None past the list.
+    pub fn spell_timing(&self, k: usize) -> Option<SpellTiming> {
+        let s = self.spells.get(k)?;
+        let c = &self.cfg.calib;
+        let tick = c.tick_ms.max(1) as u32;
+        let ticks = |ms: i32| -> u32 { (ms.max(0) as u32).div_ceil(tick) };
+        let mult = c.projectile_speed_to_subtiles_per_tick;
+        let def = self.cfg.cards.get(s.card);
+        let shape = spell::shape_of(def).and_then(|d| spell::shape_at(&d.shape, s.depth));
+        // the tick an update happens on, counted from the next one (1): a clock at `at` (a tick number) is due then
+        let from_now = |at: u32| -> u32 { at.max(self.tick) - self.tick + 1 };
+        let mut t = SpellTiming::default();
+        match (&s.motion, shape) {
+            (spell::SpellMotion::Flight { pos, aim, frac, delay_ms }, Some(SpellShape::Projectile { speed, spawn, .. })) => {
+                let steps = steps_to(c.projectile_step, *pos, *aim, speed * mult, *frac, s.team);
+                let left = ticks(*delay_ms) + steps;
+                t.left = Some(left);
+                t.flight_total = Some(u32::from(s.flown) + steps);
+                t.drop = spawn.as_ref().map(|_| left);
+            }
+            (spell::SpellMotion::Airborne { pos, aim, frac, roll_len, .. }, Some(SpellShape::Rolling { airborne_speed, speed, spawn, .. })) => {
+                let air = steps_to(ProjectileStep::FractionCarry, *pos, *aim, airborne_speed * mult, *frac, s.team);
+                let left = air + ((*roll_len).max(0) as u32).div_ceil((speed * mult).max(1) as u32);
+                t.left = Some(left);
+                t.drop = spawn.as_ref().map(|_| left);
+            }
+            (spell::SpellMotion::Rolling { travelled, len, .. }, Some(SpellShape::Rolling { speed, spawn, .. })) => {
+                let left = ((len - travelled).max(0) as u32).div_ceil((speed * mult).max(1) as u32);
+                t.left = Some(left);
+                t.drop = spawn.as_ref().map(|_| left);
+            }
+            (spell::SpellMotion::Area { .. }, _) => t.left = Some(1),
+            (spell::SpellMotion::Pulsing(p), Some(SpellShape::PulsingAreaEffect { hit, hit_speed_ms, .. })) => {
+                // as spell.rs `step_spells` ends it: on the update that takes its life to `pulsing_area_end` or below
+                let end = spell::pulsing_area_end(c, &self.cfg.cards, hit, *hit_speed_ms);
+                t.left = Some(((p.life_ms - end).max(0) as u32).div_ceil(tick).max(1));
+            }
+            (spell::SpellMotion::Pulsing(p), _) => t.left = Some(ticks(p.life_ms).max(1)),
+            (spell::SpellMotion::Attached { part, life_ms, next_ms, .. }, _) => {
+                // as spell.rs `step_spells` ends a riding area: at once for a one-hit area, else on the update its life
+                // runs out, or the one after for a pulling area that lags (`attract_lags`); its parent's death is unknown
+                let a = spell::attached_def(&self.cfg.cards, s.card, *part);
+                let one_hit = a.is_some_and(|a| a.hit_speed_ms == 0) && *next_ms <= 0;
+                let lags = a.is_some_and(|a| spell::pull_lags(c, &self.cfg.cards, &a.hit)) && *life_ms > 0;
+                t.left = Some(if one_hit { 1 } else { ticks(*life_ms).max(1) + u32::from(lags) });
+            }
+            (spell::SpellMotion::Fuse { ms, .. }, shape) => {
+                t.left = Some(ticks(*ms));
+                if let Some(SpellShape::Fuse { then, .. }) = shape {
+                    if matches!(**then, SpellShape::Summon { .. }) {
+                        t.drop = t.left;
+                    }
+                }
+            }
+            (spell::SpellMotion::Strikes { life_ms, next_ms, k, .. }, Some(SpellShape::Strikes(d))) => {
+                // spell.rs `step_spells`' strike clock, update by update: a strike is due on the update that takes
+                // its clock below zero (spells.STRIKE_DUE), its next gap carried or not (spells.STRIKE_TIMER_LEFTOVER),
+                // and the area goes with its life or its last strike (spells.STRIKE_AREA_END)
+                let (mut nm, mut life, mut kk) = (*next_ms, *life_ms, *k as usize);
+                let mut first: Option<u32> = None;
+                let mut n = 0u32;
+                while n < 100_000 {
+                    n += 1;
+                    nm -= tick as i32;
+                    life -= tick as i32;
+                    if nm < 0 && kk < d.gaps_ms.len() {
+                        first.get_or_insert(n);
+                        kk += 1;
+                        let gap = d.gaps_ms.get(kk).copied().unwrap_or(0);
+                        nm = match c.strike_timer_leftover {
+                            StrikeLeftover::Carried => nm + gap,
+                            StrikeLeftover::Dropped => gap,
+                        };
+                    }
+                    let more = kk < d.gaps_ms.len();
+                    let stays = match c.strike_area_end {
+                        StrikeAreaEnd::AtLifeEnd => more && life > 0,
+                        StrikeAreaEnd::WithLastStrike => more,
+                    };
+                    if !stays {
+                        break;
+                    }
+                }
+                t.left = Some(n);
+                // a centre-aimed strike makes its crate (the Royal Delivery's), a zero-length flight that lands, and
+                // puts its units down, on the update after the strike
+                let crate_drops = matches!(d.delivery.as_deref(), Some(SpellShape::Projectile { spawn: Some(_), .. }));
+                if d.pick == crate::card::StrikePick::AreaCentre && crate_drops {
+                    t.drop = first.map(|f| f + 1);
+                }
+            }
+            (spell::SpellMotion::Scheduled { born, fired, .. }, Some(SpellShape::ScheduledArea { life_ms, schedule })) => {
+                // as spell.rs `step_spells` dates them: an entry is due on the update its delay's ticks (one more for an
+                // own spawn) have passed since `born`; the area goes on the update its life's ticks run out
+                let delays: Vec<i32> = schedule.iter().filter(|e| e.via != crate::card::SpawnVia::OwnSpawn).map(|e| e.delay_ms).collect();
+                let mut a = 0usize;
+                let mut next: Option<u32> = None;
+                for (k, e) in schedule.iter().enumerate() {
+                    let own = e.via == crate::card::SpawnVia::OwnSpawn;
+                    let at = a;
+                    if !own {
+                        a += 1;
+                    }
+                    if *fired & (1 << k) != 0 {
+                        continue;
+                    }
+                    let delay = if own { e.delay_ms } else { sub_action_delay_ms(c, &delays, at) };
+                    let due = born + spell::delay_ticks(c, delay) + u32::from(own);
+                    next = Some(next.map_or(due, |n| n.min(due)));
+                }
+                t.left = Some(from_now(born + spell::delay_ticks(c, *life_ms).max(1) - 1));
+                t.drop = next.map(from_now);
+            }
+            (spell::SpellMotion::Volley { delay_ms, arrows, .. }, Some(SpellShape::Projectile { speed, .. })) => {
+                let steps = arrows.iter().map(|a| steps_to(c.projectile_step, a.pos, a.aim, speed * mult, a.frac, s.team)).max().unwrap_or(0);
+                t.left = Some(ticks(*delay_ms) + steps);
+                t.flight_total = Some(u32::from(s.flown) + steps);
+            }
+            _ => {}
+        }
+        Some(t)
+    }
+
+    /// THE LEAP TICKS UNIT `i` (an entity slot) STILL TAKES: a river jump's to its landing (its route's last node, the
+    /// landing test of jump16402.rs `landed` after each JumpSpeed step), a dash's to its goal (`dash_goal`, at the dash's
+    /// JumpSpeed). For a reader (`progress_json`); None for a slot that is not a live unit in one.
+    pub fn leap_ticks_left(&self, i: usize) -> Option<u32> {
+        if !*self.ents.alive.get(i)? {
+            return None;
+        }
+        let def = self.cfg.cards.get(self.ents.card[i]);
+        let k = crate::fixed::SUBTILE_PER_MILLITILE;
+        let native = |to: Vec2| -> i32 {
+            let (dx, dy) = (((to.x - self.ents.pos[i].x) / k) as i64, ((to.y - self.ents.pos[i].y) / k) as i64);
+            isqrt(dx * dx + dy * dy) as i32
+        };
+        if self.ents.jumping[i] {
+            let (jump, node) = (def.jump?, *self.ents.route[i].last()?);
+            if jump.speed <= 0 {
+                return None;
+            }
+            let mut d = native(node);
+            for n in 1..=10_000u32 {
+                d = (d - jump.speed).max(0);
+                if crate::jump16402::landed((d, 0), (0, 0), jump.speed) {
+                    return Some(n);
+                }
+            }
+            return Some(10_000);
+        }
+        if self.ents.dash_state.get(i) == Some(&DashState::Dashing) {
+            let dash = def.dash.as_ref()?;
+            let c = &self.cfg.calib;
+            // a timed dash (the Mega Knight's) ends DASH_BLOW_TO_END_TICKS after its blow, DashConstantTime after it started
+            if let Some(ct) = dash.constant_time_ms {
+                let end = self.ents.dash_mark.get(i)? + (ct / c.tick_ms.max(1)) as u32 + DASH_BLOW_TO_END_TICKS;
+                return Some(end.max(self.tick) - self.tick + 1);
+            }
+            // the Bandit's: two half steps a tick toward its goal, until its target stands in its range (where it stands
+            // now: an estimate while it moves) or the goal is reached
+            let k = crate::fixed::SUBTILE_PER_MILLITILE;
+            let goal = *self.ents.dash_goal.get(i)?;
+            let (goal, mut p) = ((goal.x / k, goal.y / k), (self.ents.pos[i].x / k, self.ents.pos[i].y / k));
+            let target = self.ents.dash_target.get(i).copied().flatten().filter(|t| self.ents.is_alive(*t));
+            for n in 1..=10_000u32 {
+                for _ in 0..2 {
+                    let (q, arrived) = crate::move16402::dash_half_step(p, goal, dash.speed / 2);
+                    p = q;
+                    let reached = target.is_some_and(|t| {
+                        let ti = t.index as usize;
+                        target::in_attack_range(c, Vec2::new(p.0 * k, p.1 * k), def.range, self.ents.radius[i], self.ents.pos[ti], self.ents.radius[ti])
+                    });
+                    if reached || arrived {
+                        return Some(n);
+                    }
+                }
+            }
+            return Some(10_000);
+        }
+        None
     }
 
     fn elapsed_ms(&self, ticks: u32) -> i64 {
@@ -21587,6 +21843,7 @@ impl BattleState {
     /// walk, and the unit walks on the tick its timer ends. A stun pauses it
     /// either way (status.STUN_PAUSES_DEPLOY_TIMER).
     fn deploy_countdown(&mut self) {
+        self.note_units(false);
         let dt = self.cfg.calib.tick_ms;
         let paused_by_stun = self.cfg.calib.stun_pauses_deploy;
         // rider.DEPLOY = mirror_mount: a rider's timer is its mount's, copied after the loop
@@ -22715,6 +22972,7 @@ impl BattleState {
             motion: spell::SpellMotion::Flight { pos, aim: pos, frac: Vec2::default(), delay_ms: ticks * self.cfg.calib.tick_ms },
             depth: 0,
             flown: 0,
+            uid: 0,
         });
     }
 
@@ -24546,7 +24804,7 @@ impl BattleState {
             let at = Vec2::new(pos.x + offset.x, pos.y + offset.y);
             // spawner.EVO_BARREL_DROP_TICK = client16402_tick_later: a tick later (client 16.402: t974 -> t988).
             let later = if self.evo_barrel_later() { tick } else { 0 };
-            let drop = Spell { team, card: b.extra.unit, level, damage, pulse: 0, motion: spell::SpellMotion::Flight { pos: at, aim: at, frac: Vec2::default(), delay_ms: fuse_ms + tick + later }, depth: 0, flown: 0 };
+            let drop = Spell { team, card: b.extra.unit, level, damage, pulse: 0, motion: spell::SpellMotion::Flight { pos: at, aim: at, frac: Vec2::default(), delay_ms: fuse_ms + tick + later }, depth: 0, flown: 0, uid: 0 };
             // spawner.BARREL_DROP_POINT = client15535_after_move: the drop waits for the barrel's step (`barrel_settle`).
             // PLANT (regression) barrel_point_before_move: the new arm drops from the Status-phase point.
             #[cfg(not(clash_plant = "barrel_point_before_move"))]
@@ -25617,6 +25875,7 @@ impl BattleState {
                 bounce: None,
                 pancake: false,
                 doom_eta: None,
+                tag: ObjTag::OTHER,
             });
         }
     }
@@ -25675,6 +25934,7 @@ impl BattleState {
             bounce: None,
             pancake: false,
             doom_eta: None,
+            tag: ObjTag::OTHER,
         });
     }
 
@@ -28380,6 +28640,7 @@ impl BattleState {
                         trail: None,
                         chain: None,
                         bounce: None,
+                        tag: ObjTag::OTHER,
                     });
                 }
                 self.chef[t] = ChefCook::default();
@@ -37198,7 +37459,7 @@ impl BattleState {
         } else {
             spell::SpellMotion::Rolling { pos: start, travelled: 0, len, hit: Vec::new() }
         };
-        Some(Spell { team, card: rr.log, level: r.level, damage, pulse: 0, motion, depth: 0, flown: 0 })
+        Some(Spell { team, card: rr.log, level: r.level, damage, pulse: 0, motion, depth: 0, flown: 0, uid: 0 })
     }
 
     /// A PLAY OF A CARD OF A HERO TOMBSTONE'S CARD GROUP (its base, or the form itself), from every path that puts a card's
@@ -37332,7 +37593,7 @@ impl BattleState {
                     if let Some(SpellShape::Projectile { hit: Some(h), .. }) = self.cfg.cards.get(card).deploy_projectile.as_ref().map(|x| &x.shape) {
                         let damage = self.cfg.cards.scaled(card, level, h.damage).expect("the mount's level is validated at try_new");
                         // Landing a tick on: measured, the Knight's loss on P + 12, the mount's first frame P + 1.
-                        self.spells.push(Spell { team, card, level, damage, pulse: 0, motion: spell::SpellMotion::Flight { pos: at, aim: at, frac: Vec2::default(), delay_ms: dt }, depth: 0, flown: 0 });
+                        self.spells.push(Spell { team, card, level, damage, pulse: 0, motion: spell::SpellMotion::Flight { pos: at, aim: at, frac: Vec2::default(), delay_ms: dt }, depth: 0, flown: 0, uid: 0 });
                     }
                 }
             }
@@ -37969,6 +38230,7 @@ impl BattleState {
                         motion: spell::SpellMotion::Flight { pos, aim: pos, frac: Vec2::default(), delay_ms: fuse_ms },
                         depth: 0,
                         flown: 0,
+                        uid: 0,
                     });
                     continue;
                 }
@@ -39267,7 +39529,7 @@ impl BattleState {
         let o = self.evo_barrel_offset(team, b.extra_offset_x, b.extra_offset_y);
         let at = Vec2::new(dead_at.x + o.x, dead_at.y + o.y);
         let later = if self.evo_barrel_later() { self.cfg.calib.tick_ms } else { 0 };
-        Some(Spell { team, card: b.extra.unit, level, damage, pulse: 0, motion: spell::SpellMotion::Flight { pos: at, aim: at, frac: Vec2::default(), delay_ms: fuse_ms + later }, depth: 0, flown: 0 })
+        Some(Spell { team, card: b.extra.unit, level, damage, pulse: 0, motion: spell::SpellMotion::Flight { pos: at, aim: at, frac: Vec2::default(), delay_ms: fuse_ms + later }, depth: 0, flown: 0, uid: 0 })
     }
 
     /// combat.CUBE_LOSS_WAIT = client16635_cube_waits: the units of every Hero Ice Wizard's ice cube (card.rs
@@ -42042,7 +42304,7 @@ impl BattleState {
                     #[cfg(not(clash_plant = "ability_bomb_fuse_unread"))]
                     let fuse_ms = fuse_ms + if self.cfg.calib.ability_bomb_fuse == AbilityBombFuse::Client16402TwoTicksAfterFuse { self.cfg.calib.tick_ms } else { 0 };
                     let damage = self.cfg.cards.scaled(l.bomb, lvl, bomb.death_damage).expect("the bomb's level is validated at try_new");
-                    self.spells.push(Spell { team, card: l.bomb, level: lvl, damage, pulse: 0, motion: spell::SpellMotion::Flight { pos, aim: pos, frac: Vec2::default(), delay_ms: fuse_ms }, depth: 0, flown: 0 });
+                    self.spells.push(Spell { team, card: l.bomb, level: lvl, damage, pulse: 0, motion: spell::SpellMotion::Flight { pos, aim: pos, frac: Vec2::default(), delay_ms: fuse_ms }, depth: 0, flown: 0, uid: 0 });
                     self.warps.lanes.retain(|r| r.id != hero);
                     self.warps.lanes.push(LaneRun { id: hero, made: self.tick });
                 }
@@ -47402,6 +47664,10 @@ struct Snapshot {
     command_delay_ticks: [u32; 2],
     #[serde(default)]
     commands: Vec<PendingCommand>,
+    /// `BattleState::read_tags`. Added after 0.1.65; `default` (nothing tagged: the next tick's end tags it), skipped
+    /// when unset.
+    #[serde(default, skip_serializing_if = "ReadTags::is_unset")]
+    read_tags: ReadTags,
     state_hash: u64,
 }
 
@@ -47423,6 +47689,67 @@ fn wears_finish_override(cards: &CardDb, e: &Entities, i: usize) -> bool {
         crate::card::AbilityAction::FormWhileBuff { buff, finish_override: true } => e.buff_slots(i).iter().any(|s| !s.is_empty() && s.id - 1 == buff),
         _ => false,
     })
+}
+
+/// THE READERS' TAGS (`BattleState::read_tags`, kept by `tag_for_readers` at each tick's end): what a reader of the
+/// state asks for and no phase needs. Not in the state hash. `next_uid`: the next stable id a shot or spell object takes
+/// (0 reads as 1). Per entity slot, for the occupant of generation `gen[i]`: `deploy_total_ms`, the largest deploy timer
+/// it has shown at a tick's end while deploying (its deploy time as it came out, a re-deploy's when one restarts it; 0
+/// once deployed), and `leap_ticks`, the tick ends it has stood through in a river jump (entity.rs `jumping`) or a dash
+/// (`DashState::Dashing`), 0 out of one.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ReadTags {
+    #[serde(default)]
+    pub next_uid: u32,
+    #[serde(default)]
+    pub gen: Vec<u32>,
+    #[serde(default)]
+    pub deploy_total_ms: Vec<i32>,
+    #[serde(default)]
+    pub leap_ticks: Vec<u16>,
+}
+
+/// A SPELL OBJECT'S CLOCKS FOR A READER (`BattleState::spell_timing`), each in ticks still to run, counting the tick its
+/// event happens on (1 = the next tick); None where the object's motion has no such clock.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SpellTiming {
+    /// Until it ends: a flight's or a roll's arrival (a wave's wait included), an area's life, a fuse, a strike area's
+    /// life, a scheduled area's life; 1 for a one-shot area.
+    pub left: Option<u32>,
+    /// A flight's whole flight: the ticks it has moved (`Spell::flown`) and the steps still to its aim (its wait left out).
+    pub flight_total: Option<u32>,
+    /// Until it puts units down: a flight or a roll that carries a spawn (the Goblin Barrel, the Barbarian Barrel) at its
+    /// arrival, a scheduled area (the Graveyard) at its next entry, a centre-aimed strike area (the Royal Delivery) at the
+    /// strike that makes its crate (the crate's own flight follows), a fuse that ends in a summon.
+    pub drop: Option<u32>,
+}
+
+/// THE STEPS `combat::projectile_advance` takes from `pos` to `aim` at `speed` a step under `law` (at least 1: a
+/// zero-length leg arrives on its first step), capped at 10,000.
+fn steps_to(law: ProjectileStep, mut pos: Vec2, aim: Vec2, speed: i32, mut frac: Vec2, team: Team) -> u32 {
+    for n in 1..=10_000u32 {
+        pos = combat::projectile_advance(law, pos, aim, speed.max(1), &mut frac, team);
+        if pos == aim {
+            return n;
+        }
+    }
+    10_000
+}
+
+impl ReadTags {
+    pub fn is_unset(&self) -> bool {
+        *self == ReadTags::default()
+    }
+
+    /// The deploy total and leap ticks of the occupant of entity slot `i` at generation `generation`: (0, 0) for a slot
+    /// not tagged for that occupant yet.
+    pub fn of(&self, i: usize, generation: u32) -> (i32, u16) {
+        if self.gen.get(i) == Some(&generation) {
+            (self.deploy_total_ms[i], self.leap_ticks[i])
+        } else {
+            (0, 0)
+        }
+    }
 }
 
 /// A card only a play resolves (`BattleState::resolve_play`): the Mirror, a variant card. Never an entity, a cast, a
@@ -47451,7 +47778,7 @@ pub fn barrage_spells(cards: &CardDb, calib: &Calib, b: &crate::card::BarrageDef
         .map(|k| {
             let pos = Vec2::new(k.x, at.y + fwd * k.ahead);
             let ticks = k.life_ms / calib.tick_ms.max(1) + BARRAGE_LAND_EXTRA_TICKS;
-            Spell { team, card, level, damage, pulse: 0, motion: spell::SpellMotion::Flight { pos, aim: pos, frac: Vec2::default(), delay_ms: ticks * calib.tick_ms }, depth: 0, flown: 0 }
+            Spell { team, card, level, damage, pulse: 0, motion: spell::SpellMotion::Flight { pos, aim: pos, frac: Vec2::default(), delay_ms: ticks * calib.tick_ms }, depth: 0, flown: 0, uid: 0 }
         })
         .collect()
 }
@@ -48480,6 +48807,7 @@ impl BattleState {
             ladder_asks: self.ladder_asks.clone(),
             command_delay_ticks: c.command_delay_ticks,
             commands: self.commands.clone(),
+            read_tags: self.read_tags.clone(),
             state_hash: self.state_hash(),
         };
         #[cfg(clash_plant = "save_drops_path_grid")]
@@ -48801,6 +49129,7 @@ impl BattleState {
             deflects: snap.deflects,
             ladder_asks: snap.ladder_asks,
             commands: snap.commands,
+            read_tags: snap.read_tags,
             commands_run: Vec::new(),
             running_command: false,
             mana_unit: snap.mana_unit,

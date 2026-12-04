@@ -54,9 +54,14 @@ data/derived/*
 # The 16.635 client's table (build 160635007, the 2026-11-03 Play update, with its content 16.635.8): what a capture
 # stamped 16.635.8 is scored against (cards.CARD_TABLE = client160635007_20261103). Same ruling, same category.
 !data/derived/cards-160635007-20261103.json
-# The 17.456 client's table (build 172612006, content 17.456.261206): its buffs per hit, the Barbarian King appended
+# The 17.456 client's table (build 172612006, content 17.456.261209): its buffs per hit, the Barbarian King appended
 # (cards.CARD_TABLE = client172612006, client_arms("17.456")). Same ruling, same category.
 !data/derived/cards-172612006.json
+# The flight columns of the three embedded tables' clients (tools/extract_flight.py: each unit row's ProjectileStartZ,
+# each projectile row's Gravity), read by the bindings' Battle.progress_json alone. Same ruling, same category.
+!data/derived/flight-15.535.json
+!data/derived/flight-160635007-20261103.json
+!data/derived/flight-172612006.json
 
 # Ground-truth traces (large; not distributed). The PREFIX, not the exact path: a
 # byte-identical copy at data/oracle-native-2026-09-18-backup/ sat untracked for five

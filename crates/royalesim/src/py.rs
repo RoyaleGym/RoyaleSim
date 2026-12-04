@@ -152,7 +152,7 @@ use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 use std::fmt::Write as _;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 /// The calibration.json and arena.json this extension was COMPILED with
@@ -591,6 +591,175 @@ pub struct Battle {
     state: Option<BattleState>,
     /// Every delayed command that ran or was dropped during the last `step` (`step_commands_run`).
     step_commands: Vec<(u32, i64, String, i64, u8)>,
+    /// What `progress_json` names, built once from the card table (`read_names`).
+    reads: Arc<ReadNames>,
+}
+
+/// THE FLIGHT COLUMNS of each embedded card table's client (tools/extract_flight.py: each unit row's ProjectileStartZ,
+/// each projectile row's Gravity), read by `progress_json` alone: no rule of the engine reads them.
+const FLIGHT_15535_JSON: &str = include_str!("../../../data/derived/flight-15.535.json");
+const FLIGHT_160635007_20261103_JSON: &str = include_str!("../../../data/derived/flight-160635007-20261103.json");
+const FLIGHT_172612006_JSON: &str = include_str!("../../../data/derived/flight-172612006.json");
+
+/// The flight columns of `table`'s client, or None for a table that has none (client160402017, read from a checkout only).
+fn flight_text(table: crate::state::CardTable) -> Option<&'static str> {
+    match table {
+        crate::state::CardTable::Client15535 => Some(FLIGHT_15535_JSON),
+        crate::state::CardTable::Client160635007Nov03 => Some(FLIGHT_160635007_20261103_JSON),
+        crate::state::CardTable::Client172612006 => Some(FLIGHT_172612006_JSON),
+        crate::state::CardTable::Client160402017Install => None,
+    }
+}
+
+/// The rows a SPELL CARD's objects stand for (`ReadNames::spell_rows`), from its card-table row: its projectile, the
+/// rolling projectile that projectile leaves (the Log's), its area effect object and the unit it summons (a bottle).
+#[derive(Default, Debug)]
+pub struct SpellRows {
+    flight: Option<String>,
+    roll: Option<String>,
+    area: Option<String>,
+    bottle: Option<String>,
+}
+
+/// WHAT `progress_json` NAMES (`read_names`), per CardDb index: the projectile row of the card's own attack
+/// (`shot_row`), and for a spell card the rows its objects stand for (`spell_rows`); and the flight columns of the
+/// table's client (`flight_text`), None for a table that has none.
+#[derive(Default, Debug)]
+pub struct ReadNames {
+    shot_row: Vec<Option<String>>,
+    spell_rows: Vec<Option<SpellRows>>,
+    start_z: Option<HashMap<String, i64>>,
+    gravity: Option<HashMap<String, i64>>,
+}
+
+impl ReadNames {
+    /// The projectile row of CardDb card `card`'s own attack, if it has one.
+    pub fn shot_row(&self, card: u16) -> Option<&str> {
+        self.shot_row.get(card as usize)?.as_deref()
+    }
+
+    /// Unit row `unit`'s ProjectileStartZ (0 when the row sets none); None when the table has no flight columns.
+    pub fn start_z(&self, unit: &str) -> Option<i64> {
+        self.start_z.as_ref().map(|m| m.get(unit).copied().unwrap_or(0))
+    }
+
+    /// Projectile row `row`'s Gravity (0 when the row sets none); None when the table has no flight columns.
+    pub fn gravity(&self, row: &str) -> Option<i64> {
+        self.gravity.as_ref().map(|m| m.get(row).copied().unwrap_or(0))
+    }
+}
+
+/// `ReadNames` from the card table's text (`text`, the table `db` was built from) and its client's flight columns.
+pub fn read_names(db: &CardDb, text: &str, table: crate::state::CardTable) -> Result<ReadNames, String> {
+    let doc: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("card table: {e}"))?;
+    let mut rows: HashMap<&str, &serde_json::Value> = HashMap::new();
+    for section in ["cards", "towers", "evolutions", "hero_forms"] {
+        for r in doc.get(section).and_then(|v| v.as_array()).into_iter().flatten() {
+            if let Some(n) = r.get("name").and_then(|n| n.as_str()) {
+                rows.entry(n).or_insert(r);
+            }
+        }
+    }
+    for (n, r) in doc.get("units").and_then(|v| v.as_object()).into_iter().flatten() {
+        rows.entry(n.as_str()).or_insert(r);
+    }
+    let name_at = |r: &serde_json::Value, path: &[&str]| -> Option<String> {
+        let mut v = r;
+        for k in path {
+            v = v.get(*k)?;
+        }
+        v.as_str().map(str::to_string)
+    };
+    let mut out = ReadNames::default();
+    for c in &db.cards {
+        let r = rows.get(c.name.as_str()).copied();
+        out.shot_row.push(r.and_then(|r| name_at(r, &["projectile", "name"])));
+        out.spell_rows.push(r.filter(|r| r.get("kind").and_then(|k| k.as_str()) == Some("spell")).map(|r| SpellRows {
+            flight: name_at(r, &["projectile", "name"]),
+            roll: name_at(r, &["projectile", "spawn_projectile", "name"]),
+            area: name_at(r, &["spell", "area_effect_object", "name"]),
+            bottle: name_at(r, &["spell", "summon", "character"]),
+        }));
+    }
+    if let Some(t) = flight_text(table) {
+        let f: serde_json::Value = serde_json::from_str(t).map_err(|e| format!("flight columns: {e}"))?;
+        let column = |k: &str| -> HashMap<String, i64> {
+            f.get(k).and_then(|v| v.as_object()).into_iter().flatten().filter_map(|(n, v)| Some((n.clone(), v.as_i64()?))).collect()
+        };
+        out.start_z = Some(column("start_z"));
+        out.gravity = Some(column("gravity"));
+    }
+    Ok(out)
+}
+
+/// THE PROGRESS OF WHAT IS UNDER WAY, for `progress_json` (whose doc lists the keys): every shot, spell object and unit,
+/// each list in `state_json`'s order.
+pub fn progress_json_text(s: &BattleState, reads: &ReadNames) -> String {
+    use serde_json::{json, Value};
+    let cards = s.cards();
+    let uid_of = |id: EntityId| s.entity(id).map_or(-1, |e| (e.team_seq as i64) * 2 + e.team as i64);
+    let opt = |v: Option<u32>| v.map_or(Value::Null, |v| json!(v));
+    let mut shots = Vec::with_capacity(s.projectiles().len());
+    for (k, p) in s.projectiles().iter().enumerate() {
+        let firer = p.firer_card.filter(|c| (*c as usize) < cards.cards.len());
+        let row = firer.filter(|_| !p.tag.other_row).and_then(|c| reads.shot_row[c as usize].clone());
+        let start_z = reads.start_z.as_ref().zip(firer).map(|(m, c)| m.get(&cards.get(c).unit_name).copied().unwrap_or(0));
+        let gravity = reads.gravity.as_ref().zip(row.as_ref()).map(|(m, r)| m.get(r).copied().unwrap_or(0));
+        let flown = u32::from(p.tag.flown);
+        let total = flown + s.shot_steps_left(k).unwrap_or(0);
+        let z = start_z.zip(gravity).map(|(z0, g)| crate::combat::arc_height(z0, g, i64::from(flown), i64::from(total)));
+        shots.push(json!({
+            "uid": p.tag.uid,
+            // the uid noted when the shot was tagged, kept after the firer is gone; a shot put down since the last tick
+            // reads its firer live
+            "firer_uid": if p.tag.uid != 0 { p.tag.firer_uid.map_or(-1, i64::from) } else { p.firer.map_or(-1, uid_of) },
+            "row": row,
+            "start_z": start_z,
+            "gravity": gravity,
+            "ticks_flown": flown,
+            "total_ticks": total,
+            "z": z,
+        }));
+    }
+    let mut spells = Vec::with_capacity(s.spells().len());
+    for (k, sp) in s.spells().iter().enumerate() {
+        let t = s.spell_timing(k).unwrap_or_default();
+        let rows = reads.spell_rows.get(sp.card as usize).and_then(Option::as_ref).filter(|_| sp.depth == 0);
+        let (row, flies) = match (&sp.motion, rows) {
+            (SpellMotion::Flight { .. } | SpellMotion::Airborne { .. } | SpellMotion::Volley { .. }, Some(r)) => (r.flight.clone(), true),
+            (SpellMotion::Rolling { .. }, Some(r)) => (r.roll.clone().or_else(|| r.flight.clone()), false),
+            (SpellMotion::Area { .. } | SpellMotion::Pulsing(_) | SpellMotion::Strikes { .. } | SpellMotion::Scheduled { .. }, Some(r)) => (r.area.clone(), false),
+            (SpellMotion::Fuse { .. }, Some(r)) => (r.bottle.clone(), false),
+            _ => (None, false),
+        };
+        let gravity = reads.gravity.as_ref().zip(row.as_ref().filter(|_| flies)).map(|(m, r)| m.get(r).copied().unwrap_or(0));
+        let flight = matches!(sp.motion, SpellMotion::Flight { .. } | SpellMotion::Volley { .. });
+        spells.push(json!({
+            "uid": sp.uid,
+            "row": row,
+            "depth": sp.depth,
+            "left_ticks": opt(t.left),
+            "ticks_flown": if flight { json!(sp.flown) } else { Value::Null },
+            "total_ticks": opt(t.flight_total),
+            "gravity": gravity,
+            "drop_ticks": opt(t.drop),
+        }));
+    }
+    let tags = s.read_tags();
+    let mut units = Vec::new();
+    for e in s.entities() {
+        let i = e.id.index as usize;
+        let (total, leap) = tags.of(i, e.id.generation);
+        let left = s.leap_ticks_left(i);
+        units.push(json!({
+            "uid": (e.team_seq as i64) * 2 + e.team as i64,
+            "deploy_ms": e.deploy_ms.max(0),
+            "deploy_total_ms": if e.deploy_ms > 0 { total.max(e.deploy_ms) } else { 0 },
+            "leap_ticks": if left.is_some() { leap } else { 0 },
+            "leap_left_ticks": opt(left),
+        }));
+    }
+    json!({"tick": s.tick_count(), "projectiles": shots, "spells": spells, "entities": units}).to_string()
 }
 
 /// One `step_commands_run` row: (tick, team, kind, what, reason).
@@ -1673,7 +1842,8 @@ impl Battle {
         }
         let id_of_idx = ids_of_indices(&db, &catalogue);
         let (unit_types, unit_type_of_idx) = unit_types_of(&db);
-        Ok(Battle { cards: Arc::new(db), catalogue, id_of_idx, unit_types, unit_type_of_idx, slot_of_k, path_search, ground_y_clamp, ground_deploy_point, death_spawn_pushback, tap_snap, level, tower_level, calib, table_fnv1a64, calib_overrides, command_delay_ticks: [0, 0], state: None, step_commands: Vec::new() })
+        let reads = Arc::new(read_names(&db, &text, table).map_err(BuildError::Runtime)?);
+        Ok(Battle { cards: Arc::new(db), catalogue, id_of_idx, unit_types, unit_type_of_idx, slot_of_k, path_search, ground_y_clamp, ground_deploy_point, death_spawn_pushback, tap_snap, level, tower_level, calib, table_fnv1a64, calib_overrides, command_delay_ticks: [0, 0], state: None, step_commands: Vec::new(), reads })
     }
 
     /// `catalogue_json`'s body, with no Python type in it (`build` says why).
@@ -2589,6 +2759,34 @@ impl Battle {
     fn cycle_queue(&self, team: i64) -> PyResult<Vec<i64>> {
         let t = team_of(team).ok_or_else(|| PyValueError::new_err(format!("team {team} is not 0 or 1")))?;
         Ok(self.s()?.cycle_queue(t).into_iter().map(|i| self.id_of_idx[i as usize] as i64).collect())
+    }
+
+    /// THE PROGRESS OF WHAT IS UNDER WAY, as JSON text: `{"tick", "projectiles", "spells", "entities"}`, each list in
+    /// `state_json`'s order for that key, so row k here is row k there. Read-only, nothing hashed; ticks count the tick an
+    /// event happens on (1 = the next tick).
+    ///
+    /// projectiles: `uid` a stable id (unique across shots and spell objects; 0 for a shot put down since the last
+    /// tick), `firer_uid` the firing unit's uid, kept after it is gone (-1 for a shot with no firer), `row` the shot's
+    /// projectile row (null for a shot
+    /// made from another row than its firer's attack: a hook, a spear, a pancake...), `start_z` the firer's
+    /// ProjectileStartZ and `gravity` the row's Gravity (null where the card table carries no flight columns),
+    /// `ticks_flown`, `total_ticks` (flown plus the steps left to its aim: for a homing shot, to where its target stood
+    /// at its last step) and `z`, its height, native units, by the arc law combat.rs `arc_height`. That law is measured
+    /// on the client's deflect catches for three firers only (the Princess Tower, the Ice Wizard, the Cannon); for every
+    /// other shot, and most of all a spell's high arc, it is the table's columns read through it, not measured.
+    ///
+    /// spells: `uid`, `row` the row the object stands for (its card's projectile, rolling projectile, area effect object
+    /// or summoned bottle; null below the card's own shape and for an object a unit made), `depth`, `left_ticks` until
+    /// it ends, `ticks_flown` and `total_ticks` for a flight, `gravity` for a flying row, `drop_ticks` until it puts
+    /// units down (state.rs `SpellTiming` says which objects do). null where the object has no such clock.
+    ///
+    /// entities: `uid`, `deploy_ms` left, `deploy_total_ms` the deploy time it came out with (a re-deploy's when one
+    /// restarts it; 0 once deployed), and for a unit mid river-jump or mid-dash `leap_ticks` in it and `leap_left_ticks`
+    /// to its landing (0 and null out of one; a dash without a fixed time ends where its target stands in its range,
+    /// read where the target stands now). A spawned unit's fall (a Goblin Barrel's Goblins, the Mega Knight's spawn
+    /// jump) is its deploy: there is no separate fall.
+    fn progress_json(&self) -> PyResult<String> {
+        Ok(progress_json_text(self.s()?, &self.reads))
     }
 
     /// How catalogue card `card_id` stands to `reset`'s `spells_in_flight` (spell.rs `in_flight_kind`): "flies" (it can

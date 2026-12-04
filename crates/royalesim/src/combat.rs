@@ -284,6 +284,45 @@ pub struct Projectile {
     /// `default` so a snapshot saved before it still loads, skipped when None, hashed only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doom_eta: Option<(EntityId, i32)>,
+    /// FOR READERS ONLY (py.rs `projectile_rows`): the shot's stable id and its ticks in flight, kept by state.rs
+    /// `tag_for_readers` at each tick's end, and whether it flies on another row than its firer's own attack (`ObjTag`).
+    /// Nothing the simulation does reads it, so it is NOT in the state hash. `default` so a snapshot saved before it
+    /// still loads (its shots are tagged at the next tick's end), skipped when unset.
+    #[serde(default, skip_serializing_if = "ObjTag::is_unset")]
+    pub tag: ObjTag,
+}
+
+/// A SHOT'S READER TAG (`Projectile::tag`). `uid`: its stable id, unique in the battle across shots and spell objects
+/// (state.rs `ReadTags::next_uid`), 0 until the end of the tick that made it (or, for one put down between ticks, the
+/// start of the next). `flown`: the tick ends it has stood through since then, the steps it has taken. `other_row`: made from another row than its firer's own attack (a hook, a spear,
+/// a pancake, an enchant, a net, a rocket, a power copy, a spark, a deflected return), set where it is made; such a shot
+/// reports no row name.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct ObjTag {
+    #[serde(default)]
+    pub uid: u32,
+    #[serde(default)]
+    pub flown: u16,
+    #[serde(default)]
+    pub other_row: bool,
+    /// The firing unit's uid (team_seq x 2 + team) as it was when the shot was tagged, kept after the firer is gone;
+    /// None for a shot with no firer, or whose firer was gone by then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub firer_uid: Option<u32>,
+}
+
+impl ObjTag {
+    /// A shot made from another row than its firer's own attack (`other_row`).
+    pub const OTHER: ObjTag = ObjTag { uid: 0, flown: 0, other_row: true, firer_uid: None };
+
+    pub fn is_unset(&self) -> bool {
+        *self == ObjTag::default()
+    }
+
+    /// The tag of a shot made from shot `p` (a bounce, a chain hop): a new id, the same kind of row.
+    pub fn copied(p: &ObjTag) -> ObjTag {
+        ObjTag { other_row: p.other_row, ..ObjTag::default() }
+    }
 }
 
 /// A spear's trail (`Projectile::trail`): the thrower's card and level (the area is the card's `projectile_area`), the
@@ -788,6 +827,7 @@ fn power_copies(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, ti: us
             hits_ground: pw.side.shot.hits_ground,
             frac: Vec2::default(),
             straight: Some(Straight { origin: pos, reach: pw.side.shot.reach, push, push_all, only_enemies: pw.side.shot.only_enemies, hold: 1, period: 0, start: 0, t: 0, hit: Vec::new(), stop_on_hit: false, thrower: None, rate_ms: 0 }),
+            tag: ObjTag::OTHER,
             ..middle.clone()
         });
     }
@@ -1531,6 +1571,7 @@ pub fn fire(
             bounce: None,
             pancake: false,
             doom_eta: None,
+            tag: ObjTag::OTHER,
         });
         return;
     }
@@ -1746,6 +1787,7 @@ pub fn fire(
                         bounce: None,
                         pancake: false,
                         doom_eta: None,
+                        tag: ObjTag::default(),
                     };
                     // THE CREATION TICK'S TEST (a one-way shot born on its launch point): the
                     // launch point against the start-of-tick positions, measured on client
@@ -1920,6 +1962,7 @@ pub fn fire(
             bounce: card.evo.as_ref().and_then(|v| v.bounce).map(|b| BounceHop { left: b.count, range: b.range, from: pos, hit: Vec::new() }),
             pancake: false,
             doom_eta: None,
+            tag: ObjTag::default(),
         });
         return;
     }
@@ -2209,6 +2252,7 @@ pub fn launch_hook(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, tar
         bounce: None,
         pancake: false,
         doom_eta: None,
+        tag: ObjTag::OTHER,
     });
 }
 
@@ -2807,8 +2851,17 @@ fn flight_height(cards: &CardDb, p: &Projectile, np: Vec2, tp: Vec2) -> Option<i
     };
     let total = (native(tp, start) / speed).max(1);
     let t = native(np, start) / speed;
-    let (z0, g) = (i64::from(start_z), i64::from(gravity));
-    Some((t - total) * t * (g * -500 / 1000) + -z0 * t / total + z0)
+    Some(arc_height(i64::from(start_z), i64::from(gravity), t, total))
+}
+
+/// THE ARC LAW combat.DEFLECT_CATCH = client16635_flight_height fits (`flight_height`): the height, native units, of a
+/// shot that left from height `z0` with its row's Gravity `g`, `t` of its `total` whole ticks of flight in: `z0` less the
+/// share t / total of it, plus (t less total) t times g x -500 / 1000, each division truncated (`total` at least 1).
+/// Measured on the client's deflect catches for three firers only (`DEFLECT_FLIGHT_ROWS`); the bindings' `progress_json`
+/// reads it for every shot, from the table's columns.
+pub fn arc_height(z0: i64, g: i64, t: i64, total: i64) -> i64 {
+    let total = total.max(1);
+    (t - total) * t * (g * -500 / 1000) + -z0 * t / total + z0
 }
 
 /// combat.DEFLECT_CATCH: does a deflecting champion's area (radius `r`, SUBTILES, about his point `tp`) reach shot `p`,
@@ -3081,7 +3134,7 @@ pub fn step_projectiles(
                         }
                     }
                     let hop = BounceHop { left: b.left - 1, range: b.range, from: p.aim, hit };
-                    released.borrow_mut().push(Projectile { pos: p.aim, aim: next, fixed: true, frac: Vec2::default(), fresh: false, bounce: Some(hop), ..p.clone() });
+                    released.borrow_mut().push(Projectile { pos: p.aim, aim: next, fixed: true, frac: Vec2::default(), fresh: false, bounce: Some(hop), tag: ObjTag::copied(&p.tag), ..p.clone() });
                 }
             }
         } else if alive {
@@ -3175,6 +3228,7 @@ pub fn step_projectiles(
                     doom_eta: None,
                     bonus: 0,
                     bonus_crown: 0,
+                    tag: ObjTag::OTHER,
                     ..p.clone()
                 });
             }
@@ -3218,7 +3272,7 @@ pub fn step_projectiles(
                     #[cfg(clash_plant = "evo_hop_at_once")]
                     let wait = 0; // PLANT (regression): the new arm's hops fly at once, as the old one's do.
                     let hop = ChainHop { left: c.left, radius: c.radius, hit, wait, evo: Some(EvoHop { n, shot: e.shot }) };
-                    let mut q = Projectile { pos: ents.pos[ti], target: next, aim: ents.pos[next.index as usize], frac: Vec2::default(), fresh: false, chain: Some(hop), ..p.clone() };
+                    let mut q = Projectile { pos: ents.pos[ti], target: next, aim: ents.pos[next.index as usize], frac: Vec2::default(), fresh: false, chain: Some(hop), tag: ObjTag::copied(&p.tag), ..p.clone() };
                     if n >= u16::from(d.strong) {
                         q.speed = d.weak_speed * calib.projectile_speed_to_subtiles_per_tick;
                         q.damage = p.firer_card.and_then(|f| cards.scaled(f, p.src_level, d.weak_damage).ok()).unwrap_or(d.weak_damage);
@@ -3236,7 +3290,7 @@ pub fn step_projectiles(
                     #[cfg(clash_plant = "chain_hop_no_wait")]
                     let wait = 0; // PLANT: the hop steps on the tick after the hit.
                     let hop = ChainHop { left: c.left - 1, radius: c.radius, hit, wait, evo: None };
-                    released.borrow_mut().push(Projectile { pos: ents.pos[ti], target: next, aim: ents.pos[next.index as usize], frac: Vec2::default(), fresh: false, chain: Some(hop), ..p.clone() });
+                    released.borrow_mut().push(Projectile { pos: ents.pos[ti], target: next, aim: ents.pos[next.index as usize], frac: Vec2::default(), fresh: false, chain: Some(hop), tag: ObjTag::copied(&p.tag), ..p.clone() });
                 }
             }
         } else if dead_hop_goes_on {
@@ -3255,7 +3309,7 @@ pub fn step_projectiles(
                     #[cfg(clash_plant = "dead_hop_uncounted")]
                     let left = c.left;
                     let hop = ChainHop { left, radius: c.radius, hit, wait: CHAIN_HOP_WAIT_TICKS, evo: None };
-                    released.borrow_mut().push(Projectile { pos: p.aim, target: next, aim: ents.pos[next.index as usize], frac: Vec2::default(), fresh: false, chain: Some(hop), ..p.clone() });
+                    released.borrow_mut().push(Projectile { pos: p.aim, target: next, aim: ents.pos[next.index as usize], frac: Vec2::default(), fresh: false, chain: Some(hop), tag: ObjTag::copied(&p.tag), ..p.clone() });
                 }
             }
         }
@@ -3385,6 +3439,7 @@ fn release_sparks(
             bounce: None,
             pancake: false,
             doom_eta: None,
+            tag: ObjTag::OTHER,
         };
         // combat.SPARK_LANDING_REACH = client16402_start_extra: on the landing tick the spark reaches ProjectileRadius +
         // ProjectileStartExtraRadius about the landing point; in flight, ProjectileRadius.
