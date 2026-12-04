@@ -3211,6 +3211,10 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("EMBEDDED_CARDS_JSON", crate::card::EMBEDDED_CARDS_JSON)?;
     m.add("EMBEDDED_CARDS_160635007_20261103_JSON", crate::card::EMBEDDED_CARDS_160635007_20261103_JSON)?;
     m.add("EMBEDDED_CARDS_172612006_JSON", crate::card::EMBEDDED_CARDS_172612006_JSON)?;
+    // each table's flight columns, so tests/test_ledger_build_step.py can tell a stale build from the files on disk
+    m.add("EMBEDDED_FLIGHT_15535_JSON", FLIGHT_15535_JSON)?;
+    m.add("EMBEDDED_FLIGHT_160635007_20261103_JSON", FLIGHT_160635007_20261103_JSON)?;
+    m.add("EMBEDDED_FLIGHT_172612006_JSON", FLIGHT_172612006_JSON)?;
     #[cfg(feature = "checkout-data")]
     m.add("BUILD_DATA_DIR", BUILD_DATA_DIR)?;
     m.add_function(wrap_pyfunction!(card_table_source, m)?)?;

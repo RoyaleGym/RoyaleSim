@@ -294,9 +294,9 @@ pub struct Projectile {
 
 /// A SHOT'S READER TAG (`Projectile::tag`). `uid`: its stable id, unique in the battle across shots and spell objects
 /// (state.rs `ReadTags::next_uid`), 0 until the end of the tick that made it (or, for one put down between ticks, the
-/// start of the next). `flown`: the tick ends it has stood through since then, the steps it has taken. `other_row`: made from another row than its firer's own attack (a hook, a spear,
-/// a pancake, an enchant, a net, a rocket, a power copy, a spark, a deflected return), set where it is made; such a shot
-/// reports no row name.
+/// start of the next). `flown`: the tick ends it has stood through since then, the steps it has taken. `other_row`:
+/// made from another row than its firer's own attack (a hook, a spear, a pancake, an enchant, a net, a rocket, a power
+/// copy, a spark, a deflected return), set where it is made; such a shot reports no row name.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ObjTag {
     #[serde(default)]

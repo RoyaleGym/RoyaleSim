@@ -47,7 +47,7 @@
 mod common;
 
 use common::*;
-use royalesim::combat::Projectile;
+use royalesim::combat::{ObjTag, Projectile};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::spell::SpellMotion;
 use royalesim::state::{BattleConfig, BattleState, LevelledSpawn};
@@ -430,9 +430,11 @@ fn a_unit_put_down_mid_deploy_deploys_as_a_played_one() {
 
 /// A shot as the copy compares it: its own fields, without the board's ids (target, firer), its point and carry, and its
 /// doomed-set ETA (targeting.DOOMED_ETA = client16635_launch_floor: a fired shot registers it on the first Target phase it
-/// stands through; a copy's registers on its next).
+/// stands through; a copy's registers on its next), nor its reader tag's id, steps flown and firer id (combat.rs
+/// `ObjTag`, which no rule reads): only whether it was made from another row than its firer's own attack.
 fn shot_fields(p: &Projectile) -> Projectile {
-    Projectile { pos: Vec2::default(), frac: Vec2::default(), fresh: false, target: EntityId::default(), firer: None, doom_eta: None, ..p.clone() }
+    let tag = ObjTag { other_row: p.tag.other_row, ..ObjTag::default() };
+    Projectile { pos: Vec2::default(), frac: Vec2::default(), fresh: false, target: EntityId::default(), firer: None, doom_eta: None, tag, ..p.clone() }
 }
 
 /// The tick, of `ticks`, on which the red Knight `k` held at `p` first loses hitpoints, and that loss.

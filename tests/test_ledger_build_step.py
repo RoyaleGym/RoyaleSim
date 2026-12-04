@@ -161,6 +161,14 @@ EMBEDDED = [
     # cards.CARD_TABLE = client172612006 (client_arms("17.456")).
     ("EMBEDDED_CARDS_172612006_JSON", ("data", "derived", "cards-172612006.json"), "json",
      "17.456 card table in every wheel built from it, silently"),
+    # Each table's flight columns (py.rs FLIGHT_*_JSON, tools/extract_flight.py), read by Battle.progress_json alone:
+    # no rule of the engine reads them, so a stale copy moves no battle, only the heights and arcs a reader is handed.
+    ("EMBEDDED_FLIGHT_15535_JSON", ("data", "derived", "flight-15.535.json"), "json",
+     "set of 15.535 shot heights and arcs in progress_json, silently"),
+    ("EMBEDDED_FLIGHT_160635007_20261103_JSON", ("data", "derived", "flight-160635007-20261103.json"), "json",
+     "set of 16.635 shot heights and arcs in progress_json, silently"),
+    ("EMBEDDED_FLIGHT_172612006_JSON", ("data", "derived", "flight-172612006.json"), "json",
+     "set of 17.456 shot heights and arcs in progress_json, silently"),
 ]
 
 
