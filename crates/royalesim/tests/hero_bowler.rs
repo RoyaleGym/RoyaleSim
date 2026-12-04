@@ -60,12 +60,17 @@ fn start_cfg(f: impl FnOnce(&mut BattleConfig), units: &[(&str, (i32, i32))]) ->
 
 /// `start_cfg` with the hero put and held at `at`.
 fn start_cfg_at(f: impl FnOnce(&mut BattleConfig), at: (i32, i32), units: &[(&str, (i32, i32))]) -> (BattleState, EntityId, Vec<(EntityId, Vec2)>) {
+    start_cfg_at_level(f, at, 11, units)
+}
+
+/// `start_cfg_at` with both sides' cards at `level` (the towers stay at 11).
+fn start_cfg_at_level(f: impl FnOnce(&mut BattleConfig), at: (i32, i32), level: i32, units: &[(&str, (i32, i32))]) -> (BattleState, EntityId, Vec<(EntityId, Vec2)>) {
     let mut cfg = config();
     f(&mut cfg);
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
-    cfg.card_level = [11, 11];
+    cfg.card_level = [level, level];
     cfg.tower_level = [11, 11];
     let mut s = BattleState::try_new(7, cfg).unwrap_or_else(|e| panic!("the deck does not load: {e}"));
     let lockout = s.config().calib.deploy_lockout_ticks as u32;
@@ -347,49 +352,55 @@ fn its_siege_shells_splash_their_own_2000() {
 /// once kept the hero's 100 (its boulder, BowlerProjectile, sets none). The hero's row sets no Damage, so its siege
 /// row's damage is its shell's, and so is its crown percent. Read off the tables of clients 16.635 and 17.456, each
 /// battle under its own client's calibration: the hero held 11000 short of red's left princess tower (out of the
-/// tower's 7500, inside the far entry's 11500), every shell takes 192 off the tower, half its 384 at level 11. The
-/// hero's own row keeps its boulder's 100. The 15.535.29 table this file's measurements ran is not regenerated.
-/// Plant: siege_crown_from_hero_row (the siege row takes the hero's 100: 384 a shell).
+/// tower's 7500, inside the far entry's 11500), every shell takes half its damage off the tower: 192 of 384 at level
+/// 11, and 307 of 613 at level 16, the half rounded up. Client 16.635 battles show the same at level 16: 16 of the 18
+/// crown tower drops on a siege shell's landing are 307 (the other two, 192 and 143, are neither a shell's half nor its
+/// whole), and the same shells took 613 off a troop. The hero's own row keeps its boulder's 100. The 15.535.29 and 16.402 tables are not
+/// regenerated: their siege rows still carry the boulder's 100.
+/// Plant: siege_crown_from_hero_row (the siege row takes the hero's 100: 384 a shell, 613 at level 16).
 #[test]
 fn its_siege_shells_take_half_their_damage_off_a_crown_tower() {
     use royalesim::card::CardDb;
     use royalesim::entity::EntityKind;
     use royalesim::state::CardTable;
     for table in [CardTable::Client160635007Nov03, CardTable::Client172612006] {
-        let db = CardDb::load_table(table).expect("the table");
-        let calib = calib_for_table(&db);
-        let (mut s, hero, _) = start_cfg_at(
-            |c| {
-                *c = BattleConfig::with_cards(db);
-                c.calib = calib;
-            },
-            (3500, 14500),
-            &[],
-        );
-        let cards = s.cards().clone();
-        let siege = cards.index("BowlerHero_Siege").expect("the siege form");
-        let own = cards.index("Bowler_hero").expect("the hero's row");
-        assert_eq!(cards.get(siege).crown_tower_damage_percent, 50, "{table:?}: the siege row's crown percent");
-        assert_eq!(cards.get(own).crown_tower_damage_percent, 100, "{table:?}: the hero's own row's");
-        let shell = cards.scaled(siege, 11, 150).unwrap();
-        assert_eq!(shell, 384, "{table:?}: the shell at level 11");
-        let tower = s.entities().find(|e| e.team == Team::Red && e.kind == EntityKind::PrincessTower && e.pos.x < n(9000, 0).x).expect("red's left princess tower");
-        assert_eq!(dist(tower.pos, n(3500, 14500)), 11000, "{table:?}: the scene drifted");
-        let (tid, mut hp) = (tower.id, tower.hp);
-        s.press_ability_button(Team::Blue, 0).expect("the press");
-        let mut drops = Vec::new();
-        let mut in_siege = false;
-        for _ in 0..200 {
-            s.tick();
-            in_siege |= s.entity(hero).expect("the hero").card_idx == siege;
-            let now = s.entity(tid).expect("the tower").hp;
-            if now != hp {
-                drops.push(hp - now);
-                hp = now;
+        for (level, full, half) in [(11, 384, 192), (16, 613, 307)] {
+            let db = CardDb::load_table(table).expect("the table");
+            let calib = calib_for_table(&db);
+            let (mut s, hero, _) = start_cfg_at_level(
+                |c| {
+                    *c = BattleConfig::with_cards(db);
+                    c.calib = calib;
+                },
+                (3500, 14500),
+                level,
+                &[],
+            );
+            let cards = s.cards().clone();
+            let siege = cards.index("BowlerHero_Siege").expect("the siege form");
+            let own = cards.index("Bowler_hero").expect("the hero's row");
+            assert_eq!(cards.get(siege).crown_tower_damage_percent, 50, "{table:?}: the siege row's crown percent");
+            assert_eq!(cards.get(own).crown_tower_damage_percent, 100, "{table:?}: the hero's own row's");
+            let shell = cards.scaled(siege, level, 150).unwrap();
+            assert_eq!(shell, full, "{table:?}: the shell at level {level}");
+            let tower = s.entities().find(|e| e.team == Team::Red && e.kind == EntityKind::PrincessTower && e.pos.x < n(9000, 0).x).expect("red's left princess tower");
+            assert_eq!(dist(tower.pos, n(3500, 14500)), 11000, "{table:?}: the scene drifted");
+            let (tid, mut hp) = (tower.id, tower.hp);
+            s.press_ability_button(Team::Blue, 0).expect("the press");
+            let mut drops = Vec::new();
+            let mut in_siege = false;
+            for _ in 0..200 {
+                s.tick();
+                in_siege |= s.entity(hero).expect("the hero").card_idx == siege;
+                let now = s.entity(tid).expect("the tower").hp;
+                if now != hp {
+                    drops.push(hp - now);
+                    hp = now;
+                }
             }
+            assert!(in_siege, "{table:?} level {level}: vacuous, the hero never stood in its siege");
+            assert!(drops.len() >= 2, "{table:?} level {level}: vacuous, {} shells landed on the tower", drops.len());
+            assert!(drops.iter().all(|d| *d == half), "{table:?} level {level}: every shell takes {half} of its {full} off the tower: {drops:?}");
         }
-        assert!(in_siege, "{table:?}: vacuous, the hero never stood in its siege");
-        assert!(drops.len() >= 2, "{table:?}: vacuous, {} shells landed on the tower", drops.len());
-        assert!(drops.iter().all(|d| *d == 192), "{table:?}: every shell takes half its 384 off the tower: {drops:?}");
     }
 }

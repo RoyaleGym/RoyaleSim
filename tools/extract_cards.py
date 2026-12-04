@@ -10207,8 +10207,11 @@ def siege_effect(h: Tables, name: str, subs: list, delays: list, units: dict, he
                 "projectile": shell, "damage": shell["damage"], "damage_source": f"projectiles.{shell['name']}.Damage",
                 "crown_tower_damage_percent": shell["crown_tower_damage_percent"],
                 "projectile_start_radius_milli": far["CustomProjectileStartRadius"], "action_graph": None})
-    rec["defaults_applied"] = [d for d in rec["defaults_applied"] if d != "crown_tower_damage_percent"
-                               or shell["crown_tower_damage_percent_raw"] is None]
+    # Its crown percent is a default as `norm_unit` lists one for a row whose damage is its shot's: when that shot (its
+    # shell) sets none, whatever the hero's boulder sets (first in the list, as `norm_unit` puts it).
+    rec["defaults_applied"] = [d for d in rec["defaults_applied"] if d != "crown_tower_damage_percent"]
+    if shell["crown_tower_damage_percent_raw"] is None:
+        rec["defaults_applied"].insert(0, "crown_tower_damage_percent")
     # Its splash is its shell's, as `norm_unit` reads a row with no AreaDamageRadius of its own: the hero's row sets
     # none, so the hero's 1800 is its boulder's Radius, and the siege's shells splash their own 2000.
     if unit_record(h, hero_unit)[1]["AreaDamageRadius"] is None:

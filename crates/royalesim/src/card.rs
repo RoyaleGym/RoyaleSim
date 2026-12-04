@@ -2077,7 +2077,8 @@ pub struct DecoyWarpDef {
 /// stands) and `rate` (its entries' HitSpeedMultiplier, an own buff) land for their time, its attack is held
 /// `no_attack_ms` (NO_ATTACK), and the hero becomes `unit` (state.rs `rebind_unit`, its target and swing kept): its row
 /// with the far entry's CustomRange, CustomSightRange, mortar shot (its Damage, splash and CrownTowerDamagePercent: on the
-/// 16.635 and 17.456 tables a crown tower takes half of each shell) and start radius. `reset_target_ms` on it drops its
+/// 16.635 and 17.456 tables a crown tower takes half of each shell; the 15.535.29 and 16.402 tables, made before
+/// `siege_effect` read the shell's splash and crown percent, keep the boulder's 1800 and 100) and start radius. `reset_target_ms` on it drops its
 /// target. Each swing's start picks the near entry (its shot from `near_start`) for a target within `near_range` (the
 /// attack reach's rule) and the far one for any other. At `buff`'s end the hero is its own row again, its target
 /// dropped, its entry 0.
