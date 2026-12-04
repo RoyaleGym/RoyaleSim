@@ -14224,6 +14224,24 @@ pub struct RageGhostRun {
     pub last_in: u32,
 }
 
+/// AN AREA THE ENGINE RUNS WITHOUT A SPELL OBJECT, as a reader sees it (`BattleState::reader_areas`; py.rs
+/// `progress_json`): its kind (ring, pulse, wind, taunt), the unit that made it and that unit's record, its side, its
+/// centre (subtiles), the tick it was made (None for a wind, which each attack restarts), its reach (subtiles: a ring's
+/// or a pulse's radius at its last update, a taunt's radius) or a wind's half-width and half-height, and the ticks it
+/// has still to run, the next one included.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReaderArea {
+    pub kind: &'static str,
+    pub owner: EntityId,
+    pub card: u16,
+    pub team: Team,
+    pub at: Vec2,
+    pub made: Option<u32>,
+    pub radius: Option<i32>,
+    pub half: Option<(i32, i32)>,
+    pub left_ticks: u32,
+}
+
 /// AN EVO TESLA'S RING UNDER WAY (card.rs `RingDef`; `ring_pass`): its Tesla, side, card and level (its damage's
 /// ladder), its point, the tick it was made and the enemies it has taken.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -21588,6 +21606,89 @@ impl BattleState {
             _ => {}
         }
         Some(t)
+    }
+
+    /// THE SLAPS' TARGETS IN FLIGHT (card.rs `SlapDef`; `slap_pass`), for a reader (`progress_json`): each target, the tick
+    /// whose Projectile phase lands it (its blow is cast there: `flight_ms` after its first step) and the point it lands
+    /// on, its steps still to come run by the pass's own rule from where it stands now. A target already landed is left
+    /// out. Not saved, not hashed.
+    pub fn slap_landings(&self) -> Vec<(EntityId, u32, Vec2)> {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        let tick_ms = self.cfg.calib.tick_ms.max(1);
+        let decel = crate::move16402::PUSHBACK_DECEL;
+        let mut out = Vec::new();
+        for r in self.slaps.runs.iter().filter(|r| r.phase == 2) {
+            let Some(t) = r.target.filter(|t| self.ents.is_alive(*t)) else { continue };
+            let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::Slap(d), .. }) = self.cfg.cards.get(self.ents.card[r.id.index as usize]).ability.as_ref() else { continue };
+            let land = 2 + d.flight_ms / tick_ms;
+            let at = r.mark + land as u32;
+            if self.tick > at {
+                continue;
+            }
+            let ti = t.index as usize;
+            let (rad, mut x) = (self.ents.radius[ti], self.ents.pos[ti].x);
+            // The pass of tick `self.tick` takes step k = self.tick - mark; step 0, the throw's tick, moves nothing.
+            for k in (self.tick - r.mark).max(1) as i32..=land {
+                let rem = crate::move16402::ladder_speed(d.push) - decel * k;
+                if rem < -decel {
+                    break;
+                }
+                x = (x + r.dir * rem.min(crate::card::SLAP_FLIGHT_STEP) * K).clamp(rad, self.cfg.arena.width - rad);
+            }
+            out.push((t, at, Vec2::new(x, self.ents.pos[ti].y)));
+        }
+        out
+    }
+
+    /// THE AREAS THE ENGINE RUNS WITHOUT A SPELL OBJECT (`ReaderArea`), for a reader (`progress_json`): the Evo Tesla's
+    /// rings (`ring_pass`), the Evo Electro Giant's pulses (`pulse_pass`), the Evo Baby Dragon's winds (`wind_pass`) and
+    /// the Hero Knight's taunt areas (`taunt_pass`), each as it stands after the last tick. Not saved, not hashed.
+    pub fn reader_areas(&self) -> Vec<ReaderArea> {
+        let tick_ms = self.cfg.calib.tick_ms.max(1);
+        let cards = &self.cfg.cards;
+        let mut out = Vec::new();
+        // A ring or a pulse updates on every tick after its making while its age, (tick - made - 1) x tick_ms, is within
+        // its life, growing from its Radius to its MaxRadius over that life.
+        let ring = |kind: &'static str, r: &RingRun, min: i32, max: i32, life: i32| {
+            let last = self.tick.saturating_sub(1);
+            let radius = if last > r.made { min as i64 + (max - min) as i64 * (((last - r.made - 1) as i64) * tick_ms as i64) / life.max(1) as i64 } else { min as i64 };
+            let end = r.made + 1 + (life / tick_ms) as u32;
+            ReaderArea { kind, owner: r.id, card: r.card, team: r.team, at: r.at, made: Some(r.made), radius: Some(radius as i32), half: None, left_ticks: (end + 1).saturating_sub(self.tick) }
+        };
+        for r in &self.evo.rings {
+            if let Some(d) = cards.get(r.card).evo.as_ref().and_then(|v| v.ring) {
+                out.push(ring("ring", r, d.min_radius, d.max_radius, d.life_ms));
+            }
+        }
+        for r in &self.evo.pulses {
+            if let Some(d) = cards.get(r.card).evo.as_ref().and_then(|v| v.delevel_pulse) {
+                out.push(ring("pulse", r, d.min_radius, d.max_radius, d.life_ms));
+            }
+        }
+        // A wind's rectangle stands `ahead` along its owner's forward from the dragon's point (where he died, once he is
+        // gone); it ends when its life or its stay after his death runs out.
+        for w in &self.evo.winds {
+            if let Some(d) = cards.get(w.card).evo.as_ref().and_then(|v| v.wind) {
+                let at = Vec2::new(w.at.x, w.at.y + crate::spell::forward_dy(w.team) * d.ahead);
+                let left_ms = w.stay_ms.map_or(w.life_ms, |s| s.min(w.life_ms)).max(0);
+                let left_ticks = (left_ms as u32).div_ceil(tick_ms as u32);
+                out.push(ReaderArea { kind: "wind", owner: w.id, card: w.card, team: w.team, at, made: None, radius: None, half: Some((d.half_w, d.half_h)), left_ticks });
+            }
+        }
+        // A taunt area rides its hero for its LifeDuration in whole ticks from the tick it was made.
+        for r in &self.taunts.areas {
+            if !self.ents.is_alive(r.by) {
+                continue;
+            }
+            let i = r.by.index as usize;
+            if let Some(d) = taunt_of(cards, self.ents.card[i]) {
+                let end = r.made + (whole_ticks_ms(d.life_ms, tick_ms) / tick_ms) as u32;
+                out.push(ReaderArea { kind: "taunt", owner: r.by, card: self.ents.card[i], team: self.ents.team[i], at: self.ents.pos[i], made: Some(r.made), radius: Some(d.radius), half: None, left_ticks: end.saturating_sub(self.tick) });
+            }
+        }
+        // A ring or a pulse past its last update stays stored until the next pass drops it: it runs no more.
+        out.retain(|a| a.left_ticks > 0);
+        out
     }
 
     /// THE LEAP TICKS UNIT `i` (an entity slot) STILL TAKES: a river jump's to its landing (its route's last node, the
@@ -49026,9 +49127,18 @@ impl BattleState {
                 crate::spell::SpellMotion::Attached { parent, part, .. } => (parent.index as usize) >= n || crate::spell::attached_def(&cards, s.card, *part).is_none(),
                 _ => cards.cards.get(s.card as usize).map_or(true, |c| crate::spell::shape_of(c).and_then(|d| crate::spell::shape_at(&d.shape, s.depth)).is_none()),
             })
-            // A hero's charge names an entity of the table, and a live one a card with an ability; a button a base card
-            // with a hero form.
-            || snap.hero_units.iter().any(|u| (u.id.index as usize) >= n || (snap.ents.is_alive(u.id) && cards.cards.get(snap.ents.card[u.id.index as usize] as usize).map_or(true, |c| c.ability.is_none())))
+            // A hero's charge names an entity of the table, and a live one a card with an ability or a row a button's
+            // effect stands it as (card.rs `is_ability_stand_in`: the Hero Bowler mid-siege); a button a base card with a
+            // hero form.
+            // PLANT (regression, tests/hero_bowler.rs) load_refuses_hero_stand_in: a hero saved mid-siege is refused.
+            || snap.hero_units.iter().any(|u| {
+                let stand_in = |c: u16| cfg!(not(clash_plant = "load_refuses_hero_stand_in")) && cards.is_ability_stand_in(c);
+                (u.id.index as usize) >= n
+                    || (snap.ents.is_alive(u.id) && {
+                        let c = snap.ents.card[u.id.index as usize];
+                        cards.cards.get(c as usize).map_or(true, |d| d.ability.is_none() && !stand_in(c))
+                    })
+            })
             || snap.players.iter().flat_map(|p| p.heroes.iter()).any(|b| cards.form_card(*b, FORM_HERO).is_none())
             || snap.spawn_queue.iter().any(|p| (p.card as usize) >= cards.cards.len())
             // A Mirror and a variant card are never put down themselves (`resolve_play`), so no saved entity, cast,

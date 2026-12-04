@@ -1,5 +1,5 @@
 {
- "version": "cards-160635007-20261103.1",
+ "version": "cards-160635007-20261103.2",
  "vintage_warning": "LIVE 2026 BUILD (the 160635007 client's install-time asset pack with its 2026-11-03 content update, content 16.635.8: the update's files over the install-time pack, decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT SPEC: the columns are the client's, what the engine does with each is calibration.json's. Stats are UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML rows; evolutions and hero forms are excluded from `cards`.",
  "provenance": {
   "source": "Supercell csv_logic/ of the 160635007 client: the 2026-11-03 update folder over the install-time pack, decoded by tools/decode_sc_assets.py (each pack's MANIFEST.json carries its per-file hashes)",
@@ -87714,6 +87714,7 @@
       {
        "delay_ms": 0,
        "do": "taunt",
+       "area": "Knight_hero_TauntAEO",
        "radius_milli": 6500,
        "life_ms": 1100,
        "hits_air": true,
@@ -89403,7 +89404,7 @@
       "attacks_ground": true,
       "target_only_buildings": false,
       "flying_height": 0,
-      "area_damage_radius_milli": 1800,
+      "area_damage_radius_milli": 2000,
       "self_as_aoe_center": false,
       "projectile": {
        "name": "BowlerHero_SiegeProjectile",

@@ -472,7 +472,7 @@ VINTAGES = {
         key="160635007-20261103",
         raw=ROOT / "data" / "raw" / "cr-160635007" / "csv_logic",
         update=ROOT / "data" / "raw" / "cr-160635007-20261103" / "csv_logic",
-        version="cards-160635007-20261103.1",
+        version="cards-160635007-20261103.2",
         warning=(
             "LIVE 2026 BUILD (the 160635007 client's install-time asset pack with its 2026-11-03 content update, "
             "content 16.635.8: the update's files over the install-time pack, decoded by "
@@ -501,7 +501,7 @@ VINTAGES = {
         key="172612006",
         raw=ROOT / "data" / "raw" / "cr-172612006" / "csv_logic",
         update=ROOT / "data" / "raw" / "cr-172612006-20261203" / "csv_logic",
-        version="cards-172612006.2",
+        version="cards-172612006.3",
         warning=(
             "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with its 2026-12-03 content update, "
             "content 17.456.261209; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT "
@@ -10098,7 +10098,8 @@ def siege_effect(h: Tables, name: str, subs: list, delays: list, units: dict, he
     share CustomRange, CustomSightRange and HitSpeedMultiplier (`range_milli`, `sight_range_milli`,
     `hit_speed_multiplier`); each has its projectile and its CustomProjectileStartRadius (StartZ and the near row's
     arc are its flight's height alone). Entry 0 is the row's Projectile at `normal_start_radius_milli`. The siege form
-    (`unit`, added to `units`) is the hero's row with the far entry's range, sight, shot and start radius. The row's
+    (`unit`, added to `units`) is the hero's row with the far entry's range, sight, shot, start radius and, where the
+    hero's row sets no AreaDamageRadius, splash (the shot's Radius, as every such row's). The row's
     OnStartingAction only shows a crown tower in reach (display variables and effects), and is read so."""
     import re
 
@@ -10182,6 +10183,10 @@ def siege_effect(h: Tables, name: str, subs: list, delays: list, units: dict, he
     rec.update({"name": siege, "range_milli": far["CustomRange"], "sight_range_milli": far["CustomSightRange"],
                 "projectile": shots["far"]["projectile"], "damage": shots["far"]["projectile"]["damage"],
                 "projectile_start_radius_milli": far["CustomProjectileStartRadius"], "action_graph": None})
+    # Its splash is its shell's, as `norm_unit` reads a row with no AreaDamageRadius of its own: the hero's row sets
+    # none, so the hero's 1800 is its boulder's Radius, and the siege's shells splash their own 2000.
+    if unit_record(h, hero_unit)[1]["AreaDamageRadius"] is None:
+        rec["area_damage_radius_milli"] = shots["far"]["projectile"]["radius_milli"]
     units[siege] = rec
     return {"kind": "siege", "buff": norm_buff_row(h, sp["SpawnData"], brow), "buff_ms": sp["SpawnTime"],
             "no_attack_ms": tag["ActionDuration"], "reset_target_ms": rdelay, "unit": siege,
@@ -10696,7 +10701,7 @@ def action_group_effect(h: Tables, name: str, subs: list[str], delays: list[int]
             steps.append({"delay_ms": d, "do": "shield", "pct": pct})
         elif cls == "ActionSpawn" and acts.get(sub)["SpawnType"] == "AreaEffectType":
             area = _one_action(acts, sub, cls, {"ClassType", "SpawnType", "SpawnData"})["SpawnData"]
-            steps.append({"delay_ms": d, "do": "taunt", **taunt_area(h, name, area)})
+            steps.append({"delay_ms": d, "do": "taunt", "area": area, **taunt_area(h, name, area)})
         elif cls == "ActionSpawn":
             sp = _one_action(acts, sub, cls, SELF_BUFF_SPAWN_KEYS)
             buff, time = norm_buff(h, sp["SpawnData"]), sp["SpawnTime"]

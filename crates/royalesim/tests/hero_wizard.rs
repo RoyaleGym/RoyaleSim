@@ -379,3 +379,35 @@ fn the_shipped_arm_is_client16635_first_update() {
     );
     assert_eq!(config().calib.shot_area_attract_onset, royalesim::state::ShotAreaAttractOnset::Client16635FirstUpdate);
 }
+
+/// A BATTLE SAVED WHILE IT FLIES LOADS AND RUNS ON AS THE ORIGINAL (card.rs `is_ability_stand_in`; state.rs
+/// `load_with`'s hero check). Through its lift the hero stands as its air row, which carries no button, and the load
+/// took a live hero on a row without one for a corrupt snapshot: every save of a battle with the Hero Wizard in the air
+/// was refused. Plant: load_refuses_hero_stand_in (the load is refused).
+#[test]
+fn a_battle_saved_while_it_flies_loads_and_runs_on_as_the_original() {
+    let mut s = battle();
+    s.spawn_unit(Team::Blue, "Wizard_hero", n(9500, 11500), None).expect("the hero");
+    s.spawn_unit_resolved(Team::Red, "Knight", n(9500, 18000), None).expect("a red Knight");
+    for _ in 0..41 {
+        s.tick();
+    }
+    let hero = find_live(&s, Team::Blue, "Wizard_hero")[0].id;
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    let air = s.cards().index("WizardHero_air").expect("the air row");
+    let mut saved = 0;
+    for _ in 0..120 {
+        s.tick();
+        if s.entity(hero).is_some_and(|e| e.card_idx == air) {
+            let mut copy = BattleState::load(&s.save()).unwrap_or_else(|e| panic!("a battle saved while it flies: {e}"));
+            let mut original = s.clone();
+            for _ in 0..30 {
+                copy.tick();
+                original.tick();
+                assert_eq!(copy.state_hash(), original.state_hash(), "the copy parted on tick {}", original.tick_count());
+            }
+            saved += 1;
+        }
+    }
+    assert!(saved > 0, "vacuous: the hero never stood as its air row");
+}

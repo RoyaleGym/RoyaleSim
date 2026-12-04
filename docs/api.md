@@ -129,12 +129,17 @@ Without it the rows are exactly as before. They are:
 - `jumping`: 1 while the unit leaps over the river.
 
 **Progress.** `progress_json()` returns JSON text with the progress of what is under way: `projectiles`, `spells` and
-`entities`, each in `state_json()`'s order for that key, so row k of one is row k of the other. Every shot and spell
-object has a stable `uid`. A shot gives its firer's `firer_uid`, its projectile `row`, `ticks_flown`, `total_ticks` and
-its height `z`; a spell object gives `left_ticks` until it ends; a unit gives the deploy time it came out with and, mid
-river-jump or dash, the ticks into it and left of it. The height follows an arc law measured for three firers only
-(the Princess Tower, the Ice Wizard and the Cannon), so for other shots it is an estimate. `cycle_queue(team)` lists a
-side's cycle queue as card ids, front first. Neither changes the battle or its hash.
+`entities`, each in `state_json()`'s order for that key, so row k of one is row k of the other, and `areas`. Every shot
+and spell object has a stable `uid`. A shot gives its firer's `firer_uid`, its projectile `row`, `ticks_flown`,
+`total_ticks`, its height `z`, the shot it was made from (`parent_uid`: a chain hop's, a spark's rocket) and its place
+in a chain (`hop`). A spell object gives its `row`, including the areas a unit or a hero's ability puts down where the
+card table names them, and `left_ticks` until it ends. A unit gives the deploy time it came out with and, mid
+river-jump or dash, the ticks into it and left of it; a unit the Hero Giant has thrown gives the tick and the point it
+lands on (`thrown`). `areas` lists what the engine runs without a spell object: the Evo Tesla's ring, the Evo Electro
+Giant's pulse, the Evo Baby Dragon's wind and the Hero Knight's taunt, each with its row, owner, centre, reach and the
+ticks it has left. The height follows an arc law measured for three firers only (the Princess Tower, the Ice Wizard and
+the Cannon), so for other shots it is an estimate. `cycle_queue(team)` lists a side's cycle queue as card ids, front
+first. Neither changes the battle or its hash.
 
 **Saving.** `save()` returns bytes, and `load(blob)` restores them into a Battle with the same cards. A save made on
 another card table raises ValueError naming both tables and the override that loads it. A save made by RoyaleSim 0.1.64

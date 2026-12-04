@@ -100,7 +100,7 @@ const TABLE_2018: Table = Table {
 const TABLE_16635: Table = Table {
     test: "the_16635_table_loads_exactly_the_pinned_rows",
     file: "cards-160635007-20261103.json",
-    version: "cards-160635007-20261103.1",
+    version: "cards-160635007-20261103.2",
     make: "committed; tools/extract_cards.py --vintage 160635007-20261103 writes it",
     tag: "16635",
 };
@@ -108,7 +108,7 @@ const TABLE_16635: Table = Table {
 const TABLE_17456: Table = Table {
     test: "the_17456_table_loads_exactly_the_pinned_rows",
     file: "cards-172612006.json",
-    version: "cards-172612006.2",
+    version: "cards-172612006.3",
     make: "committed; tools/extract_cards.py --vintage 172612006 writes it",
     tag: "17456",
 };
@@ -585,8 +585,8 @@ fn the_2018_table_loads_exactly_the_pinned_rows() {
 // ---------------------------------------------------------------------------
 // (6), (7)
 
-/// cards-160635007-20261103.json at `version` cards-160635007-20261103.1, the shipped default table, FNV-1a 64
-/// 576dcd7ed0214abd: 145 rows load (the towers last) and 2 are refused.
+/// cards-160635007-20261103.json at `version` cards-160635007-20261103.2, the shipped default table, FNV-1a 64
+/// e376f5ddcf896aba: 145 rows load (the towers last) and 2 are refused.
 const PIN_16635: Option<Pin> = Some(Pin { loadable: LOADABLE_16635, rejected: REJECTED_16635 });
 
 const LOADABLE_16635: &[&str] = &[
@@ -742,7 +742,7 @@ const REJECTED_16635: &[(&str, &str)] = &[
     ("SuperHogRider", "units.SantaPresent"),
 ];
 
-/// cards-172612006.json at `version` cards-172612006.2, content 17.456.261209, FNV-1a 64 61809ebc6f5de6ab: 146
+/// cards-172612006.json at `version` cards-172612006.3, content 17.456.261209, FNV-1a 64 3e5bc83775860fb6: 146
 /// rows load (the Barbarian King appended, the towers last) and 2 are refused.
 const PIN_17456: Option<Pin> = Some(Pin { loadable: LOADABLE_17456, rejected: REJECTED_17456 });
 

@@ -622,12 +622,18 @@ pub struct SpellRows {
 }
 
 /// WHAT `progress_json` NAMES (`read_names`), per CardDb index: the projectile row of the card's own attack
-/// (`shot_row`), and for a spell card the rows its objects stand for (`spell_rows`); and the flight columns of the
-/// table's client (`flight_text`), None for a table that has none.
+/// (`shot_row`), and for a spell card the rows its objects stand for (`spell_rows`); the area row of an area a record's
+/// unit or button puts down, by its part (`part_rows`: spell.rs `attached_def`'s parts) or by its depth in the record's
+/// shape (`depth_rows`: the Hero Wizard's landing); the area row of an area the engine runs without a spell object,
+/// by its kind (`area_rows`: state.rs `ReaderArea`); and the flight columns of the table's client (`flight_text`),
+/// None for a table that has none.
 #[derive(Default, Debug)]
 pub struct ReadNames {
     shot_row: Vec<Option<String>>,
     spell_rows: Vec<Option<SpellRows>>,
+    part_rows: HashMap<(u16, u8), String>,
+    depth_rows: HashMap<(u16, u8), String>,
+    area_rows: HashMap<(u16, &'static str), String>,
     start_z: Option<HashMap<String, i64>>,
     gravity: Option<HashMap<String, i64>>,
 }
@@ -670,9 +676,74 @@ pub fn read_names(db: &CardDb, text: &str, table: crate::state::CardTable) -> Re
         }
         v.as_str().map(str::to_string)
     };
+    // The area row whose action graph hangs buff `buff` (the Evo Baby Dragon's wind, named by its enemy buff alone).
+    let area_hanging = |buff: &str| -> Option<String> {
+        let want = format!("BuffType:{buff}");
+        let areas = doc.get("area_effect_objects").and_then(|v| v.as_object())?;
+        let mut hits = areas.iter().filter(|(_, a)| {
+            a.get("action_graph").and_then(|g| g.get("spawns")).and_then(|v| v.as_array()).is_some_and(|v| v.iter().any(|x| x.as_str() == Some(want.as_str())))
+        });
+        match (hits.next(), hits.next()) {
+            (Some((n, _)), None) => Some(n.clone()),
+            _ => None,
+        }
+    };
     let mut out = ReadNames::default();
-    for c in &db.cards {
+    for (k, c) in db.cards.iter().enumerate() {
+        let k = k as u16;
         let r = rows.get(c.name.as_str()).copied();
+        if let Some(r) = r {
+            let mut part = |p: u8, n: Option<String>| {
+                if let Some(n) = n {
+                    out.part_rows.insert((k, p), n);
+                }
+            };
+            part(crate::card::HIT_AREA, name_at(r, &["area_effect_on_hit"]));
+            part(crate::card::EVO_ATTACK_AREA, name_at(r, &["evo_attack_area", "area", "name"]));
+            part(crate::card::EVO_IMPACT_AREA, name_at(r, &["evo_impact_area", "area", "name"]));
+            part(crate::card::EVO_FIREWORKS, name_at(r, &["evo_fireworks", "big"]));
+            part(crate::card::EVO_SPARK_FIREWORKS, name_at(r, &["evo_fireworks", "small"]));
+            let rage = r.get("evo_rage_areas").and_then(|v| v.get("areas")).and_then(|v| v.as_array());
+            for (j, p) in crate::card::EVO_RAGE_AREAS.iter().enumerate() {
+                part(*p, rage.and_then(|a| a.get(j)).and_then(|v| v.as_str()).map(str::to_string));
+            }
+            let effect = r.get("ability").and_then(|a| a.get("effect"));
+            match effect.and_then(|e| e.get("kind")).and_then(|v| v.as_str()) {
+                Some("parent_areas") => {
+                    for (j, a) in effect.and_then(|e| e.get("areas")).and_then(|v| v.as_array()).into_iter().flatten().enumerate() {
+                        part(j as u8, name_at(a, &["name"]));
+                    }
+                }
+                Some("spin_chain") => part(0, effect.and_then(|e| name_at(e, &["area", "name"]))),
+                Some("ground_to_air") => {
+                    // the landing is cast under the hero's record or its air row's (`air_unit`)
+                    let air = effect.and_then(|e| name_at(e, &["air_unit"])).and_then(|n| db.index(&n));
+                    for (d, key) in [(0u8, "damage"), (1, "tornado")] {
+                        if let Some(n) = effect.and_then(|e| name_at(e, &["reach", key, "name"])) {
+                            for rec in std::iter::once(k).chain(air) {
+                                out.depth_rows.insert((rec, d), n.clone());
+                            }
+                        }
+                    }
+                }
+                Some("action_group") => {
+                    let steps = effect.and_then(|e| e.get("steps")).and_then(|v| v.as_array());
+                    if let Some(n) = steps.into_iter().flatten().filter(|st| st.get("do").and_then(|v| v.as_str()) == Some("taunt")).find_map(|st| name_at(st, &["area"])) {
+                        out.area_rows.insert((k, "taunt"), n);
+                    }
+                }
+                _ => {}
+            }
+            for (kind, n) in [
+                ("ring", name_at(r, &["evo_ring", "area"])),
+                ("pulse", name_at(r, &["evo_delevel_pulse", "area"])),
+                ("wind", name_at(r, &["evo_wind", "enemy", "name"]).and_then(|b| area_hanging(&b))),
+            ] {
+                if let Some(n) = n {
+                    out.area_rows.insert((k, kind), n);
+                }
+            }
+        }
         out.shot_row.push(r.and_then(|r| name_at(r, &["projectile", "name"])));
         out.spell_rows.push(r.filter(|r| r.get("kind").and_then(|k| k.as_str()) == Some("spell")).map(|r| SpellRows {
             flight: name_at(r, &["projectile", "name"]),
@@ -719,6 +790,11 @@ pub fn progress_json_text(s: &BattleState, reads: &ReadNames) -> String {
             "ticks_flown": flown,
             "total_ticks": total,
             "z": z,
+            // the shot it was made from (a chain hop's, a spark's carrier, a bounce's), and a chained shot's place in
+            // its chain (0 the fired shot)
+            "parent_uid": opt(p.tag.parent_uid),
+            // (a chain's `hit` lists the unit each of its shots flies at, the fired shot's target first)
+            "hop": p.chain.as_ref().map_or(Value::Null, |c| json!(c.evo.map_or(c.hit.len().saturating_sub(1) as u32, |e| u32::from(e.n)))),
         }));
     }
     let mut spells = Vec::with_capacity(s.spells().len());
@@ -732,6 +808,11 @@ pub fn progress_json_text(s: &BattleState, reads: &ReadNames) -> String {
             (SpellMotion::Fuse { .. }, Some(r)) => (r.bottle.clone(), false),
             _ => (None, false),
         };
+        // an area a record's unit or button puts down: by its part (an area riding a unit), else by its depth
+        let row = row.or_else(|| match sp.motion {
+            SpellMotion::Attached { part, .. } => reads.part_rows.get(&(sp.card, part)).cloned(),
+            _ => reads.depth_rows.get(&(sp.card, sp.depth)).cloned(),
+        });
         let gravity = reads.gravity.as_ref().zip(row.as_ref().filter(|_| flies)).map(|(m, r)| m.get(r).copied().unwrap_or(0));
         let flight = matches!(sp.motion, SpellMotion::Flight { .. } | SpellMotion::Volley { .. });
         spells.push(json!({
@@ -746,20 +827,39 @@ pub fn progress_json_text(s: &BattleState, reads: &ReadNames) -> String {
         }));
     }
     let tags = s.read_tags();
+    let landings = s.slap_landings();
     let mut units = Vec::new();
     for e in s.entities() {
         let i = e.id.index as usize;
         let (total, leap) = tags.of(i, e.id.generation);
         let left = s.leap_ticks_left(i);
+        let thrown = landings.iter().find(|l| l.0 == e.id).map_or(Value::Null, |(_, at, p)| json!({"land_tick": at, "land_x": p.x, "land_y": p.y}));
         units.push(json!({
             "uid": (e.team_seq as i64) * 2 + e.team as i64,
             "deploy_ms": e.deploy_ms.max(0),
             "deploy_total_ms": if e.deploy_ms > 0 { total.max(e.deploy_ms) } else { 0 },
             "leap_ticks": if left.is_some() { leap } else { 0 },
             "leap_left_ticks": opt(left),
+            "thrown": thrown,
         }));
     }
-    json!({"tick": s.tick_count(), "projectiles": shots, "spells": spells, "entities": units}).to_string()
+    let mut areas = Vec::new();
+    for a in s.reader_areas() {
+        areas.push(json!({
+            "kind": a.kind,
+            "row": reads.area_rows.get(&(a.card, a.kind)),
+            "owner_uid": uid_of(a.owner),
+            "team": a.team as u8,
+            "x": a.at.x,
+            "y": a.at.y,
+            "made_tick": opt(a.made),
+            "radius": a.radius,
+            "half_w": a.half.map(|h| h.0),
+            "half_h": a.half.map(|h| h.1),
+            "left_ticks": a.left_ticks,
+        }));
+    }
+    json!({"tick": s.tick_count(), "projectiles": shots, "spells": spells, "entities": units, "areas": areas}).to_string()
 }
 
 /// One `step_commands_run` row: (tick, team, kind, what, reason).
@@ -2135,8 +2235,8 @@ impl Battle {
     }
 
     /// The `version` of the card table this object's battles run (calibration cards.CARD_TABLE):
-    /// "cards-160635007-20261103.1" for the 16.635 client's (the default since RoyaleSim 0.1.65), "cards-15535.1" for the
-    /// 15.535.29 table, "cards-160402017.1" for the 160402017 client's install-time table, "cards-172612006.2" for the
+    /// "cards-160635007-20261103.2" for the 16.635 client's (the default since RoyaleSim 0.1.65), "cards-15535.1" for the
+    /// 15.535.29 table, "cards-160402017.1" for the 160402017 client's install-time table, "cards-172612006.3" for the
     /// 17.456 client's.
     fn card_table(&self) -> String {
         self.cards.version.clone()
@@ -2776,9 +2876,9 @@ impl Battle {
         Ok(self.s()?.cycle_queue(t).into_iter().map(|i| self.id_of_idx[i as usize] as i64).collect())
     }
 
-    /// THE PROGRESS OF WHAT IS UNDER WAY, as JSON text: `{"tick", "projectiles", "spells", "entities"}`, each list in
-    /// `state_json`'s order for that key, so row k here is row k there. Read-only, nothing hashed; ticks count the tick an
-    /// event happens on (1 = the next tick).
+    /// THE PROGRESS OF WHAT IS UNDER WAY, as JSON text: `{"tick", "projectiles", "spells", "entities", "areas"}`, the
+    /// first three each in `state_json`'s order for that key, so row k here is row k there. Read-only, nothing hashed;
+    /// ticks count the tick an event happens on (1 = the next tick).
     ///
     /// projectiles: `uid` a stable id (unique across shots and spell objects; 0 for a shot put down since the last
     /// tick), `firer_uid` the firing unit's uid, kept after it is gone (-1 for a shot with no firer), `row` the shot's
@@ -2789,9 +2889,14 @@ impl Battle {
     /// at its last step) and `z`, its height, native units, by the arc law combat.rs `arc_height`. That law is measured
     /// on the client's deflect catches for three firers only (the Princess Tower, the Ice Wizard, the Cannon); for every
     /// other shot, and most of all a spell's high arc, it is the table's columns read through it, not measured.
+    /// `parent_uid` the shot it was made from (a chain hop's last shot, a spark's rocket, a bounce's last flight; null
+    /// for a shot its firer made), `hop` a chained shot's place in its chain (0 the fired shot, 1 the first hop; null
+    /// for a shot of no chain).
     ///
-    /// spells: `uid`, `row` the row the object stands for (its card's projectile, rolling projectile, area effect object
-    /// or summoned bottle; null below the card's own shape and for an object a unit made), `depth`, `left_ticks` until
+    /// spells: `uid`, `row` the row the object stands for (a spell card's projectile, rolling projectile, area effect
+    /// object or summoned bottle; an area a unit's hit, its evolution or its button puts down, where the card table
+    /// names it: the Battle Healer's heal, the Evo Valkyrie's tornado, the Hero Wizard's landing...; else null),
+    /// `depth`, `left_ticks` until
     /// it ends, `ticks_flown` and `total_ticks` for a flight, `gravity` for a flying row, `drop_ticks` until it puts
     /// units down (state.rs `SpellTiming` says which objects do). null where the object has no such clock.
     ///
@@ -2799,7 +2904,14 @@ impl Battle {
     /// restarts it; 0 once deployed), and for a unit mid river-jump or mid-dash `leap_ticks` in it and `leap_left_ticks`
     /// to its landing (0 and null out of one; a dash without a fixed time ends where its target stands in its range,
     /// read where the target stands now). A spawned unit's fall (a Goblin Barrel's Goblins, the Mega Knight's spawn
-    /// jump) is its deploy: there is no separate fall.
+    /// jump) is its deploy: there is no separate fall. `thrown`, for a unit the Hero Giant's slap has in the air:
+    /// `land_tick`, the tick that lands it (its blow comes there), and `land_x`, `land_y`, where (null otherwise).
+    ///
+    /// areas: what the engine runs without a spell object (state.rs `ReaderArea`): `kind` ring (the Evo Tesla's), pulse
+    /// (the Evo Electro Giant's), wind (the Evo Baby Dragon's) or taunt (the Hero Knight's), `row` its area row,
+    /// `owner_uid` the unit that made it (-1 once gone), `team`, `x`, `y` its centre, `made_tick` (null for a wind, which
+    /// each attack restarts), `radius` (a ring's or pulse's at its last update, a taunt's), `half_w` and `half_h` (a
+    /// wind's rectangle) and `left_ticks` it still runs, the next included.
     fn progress_json(&self) -> PyResult<String> {
         Ok(progress_json_text(self.s()?, &self.reads))
     }

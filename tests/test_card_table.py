@@ -32,8 +32,8 @@ def ghost_hp(b) -> int:
 
 
 def test_the_default_table_is_16635():
-    assert battle(None).card_table() == "cards-160635007-20261103.1"
-    assert battle("client160635007_20261103").card_table() == "cards-160635007-20261103.1"
+    assert battle(None).card_table() == "cards-160635007-20261103.2"
+    assert battle("client160635007_20261103").card_table() == "cards-160635007-20261103.2"
     assert battle("client15535").card_table() == "cards-15535.1"
     assert ghost_hp(battle(None)) != ghost_hp(battle("client15535")), "the 16.635 table's own Royal Ghost"
 
@@ -214,7 +214,7 @@ def test_a_save_made_on_another_table_is_refused_naming_both_and_the_remedy():
         with pytest.raises(ValueError, match="card table client15535") as e:
             battle(None).load(saved)
         msg = str(e.value)
-        for want in ("card table client15535 (cards-15535.1)", "client160635007_20261103 (cards-160635007-20261103.1)",
+        for want in ("card table client15535 (cards-15535.1)", "client160635007_20261103 (cards-160635007-20261103.2)",
                      "RoyaleSim 0.1.64 or older", remedy):
             assert want in msg, (want, msg)
         assert "different card data" not in msg, msg
@@ -242,7 +242,7 @@ def test_a_save_its_own_table_refuses_too_names_no_override():
     with pytest.raises(ValueError, match="card table client15535") as e:
         battle(None).load(stale)
     msg = str(e.value)
-    assert "client160635007_20261103 (cards-160635007-20261103.1)" in msg, msg
+    assert "client160635007_20261103 (cards-160635007-20261103.2)" in msg, msg
     assert "refused too" in msg, msg
     assert str(there.value) in msg, "the refusal the save's own table gives"
     assert "calibration_overrides" not in msg, "no override, which would only be refused again"
@@ -313,7 +313,7 @@ def test_two_tables_hash_apart():
 def test_the_override_runs_the_16635_table():
     """The 16.635 client (build 160635007, content 16.635.8), named: the default's own table, catalogue and stamp."""
     new = battle("client160635007_20261103")
-    assert new.card_table() == "cards-160635007-20261103.1"
+    assert new.card_table() == "cards-160635007-20261103.2"
     assert new.card_table_fnv1a64() == battle(None).card_table_fnv1a64()
 
     def names(table: str | None) -> list[str]:
@@ -339,7 +339,7 @@ def test_the_17456_client_runs_its_table_under_per_pulse():
     assert new[: len(old)] == old, "card ids are fixed, append only"
     assert new[len(old):] == ["BarbarianKing"], new[len(old):]
     b = royalesim.Battle(None, SLOTS, calibration_overrides=over)
-    assert b.card_table() == "cards-172612006.2"
+    assert b.card_table() == "cards-172612006.3"
     b.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])
     alone = royalesim.Battle(None, SLOTS, calibration_overrides={KEY: json.dumps("client172612006")})
     with pytest.raises(ValueError, match="per hit"):

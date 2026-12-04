@@ -309,19 +309,29 @@ pub struct ObjTag {
     /// None for a shot with no firer, or whose firer was gone by then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub firer_uid: Option<u32>,
+    /// The shot it was made from, by that shot's `uid`: a chain hop's last hop or the fired shot, a spark's carrier,
+    /// a bounce's last flight (`copied`, `release_sparks`). None for a shot its firer made, or one made from a shot not
+    /// yet tagged (made on the same tick).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_uid: Option<u32>,
 }
 
 impl ObjTag {
     /// A shot made from another row than its firer's own attack (`other_row`).
-    pub const OTHER: ObjTag = ObjTag { uid: 0, flown: 0, other_row: true, firer_uid: None };
+    pub const OTHER: ObjTag = ObjTag { uid: 0, flown: 0, other_row: true, firer_uid: None, parent_uid: None };
 
     pub fn is_unset(&self) -> bool {
         *self == ObjTag::default()
     }
 
-    /// The tag of a shot made from shot `p` (a bounce, a chain hop): a new id, the same kind of row.
+    /// The tag of a shot made from shot `p` (a bounce, a chain hop): a new id, the same kind of row, `p` its parent.
     pub fn copied(p: &ObjTag) -> ObjTag {
-        ObjTag { other_row: p.other_row, ..ObjTag::default() }
+        ObjTag { other_row: p.other_row, parent_uid: (p.uid != 0).then_some(p.uid), ..ObjTag::default() }
+    }
+
+    /// The tag of a shot made from shot `p` of another row (a spark of its carrier): `p` its parent.
+    pub fn other_from(p: &ObjTag) -> ObjTag {
+        ObjTag { parent_uid: (p.uid != 0).then_some(p.uid), ..ObjTag::OTHER }
     }
 }
 
@@ -3439,7 +3449,7 @@ fn release_sparks(
             bounce: None,
             pancake: false,
             doom_eta: None,
-            tag: ObjTag::OTHER,
+            tag: ObjTag::other_from(&p.tag),
         };
         // combat.SPARK_LANDING_REACH = client16402_start_extra: on the landing tick the spark reaches ProjectileRadius +
         // ProjectileStartExtraRadius about the landing point; in flight, ProjectileRadius.

@@ -272,3 +272,66 @@ fn the_shipped_arm_is_client16635_after_attack() {
     );
     assert_eq!(config().calib.siege_end_tick, royalesim::state::SiegeEndTick::Client16635AfterAttack);
 }
+
+/// A BATTLE SAVED MID-SIEGE LOADS AND RUNS ON AS THE ORIGINAL (card.rs `is_ability_stand_in`; state.rs `load_with`'s
+/// hero check). Through the siege the hero stands as its siege row, which carries no button, and the load took a live
+/// hero on a row without one for a corrupt snapshot: every save of a battle with a siege up was refused. Plant:
+/// load_refuses_hero_stand_in (the load is refused).
+#[test]
+fn a_battle_saved_mid_siege_loads_and_runs_on_as_the_original() {
+    let (mut s, hero, reds) = start(&[("Knight", (AT.0 + 1600, AT.1 + 2000))]);
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    for _ in 0..30 {
+        hold(&mut s, &reds);
+        s.tick();
+    }
+    let siege = s.cards().index("BowlerHero_Siege").expect("the siege row");
+    assert_eq!(s.entity(hero).expect("the hero").card_idx, siege, "the scene drifted: the hero is not in its siege");
+    let mut copy = BattleState::load(&s.save()).unwrap_or_else(|e| panic!("a battle saved mid-siege: {e}"));
+    assert_eq!(copy.state_hash(), s.state_hash());
+    for _ in 0..200 {
+        hold(&mut s, &reds);
+        hold(&mut copy, &reds);
+        s.tick();
+        copy.tick();
+        assert_eq!(copy.state_hash(), s.state_hash(), "the copy parted on tick {}", s.tick_count());
+    }
+    assert_ne!(s.entity(hero).expect("the hero").card_idx, siege, "vacuous: the siege never ended in the run");
+}
+
+/// ITS SHELLS SPLASH THEIR OWN RADIUS (tools/extract_cards.py `siege_effect`): the shell rows' Radius 2000, where the
+/// siege row once kept the hero's 1800, its boulder's (the hero's row sets no AreaDamageRadius, so its splash is its
+/// shot's). Read off the tables of clients 16.635 and 17.456 (BowlerHero_SiegeProjectile and _CloseRange, Radius
+/// 2000), each battle under its own client's calibration; the 15.535.29 table this file's measurements ran is not
+/// regenerated.
+#[test]
+fn its_siege_shells_splash_their_own_2000() {
+    use royalesim::card::CardDb;
+    use royalesim::state::CardTable;
+    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006] {
+        let db = CardDb::load_table(table).expect("the table");
+        let calib = calib_for_table(&db);
+        let (mut s, hero, reds) = start_cfg(
+            |c| {
+                *c = BattleConfig::with_cards(db);
+                c.calib = calib;
+            },
+            &[("Knight", (AT.0 + 1600, AT.1 + 2000))],
+        );
+        let siege = s.cards().index("BowlerHero_Siege").expect("the siege form");
+        assert_eq!(s.cards().get(siege).area_damage_radius, 2000 * K, "{table:?}: the siege row's splash");
+        let conv = s.config().calib.projectile_speed_to_subtiles_per_tick;
+        s.press_ability_button(Team::Blue, 0).expect("the press");
+        let mut seen = 0;
+        for _ in 0..140 {
+            hold(&mut s, &reds);
+            s.tick();
+            // the shells (400 a tick, as `its_siege_shoots_mortar_shells_from_its_near_entry_39_ticks_apart` tells them)
+            for q in s.projectiles().iter().filter(|q| q.firer == Some(hero) && q.speed == 400 * conv) {
+                assert_eq!(q.splash, 2000 * K, "{table:?}: a shell's splash");
+                seen += 1;
+            }
+        }
+        assert!(seen > 0, "{table:?}: vacuous, no shell in flight");
+    }
+}

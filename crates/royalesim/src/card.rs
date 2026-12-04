@@ -106,7 +106,7 @@ pub const EMBEDDED_CARDS_160635007_20261103_JSON: &str = include_str!("../../../
 pub const CARDS_160635007_20261103_FILE: &str = "cards-160635007-20261103.json";
 
 /// The 16.635 table's `version` (its file's own).
-pub const CARDS_160635007_20261103_VERSION: &str = "cards-160635007-20261103.1";
+pub const CARDS_160635007_20261103_VERSION: &str = "cards-160635007-20261103.2";
 
 /// THE 17.456 CLIENT'S TABLE (build 172612006, content 17.456.261209 since the 2026-12-03 update;
 /// tools/extract_cards.py `--vintage 172612006`), compiled in: what a battle under calibration cards.CARD_TABLE = client172612006 loads away from a checkout. Its buffs
@@ -118,7 +118,7 @@ pub const EMBEDDED_CARDS_172612006_JSON: &str = include_str!("../../../data/deri
 pub const CARDS_172612006_FILE: &str = "cards-172612006.json";
 
 /// The 17.456 table's `version` (its file's own).
-pub const CARDS_172612006_VERSION: &str = "cards-172612006.2";
+pub const CARDS_172612006_VERSION: &str = "cards-172612006.3";
 
 /// EVERY TABLE OTHER THAN THE 15.535.29 ONE, as (`version`, file under data/derived/): what a loaded CardDb's
 /// `version` names, so a census or a stamp names the file the table came from (examples/replay_parity/harness.rs
@@ -15445,6 +15445,19 @@ impl CardDb {
         self.hero_forms.iter().find_map(|(_, f)| match self.get(*f).ability.as_ref().map(|a| &a.effect) {
             Some(AbilityEffect::Siege(sg)) if sg.unit == unit => Some(*sg),
             _ => None,
+        })
+    }
+
+    /// IS RECORD `idx` ONE A HERO STANDS AS WHILE ITS BUTTON'S EFFECT RUNS, beside its form's own (state.rs
+    /// `rebind_unit`), and one that carries no button of its own? The Hero Bowler's siege row (`SiegeDef::unit`) and
+    /// the Hero Wizard's air row (`GroundToAir`'s `unit`): a saved battle's live hero may stand as one (state.rs
+    /// `BattleState::load_with`'s hero check). Every other hero's swap was saved and loaded on every other tick of a
+    /// battle with presses (the 16.635 table, 2026-12-03) and stands on a row with a button.
+    pub fn is_ability_stand_in(&self, idx: u16) -> bool {
+        self.hero_forms.iter().any(|(_, f)| match self.get(*f).ability.as_ref().map(|a| &a.effect) {
+            Some(AbilityEffect::Siege(sg)) => sg.unit == idx,
+            Some(AbilityEffect::GroundToAir { unit, .. }) => *unit == idx,
+            _ => false,
         })
     }
 
