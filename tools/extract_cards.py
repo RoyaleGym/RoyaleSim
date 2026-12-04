@@ -8752,8 +8752,10 @@ def capture_block(t: Tables, card: dict) -> dict:
     stops:
       - the flight (the card's projectile, SnowballSpell_EV1): no damage, no push, no buff; it lands a rolling
         projectile (SpawnProjectile, SpawnChain 1, SpawnAxisY) whose MinDistance is the roll's DistanceY;
-      - the roll (SnowballSpell_EV1_Rolling): its Damage and crown-tower percent are the hit; its OnStartingAction an
-        ActionGroup of the capture and the ActionRollingProjectile, both at 0. 17.456 on: the capture itself, whose
+      - the roll (SnowballSpell_EV1_Rolling): its Damage and crown-tower percent are the hit, a crown tower taking the
+        hit buff's CrownTowerDamagePerHit in place of the percent where the buff sets one (`crown_hit`); its
+        OnStartingAction an ActionGroup of the capture and the ActionRollingProjectile, both at 0. 17.456 on: the
+        capture itself, whose
         NextAction is the ActionRollingProjectile with NextActionWait false (an action that does not wait is
         scheduled with the one that chains it, at its delay and after it) and neither sets an ActionDelay: the
         group's two entries at 0, in the group's order;
@@ -8825,6 +8827,14 @@ def capture_block(t: Tables, card: dict) -> dict:
     hit_buff = norm_buff(t, roll["BuffOnHit"])
     brow = t["character_buffs"].get(roll["BuffOnHit"])
     need(hit_buff is not None and brow["HitFrequency"] == -1, f"the roll's buff {roll['BuffOnHit']}")
+    # THE HIT IS THE BUFF'S ONE HIT: its damage the roll's Damage (70 on every table that ships the form), and what a
+    # crown tower takes its CrownTowerDamagePerHit (17.456 on: its Damage block's TowerDamage), the figure the card's
+    # stats show as its tower damage, in place of the roll's crown-tower percent (`crown_hit`; none: the percent).
+    need(one_hit_damage(hit_buff) == rp["damage"],
+         f"the roll's buff hits for {one_hit_damage(hit_buff)!r}, its Damage {rp['damage']!r}")
+    crown_hit = hit_buff.get("crown_tower_damage_per_hit")
+    need(crown_hit is None or (isinstance(crown_hit, int) and crown_hit > 0),
+         f"the roll's buff's crown hit {crown_hit!r}")
     hit_buff = {**hit_buff, "damage_per_second": None, "hit_frequency_ms": None, "crown_tower_damage_per_hit": None}
     hit_buff.pop("damage_per_hit", None)  # 17.456 on: the hit's figure per hit, the roll's Damage as before
     return {
@@ -8833,6 +8843,7 @@ def capture_block(t: Tables, card: dict) -> dict:
         "radius_milli": roll["Radius"],
         "damage": rp["damage"],
         "crown_tower_damage_percent": rp["crown_tower_damage_percent"],
+        "crown_hit": crown_hit,
         "hits_air": rp["aoe_to_air"] is True,
         "hits_ground": rp["aoe_to_ground"] is True,
         "hit_buff": hit_buff,

@@ -2181,7 +2181,9 @@ pub struct QuestDef {
 /// distance at the capture times that tick's share, joining the ball within `hide_distance`, and then rides on the
 /// ball's point. On the tick after the ball's last step every captive is let go, carrying `release`: a lone one on the
 /// ball's point, two RELEASE_SPREAD either side of it along the owner's forward, the first made ahead. Distances in
-/// subtiles; `flight_speed` raw.
+/// subtiles; `flight_speed` raw. A crown tower takes `hit`'s own figure where the table gives one (`SpellHit::
+/// tower_damage`: the hit buff's CrownTowerDamagePerHit, 18 at level 1 on the 16.635 and 17.456 tables, 46 at level
+/// 11), the percent of the damage on the older tables (25 %: 45); client 16.402 showed 46.
 ///
 /// Measured on client 15.535.29 (sp-form-Snowball-evo-s0; Oracle's sp-snow-* lone-unit scenes; level 11): the ball's
 /// first point is the tap on the flight's arrival tick R; it moves 300 a tick; the hit (70 at level 1: 179) and the
@@ -6407,6 +6409,9 @@ struct RawCapture {
     radius_milli: Option<i32>,
     damage: Option<i32>,
     crown_tower_damage_percent: Option<i32>,
+    /// The hit buff's CrownTowerDamagePerHit (17.456 on: its Damage block's TowerDamage), level 1: what a crown tower
+    /// takes in place of the percent (`SpellHit::tower_damage`). Absent on the 15.535 and 16.402 tables: the percent.
+    crown_hit: Option<i32>,
     hits_air: Option<bool>,
     hits_ground: Option<bool>,
     hit_buff: Option<RawBuff>,
@@ -6435,10 +6440,17 @@ fn capture_of(r: &RawCapture, flight_speed: i32, buffs: &mut BuffTable) -> Resul
         return Err(format!("{what}: a hold that is not a full stop"));
     }
     let release = buffs.apply(need(&r.release_buff, "release buff")?, r.release_ms, "the release's buff")?;
+    // THE CROWN TOWER'S OWN FIGURE: the hit is the buff's one hit, and a crown tower takes its CrownTowerDamagePerHit
+    // (18, level-scaled as the Zap's tower figure is: 46 at level 11), not the roll's percent of the damage (25 %: 45).
+    // PLANT capture_crown_by_percent: the figure unread, the percent applies.
+    if let Some(x) = r.crown_hit.filter(|x| *x <= 0) {
+        return Err(format!("{what}: a crown hit of {x}"));
+    }
+    let tower_damage = if cfg!(not(clash_plant = "capture_crown_by_percent")) { r.crown_hit } else { None };
     let hit = SpellHit {
         damage: pos(r.damage, "damage")?,
         crown_pct: r.crown_tower_damage_percent.unwrap_or(100),
-        tower_damage: None,
+        tower_damage,
         radius: milli(pos(r.radius_milli, "radius")?),
         hits_air: r.hits_air.unwrap_or(false),
         hits_ground: r.hits_ground.unwrap_or(false),

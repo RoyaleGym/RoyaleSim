@@ -79565,6 +79565,7 @@
     "radius_milli": 2500,
     "damage": 70,
     "crown_tower_damage_percent": 25,
+    "crown_hit": 18,
     "hits_air": true,
     "hits_ground": true,
     "hit_buff": {

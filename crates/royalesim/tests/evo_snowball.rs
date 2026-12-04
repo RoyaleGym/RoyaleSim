@@ -18,7 +18,9 @@
 //!   - capture_never_released -> `a_lone_captive_is_let_go_on_the_end_point_and_walks_slowed` red (its slow past
 //!     R + 63). `a_pair_is_let_go_150_either_side_the_first_made_ahead` stays green under it: without the release the
 //!     pair also ends 150 either side of the end point on R + 15, so that test cannot see the release;
-//!   - rolling_strikes_dropped -> `under_client16402_rolling_strikes_the_ball_strikes_a_unit_it_reaches_after_the_capture` red.
+//!   - rolling_strikes_dropped -> `under_client16402_rolling_strikes_the_ball_strikes_a_unit_it_reaches_after_the_capture` red;
+//!   - capture_crown_by_percent -> `the_balls_hit_takes_its_buffs_own_crown_tower_figure_off_a_crown_tower` red (a crown
+//!     tower takes 45 at level 11, the roll's 25 %, for the hit buff's 46).
 //!
 //! spells.CAPTURE_ROLL_STRIKES = client16402_rolling_strikes (client 16.402, parity r75, live13: 13 of 13 reachable enemies
 //! struck after the capture, on the first tick inside, the engine's none): the ball strikes each enemy it reaches once.
@@ -339,4 +341,92 @@ fn knight_drops(arm: CaptureRollStrikes, offset: (i32, i32)) -> Vec<i32> {
 fn under_client16402_rolling_strikes_the_ball_strikes_a_unit_it_reaches_after_the_capture() {
     assert_eq!(knight_drops(CaptureRollStrikes::Client16402RollingStrikes, (0, 4000)), vec![179], "client16402_rolling_strikes: the far Knight's hits");
     assert_eq!(knight_drops(CaptureRollStrikes::Client16402RollingStrikes, (0, -1000)), vec![179], "the Knight struck on R + 2 is struck once");
+}
+
+/// On `table` under its own client's calibration, both sides at `level`: two basic plays in the middle of red's half,
+/// a red Knight held 1000 beside the tap (3500, 22000) until the ball takes it, and the evolved play on the tap, whose
+/// ball rolls 4000 up over red's left princess tower (3500, 25500). Over 80 ticks from the play: the tower's hitpoint
+/// drops, the Knight's, and whether a ball rolled.
+fn tower_and_knight_drops(table: royalesim::state::CardTable, level: i32) -> (Vec<i32>, Vec<i32>, bool) {
+    use royalesim::card::CardDb;
+    use royalesim::entity::EntityKind;
+    let db = CardDb::load_table(table).expect("the table");
+    let mut cfg = BattleConfig::with_cards(db.clone());
+    cfg.calib = calib_for_table(&db);
+    cfg.decks = [vec!["Snowball".into(), "Knight".into()], vec!["Knight".into()]];
+    cfg.forms = [vec![1, 0], Vec::new()];
+    cfg.card_level = [level, level];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::try_new(7, cfg).unwrap_or_else(|e| panic!("{table:?}: the deck does not load: {e}"));
+    past_deploy_lockout(&mut s);
+    for _ in 0..2 {
+        s.scenario_set_elixir_milli(Team::Blue, 10_000);
+        s.deploy(Team::Blue, "Snowball", n(9000, 21000)).expect("a basic play");
+        for _ in 0..30 {
+            s.tick();
+        }
+    }
+    let tower = s
+        .entities()
+        .find(|e| e.team == Team::Red && e.kind == EntityKind::PrincessTower && e.pos.x < n(9000, 0).x)
+        .map(|e| (e.id, e.pos))
+        .expect("red's left princess tower");
+    assert_eq!(tower.1, n(3500, 25500), "{table:?}: the scene drifted");
+    let home = n(4500, 22000);
+    let kn = s.scenario_spawn_now(Team::Red, "Knight", home, None).expect("a red Knight");
+    s.scenario_set_elixir_milli(Team::Blue, 10_000);
+    s.deploy(Team::Blue, "Snowball", n(3500, 22000)).expect("the evolved play");
+    let (mut towers, mut knights, mut rolled, mut taken) = (Vec::new(), Vec::new(), false, false);
+    for _ in 0..80 {
+        let (t0, k0) = (s.entity(tower.0).expect("the tower").hp, s.entity(kn).map_or(0, |e| e.hp));
+        if !taken {
+            assert!(s.debug_set_pos(kn, home));
+        }
+        s.tick();
+        let age = s.spells().iter().find_map(|sp| match &sp.motion {
+            SpellMotion::CaptureRoll { age, .. } => Some(*age),
+            _ => None,
+        });
+        rolled |= age.is_some();
+        taken |= age.is_some_and(|a| a >= 1);
+        let (t1, k1) = (s.entity(tower.0).expect("the tower").hp, s.entity(kn).map_or(0, |e| e.hp));
+        if t1 < t0 {
+            towers.push(t0 - t1);
+        }
+        if k1 < k0 {
+            knights.push(k0 - k1);
+        }
+    }
+    (towers, knights, rolled)
+}
+
+/// THE BALL'S HIT ON A CROWN TOWER IS ITS HIT BUFF'S OWN FIGURE (tools/extract_cards.py `capture_block`, card.rs
+/// `capture_of`). The roll hangs snowball_spell_ev1_hit, one hit (HitFrequency -1) of 70 at level 1 that sets
+/// CrownTowerDamagePerHit 18 (16.635; on 17.456 its Damage block's TowerDamage 18, the figure the card's stats show as
+/// its tower damage). A crown tower takes that 18, level-scaled as the Zap's own tower figure is (spell.rs `impact`,
+/// `SpellHit::tower_damage`): 46 at level 11, floor(18 x 256 / 100), and 73 at level 16, where the rolling projectile's
+/// CrownTowerDamagePercent -75 (inherited from SnowballSpell) gave 45 and 72. 46 is the figure client 16.402 showed
+/// (spells.CAPTURE_ROLL_STRIKES's provenance: crown towers took 34 or 46 from the ball; no level's 25 % gives 46). Troops
+/// still take the 70 (179 at level 11). Read off the 16.635 and 17.456 tables, each under its own client's
+/// calibration; the 15.535.29 table this file's measurements ran is not regenerated and keeps the percent.
+/// Plant: capture_crown_by_percent (the hit's own figure unread: 45 and 72).
+#[test]
+fn the_balls_hit_takes_its_buffs_own_crown_tower_figure_off_a_crown_tower() {
+    use royalesim::card::{CardDb, SpellShape};
+    use royalesim::state::CardTable;
+    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006] {
+        let db = CardDb::load_table(table).expect("the table");
+        let evo = db.index("Snowball_EV1").expect("the evolved Snowball");
+        let Some(SpellShape::CaptureRoll(d)) = db.get(evo).spell.as_ref().map(|sp| &sp.shape) else {
+            panic!("{table:?}: the evolved Snowball is not a capture roll");
+        };
+        assert_eq!((d.hit.damage, d.hit.crown_pct, d.hit.tower_damage), (70, 25, Some(18)), "{table:?}: the ball's hit");
+        for (level, crown, troop) in [(11, 46, 179), (16, 73, db.scaled(evo, 16, 70).unwrap())] {
+            assert_eq!(db.scaled(evo, level, 18).unwrap(), crown, "{table:?}: 18 at level {level}");
+            let (towers, knights, rolled) = tower_and_knight_drops(table, level);
+            assert!(rolled, "{table:?} level {level}: vacuous, no ball rolled");
+            assert_eq!(towers, vec![crown], "{table:?} level {level}: the tower's drops");
+            assert_eq!(knights, vec![troop], "{table:?} level {level}: the Knight's drops");
+        }
+    }
 }
