@@ -1906,13 +1906,26 @@ impl Battle {
 /// WHY `Battle.load` REFUSES A SAVE MADE ON ANOTHER CARD TABLE, and the remedy: a save is restored on the table it ran,
 /// and a Battle runs one table, so the Battle to load it in is one built on the save's table. A save made by RoyaleSim
 /// 0.1.64 or older with no table chosen ran the 15.535.29 table, the default then; the default since 0.1.65 is the
-/// 16.635 one, so that is the common case and the message names it.
-fn table_mismatch(saved: crate::state::CardTable, mine: crate::state::CardTable) -> String {
+/// 16.635 one, so that is the common case and the message names it. `there` is why the save does not restore on its
+/// own table either (state.rs `BattleState::load`; None when it does): a save whose card data that table no longer
+/// carries (one made by an older release) would be refused by the Battle the override builds too, so the message
+/// gives that reason and names no override.
+fn table_mismatch(saved: crate::state::CardTable, mine: crate::state::CardTable, there: Option<String>) -> String {
     let older = if saved == crate::state::CardTable::Client15535 {
         " (the 15.535.29 table: every save made by RoyaleSim 0.1.64 or older with no cards.CARD_TABLE chosen ran it)"
     } else {
         ""
     };
+    if let Some(why) = there {
+        return format!(
+            "snapshot was saved on card table {} ({}){older}, and this Battle runs card table {} ({}): a save is \
+             restored only on the table it ran, and on that table this one is refused too: {why}",
+            saved.calibration_name(),
+            saved.version(),
+            mine.calibration_name(),
+            mine.version(),
+        );
+    }
     // The 17.456 table runs only under its client's arms (its buffs are per hit): name those, so the Battle the remedy
     // builds can also reset, not only restore.
     let remedy = if saved == crate::state::CardTable::Client172612006 {
@@ -2729,7 +2742,9 @@ impl Battle {
         let saved = crate::state::saved_card_table(blob).map_err(PyValueError::new_err)?;
         let mine = self.table();
         if saved != mine {
-            return Err(PyValueError::new_err(table_mismatch(saved, mine)));
+            // the override is the remedy only for a save its own table restores
+            let there = BattleState::load(blob).err();
+            return Err(PyValueError::new_err(table_mismatch(saved, mine, there)));
         }
         let s = BattleState::load_with(blob, self.cards.clone(), Arena::shipped()).map_err(PyValueError::new_err)?;
         catalogue_violation(&s, &self.id_of_idx).map_err(PyValueError::new_err)?;

@@ -228,6 +228,26 @@ def test_a_save_made_on_another_table_is_refused_naming_both_and_the_remedy():
         battle("client15535").load(new.save())
 
 
+def test_a_save_its_own_table_refuses_too_names_no_override():
+    """A save whose card data its own table no longer carries (one made by an older release: RoyaleSim 0.1.63's, before
+    0.1.64's volley columns) is refused on that table too, so the override would only lead to a second refusal: the
+    message names both tables and that refusal ("different card data ... make it again"), and no override."""
+    old = battle("client15535")
+    old.reset(0, [[0] * 8, [1] * 8], 0, 200, [10_000, 10_000], None, [])
+    blob = json.loads(old.save())
+    blob["cards_fingerprint"] = (blob["cards_fingerprint"] + 1) % 2**64
+    stale = json.dumps(blob).encode()
+    with pytest.raises(ValueError, match="different card data") as there:
+        battle("client15535").load(stale)
+    with pytest.raises(ValueError, match="card table client15535") as e:
+        battle(None).load(stale)
+    msg = str(e.value)
+    assert "client160635007_20261103 (cards-160635007-20261103.1)" in msg, msg
+    assert "refused too" in msg, msg
+    assert str(there.value) in msg, "the refusal the save's own table gives"
+    assert "calibration_overrides" not in msg, "no override, which would only be refused again"
+
+
 def test_a_table_the_key_does_not_list_is_refused():
     with pytest.raises(ValueError, match=r"client9999|CARD_TABLE"):
         battle("client9999")
