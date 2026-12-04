@@ -3,6 +3,21 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.67 (2026-12-04)
+
+- `Battle.progress_json()` gains an `areas` list: what the engine runs without a spell object (the Evo Tesla's ring,
+  the Evo Electro Giant's pulse, the Evo Baby Dragon's wind and the Hero Knight's taunt), each with its `kind`, area
+  `row`, `owner_uid`, `team`, centre `x` and `y`, `made_tick`, reach (`radius`, or a wind's `half_w` and `half_h`) and
+  `left_ticks`. A shot also carries `parent_uid`, the shot it was made from (a chain hop's last shot, a spark's
+  rocket), and `hop`, its place in a chain. A spell object's `row` also names the areas a unit's hit, its evolution or
+  a hero's ability puts down where the card table names them (the Battle Healer's heal, the Evo Valkyrie's tornado,
+  the Hero Wizard's landing). A unit the Hero Giant has thrown carries `thrown`: the tick it lands and where.
+- A battle saved while the Hero Bowler is in its siege, or while the Hero Wizard is in the air, loads again:
+  `Battle.load` refused it as an inconsistent snapshot.
+- The Hero Bowler's siege shells splash their own radius, 2000, not the 1800 of his boulder. The 16.635 and 17.456
+  tables move to `"cards-160635007-20261103.2"` and `"cards-172612006.3"`, so a save made on either by 0.1.66 is
+  refused: its card data changed.
+
 ## 0.1.66 (2026-12-04)
 
 - `Battle.progress_json()` returns, as JSON text, the progress of what is under way, with no save:
