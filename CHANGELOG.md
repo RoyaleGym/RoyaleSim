@@ -19,6 +19,20 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   refused: its card data changed.
 - A save made by 0.1.66 on the 15.535 or the 16.402 table is refused too: each card the engine loads now carries its
   splash shot's own layers and pushback, so the card data a save is checked against changed.
+- The Evo Lumberjack plays on the 17.456 table (`client_arms("17.456")`), where it never loaded before: the Barbarian
+  King's rage buff is now a buff of its own, apart from the Rage its ghost ignores. On that table only (the other
+  tables' lists and catalogues are unchanged):
+  - `catalogue_json()` gives the Lumberjack an `evo_cycle` of 2.
+  - `unit_types()` gains `RageBarbarianEvoGhost` and `RageBarbarian_EV1`, so every unit type after them in the sorted
+    list moves up two (`unit_types_digest` names the list).
+  - `buff_kinds_json()` lists `BarbarianKing_Rage_Buff` and `Rage` as two names where it listed
+    `BarbarianKing_Rage_Buff|Rage`: a unit in a Rage spell or in the Lumberjack's rage carries `Rage`, and only a
+    King raged by his quest carries `BarbarianKing_Rage_Buff`. The joined name that starts
+    `BossBandit_ability_buff|` gains the ghost's `RageBarbarianEvoGhostForeverInvisibleBuff` as a member.
+  - A RoyaleGym `unit_names` or `buff_names` pin made on this table by an earlier release is refused until it
+    appends the new names (`RageBarbarianEvoGhost`, `RageBarbarian_EV1`,
+    `RageBarbarianEvoGhostForeverInvisibleBuff`). A unit in a Rage then gets `Rage`'s `entity_buffs` id, not the
+    King's buff's.
 
 ## 0.1.66 (2026-12-04)
 

@@ -111,6 +111,7 @@ built on one card table. `unit_types_digest()` is a short hash of it, so you can
 numbering. `buffs` lists what is on the unit as `[name, milliseconds left]` pairs. `buff_kinds_json()` lists every name
 a unit can carry under the card table, sorted, and `buff_kinds_digest()` is its short hash. Some names join several of
 the table's buffs with `|`, where the table gives them identical values, so split a name on `|` for the buffs in it.
+Two identical buffs that an `IgnoreBuff` list tells apart (it names one and not the other) stay separate names.
 
 **More per player.** `state_json(extra=True)` adds three player fields. `queue` lists the draw queue in order.
 `ability_uids` gives the live carrier's UID for each ability button, or null when there is no carrier.

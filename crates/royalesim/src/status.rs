@@ -530,9 +530,13 @@ impl BuffSlot {
     }
 }
 
-/// How many buffs one entity can carry at once. Four is what the shipped data can
-/// actually stack on one unit (a slow, a damage over time, a rage and one spare), and
-/// `apply` drops a fifth rather than growing.
+/// How many buffs one entity can carry at once. Four is what the shipped data
+/// commonly stacks on one unit (a slow, a damage over time, a rage and one spare), and
+/// `apply` drops a fifth rather than growing. One known case fills two slots with
+/// rages: on the 17.456 table a Barbarian King raged by his quest and standing in a
+/// Rage carries BarbarianKing_Rage_Buff and Rage, two rows in the client's table, so
+/// with a slow and a damage over time on him too, a fifth buff is dropped (a full stop
+/// still lands through `land_stun`). No measurement has asked for a fifth slot.
 pub const MAX_BUFFS_PER_ENTITY: usize = 4;
 
 /// A buff an attack, a projectile or an area effect hangs on its victim: which row,

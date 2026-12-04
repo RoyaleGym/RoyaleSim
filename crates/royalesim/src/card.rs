@@ -8015,7 +8015,9 @@ pub(crate) struct BuffTable {
     /// Each index's IgnoreBuff signature (`signature`): the positions in `ignore_lists` of the lists that name its rows.
     /// Part of an index's identity: two rows whose columns agree merge only when every list names both or neither, so
     /// an immunity never reaches a row its list does not name (17.456's BarbarianKing_Rage_Buff, Base Rage, keeps
-    /// an index apart from the Rage the Evo Lumberjack's ghost ignores).
+    /// an index apart from the Rage the Evo Lumberjack's ghost ignores). Only `ignore_buffs` lists count: the Ram Rider's
+    /// IgnoreTargetsWithBuff (`CardDef::deprioritize_buff`) is interned by value with no such guard, so a row with
+    /// BolaSnare's columns under another name would share its index and be ranked last too. No table carries one.
     sigs: Vec<Vec<u16>>,
 }
 
@@ -11318,7 +11320,8 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
     // ranks snared troops last. The rows that set it alone (a tower and a neutral unit of the event
     // modes) ignore the buff's carriers outright, which no loaded row does, and are refused rather
     // than run as rows that rank them. Interned by value, so it is the index the bola's TargetBuff
-    // already has.
+    // already has (and that of any value twin of it: `BuffTable::sigs` keeps apart only the rows an
+    // IgnoreBuff list names; no table has a twin of BolaSnare).
     let deprioritize_buff = match (&raw.ignore_targets_with_buff, raw.deprioritize_targets_with_buff.unwrap_or(false)) {
         (None, false) => None,
         (Some(b), true) => {
