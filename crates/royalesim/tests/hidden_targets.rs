@@ -1,6 +1,6 @@
 //! A BUILDING HIDDEN UNDER GROUND UNDER THE LIGHTNING AND THE EARTHQUAKE (spell.rs `strike`, `impact`'s `Named`, the
-//! `SpellShape::HiddenSplit` step and `objects_for`; card.rs `strike_shape`, `hidden_split_shape`, `HiddenSplitDef`;
-//! state.rs `release_orphaned_buffs`), at level 11.
+//! `SpellShape::HiddenSplit` step, `objects_for` and `shown_to_readers`; card.rs `strike_shape`, `hidden_split_shape`,
+//! `HiddenSplitDef`; state.rs `release_orphaned_buffs`, `spell_timing`; py.rs `state_json`, `progress_json`), at level 11.
 //!
 //! THE LAW, read off the client's rows of clients 16.635 and 17.456. No capture of either spell on a hidden Tesla exists,
 //! so nothing here is measured.
@@ -29,7 +29,14 @@
 //!      table); the 17.456 Earthquake has none;
 //!   4. the 16.635 Earthquake on a hidden Tesla beside a Cannon: the Tesla takes the scaled 112 on the Cannon's pulse
 //!      ticks + 2, three times, hidden before each, and never the buff;
-//!   5. the same with the Tesla up, shooting a Red Knight held beside it: the same three hits, and never the buff.
+//!   5. the same with the Tesla up, shooting a Red Knight held beside it: the same three hits, and never the buff;
+//!   6. what a reader sees of the 16.635 Earthquake: the engine holds the Earthquake's own area and its hidden-target
+//!      area, while `state_json`'s spell rows and `progress_json`'s spells list the Earthquake's own area alone (the
+//!      client draws nothing for EarthquakeHiddenDamage, whose row carries no effect), in one order; and each of the two
+//!      objects goes on the tick its `spell_timing` names, the hidden-target area kept a tick past its life as a pulsing
+//!      area is (spells.PULSING_AREA_LIFE);
+//!   7. the hidden-target area waits its own row's HitSpeedOffset under every spells.PULSING_AREA_EFFECT arm: three
+//!      hits of the scaled 112, 20 ticks apart, on the hidden Tesla, as its 1000 ms offset in its 3050 ms life gives.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test hidden_targets`):
 //!   * `strike_picks_hidden` -- the strike picks the hidden Tesla, and its shot lands through the hide: (1) goes red.
@@ -37,6 +44,9 @@
 //!   * `hidden_split_unread` -- the loader drops the hidden-target area: (3), (4) and (5) go red.
 //!   * `hidden_split_blocked_by_hide` -- the area's hits do not pass the hide: (4) goes red.
 //!   * `hidden_split_spares_nothing` -- the Earthquake's own area takes the Teslas too: (5) goes red.
+//!   * `hidden_split_row_shown` -- the readers list the hidden-target area, a second Earthquake: (6) goes red.
+//!   * `hidden_split_offset_by_arm` -- under hit_speed_period_from_landing the area waits no offset and hits four
+//!     times: (7) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -44,9 +54,11 @@ use common::*;
 use royalesim::card::{CardDb, CardSource, SpellShape, EMBEDDED_CARDS_160635007_20261103_JSON, EMBEDDED_CARDS_172612006_JSON};
 use royalesim::entity::HideState;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CardTable};
+use royalesim::py::{ids_of_indices, progress_json_text, read_names, state_json_text};
+use royalesim::state::{BattleConfig, BattleState, CardTable, PulsingArea};
 use royalesim::{EntityId, Team};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 const LEVEL: i32 = 11;
 const BLUE: [&str; 8] = ["Tesla", "Cannon", "Knight", "Archer", "Musketeer", "Fireball", "Arrows", "Zap"];
@@ -59,7 +71,13 @@ fn n(p: (i32, i32)) -> Vec2 {
 
 /// A battle on `db` under its own client's arms (tests/common `calib_for_table`), both sides at level 11.
 fn battle(db: CardDb) -> BattleState {
-    let calib = calib_for_table(&db);
+    battle_with(db, |_| {})
+}
+
+/// `battle`, its arms changed by `arms` first.
+fn battle_with(db: CardDb, arms: impl FnOnce(&mut royalesim::state::Calib)) -> BattleState {
+    let mut calib = calib_for_table(&db);
+    arms(&mut calib);
     let mut cfg = BattleConfig::with_cards(db);
     cfg.calib = calib;
     cfg.decks = [BLUE.iter().map(|s| s.to_string()).collect(), RED.iter().map(|s| s.to_string()).collect()];
@@ -222,4 +240,66 @@ fn the_16635_earthquake_leaves_an_up_tesla_to_its_hidden_target_area() {
     let want: Vec<(u32, i32, bool)> = c.iter().map(|x| (x.0 + 2, hit, false)).collect();
     assert_eq!(t, want, "the up Tesla: (tick, loss, hidden before it), against the Cannon's pulse ticks + 2");
     assert!(!buffed, "the Earthquake's own area hung its buff on the Tesla");
+}
+
+/// (6) Plant: hidden_split_row_shown.
+#[test]
+fn a_reader_sees_one_earthquake_and_each_object_goes_when_its_clock_says() {
+    let t = CardTable::Client160635007Nov03;
+    let mut s = battle(table(t));
+    hidden_tesla(&mut s, (7500, 9500), 100_000);
+    let (text, _) = CardDb::table_text(t).expect("the 16.635 table");
+    let names = read_names(s.cards(), &text, t).expect("its names");
+    let ids = {
+        let db = s.cards();
+        let catalogue: Vec<u16> = (0..db.cards.len() as u16).filter(|i| !db.get(*i).summon_only && db.index(&db.get(*i).name) == Some(*i)).collect();
+        ids_of_indices(db, &catalogue)
+    };
+    let quake = ids[s.cards().index("Earthquake").expect("the Earthquake loads") as usize];
+    s.spawn_unit(Team::Red, "Earthquake", n((9500, 9500)), None).expect("the cast");
+    // (uid, depth, tick, left_ticks) for every object at every tick's end, and the last tick each was seen
+    let mut said: Vec<(u32, u8, u32, u32)> = Vec::new();
+    let mut last: BTreeMap<u32, u32> = BTreeMap::new();
+    let mut both = 0;
+    for _ in 0..90 {
+        s.tick();
+        let tick = s.tick_count();
+        let objects: Vec<(u32, u8)> = s.spells().iter().map(|sp| (sp.uid, sp.depth)).collect();
+        for (k, &(uid, depth)) in objects.iter().enumerate() {
+            let left = s.spell_timing(k).and_then(|x| x.left).unwrap_or_else(|| panic!("t{tick}: object {uid} has no clock"));
+            said.push((uid, depth, tick, left));
+            last.insert(uid, tick);
+        }
+        both += usize::from(objects.len() == 2);
+        // the readers: the Earthquake's own area alone, in both lists, in one order
+        let own: Vec<u32> = objects.iter().filter(|o| o.1 == 0).map(|o| o.0).collect();
+        let v: Value = serde_json::from_str(&state_json_text(&s, s.cards(), &ids, &[[0, 1, 2], [0, 1, 2]], &BTreeMap::new()).expect("state_json")).expect("JSON");
+        let rows = v["spells"].as_array().expect("spell rows");
+        assert_eq!(rows.len(), own.len(), "t{tick}: state_json's spell rows against the Earthquake's own area: {rows:?}");
+        assert!(rows.iter().all(|r| r[1] == quake), "t{tick}: a row of another card: {rows:?}");
+        let p: Value = serde_json::from_str(&progress_json_text(&s, &names)).expect("JSON");
+        let listed: Vec<u32> = p["spells"].as_array().expect("progress spells").iter().map(|x| x["uid"].as_u64().expect("a uid") as u32).collect();
+        assert_eq!(listed, own, "t{tick}: progress_json's spells against the Earthquake's own area");
+    }
+    assert!(both >= 55, "the scene proves nothing: the engine held both areas on {both} ticks");
+    assert!(said.iter().any(|x| x.1 == 1) && last.len() == 2, "the scene proves nothing: objects {last:?}");
+    // each object, the hidden-target area included, goes on the tick its left_ticks names
+    let bad: Vec<_> = said.iter().filter(|(uid, _, tick, left)| last[uid] + 1 != tick + left).collect();
+    assert!(bad.is_empty(), "{} readings off, (uid, depth, tick, left_ticks): {:?}; gone after {last:?}", bad.len(), &bad[..bad.len().min(6)]);
+}
+
+/// (7) Plant: hidden_split_offset_by_arm.
+#[test]
+fn the_hidden_target_area_waits_its_own_offset_under_every_arm() {
+    for arm in [PulsingArea::FromLanding, PulsingArea::Delayed, PulsingArea::HitSpeedOffsetFullWait] {
+        let mut s = battle_with(table(CardTable::Client160635007Nov03), |c| c.pulsing_area_effect = arm);
+        let (buff, hit, _) = quake_figures(&s);
+        let tesla = hidden_tesla(&mut s, (7500, 9500), 100_000);
+        let cannon = s.scenario_spawn_now(Team::Blue, "Cannon", n((11500, 9500)), Some(100_000)).expect("the Cannon");
+        let (t, _, buffed) = drops(&read(s, "Earthquake", (9500, 9500), &[tesla, cannon], tesla, Some(buff), 90));
+        let hits: Vec<(i32, bool)> = t.iter().map(|x| (x.1, x.2)).collect();
+        assert_eq!(hits, [(hit, true); 3], "{arm:?}: the hidden Tesla's (loss, hidden before it) at {t:?}");
+        assert_eq!((t[1].0 - t[0].0, t[2].0 - t[1].0), (20, 20), "{arm:?}: the hits' ticks {t:?}");
+        assert!(!buffed, "{arm:?}: the hidden Tesla carried the Earthquake's buff");
+    }
 }

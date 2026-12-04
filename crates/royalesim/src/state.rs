@@ -21525,6 +21525,11 @@ impl BattleState {
                 let end = spell::pulsing_area_end(c, &self.cfg.cards, hit, *hit_speed_ms);
                 t.left = Some(((p.life_ms - end).max(0) as u32).div_ceil(tick).max(1));
             }
+            // the Earthquake's hidden-target area (card.rs `HiddenSplitDef`), ended by `step_spells` as a pulsing area is
+            (spell::SpellMotion::Pulsing(p), Some(SpellShape::HiddenSplit(h))) => {
+                let end = spell::pulsing_area_end(c, &self.cfg.cards, &h.hit, h.every_ms);
+                t.left = Some(((p.life_ms - end).max(0) as u32).div_ceil(tick).max(1));
+            }
             (spell::SpellMotion::Pulsing(p), _) => t.left = Some(ticks(p.life_ms).max(1)),
             (spell::SpellMotion::Attached { part, life_ms, next_ms, .. }, _) => {
                 // as spell.rs `step_spells` ends a riding area: at once for a one-hit area, else on the update its life

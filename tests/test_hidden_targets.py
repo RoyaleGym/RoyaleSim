@@ -107,3 +107,32 @@ def test_the_16635_hits_fall_two_ticks_after_the_17456_pulses():
     offset in full; the 17.456 buff pulses on the Earthquake's own clock, at 1000 ms of its age: two ticks apart."""
     ticks = {c: [t for t, loss, _, _ in run(c, [("Tesla", *TESLA_AT)], "Earthquake", 80)[0] if loss] for c in CLIENTS}
     assert ticks[None] == [t + 2 for t in ticks["17.456"]], ticks
+
+
+@pytest.mark.parametrize("table", [None, "client160402017"])
+def test_a_reader_sees_one_earthquake(table):
+    """The 16.635 (and 16.402) Earthquake runs as two areas, its own and the one that hits the Teslas, but the client
+    draws nothing for the second (EarthquakeHiddenDamage carries no effect): `state_json` lists one Earthquake row from
+    the cast until its own area ends, and `progress_json` lists the same objects in the same order."""
+    royalesim = pytest.importorskip("royalesim")
+    sub = royalesim.SUBTILE_PER_MILLITILE
+    over = None if table is None else {"cards.CARD_TABLE": json.dumps(table)}
+    b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over, level=11)
+    ids = {r[0]: i for i, r in enumerate(json.loads(b.catalogue_json()))}
+    deck = [ids[n] for n in DECK]
+    spawns = [("Tesla", 1, TESLA_AT[0] * sub, TESLA_AT[1] * sub, -1, -1, 0)]
+    b.reset(3, [deck, deck], 0, 100, [10000, 10000], None, [], unit_spawns=spawns, unit_deploy_ticks=[0])
+    b.step([], 5)
+    cast(b, ids, sub, "Earthquake", TESLA_AT)
+    card = royalesim.SPELL_FIELDS.index("card_id")
+    counts = []
+    for _ in range(80):
+        rows = json.loads(b.state_json(extra=False))["spells"]
+        listed = json.loads(b.progress_json())["spells"]
+        assert all(r[card] == ids["Earthquake"] for r in rows), rows
+        assert len(listed) == len(rows), (rows, listed)
+        counts.append(len(rows))
+        b.step([], 1)
+    k = counts.count(1)
+    assert k >= 55, counts
+    assert counts == [1] * k + [0] * (len(counts) - k), counts

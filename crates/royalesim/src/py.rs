@@ -86,7 +86,8 @@
 //!     (ticks remaining, rounded up; under the shipped knockback ladder the ticks the
 //!     ladder still runs, `knock_ticks_left`); and a top-level "spells" array, one row per live spell object (a
 //!     spell card's, and every area, bomb or blow a unit or a form makes: an evolution's effects, a death bomb, a
-//!     deploy blow, a hero's ability), each under the card whose play made it, of rows
+//!     deploy blow, a hero's ability; but not an area the client draws nothing for, the 16.402 and 16.635 Earthquake's
+//!     hidden-target area, spell.rs `shown_to_readers`), each under the card whose play made it, of rows
 //!         [team, card_id, motion, x, y, aim_x, aim_y, delay_ticks, travelled, length, hits, ticks_flown, level, form]
 //!     ticks_flown: for a FLIGHT spell, the ticks it has moved (0 while it waits out delay_ticks); 0 for every other
 //!     motion. level: the object's unified level (a Mirror's copy one above its deck entry). form: the record that
@@ -799,6 +800,11 @@ pub fn progress_json_text(s: &BattleState, reads: &ReadNames) -> String {
     }
     let mut spells = Vec::with_capacity(s.spells().len());
     for (k, sp) in s.spells().iter().enumerate() {
+        // `state_json`'s rows leave out an object the client draws nothing for (spell.rs `shown_to_readers`): so does
+        // this list, so row k here is row k there
+        if !crate::spell::shown_to_readers(cards, sp) {
+            continue;
+        }
         let t = s.spell_timing(k).unwrap_or_default();
         let rows = reads.spell_rows.get(sp.card as usize).and_then(Option::as_ref).filter(|_| sp.depth == 0);
         let (row, flies) = match (&sp.motion, rows) {
@@ -1740,7 +1746,8 @@ pub fn state_json_text_opts(
         }
     }
     o.push_str("],\"spells\":[");
-    for (k, sp) in s.spells().iter().enumerate() {
+    // an object the client draws nothing for is left out (spell.rs `shown_to_readers`), as in `progress_json_text`
+    for (k, sp) in s.spells().iter().filter(|sp| crate::spell::shown_to_readers(s.cards(), sp)).enumerate() {
         if k > 0 {
             o.push(',');
         }

@@ -9611,7 +9611,8 @@ fn convert_one_hit_area(aeo: &RawAreaEffect, buffs: &mut BuffTable, ctx: &LoadCt
 /// THE HIDDEN-TARGET AREA (`HiddenSplitDef`) of the pulsing area `what` whose hit is `parent`, off its `hidden_split`,
 /// or why it is refused: it names units, deals a positive damage every positive HitSpeed from an offset inside its life,
 /// and its parent takes enemies alone. Its hit is the parent's Radius over enemy buildings on the ground (its filter's
-/// MatchTypeBuildings), with no buff of its own.
+/// MatchTypeBuildings), with no buff of its own. The parent's Radius is the split row's own: tools/extract_cards.py
+/// `hidden_split` writes no split whose row's Radius differs from its parent's.
 fn hidden_split_shape(what: &str, hs: &RawHiddenSplit, parent: &SpellHit) -> Result<SpellShape, String> {
     let refuse = |why: &str| Err(format!("area effect {what}'s hidden-target area: {why}; not simulated"));
     let units = hs.units.clone().unwrap_or_default();

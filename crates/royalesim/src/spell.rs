@@ -469,6 +469,20 @@ pub(crate) fn shape_at(root: &SpellShape, depth: u8) -> Option<&SpellShape> {
     Some(s)
 }
 
+/// DOES A READER SEE SPELL OBJECT `s` (py.rs `state_json`'s "spells" rows and `progress_json`'s "spells", which keep one
+/// order)? Every object but the area a pulsing area puts down for the units it leaves out (`SpellShape::HiddenSplit`:
+/// the 16.402 and 16.635 Earthquake's EarthquakeHiddenDamage). That row carries no LoopingEffect and no OneShotEffect,
+/// so the client draws nothing for it: a player sees one Earthquake, as on the 17.456 table, which has no such area.
+/// The object stays in the state, its hash and a save.
+pub fn shown_to_readers(cards: &CardDb, s: &Spell) -> bool {
+    // PLANT (tests/hidden_targets.rs) hidden_split_row_shown: the readers see it, a second Earthquake at the tap.
+    #[cfg(not(clash_plant = "hidden_split_row_shown"))]
+    let unseen = matches!(shape_of(cards.get(s.card)).and_then(|d| shape_at(&d.shape, s.depth)), Some(SpellShape::HiddenSplit(_)));
+    #[cfg(clash_plant = "hidden_split_row_shown")]
+    let unseen = false;
+    !unseen
+}
+
 /// THE PROJECTILE A DEATH LEAVES (card.rs `death_projectile`; spawner.DEATH_SPAWN_PROJECTILE =
 /// client_projectile; the Phoenix's PhoenixFireball): ONE `Flight` object standing on the death
 /// point `at` and aimed at it with no delay, under the dying card's index and unified `level`.
@@ -814,8 +828,14 @@ pub(crate) fn objects_for(cards: &CardDb, calib: &Calib, arena: Option<&Arena>, 
         // THE EARTHQUAKE'S HIDDEN-TARGET AREA (card.rs `HiddenSplitDef`): its damage scaled on the card, its offset (its
         // own row's HitSpeedOffset) waited as a pulsing area's under spells.PULSING_AREA_EFFECT, so its hits fall on its
         // first update + offset / TICK_MS and every HitSpeed after: 1000 / 2000 / 3000 ms, on the parent's first update
-        // + 21, + 41 and + 61 (spells.CHILD_AREA_BIRTH: it first acts the tick after that update).
+        // + 21, + 41 and + 61 (spells.CHILD_AREA_BIRTH: it first acts the tick after that update). The offset is the
+        // row's own, under every arm (the arms read when a main area first applies): three hits in its 3050 ms.
+        // PLANT (tests/hidden_targets.rs) hidden_split_offset_by_arm: hit_speed_period_from_landing waits no offset, so
+        // the area hits on its first update as well, four times.
         SpellShape::HiddenSplit(h) => {
+            #[cfg(not(clash_plant = "hidden_split_offset_by_arm"))]
+            let wait_ms = h.first_ms;
+            #[cfg(clash_plant = "hidden_split_offset_by_arm")]
             let wait_ms = match calib.pulsing_area_effect {
                 PulsingArea::FromLanding => 0,
                 PulsingArea::Delayed => h.every_ms,
