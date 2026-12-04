@@ -990,12 +990,8 @@ TABLE = "15.535.29"
 #: (harness.rs `census_file`). One switch sets all three, so they cannot disagree.
 TABLES = {
     "15.535.29": ("cards.json", "cr-15.535.29", "card_census.json"),
-    "160402017-20261006": ("cards-160402017-20261006.json", "cr-160402017", "card_census-160402017-20261006.json"),
-    # The same client before its 2026-10-06 update (content 16.402.2): a capture recorded before the update.
+    # The 16.402 client as installed, before its 2026-10-06 update (content 16.402.2): a capture recorded before it.
     "160402017": ("cards-160402017.json", "cr-160402017", "card_census-160402017.json"),
-    # The Season 88 mid-season update of 2026-10-19 (content 16.402.22): its update folder carries no spells csv change
-    # either (spells_characters.csv and spells_evolved.csv are the base pack's), so the base pack names every card id.
-    "160402017-20261019": ("cards-160402017-20261019.json", "cr-160402017", "card_census-160402017-20261019.json"),
     # The 16.635 client (build 160635007, the 2026-11-03 Play update) with its content 16.635.8: its own install pack
     # names every card id (the update folder's spells_evolved.csv has the same rows, two flags cleared).
     "160635007-20261103": ("cards-160635007-20261103.json", "cr-160635007", "card_census-160635007-20261103.json"),
@@ -1005,9 +1001,21 @@ TABLES = {
 }
 
 
+#: THE TABLES RoyaleSim 0.1.65 REMOVED (src/removed_arms.rs REMOVED_CARD_TABLES), by the `--table` key they had: the
+#: engine refuses a battle on either, so no fixture is made on one (tools/extract_cards.py still makes their files).
+REMOVED_TABLES = {
+    "160402017-20261006": "the 16.402 client with its 2026-10-06 content update (16.402.19, 16.402.21)",
+    "160402017-20261019": "the 16.402 client with its 2026-10-19 Season 88 mid-season update (16.402.22)",
+}
+
+
 def select_table(name: str) -> None:
-    """Point CARDS, RAW and CENSUS at table `name` (a TABLES key)."""
+    """Point CARDS, RAW and CENSUS at table `name` (a TABLES key). A removed table (REMOVED_TABLES) is refused by
+    name."""
     global CARDS, RAW, CENSUS, TABLE
+    if name in REMOVED_TABLES:
+        raise SystemExit(f"--table {name}: {REMOVED_TABLES[name]} was removed in RoyaleSim 0.1.65, and the engine "
+                         f"refuses a battle on it; the ledger's table is --table {ledger_table()}")
     cards, raw, census = TABLES[name]
     TABLE = name
     CARDS = os.path.join(ROOT, "data", "derived", cards)
@@ -1052,39 +1060,32 @@ def fixture_table(path: str) -> str | None:
                     return name
     return None
 
-#: THE 2026-10-06 UPDATE'S CONTENT (a capture header's `client.content_version`, which the live reader writes from that
-#: update on): 16.402.19, and the later stamp 16.402.21 (build 160402020 runs 160402017's tables). 16.402.21 changed one
-#: card the 2026-10-06 table does not carry: the 2026-10-08 content's Evo Electro Giant pulse passes over the Clone
-#: spell's copies (CommonAreaDamageFilterNoClones; the 2026-10-19 table has it). Its captures stay on this table.
+#: THE 16.402 CLIENT'S 2026-10-06 UPDATE'S CONTENT (a capture header's `client.content_version`, which the live reader
+#: writes from that update on): 16.402.19, and the later stamps of that client (16.402.21, the 2026-10-19 update's
+#: 16.402.22). Their tables were removed in RoyaleSim 0.1.65 (REMOVED_TABLES), so no table here fits such a capture.
 UPDATE_20261006_CONTENT = (16, 402, 19)
-#: Every content stamp the 2026-10-06 table is known to fit, and no other: a later stamp may carry a balance change
-#: (the Season 88 mid-season update), and a capture of it read on this table would play its cards at the old values.
-#: A new stamp joins here only once its update's own files are checked against the table.
-CONTENTS_20261006 = {(16, 402, 19), (16, 402, 21)}
-#: THE SEASON 88 MID-SEASON UPDATE'S CONTENT (2026-10-19 16:48Z), and every stamp the 2026-10-19 table is known to fit.
-CONTENTS_20261019 = {(16, 402, 22)}
 #: THE 16.635 CLIENT'S CONTENT (the 2026-11-03 Play update, build 160635007), and every stamp its table is known to fit:
 #: the update's 16.635.8 and the install pack's 16.635.1. They share the base card values. The update releases
 #: the Evo Giant and the Evo Mirror, which this table includes. Captures on the install pack precede those releases.
 CONTENTS_20261103 = {(16, 635, 1), (16, 635, 8)}
-#: The tables of the 160402017 client (16.402), which no 16.635 capture fits.
-TABLES_16402 = ("160402017", "160402017-20261006", "160402017-20261019")
+#: The tables of the 160402017 client (16.402), which no 16.635 capture fits: its install-time one, since RoyaleSim
+#: 0.1.65 removed the updated ones (REMOVED_TABLES).
+TABLES_16402 = ("160402017",)
 
 
 def content_refusal(table: str, content: str | None) -> str | None:
     """Why a capture recorded on client content `content` (its header's stamp; None for a capture made before the
     stamp, i.e. before the 2026-10-06 update) does not fit card table `table`, or None when it does. The table must be
     the game the capture was played on: a stamp is per capture, since a device takes a content update when its game
-    starts, so no date decides it. The 15.535.29 table takes any capture (the 16.402 corpus is measured on it)."""
+    starts, so no date decides it. The 15.535.29 table takes any capture (the 16.402 corpus is measured on it); the
+    16.402 install-time table takes only a capture with no stamp, a 16.402 stamp from the 2026-10-06 update on fitting
+    no table here since RoyaleSim 0.1.65 (REMOVED_TABLES)."""
     if table not in (*TABLES_16402, "160635007-20261103"):
         return None
     if content is None:
         if table == "160635007-20261103":
             return ("the capture has no content stamp, which every 16.635 capture carries: it was recorded on the "
                     "16.402 client before its 2026-10-06 update, so make it with --table 160402017")
-        if table != "160402017":
-            return ("the capture has no content stamp, so it was recorded before the 2026-10-06 update: "
-                    "make it with --table 160402017")
         return None
     try:
         v = tuple(int(x) for x in content.split("."))
@@ -1100,28 +1101,11 @@ def content_refusal(table: str, content: str | None) -> str | None:
         return (f"the capture's content {content} is the 16.635 client's: make it with --table 160635007-20261103"
                 if v in CONTENTS_20261103 else
                 f"the capture's content {content} is the 16.635 client's, which no 16.402 table fits")
-    if table == "160402017":
-        return (f"the capture's content {content} is the 2026-10-06 update's or later: "
-                "make it with --table 160402017-20261006")
-    if table == "160402017-20261019":
-        if v in CONTENTS_20261006:
-            return (f"the capture's content {content} is the 2026-10-06 update's: make it with --table "
-                    "160402017-20261006")
-        if v not in CONTENTS_20261019:
-            known = ", ".join(".".join(map(str, c)) for c in sorted(CONTENTS_20261019))
-            return (f"the capture's content {content} is not one the 2026-10-19 table is known to fit ({known}): a "
-                    "later content update may change cards, so it needs its own table")
-        return None
-    if v in CONTENTS_20261019:
-        return (f"the capture's content {content} is the 2026-10-19 update's: make it with --table "
-                "160402017-20261019")
-    if v[:2] != UPDATE_20261006_CONTENT[:2] or v < UPDATE_20261006_CONTENT:
-        return f"the capture's content {content} is not the 2026-10-06 update's (16.402.19 on)"
-    if v not in CONTENTS_20261006:
-        known = ", ".join(".".join(map(str, c)) for c in sorted(CONTENTS_20261006))
-        return (f"the capture's content {content} is not one the 2026-10-06 table is known to fit ({known}): a later "
-                "content update may change cards, so it needs its own table")
-    return None
+    if v[:2] == UPDATE_20261006_CONTENT[:2] and v >= UPDATE_20261006_CONTENT:
+        return (f"the capture's content {content} is the 16.402 client's 2026-10-06 update's or later, whose tables "
+                "RoyaleSim 0.1.65 removed: no table here fits it")
+    return (f"the capture's content {content} is not the 16.402 install-time table's, which takes only a capture with "
+            "no content stamp")
 
 
 FORMAT = "replay-fixture-1"
@@ -5799,7 +5783,7 @@ def main() -> int:
     ap.add_argument("--out", default=OUT_DEFAULT)
     ap.add_argument(
         "--table",
-        choices=sorted(TABLES),
+        choices=sorted({*TABLES, *REMOVED_TABLES}),
         default=None,
         help="the card table (calibration cards.CARD_TABLE): its card file, id pack and census together."
         " Default: the ledger's (data/calibration.json cards.CARD_TABLE, the table replay_parity runs and"

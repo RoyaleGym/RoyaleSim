@@ -2256,19 +2256,18 @@ def test_the_table_switch_sets_the_card_file_the_id_pack_and_the_census_together
     160402017 table resolves its client ids from that pack and reads that table's census (harness.rs `census_file`)."""
     saved = (m.CARDS, m.RAW, m.CENSUS, m.TABLE)
     try:
-        m.select_table("160402017-20261006")
-        assert m.CARDS.endswith(os.path.join("derived", "cards-160402017-20261006.json"))
-        assert m.RAW.endswith(os.path.join("raw", "cr-160402017", "csv_logic"))
-        assert m.CENSUS == "card_census-160402017-20261006.json"
-        assert m.TABLE == "160402017-20261006"
         m.select_table("160402017")
         assert m.CARDS.endswith(os.path.join("derived", "cards-160402017.json"))
-        assert m.RAW.endswith(os.path.join("raw", "cr-160402017", "csv_logic")), "both 160402017 tables name one pack"
+        assert m.RAW.endswith(os.path.join("raw", "cr-160402017", "csv_logic"))
         assert m.CENSUS == "card_census-160402017.json"
-        m.select_table("160402017-20261019")
-        assert m.CARDS.endswith(os.path.join("derived", "cards-160402017-20261019.json"))
-        assert m.RAW.endswith(os.path.join("raw", "cr-160402017", "csv_logic")), "its update changes no spells csv"
-        assert m.CENSUS == "card_census-160402017-20261019.json"
+        assert m.TABLE == "160402017"
+        # the tables RoyaleSim 0.1.65 removed are refused by name, and leave the switch where it was
+        for gone in ("160402017-20261006", "160402017-20261019"):
+            assert gone in m.REMOVED_TABLES
+            assert gone not in m.TABLES
+            with pytest.raises(SystemExit, match=r"removed in RoyaleSim 0\.1\.65"):
+                m.select_table(gone)
+            assert m.TABLE == "160402017", gone
         m.select_table("160635007-20261103")
         assert m.CARDS.endswith(os.path.join("derived", "cards-160635007-20261103.json"))
         assert m.RAW.endswith(os.path.join("raw", "cr-160635007", "csv_logic")), "the 16.635 client's own pack"
@@ -2316,29 +2315,18 @@ def test_the_default_table_is_the_ledgers_and_a_check_reads_the_fixtures_own(m, 
 
 
 def test_a_capture_is_made_on_the_table_of_its_own_content(m):
-    """A capture's header stamp (`client.content_version`, written from the 2026-10-06 update on) picks its table: the
-    update's table takes 16.402.19 and the later stamps of that build (16.402.21), never a capture with no stamp
-    (recorded before the update); the install-time table takes only an unstamped capture; the 15.535.29 table takes
-    any. A device takes an update when its game starts, so the stamp, not a date, decides."""
-    new, old = "160402017-20261006", "160402017"
-    assert m.content_refusal(new, "16.402.19") is None
-    assert m.content_refusal(new, "16.402.21") is None
-    assert "--table 160402017" in m.content_refusal(new, None)
-    assert m.content_refusal(new, "16.402.12") is not None, "an older content of the build is not the update's"
-    assert m.content_refusal(new, "16.403.1") is not None
-    # a later stamp of the build may carry a balance change: refused until its files are checked (CONTENTS_20261006)
-    assert "--table 160402017-20261019" in m.content_refusal(new, "16.402.22"), "the 2026-10-19 update's stamp"
-    assert "its own table" in m.content_refusal(new, "16.402.20")
-    # the 2026-10-19 table takes its own stamp and no other (CONTENTS_20261019)
-    s88 = "160402017-20261019"
-    assert m.content_refusal(s88, "16.402.22") is None
-    assert "--table 160402017-20261006" in m.content_refusal(s88, "16.402.19")
-    assert "--table 160402017-20261006" in m.content_refusal(s88, "16.402.21")
-    assert "--table 160402017" in m.content_refusal(s88, None)
-    assert "its own table" in m.content_refusal(s88, "16.402.23")
+    """A capture's header stamp (`client.content_version`, written from the 16.402 client's 2026-10-06 update on) picks
+    its table: the 16.402 install-time table takes only an unstamped capture (recorded before that update), and a 16.402
+    stamp from the update on fits no table here since RoyaleSim 0.1.65 removed the updated ones (REMOVED_TABLES); the
+    16.635 table takes its own stamps; the 15.535.29 table takes any. A device takes an update when its game starts, so
+    the stamp, not a date, decides."""
+    old = "160402017"
     assert m.content_refusal(old, None) is None
-    assert "--table 160402017-20261006" in m.content_refusal(old, "16.402.19")
-    assert m.content_refusal(new, "x.y") is not None
+    for stamp in ("16.402.19", "16.402.21", "16.402.22", "16.402.23"):
+        assert "RoyaleSim 0.1.65 removed" in m.content_refusal(old, stamp), stamp
+    assert "only a capture with no content stamp" in m.content_refusal(old, "16.402.12")
+    assert "only a capture with no content stamp" in m.content_refusal(old, "16.403.1")
+    assert m.content_refusal(old, "x.y") is not None
     # the 16.635 table takes its own stamp and no other (CONTENTS_20261103); no 16.402 table takes a 16.635 stamp
     c16635 = "160635007-20261103"
     assert m.content_refusal(c16635, "16.635.8") is None
@@ -2346,10 +2334,9 @@ def test_a_capture_is_made_on_the_table_of_its_own_content(m):
     assert "known to fit" in m.content_refusal(c16635, "16.402.22")
     assert "known to fit" in m.content_refusal(c16635, "16.635.9")
     assert "every 16.635 capture carries" in m.content_refusal(c16635, None)
-    for t in (new, old, s88):
-        assert "--table 160635007-20261103" in m.content_refusal(t, "16.635.8"), t
-        assert "--table 160635007-20261103" in m.content_refusal(t, "16.635.1"), t
-        assert "no 16.402 table" in m.content_refusal(t, "16.635.9"), t
+    assert "--table 160635007-20261103" in m.content_refusal(old, "16.635.8")
+    assert "--table 160635007-20261103" in m.content_refusal(old, "16.635.1")
+    assert "no 16.402 table" in m.content_refusal(old, "16.635.9")
     assert m.content_refusal("15.535.29", "16.402.19") is None
     assert m.content_refusal("15.535.29", None) is None
 
@@ -2599,18 +2586,18 @@ def test_a_pulsing_spell_first_seen_after_a_gap_is_dated_by_its_train(m):
     # first seen 810 after a gap from 792; the drop 793; every frame from 810 on
     frames = [790, 792, *range(810, 900)]
     d = cast(810)
-    assert m.pulse_dates([d], doc, cards, ents, battle(793, frames), frames, "160402017-20261006")
+    assert m.pulse_dates([d], doc, cards, ents, battle(793, frames), frames, "160402017")
     assert (d["tick"], d["timing"]) == (793, "pulse_train"), d
     assert "first frame 810, after a frame gap of 18" in d["tick_evidence"]
     # one pulse only (the train cut at its first): no move
     short = [790, 792, *range(810, 820)]
     d = cast(810)
-    assert not m.pulse_dates([d], doc, cards, ents, battle(793, short), short, "160402017-20261006")
+    assert not m.pulse_dates([d], doc, cards, ents, battle(793, short), short, "160402017")
     assert d["tick"] == 810
     # a drop on 800 whose pulses (825, 845, ...) each fall between frames a tick either side fits 800 and 801: no move
     sparse = [790, 792, *range(810, 900, 2)]
     d = cast(810)
-    assert not m.pulse_dates([d], doc, cards, ents, battle(800, sparse), sparse, "160402017-20261006")
+    assert not m.pulse_dates([d], doc, cards, ents, battle(800, sparse), sparse, "160402017")
     assert d["tick"] == 810
     # a 15.535.29 capture is left alone
     d = cast(810)
