@@ -18627,8 +18627,14 @@ impl BattleState {
                 r.struck.push(vid);
                 let amount = self.cfg.cards.scaled(card, level, ram.push.damage).expect("the ram's level validated at deploy");
                 self.dmg.hits.push(Hit { target: vid, amount, ignores_hide: false, own: false, shot: false });
-                // The row's IgnorePushback, or a buff's IgnorePushBack (a deflecting Monk's): the damage alone.
-                if spell::ignores_pushback(e, &self.cfg.cards, v) {
+                // The row's IgnorePushback, or a buff's IgnorePushBack (a deflecting Monk's): the damage alone. The ram's
+                // PushFilter (normal_pushback_ground_characters_not_same) lists PushbackIgnore, and it has no PushbackAll.
+                // PLANT (regression) ram_ignores_buff_pushback_gate: the ram asks the row alone and pushes a deflecting Monk.
+                #[cfg(not(clash_plant = "ram_ignores_buff_pushback_gate"))]
+                let refused = spell::ignores_pushback(e, &self.cfg.cards, v);
+                #[cfg(clash_plant = "ram_ignores_buff_pushback_gate")]
+                let refused = self.cfg.cards.get(e.card[v]).ignore_pushback;
+                if refused {
                     continue;
                 }
                 // The point on the ram's line beside the troop, NATIVE: the push runs from it straight to the troop.

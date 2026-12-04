@@ -1036,7 +1036,8 @@ fn push_along(d: Vec2, distance: i32, fallback: Option<Vec2>) -> Option<Vec2> {
 /// IgnorePushBack is set (`BuffDef::ignore_pushback`: on the 16.635 and 17.456 tables the Monk's ShieldBoostMonk while
 /// he deflects). The client asks the two in turn, and PushbackAll (IsMeleePushbackAll) lifts both, so the Log still
 /// rolls a deflecting Monk back. Read by `pushable` and by the Evo Battle Ram's push (state.rs `ram_pass`), which has
-/// no PushbackAll.
+/// no PushbackAll. KNOWN GAP: the 15.535 and 16.402 rows set the buff's IgnorePushBack too, but those two tables are
+/// not yet regenerated with it, so there a push still moves a deflecting Monk.
 /// PLANT (regression) buff_ignore_pushback_unread: the buff is never asked, a Fireball pushes a deflecting Monk.
 pub(crate) fn ignores_pushback(e: &Entities, cards: &CardDb, v: usize) -> bool {
     if cards.get(e.card[v]).ignore_pushback {
