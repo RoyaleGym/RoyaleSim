@@ -585,7 +585,7 @@ pub fn attached_area(cards: &CardDb, calib: &Calib, team: Team, card: u16, level
     // press + 1, + 31, + 61).
     // PLANT (regression) attached_area_offsetless_unread: the new arm still times it from HitSpeed, for LifeDuration.
     #[cfg(not(clash_plant = "attached_area_offsetless_unread"))]
-    let first_update = a.hero_offsetless && calib.attached_area_timing == crate::state::AttachedAreaTiming::Client16402OffsetlessFirstUpdate;
+    let first_update = a.offsetless_first_update && calib.attached_area_timing == crate::state::AttachedAreaTiming::Client16402OffsetlessFirstUpdate;
     #[cfg(clash_plant = "attached_area_offsetless_unread")]
     let first_update = false;
     // spells.FIREWORKS_SCHEDULE = client16635_a_tick_later: the Evo Firecracker's fireworks run their whole schedule a
@@ -705,26 +705,34 @@ pub(crate) fn objects_for(cards: &CardDb, calib: &Calib, arena: Option<&Arena>, 
         // counting as its first TICK_MS: `next_ms` HitSpeed - TICK_MS, so the first application
         // falls on L + HitSpeed / TICK_MS - 1 (measured on client 15.535.29: Poison, HitSpeed
         // 250, on L + 4; the Earthquake, 100, on L + 1; the Tornado, 50, on L). Under
-        // hit_speed_offset the wait is the card's HitSpeedOffset (Calib::pulsing_area_offsets),
-        // counted the same way, and a card with none applies on L: on the 16.402 corpus the Rage
+        // hit_speed_offset_full_wait the wait is the area ROW's own HitSpeedOffset
+        // (`SpellShape::PulsingAreaEffect::hit_speed_offset_ms`, card.rs `area_effect_shape_hits`),
+        // counted the same way, and a row with none applies on L: on the 16.402 corpus the Rage
         // buffs on L, the Earthquake pulses in (L + 18, L + 20] and the Poison (HitSpeedOffset 250)
-        // first in (L + 22, L + 24].
-        SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child } => {
+        // first in (L + 22, L + 24]. A table whose extraction carries no HitSpeedOffset column at
+        // all (15.535.29, 2018) reads 0 from the row, and the ledger's per-card value
+        // (`Calib::pulsing_area_offsets`, client 16.402's column) stands in for it there.
+        SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, hit_speed_offset_ms, child } => {
             #[cfg(not(clash_plant = "pulsing_area_applies_on_landing"))]
             let arm = calib.pulsing_area_effect;
             #[cfg(clash_plant = "pulsing_area_applies_on_landing")]
             let arm = PulsingArea::FromLanding; // PLANT (regression): every arm applies on the landing tick.
+            // The ledger's value, for a table whose rows carry no column of their own.
+            let listed = |name: &str| calib.pulsing_area_offsets.iter().find(|(c, _)| c == name).map_or(0, |(_, ms)| *ms);
             #[cfg(not(any(clash_plant = "pulsing_offset_by_hit_speed", clash_plant = "pulsing_offset_listed_hit_speed")))]
-            let offset_of = |name: &str| calib.pulsing_area_offsets.iter().find(|(c, _)| c == name).map_or(0, |(_, ms)| *ms);
+            let offset_of = |name: &str, row: i32| if row > 0 { row } else { listed(name) };
             #[cfg(clash_plant = "pulsing_offset_by_hit_speed")]
-            let offset_of = |_: &str| *hit_speed_ms; // PLANT: the offset arm waits one HitSpeed, as client 15.535.29 does.
+            let offset_of = |_: &str, _: i32| *hit_speed_ms; // PLANT: the offset arm waits one HitSpeed, as client 15.535.29 does.
             // PLANT (regression, tests/status.rs): a listed card waits one HitSpeed, whatever the value listed for it.
             #[cfg(clash_plant = "pulsing_offset_listed_hit_speed")]
-            let offset_of = |name: &str| if calib.pulsing_area_offsets.iter().any(|(c, _)| c == name) { *hit_speed_ms } else { 0 };
+            let offset_of = |name: &str, _: i32| if calib.pulsing_area_offsets.iter().any(|(c, _)| c == name) { *hit_speed_ms } else { 0 };
+            // PLANT (regression, tests/pulse_first_hit.rs): the row's own column is not read, so only a listed card waits.
+            #[cfg(clash_plant = "pulsing_offset_row_unread")]
+            let offset_of = |name: &str, _: i32| listed(name);
             let wait_ms = match arm {
                 PulsingArea::FromLanding => 0,
                 PulsingArea::Delayed => *hit_speed_ms,
-                PulsingArea::HitSpeedOffsetFullWait => offset_of(cards.get(card).name.as_str()),
+                PulsingArea::HitSpeedOffsetFullWait => offset_of(cards.get(card).name.as_str(), *hit_speed_offset_ms),
             };
             // hit_speed_offset_full_wait: an offset above a tick waited in full (its first application on L + offset / TICK_MS).
             // PLANT (regression) pulsing_offset_full_wait_unread: the new arm still waits a tick less.
@@ -2853,7 +2861,7 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
             // filters and the hit test are the one-shot ones. The area's clock rides
             // along for status.AREA_BUFF_SOURCE_BINDING (`area_bound`): TICK_MS old on
             // the landing tick, with `life_ms` left, this tick included.
-            (SpellMotion::Pulsing(p), SpellShape::PulsingAreaEffect { hit, hit_speed_ms, life_ms: total_ms, child }) => {
+            (SpellMotion::Pulsing(p), SpellShape::PulsingAreaEffect { hit, hit_speed_ms, life_ms: total_ms, child, .. }) => {
                 // THE CHILD AREA (spells.CHILD_AREA_BIRTH = on_parent_first_update): made on the
                 // parent's first update, the only one whose life is still whole; it acts next tick.
                 #[cfg(not(clash_plant = "child_area_with_parent"))]

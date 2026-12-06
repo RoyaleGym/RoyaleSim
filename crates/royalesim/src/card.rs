@@ -385,11 +385,19 @@ pub enum SpellShape {
     /// which every pulsing row of the corpus leaves blank; calibration
     /// spells.PULSING_AREA_EFFECT says when the pulses fall.
     ///
+    /// `hit_speed_offset_ms` is the ROW's own HitSpeedOffset, the ms its first application waits when the row names
+    /// one (`spells.PULSING_AREA_EFFECT` = hit_speed_offset_full_wait, spell.rs `objects_for`): the Warm Spell's 500
+    /// (HitSpeed 500, LifeDuration 1000) puts its first application on its landing + 10 and its second on + 20. 0 on a
+    /// row that names none (the Earthquake, the Rage), which applies on its landing tick; and 0 on a row whose area
+    /// applies once, where the offset names nothing the HitSpeed does not (the Evo Ice Spirits' impact area's 16.402
+    /// form, `strike_clock`'s and `area_effect_shape_hits`'s one-hit readings). A table that carries no HitSpeedOffset
+    /// column at all (15.535.29, 2018) reads 0 and falls back to the ledger's per-card value.
+    ///
     /// `child` is SpawnAreaEffectObject: a ONE-SHOT area born on this area's first update
     /// (spells.CHILD_AREA_BIRTH; Rage's RageDamage), or the area its OnStartingAction puts down for the units it leaves
     /// out (`SpellShape::HiddenSplit`: the 16.402 and 16.635 Earthquake's). None on Poison, Tornado and the 15.535 and
     /// 17.456 Earthquake.
-    PulsingAreaEffect { hit: SpellHit, life_ms: i32, hit_speed_ms: i32, child: Option<Box<SpellShape>> },
+    PulsingAreaEffect { hit: SpellHit, life_ms: i32, hit_speed_ms: i32, hit_speed_offset_ms: i32, child: Option<Box<SpellShape>> },
     /// SpellAsDeploy airborne projectile that releases a rolling projectile (The Log).
     /// All distances SUBTILES; speeds raw.
     /// `spawn`: the units the roll releases where it stops (the Barbarian Barrel's Barbarian; `SpellShape::release`).
@@ -2340,7 +2348,9 @@ pub struct AttachedArea {
     /// HitSpeed, ms; 0: the area hits once, on its first update, and is gone.
     pub hit_speed_ms: i32,
     /// The ms before the first hit: HitSpeed - HitSpeedOffset (the Ice Golem storm's 1500 - 1450, so its three
-    /// waves fall at 50, 1550 and 3050 of a 3050 life), 0 without an offset.
+    /// waves fall at 50, 1550 and 3050 of a 3050 life), 0 without an offset. A rage area (card.rs `RageAreasDef`) carries
+    /// its row's HitSpeedOffset here instead, 0 on the offsetless rows the client ships, and `offsetless_first_update`
+    /// takes it from its first update.
     pub first_ms: i32,
     /// FollowBehaviour FollowParent: the centre is the hero's, every tick.
     pub follow: bool,
@@ -2348,10 +2358,11 @@ pub struct AttachedArea {
     pub stay: bool,
     /// OnLifeTimeEndAction: the index in `AbilityEffect::Areas::areas` of the area made when this one's life ends.
     pub end: Option<u8>,
-    /// A hero's ability area (`push_hero_area`) whose row sets no HitSpeedOffset and pulses slower than every tick:
-    /// spells.ATTACHED_AREA_TIMING = client16402_offsetless_first_update times it from its first update (spell.rs
-    /// `attached_area`). False for every other area.
-    pub hero_offsetless: bool,
+    /// An attached area whose row sets no HitSpeedOffset and pulses slower than every tick: the Hero's ability areas
+    /// (`push_hero_area`: the Ice Golem's storm) and the Evo Giant's rage areas (card.rs `RageAreasDef`).
+    /// spells.ATTACHED_AREA_TIMING = client16402_offsetless_first_update times such an area from its first update, its
+    /// life counted to its last update inclusive (spell.rs `attached_area`). False for every other area.
+    pub offsetless_first_update: bool,
 }
 
 /// A building that hides when it is not attacking (buildings.csv
@@ -6404,13 +6415,16 @@ pub const EVO_RAGE_AREAS: [u8; 4] = [u8::MAX - 7, u8::MAX - 8, u8::MAX - 9, u8::
 /// the giant is (PauseTag COMBAT_DISABLED) and not scaled by its hit or spawn speed. Each firing puts down a standing
 /// Rage area `offset` along its facing (a negative offset: behind it), the larger the more hits it has made since the
 /// clock started: `areas[k]`, k the number of `thresholds` the count has reached. Each area is its row's pulsing Rage
-/// (own side, no damage), first applying one HitSpeed after it is made, as the Evo Firecracker's fireworks do. The
-/// table's kill of an older area inside a newer one never acts (a newer area comes when the older one's life ends,
-/// and the kill waits 150 ms): the loader refuses a table where it could. A Clone copies the giant as the base Giant
-/// (`EvoDef::cloned_as`), which has no rage. Offset in subtiles.
+/// (own side, no damage), first applying on its first update, as a cast Rage area does: its row carries no
+/// HitSpeedOffset (GiantEvoRage1..4 inherit AEO.Rage, which sets none on any table), and a pulsing area that names no
+/// offset applies on its landing tick (spells.PULSING_AREA_EFFECT, measured on client 16.402: the Rage's own buff on
+/// its landing). The table's kill of an older area inside a newer one never acts (a newer area comes when the older
+/// one's life ends, and the kill waits 150 ms): the loader refuses a table where it could. A Clone copies the giant as
+/// the base Giant (`EvoDef::cloned_as`), which has no rage. Offset in subtiles.
 ///
-/// Read off the table, not measured: the first area's tick, the point's sign and rounding, the first application, the
-/// count's first hit, the clock under a freeze.
+/// Read off the table, not measured: the first area's tick, the point's sign and rounding, the count's first hit, the
+/// clock under a freeze. The first application follows the row's HitSpeedOffset as every pulsing area's does, so a
+/// row that carried one would wait it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct RageAreasDef {
     pub at_hp_pct: i32,
@@ -7484,7 +7498,7 @@ fn push_hero_area(r: &RawHeroArea, areas: &mut Vec<AttachedArea>, buffs: &mut Bu
         follow: r.follow_parent,
         stay: r.stay_after_parent_dies.unwrap_or(false),
         end,
-        hero_offsetless: r.hit_speed_offset_ms.is_none() && hit_speed_ms > 50,
+        offsetless_first_update: r.hit_speed_offset_ms.is_none() && hit_speed_ms > 50,
     });
     u8::try_from(areas.len() - 1).map(Some).map_err(|_| format!("{what}: too many areas"))
 }
@@ -8252,9 +8266,10 @@ struct RawAreaEffect {
     /// 16.402 on (tools/extract_cards.py `norm_aeo`): the crown-tower damage as a level-1 value of its own
     /// (`SpellHit::tower_damage`). Absent on every 15.535 and 2018 row.
     tower_damage: Option<i32>,
-    /// 16.402 on: HitSpeedOffset, the ms before a pulsing area's first hit. Read by the 16.402 Vines' catch clock
-    /// (`strike_area_shape`); an ordinary pulsing area still times its first hit from calibration
-    /// (spells.PULSING_AREA_EFFECT, option B item 2).
+    /// 16.402 on: HitSpeedOffset, the ms before a pulsing area's first hit. Carried on the shape
+    /// (`SpellShape::PulsingAreaEffect::hit_speed_offset_ms`), where spell.rs `objects_for` waits it in full under
+    /// spells.PULSING_AREA_EFFECT = hit_speed_offset_full_wait; the 16.402 Vines' catch clock reads it too
+    /// (`strike_area_shape`). A table before 16.402 carries no such column.
     hit_speed_offset_ms: Option<i32>,
     no_effect_to_crown_towers: Option<bool>,
     buff: Option<RawBuff>,
@@ -9836,7 +9851,12 @@ fn area_effect_shape_hits(aeo: &RawAreaEffect, buffs: &mut BuffTable, ctx: &Load
                 .life_duration_ms
                 .filter(|l| *l > 0)
                 .ok_or_else(|| format!("pulsing area effect {what} without LifeDuration"))?;
-            SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child }
+            // THE ROW'S OWN HitSpeedOffset, where it times the first of SEVERAL applications: the Warm Spell's 500 on a
+            // 1000 ms life (its first application on its landing + 10, its second on + 20), the Poison's 250, the
+            // Tornado's 50. A row whose area applies once carries none: its offset names nothing the HitSpeed does not
+            // already (the Evo Ice Spirits' impact area, whose 16.402 form reads as its 15.535 one, card.rs tests).
+            let hit_speed_offset_ms = if life_ms > hit_speed_ms { offset.unwrap_or(0) } else { 0 };
+            SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, hit_speed_offset_ms, child }
         }
     };
     Ok((shape, Vec::new()))
@@ -12263,7 +12283,7 @@ impl CardDb {
                         if hit.only_own_troops && needs.is_empty() {
                             let life_ms = aeo.life_duration_ms.unwrap_or(0).max(1);
                             db.cards[spell_idx as usize].hit_area =
-                                Some(AttachedArea { hit, level_scaled: true, life_ms, hit_speed_ms: 0, first_ms: 0, follow: false, stay: true, end: None, hero_offsetless: false });
+                                Some(AttachedArea { hit, level_scaled: true, life_ms, hit_speed_ms: 0, first_ms: 0, follow: false, stay: true, end: None, offsetless_first_update: false });
                         }
                     }
                 }
@@ -13360,14 +13380,14 @@ impl CardDb {
                 }
                 let aeo = ctx.aeos.get(&u).ok_or_else(|| format!("impact area {u}: no area_effect_objects record"))?;
                 let (shape, aneeds) = convert_one_hit_area(aeo, buffs, ctx).map_err(|e| format!("impact area {u}: {e}"))?;
-                let SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child: None } = shape.clone() else {
+                let SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child: None, .. } = shape.clone() else {
                     return Err(format!("impact area {u} is not one pulsing area; not simulated"));
                 };
                 if !aneeds.is_empty() || life_ms <= 0 || hit_speed_ms != life_ms {
                     return Err(format!("impact area {u} releases units or does not hit once at its life's end; not simulated"));
                 }
                 c.projectile_area = Some(SpellDef { shape, placement: SpellPlacement::Anywhere });
-                impact = Some(AttachedArea { hit, level_scaled: true, life_ms, hit_speed_ms, first_ms: hit_speed_ms, follow: false, stay: true, end: None, hero_offsetless: false });
+                impact = Some(AttachedArea { hit, level_scaled: true, life_ms, hit_speed_ms, first_ms: hit_speed_ms, follow: false, stay: true, end: None, offsetless_first_update: false });
                 continue;
             }
             if let (Some(r), UnitUse::DeathSpawn) = (extra.evo_ram.as_ref(), &which) {
@@ -13792,14 +13812,21 @@ impl CardDb {
                 let aeo = ctx.aeos.get(name).ok_or_else(|| format!("{what} {name}: no area_effect_objects record"))?;
                 let (shape, aneeds) = convert_area_effect(aeo, buffs, ctx).map_err(|e| format!("{what} {name}: {e}"))?;
                 match shape {
-                    SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child: None }
+                    SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, hit_speed_offset_ms, child: None }
                         if aneeds.is_empty() && hit_speed_ms > 0 && hit.buff.is_some() && hit.damage == 0 && hit.only_own_troops =>
                     {
-                        #[cfg(not(clash_plant = "evo_rage_area_at_once"))]
+                        // THE FIRST APPLICATION, as a cast pulsing area's (spell.rs `objects_for`): the row's own
+                        // HitSpeedOffset, waited in full, and a row that names none -- GiantEvoRage1..4 inherit AEO.Rage,
+                        // which sets no HitSpeedOffset on any table -- applying on the area's first update, since
+                        // `attached_area` counts `first_ms` less a tick before the first update. Measured on client 16.402
+                        // for the same row family: the Rage spell's own area buffs on its landing tick.
+                        // PLANT (regression, tests/pulse_first_hit.rs and tests/evo_giant.rs) evo_rage_area_one_hit_speed_late:
+                        // each area first applies one HitSpeed after it is made, as the engine read it before.
+                        #[cfg(not(clash_plant = "evo_rage_area_one_hit_speed_late"))]
+                        let first_ms = hit_speed_offset_ms;
+                        #[cfg(clash_plant = "evo_rage_area_one_hit_speed_late")]
                         let first_ms = hit_speed_ms;
-                        #[cfg(clash_plant = "evo_rage_area_at_once")]
-                        let first_ms = 50; // PLANT: each area first applies on its first update.
-                        Ok(AttachedArea { hit, level_scaled: true, life_ms, hit_speed_ms, first_ms, follow: false, stay: true, end: None, hero_offsetless: false })
+                        Ok(AttachedArea { hit, level_scaled: true, life_ms, hit_speed_ms, first_ms, follow: false, stay: true, end: None, offsetless_first_update: false })
                     }
                     _ => Err(format!("{what} {name} is not a plain own-side pulsing area that hangs a buff; not simulated")),
                 }
@@ -13829,7 +13856,7 @@ impl CardDb {
             let (shape, more) = convert_area_effect(&aa.area, buffs, ctx).map_err(|e| format!("attack area: {e}"))?;
             // A pulsing area rides on the unit (the tornado); a one-hit area stays where it was made (the push).
             let (hit, life_ms, hit_speed_ms) = match shape {
-                SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child: None } if hit_speed_ms > 0 && aa.follow => (hit, life_ms, hit_speed_ms),
+                SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child: None, .. } if hit_speed_ms > 0 && aa.follow => (hit, life_ms, hit_speed_ms),
                 SpellShape::AreaEffect { hit } if !aa.follow => (hit, aa.area.life_duration_ms.unwrap_or(0), 0),
                 _ => return Err("an attack area that is neither a riding pulsing area nor one hit where it is made; not simulated".into()),
             };
@@ -13840,7 +13867,7 @@ impl CardDb {
                 Some(b) => Some(buffs.apply(b, aa.self_buff_ms, "the attack area's own buff")?),
                 None => None,
             };
-            let area = AttachedArea { hit, level_scaled: true, life_ms, hit_speed_ms, first_ms: hit_speed_ms, follow: aa.follow, stay: false, end: None, hero_offsetless: false };
+            let area = AttachedArea { hit, level_scaled: true, life_ms, hit_speed_ms, first_ms: hit_speed_ms, follow: aa.follow, stay: false, end: None, offsetless_first_update: false };
             evo.attack_area = Some(AttackAreaDef { area, self_buff });
         }
         // THE POWER SHOT (the Evo Archer's): on a card whose attack is a projectile, and with no selector of its own.
@@ -14080,13 +14107,13 @@ impl CardDb {
             let aname = freezing.spawn_area_effect_object.clone().ok_or("a freezing arrow that leaves no area")?;
             let aeo = ctx.aeos.get(&aname).ok_or_else(|| format!("the freezing arrow's area {aname}: no area_effect_objects record"))?;
             let (shape, aneeds) = convert_area_effect(aeo, buffs, ctx).map_err(|e| format!("the freezing arrow's area {aname}: {e}"))?;
-            let SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child: None } = shape else {
+            let SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child: None, .. } = shape else {
                 return Err(format!("the freezing arrow's area {aname} is not one pulsing area; not simulated"));
             };
             if !aneeds.is_empty() {
                 return Err(format!("the freezing arrow's area {aname} releases units; not simulated"));
             }
-            let area = AttachedArea { hit, level_scaled: false, life_ms, hit_speed_ms, first_ms: FREEZE_AREA_FIRST_MS, follow: false, stay: true, end: None, hero_offsetless: false };
+            let area = AttachedArea { hit, level_scaled: false, life_ms, hit_speed_ms, first_ms: FREEZE_AREA_FIRST_MS, follow: false, stay: true, end: None, offsetless_first_update: false };
             evo.freeze_volley = Some(FreezeVolleyDef { every, freeze: shot(&freezing, "freezing arrow")?, buff, area });
         }
         // THE INTERVAL UNDER A HEALTH SHARE (the Evo Goblin Giant's): the card's spawner carries it.
@@ -14136,8 +14163,8 @@ impl CardDb {
                 let aeo = ctx.aeos.get(name).ok_or_else(|| format!("fireworks {name}: no area_effect_objects record"))?;
                 let (shape, aneeds) = convert_area_effect(aeo, buffs, ctx).map_err(|e| format!("fireworks {name}: {e}"))?;
                 match shape {
-                    SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child: None } if aneeds.is_empty() && hit_speed_ms > 0 && hit.buff.is_some() => {
-                        Ok(AttachedArea { hit, level_scaled: true, life_ms, hit_speed_ms, first_ms: hit_speed_ms, follow: false, stay: true, end: None, hero_offsetless: false })
+                    SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child: None, .. } if aneeds.is_empty() && hit_speed_ms > 0 && hit.buff.is_some() => {
+                        Ok(AttachedArea { hit, level_scaled: true, life_ms, hit_speed_ms, first_ms: hit_speed_ms, follow: false, stay: true, end: None, offsetless_first_update: false })
                     }
                     _ => Err(format!("fireworks {name} is not a plain pulsing area that hangs a buff; not simulated")),
                 }
@@ -14795,7 +14822,7 @@ impl CardDb {
                     caps_buff_time: false,
                     controls_buff: false,
                 };
-                let area = AttachedArea { hit, level_scaled: true, life_ms: r.life_ms, hit_speed_ms: 0, first_ms: 0, follow: false, stay: true, end: None, hero_offsetless: false };
+                let area = AttachedArea { hit, level_scaled: true, life_ms: r.life_ms, hit_speed_ms: 0, first_ms: 0, follow: false, stay: true, end: None, offsetless_first_update: false };
                 AbilityEffect::SpinChain {
                     radius: milli(e.radius_milli.filter(|r| *r > 0).ok_or_else(|| format!("{what}: a spin with no radius"))?),
                     count: e.count.filter(|c| *c > 0).ok_or_else(|| format!("{what}: a spin with no chain count"))?,
@@ -15376,7 +15403,7 @@ impl CardDb {
                     // One hit, on the area's first update (no HitSpeed): the bridge goes with it; the freeze stands while
                     // its cube lives (its hit clock set past its life).
                     let hit_speed_ms = if controls { r.life_ms } else { 0 };
-                    Ok(AttachedArea { hit, level_scaled: r.damage_level_scaling.unwrap_or(true), life_ms: r.life_ms, hit_speed_ms, first_ms: 0, follow: false, stay: !controls, end: None, hero_offsetless: false })
+                    Ok(AttachedArea { hit, level_scaled: r.damage_level_scaling.unwrap_or(true), life_ms: r.life_ms, hit_speed_ms, first_ms: 0, follow: false, stay: !controls, end: None, offsetless_first_update: false })
                 };
                 if bridge.buff.controlled_by_parent == Some(true) || bridge.damage != 0 || bridge.tower_damage != 0 || bridge.after.is_some() {
                     return Err(format!("{what}: a bridge that does more than hold"));

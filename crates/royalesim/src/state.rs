@@ -11288,7 +11288,7 @@ calib_enum!(
     }
 );
 calib_enum!(
-    /// spells.ATTACHED_AREA_TIMING -- see spell.rs `attached_area` (card.rs `AttachedArea::hero_offsetless`): when a
+    /// spells.ATTACHED_AREA_TIMING -- see spell.rs `attached_area` (card.rs `AttachedArea::offsetless_first_update`): when a
     /// hero's ability area whose row sets no HitSpeedOffset, and that pulses slower than every tick, first hits, and
     /// how long it lasts.
     AttachedAreaTiming {

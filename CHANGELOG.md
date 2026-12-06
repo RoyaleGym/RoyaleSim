@@ -3,6 +3,13 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.68 (unreleased)
+
+- A save made by 0.1.67 is refused on every card table: each pulsing area the engine loads now carries the
+  `HitSpeedOffset` its own row names, so the card data a save is checked against changed. What that value does is in
+  the release notes: the Warm Spell's first WarmUp now lands ten ticks after its area instead of on it, and the Evo
+  Giant's rage areas apply on their first update.
+
 ## 0.1.67 (2026-12-04)
 
 - `Battle.progress_json()` gains an `areas` list: what the engine runs without a spell object (the Evo Tesla's ring,

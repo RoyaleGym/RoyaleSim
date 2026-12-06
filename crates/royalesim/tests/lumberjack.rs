@@ -94,7 +94,7 @@ fn the_loader_reads_the_death_area_as_the_bottles_fuse_over_the_rage() {
     let area = db.get(lj).death_area_effect.as_ref().expect("the Lumberjack's death area");
     let SpellShape::Fuse { fuse_ms, then } = &area.shape else { panic!("the death area: {:?}", area.shape) };
     assert_eq!(*fuse_ms, 500, "RageBarbarianBottle's DeployTime");
-    let SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child } = then.as_ref() else { panic!("{then:?}") };
+    let SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child, .. } = then.as_ref() else { panic!("{then:?}") };
     assert_eq!((*life_ms, *hit_speed_ms, hit.radius), (5500, 300, 3000 * K), "BarbarianRage's LifeDuration, HitSpeed and Radius");
     assert!(hit.only_own_troops && !hit.only_enemies && hit.caps_buff_time, "an own-side rage, capped to its time: {hit:?}");
     let Some(child) = child else { panic!("the rage makes no damage area") };

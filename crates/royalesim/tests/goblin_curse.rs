@@ -169,7 +169,7 @@ fn goblin_curse_loads_as_a_zero_fuse_over_its_curse_circle() {
     assert_eq!(spell.placement, SpellPlacement::Anywhere);
     let SpellShape::Fuse { fuse_ms, then } = &spell.shape else { panic!("GoblinCurse: {:?}", spell.shape) };
     assert_eq!(*fuse_ms, 0, "a zero fuse: the parent area collapses");
-    let SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child } = then.as_ref() else { panic!("{then:?}") };
+    let SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child, .. } = then.as_ref() else { panic!("{then:?}") };
     assert_eq!((*life_ms, *hit_speed_ms, hit.radius, child.is_none()), (6000, 50, 3000 * K, true));
     assert!(hit.only_enemies && hit.hits_air && hit.hits_ground && !hit.ignore_buildings, "the circle's filters: {hit:?}");
     let (damage_buff, mark_buff) = curse_buffs(&s);

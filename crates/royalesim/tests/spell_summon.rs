@@ -100,7 +100,7 @@ fn the_loader_reads_rage_as_a_fuse_and_heal_as_a_summon() {
     assert_eq!(rage.placement, SpellPlacement::Anywhere);
     let SpellShape::Fuse { fuse_ms, then } = &rage.shape else { panic!("Rage: {:?}", rage.shape) };
     assert_eq!(*fuse_ms, 500, "RageBottle's DeployTime");
-    let SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child } = then.as_ref() else { panic!("{then:?}") };
+    let SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child, .. } = then.as_ref() else { panic!("{then:?}") };
     assert_eq!((*life_ms, *hit_speed_ms, hit.caps_buff_time), (4500, 300, true));
     assert!(hit.only_own_troops && !hit.only_enemies, "the Rage area is own-side");
     let Some(child) = child else { panic!("the Rage area makes no child") };

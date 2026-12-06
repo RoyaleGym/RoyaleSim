@@ -8,7 +8,7 @@
 //!   2. above half its hitpoints the giant puts down no area;
 //!   3. the tick after the one its hitpoints reach half or below arms its clock: the first area comes on the tick after
 //!      that, then every 30 ticks (29, then 30: the overshoot carried); an own Knight at the first area's edge is raged
-//!      from one HitSpeed after the area is made, not before;
+//!      on the area's first update, its row naming no HitSpeedOffset;
 //!   4. each area is the one its hits since the rage began have reached (1, 2, 3); its hits before do not count;
 //!   5. the area stands 2500 behind the giant along its facing, on both sides;
 //!   6. a Freeze on the giant holds the clock: the next area is late by the frozen ticks;
@@ -26,7 +26,7 @@
 //!   - evo_rage_largest_always -> 4 red;
 //!   - evo_rage_offset_ahead -> 3, 5 and 7 red;
 //!   - evo_rage_clock_unheld -> 6 red;
-//!   - evo_rage_area_at_once -> 1 and 3 red;
+//!   - evo_rage_area_one_hit_speed_late -> 1 and 3 red;
 //!   - evo_rage_block_unread -> 1 red (the form is refused, so every scene of it is red too);
 //!   - clone_copies_the_form -> 8 red.
 #![allow(unexpected_cfgs)]
@@ -149,7 +149,7 @@ fn the_16635_table_loads_the_evo_giant() {
     assert_eq!((r.at_hp_pct, r.first_ms, r.every_ms, r.thresholds, r.offset), (50, 0, 1500, [1, 2, 3], milli(-2500)));
     assert_eq!(r.areas.map(|a| a.hit.radius), [2000, 2500, 3000, 3500].map(milli), "the four radii");
     for a in r.areas {
-        assert_eq!((a.life_ms, a.hit_speed_ms, a.first_ms, a.follow, a.stay, a.end), (1500, 300, 300, false, true, None));
+        assert_eq!((a.life_ms, a.hit_speed_ms, a.first_ms, a.follow, a.stay, a.end), (1500, 300, 0, false, true, None), "its row names no HitSpeedOffset: it applies on its first update");
         assert!(a.hit.buff.is_some() && a.hit.damage == 0 && a.hit.only_own_troops && !a.hit.only_enemies, "{:?}", a.hit);
     }
     assert!(!db.rejected_evolutions.iter().any(|(n, _)| n == "Giant_EV1"), "{:?}", db.rejected_evolutions);
@@ -177,8 +177,9 @@ fn no_area_above_half() {
 fn the_first_area_on_c_plus_2_then_every_30() {
     // Its hitpoints set to half after tick C: armed in tick C + 1's Status, its clock runs from C + 2 (the first area
     // at once), then 1450 left, 50 a tick: C + 31, then C + 61 and C + 91. A blue Knight held on the first area's edge
-    // (2000 + its radius from the centre, 2500 behind the giant) is raged from one HitSpeed (300 ms) after the area is
-    // made: its first update (C + 3) is 50 old, so it applies on C + 8.
+    // (2000 + its radius from the centre, 2500 behind the giant) is raged on the area's FIRST update, C + 3: the row
+    // names no HitSpeedOffset (GiantEvoRage1..4 inherit AEO.Rage), and a pulsing area whose row names none applies on
+    // its landing tick (spells.PULSING_AREA_EFFECT; tests/pulse_first_hit.rs).
     let (mut s, g, c) = against_a_cannon(Team::Blue);
     let at = s.entity(g).expect("the giant").pos;
     for _ in 0..40 {
@@ -204,7 +205,7 @@ fn the_first_area_on_c_plus_2_then_every_30() {
         }
     }
     assert_eq!(ticks, [2, 31, 61, 91], "the areas' ticks");
-    assert_eq!(raged_from, Some(8), "the Knight on the first area's edge");
+    assert_eq!(raged_from, Some(3), "the Knight on the first area's edge, raged on the area's first update");
 }
 
 #[test]

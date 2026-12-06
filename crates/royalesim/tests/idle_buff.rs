@@ -178,7 +178,7 @@ fn the_loader_walks_the_idle_chain_through_the_buff_refusal() {
     let sk = db.get(db.index("SuperKnight").unwrap_or_else(|| panic!("the Super Knight is refused: {:?}", db.rejected)));
     assert_eq!(sk.idle_buff, Some(IdleBuffDef { own: None, idle_ms: 50, area_every_ms: 50 }), "BuffWhenNotAttackingTime 50, an area every 50 ms");
     let area = sk.idle_area.as_ref().expect("the shield area");
-    let SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child: None } = &area.shape else { panic!("the shield area: {:?}", area.shape) };
+    let SpellShape::PulsingAreaEffect { hit, life_ms, hit_speed_ms, child: None, .. } = &area.shape else { panic!("the shield area: {:?}", area.shape) };
     assert_eq!((*life_ms, *hit_speed_ms, hit.radius), (80, 50, 8000 * K), "SuperKnight_ShieldAEO's LifeDuration, HitSpeed and Radius");
     assert!(hit.only_own_troops && hit.hits_ground && hit.hits_air && hit.caps_buff_time, "an own-troop area capped to its time: {hit:?}");
     let b = hit.buff.expect("the shield area hangs a buff");
