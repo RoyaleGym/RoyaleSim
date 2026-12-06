@@ -16677,8 +16677,9 @@ fn gcd(a: i64, b: i64) -> i64 {
 
 /// ONE BUFF APPLICATION LANDING on entity `i` (status.rs): `h.buff` (a `CardDb::buffs` index) for
 /// `h.time_ms`, with `h.pulse_amount` per pulse. ONE SLOT PER BUFF ROW (status.BUFF_STACKING): it
-/// refreshes the slot that already holds that row or takes a free one, and a unit already
-/// carrying MAX_BUFFS_PER_ENTITY distinct rows drops it. Returns whether the row is a FULL STOP
+/// refreshes the slot that already holds that row or takes a free one, and a unit whose group is
+/// full of DISTINCT rows grows it (entity.rs `grow_buffs`) -- the client's data puts no cap on how
+/// many buffs a unit carries, so nothing is dropped. Returns whether the row is a FULL STOP
 /// that also drives the hold timer (status.FULL_STOP_BUFF_IS_STUN), whether or not a slot took
 /// it, for the caller's stun merge. The one implementation behind `apply_effects` (the effect
 /// buffer, drained in Resolve) and `reflect_melee_hit` (the attack pass). `h.first_pulse_ms` and
@@ -16765,10 +16766,10 @@ fn land_buff(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, h: &crate::s
         (None, PulseTiming::AfterFirstPeriod) => def.hit_frequency_ms.max(0),
         (None, PulseTiming::OnApplication) => 0,
     };
-    let slots = e.buff_slots_mut(i);
     let id = buff + 1;
-    match slots.iter().position(|s| s.id == id) {
+    match e.buff_slots(i).iter().position(|s| s.id == id) {
         Some(k) => {
+            let slots = e.buff_slots_mut(i);
             // A REFRESH keeps the pulse clock running: the buff did not restart, it was
             // extended (status.SAME_BUFF_REAPPLY).
             slots[k].ms = match c.same_buff_reapply {
@@ -16791,8 +16792,22 @@ fn land_buff(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, h: &crate::s
             slots[k].building_amount = h.building_amount;
         }
         None => {
-            if let Some(k) = slots.iter().position(|s| s.is_empty()) {
-                slots[k] = BuffSlot { id, ms: time_ms, pulse_ms, pulse_amount, source, src_level: h.src_level, crown_amount: h.crown_amount, reach_hidden: h.reach_hidden, building_amount: h.building_amount };
+            let free = e.buff_slots(i).iter().position(|s| s.is_empty());
+            #[cfg(not(clash_plant = "buff_group_growth_disabled"))]
+            let k = Some(free.unwrap_or_else(|| {
+                // A unit already carrying MAX_BUFFS_PER_ENTITY distinct rows grows its list by
+                // that step instead of dropping one: the client's rows carry no cap (17.456
+                // stacks five and more: the Goblin Curse's two rows, Poison, the Snowball slow,
+                // the Earthquake, a hero's ability row...). The first of the fresh slots is free.
+                let k = e.buff_slots(i).len();
+                e.grow_buffs(i);
+                k
+            }));
+            // PLANT (regression, tests/buff_cap.rs): a full group drops the new row.
+            #[cfg(clash_plant = "buff_group_growth_disabled")]
+            let k = free;
+            if let Some(k) = k {
+                e.buff_slots_mut(i)[k] = BuffSlot { id, ms: time_ms, pulse_ms, pulse_amount, source, src_level: h.src_level, crown_amount: h.crown_amount, reach_hidden: h.reach_hidden, building_amount: h.building_amount };
             }
         }
     }
@@ -18990,13 +19005,21 @@ impl BattleState {
             #[cfg(clash_plant = "clone_buffs_not_copied")]
             let copies_buffs = false; // PLANT: the copy takes none of its original's buffs, whatever the key says.
             if copies_buffs {
-                let m = crate::status::MAX_BUFFS_PER_ENTITY;
+                // The original's slots, position for position, so a grown group (a unit that
+                // carried more than MAX_BUFFS_PER_ENTITY distinct rows) copies whole; the copy's
+                // group grows to hold it. Fresh slots stay empty (a slot is copied only when
+                // the original's holds a clonable row).
+                let m = self.ents.buff_slots(i).len();
+                while self.ents.buff_slots(j).len() < m {
+                    self.ents.grow_buffs(j);
+                }
+                let (oi, oj) = (self.ents.buff_range(i).0, self.ents.buff_range(j).0);
                 for k in 0..m {
-                    let slot = self.ents.buffs[i * m + k];
+                    let slot = self.ents.buffs[oi + k];
                     if slot.is_empty() || self.cfg.cards.buffs.get(slot.id as usize - 1).is_some_and(|d| d.not_cloned) {
                         continue;
                     }
-                    self.ents.buffs[j * m + k] = slot;
+                    self.ents.buffs[oj + k] = slot;
                 }
                 self.ents.enchant[j] = self.ents.enchant[i];
             }
@@ -22123,9 +22146,9 @@ impl BattleState {
             }
             let kind = self.ents.kind[i];
             let id = self.ents.id_of(i);
-            let a = i * crate::status::MAX_BUFFS_PER_ENTITY;
-            for k in 0..crate::status::MAX_BUFFS_PER_ENTITY {
-                let slot = self.ents.buffs[a + k];
+            let (a, m) = self.ents.buff_range(i);
+            for k in a..a + m {
+                let slot = self.ents.buffs[k];
                 if slot.is_empty() || slot.pulse_amount == 0 {
                     continue;
                 }
@@ -22139,7 +22162,7 @@ impl BattleState {
                     fired += 1;
                     left += def.hit_frequency_ms.max(dt);
                 }
-                self.ents.buffs[a + k].pulse_ms = left;
+                self.ents.buffs[k].pulse_ms = left;
                 if fired == 0 {
                     continue;
                 }
@@ -36492,8 +36515,10 @@ impl BattleState {
         // EnableStacking is a NAMED GAP -- stacking needs the buff's SOURCE as part of
         // its identity, and without that a Poison cloud would stack with ITSELF every
         // time its area re-applies (LifeDuration / HitSpeed = 32 copies of one Poison).
-        // A unit already carrying MAX_BUFFS_PER_ENTITY distinct rows drops the new one;
-        // no shipped combination of buffs reaches four on one unit, so the cap is never met.
+        // A unit whose group is full of distinct rows grows it (entity.rs `grow_buffs`):
+        // 17.456 stacks five and more on one unit (the Goblin Curse's two rows, Poison,
+        // the Snowball slow, the Earthquake, a hero's ability row), and the client
+        // drops none.
         let mut stun_new = vec![0i32; cap];
         // THE CLONE'S HOLD (a buff whose row sets Clone; calibration spells.CLONE_HOLD_TARGETS = both): merged apart from
         // the stuns, because it holds the unit without a stun's resets (below).
@@ -38217,8 +38242,8 @@ impl BattleState {
 
     /// Does a live buff on entity `i` take the place of its own death spawn (status.rs `BuffDeathSpawn::suppresses_own`)?
     fn own_death_spawn_suppressed(&self, i: usize) -> bool {
-        let a = i * crate::status::MAX_BUFFS_PER_ENTITY;
-        self.ents.buffs[a..a + crate::status::MAX_BUFFS_PER_ENTITY]
+        self.ents
+            .buff_slots(i)
             .iter()
             .any(|slot| !slot.is_empty() && self.cfg.cards.buffs.get(slot.id as usize - 1).and_then(|d| d.death_spawn).is_some_and(|ds| ds.suppresses_own))
     }
@@ -38627,9 +38652,8 @@ impl BattleState {
             #[cfg(not(clash_plant = "buff_death_spawn_dropped"))]
             for id in &deaths {
                 let i = id.index as usize;
-                let a = i * crate::status::MAX_BUFFS_PER_ENTITY;
-                for k in 0..crate::status::MAX_BUFFS_PER_ENTITY {
-                    let slot = self.ents.buffs[a + k];
+                for (k, slot) in self.ents.buff_slots(i).iter().enumerate() {
+                    let slot = *slot;
                     if slot.is_empty() {
                         continue;
                     }
@@ -47640,6 +47664,11 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    so a blob saved before it deserializes and hashes as it did. CardDef gained shot_splash (the post-format-3 tail; Some
 ///    on every row whose shot splashes and is no straight shot), so the card fingerprint moves: a blob saved by an earlier
 ///    build is refused as saved against different card data.
+/// 20, unchanged, a unit's buff list grows past four rows (entity.rs `grow_buffs`): Entities gained buff_offs and buff_lens
+///    (serde default empty, filled from the old fixed MAX_BUFFS_PER_ENTITY-per-entity layout by `resolve_buff_groups` for a
+///    blob saved before them, so such a blob loads and hashes as it did -- its groups are the same four slots -- and a blob
+///    saved by this build carries the columns). A battle whose unit carried five or more distinct rows could not exist before
+///    (the fifth was dropped), so no state the old build could reach hashes differently. No Calib field and no card data move.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -49057,6 +49086,10 @@ impl BattleState {
             return Err("snapshot was saved against a different arena".into());
         }
         let n = snap.ents.capacity();
+        // The buff groups (entity.rs `buff_offs` / `buff_lens`): filled from the old fixed
+        // MAX_BUFFS_PER_ENTITY-per-entity layout for a snapshot saved before the columns
+        // existed, and verified to fit for one saved with them.
+        snap.ents.resolve_buff_groups(n)?;
         // The two diagnostic vectors are `serde(default)`, so a snapshot saved before they
         // existed arrives with them EMPTY while every other column has `n` entries. The Move
         // pass indexes them on the next tick, so they are sized here rather than at first use.
@@ -49664,7 +49697,7 @@ mod tests {
             s.ents.hp[i] = start.unwrap_or(max);
             let before = s.ents.hp[i];
             // One heal slot whose pulse falls this tick (+100), and one 202 hit buffered for this tick's Resolve.
-            s.ents.buffs[i * crate::status::MAX_BUFFS_PER_ENTITY] =
+            s.ents.buff_slots_mut(i)[0] =
                 crate::status::BuffSlot { id: heal.buff + 1, ms: heal.time_ms, pulse_ms: dt, pulse_amount: -100, ..Default::default() };
             s.buff_pulse_pass();
             s.dmg.hits.push(Hit { target: id, amount: 202, ignores_hide: false, own: false, shot: false });

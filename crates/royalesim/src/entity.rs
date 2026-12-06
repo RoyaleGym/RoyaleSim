@@ -219,13 +219,24 @@ pub struct Entities {
     /// counter stun (speed -100, hit speed -95) does not set it under the shipped
     /// stun_timer_speed_and_hit_speed_zero: it stops the walk and slows the attack clock.
     pub stun_ms: Vec<i32>,
-    /// THE BUFF LIST (status.rs; calibration status.*), `MAX_BUFFS_PER_ENTITY` slots
-    /// per entity in one flat column: slot `k` of entity `i` is
-    /// `buffs[i * MAX_BUFFS_PER_ENTITY + k]`, and an empty slot has `id == 0`. Read
-    /// by `state.rs effective_speed` and `combat.rs attack_step` through
-    /// `status::compose`, and by the Status phase for the damage / heal pulses.
-    /// It replaced `slow_ms`, a timer nothing read.
+    /// THE BUFF LIST (status.rs; calibration status.*), per entity: slot `k` of entity `i` is
+    /// `buffs[buff_offs[i] + k]` for `k < buff_lens[i]`, and an empty slot has `id == 0`. Each
+    /// group starts with MAX_BUFFS_PER_ENTITY slots and grows by that step when a new DISTINCT
+    /// row lands on a full one (the client's rows carry no cap: 17.456 stacks five or more, the
+    /// Goblin Curse alone hangs two). Read by `state.rs effective_speed` and `combat.rs
+    /// attack_step` through `status::compose`, and by the Status phase for the damage / heal
+    /// pulses. It replaced `slow_ms`, a timer nothing read.
     pub buffs: Vec<BuffSlot>,
+    /// Where entity `i`'s group starts in `buffs` (its slot count is `buff_lens[i]`). Sized with
+    /// the entity, and a growth (`grow_buffs`) shifts every later entity's. `default` so a
+    /// snapshot saved before the columns existed still deserializes: `load_with` rebuilds the
+    /// two from the old fixed MAX_BUFFS_PER_ENTITY-per-entity layout (`resolve_buff_groups`).
+    #[serde(default)]
+    pub buff_offs: Vec<u32>,
+    /// How many slots entity `i`'s group holds: MAX_BUFFS_PER_ENTITY at spawn, plus the growth
+    /// steps a fifth-and-beyond distinct row cost (`grow_buffs`). `default` like `buff_offs`.
+    #[serde(default)]
+    pub buff_lens: Vec<u8>,
     /// Set when a stun lands (calibration status.STUN_RETARGET_ON_RESUME): on the
     /// first Target phase with stun_ms == 0 the unit rescans ignoring target lock and
     /// keep-target hysteresis, then clears it.
@@ -854,15 +865,63 @@ impl Entities {
 
     /// Entity `i`'s buff slots, empty ones included.
     #[inline]
+    pub fn buff_range(&self, i: usize) -> (usize, usize) {
+        (self.buff_offs[i] as usize, self.buff_lens[i] as usize)
+    }
+
+    /// Entity `i`'s buff slots, empty ones included.
+    #[inline]
     pub fn buff_slots(&self, i: usize) -> &[BuffSlot] {
-        let a = i * MAX_BUFFS_PER_ENTITY;
-        &self.buffs[a..a + MAX_BUFFS_PER_ENTITY]
+        let (a, l) = self.buff_range(i);
+        &self.buffs[a..a + l]
     }
 
     #[inline]
     pub fn buff_slots_mut(&mut self, i: usize) -> &mut [BuffSlot] {
-        let a = i * MAX_BUFFS_PER_ENTITY;
-        &mut self.buffs[a..a + MAX_BUFFS_PER_ENTITY]
+        let (a, l) = self.buff_range(i);
+        &mut self.buffs[a..a + l]
+    }
+
+    /// Entity `i`'s group holds no free slot for a new DISTINCT row: give it MAX_BUFFS_PER_ENTITY
+    /// fresh ones after its last (state.rs `land_buff`), shifting every later entity's group.
+    /// The client's data puts no cap on how many buffs a unit carries (17.456 stacks five or
+    /// more: the Goblin Curse's two rows, Poison, the Snowball slow, the Earthquake...), so the
+    /// group grows instead of dropping one.
+    pub fn grow_buffs(&mut self, i: usize) {
+        let at = self.buff_offs[i] as usize + self.buff_lens[i] as usize;
+        self.buffs.splice(at..at, std::iter::repeat(BuffSlot::default()).take(MAX_BUFFS_PER_ENTITY));
+        for off in &mut self.buff_offs[i + 1..] {
+            *off += MAX_BUFFS_PER_ENTITY as u32;
+        }
+        self.buff_lens[i] += MAX_BUFFS_PER_ENTITY as u8;
+    }
+
+    /// Fill `buff_offs` / `buff_lens` for a snapshot saved before the columns existed (the fixed
+    /// MAX_BUFFS_PER_ENTITY slots per entity in one flat column, so `buffs` has exactly `n` times
+    /// that many entries), or verify them against `n`. Called once from state.rs `load_with`;
+    /// a wrong `buffs` length or a group that does not fit is refused, not read past.
+    pub fn resolve_buff_groups(&mut self, n: usize) -> Result<(), String> {
+        if self.buff_offs.is_empty() && self.buff_lens.is_empty() {
+            if self.buffs.len() != n * MAX_BUFFS_PER_ENTITY {
+                return Err(format!(
+                    "snapshot buff column is neither the per-entity groups nor the old fixed width: {} slots for {n} entities",
+                    self.buffs.len()
+                ));
+            }
+            self.buff_offs = (0..n).map(|i| (i * MAX_BUFFS_PER_ENTITY) as u32).collect();
+            self.buff_lens = vec![MAX_BUFFS_PER_ENTITY as u8; n];
+            return Ok(());
+        }
+        if self.buff_offs.len() != n || self.buff_lens.len() != n {
+            return Err(format!("snapshot buff groups sized for {} of {n} entities", self.buff_offs.len()));
+        }
+        for i in 0..n {
+            let (o, l) = (self.buff_offs[i] as usize, self.buff_lens[i] as usize);
+            if l < MAX_BUFFS_PER_ENTITY || o + l > self.buffs.len() {
+                return Err(format!("snapshot buff group {i} of {l} slots at {o} does not fit the {} buff slots", self.buffs.len()));
+            }
+        }
+        Ok(())
     }
 
     /// Empty every slot of entity `i` (both spawn arms; a reused slot must not
@@ -1192,6 +1251,8 @@ impl Entities {
             self.attack_load_ms.push(0);
             self.deploy_ms.push(s.deploy_ms);
             self.stun_ms.push(0);
+            self.buff_offs.push(self.buffs.len() as u32);
+            self.buff_lens.push(MAX_BUFFS_PER_ENTITY as u8);
             for _ in 0..MAX_BUFFS_PER_ENTITY {
                 self.buffs.push(BuffSlot::default());
             }

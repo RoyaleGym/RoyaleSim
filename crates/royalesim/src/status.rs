@@ -474,8 +474,9 @@ pub fn compose<'a>(buffs: impl Iterator<Item = &'a BuffDef>, sel: Sel, value: i3
     out
 }
 
-/// One buff a unit is carrying. Fixed-size and Copy: `Entities` keeps
-/// `MAX_BUFFS_PER_ENTITY` of these per slot in one flat column.
+/// One buff a unit is carrying. Fixed-size and Copy: `Entities` keeps entity `i`'s
+/// group of them (`buff_lens[i]`, starting at MAX_BUFFS_PER_ENTITY) in one flat
+/// `buffs` column, its offset in `buff_offs`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct BuffSlot {
     /// Index into `CardDb::buffs`, plus one. 0 = the slot is empty, so a default
@@ -530,13 +531,13 @@ impl BuffSlot {
     }
 }
 
-/// How many buffs one entity can carry at once. Four is what the shipped data
-/// commonly stacks on one unit (a slow, a damage over time, a rage and one spare), and
-/// `apply` drops a fifth rather than growing. One known case fills two slots with
-/// rages: on the 17.456 table a Barbarian King raged by his quest and standing in a
-/// Rage carries BarbarianKing_Rage_Buff and Rage, two rows in the client's table, so
-/// with a slow and a damage over time on him too, a fifth buff is dropped (a full stop
-/// still lands through `land_stun`). No measurement has asked for a fifth slot.
+/// How many buff slots one entity starts with, and the step its group grows by
+/// (entity.rs `grow_buffs`). Four is what the shipped data commonly stacks on one
+/// unit (a slow, a damage over time, a rage and one spare), and it is a floor, not
+/// a cap: the client's rows carry no cap, and 17.456 puts five and more on one unit
+/// (the Goblin Curse's two rows, Poison, the Snowball slow, the Earthquake, a
+/// hero's ability row, ...). `land_buff` grows the group instead of dropping a
+/// buff, and no reader caps at this number.
 pub const MAX_BUFFS_PER_ENTITY: usize = 4;
 
 /// A buff an attack, a projectile or an area effect hangs on its victim: which row,
