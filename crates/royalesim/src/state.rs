@@ -11909,6 +11909,9 @@ calib_enum!(
         /// Client 16.402: a non-homing shooter without OverrideAttackFinishTime, in its first attack after a pick, keeps the swing
         /// and fires at the corpse's point (a Firecracker recoils from it); the post-kill wait runs from the shot.
         Client16402PointFirstAttackFires = "client16402_point_first_attack_fires",
+        /// Client 17.456: the same swing, kept through the reuse of the corpse's slot: the shot is aimed, and a recoil thrown,
+        /// from the point the target stood on when the swing lost it (`lost_target_point`), not from whoever the slot holds now.
+        Client172612006KeptPoint = "client172612006_kept_point",
     }
 );
 calib_enum!(
@@ -24229,12 +24232,24 @@ impl BattleState {
             // first attack keeps the swing with no target and takes no decision until it has fired; the Target phase after
             // the shot starts the post-kill wait as a kill's (no target through the hit + 5). Measured on client 16.402
             // (parity r74 batch 6): Firecrackers 26 of 26, six other point shooters 33 of 33; the engine cancelled 8 of 8.
+            // combat.LOST_TARGET_SHOT = client172612006_kept_point: the swing outlives the corpse's slot. A slot is reused (a
+            // deploying unit takes it, its generation bumped), and the client goes on with the shot: it aims, and a recoil is
+            // thrown, from the point the target stood on when the swing lost it (entity.rs `lost_target_point`). Measured on
+            // client 17.456 (parity r109): a Firecracker's Cannon was replaced 8 ticks into her swing and she fired on the
+            // corpse's point, 5,700 native from the replacement's. PLANT (regression) lost_shot_slot_reused: a reused slot
+            // still drops the swing.
+            #[cfg(not(clash_plant = "lost_shot_slot_reused"))]
+            let kept_point_arm = calib.lost_target_shot == LostTargetShot::Client172612006KeptPoint;
+            #[cfg(clash_plant = "lost_shot_slot_reused")]
+            let kept_point_arm = false;
             if let Some(lt) = e.lost_target[i] {
-                if e.attack_phase[i] == AttackPhase::Windup && e.generation[lt.index as usize] == lt.generation {
+                let corpse = e.generation[lt.index as usize] == lt.generation;
+                if e.attack_phase[i] == AttackPhase::Windup && (corpse || kept_point_arm) {
                     e.target[i] = None;
                     continue;
                 }
                 e.lost_target[i] = None;
+                e.lost_target_point[i] = None;
                 e.target[i] = None;
                 e.target_locked[i] = false;
                 e.retarget_wait[i] = wait_ticks - 1;
@@ -24244,7 +24259,10 @@ impl BattleState {
             }
             // PLANT (regression) lost_shot_cancelled: the new arm still cancels the lost first attack.
             #[cfg(not(clash_plant = "lost_shot_cancelled"))]
-            let lost_arm = calib.lost_target_shot == LostTargetShot::Client16402PointFirstAttackFires;
+            let lost_arm = matches!(
+                calib.lost_target_shot,
+                LostTargetShot::Client16402PointFirstAttackFires | LostTargetShot::Client172612006KeptPoint
+            );
             #[cfg(clash_plant = "lost_shot_cancelled")]
             let lost_arm = false;
             if lost_arm {
@@ -24279,6 +24297,9 @@ impl BattleState {
                     let corpse = e.generation[t.index as usize] == t.generation;
                     if first && point && !finish && corpse {
                         e.lost_target[i] = Some(t);
+                        // combat.LOST_TARGET_SHOT = client172612006_kept_point: the point it stood on when the swing lost it,
+                        // which the shot and its recoil read once the slot is reused (combat.rs `shot_point`).
+                        e.lost_target_point[i] = kept_point_arm.then(|| e.pos[t.index as usize]);
                         e.target[i] = None;
                         e.target_locked[i] = false;
                         continue;
@@ -35651,7 +35672,11 @@ impl BattleState {
             return;
         }
         let ti = t.index as usize;
-        let src = Vec2::new(self.ents.pos[ti].x / K, self.ents.pos[ti].y / K);
+        // combat.LOST_TARGET_SHOT = client172612006_kept_point: a lost swing's recoil is thrown from the point its target stood
+        // on when the swing lost it, not from whoever holds the slot now (`kept_point`); every other launch reads the target's
+        // start-of-tick centre.
+        let src = combat::kept_point(&self.ents, &self.cfg.calib, i, t).unwrap_or(self.ents.pos[ti]);
+        let src = Vec2::new(src.x / K, src.y / K);
         // The zero-vector fallback (a unit standing on its target's centre) takes the target's
         // side as the caster, as a push the target had thrown would: an engine choice, no
         // capture has it.
@@ -44729,10 +44754,24 @@ impl BattleState {
                 if e.strike_skip[i] {
                     h.u32(0x5354_534b);
                 }
+                // combat.LOST_TARGET_SHOT = client16402_point_first_attack_fires: a lost swing's corpse, under that arm alone.
+                // combat.LOST_TARGET_SHOT = client172612006_kept_point: and the point that corpse held when the swing lost it,
+                // under that arm alone.
                 if self.cfg.calib.lost_target_shot == LostTargetShot::Client16402PointFirstAttackFires {
                     h.bool(e.lost_target[i].is_some());
                     if let Some(t) = e.lost_target[i] {
                         h.id(t);
+                    }
+                }
+                if self.cfg.calib.lost_target_shot == LostTargetShot::Client172612006KeptPoint {
+                    h.bool(e.lost_target[i].is_some());
+                    if let Some(t) = e.lost_target[i] {
+                        h.id(t);
+                    }
+                    h.bool(e.lost_target_point[i].is_some());
+                    if let Some(p) = e.lost_target_point[i] {
+                        h.i32(p.x);
+                        h.i32(p.y);
                     }
                 }
                 if self.cfg.calib.preserve_target_scope == PreserveTargetScope::ProjectileAttackersOnly {
@@ -49671,6 +49710,7 @@ impl BattleState {
         snap.ents.target_doomed.resize(n, false);
         snap.ents.fired_at.resize(n, None);
         snap.ents.lost_target.resize(n, None);
+        snap.ents.lost_target_point.resize(n, None);
         snap.ents.pass_over.resize(n, false);
         snap.ents.charge_fresh.resize(n, false);
         snap.ents.landing_until.resize(n, 0);

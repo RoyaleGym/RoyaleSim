@@ -1512,6 +1512,9 @@ pub fn fire(
 ) {
     let card = cards.get(ents.card[a]);
     let ti = target.index as usize;
+    // combat.LOST_TARGET_SHOT = client172612006_kept_point: where this shot goes (`kept_point`). Its target's live point on
+    // every shot but a lost swing's, whose target's slot may hold another unit by now.
+    let at = kept_point(ents, calib, a, target).unwrap_or(ents.pos[ti]);
     // combat.LAUNCH_BEYOND_CANCEL_RANGE = not_launched, the projectile half of combat.HIT_BEYOND_CANCEL_RANGE: a projectile
     // attacker's due launch whose target stands more than targeting.LOGIC_CANCEL_HIT_FROM_LONG_DISTANCE_RANGE past its
     // reach (Range + both radii; start-of-tick positions, Attack runs before Move) is not made: no projectile, no extra
@@ -1528,7 +1531,7 @@ pub fn fire(
         && card.attack_select.is_none()
         && card.evo.is_none()
         && !ents.kind[a].is_crown_tower()
-        && !in_attack_range(calib, ents.pos[a], card.range + calib.cancel_hit_from_long_distance_range, ents.radius[a], ents.pos[ti], ents.radius[ti]);
+        && !in_attack_range(calib, ents.pos[a], card.range + calib.cancel_hit_from_long_distance_range, ents.radius[a], at, ents.radius[ti]);
     #[cfg(clash_plant = "launch_beyond_cancel_launched")]
     let cancelled = false;
     if cancelled {
@@ -1621,7 +1624,7 @@ pub fn fire(
     #[cfg(clash_plant = "spear_never_thrown")]
     let throws: Option<crate::card::SpearDef> = None; // PLANT (regression): the member strikes in melee on every attack.
     if let Some(sp) = throws {
-        let (pos, fresh) = launch_point(ents, calib, sp.start_radius, 0, false, false, a, ti);
+        let (pos, fresh) = launch_point(ents, calib, sp.start_radius, 0, false, false, a, ents.pos[ti]);
         projectiles.push(Projectile {
             team: ents.team[a],
             pos,
@@ -1738,7 +1741,7 @@ pub fn fire(
             if straight_arm || pellets > 1 {
                 let team = ents.team[a];
                 // Start-of-tick positions: Attack runs before Move.
-                let (src, tgt) = (ents.pos[a], ents.pos[ti]);
+                let (src, tgt) = (ents.pos[a], at);
                 // The start point and its timing are combat.PROJECTILE_LAUNCH's; a straight
                 // shot's arithmetic is always the client's native one.
                 let (pos, fresh) = match calib.projectile_launch {
@@ -1980,7 +1983,7 @@ pub fn fire(
         // combat.DIRECT_NON_HOMING_SHOT = client16635_fixed_past_target: a direct shot of a row that is not Homing is born
         // past a nearer target as a homing shot is (`direct_shot_fixed`), and keeps its aim (`fixed`, below).
         let direct_fixed = direct_shot_fixed(calib, card, splash_r, custom.is_some());
-        let (pos, fresh) = launch_point(ents, calib, start_radius, card.projectile_y_offset, always, card.projectile_homing || direct_fixed, a, ti);
+        let (pos, fresh) = launch_point(ents, calib, start_radius, card.projectile_y_offset, always, card.projectile_homing || direct_fixed, a, at);
         // combat.SPAWN_PROJECTILE = client_spark_fan: a card whose shot releases sparks
         // (`CardDef::spark`, the Firecracker's rocket) fires a CARRIER, aimed at the target's
         // start-of-tick centre and flown there whatever the target does (measured on client
@@ -2028,7 +2031,7 @@ pub fn fire(
         let point = card.range_point.filter(|_| calib.range_point_shot == crate::state::RangePointShot::ClientRangePoint);
         #[cfg(clash_plant = "range_point_aims_target")]
         let point: Option<i32> = None;
-        let aim = point.map_or(ents.pos[ti], |r| toward_native(ents.pos[a], ents.pos[ti], r, ents.team[a]));
+        let aim = point.map_or(at, |r| toward_native(ents.pos[a], at, r, ents.team[a]));
         let fixed = fixed || point.is_some();
         // combat.DEFLECT_ROW_BEHAVIOUR: the NoDeflect of the row the shot flies on, its CustomFirstProjectile's when it
         // flies on that (the Princess's real arrow, which names no flag, where her Projectile column's decoration says
@@ -2095,9 +2098,9 @@ pub fn fire(
         // silently so: the flag loads into CardDef whether or not it is read.
         // Pinned by mechanics::valkyrie_splash_is_centred_on_the_valkyrie_not_her_target.
         #[cfg(not(clash_plant = "aoe_centre_on_target"))]
-        let centre = if card.self_as_aoe_center { ents.pos[a] } else { ents.pos[ti] };
+        let centre = if card.self_as_aoe_center { ents.pos[a] } else { at };
         #[cfg(clash_plant = "aoe_centre_on_target")]
-        let centre = ents.pos[ti];
+        let centre = at;
         // combat.HIT_BEYOND_CANCEL_RANGE = no_damage, for a splash centred on the TARGET: when the target stands more
         // than targeting.LOGIC_CANCEL_HIT_FROM_LONG_DISTANCE_RANGE past the attacker's reach (start-of-tick positions),
         // the whole splash is void, as the single-target hit below is. Measured on client 15.535.29
@@ -2106,7 +2109,7 @@ pub fn fire(
         #[cfg(not(clash_plant = "area_hit_beyond_cancel_deals_damage"))]
         let void = !card.self_as_aoe_center
             && calib.hit_beyond_cancel_range == HitBeyondCancelRange::NoDamage
-            && !in_attack_range(calib, ents.pos[a], card.range + calib.cancel_hit_from_long_distance_range, ents.radius[a], ents.pos[ti], ents.radius[ti]);
+            && !in_attack_range(calib, ents.pos[a], card.range + calib.cancel_hit_from_long_distance_range, ents.radius[a], at, ents.radius[ti]);
         #[cfg(clash_plant = "area_hit_beyond_cancel_deals_damage")]
         let void = false; // PLANT (regression): the far area hit deals its damage, as before r21.
         if !void {
@@ -2125,7 +2128,7 @@ pub fn fire(
         // 2697 past it dealt none.
         #[cfg(not(clash_plant = "hit_beyond_cancel_deals_damage"))]
         let void = calib.hit_beyond_cancel_range == HitBeyondCancelRange::NoDamage
-            && !in_attack_range(calib, ents.pos[a], card.range + calib.cancel_hit_from_long_distance_range, ents.radius[a], ents.pos[ti], ents.radius[ti]);
+            && !in_attack_range(calib, ents.pos[a], card.range + calib.cancel_hit_from_long_distance_range, ents.radius[a], at, ents.radius[ti]);
         #[cfg(clash_plant = "hit_beyond_cancel_deals_damage")]
         let void = false; // PLANT (regression): the far hit deals its full damage under the new arm too.
         if !void {
@@ -2284,10 +2287,10 @@ fn direct_shot_fixed(calib: &Calib, card: &CardDef, splash_r: i32, custom: bool)
 /// still read from the attacker's centre, and the other launch paths (a straight shot's, a fan's)
 /// do not read the column, which no loaded row that sets it fires.
 #[allow(clippy::too_many_arguments)]
-fn launch_point(ents: &Entities, calib: &Calib, start_radius: i32, y_offset: i32, always: bool, homing: bool, a: usize, ti: usize) -> (Vec2, bool) {
+fn launch_point(ents: &Entities, calib: &Calib, start_radius: i32, y_offset: i32, always: bool, homing: bool, a: usize, at: Vec2) -> (Vec2, bool) {
     match calib.projectile_launch {
         ProjectileLaunch::StartRadiusNextTick => {
-            let d = ents.pos[ti].sub(ents.pos[a]);
+            let d = at.sub(ents.pos[a]);
             let len = crate::fixed::isqrt(d.len2()) as i32;
             // combat.LAUNCH_PAST_TARGET = client15535_homing_unclamped: a homing shot starts its whole radius out along the
             // aim, past a nearer target, and flies back to it (client 15.535.29: the Hero Musketeer's near shots 6 of 6 at
@@ -2310,7 +2313,7 @@ fn launch_point(ents: &Entities, calib: &Calib, start_radius: i32, y_offset: i32
             #[cfg(clash_plant = "projectile_start_in_subtiles")]
             let native = false; // PLANT (regression): the new arm's start point is truncated in subtiles.
             let pos = if native {
-                toward_native(ents.pos[a], ents.pos[ti], r, ents.team[a])
+                toward_native(ents.pos[a], at, r, ents.team[a])
             } else if len > 0 {
                 Vec2::new(ents.pos[a].x + ((d.x as i64) * (r as i64) / (len as i64)) as i32, ents.pos[a].y + ((d.y as i64) * (r as i64) / (len as i64)) as i32)
             } else {
@@ -2329,6 +2332,28 @@ fn launch_point(ents: &Entities, calib: &Calib, start_radius: i32, y_offset: i32
     }
 }
 
+/// THE POINT A LOST SWING'S SHOT GOES TO (combat.LOST_TARGET_SHOT = client172612006_kept_point; entity.rs
+/// `lost_target_point`): the point the target stood on when the swing lost it, for a shooter whose lost target's slot has
+/// since been reused. The slot `lost_target` names is a slot, and the client does not re-aim at whoever takes it: measured
+/// on client 17.456 (parity r109), a Firecracker's swing outlived her Cannon's slot, the Electro Wizard that took the slot
+/// standing 5,700 native from the corpse, and her shot and its recoil both read the corpse's point.
+///
+/// None for a live target, under every other arm, and before a loss is recorded; the caller then reads the target's own
+/// centre, as it always has.
+pub fn kept_point(ents: &Entities, calib: &Calib, a: usize, t: EntityId) -> Option<Vec2> {
+    #[cfg(not(clash_plant = "lost_target_point_forgotten"))]
+    let arm = calib.lost_target_shot == crate::state::LostTargetShot::Client172612006KeptPoint;
+    #[cfg(clash_plant = "lost_target_point_forgotten")]
+    let arm = {
+        let _ = calib;
+        false // PLANT (regression): the shot reads the reused slot's point.
+    };
+    if !arm || ents.lost_target.get(a).copied().flatten() != Some(t) {
+        return None;
+    }
+    ents.lost_target_point.get(a).copied().flatten()
+}
+
 /// THE HOOK (calibration combat.SPECIAL_HOOK = client_hook_drag; card.rs `SpecialDef`;
 /// state.rs `special_step`): thrower `a` launches its special projectile at `target`, born
 /// like any shot (`launch_point`) and flying at the special projectile's Speed (`speed_raw`,
@@ -2339,7 +2364,7 @@ fn launch_point(ents: &Entities, calib: &Calib, start_radius: i32, y_offset: i32
 pub fn launch_hook(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, target: EntityId, speed_raw: i32, projectiles: &mut Vec<Projectile>) {
     let ti = target.index as usize;
     let thrower = cards.get(ents.card[a]);
-    let (pos, fresh) = launch_point(ents, calib, thrower.projectile_start_radius, thrower.projectile_y_offset, cards.is_hero_record(ents.card[a]), false, a, ti);
+    let (pos, fresh) = launch_point(ents, calib, thrower.projectile_start_radius, thrower.projectile_y_offset, cards.is_hero_record(ents.card[a]), false, a, ents.pos[ti]);
     projectiles.push(Projectile {
         team: ents.team[a],
         pos,

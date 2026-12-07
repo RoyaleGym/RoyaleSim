@@ -266,6 +266,14 @@ pub struct Entities {
     /// corpse's slot keeps its point). Written under that arm only. `default` and sized on load like `fired_at`.
     #[serde(default)]
     pub lost_target: Vec<Option<EntityId>>,
+    /// combat.LOST_TARGET_SHOT = client172612006_kept_point: WHERE that corpse stood on the tick its swing lost it (native
+    /// millitiles), kept while the swing runs on. The slot `lost_target` names is a slot, and a slot is reused: the client
+    /// keeps aiming the shot at the point the target stood on, not at whoever the slot holds now (measured on client
+    /// 17.456, parity r109: a Firecracker's corpse was replaced 8 ticks into her swing and she still fired away from the
+    /// corpse's point, 5,700 native from the replacement's). Written under that arm only, and cleared with `lost_target`.
+    /// `default` and sized on load like `lost_target`; hashed under that arm only.
+    #[serde(default)]
+    pub lost_target_point: Vec<Option<Vec2>>,
     /// combat.GUARD_BIRTH_PASS_THROUGH = client16402_passed_over: a Little Prince guard on its birth frames, which rolls,
     /// pass-through shots and strike picks pass over (state.rs `guard_moves` writes it, `passes_over` reads it). Written under
     /// that arm only; hashed only when set. `default` and sized on load like `lost_target`.
@@ -1134,6 +1142,7 @@ impl Entities {
             self.target_doomed[i] = false;
             self.fired_at[i] = None;
             self.lost_target[i] = None;
+            self.lost_target_point[i] = None;
             self.pass_over[i] = false;
             self.charge_fresh[i] = false;
             self.landing_until[i] = 0;
@@ -1277,6 +1286,7 @@ impl Entities {
             self.target_doomed.push(false);
             self.fired_at.push(None);
             self.lost_target.push(None);
+            self.lost_target_point.push(None);
             self.pass_over.push(false);
             self.charge_fresh.push(false);
             self.landing_until.push(0);
@@ -1492,6 +1502,7 @@ impl Entities {
         self.target_doomed[i] = false;
         self.fired_at[i] = None;
         self.lost_target[i] = None;
+        self.lost_target_point[i] = None;
         self.pass_over[i] = false;
         self.charge_fresh[i] = false;
         self.landing_until[i] = 0;
