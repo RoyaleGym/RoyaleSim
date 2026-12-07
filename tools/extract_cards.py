@@ -528,27 +528,34 @@ VINTAGES = {
         per_hit_buffs=True,
         keeps_order_of="cards-160635007-20261103.json",
     ),
-    # THE 17.456 CLIENT (build 172612006) WITH ITS 2026-12-07 CONTENT PUSH, the Season 90 balance content: the same
-    # install-time pack with the 2026-12-07 server content update laid over it (data/raw/cr-172612006-20261207). A table
-    # of its own beside the 17.456 one above, which keeps its 2026-12-03 content; its card ids are that table's (the
-    # Barbarian King keeps his place), and a card new to this content goes after them.
+    # THE 17.456 CLIENT (build 172612006) IN SEASON 90 (from the 2026-12-07 switch): a table of its own beside the
+    # 17.456 one above, so a battle recorded before the season keeps that table. Its card ids are that table's (the
+    # Barbarian King keeps his place), and a card new to the season goes after them.
     "172612006-20261207": Vintage(
         key="172612006-20261207",
         raw=ROOT / "data" / "raw" / "cr-172612006" / "csv_logic",
-        update=ROOT / "data" / "raw" / "cr-172612006-20261207" / "csv_logic",
+        # THE SEASON 90 TABLE: the content live at the 2026-12-07 Season 90 switch is the 2026-12-03 update folder's
+        # (content 17.456.261209; the switch brought no csv_logic), so this vintage lays that folder; what it adds over
+        # the "172612006" vintage is what that content releases for the season (the forms_season90 gate: the Evo Archer
+        # Queen, EVO_CHAMPION_SLOT_TRANSFORM_ENABLED). When the season's balance content lands, `update` names its
+        # folder and the version moves to .2.
+        update=ROOT / "data" / "raw" / "cr-172612006-20261203" / "csv_logic",
         version="cards-172612006-20261207.1",
         warning=(
-            "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with its 2026-12-07 Season 90 content "
-            "update; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT SPEC: the "
-            "columns are the client's, what the engine does with each is calibration.json's. Stats are UNIFIED "
-            "LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML rows; "
-            "evolutions and hero forms are excluded from `cards`."
+            "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with the content live at its 2026-12-07 "
+            "Season 90 switch, the 2026-12-03 update; decoded by tools/decode_sc_assets.py). Every number in this "
+            "file is EVIDENCE, NOT SPEC: the columns are the client's, what the engine does with each is "
+            "calibration.json's. "
+            "Stats are UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the "
+            "client's TOML rows; evolutions and hero forms are excluded from `cards`."
         ),
-        source="Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-07 content update "
-        "laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
-        vintage="172612006 client (17.456), with its 2026-12-07 Season 90 content push",
-        roster_dating="The build is in the files (MANIFEST.json build 172612006); the content is the 17.456 client's "
-                      "2026-12-07 Season 90 content push.",
+        source="Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-03 content update "
+        "(content 17.456.261209, the content live at the 2026-12-07 Season 90 switch) laid over it, both decoded by "
+        "tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
+        vintage="172612006 client (17.456), content 17.456.261209 as live at the 2026-12-07 Season 90 switch, with the "
+        "season's releases (the Evo Archer Queen and the evolved-champion slot rule)",
+        roster_dating="The build is in the files (MANIFEST.json build 172612006); the content is the 2026-12-03 update "
+                      "(17.456.261209), unchanged at the 2026-12-07 Season 90 switch.",
         sources=SOURCES_17456,
         overlays=OVERLAYS_16402,
         character_dirs=("characters", "events"),

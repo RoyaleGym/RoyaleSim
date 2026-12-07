@@ -1,10 +1,10 @@
 {
  "version": "cards-172612006-20261207.1",
- "vintage_warning": "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with its 2026-12-07 Season 90 content update; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT SPEC: the columns are the client's, what the engine does with each is calibration.json's. Stats are UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML rows; evolutions and hero forms are excluded from `cards`.",
+ "vintage_warning": "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with the content live at its 2026-12-07 Season 90 switch, the 2026-12-03 update; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT SPEC: the columns are the client's, what the engine does with each is calibration.json's. Stats are UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML rows; evolutions and hero forms are excluded from `cards`.",
  "provenance": {
-  "source": "Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-07 content update laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
-  "vintage": "172612006 client (17.456), with its 2026-12-07 Season 90 content push",
-  "roster_dating": "The build is in the files (MANIFEST.json build 172612006); the content is the 17.456 client's 2026-12-07 Season 90 content push.",
+  "source": "Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-03 content update (content 17.456.261209, the content live at the 2026-12-07 Season 90 switch) laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
+  "vintage": "172612006 client (17.456), content 17.456.261209 as live at the 2026-12-07 Season 90 switch, with the season's releases (the Evo Archer Queen and the evolved-champion slot rule)",
+  "roster_dating": "The build is in the files (MANIFEST.json build 172612006); the content is the 2026-12-03 update (17.456.261209), unchanged at the 2026-12-07 Season 90 switch.",
   "files": {
    "actions.toml": {
     "sha256": "197adfa7c034bbdc00d95777ca68defdb7d7be0eff04c051dc3d9812bfdb22f6"

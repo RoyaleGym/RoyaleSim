@@ -15,7 +15,7 @@ import royalesim
 DEFAULT_TABLE = "derived/cards-160635007-20261103.json"
 #: The file of the 17.456 client's table (cards.CARD_TABLE = "client172612006", `client_arms("17.456")`).
 TABLE_17456 = "derived/cards-172612006.json"
-#: The file of the 17.456 client's table with its 2026-12-07 content push (cards.CARD_TABLE =
+#: The file of the 17.456 client's table with its Season 90 content (2026-12-07) (cards.CARD_TABLE =
 #: "client172612006_20261207", `client_arms("17.456-20261207")`).
 TABLE_17456_20261207 = "derived/cards-172612006-20261207.json"
 

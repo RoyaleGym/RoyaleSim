@@ -5,8 +5,9 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 
 ## 0.1.68 (2026-12-07)
 
-- A new card table: the 17.456 client's with its 2026-12-07 Season 90 content push.
-  `calibration_overrides=royalesim.client_arms("17.456-20261207")` runs it (`cards.CARD_TABLE =
+- A new card table for Season 90 (2026-12-07): the 17.456 client's, with the content live at the season's switch
+  (17.456.261209; the season's balance changes are not in the client yet, and will come as this table's next version)
+  and what that content releases for the season. `calibration_overrides=royalesim.client_arms("17.456-20261207")` runs it (`cards.CARD_TABLE =
   "client172612006_20261207"` with `status.BUFF_PULSE_AMOUNT = "per_pulse"`); `card_table()` on it returns
   `"cards-172612006-20261207.1"`. Every card keeps its 17.456 id, and a card new to that content comes after them.
   Like the 17.456 table, it raises ValueError at `reset` under any other pulse arm.

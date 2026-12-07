@@ -2249,7 +2249,7 @@ impl Battle {
     /// The `version` of the card table this object's battles run (calibration cards.CARD_TABLE):
     /// "cards-160635007-20261103.2" for the 16.635 client's (the default since RoyaleSim 0.1.65), "cards-15535.1" for the
     /// 15.535.29 table, "cards-160402017.1" for the 160402017 client's install-time table, "cards-172612006.3" for the
-    /// 17.456 client's, "cards-172612006-20261207.1" for the 17.456 client's with its 2026-12-07 content push.
+    /// 17.456 client's, "cards-172612006-20261207.1" for the 17.456 client's with its Season 90 content (2026-12-07).
     fn card_table(&self) -> String {
         self.cards.version.clone()
     }
@@ -3322,7 +3322,7 @@ fn card_table_source() -> PyResult<String> {
 /// `section.KEY` -> JSON value to pass as a Battle's `calibration_overrides`. "16.635" (or any "16.635.<build>") gives
 /// {}: the ledger is that client's. "17.456" (or any "17.456.<build>") gives its table and the pulse arm its per-hit
 /// buffs need (cards.CARD_TABLE = client172612006, status.BUFF_PULSE_AMOUNT = per_pulse), unmeasured; "17.456-20261207"
-/// gives the table of that client's 2026-12-07 content push (client172612006_20261207) with per_pulse. The older
+/// gives the table of that client's Season 90 content (2026-12-07) (client172612006_20261207) with per_pulse. The older
 /// clients ("15.535.29", "16.402") are a ValueError naming the release that removed their mechanics; so is any other
 /// client, naming the known ones.
 #[pyfunction]

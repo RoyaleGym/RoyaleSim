@@ -3,7 +3,7 @@
 WHAT THIS PINS. The engine models client 16.635: `royalesim.client_arms("16.635")` is {} (the ledger is that client's).
 The older clients' own mechanics were removed in RoyaleSim 0.1.62, so asking for "15.535.29" or "16.402" is a
 ValueError naming that release, and an unknown client is a ValueError naming the known one. "17.456-20261207" (exactly)
-selects the table of the 17.456 client's 2026-12-07 content push with per_pulse; "17.456" keeps its own pair.
+selects the table of the 17.456 client's Season 90 content (2026-12-07) with per_pulse; "17.456" keeps its own pair.
 
 PLANTS. None.
 """

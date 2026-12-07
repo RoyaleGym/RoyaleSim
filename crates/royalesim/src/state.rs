@@ -6550,7 +6550,7 @@ calib_enum!(
         /// `EMBEDDED_CARDS_172612006_JSON`. `client_arms("17.456")` selects it with per_pulse; a battle on it under
         /// another pulse arm is refused (`BattleState::try_new`).
         Client172612006 = "client172612006",
-        /// The 17.456 client's table with its 2026-12-07 content push (build 172612006, the Season 90 balance content:
+        /// The 17.456 client's table with its Season 90 content (2026-12-07) (build 172612006, the Season 90 balance content:
         /// buffs per hit, read under status.BUFF_PULSE_AMOUNT = per_pulse; the 17.456 table's card ids, a card new to
         /// that content appended), data/derived/cards-172612006-20261207.json, `EMBEDDED_CARDS_172612006_20261207_JSON`.
         /// `client_arms("17.456-20261207")` selects it with per_pulse; a battle on it under another pulse arm is refused

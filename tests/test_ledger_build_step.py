@@ -161,7 +161,7 @@ EMBEDDED = [
     # cards.CARD_TABLE = client172612006 (client_arms("17.456")).
     ("EMBEDDED_CARDS_172612006_JSON", ("data", "derived", "cards-172612006.json"), "json",
      "17.456 card table in every wheel built from it, silently"),
-    # The 17.456 client's table with its 2026-12-07 content push (card.rs EMBEDDED_CARDS_172612006_20261207_JSON), what
+    # The 17.456 client's Season 90 table (card.rs EMBEDDED_CARDS_172612006_20261207_JSON), what
     # a wheel's battle runs under cards.CARD_TABLE = client172612006_20261207 (client_arms("17.456-20261207")).
     ("EMBEDDED_CARDS_172612006_20261207_JSON", ("data", "derived", "cards-172612006-20261207.json"), "json",
      "2026-12-07 17.456 card table in every wheel built from it, silently"),

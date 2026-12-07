@@ -164,7 +164,7 @@ same client's later tables, `"client160402017_20261006"` and `"client160402017_2
 16.635 table's card ids with the Barbarian King appended) under `status.BUFF_PULSE_AMOUNT = "per_pulse"`, which its
 per-hit buffs need; that table under another pulse arm raises ValueError at `reset`.
 `calibration_overrides=royalesim.client_arms("17.456-20261207")` runs the same client's table with its 2026-12-07
-Season 90 content push (`"client172612006_20261207"`, `card_table()` `"cards-172612006-20261207.1"`) the same way: the
+Season 90 content (`"client172612006_20261207"`, `card_table()` `"cards-172612006-20261207.1"`) the same way: the
 17.456 table's card ids, with any card new to that content appended, under `"per_pulse"` only. The `"client172612006"`
 table keeps the content of 2026-12-03. That table alone loads the Evo Archer Queen (`forms=` 1 on the Archer Queen), and
 on it a deck with an evolved champion holds at most one more evolution, hero or champion: `reset` refuses a second with
@@ -178,7 +178,7 @@ RoyaleSim 0.1.62: `client_arms("15.535.29")` and `client_arms("16.402")` raise V
 that names a removed value whose engine branch is gone (the error names the value that remains).
 `client_arms("16.635")` is `{}`. `client_arms("17.456")` selects the 17.456 client's table and the pulse arm its
 per-hit buffs need; its other mechanics are the ledger's, and no 17.456 battle has been scored yet.
-`client_arms("17.456-20261207")` does the same with the table of that client's 2026-12-07 content push. The name is
+`client_arms("17.456-20261207")` does the same with the table of that client's Season 90 content (2026-12-07). The name is
 exact: `"17.456.<build>"` still means the `"17.456"` setup.
 
 ## Module-level helpers
@@ -187,7 +187,7 @@ exact: `"17.456.<build>"` still means the `"17.456"` setup.
 |---|---|
 | `royalesim.data_dir()` | The folder with the engine's data files: calibration, arena and card table. |
 | `royalesim.card_table_source()` | Where the default card table comes from: `"embedded"` for an installed wheel, or `"file:<path>"` in a source checkout. |
-| `royalesim.client_arms(client)` | The `calibration_overrides` that run one client's setup: `"16.635"` (`{}`), `"17.456"` (its card table and `per_pulse`), `"17.456-20261207"` (the table of its 2026-12-07 content push and `per_pulse`). |
+| `royalesim.client_arms(client)` | The `calibration_overrides` that run one client's setup: `"16.635"` (`{}`), `"17.456"` (its card table and `per_pulse`), `"17.456-20261207"` (the table of its Season 90 content (2026-12-07) and `per_pulse`). |
 | `Battle.provenance()` | The commit the engine was built from, and whether that tree was clean. |
 | `DEPLOY_REASONS` | Names for the reason codes a command returns. |
 | `ENTITY_FIELDS` | Names for the values in each unit's row of `state_json()`, in order. |

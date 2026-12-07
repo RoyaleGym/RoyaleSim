@@ -29,7 +29,7 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] =
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's
 /// `calibration_overrides` (state.rs `Calib::shipped_with_overrides`):
 ///   - "16.635" or "16.635.<build>": none. The ledger ships that client's setup.
-///   - "17.456-20261207": the 17.456 client's table with its 2026-12-07 content push (cards.CARD_TABLE =
+///   - "17.456-20261207": the 17.456 client's table with its Season 90 content (2026-12-07) (cards.CARD_TABLE =
 ///     client172612006_20261207) and per_pulse, `CLIENT_17456_20261207_ARMS`. Matched before "17.456", exactly.
 ///   - "17.456" or "17.456.<build>": its table (cards.CARD_TABLE = client172612006) and the pulse arm its per-hit buffs
 ///     need (status.BUFF_PULSE_AMOUNT = per_pulse), `CLIENT_17456_ARMS`.

@@ -28,7 +28,7 @@ def data_dir() -> Path:
     ``derived/cards-160635007-20261103.json``. ``derived/cards.json`` is the 15.535.29 table,
     ``cards.CARD_TABLE = "client15535"``, ``derived/cards-172612006.json`` the 17.456 client's,
     ``cards.CARD_TABLE = "client172612006"`` (``royalesim.client_arms("17.456")``), and
-    ``derived/cards-172612006-20261207.json`` the same client's with its 2026-12-07 content push,
+    ``derived/cards-172612006-20261207.json`` the same client's with its Season 90 content (2026-12-07),
     ``cards.CARD_TABLE = "client172612006_20261207"`` (``royalesim.client_arms("17.456-20261207")``). A wheel's folder
     carries all four (tools/stage_wheel_data.py).
     """

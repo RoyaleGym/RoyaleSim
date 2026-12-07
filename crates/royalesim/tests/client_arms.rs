@@ -6,7 +6,7 @@
 //!      their mechanics and the client the engine models;
 //!   3. any other name is refused, the error naming the known client;
 //!   4. "17.456" and any 17.456 build select that client's table and the pulse arm its per-hit buffs need;
-//!   5. "17.456-20261207", exactly, selects the table of that client's 2026-12-07 content push and per_pulse, ahead of
+//!   5. "17.456-20261207", exactly, selects the table of that client's Season 90 content (2026-12-07) and per_pulse, ahead of
 //!      the "17.456" branch, which keeps its own pair for "17.456" and every "17.456.<digits>" build; every error that
 //!      lists the known clients names it.
 //!

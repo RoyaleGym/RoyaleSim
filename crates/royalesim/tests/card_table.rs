@@ -24,7 +24,7 @@
 //!      per_pulse) loads that table: its buffs per hit (the Poison's 36 a hit, 8 on a crown tower), the 16.635 card ids
 //!      with the Barbarian King appended, its compiled-in copy the committed file; a battle runs on it under per_pulse,
 //!      is refused on it under the shipped pulse arm, and a battle saved under it restores on it.
-//!   8. the 17.456 client with its 2026-12-07 content push (client_arms "17.456-20261207": cards.CARD_TABLE =
+//!   8. the 17.456 client with its Season 90 content (2026-12-07) (client_arms "17.456-20261207": cards.CARD_TABLE =
 //!      client172612006_20261207, per_pulse) loads that table: per-hit buffs, every 17.456 card at its 17.456 id, its
 //!      compiled-in copy the committed file; a battle runs on it under per_pulse, is refused on it under the shipped
 //!      pulse arm, and a battle saved under it restores on it. Its content is re-extracted when the real 2026-12-07
@@ -246,7 +246,7 @@ fn the_17456_client_runs_its_own_table_under_per_pulse() {
     assert!(e.contains("per hit"), "{e}");
 }
 
-/// The 17.456 client's arms with its 2026-12-07 content push (`client_arms("17.456-20261207")`), on the shipped ledger.
+/// The 17.456 client's arms with its Season 90 content (2026-12-07) (`client_arms("17.456-20261207")`), on the shipped ledger.
 fn client_17456_20261207() -> Calib {
     let o = royalesim::client_arms::client_overrides("17.456-20261207").expect("the 17.456 client's 2026-12-07 content");
     Calib::shipped_with_overrides(&o).expect("its overrides apply").0

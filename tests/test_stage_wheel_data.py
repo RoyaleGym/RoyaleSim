@@ -3,7 +3,7 @@
 A wheel runs the card tables compiled into it, and its data_dir() is the folder Python consumers read the derived files
 from. Pinned: the file of the table a Battle runs with no override (the ledger's cards.CARD_TABLE, the 16.635 client's
 since RoyaleSim 0.1.65) is staged, as are the 17.456 client's (cards.CARD_TABLE = "client172612006",
-`client_arms("17.456")`), the same client's with its 2026-12-07 content push (cards.CARD_TABLE =
+`client_arms("17.456")`), the same client's with its Season 90 content (2026-12-07) (cards.CARD_TABLE =
 "client172612006_20261207", `client_arms("17.456-20261207")`) and cards.json (the 15.535.29 table, cards.CARD_TABLE =
 "client15535"), so a wheel's data_dir() carries the file of each table it can run, as a checkout's does; the
 install-time 16.402 table, which a wheel cannot run, is not. The stage copies every listed file byte for byte, and the

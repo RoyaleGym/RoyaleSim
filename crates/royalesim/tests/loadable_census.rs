@@ -50,7 +50,7 @@
 //!   7. `the_17456_table_loads_exactly_the_pinned_rows`: the same over the 17.456 table;
 //!   8. `the_17456_20261207_table_loads_exactly_the_pinned_rows`: the same over the 17.456 table with its 2026-12-07
 //!      content push. Its lists were pinned from a stand-in of that content (the 2026-12-03 content, so they are the
-//!      17.456 table's), and are re-pinned from the real 2026-12-07 content when the table is re-extracted from it.
+//!      17.456 table's), and are re-pinned when the season's balance content lands (version .2) when the table is re-extracted from it.
 //!
 //! 3, 4 and 5 need no table. 6 and 7 were pinned after their tables landed (RoyaleSim 0.1.66), from the loader of
 //! that day: they guard every later change, not the landing itself.
@@ -914,13 +914,13 @@ const REJECTED_17456: &[(&str, &str)] = &[
 
 /// cards-172612006-20261207.json at `version` cards-172612006-20261207.1, FNV-1a 64 e87fa947fc69cfe3: 146
 /// rows load (the towers last) and 2 are refused. PINNED FROM A STAND-IN: the 2026-12-03 content in place of the
-/// 2026-12-07 one, so the lists are the 17.456 table's; re-pinned from the real 2026-12-07 content (the digest, the
+/// 2026-12-07 one, so the lists are the 17.456 table's; re-pinned when the season's balance content lands (version .2) (the digest, the
 /// counts and both lists) when the table is re-extracted from it. The digest moved with the Evo Archer Queen (an
 /// `evolutions` record and the globals' EVO_CHAMPION_SLOT_TRANSFORM_ENABLED, this table's alone); an evolution is no
 /// row of these lists, so they did not.
 const PIN_17456_20261207: Option<Pin> = Some(Pin { loadable: LOADABLE_17456_20261207, rejected: REJECTED_17456_20261207 });
 
-// re-pinned from the real 2026-12-07 content
+// re-pinned when the season's balance content lands (version .2)
 const LOADABLE_17456_20261207: &[&str] = &[
     "Knight",
     "Archer",
@@ -1070,7 +1070,7 @@ const LOADABLE_17456_20261207: &[&str] = &[
     "KingTower",
 ];
 
-// re-pinned from the real 2026-12-07 content
+// re-pinned when the season's balance content lands (version .2)
 const REJECTED_17456_20261207: &[(&str, &str)] = &[
     ("GlobalLightning", "area effect Event_Global_Lightning_Charge1 runs an action graph this loader does not read (ActionSpawnToLocation; spawns AreaEffectType:Event_Global_Lightning_Strike)"),
     ("SuperHogRider", "units.SantaPresent"),
