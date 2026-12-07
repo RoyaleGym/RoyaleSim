@@ -1608,9 +1608,10 @@ pub fn state_json_text_opts(
         // entries, then the champion entries): [available, spent, cost, card_id, cooldown_ticks] -- available 1 when a
         // press would be taken but for the elixir, a pending press, the opening lockout and game over (the press check's
         // own verdict, `BattleState::button_verdict`: a Warp's wait and pick and a Tomb's or a Flag's window count, so
-        // the row and `check_deploy` on the button agree), spent 1 when a hero has used its one charge (a champion's comes back,
-        // so it is never spent), cost the press's elixir, card_id the button's base card, cooldown_ticks the ticks until
-        // a champion's used charge is back (0 otherwise). Keyed, so a decoder that does not know it drops it.
+        // the row and `check_deploy` on the button agree), spent 1 when a hero or a champion has used its one charge (every
+        // champion has one but the Boss Bandit, whose two come back one at a time: his row is spent once both are out),
+        // cost the press's elixir, card_id the button's base card, cooldown_ticks the ticks until a used charge that
+        // comes back is back (the Boss Bandit's; 0 otherwise). Keyed, so a decoder that does not know it drops it.
         if extra {
             let queue: Vec<i32> = s.queue_cards(team).into_iter().map(|i| id_of_idx[i as usize]).collect();
             let ability_uids: Vec<Option<i64>> = s.ability_buttons(team).iter().map(|b| {

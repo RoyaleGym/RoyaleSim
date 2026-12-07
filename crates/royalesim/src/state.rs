@@ -41668,10 +41668,17 @@ impl BattleState {
         matches!(self.cfg.cards.get(form).ability.as_ref().map(|a| &a.effect), Some(crate::card::AbilityEffect::WarpBack(w)) if u.uses < w.charges)
     }
 
-    /// Does `form`'s used charge come back? The Golden Knight's does (combat.DASH_CHAIN_COOLDOWN); the Monk's Deflect is
-    /// one charge (measured on client 15.535.29: no second press taken within 60 s), spent as a hero's is.
+    /// Does `form`'s used charge come back? The Golden Knight's does only under a numeric combat.DASH_CHAIN_COOLDOWN; the
+    /// shipped "none" (measured: no re-press taken, the client reading charges 0) leaves it spent, as every champion's
+    /// one charge is but the Boss Bandit's (`charges_left`). The Monk's Deflect is one charge (measured on client
+    /// 15.535.29: no second press taken within 60 s), spent as a hero's is.
     fn charge_recovers(&self, form: u16) -> bool {
-        matches!(self.cfg.cards.get(form).ability.as_ref().map(|a| &a.effect), Some(crate::card::AbilityEffect::DashChain { .. }))
+        #[cfg(not(clash_plant = "dash_chain_recovers_under_none"))]
+        let cooldown = self.cfg.calib.dash_chain_cooldown_ms.is_some();
+        #[cfg(clash_plant = "dash_chain_recovers_under_none")]
+        let cooldown = true; // PLANT (regression): the Golden Knight's row reads recovering under "none", as before 0.1.68.
+        cooldown
+            && matches!(self.cfg.cards.get(form).ability.as_ref().map(|a| &a.effect), Some(crate::card::AbilityEffect::DashChain { .. }))
     }
 
     /// The `hero_units` entry of the NEWEST copy of `team`'s form `form` if it lives, or None: an older copy left alive
@@ -41706,7 +41713,8 @@ impl BattleState {
                 let cost = self.cfg.cards.get(form).ability.as_ref().map_or(0, |a| a.cost);
                 let hu = self.newest_hero(team, form).map(|h| self.hero_units[h]);
                 let used = hu.is_some_and(|u| u.spent);
-                // A champion's used charge comes back: it is never `spent`, and reads its recharge instead.
+                // A champion's charge that comes back (`charge_recovers`, `charges_left`) is not `spent` while it is out, and
+                // reads its recharge instead; a one-charge champion's used charge is spent, as a hero's is.
                 let champion = self.champion_button(form);
                 let cooldown_ticks = hu.map_or(0, |u| u.recharge_at.saturating_sub(self.tick));
                 let recovers = champion && (self.charge_recovers(form) || hu.is_some_and(|u| self.charges_left(&u, form)));

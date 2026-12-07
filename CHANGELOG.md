@@ -10,6 +10,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   "client172612006_20261207"` with `status.BUFF_PULSE_AMOUNT = "per_pulse"`); `card_table()` on it returns
   `"cards-172612006-20261207.1"`. Every card keeps its 17.456 id, and a card new to that content comes after them.
   Like the 17.456 table, it raises ValueError at `reset` under any other pulse arm.
+- The Golden Knight's ability row (`state_json` players' `abilities`, `ability_buttons`) now reads `spent` from the
+  press on, and a second press is refused as `AbilitySpent`, as every one-charge champion's is. It read not spent and
+  `AbilityNotReady` forever, though his charge never comes back under the shipped `combat.DASH_CHAIN_COOLDOWN =
+  "none"`. Every champion has one charge but the Boss Bandit, whose two come back one at a time, so `cooldown_ticks`
+  is non-zero for his button only. Battles play and hash as before.
 - Nothing else changes: `client_arms("17.456")` and every `"17.456.<build>"` still run the `"client172612006"` table
   (`"cards-172612006.3"`), and the other tables, the default and saves are as in 0.1.67. The error for an unknown
   client now also names `"17.456-20261207"`.
