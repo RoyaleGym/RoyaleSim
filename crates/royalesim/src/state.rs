@@ -20645,6 +20645,8 @@ impl BattleState {
                     pancake: false,
                     doom_eta: None,
                     push: None,
+                    ground_ms: 0,
+                    net_guard: false,
                     tag: ObjTag::OTHER,
                 });
             }
@@ -26038,6 +26040,8 @@ impl BattleState {
                 pancake: false,
                 doom_eta: None,
                 push: None,
+                ground_ms: 0,
+                net_guard: false,
                 tag: ObjTag::OTHER,
             });
         }
@@ -26098,6 +26102,10 @@ impl BattleState {
             pancake: false,
             doom_eta: None,
             push: None,
+            // Its hit's ActionAirToGround (`NetDef::ground`), read by `step_projectiles` when it lands on a flier.
+            ground_ms: nd.ground.window_ms(self.cfg.calib.air_to_ground_window),
+            // Its hit's guard (`NetDef::dodging_evades`): a unit in a dash's flight takes neither the snare nor the window.
+            net_guard: nd.dodging_evades,
             tag: ObjTag::OTHER,
         });
     }
@@ -28787,6 +28795,8 @@ impl BattleState {
                         pancake: true,
                         doom_eta: None,
                         push: None,
+                        ground_ms: 0,
+                        net_guard: false,
                         team,
                         pos: Vec2::new(from.x + off.x, from.y + off.y),
                         target: th.target,
@@ -35161,10 +35171,23 @@ impl BattleState {
             return true;
         }
         #[cfg(not(clash_plant = "parry_stun_gate_never_dashing"))]
-        let dashing = self.ents.dash_state[a] == DashState::Dashing || self.chains.iter().any(|r| r.id == attacker && r.phase == ChainPhase::Dash);
+        let dashing = self.is_dodging(attacker);
         #[cfg(clash_plant = "parry_stun_gate_never_dashing")]
         let dashing = false; // PLANT (tests/ronin_parry_17456.rs): DASHING unread, the gate always holds.
         !dashing
+    }
+
+    /// DASHING, as the client 17.456 rows name it and as calibration parry.STUN_GATE_DASHING = dash_flight reads it: the
+    /// unit is in an ordinary dash's flight (`Entities::dash_state` Dashing) or in its dash chain's Dash phase
+    /// (`ChainRun`), from its first dash tick to its blow. The Landed and Poise ticks of a chain, where he stands, are
+    /// not. One definition for the two rules that read it: the counter's stun gate (`parry_stun_gate_holds`) and the
+    /// Evo Hunter's net (`card.rs NetDef::dodging_evades`, read by combat.rs `step_projectiles`).
+    pub fn is_dodging(&self, id: EntityId) -> bool {
+        if !self.ents.is_alive(id) {
+            return false;
+        }
+        let i = id.index as usize;
+        self.ents.dash_state[i] == DashState::Dashing || self.chains.iter().any(|r| r.id == id && r.phase == ChainPhase::Dash)
     }
 
     /// THE REFLECT (calibration combat.REFLECT_ATTACK = client_reflect_stun; card.rs
@@ -35719,7 +35742,16 @@ impl BattleState {
         } else {
             Vec::new()
         };
-        combat::step_projectiles(&self.ents, &self.hash, &self.cfg.cards, &self.cfg.calib, &mut self.projectiles, &mut self.dmg, &mut self.effects, &mut out.areas, &mut out.released, &mut self.scratch.nb, self.tick, &deflecting);
+        // A NET'S HIT ON A DODGING UNIT (`Projectile::net_guard`, card.rs `NetDef::dodging_evades`): the units in a dash's
+        // flight on this tick (`is_dodging`, the law parry.STUN_GATE_DASHING reads), which a guarded net leaves alone.
+        // Empty in every battle with no chain and no dash under way, and every table but the two that carry the gate
+        // writes no guard at all, so a battle on the 15.535.29 table steps as it did.
+        let dodging: Vec<EntityId> = if self.projectiles.iter().any(|p| p.net_guard) {
+            (0..self.ents.pos.len()).map(|i| self.ents.id_of(i)).filter(|id| self.is_dodging(*id)).collect()
+        } else {
+            Vec::new()
+        };
+        combat::step_projectiles(&self.ents, &self.hash, &self.cfg.cards, &self.cfg.calib, &mut self.projectiles, &mut self.dmg, &mut self.effects, &mut out.areas, &mut out.released, &mut self.scratch.nb, self.tick, &deflecting, &dodging);
         for (firer, victim) in landing_on_reflect {
             self.reflect_landed_shot(firer, victim);
         }
@@ -36733,8 +36765,8 @@ impl BattleState {
                 e.charge_progress[i] = 0;
             }
         }
-        // A VINES CATCH HOLDS A FLIER TO THE GROUND (`EffectBuffer::grounds`, spell.rs `catch`): the window on a survivor,
-        // merged by max.
+        // A VINES CATCH OR A NET HOLDS A FLIER TO THE GROUND (`EffectBuffer::grounds`: spell.rs `catch`, combat.rs
+        // `step_projectiles` on a net's landing, card.rs `GroundDef::window_ms`): the window on a survivor, merged by max.
         for &(id, ms) in &fx.grounds {
             if survivor(&self.ents, id) {
                 let i = id.index as usize;
@@ -44738,6 +44770,16 @@ impl BattleState {
                     h.u32(0x5055_5348);
                     h.i32(distance);
                     h.bool(all);
+                }
+                // A net's air-to-ground window (`Projectile::ground_ms`, the Evo Hunter's), only while it flies, so a
+                // battle with no net in flight hashes as before.
+                if p.ground_ms > 0 {
+                    h.u32(0x4752_4e44);
+                    h.i32(p.ground_ms);
+                }
+                // A net's guard (`Projectile::net_guard`), only on one, so a table that carries no gate hashes as before.
+                if p.net_guard {
+                    h.u32(0x4e47_4455);
                 }
             }
             // A spark carrier (combat.SPAWN_PROJECTILE new arm) hashes its own state; every other

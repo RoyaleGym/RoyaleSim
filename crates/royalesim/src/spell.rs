@@ -65,7 +65,7 @@ use crate::entity::{EntityKind, Entities, SpatialHash};
 use crate::fixed::{in_range_edge, isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
 use crate::path::{advance, Obstacle};
 use crate::state::{
-    AirToGroundWindow, DashImmunePush, AoeHitTest, AreaBuffSourceBinding, AreaProjectileIgnoreBuildings, AreaSpawnedAreaStart, BarrageReach, Calib, ChildAreaBirth, CrownPerHitScaling,
+    DashImmunePush, AoeHitTest, AreaBuffSourceBinding, AreaProjectileIgnoreBuildings, AreaSpawnedAreaStart, BarrageReach, Calib, ChildAreaBirth, CrownPerHitScaling,
     BuildingDamagePerHit, BuildingSpellReach, CrownSquareHalfSide, CrownTowerSpellReach,
     DeathBombSpawnTiming, DeathPushbackScope, KnockLaw, KnockZeroVector, LaunchModel, OwnSideScope, PulsingArea, RollDirection, RollFirstStep, RollHitShape,
     StrikeAreaEnd, StrikeDue, StrikeHpRank, StrikeLeftover, StrikeReach, SubTickDelayRounding, SummonFuseStart, TargetBuffScope,
@@ -1771,6 +1771,8 @@ fn strike(ctx: &SpellCtx, team: Team, card: u16, level: i32, damage: i32, def: &
         pancake: false,
         doom_eta: None,
         push: None,
+        ground_ms: 0,
+        net_guard: false,
         tag: ObjTag::OTHER,
     });
 }
@@ -1843,6 +1845,8 @@ fn launch_hop(ctx: &SpellCtx, team: Team, card: u16, level: i32, hd: &crate::car
         pancake: false,
         doom_eta: None,
         push: None,
+        ground_ms: 0,
+        net_guard: false,
         tag: ObjTag::OTHER,
     });
 }
@@ -2018,11 +2022,7 @@ fn catch(ctx: &SpellCtx, team: Team, card: u16, level: i32, def: &StrikeDef, sel
     }
     deliver(ctx, card, level, id, snare, !sel.filter.skip_hidden, fx);
     if let (true, Some(g)) = (e.flying[v], sel.ground) {
-        let window = match ctx.calib.air_to_ground_window {
-            AirToGroundWindow::TotalPlusBothTransitions => g.total_ms + 2 * g.transition_ms,
-            AirToGroundWindow::TotalDuration => g.total_ms,
-        };
-        fx.grounds.push((id, window));
+        fx.grounds.push((id, g.window_ms(ctx.calib.air_to_ground_window)));
     }
 }
 

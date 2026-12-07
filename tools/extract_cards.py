@@ -7831,6 +7831,10 @@ NET_READ = {"ClassType", "Projectile", "Range", "MinRange", "Cooldown", "Initial
             "TrapCastTime", "ProjectileStartExtraRadius", "ActionOnShot", "TargetFilter", "StatsTags"}
 NET_SNARE_COLUMNS = ("SpeedMultiplier", "HitSpeedMultiplier", "SpawnSpeedMultiplier", "DamagePerSecond", "HitFrequency",
                      "HealPerSecond", "DamageReduction", "DamagePerHit", "HealPerHit")
+# The keys its net's hit's ActionAirToGround may set: the two durations, the three flags every such row carries, and the
+# tag and guard 16.402 adds (the Vines' catch row sets the same).
+AIR_TO_GROUND_READ = {"ClassType", "TransitionDuration", "TotalDuration", "AbortIfInstigatorDies", "Singleton",
+                      "AllowIsGroundTagOnIdle", "ExecuteIfTrue", "StatsTags"}
 
 
 def net_block(t: Tables, card: dict) -> dict:
@@ -7838,9 +7842,10 @@ def net_block(t: Tables, card: dict) -> dict:
     ActionHunterNetAttack (TargetFilter default_character_targets_no_buildings; Range `range_milli`, MinRange at most 0;
     InitialCooldown `initial_ms`, Cooldown `cooldown_ms`, TrapCastTime `cast_ms`; ProjectileStartExtraRadius
     `start_extra_milli`; its ready and shot actions effects and a tag); its Projectile, the net (homing, no damage,
-    `speed`), runs on its hit (unless DASHING) an ActionAirToGround (`ground_ms`) and an ActionSelect of three
-    ActionSpawn of snares by the target's radius, alike in play and time: the first is `snare`, for `snare_ms`. His
-    shotgun is the base's (his CustomFirstProjectile his Projectile)."""
+    `speed`), runs on its hit (guarded, on the tables that carry the guard, by `!is_dodging_damage`) an
+    ActionAirToGround (`ground_ms` TotalDuration, `ground_transition_ms` TransitionDuration) and an ActionSelect of
+    three ActionSpawn of snares by the target's radius, alike in play and time: the first is `snare`, for `snare_ms`.
+    His shotgun is the base's (his CustomFirstProjectile his Projectile)."""
     unit = card["summon_character"]
     table, row = unit_record(t, unit)
     acts, pt = t["actions"], t["projectiles"]
@@ -7887,10 +7892,17 @@ def net_block(t: Tables, card: dict) -> dict:
     need(all(r is not None for r in rows) and all(r[c] == rows[0][c] for r in rows for c in NET_SNARE_COLUMNS)
          and len({s["SpawnTime"] for s in spawns}) == 1, "its snares differ in play")
     need(rows[0]["SpeedMultiplier"] == -100 and rows[0]["HitSpeedMultiplier"] == -100, "its snare is no full stop")
+    # THE AIR-TO-GROUND WINDOW its net's hit opens (`ground_ms`, `ground_transition_ms`): the same ActionAirToGround a
+    # Vines catch runs (`norm_aeo`'s `air_to_ground`), so it is read whole too, or the build stops.
+    need(_present(ground[0]) <= AIR_TO_GROUND_READ
+         and all(isinstance(ground[0][k], int) and not isinstance(ground[0][k], bool) and ground[0][k] >= 0
+                 for k in ("TotalDuration", "TransitionDuration"))
+         and ground[0]["TotalDuration"] > 0,
+         f"its net's ground action (sets {_present(ground[0])})")
     out = {"range_milli": a["Range"], "cooldown_ms": a["Cooldown"], "initial_ms": a["InitialCooldown"],
            "cast_ms": a["TrapCastTime"], "start_extra_milli": a["ProjectileStartExtraRadius"], "speed": net["speed"],
            "snare": norm_buff(t, spawns[0]["SpawnData"]), "snare_ms": spawns[0]["SpawnTime"],
-           "ground_ms": ground[0]["TotalDuration"]}
+           "ground_ms": ground[0]["TotalDuration"], "ground_transition_ms": ground[0]["TransitionDuration"]}
     if t.vintage.filters_format:
         out["hit_unless"] = "is_dodging_damage"  # option B request 20
     return out

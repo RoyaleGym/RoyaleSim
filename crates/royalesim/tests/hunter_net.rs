@@ -1,0 +1,447 @@
+//! THE EVO HUNTER'S NET PUTS A FLYER ON THE GROUND (tools/extract_cards.py `net_block`; card.rs `NetDef::ground`,
+//! `GroundDef::window_ms`; combat.rs `step_projectiles` and `Projectile::ground_ms`; entity.rs `grounded_ms`, `in_air`),
+//! at level 11, on the 16.635 and the 17.456 table.
+//!
+//! THE CLIENT'S ROWS, on both (characters/hunter_ev1.toml): the net's hit runs `[ACTION.Hunter_EV1_air_to_ground]`, an
+//! ActionAirToGround with TotalDuration 3000 and TransitionDuration 200, so a netted flyer is a ground unit for
+//! spells.AIR_TO_GROUND_WINDOW's reading of those two columns (the Vines' catch law, total_plus_both_transitions:
+//! 3000 + 2 x 200 = 3400 ms). The net's snare row is a full stop for 3000 ms, so the window outlives the snare by 400 ms.
+//! Read off the table, not measured: the recorded flyer held still through the net, which measures the snare.
+//!
+//! THE GUARD ON ITS HIT (calibration combat.NET_HIT_DODGING, a hypothesis: no capture shows it). The 17.456 rows put
+//! `ExecuteIfTrue = '!is_dodging_damage'` on the hit's group, on the ActionSelect that picks the snare, on each of the
+//! three snare spawns and on the ActionAirToGround itself; 16.635 and 16.402 guard the group alone with the same string;
+//! 15.535.29 guards it with `!DASHING`, which the engine has never read and which its extractor writes no key for. So a
+//! unit in a dash's flight takes neither the snare nor the window on the three tables that carry the gate, and the
+//! 15.535.29 net stays unguarded. DASHING is the state parry.STUN_GATE_DASHING reads (`BattleState::is_dodging`): an
+//! ordinary dash's Dashing state, or a dash chain's Dash phase.
+//!
+//! WHAT IS PINNED, each an exact client figure:
+//!   1. both tables that follow the data load the window from their rows (TotalDuration 3000, TransitionDuration 200) and
+//!      the guard; the frozen 15.535.29 table carries no TransitionDuration, so it reads 0 and its window is 3000 ms, its
+//!      own row's TotalDuration alone (400 ms short of what its row names: a stated gap, not a silent drop), and no guard
+//!      (its rows say `!DASHING`); the frozen 16.402 install table carries the guard its rows name and no transition;
+//!   2. a netted Baby Dragon carries `grounded_ms` 3400 on the landing tick, for exactly 68 ticks (3400 / 50), with status
+//!      bit 9 set; its `flying` flag never changes;
+//!   3. a blue Knight, which attacks ground only, takes the netted Dragon as a target inside that window and never before
+//!      it;
+//!   4. a netted Knight, already on the ground, gets no window at all;
+//!   5. the window is state: a save edited only in the netted flier's window fails the load's hash self-check, and an
+//!      unedited save resumes the battle hash for hash to the window's end;
+//!   6. under spells.AIR_TO_GROUND_WINDOW = total_duration the same net opens 3000 ms, let go 8 ticks sooner;
+//!   7. a net landing on a Golden Knight in its dash chain's flight takes nothing -- no snare on him and no window on the
+//!      Dragon behind him -- while the same scene with him standing takes both, and the 15.535.29 net, which carries no
+//!      guard, snares him in his flight.
+//!
+//! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
+//! hunter_net`):
+//!   * `net_ground_window_dropped` (combat.rs `step_projectiles`) -> (2), (3), (5) and (6) red, (1) and (4) green.
+//!   * `net_guard_unread` (combat.rs `step_projectiles`) -> (7) red, the rest green.
+#![allow(unexpected_cfgs)]
+mod common;
+
+use common::*;
+use royalesim::card::CardDb;
+use royalesim::entity::EntityKind;
+use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
+use royalesim::state::{AirToGroundWindow, BattleConfig, BattleState, CardTable};
+use royalesim::{EntityId, Team};
+
+fn n(x: i32, y: i32) -> Vec2 {
+    Vec2::new(x * K, y * K)
+}
+
+const AT: (i32, i32) = (4000, 12500);
+/// The net's own two columns, as every table that loads the Hunter names them.
+const TOTAL_MS: i32 = 3000;
+const TRANSITION_MS: i32 = 200;
+/// spells.AIR_TO_GROUND_WINDOW = total_plus_both_transitions over those two.
+const WINDOW_MS: i32 = TOTAL_MS + 2 * TRANSITION_MS;
+const TICK_MS: i32 = 50;
+/// The tables that follow the client's data.
+const TABLES: [CardTable; 2] = [CardTable::Client160635007Nov03, CardTable::Client172612006];
+
+/// Blue's princess towers down, the form put down on AT and held there for 60 ticks (his net's InitialCooldown run): the
+/// battle and him, on `table`.
+fn battle(table: CardTable) -> (BattleState, EntityId) {
+    battle_with(table, |_| {})
+}
+
+/// `battle` with `f` laid over the table's config.
+fn battle_with(table: CardTable, f: impl FnOnce(&mut BattleConfig)) -> (BattleState, EntityId) {
+    let db = CardDb::load_table(table).expect("the table loads");
+    let mut cfg = BattleConfig::with_cards(db.clone());
+    cfg.calib = calib_for_table(&db);
+    f(&mut cfg);
+    cfg.decks = [vec!["Hunter".into(), "Knight".into()], vec!["Knight".into()]];
+    cfg.forms = [vec![1, 0], Vec::new()];
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    let towers: Vec<_> = s.entities().filter(|e| e.team == Team::Blue && e.kind == EntityKind::PrincessTower).map(|e| e.id).collect();
+    for t in towers {
+        assert!(s.debug_set_hp(t, 0));
+    }
+    s.tick();
+    s.spawn_unit(Team::Blue, "Hunter_EV1", n(AT.0, AT.1), None).expect("the Hunter");
+    s.tick();
+    let h = find_live(&s, Team::Blue, "Hunter_EV1").first().expect("the Hunter").id;
+    for _ in 0..60 {
+        assert!(s.debug_set_pos(h, n(AT.0, AT.1)));
+        s.tick();
+    }
+    (s, h)
+}
+
+/// `battle_with` with the Golden Knight on Red's deck, so his button is Red's first (`press_ability_button`): the net
+/// scene's own board. Red's champion is the one the net is aimed at, and Blue's bait the one his chain goes for.
+fn battle_gk(table: CardTable) -> (BattleState, EntityId) {
+    let db = CardDb::load_table(table).expect("the table loads");
+    let mut cfg = BattleConfig::with_cards(db.clone());
+    cfg.calib = calib_for_table(&db);
+    cfg.decks = [vec!["Hunter".into(), "Knight".into()], vec!["GoldenKnight".into(), "Knight".into()]];
+    cfg.forms = [vec![1, 0], vec![0, 0]];
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    let towers: Vec<_> = s.entities().filter(|e| e.team == Team::Blue && e.kind == EntityKind::PrincessTower).map(|e| e.id).collect();
+    for t in towers {
+        assert!(s.debug_set_hp(t, 0));
+    }
+    s.tick();
+    s.spawn_unit(Team::Blue, "Hunter_EV1", n(AT.0, AT.1), None).expect("the Hunter");
+    s.tick();
+    let h = find_live(&s, Team::Blue, "Hunter_EV1").first().expect("the Hunter").id;
+    for _ in 0..60 {
+        assert!(s.debug_set_pos(h, n(AT.0, AT.1)));
+        s.tick();
+    }
+    (s, h)
+}
+
+/// The nets in flight now (a no-damage shot of his carrying a buff).
+fn nets(s: &BattleState, h: EntityId) -> usize {
+    s.projectiles().iter().filter(|p| p.firer == Some(h) && p.damage == 0 && p.buff.is_some()).count()
+}
+
+/// The net's ground window as the loader read it, on the table `table` loads: (TotalDuration, TransitionDuration).
+fn loaded_window(table: CardTable) -> (i32, i32) {
+    let db = CardDb::load_table(table).expect("the table loads");
+    let i = db.index("Hunter_EV1").unwrap_or_else(|| panic!("the Evo Hunter: {:?}", db.rejected));
+    let net = db.get(i).evo.as_ref().and_then(|e| e.net).expect("the Evo Hunter's net loads");
+    (net.ground.total_ms, net.ground.transition_ms)
+}
+
+#[test]
+fn both_tables_load_the_nets_own_ground_window() {
+    for table in TABLES {
+        assert_eq!(loaded_window(table), (TOTAL_MS, TRANSITION_MS), "{table:?}: the net's ActionAirToGround");
+    }
+    // The 15.535.29 table is frozen as shipped: it carries the TotalDuration its row names and no TransitionDuration,
+    // so its window is TotalDuration alone, 400 ms short of what its row names. Stated here, not dropped in silence.
+    assert_eq!(loaded_window(CardTable::Client15535), (TOTAL_MS, 0), "the frozen 15.535.29 table's net");
+}
+
+/// One netted scene: the ticks from the net's landing on, the victim's window each tick, whether a blue Knight (which
+/// attacks ground only) held it as its target, and the victim's `flying` flag on every tick.
+struct Netted {
+    /// (tick, the victim's grounded_ms) from the landing on.
+    window: Vec<(u32, i32)>,
+    /// The ticks on which the blue Knight's target was the victim.
+    knight_on: Vec<u32>,
+    /// The first tick a net was in flight.
+    thrown: Option<u32>,
+    /// The tick the net was no longer in flight (its landing).
+    landed: Option<u32>,
+    /// The victim's `flying` flag every tick.
+    flying: Vec<bool>,
+}
+
+/// A red `victim` put down 4500 ahead of the Hunter and held there, topped up, and a blue Knight beside it (ground only,
+/// so its target is a ground unit or nothing); run on for 90 ticks after the net lands.
+fn netted(table: CardTable, victim: &str, f: impl FnOnce(&mut BattleConfig)) -> Netted {
+    let (mut s, h) = battle_with(table, f);
+    let at = n(AT.0, AT.1 + 4500);
+    let v = s.scenario_spawn_now(Team::Red, victim, at, None).expect("a red victim");
+    s.spawn_unit(Team::Blue, "Knight", n(AT.0 - 2500, AT.1 + 5000), None).expect("a blue Knight");
+    // A scenario spawn is placed on the next Spawn phase.
+    s.tick();
+    let knight = find_live(&s, Team::Blue, "Knight").first().expect("the Knight").id;
+    let mut out = Netted { window: Vec::new(), knight_on: Vec::new(), thrown: None, landed: None, flying: Vec::new() };
+    for k in 0..400u32 {
+        assert!(s.debug_set_pos(h, n(AT.0, AT.1)));
+        let top = s.entity(v).expect("the victim").max_hp;
+        assert!(s.debug_set_hp(v, top));
+        s.tick();
+        let e = s.entity(v).expect("the victim lives");
+        out.flying.push(e.flying);
+        if out.thrown.is_none() && nets(&s, h) > 0 {
+            out.thrown = Some(k);
+        }
+        if out.thrown.is_some() && out.landed.is_none() && nets(&s, h) == 0 {
+            out.landed = Some(k);
+        }
+        if let Some(l) = out.landed {
+            out.window.push((k, e.grounded_ms));
+            if s.entity(knight).is_some_and(|kn| kn.target == Some(v)) {
+                out.knight_on.push(k);
+            }
+            if k > l + 90 {
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Plant: net_ground_window_dropped.
+#[test]
+fn a_netted_dragon_is_a_ground_target_for_its_rows_window() {
+    for table in TABLES {
+        let got = netted(table, "BabyDragon", |_| {});
+        let landed = got.landed.expect("a net landed");
+        assert_eq!(got.window[0], (landed, WINDOW_MS), "{table:?}: the net lands on {landed} and opens 3000 + 2 x 200: {:?}", &got.window[..3]);
+        // 3400 ms on a 50 ms tick: positive on the landing tick and the 67 after it, gone on the 68th.
+        let held: Vec<u32> = got.window.iter().filter(|(_, ms)| *ms > 0).map(|(k, _)| *k).collect();
+        assert_eq!(held.len(), (WINDOW_MS / TICK_MS) as usize, "{table:?}: the window's ticks: {held:?}");
+        assert_eq!(held.first().copied(), Some(landed));
+        assert_eq!(held.last().copied(), Some(landed + (WINDOW_MS / TICK_MS) as u32 - 1), "{table:?}: one unbroken window: {held:?}");
+        // A ground-only attacker takes it as a ground unit inside the window, and only there.
+        assert!(!got.knight_on.is_empty(), "{table:?}: the Knight never took the netted Dragon");
+        assert!(got.knight_on.iter().all(|&k| k >= landed), "{table:?}: the Knight took it before the net: {:?}", got.knight_on);
+        assert!(
+            *got.knight_on.last().expect("the last tick on it") <= landed + (WINDOW_MS / TICK_MS) as u32,
+            "{table:?}: the Knight kept it past the window: {:?}",
+            got.knight_on
+        );
+        // The net never turns the flight flag off: the ground is `in_air`'s, not the flight's.
+        assert!(got.flying.iter().all(|f| *f), "{table:?}: the Dragon stopped flying");
+    }
+}
+
+/// Plant: net_ground_window_dropped (the vacuity check: a unit on the ground gets no window).
+#[test]
+fn a_netted_knight_on_the_ground_gets_no_window() {
+    for table in TABLES {
+        let got = netted(table, "Knight", |_| {});
+        assert!(got.thrown.is_some(), "{table:?}: the scene drifted: no net was thrown");
+        assert!(!got.window.is_empty(), "{table:?}: the scene drifted: no net landed");
+        assert!(got.window.iter().all(|(_, ms)| *ms == 0), "{table:?}: a ground unit was grounded: {:?}", got.window);
+    }
+}
+
+/// The 15.535.29 table's stated gap: no TransitionDuration in its frozen file, so its net opens 3000 ms, not 3400.
+#[test]
+fn the_frozen_15535_table_opens_its_total_duration_alone() {
+    let got = netted(CardTable::Client15535, "BabyDragon", |_| {});
+    let landed = got.landed.expect("a net landed");
+    assert_eq!(got.window[0], (landed, TOTAL_MS), "the frozen table's window is its TotalDuration alone: {:?}", &got.window[..3]);
+}
+
+/// Plant: net_ground_window_dropped.
+#[test]
+fn the_window_is_state_and_resumes_hash_for_hash() {
+    let (mut s, h) = battle(TABLES[0]);
+    let v = s.scenario_spawn_now(Team::Red, "BabyDragon", n(AT.0, AT.1 + 4500), None).expect("a red Baby Dragon");
+    let (mut thrown, mut landed) = (false, None);
+    for _ in 0..400 {
+        assert!(s.debug_set_pos(h, n(AT.0, AT.1)));
+        let top = s.entity(v).expect("the Dragon").max_hp;
+        assert!(s.debug_set_hp(v, top));
+        s.tick();
+        if nets(&s, h) > 0 {
+            thrown = true;
+        } else if thrown && landed.is_none() {
+            landed = Some(s.tick_count());
+        }
+        if landed.is_some() {
+            break;
+        }
+    }
+    let l = landed.expect("the scene drifted: no net landed");
+    assert_eq!(s.entity(v).expect("the Dragon").grounded_ms, WINDOW_MS, "the window on the landing tick {l}");
+    assert_ne!(s.entity(v).expect("the Dragon").status_flags & 512, 0, "status bit 9 is the hold");
+    let i = v.index as usize;
+    let hashed = edit_is_hashed(&s, |doc| {
+        let g = doc["ents"]["grounded_ms"][i].as_i64().expect("the window is saved");
+        doc["ents"]["grounded_ms"][i] = serde_json::Value::from(g + TICK_MS as i64);
+    });
+    assert!(hashed, "a save edited only in the netted flier's window loads under the old hash: the window is not hashed");
+    let mut loaded = BattleState::load(&s.save()).expect("the save loads");
+    for k in 0..90 {
+        s.tick();
+        loaded.tick();
+        assert_eq!(loaded.state_hash(), s.state_hash(), "the loaded battle parts from the saved one on tick {k} after the save");
+    }
+    assert_eq!(s.entity(v).map(|e| e.grounded_ms), Some(0), "the window ends {} ticks after the landing", WINDOW_MS / TICK_MS);
+    assert_eq!(loaded.entity(v).map(|e| e.grounded_ms), Some(0));
+}
+
+/// Plant: net_ground_window_dropped. The other arm of spells.AIR_TO_GROUND_WINDOW: TotalDuration alone, 3000 ms.
+#[test]
+fn under_total_duration_the_same_net_opens_3000_ms() {
+    let got = netted(TABLES[0], "BabyDragon", |c| c.calib.air_to_ground_window = AirToGroundWindow::TotalDuration);
+    let landed = got.landed.expect("a net landed");
+    assert_eq!(got.window[0], (landed, TOTAL_MS), "3000 ms, the row's TotalDuration alone: {:?}", &got.window[..3]);
+    let last = got.window.iter().rev().find(|(_, ms)| *ms > 0).map(|(k, _)| *k).expect("the window");
+    assert_eq!(last, landed + (TOTAL_MS / TICK_MS) as u32 - 1, "let go 60 ticks after the landing");
+    // The loaded shape is the row's either way: only the reading of the two columns moves.
+    assert_eq!(loaded_window(TABLES[0]), (TOTAL_MS, TRANSITION_MS));
+}
+
+// ---------------------------------------------------------------------------
+// THE GUARD ON THE NET'S HIT (calibration combat.NET_HIT_DODGING)
+
+/// The Evo Hunter's net as `table` loads it: its snare's buff index and whether its hit is guarded against a dodging
+/// unit. The 15.535.29 table carries no gate, so its net reads false.
+fn loaded_guard(table: CardTable) -> (u16, bool) {
+    let db = CardDb::load_table(table).expect("the table loads");
+    let i = db.index("Hunter_EV1").unwrap_or_else(|| panic!("the Evo Hunter: {:?}", db.rejected));
+    let net = db.get(i).evo.as_ref().and_then(|e| e.net).expect("the Evo Hunter's net loads");
+    (net.snare.buff, net.dodging_evades)
+}
+
+/// (7) Plant: net_guard_unread.
+#[test]
+fn the_tables_that_follow_the_data_guard_their_net_and_the_frozen_15535_one_does_not() {
+    for table in TABLES {
+        assert!(loaded_guard(table).1, "{table:?}: the client's rows guard the net's hit with '!is_dodging_damage'");
+    }
+    // The 16.402 install-time table is frozen as shipped too: its rows carry the same guard (written into its net block
+    // when it was extracted), so it keeps it; its net carries no TransitionDuration, so its window is TotalDuration alone.
+    assert!(loaded_guard(CardTable::Client160402017Install).1, "the frozen 16.402 table's rows carry '!is_dodging_damage'");
+    assert!(!loaded_guard(CardTable::Client15535).1, "the 15.535.29 rows guard it with '!DASHING', which the engine never read");
+}
+
+/// What the net's landing found on a Golden Knight: the tick it landed, whether he was in a dash's flight then, and
+/// whether the net's snare was on him after it.
+#[derive(Debug)]
+struct OnTheKnight {
+    landed: u32,
+    dodging: bool,
+    snared: bool,
+}
+
+/// THE CHAIN SCENE UNDER THE NET (tests/ronin_parry_17456.rs's): the Evo Hunter held on AT with his net over Red's
+/// Golden Knight, a blue Knight held 5000 ahead of him as the bait his chain goes for. The net is thrown, and
+/// `press_after` ticks later Red presses his button; the net's landing then falls wherever his chain has got to.
+/// `None` when the press was refused or no net landed.
+fn net_on_the_dashing_knight(table: CardTable, press_after: u32) -> Option<OnTheKnight> {
+    let (mut s, h) = battle_gk(table);
+    s.scenario_set_elixir_milli(Team::Red, 10_000);
+    let gk = s.scenario_spawn_now(Team::Red, "GoldenKnight", n(AT.0, AT.1 + 4500), None).expect("the Golden Knight");
+    let bait = s.scenario_spawn_now(Team::Blue, "Knight", n(AT.0, AT.1 + 9500), None).expect("the bait");
+    s.tick();
+    let (snare, guard) = loaded_guard(table);
+    assert!(guard, "{table:?}: the scene is about the guard");
+    let bait_at = s.entity(bait).expect("the bait").pos;
+    let mut thrown: Option<u32> = None;
+    let mut pressed = false;
+    for _ in 0..400u32 {
+        assert!(s.debug_set_pos(h, n(AT.0, AT.1)), "the Hunter is gone");
+        let top = s.entity(h).expect("the Hunter").max_hp;
+        assert!(s.debug_set_hp(h, top));
+        assert!(s.debug_set_pos(bait, bait_at), "the bait is gone");
+        let gk_top = s.entity(gk).expect("the Golden Knight").max_hp;
+        assert!(s.debug_set_hp(gk, gk_top), "the Golden Knight is gone");
+        let before = nets(&s, h);
+        s.tick();
+        let after = nets(&s, h);
+        if thrown.is_none() && before == 0 && after > 0 {
+            thrown = Some(s.tick_count() - 1);
+        }
+        if let (Some(t), false) = (thrown, pressed) {
+            if s.tick_count() >= t + press_after {
+                pressed = true;
+                // A refused press is a scene that cannot say anything about the guard: the offset is unusable.
+                s.press_ability_button(Team::Red, 0).ok()?;
+            }
+        }
+        if thrown.is_some() && after == 0 {
+            let landed = s.tick_count() - 1;
+            let e = s.entity(gk)?;
+            return Some(OnTheKnight { landed, dodging: s.is_dodging(gk), snared: e.buffs.iter().any(|b| b.id == snare + 1) });
+        }
+    }
+    None
+}
+
+/// (7) Plant: net_guard_unread. The net lands on the Golden Knight at every point of his chain, and takes him exactly
+/// when he is not in a dash's flight: a dodging unit takes neither the snare nor the window the snare comes with.
+///
+/// THE WINDOW HALF IS UNREACHABLE TODAY, and stated rather than pretended: no card that flies carries a `dash` block
+/// (the Assassin, the Mega Knight and the Boss Bandit are the three that dash), so no flier can ever be dodging and the
+/// guard on `ground_ms` changes nothing on any shipped table. It is written because the client's filter guards the
+/// ActionAirToGround as well as the snares, and it would be a silent hole the day a flier dashes.
+#[test]
+fn a_net_landing_on_a_dashing_unit_takes_nothing_and_on_a_standing_one_takes_both() {
+    for table in TABLES {
+        let runs: Vec<(u32, OnTheKnight)> = (0..=20u32).filter_map(|k| net_on_the_dashing_knight(table, k).map(|r| (k, r))).collect();
+        assert!(runs.len() >= 15, "{table:?}: too few runs came back to say anything: {}", runs.len());
+        for (k, r) in &runs {
+            assert_eq!(
+                r.snared,
+                !r.dodging,
+                "{table:?}: press +{k}, the net landed on {} where he was dodging {}: {r:?}",
+                r.landed,
+                r.dodging
+            );
+        }
+        // Non-vacuous: the scene really put the net on him both in his flight and standing.
+        let dodging: Vec<u32> = runs.iter().filter(|(_, r)| r.dodging).map(|(k, _)| *k).collect();
+        let standing: Vec<u32> = runs.iter().filter(|(_, r)| !r.dodging).map(|(k, _)| *k).collect();
+        assert!(!dodging.is_empty(), "{table:?}: no press put the net on him in his flight, so the guard was never read: {runs:?}");
+        assert!(!standing.is_empty(), "{table:?}: no press put the net on him standing, so the control is missing: {runs:?}");
+        for (_, r) in runs.iter().filter(|(_, r)| r.dodging) {
+            assert!(!r.snared, "{table:?}: the snare landed on him in his flight on {}: {r:?}", r.landed);
+        }
+    }
+}
+
+/// (7) The frozen table's own guard: the 15.535.29 rows say `!DASHING`, no key is written, and its net snares a unit in
+/// its dash's flight as it always did. Stated so that the three tables that follow the data are not silently joined by
+/// the one that does not.
+#[test]
+fn the_frozen_15535_net_still_snares_a_dashing_knight() {
+    let (mut s, h) = battle_gk(CardTable::Client15535);
+    assert!(!loaded_guard(CardTable::Client15535).1);
+    s.scenario_set_elixir_milli(Team::Red, 10_000);
+    let gk = s.scenario_spawn_now(Team::Red, "GoldenKnight", n(AT.0, AT.1 + 4500), None).expect("the Golden Knight");
+    let bait = s.scenario_spawn_now(Team::Blue, "Knight", n(AT.0, AT.1 + 9500), None).expect("the bait");
+    s.tick();
+    let bait_at = s.entity(bait).expect("the bait").pos;
+    let snare = loaded_guard(CardTable::Client15535).0;
+    let mut thrown: Option<u32> = None;
+    let mut pressed = false;
+    let mut seen: Vec<(u32, bool, bool)> = Vec::new();
+    for _ in 0..400u32 {
+        assert!(s.debug_set_pos(h, n(AT.0, AT.1)), "the Hunter is gone");
+        let top = s.entity(h).expect("the Hunter").max_hp;
+        assert!(s.debug_set_hp(h, top));
+        assert!(s.debug_set_pos(bait, bait_at), "the bait is gone");
+        let gk_top = s.entity(gk).expect("the Golden Knight").max_hp;
+        assert!(s.debug_set_hp(gk, gk_top), "the Golden Knight is gone");
+        let before = nets(&s, h);
+        s.tick();
+        let after = nets(&s, h);
+        if thrown.is_none() && before == 0 && after > 0 {
+            thrown = Some(s.tick_count() - 1);
+        }
+        if let (Some(t), false) = (thrown, pressed) {
+            if s.tick_count() >= t + 3 {
+                pressed = true;
+                s.press_ability_button(Team::Red, 0).expect("the press is taken");
+            }
+        }
+        if thrown.is_some() && after == 0 {
+            let e = s.entity(gk).expect("the Golden Knight lives");
+            seen.push((s.tick_count() - 1, s.is_dodging(gk), e.buffs.iter().any(|b| b.id == snare + 1)));
+            break;
+        }
+    }
+    let (landed, dodging, snared) = *seen.first().expect("the scene drifted: no net landed on him");
+    assert!(snared, "the frozen table's net is unguarded, so it snares him on {landed} whatever he is doing");
+    assert!(dodging, "the scene drifted: the press +3 did not put the net on him in his flight (landed {landed})");
+}

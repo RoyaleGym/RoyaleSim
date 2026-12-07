@@ -3350,6 +3350,17 @@
       "promotion_rules": "",
       "engine": "state.rs net_pass (`free`), net_shot_window, card.rs NET_SHOT_WINDOW_TICKS, selected by Calib::net_cast_window; tests/net_cast_window.rs."
     },
+    "NET_HIT_DODGING": {
+      "value": "dodging_takes_nothing",
+      "candidates": ["dodging_takes_nothing", "dodging_takes_the_net"],
+      "status": "hypothesis",
+      "confidence": "LOW: no capture shows a net on a dodging unit on any client; the reading the rows argue for.",
+      "provenance": "Client 17.456's hunter_ev1.toml guards the net's whole hit with ExecuteIfTrue='!is_dodging_damage': on the hit's ActionGroup (line 73), on the ActionSelect that picks the snare (81), on each of the three snare spawns (100, 107, 114) and on the ActionAirToGround row itself (90, its own guard beside the group's). 16.402 and 16.635 guard the group alone with the same string (the group's line, no other). 15.535.29 guards it with '!DASHING', a game tag no row sets there. The engine ran none of them: tools/extract_cards.py wrote `hit_unless` from 16.402 on and card.rs listed it as an unmodelled key, so a netted unit took the snare whatever it was doing. is_dodging_damage is the client's own name for the dash's flight: the same state parry.STUN_GATE_DASHING reads as DASHING (an ordinary dash's Dashing state, or a dash chain's Dash phase), which is the reading taken here.",
+      "meaning": "dodging_takes_nothing: a unit in a dash's flight (calibration parry.STUN_GATE_DASHING = dash_flight) takes neither the net's snare nor its air-to-ground window; every other unit takes both. dodging_takes_the_net: the guard is not run, as the engine ran before this key, and a netted unit takes the snare and the window whatever it is doing.",
+      "open": "Whether the client's is_dodging_damage is exactly the engine's dash flight: it may also cover a guard's charge (the Golden Knight's dash is the case the filter was written for) or a hero's warp. The 15.535.29 table's own guard is '!DASHING', which the engine has never read, and its net stays unguarded.",
+      "promotion_rules": "A client 17.456 capture of a net landing on a dashing unit: whether the snare lands.",
+      "engine": "card.rs NetDef::dodging_evades and GroundDef::window_ms; combat.rs step_projectiles (the net's buff and its window); state.rs is_dodging, read by parry_stun_gate_holds and phase_projectile; tests/hunter_net.rs."
+    },
     "DART_POISON_PULSE": {
       "value": "client16635_pulses_tick_later",
       "candidates": ["single_take", "client16635_pulses_tick_later"],

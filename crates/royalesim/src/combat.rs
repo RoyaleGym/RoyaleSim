@@ -290,6 +290,19 @@ pub struct Projectile {
     /// still loads, skipped when None, hashed only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub push: Option<(i32, bool)>,
+    /// THE AIR-TO-GROUND WINDOW OF A NET (card.rs `NetDef::ground`: the Evo Hunter's, whose hit runs an
+    /// ActionAirToGround): ms a flier this shot lands on is a ground unit for (entity.rs `grounded_ms`, set in
+    /// `step_projectiles` under spells.AIR_TO_GROUND_WINDOW as a Vines catch's window is). 0 on every other shot, and on
+    /// a net that lands on a unit already on the ground; hashed only when set. `default` so a snapshot saved before it
+    /// still loads.
+    #[serde(default)]
+    pub ground_ms: i32,
+    /// THE GUARD ON A NET'S HIT (card.rs `NetDef::dodging_evades`, the client's `ExecuteIfTrue = '!is_dodging_damage'`):
+    /// a unit in a dash's flight (`step_projectiles`'s `dodging`) takes neither the snare nor the window. False on every
+    /// other shot, and on every net of a table whose rows carry no such gate. `default` so a snapshot saved before it
+    /// still loads.
+    #[serde(default)]
+    pub net_guard: bool,
     /// FOR READERS ONLY (py.rs `projectile_rows`): the shot's stable id and its ticks in flight, kept by state.rs
     /// `tag_for_readers` at each tick's end, and whether it flies on another row than its firer's own attack (`ObjTag`).
     /// Nothing the simulation does reads it, so it is NOT in the state hash. `default` so a snapshot saved before it
@@ -1588,6 +1601,8 @@ pub fn fire(
             pancake: false,
             doom_eta: None,
             push: None,
+            ground_ms: 0,
+            net_guard: false,
             tag: ObjTag::OTHER,
         });
         return;
@@ -1805,6 +1820,8 @@ pub fn fire(
                         pancake: false,
                         doom_eta: None,
                         push: None,
+                        ground_ms: 0,
+                        net_guard: false,
                         tag: ObjTag::default(),
                     };
                     // THE CREATION TICK'S TEST (a one-way shot born on its launch point): the
@@ -1997,6 +2014,8 @@ pub fn fire(
             doom_eta: None,
             // A carrier lands nothing itself, so it pushes nothing.
             push: push.filter(|_| carrier.is_none()),
+            ground_ms: 0,
+            net_guard: false,
             tag: ObjTag::default(),
         });
         return;
@@ -2288,6 +2307,8 @@ pub fn launch_hook(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, tar
         pancake: false,
         doom_eta: None,
         push: None,
+        ground_ms: 0,
+        net_guard: false,
         tag: ObjTag::OTHER,
     });
 }
@@ -2943,6 +2964,7 @@ pub fn step_projectiles(
     scratch: &mut Vec<u32>,
     tick: u32,
     deflecting: &[(EntityId, i32)],
+    dodging: &[EntityId],
 ) {
     let rounding = calib.crown_rounding;
     // combat.DEFLECT_CATCH = client16635_flight_height: a deflect catch at the shot's flight height, a splash shot caught
@@ -3286,6 +3308,8 @@ pub fn step_projectiles(
                     pancake: false,
                     doom_eta: None,
                     push: None,
+                    ground_ms: 0,
+                    net_guard: false,
                     bonus: 0,
                     bonus_crown: 0,
                     tag: ObjTag::OTHER,
@@ -3297,12 +3321,35 @@ pub fn step_projectiles(
             if let Some(card) = p.firer_card.filter(|c| cards.get(*c).evo.as_ref().is_some_and(|v| v.dart_poison.is_some())) {
                 areas.push(crate::spell::AreaRelease { team: p.team, card, level: p.src_level, pos: p.aim, target: Some(p.target), part: Some(crate::card::EVO_DART_POISON) });
             }
-            if let Some(b) = p.buff {
+            // A NET'S HIT ON A DODGING UNIT (`Projectile::net_guard`, card.rs `NetDef::dodging_evades`: the client 17.456
+            // rows' `ExecuteIfTrue = '!is_dodging_damage'` on the hit's group, on the ActionAirToGround and on each snare):
+            // a unit in a dash's flight takes neither the snare nor the window. Read off the row, not measured: no
+            // capture shows a net on a dodging unit (the Golden Knight's chain is the case the client's filter names).
+            // PLANT (regression) net_guard_unread: a dodging unit takes the net like a standing one.
+            #[cfg(not(clash_plant = "net_guard_unread"))]
+            let net_evaded = p.net_guard && dodging.contains(&p.target);
+            #[cfg(clash_plant = "net_guard_unread")]
+            let net_evaded = {
+                let _ = (dodging, p.net_guard);
+                false // PLANT: the guard is not read; a dodging unit takes the net like a standing one.
+            };
+            if let Some(b) = p.buff.filter(|_| !net_evaded) {
                 // The shot's buff rides its arrival. A row that sets ApplyBuffBeforeDamage (the Mother Witch's) says so
                 // on the application, and Resolve lands a death-spawning buff on a unit this same hit kills
                 // (status.APPLY_BUFF_BEFORE_DAMAGE, state.rs `apply_effects`).
                 fx.buffs.push(BuffHit { by_hit: true, src_level: p.src_level, before_damage: p.buff_first, ..BuffHit::plain(p.target, b.buff, b.time_ms, p.pulse) });
             }
+            // A NET'S AIR-TO-GROUND WINDOW (`Projectile::ground_ms`, card.rs `NetDef::ground`: the Evo Hunter's net, whose
+            // hit runs an ActionAirToGround): a flier it lands on is a ground unit for the window, as one a Vines catch
+            // holds is (`EffectBuffer::grounds`, spells.AIR_TO_GROUND_WINDOW). Read off the row, not measured: the capture
+            // held still through the net like a ground unit, which measures the snare, not the window.
+            // PLANT (regression) net_ground_window_dropped: a netted flier stays in the air.
+            #[cfg(not(clash_plant = "net_ground_window_dropped"))]
+            if p.ground_ms > 0 && ents.flying[ti] && !net_evaded {
+                fx.grounds.push((p.target, p.ground_ms));
+            }
+            #[cfg(clash_plant = "net_ground_window_dropped")]
+            let _ = (p.ground_ms, ti, net_evaded); // PLANT: the window is never opened.
             // A CHAINED SHOT (`Projectile::chain`, card.rs `ChainHitDef`): it goes on from the target it landed on to
             // the next (`chain_next`), a new shot from that target's point with the same speed, damage and buff, which
             // first steps next tick as every released shot does.
@@ -3500,6 +3547,8 @@ fn release_sparks(
             pancake: false,
             doom_eta: None,
             push: None,
+            ground_ms: 0,
+            net_guard: false,
             tag: ObjTag::other_from(&p.tag),
         };
         // combat.SPARK_LANDING_REACH = client16402_start_extra: on the landing tick the spark reaches ProjectileRadius +

@@ -83274,6 +83274,7 @@
     },
     "snare_ms": 3000,
     "ground_ms": 3000,
+    "ground_transition_ms": 200,
     "hit_unless": "is_dodging_damage"
    },
    "cloned_version": "Hunter"

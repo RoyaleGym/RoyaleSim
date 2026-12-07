@@ -18,8 +18,9 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 - The 16.635 and 17.456 card tables move to `"cards-160635007-20261103.3"` and `"cards-172612006.4"`, so a save made
   on either by 0.1.67 is refused: its card data changed. The Evo P.E.K.K.A.'s kill-heal block now carries the level it
   sizes a victim at as the client's `HitpointsLevelIndex` names it (unified level 11, not 10), and says whether the
-  victim's shield is added to its size (it is, on both tables). `Battle.card_table()` and
-  `Battle.card_table_fnv1a64()` name the new tables.
+  victim's shield is added to its size (it is, on both tables). The Evo Hunter's net block now carries the
+  `TransitionDuration` of the air-to-ground action its hit runs (200 ms, beside the 3000 ms it already carried) and the
+  guard on that hit (`hit_unless`). `Battle.card_table()` and `Battle.card_table_fnv1a64()` name the new tables.
 
 ## 0.1.67 (2026-12-04)
 

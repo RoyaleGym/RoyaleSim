@@ -669,15 +669,27 @@ pub struct SelectorFilter {
     pub king_tower: bool,
 }
 
-/// THE AIR-TO-GROUND WINDOW OF A CATCH (the Vines' ActionAirToGround): a caught flier is a ground unit for its
-/// targeting and for every hit's air filter until the window ends (entity.rs `grounded_ms`; spells.AIR_TO_GROUND_WINDOW
-/// says how long it is from these two).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// THE AIR-TO-GROUND WINDOW OF A CATCH OR A NET (an ActionAirToGround: the Vines' catch, the Evo Hunter's net): a flier
+/// it lands on is a ground unit for its targeting and for every hit's air filter until the window ends (entity.rs
+/// `grounded_ms`; spells.AIR_TO_GROUND_WINDOW says how long it is from these two).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct GroundDef {
-    /// TransitionDuration, ms (50).
+    /// TransitionDuration, ms (50 on the Vines' catch, 200 on the net).
     pub transition_ms: i32,
-    /// TotalDuration, ms (2000).
+    /// TotalDuration, ms (2000 on the Vines' catch, 3000 on the net).
     pub total_ms: i32,
+}
+
+impl GroundDef {
+    /// THE WINDOW the arm's reading gives, ms: TotalDuration plus the transition twice, or TotalDuration alone
+    /// (spells.AIR_TO_GROUND_WINDOW). The one place the two readings of these two columns are turned into a window, so a
+    /// catch and a net cannot drift apart.
+    pub fn window_ms(&self, arm: crate::state::AirToGroundWindow) -> i32 {
+        match arm {
+            crate::state::AirToGroundWindow::TotalPlusBothTransitions => self.total_ms + 2 * self.transition_ms,
+            crate::state::AirToGroundWindow::TotalDuration => self.total_ms,
+        }
+    }
 }
 
 /// A STRIKE OF AN ACTION'S SELECTOR (`StrikeDef::selector`): the filter, the buffs it hangs and, for the Void, the
@@ -5765,6 +5777,14 @@ struct RawNet {
     speed: Option<i32>,
     snare: Option<RawBuff>,
     snare_ms: Option<i32>,
+    /// Its hit's ActionAirToGround: TotalDuration, and TransitionDuration beside it. The transition is absent on the two
+    /// tables frozen as shipped before it was written (15.535.29, 160402017), whose rows carry it all the same.
+    ground_ms: Option<i32>,
+    ground_transition_ms: Option<i32>,
+    /// Its hit's guard: the client's `!is_dodging_damage`, written only on the tables that carry the filters format
+    /// (16.402 on). The 15.535.29 rows run `!DASHING` there and no key is written, so the loader reads `None` on that
+    /// table and its net is unguarded as it ran.
+    hit_unless: Option<String>,
 }
 
 /// cards.json `evolutions[].evo_freeze_volley` (tools/extract_cards.py `freeze_volley_block`): the frequency and her two
@@ -6052,13 +6072,17 @@ pub const NET_SHOT_WINDOW_TICKS: i32 = 4;
 /// after his deploy, then each tick: once he has held his target NET_TARGET_HOLD_TICKS and it stands within `range`
 /// (SUBTILES, edge to edge), the net is cast and thrown `cast_ms` later at it (a homing shot of `speed`, no damage, from
 /// his ProjectileStartRadius plus `start_extra`), and he checks again `cooldown_ms` and a tick after the throw; what it
-/// lands on takes `snare` (a full stop).
+/// lands on takes `snare` (a full stop) and, when it is a flier, `ground`'s air-to-ground window (`grounded_ms`), so a
+/// ground-only attacker takes it as a ground unit for those ms -- unless it is in a dash's flight, which takes neither
+/// (`dodging_evades`).
 ///
 /// Measured on client 15.535.29, level 11 (Oracle's sp-f4-hunter*-s0: a Golem arriving 0, 40 and 80 ticks after he was
 /// up, a lone Baby Dragon, a lone Knight): each net thrown 9 ticks after he took a target in reach, or 4 after one he
 /// had held walked into reach (5300 away, 3950 edge to edge); 105 ticks throw to throw on the same target (109-114
 /// across a change); the Giant, the Golem, a Knight and a Baby Dragon each held still from the net's landing to 61
-/// ticks on. Read off the table, not measured: the flyer's descent (ActionAirToGround; it held still like the rest).
+/// ticks on. Read off the table, not measured: the flyer's descent (its hit's ActionAirToGround, TotalDuration 3000 and
+/// TransitionDuration 200 on every table that loads him; the capture held still like the rest, so it measures the hold,
+/// not the window).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct NetDef {
     pub range: i32,
@@ -6068,6 +6092,16 @@ pub struct NetDef {
     pub start_extra: i32,
     pub speed: i32,
     pub snare: BuffApply,
+    /// Its hit's ActionAirToGround, ms (TotalDuration 3000, TransitionDuration 200): a flyer the net lands on is a ground
+    /// unit for spells.AIR_TO_GROUND_WINDOW's reading of these two, as a Vines catch's victim is.
+    pub ground: GroundDef,
+    /// THE GUARD ON ITS HIT (the 17.456 rows' `ExecuteIfTrue = '!is_dodging_damage'` on the hit's group, on the
+    /// ActionAirToGround and on each snare): a unit that is dodging damage takes neither the snare nor the window. True
+    /// on the tables that carry the filters format, false on the 15.535.29 one, whose rows guard the group with
+    /// `!DASHING` instead and whose battles therefore do not move. Carried onto the shot by state.rs `throw_net`
+    /// (`Projectile::net_guard`) and read where it lands, in combat.rs `step_projectiles`. A hypothesis: no capture
+    /// shows a net on a dodging unit.
+    pub dodging_evades: bool,
 }
 
 /// The ms of its age at which the Evo Princess's freezing area first pulses (`FreezeVolleyDef::area`): its first update.
@@ -7269,7 +7303,6 @@ pub const UNMODELLED_KEYS: &[(&str, &str)] = &[
     ("units{}.spawn_area_unless_clone", "a Clone's copy puts no spawn area down; unmeasured"),
     ("evolutions[].evo_cage.captive_buff", "the Evo Goblin Cage's buff on its captive; unmeasured"),
     ("evolutions[].evo_kill_heal.flight_ms", "the Evo P.E.K.K.A.'s heal flies before it lands; unmeasured"),
-    ("evolutions[].evo_net.hit_unless", "the Evo Hunter's net misses a dodging unit; unmeasured"),
     ("evolutions[].evo_spear.switch_range_milli", "the Evo Barbarians' spear switch range; unmeasured"),
     ("hero_forms[].ability.effect.areas[].filter.filter_dash_immune", "a hero area skips dash-immune units"),
     ("hero_forms[].ability.effect.landing_filter", "the Hero Giant's landing filter; unmeasured"),
@@ -14093,6 +14126,21 @@ impl CardDb {
                 start_extra: milli(n.start_extra_milli.filter(|x| *x >= 0).ok_or("a net with no ProjectileStartExtraRadius")?),
                 speed: pos(n.speed, "net speed")?,
                 snare,
+                // Its hit's ActionAirToGround: TotalDuration is the window's body, so it must be there and positive. A
+                // table frozen before the transition was written (15.535.29, 160402017) reads 0 for it, and the window is
+                // then TotalDuration alone (`GroundDef::window_ms`), 400 ms short of what its row names.
+                ground: GroundDef {
+                    transition_ms: n.ground_transition_ms.unwrap_or(0).max(0),
+                    total_ms: pos(n.ground_ms, "ground TotalDuration")?,
+                },
+                // Its hit's guard: the tables that carry the filters format write `!is_dodging_damage`, and no other
+                // value is a shape the engine reads, so any other is refused with the string named. The frozen 15.535.29
+                // table writes no key (`!DASHING` there, which the engine never modelled), and its net stays unguarded.
+                dodging_evades: match n.hit_unless.as_deref() {
+                    None => false,
+                    Some("is_dodging_damage") => true,
+                    Some(other) => return Err(format!("a net whose hit is guarded by {other:?}")),
+                },
             });
         }
         // THE FREEZE VOLLEY (the Evo Princess's): her plain real arrow as the card's, and every `every`-th volley's
