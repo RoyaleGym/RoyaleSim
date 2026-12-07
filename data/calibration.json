@@ -7512,7 +7512,8 @@
       "column's effect on the deal (the Collector and the Mirror are never in an opening hand);",
       "ManaOnDeathForOpponent and which card the deal puts in the omitted card's place are not. The",
       "Collector's payout under a stun, a freeze and double or triple elixir is measured on client",
-      "15.535.29 too.",
+      "15.535.29 too, and so is a Rage on it: the timer runs at the producer's composed SpawnSpeed",
+      "(economy.PRODUCTION_SPAWN_SPEED), as a Spawn* spawner's clock does.",
       "The Collector ships no HitSpeed: a building with a `mana` block and no damage source loads",
       "with a hit speed of 0, which the Target and Attack passes skip."
     ],
@@ -7547,6 +7548,17 @@
       "promotion_rules": "Stays measured.",
       "engine": "state.rs Calib::production_rate, read by mana_pass"
     },
+    "PRODUCTION_SPAWN_SPEED": {
+      "value": "buffed",
+      "status": "measured",
+      "candidates": ["tick_ms", "buffed"],
+      "confidence": "MEDIUM on client 15.535.29: one run, two payouts, 10 and 27 ticks early against the 9 and 28 a 130 % step gives. The direction is measured; which of the three speed columns drives it is not (see open).",
+      "provenance": "MEASURED on client 15.535.29 (the Elixir Collector runs, beside the control run whose Collector pays on its deploy end D + 259 and every 260 ticks after): a Rage cast on a Collector of its own side sped its payout timer, putting the next two payouts 10 and 27 ticks early. The 15.535.29 Rage row carries SpeedMultiplier, HitSpeedMultiplier and SpawnSpeedMultiplier 130, and the area stands on the Collector for 95 ticks, so a clock at 130 % of TICK_MS advances 2,850 ms in those 95 where 2,500 are due: 350 ms, 7 ticks, lost per 95, and the two payouts fall 9 and 28 ticks early by arithmetic (the second after the area is gone), against the client's 10 and 27. The engine's timer stepped a fixed TICK_MS and paid on the same tick raged or not (payouts 420 and 720 with a Rage cast at 380, its area on the Collector 391..485). tick_ms is the arm the engine ran, and is refuted by that run: it predicts both payouts on their unraged ticks.",
+      "meaning": "buffed: a producer's payout timer steps TICK_MS x its composed SpawnSpeed / 100 a tick (truncated), as a Spawn* spawner's clock does under spawner.SPAWN_SPAWNER_SPAWN_SPEED = buffed, so a Rage takes 65 ms off the timer a tick and an Ice Wizard's slow 35; a -100 row composes to 0 and holds it. economy.STUN_PAUSES_PRODUCTION still decides first, and economy.PRODUCTION_RATE_IN_DOUBLE_ELIXIR's step is what the composed speed scales. tick_ms: the timer steps TICK_MS (or that step) whatever the producer carries.",
+      "open": "Which column drives it: SpawnSpeedMultiplier, HitSpeedMultiplier or SpeedMultiplier. Every buff row that can reach a building carries all three at one figure (Rage 130/130/130, IceWizardSlowDown -30/-30/-30, the -100 freezes), so no measured row discriminates them; ronin_reflect_stun_buff is -100 spawn / -95 hit speed and would, but it is a melee counter that never lands on a Collector. SpawnSpeed is the reading taken, the column a generator's clock is named for and the one spawner.SPAWN_SPAWNER_SPAWN_SPEED composes. The amount: two payouts in one run, each within a tick of the arithmetic. A slow on a Collector (an Ice Wizard's, a Snowball's) is unmeasured on any client.",
+      "promotion_rules": "A run with a speed row whose three columns differ, on a Collector: it moves this key's value only if the payout follows a column other than SpawnSpeed.",
+      "engine": "state.rs Calib::production_spawn_speed, read by production_step from mana_pass"
+    },
     "STUN_PAUSES_PRODUCTION": {
       "value": true,
       "status": "measured",
@@ -7554,7 +7566,7 @@
       "provenance": "MEASURED on client 15.535.29 (the Elixir Collector runs, beside a control run whose Collector pays on its deploy end D + 259 and every 260 ticks after): a Freeze cast 20 ticks before the second payout put it and the next one 80 ticks late, the 80 frames the Collector was frozen; a Zap cast 5 ticks before it put them 10 ticks late, its 10 stunned frames. The lifetime drain ran on through both. Counting the payout timer only on the frames the Collector is neither frozen nor stunned reproduces all three runs. Before these runs the key carried spawner.STUN_PAUSES_SPAWNER's reading over to the payout timer.",
       "candidates": [true, false],
       "meaning": "true: a producer whose stun timer runs (a Freeze runs it too, under status.FULL_STOP_BUFF_IS_STUN = stun_timer) skips its payout timer's step, so a stun delays the next payout by the ticks it covers. false: the timer runs through a stun.",
-      "open": "A Rage on its own Collector speeds the payout timer on client 15.535.29 (the next two payouts 10 and 27 ticks early, one run). The engine's payout timer reads no speed buff, and no key holds that yet.",
+      "open": "The Rage that speeds the timer is economy.PRODUCTION_SPAWN_SPEED's now, and under its buffed arm a -100 SpawnSpeed row holds the clock through the buff whatever this key says: the two arms are told apart only by a hold whose row carries no SpawnSpeed column (the Freeze's and the Zap's carry -100 on all three). A hold of that kind, on a Collector, is unmeasured.",
       "promotion_rules": "Stays measured.",
       "engine": "state.rs Calib::stun_pauses_production, read by mana_pass"
     },

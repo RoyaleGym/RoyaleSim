@@ -1095,6 +1095,10 @@ pub struct Calib {
     /// Added after SNAPSHOT_FORMAT 20; no battle saved before them held a card that reads them.
     #[serde(default = "production_rate_default")]
     pub production_rate: ProductionRate,
+    /// economy.PRODUCTION_SPAWN_SPEED (a producer's payout clock, `mana_pass`). Added after SNAPSHOT_FORMAT 20; the
+    /// default is `TickMs`, the old arm, what a battle saved before it ran.
+    #[serde(default = "production_spawn_speed_default")]
+    pub production_spawn_speed: ProductionSpawnSpeed,
     #[serde(default = "stun_pauses_production_default")]
     pub stun_pauses_production: bool,
     #[serde(default = "mana_for_opponent_unit_default")]
@@ -3533,6 +3537,10 @@ fn idle_buff_default() -> IdleBuffLaw {
 
 fn production_rate_default() -> ProductionRate {
     ProductionRate::FixedInterval
+}
+
+fn production_spawn_speed_default() -> ProductionSpawnSpeed {
+    ProductionSpawnSpeed::TickMs
 }
 
 fn stun_pauses_production_default() -> bool {
@@ -7343,6 +7351,21 @@ calib_enum!(
         FixedInterval = "fixed_interval",
         /// TICK_MS times the regen rate over its single rate: twice as fast in double elixir.
         ScaledWithElixirRate = "scaled_with_elixir_rate",
+    }
+);
+calib_enum!(
+    /// economy.PRODUCTION_SPAWN_SPEED -- whether a producer's payout clock (the Elixir Collector's, `mana_pass`) runs at
+    /// its composed SpawnSpeed, as a Spawn* spawner's clock does under spawner.SPAWN_SPAWNER_SPAWN_SPEED.
+    ProductionSpawnSpeed {
+        /// Today's engine before this key: the clock advances TICK_MS a tick (or PRODUCTION_RATE_IN_DOUBLE_ELIXIR's
+        /// step) whatever the producer's buffs, and stands still only on a tick STUN_PAUSES_PRODUCTION pauses it.
+        TickMs = "tick_ms",
+        /// The clock advances TICK_MS x the composed SpawnSpeed / 100 a tick (status.rs `compose`, truncated): 65 ms
+        /// under Rage (130), 35 under IceWizardSlowDown (-30), 0 under a -100 row. STUN_PAUSES_PRODUCTION still decides
+        /// first: a tick it pauses advances nothing, and on every other tick the buffs set the step. Measured on client
+        /// 15.535.29: a Rage on its own Collector put the next two payouts 10 and 27 ticks early, the 30 % of the 95
+        /// ticks it stood there.
+        Buffed = "buffed",
     }
 );
 calib_enum!(
@@ -13100,6 +13123,7 @@ impl Calib {
             idle_buff: pick(&v, &["status", "IDLE_BUFF", "value"], IdleBuffLaw::from_calibration_name)?,
             invisibility: pick(&v, &["targeting", "INVISIBILITY", "value"], Invisibility::from_calibration_name)?,
             production_rate: pick(&v, &["economy", "PRODUCTION_RATE_IN_DOUBLE_ELIXIR", "value"], ProductionRate::from_calibration_name)?,
+            production_spawn_speed: pick(&v, &["economy", "PRODUCTION_SPAWN_SPEED", "value"], ProductionSpawnSpeed::from_calibration_name)?,
             stun_pauses_production: boolean(&v, &["economy", "STUN_PAUSES_PRODUCTION", "value"])?,
             mana_for_opponent_unit: pick(&v, &["economy", "MANA_ON_DEATH_FOR_OPPONENT_UNIT", "value"], ForOpponentUnit::from_calibration_name)?,
             omit_from_starting_hand: pick(&v, &["economy", "OMIT_FROM_STARTING_HAND", "value"], OmitRule::from_calibration_name)?,
@@ -34136,13 +34160,15 @@ impl BattleState {
     ///   3-elixir play, next 1038);
     /// - a payout that overflows fills to the cap and the rest is lost (economy.PRODUCTION_OVERFLOW; the fill measured,
     ///   the loss not);
-    /// - a stunned producer holds its timer (economy.STUN_PAUSES_PRODUCTION, unmeasured).
+    /// - a stunned producer holds its timer (economy.STUN_PAUSES_PRODUCTION);
+    /// - the timer runs at the producer's composed SpawnSpeed (economy.PRODUCTION_SPAWN_SPEED = buffed: a Rage's 130 %
+    ///   takes 65 ms off it a tick, an Ice Wizard's -30 % 35), as a Spawn* spawner's clock does.
     ///
     /// Walked in (team, team_seq) order, since two producers of one side can meet the same cap on one tick.
     fn mana_pass(&mut self) {
         let dt = self.cfg.calib.tick_ms;
         let cap = (self.cfg.calib.max_mana as i64) * self.mana_unit;
-        let step = match self.cfg.calib.production_rate {
+        let base = match self.cfg.calib.production_rate {
             ProductionRate::FixedInterval => dt,
             ProductionRate::ScaledWithElixirRate => {
                 let r = self.mana_rate;
@@ -34164,6 +34190,7 @@ impl BattleState {
                 continue;
             }
             let Some((amount, period)) = self.cfg.cards.get(self.ents.card[i]).mana.and_then(|m| m.collect) else { continue };
+            let step = self.production_step(i, base);
             #[allow(unused_mut)]
             let mut ms = self.ents.mana_ms[i] - step;
             if ms > 0 {
@@ -34185,6 +34212,25 @@ impl BattleState {
             // The overshoot carries (a held payout's -TICK_MS), as spawner.TIMER_LEFTOVER's does.
             self.ents.mana_ms[i] = ms + period;
         }
+    }
+
+    /// economy.PRODUCTION_SPAWN_SPEED: the step of producer `i`'s payout clock this tick -- `base` (TICK_MS, or
+    /// PRODUCTION_RATE_IN_DOUBLE_ELIXIR's step) put through the producer's composed SpawnSpeed (status.rs `compose`,
+    /// truncated), exactly as a Spawn* spawner's clock runs under spawner.SPAWN_SPAWNER_SPAWN_SPEED = buffed. A -100 row
+    /// (a Freeze's, a Zap's) composes to 0, so the clock stands while the row is on the producer; the rows that carry no
+    /// SpawnSpeed column leave it at `base`.
+    fn production_step(&self, i: usize, base: i32) -> i32 {
+        #[cfg(not(clash_plant = "mana_step_ignores_spawn_speed"))]
+        match self.cfg.calib.production_spawn_speed {
+            ProductionSpawnSpeed::Buffed => {
+                let pct = self.ents.buffed(&self.cfg.cards.buffs, i, Sel::SpawnSpeed, 100);
+                base * pct / 100
+            }
+            ProductionSpawnSpeed::TickMs => base,
+        }
+        // PLANT (regression, tests/elixir_collector_rage.rs): the key is read and the clock keeps the unbuffed step.
+        #[cfg(clash_plant = "mana_step_ignores_spawn_speed")]
+        base
     }
 
     /// ManaOnDeathForOpponent `raw` in the engine's elixir units (economy.MANA_ON_DEATH_FOR_OPPONENT_UNIT): thousandths
@@ -47690,6 +47736,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    blob saved before them, so such a blob loads and hashes as it did -- its groups are the same four slots -- and a blob
 ///    saved by this build carries the columns). A battle whose unit carried five or more distinct rows could not exist before
 ///    (the fifth was dropped), so no state the old build could reach hashes differently. No Calib field and no card data move.
+/// 20, unchanged, economy.PRODUCTION_SPAWN_SPEED: Calib gained production_spawn_speed (serde default the old arm,
+///    tick_ms), no new state (the new arm reads the producer's buff slots, already saved), so a blob saved before it
+///    deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old arm.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {

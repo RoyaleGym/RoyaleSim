@@ -24,7 +24,9 @@
 //!   5. an overflowing payout fills to 10 exactly;
 //!   6. the opponent's elixir never moves with the Collector's;
 //!   7. its death pays its owner one elixir, drained out or destroyed;
-//!   8. a stun holds the timer under STUN_PAUSES_PRODUCTION = true and not under false;
+//!   8. a Freeze on the Collector delays the payout 70 ticks, under either STUN_PAUSES_PRODUCTION arm once the payout
+//!      clock reads the row's own -100 SpawnSpeed (economy.PRODUCTION_SPAWN_SPEED); under tick_ms, where the row is not
+//!      read, only true does;
 //!   9. double elixir leaves the interval alone under fixed_interval and halves it under scaled_with_elixir_rate;
 //!  10. the blank-hit-speed exemption needs a `mana` block on an inert building, and a payout on a troop or a half
 //!      block is refused;
@@ -49,7 +51,7 @@ mod common;
 use common::*;
 use royalesim::card::{CardDb, CardKind, CardSource, ManaDef};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, OmitRule, ProductionRate};
+use royalesim::state::{BattleConfig, BattleState, OmitRule, ProductionRate, ProductionSpawnSpeed};
 use royalesim::{EntityId, Team};
 
 const COLLECTOR: &str = "Elixir Collector";
@@ -232,12 +234,18 @@ fn its_death_pays_its_owner_one_elixir_drained_out_or_destroyed() {
     }
 }
 
-/// 8. economy.STUN_PAUSES_PRODUCTION: a red Freeze on the Collector mid-period.
+/// 8. economy.STUN_PAUSES_PRODUCTION: a red Freeze on the Collector mid-period delays the payout by the 70 frames it
+///    holds it, and the two arms are told apart under the payout clock's old arm, tick_ms, where this key is the only
+///    thing that can hold the clock. Under economy.PRODUCTION_SPAWN_SPEED = buffed (the shipped arm) the Freeze's row
+///    carries SpawnSpeedMultiplier -100 too, so it composes the clock to 0 and holds it whatever this key says: only a
+///    hold whose row carries no SpawnSpeed column would tell them apart there, and no such hold on a Collector is
+///    measured (that key's `open` records it). tests/elixir_collector_rage.rs item 4 pins the buffed arm's side.
 #[test]
 fn a_stunned_collector_holds_its_timer_under_true_and_not_under_false() {
-    let first = |pauses: bool, freeze: bool| -> u32 {
+    let first = |pauses: bool, freeze: bool, arm: ProductionSpawnSpeed| -> u32 {
         let mut c = cfg();
         c.calib.stun_pauses_production = pauses;
+        c.calib.production_spawn_speed = arm;
         let Paired { blue, .. } = paired(c, 400, |_| Some(2000), |k, s| {
             if freeze && k == 100 {
                 s.spawn_unit(Team::Red, "Freeze", at(AT), None).expect("the Freeze");
@@ -245,10 +253,13 @@ fn a_stunned_collector_holds_its_timer_under_true_and_not_under_false() {
         });
         payouts(&blue).first().map(|p| p.0).expect("a payout")
     };
-    let free = first(true, false);
+    let free = first(true, false, ProductionSpawnSpeed::TickMs);
     assert_eq!(free, 19 + 259);
-    assert!(first(true, true) > free, "a frozen Collector paid on time under true");
-    assert_eq!(first(false, true), free, "a frozen Collector was delayed under false");
+    assert_eq!(first(true, true, ProductionSpawnSpeed::TickMs), free + 70, "the Freeze's 70 held frames, under the stun rule");
+    assert_eq!(first(false, true, ProductionSpawnSpeed::TickMs), free, "a frozen Collector was delayed under false");
+    // The shipped arm: the row's own -100 SpawnSpeed holds the clock, so the two arms agree on this hold.
+    assert_eq!(first(true, true, ProductionSpawnSpeed::Buffed), free + 70, "the buffed arm holds the clock too");
+    assert_eq!(first(false, true, ProductionSpawnSpeed::Buffed), free + 70, "and the row holds it with the stun rule off");
 }
 
 /// 9. economy.PRODUCTION_RATE_IN_DOUBLE_ELIXIR, inside the last 60 s of regulation.

@@ -5,6 +5,12 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 
 ## 0.1.68 (unreleased)
 
+- One new setting, `economy.PRODUCTION_SPAWN_SPEED` (default `"buffed"`, also `"tick_ms"`): whether an elixir
+  producer's payout timer runs at its composed SpawnSpeed, as a periodic spawner's clock does, so a Rage on an Elixir
+  Collector pulls its next payout earlier and an Ice Wizard's slow pushes it later. `"tick_ms"` is the engine as it
+  ran, with the timer stepping a fixed tick whatever the producer carried. No save, table or pin moves: the key is a
+  calibration arm, and a battle saved before it runs the old arm.
+
 - A save made by 0.1.67 is refused on every card table: each pulsing area the engine loads now carries the
   `HitSpeedOffset` its own row names, so the card data a save is checked against changed. What that value does is in
   the release notes: the Warm Spell's first WarmUp now lands ten ticks after its area instead of on it, and the Evo
