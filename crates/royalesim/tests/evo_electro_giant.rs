@@ -8,8 +8,10 @@
 //!      firing puts a ring on him that grows from Radius 1 to 6000 over 550 ms and takes each enemy once when it
 //!      reaches the enemy's edge; each enemy it takes drops a level: its max hitpoints its card's on the level below,
 //!      its hitpoints kept in proportion (floor);
-//!   3. the drop stops at the card's first level: a level-11 Princess (Legendary, first level 9) drops twice in three
-//!      pulses, a level-11 Golden Knight (Champion, first level 11) never;
+//!   3. the drop runs down the RECORD's own ladder, not the card's playable range: a level-11 Princess (Legendary, whose
+//!      card starts at 9) and a level-11 Golden Knight (Champion, whose card starts at 11) each drop to 8 in three pulses,
+//!      the row's `character_level >= 1` counting the victim object's 0-based index (every unit row is a Common object
+//!      entered from unified level 1);
 //!   4. under CommonAreaDamageFilterNoClones (the 16.402 client's filter from its 2026-10-08 content to the 16.635 client;
 //!      its table, client160402017_20261019, was removed in RoyaleSim 0.1.65, so the filter is written into the 16.635
 //!      table here, `no_clones_table`) the ring passes over the Clone spell's copy of a Knight and takes the Knight it
@@ -19,6 +21,7 @@
 //! evo_electro_giant`):
 //!   - pulse_never -> 2, 3 and 4 red;
 //!   - delevel_keeps_stats -> 2, 3 and 4 red;
+//!   - delevel_stops_at_card_rarity -> 3 red;
 //!   - pulse_hits_clones -> 4 red.
 #![allow(unexpected_cfgs)]
 mod common;
@@ -67,11 +70,12 @@ fn battle() -> BattleState {
     s
 }
 
-/// The level-`level` max hitpoints of `card` on the 16.635 table.
+/// The level-`level` max hitpoints of `card` on the 16.635 table, on its RECORD's ladder (card.rs `ladder_scaled`: what
+/// the de-level's floor reads).
 fn max_hp(card: &str, level: i32) -> i32 {
     let db = table();
     let i = db.index(card).expect("the card");
-    db.scaled(i, level, db.get(i).hitpoints).expect("the level")
+    db.ladder_scaled(i, level, db.get(i).hitpoints).expect("the level")
 }
 
 /// An evolved Electro Giant put down at `at` (native), the ticks run until he stands; his id. The caller's tick k (from
@@ -147,9 +151,11 @@ fn each_pulse_takes_a_level_off_each_enemy_it_reaches() {
 }
 
 #[test]
-fn the_drop_stops_at_the_cards_first_level() {
-    // A red Princess (Legendary: level 11 is her third) and a red Golden Knight (Champion: level 11 is his first) held
-    // 3000 from the giant, topped up each tick; three pulses reach them (ticks 60, 180 and 300).
+fn the_drop_runs_down_the_records_own_ladder_past_the_cards_first_level() {
+    // THE FLOOR IS THE RECORD'S LADDER, not the card's playable range: the debuff's `character_level >= 1` counts the
+    // victim OBJECT's 0-based index, and every unit row is a Common object entered from unified level 1. A red Princess
+    // (Legendary: level 11 is her third) and a red Golden Knight (Champion: level 11 is his first) held 3000 from the
+    // giant, topped up each tick; three pulses reach them (ticks 60, 180 and 300).
     let mut s = battle();
     let g = giant(&mut s, (9000, 10500));
     let p = s.scenario_spawn_now(Team::Red, "Princess", n(6000, 10500), None).expect("the Princess");
@@ -168,9 +174,9 @@ fn the_drop_stops_at_the_cards_first_level() {
             }
         }
     }
-    let princess = [11, 10, 9].map(|l| max_hp("Princess", l));
-    assert_eq!(seen[0], princess, "the Princess: 11, 10, 9 and no lower");
-    assert_eq!(seen[1], [max_hp("GoldenKnight", 11)], "the Golden Knight keeps his level");
+    assert_eq!(seen[0], [11, 10, 9, 8].map(|l| max_hp("Princess", l)), "the Princess: 11, 10, 9, 8 (her card starts at 9)");
+    assert_eq!(seen[1], [11, 10, 9, 8].map(|l| max_hp("GoldenKnight", l)), "the Golden Knight: 11, 10, 9, 8 (his card starts at 11)");
+    assert_eq!([max_hp("GoldenKnight", 11), max_hp("GoldenKnight", 8)], [1799, 1356], "the champion's own ladder, as the client's row reads");
 }
 
 /// Which of a red Knight and the Clone spell's copy of it the pulses took a level off, on `db`: (the Knight, the copy).

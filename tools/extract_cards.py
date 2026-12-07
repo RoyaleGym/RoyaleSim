@@ -249,6 +249,11 @@ class Vintage:
     # TowerHealing}) in place of the per-SECOND columns (DamagePerSecond, HealPerSecond, CrownTowerDamagePercent /
     # CrownTowerDamagePerHit, AllowedOverHealPerc).
     per_hit_buffs: bool = False
+    # THE CLIENT'S `*LevelIndex` COLUMNS ARE 0-BASED (16.635 on, `kill_heal_block`): the Evo P.E.K.K.A.'s
+    # `HitpointsLevelIndex` 10 names unified level 11, so the victim is sized at `index + 1`. Only the clients whose
+    # derived tables follow the data carry it: the 16.402 tables are frozen as shipped (their rows say 10 too, and
+    # regenerating them would move a released table's values without a version bump), so their reading stays as it was.
+    level_indexes_zero_based: bool = False
     # CARD IDS NEVER MOVE (owner, option B): the derived table (data/derived/<file>) whose card order this one keeps. A
     # card's place in `cards` is its id (the engine's CardDb index, which Gym's actions and observations carry), so
     # every card that table holds keeps its place and a card new to this client goes after them, in this table's order;
@@ -472,7 +477,7 @@ VINTAGES = {
         key="160635007-20261103",
         raw=ROOT / "data" / "raw" / "cr-160635007" / "csv_logic",
         update=ROOT / "data" / "raw" / "cr-160635007-20261103" / "csv_logic",
-        version="cards-160635007-20261103.2",
+        version="cards-160635007-20261103.3",
         warning=(
             "LIVE 2026 BUILD (the 160635007 client's install-time asset pack with its 2026-11-03 content update, "
             "content 16.635.8: the update's files over the install-time pack, decoded by "
@@ -491,6 +496,7 @@ VINTAGES = {
         character_dirs=("characters", "events"),
         filters_format=True,
         forms_16635=True,
+        level_indexes_zero_based=True,
     ),
     # THE 17.456 CLIENT (build 172612006): its install-time pack (data/raw/cr-172612006, content 17.456.261204) with the
     # 2026-12-03 server content update laid over it (data/raw/cr-172612006-20261203, content 17.456.261209: the
@@ -501,7 +507,7 @@ VINTAGES = {
         key="172612006",
         raw=ROOT / "data" / "raw" / "cr-172612006" / "csv_logic",
         update=ROOT / "data" / "raw" / "cr-172612006-20261203" / "csv_logic",
-        version="cards-172612006.3",
+        version="cards-172612006.4",
         warning=(
             "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with its 2026-12-03 content update, "
             "content 17.456.261209; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT "
@@ -520,6 +526,7 @@ VINTAGES = {
         filters_format=True,
         forms_16635=True,
         per_hit_buffs=True,
+        level_indexes_zero_based=True,
         keeps_order_of="cards-160635007-20261103.json",
     ),
 }
@@ -7107,8 +7114,9 @@ def kill_heal_block(t: Tables, card: dict) -> dict:
             raise SystemExit(f"{unit}: {what}")
 
     sel = row["OnKilledDoneAction"]
-    # 16.402: the kill writes the victim's hitpoints and shield (at level index L) into a context and sends a soul
-    # (`flight_ms`); the select runs on its arrival and sizes the victim by hitpoints plus shield (`counts_shield`).
+    # 16.402: the kill writes the victim's hitpoints and shield (at 0-based level index L) into a context and sends a
+    # soul (`flight_ms`); the select runs on its arrival and sizes the victim by hitpoints plus shield
+    # (`counts_shield`).
     g = acts.get(sel) if isinstance(sel, str) else None
     soul = t.vintage.filters_format and g is not None and g["ClassType"] == "ActionGroup"
     extra, level = {}, None
@@ -7132,6 +7140,11 @@ def kill_heal_block(t: Tables, card: dict) -> dict:
              and all(_cosmetic_action(acts, n) for n, _ in arrive if n != sels[0])
              and acts.get(sd["ActionOnTargetReached"])["ContextMode"] == "Inherit", f"the soul's arrival {arrive}")
         sel, level = sels[0], w["HitpointsLevelIndex"]
+        # The client's *LevelIndex columns are 0-based (the rarities' TournamentLevelIndex is too: Common's 10 names
+        # unified level 11), so the victim is sized at `level = index + 1` of its ladder. On the older tables'
+        # ActionSelect the threshold's own number is a unified level already, and is read as is.
+        if t.vintage.level_indexes_zero_based:
+            level += 1
         extra = {"flight_ms": sd["ConstantFlightDuration"], "counts_shield": True}
     a = acts.get(sel) if isinstance(sel, str) else None
     need(a is not None and a["ClassType"] == "ActionSelect"

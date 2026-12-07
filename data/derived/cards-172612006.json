@@ -1,5 +1,5 @@
 {
- "version": "cards-172612006.3",
+ "version": "cards-172612006.4",
  "vintage_warning": "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with its 2026-12-03 content update, content 17.456.261209; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT SPEC: the columns are the client's, what the engine does with each is calibration.json's. Stats are UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML rows; evolutions and hero forms are excluded from `cards`.",
  "provenance": {
   "source": "Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-03 content update laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
@@ -82274,7 +82274,7 @@
    "spells_evolved_row": 4,
    "evo_cycles": 1,
    "evo_kill_heal": {
-    "level": 10,
+    "level": 11,
     "below": [
      990,
      1990

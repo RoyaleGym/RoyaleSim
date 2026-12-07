@@ -9,6 +9,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   `HitSpeedOffset` its own row names, so the card data a save is checked against changed. What that value does is in
   the release notes: the Warm Spell's first WarmUp now lands ten ticks after its area instead of on it, and the Evo
   Giant's rage areas apply on their first update.
+- The 16.635 and 17.456 card tables move to `"cards-160635007-20261103.3"` and `"cards-172612006.4"`, so a save made
+  on either by 0.1.67 is refused: its card data changed. The Evo P.E.K.K.A.'s kill-heal block now carries the level it
+  sizes a victim at as the client's `HitpointsLevelIndex` names it (unified level 11, not 10), and says whether the
+  victim's shield is added to its size (it is, on both tables). `Battle.card_table()` and
+  `Battle.card_table_fnv1a64()` name the new tables.
 
 ## 0.1.67 (2026-12-04)
 

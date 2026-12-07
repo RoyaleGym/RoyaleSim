@@ -17310,7 +17310,7 @@ impl BattleState {
             level,
             pos,
             hp,
-            shield: scaled(c.shield_hitpoints)?,
+            shield: CardDb::scale(scaled(c.shield_hitpoints)?, c.spawn_shield_pct),
             damage,
             death_damage: scaled(c.death_damage)?,
             radius: c.collision_radius,
@@ -26137,8 +26137,9 @@ impl BattleState {
 
     /// THE HEALS ON A KILL (card.rs `KillHealDef`), in the Resolve, after the tick's hits: each watched hit whose target
     /// the tick's hits left on 0 or below, its hitter alive, hangs on the hitter the heal the victim's size picks: its
-    /// card's hitpoints at the block's level (a card with none: its maximum). The heal's pulse is scaled on the hitter's
-    /// card and level, and its clock starts a whole HitFrequency out (status.BUFF_PULSE_TIMING).
+    /// card's hitpoints at the block's level (a card with none: its maximum), plus, where the block counts it
+    /// (`counts_shield`, the 16.402-on write of `victim_shield_hp`), its shield at the same level. The heal's pulse is
+    /// scaled on the hitter's card and level, and its clock starts a whole HitFrequency out (status.BUFF_PULSE_TIMING).
     fn kill_heals(&mut self) {
         let kills = std::mem::take(&mut self.scratch.kills);
         let cards = self.cfg.cards.clone();
@@ -26152,21 +26153,31 @@ impl BattleState {
             }
             let Some(k) = cards.get(self.ents.card[i]).evo.as_ref().and_then(|e| e.kill_heal) else { continue };
             let vc = self.ents.card[v];
+            // A victim's stat at the block's level: its card's on its own ladder, else (combat.KILL_HEAL_SIZE_LEVEL =
+            // client16635_common_ladder) the row's on the Common ladder, else the value the victim came in with.
+            let stat = |base: i32, fallback: i32| {
+                let own = cards.scaled(vc, k.level, base).ok();
+                let own = if own.is_none() && self.kill_size_common_ladder() { cards.rarity_scaled("Common", k.level, base).ok() } else { own };
+                own.filter(|h| *h > 0).unwrap_or(fallback)
+            };
             // combat.KILL_HEAL_SIZE_LEVEL = client16635_common_ladder: a victim whose card has no level `k.level` (a
             // champion, whose ladder starts at 11) is sized by its row's hitpoints at that level of the Common ladder
             // (`rarity_scaled`), where own_ladder_or_maximum takes its own maximum. Measured on client 16.635 (parity r102,
             // Live's 16.635 battles): a level-16 Little Prince (1116; 636 at Common level 10) killed by a level-16 Evo
             // P.E.K.K.A. healed her 269, the first heal, where the engine healed 511.
+            // PLANT (regression) kill_size_ignores_shield: the size is the hitpoints alone, as before.
             #[cfg(not(clash_plant = "kill_size_at_own_level"))]
             let size = {
-                let base = cards.get(vc).hitpoints;
-                let own = cards.scaled(vc, k.level, base).ok();
-                let own = if own.is_none() && self.kill_size_common_ladder() { cards.rarity_scaled("Common", k.level, base).ok() } else { own };
-                own.filter(|h| *h > 0).unwrap_or(self.ents.max_hp[v])
+                let hp = stat(cards.get(vc).hitpoints, self.ents.max_hp[v]);
+                #[cfg(not(clash_plant = "kill_size_ignores_shield"))]
+                let shield = if k.counts_shield { stat(cards.get(vc).shield_hitpoints, 0) } else { 0 };
+                #[cfg(clash_plant = "kill_size_ignores_shield")]
+                let shield = 0;
+                hp.saturating_add(shield)
             };
             #[cfg(clash_plant = "kill_size_at_own_level")]
             let size = {
-                let _ = vc;
+                let _ = (&stat, vc);
                 self.ents.max_hp[v] // PLANT: the victim's own maximum, at its own level.
             };
             let b = if size < k.below[0] {
@@ -28626,15 +28637,18 @@ impl BattleState {
     }
 
     /// THE EVO ELECTRO GIANT'S DE-LEVEL of entity `i` (card.rs `DelevelPulseDef`: the debuff's ActionSetCharacterLevel of
-    /// -1, run while character_level >= 1): one level down, unless it stands on its card's first level (the lowest its
-    /// card's ladder has, so a level-11 Champion keeps its level and a level-11 Legendary drops two at most). Its max
-    /// hitpoints, damage and death damage become its card's on the new level, or, where one is not its card's on the old
-    /// level (a clone's 1 hitpoint), are scaled by the ladder's two multipliers; its hitpoints are kept in proportion
-    /// to the max (floor, never below 1), as the Hero Mini P.E.K.K.A.'s level set keeps them, and its shield by the
-    /// ladder's two multipliers. What reads the level at use follows: its spawns' level, its shots', areas' and charge's
-    /// damage, a building's decay (a share of its max hitpoints).
+    /// -1, run while `character_level >= 1`): one level down, unless it stands on the first level of its RECORD's ladder
+    /// (the unified level 1 every unit row's level-1 values are entered from), so a level-11 champion or Legendary drops
+    /// like any other unit, to unified level 1. `character_level` is the victim object's 0-based level index, and the
+    /// card's own playable range does not bound it: the drop reads the ladder (`CardDb::ladder_multiplier`), not
+    /// `level_multiplier`, whose Champion/Rare/Epic/Legendary first level is a CARD bound. Its max hitpoints, damage and
+    /// death damage become its card's on the new level, or, where one is not its card's on the old level (a clone's 1
+    /// hitpoint), are scaled by the ladder's two multipliers; its hitpoints are kept in proportion to the max (floor,
+    /// never below 1), as the Hero Mini P.E.K.K.A.'s level set keeps them, and its shield by the ladder's two
+    /// multipliers. What reads the level at use follows: its spawns' level, its shots', areas' and charge's damage, a
+    /// building's decay (a share of its max hitpoints).
     ///
-    /// Read off the table, not measured (Oracle request 27): the floor (what character_level counts) and the rescale.
+    /// Read off the table, not measured (Oracle request 27): the rescale.
     /// THE ROYAL CHEF'S LEVEL STEP (combat.TOWER_TROOP_COOKING): `level_down`'s rescale one level up; nothing past the
     /// ladder's top. Measured on client 16.402 (parity r74 batch 6): max hp the card's own at the new level (47 of 47), hp
     /// floor(hp x M' / M) (70 of 73).
@@ -28803,9 +28817,16 @@ impl BattleState {
         let (card, from) = (self.ents.card[i], self.ents.level[i]);
         let cards = self.cfg.cards.clone();
         let to = from - 1;
-        let (Ok(m0), Ok(m1)) = (cards.level_multiplier(card, from), cards.level_multiplier(card, to)) else { return };
+        // THE FLOOR IS THE RECORD'S OWN LADDER, not the card's playable range (see the doc): a level-11 champion's
+        // object has a level 10. PLANT (regression) delevel_stops_at_card_rarity: the card's rarity's first level bounds
+        // the drop again.
+        #[cfg(not(clash_plant = "delevel_stops_at_card_rarity"))]
+        let mult = |level: i32| cards.ladder_multiplier(card, level);
+        #[cfg(clash_plant = "delevel_stops_at_card_rarity")]
+        let mult = |level: i32| cards.level_multiplier(card, level);
+        let (Ok(m0), Ok(m1)) = (mult(from), mult(to)) else { return };
         let c = cards.get(card);
-        let on = |base: i32, level: i32| cards.scaled(card, level, base).expect("the level checked above");
+        let on = |base: i32, level: i32| cards.ladder_scaled(card, level, base).expect("the level checked above");
         let by_ladder = |v: i32| ((v as i64) * (m1 as i64) / (m0.max(1) as i64)) as i32;
         let rescale = |v: i32, base: i32| if v == on(base, from) { on(base, to) } else { by_ladder(v) };
         let (old_max, hp) = (self.ents.max_hp[i], self.ents.hp[i]);
@@ -48058,12 +48079,14 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
                 // ~~... deploy_spawn_area~~ -- the combo (still format 20) added `combo` after it.
                 // ~~... inert_attack_row~~ -- spells.WAVE_AREA_MODEL (still format 20) added `volley` after it.
                 // ~~... volley~~ -- a splash shot's own layers and pushback (still format 20) added `shot_splash` after it.
+                // ~~... shot_splash~~ -- the client's 0-based level indexes (still format 20) added
+                // `spawn_shield_pct` after it.
                 // That keeps the strip itself working and does NOT make a format-3 blob load:
                 // `unit_name`, declared second, is in the head this leaves, and format 3 never
                 // printed it, so the rebuilt text cannot match a format-3 fingerprint and every
                 // such blob is refused below as saved against different card data.
                 let tail = format!(
-                    ", ignore_pushback: {}, spell: None, summon_only: false, stop_movement_after_ms: {}, wait_ms: {}, hide: {:?}, spawner: {:?}, death_spawn: {:?}, charge: {:?}, jump: {:?}, level_base: {:?}, formation: {:?}, projectile_start_radius: {}, kamikaze: {}, attack_buff: {:?}, projectile_homing: {}, death_area_effect: {:?}, death_spawn_pushback: {}, dash: {:?}, reflect: {:?}, range_shot: {:?}, multiple_projectiles: {}, custom_first_projectile: {:?}, multiple_targets: {}, all_targets_hit: {}, deploy_projectile: {:?}, load_first_hit: {}, variable_damage: {:?}, attack_pushback: {}, special: {:?}, death_projectile: {:?}, deploy_area_effect: {:?}, spawn_area_effect: {:?}, hovering: {}, minimum_range: {}, spark: {:?}, projectile_area: {:?}, life_state: {:?}, invisible_when_idle: {:?}, spawn_pathfind: {:?}, can_deploy_on_enemy_side: {}, mana: {:?}, omit_from_starting_hand: {}, attach: {:?}, target_only_troops: {}, deprioritize_buff: {:?}, summon_members: {:?}, summon_offsets_x_mirrored: {}, attack_select: {:?}, ignore_buffs: {:?}, attack_buff_first: {}, enchant: {:?}, transform_at_hp: {:?}, parry: {:?}, kamikaze_time_ms: {}, death_pushback: {}, ignore_clone: {}, projectile_y_offset: {}, evo: {:?}, form_of: {:?}, ability: {:?}, idle_buff: {:?}, idle_area: {:?}, deploy_spawn_area: {:?}, combo: {:?}, override_attack_finish: {}, chain_hit: {:?}, ramp: {:?}, avoidance_as_obstacle: {}, row_attacks_ground: {}, row_attacks_air: {}, inert_attack_row: {}, volley: {:?}, shot_splash: {:?} }}",
+                    ", ignore_pushback: {}, spell: None, summon_only: false, stop_movement_after_ms: {}, wait_ms: {}, hide: {:?}, spawner: {:?}, death_spawn: {:?}, charge: {:?}, jump: {:?}, level_base: {:?}, formation: {:?}, projectile_start_radius: {}, kamikaze: {}, attack_buff: {:?}, projectile_homing: {}, death_area_effect: {:?}, death_spawn_pushback: {}, dash: {:?}, reflect: {:?}, range_shot: {:?}, multiple_projectiles: {}, custom_first_projectile: {:?}, multiple_targets: {}, all_targets_hit: {}, deploy_projectile: {:?}, load_first_hit: {}, variable_damage: {:?}, attack_pushback: {}, special: {:?}, death_projectile: {:?}, deploy_area_effect: {:?}, spawn_area_effect: {:?}, hovering: {}, minimum_range: {}, spark: {:?}, projectile_area: {:?}, life_state: {:?}, invisible_when_idle: {:?}, spawn_pathfind: {:?}, can_deploy_on_enemy_side: {}, mana: {:?}, omit_from_starting_hand: {}, attach: {:?}, target_only_troops: {}, deprioritize_buff: {:?}, summon_members: {:?}, summon_offsets_x_mirrored: {}, attack_select: {:?}, ignore_buffs: {:?}, attack_buff_first: {}, enchant: {:?}, transform_at_hp: {:?}, parry: {:?}, kamikaze_time_ms: {}, death_pushback: {}, ignore_clone: {}, projectile_y_offset: {}, evo: {:?}, form_of: {:?}, ability: {:?}, idle_buff: {:?}, idle_area: {:?}, deploy_spawn_area: {:?}, combo: {:?}, override_attack_finish: {}, chain_hit: {:?}, ramp: {:?}, avoidance_as_obstacle: {}, row_attacks_ground: {}, row_attacks_air: {}, inert_attack_row: {}, volley: {:?}, shot_splash: {:?}, spawn_shield_pct: {} }}",
                     c.ignore_pushback,
                     c.stop_movement_after_ms,
                     c.wait_ms,
@@ -48135,7 +48158,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
                     c.row_attacks_air,
                     c.inert_attack_row,
                     c.volley,
-                    c.shot_splash
+                    c.shot_splash,
+                    c.spawn_shield_pct
                 );
                 let d = format!("{c:?}");
                 d.strip_suffix(&tail).map(|head| format!("{head} }}")).ok_or_else(|| bad("CardDef Debug layout changed; the v3 fingerprint cannot be rebuilt"))

@@ -106,7 +106,7 @@ pub const EMBEDDED_CARDS_160635007_20261103_JSON: &str = include_str!("../../../
 pub const CARDS_160635007_20261103_FILE: &str = "cards-160635007-20261103.json";
 
 /// The 16.635 table's `version` (its file's own).
-pub const CARDS_160635007_20261103_VERSION: &str = "cards-160635007-20261103.2";
+pub const CARDS_160635007_20261103_VERSION: &str = "cards-160635007-20261103.3";
 
 /// THE 17.456 CLIENT'S TABLE (build 172612006, content 17.456.261209 since the 2026-12-03 update;
 /// tools/extract_cards.py `--vintage 172612006`), compiled in: what a battle under calibration cards.CARD_TABLE = client172612006 loads away from a checkout. Its buffs
@@ -118,7 +118,7 @@ pub const EMBEDDED_CARDS_172612006_JSON: &str = include_str!("../../../data/deri
 pub const CARDS_172612006_FILE: &str = "cards-172612006.json";
 
 /// The 17.456 table's `version` (its file's own).
-pub const CARDS_172612006_VERSION: &str = "cards-172612006.3";
+pub const CARDS_172612006_VERSION: &str = "cards-172612006.4";
 
 /// EVERY TABLE OTHER THAN THE 15.535.29 ONE, as (`version`, file under data/derived/): what a loaded CardDb's
 /// `version` names, so a census or a stamp names the file the table came from (examples/replay_parity/harness.rs
@@ -3735,6 +3735,12 @@ pub struct CardDef {
     /// THE SPLASH OF THE ROW'S SHOT (`ShotSplashDef`, `shot_splash_of`): its projectile splashes and is no straight shot to a
     /// range. None on every other card (a direct shot, a straight one, no projectile).
     pub shot_splash: Option<ShotSplashDef>,
+    /// THE SHARE OF `shield_hitpoints` THE UNIT IS BORN WITH (`RawHeroForm::spawn_shield_pct`): 100 for every card that
+    /// does not set one, 0 for the Hero Knight, whose row's OnStartingAction sets its shield to 0 % (state.rs `spawn_unit`
+    /// scales the born-with shield by it). The ROW's column stays whole on `shield_hitpoints`, which is what a stat read
+    /// wants (the Evo P.E.K.K.A.'s kill-heal sizes its victim by the victim row's ShieldHitpoints at the block's level,
+    /// state.rs `kill_heals`) and what a hero's press sets its shield from (state.rs, `AbilityAction::SetShield`).
+    pub spawn_shield_pct: i32,
     // ^ THE POST-FORMAT-3 TAIL IS DECLARED LAST ON PURPOSE (in declared order; new fields
     // append here in landing order). state.rs `migrate_v3` rebuilds the FORMAT-3 card
     // fingerprint by stripping the fields added after format 3 off the END of this
@@ -5815,10 +5821,15 @@ struct RawImpactArea {
 /// cards.json `evolutions[].evo_kill_heal` (tools/extract_cards.py `kill_heal_block`).
 #[derive(Deserialize)]
 struct RawKillHeal {
+    /// The unified level the victim is sized at: the client's 0-based `HitpointsLevelIndex` plus one (17.456 and
+    /// 16.635), or the older tables' ActionSelect threshold number as written.
     level: Option<i32>,
     below: Option<Vec<i32>>,
     time_ms: Option<i32>,
     buffs: Option<Vec<RawBuff>>,
+    /// The victim's size is its hitpoints PLUS its shield, each at `level` (the 16.402-on ActionWriteInstigatorInfoToContext
+    /// writes both; state.rs `kill_heals`). Absent on the older tables' ActionSelect, which reads hitpoints alone.
+    counts_shield: Option<bool>,
     /// 16.402 on: the heal flies to the Evo P.E.K.K.A. before it lands (an ActionSoulDrain). Not modelled
     /// (UNMODELLED_KEYS lists it); read here so the graph's classes that stand for it pass the evolution graph gate.
     flight_ms: Option<i32>,
@@ -6251,6 +6262,10 @@ pub struct KillHealDef {
     pub level: i32,
     pub below: [i32; 2],
     pub buffs: [crate::status::BuffApply; 3],
+    /// The victim's size is its hitpoints PLUS its shield, each at `level` (the 16.402-on
+    /// ActionWriteInstigatorInfoToContext writes both; state.rs `kill_heals`). False on the older tables, whose
+    /// ActionSelect reads the victim's hitpoints alone.
+    pub counts_shield: bool,
     /// The heal's flight to her (16.402's ActionSoulDrain), ms; 0 where the row has none. Read under combat.EVO_KILL_HEAL =
     /// client16402_flight_overheal (state.rs `kill_flight_heals`).
     pub flight_ms: i32,
@@ -6365,9 +6380,11 @@ pub const DELEVEL_OUTLASTS_A_BATTLE_MS: i32 = 600_000;
 /// while he is (PauseTag COMBAT_DISABLED); each firing puts a ring on him that rides him (FollowParent), outlives him
 /// (StayAfterParentDies), grows from `min_radius` to `max_radius` over `life_ms`, and takes each enemy on its layers once
 /// past CommonAreaDamageFilter (not hidden, under ground or dash-immune): a hit of 0, and a debuff whose
-/// ActionSetCharacterLevel takes one level off while the target is above its card's first level, for 999 999 ms
-/// (outlasting the battle, so its give-back never runs). Crown towers are hit for 0 and keep their level. Radii in
-/// subtiles.
+/// ActionSetCharacterLevel takes one level off while the victim's 0-based level index is at least 1 (`down_while_level_at_least`,
+/// `character_level >= 1`), for 999 999 ms (outlasting the battle, so its give-back never runs). `character_level` is the
+/// VICTIM OBJECT's index, and every unit row is a Common object with unified level-1 values, so the floor is unified
+/// level 1 whatever the card's rarity (a level-11 champion, index 10, drops ten times; the card's own playable range does
+/// not bound it). Crown towers are hit for 0 and keep their level. Radii in subtiles.
 ///
 /// The loader refuses any other reading (a pulse that deals damage, a drop other than one level, a de-level that ends
 /// inside a battle, another filter or pause tag). Read off the table, not measured (Oracle request 27):
@@ -7251,7 +7268,6 @@ pub const UNMODELLED_KEYS: &[(&str, &str)] = &[
     ("cards[].spawn_area_unless_clone", "a Clone's copy puts no spawn area down; unmeasured"),
     ("units{}.spawn_area_unless_clone", "a Clone's copy puts no spawn area down; unmeasured"),
     ("evolutions[].evo_cage.captive_buff", "the Evo Goblin Cage's buff on its captive; unmeasured"),
-    ("evolutions[].evo_kill_heal.counts_shield", "the Evo P.E.K.K.A.'s heal counts a shield; unmeasured"),
     ("evolutions[].evo_kill_heal.flight_ms", "the Evo P.E.K.K.A.'s heal flies before it lands; unmeasured"),
     ("evolutions[].evo_net.hit_unless", "the Evo Hunter's net misses a dodging unit; unmeasured"),
     ("evolutions[].evo_spear.switch_range_milli", "the Evo Barbarians' spear switch range; unmeasured"),
@@ -8782,6 +8798,7 @@ fn stat_less(name: String, rarity: String, elixir: i32) -> CardDef {
         projectile: None,
         count: 1,
         shield_hitpoints: 0,
+        spawn_shield_pct: 100,
         crown_tower_damage_percent: 100,
         death_damage: 0,
         death_damage_radius: 0,
@@ -11693,6 +11710,7 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
         projectile,
         count: raw.count.unwrap_or(1).max(1),
         shield_hitpoints: raw.shield_hitpoints.unwrap_or(0),
+        spawn_shield_pct: 100,
         crown_tower_damage_percent: raw.crown_tower_damage_percent.unwrap_or(100),
         death_damage: raw.death_damage.unwrap_or(0),
         death_damage_radius: milli(raw.death_damage_radius_milli.unwrap_or(0)),
@@ -13751,7 +13769,7 @@ impl CardDb {
                 return refuse("a filter whose name and Clones flag disagree");
             }
             if p.levels_per_hit != Some(1) || p.down_while_level_at_least != Some(1) {
-                return refuse("a drop other than one level while above the card's first");
+                return refuse("a drop other than one level while the victim's level index is at least 1");
             }
             if pos(p.debuff_ms, "debuff time")? < DELEVEL_OUTLASTS_A_BATTLE_MS {
                 return refuse("a de-level that ends inside a battle (its give-back)");
@@ -14230,7 +14248,19 @@ impl CardDb {
                 }
             }
             let over_heal_pct = over.filter(|o| *o > 0).unwrap_or(100);
-            evo.kill_heal = Some(KillHealDef { level, below, buffs: out, flight_ms: k.flight_ms.unwrap_or(0).max(0), over_heal_pct });
+            // THE VICTIM'S SIZE LEVEL: the extractor writes the client's 0-based `HitpointsLevelIndex` as the unified
+            // level it names (index 10 = level 11). PLANT (regression) kill_heal_level_index_as_level: the index is read
+            // as a level again, one ladder step short.
+            #[cfg(clash_plant = "kill_heal_level_index_as_level")]
+            let level = level - 1;
+            evo.kill_heal = Some(KillHealDef {
+                level,
+                below,
+                buffs: out,
+                counts_shield: k.counts_shield.unwrap_or(false),
+                flight_ms: k.flight_ms.unwrap_or(0).max(0),
+                over_heal_pct,
+            });
         }
         // THE RAGE AFTER HITS on the form's own units (the Evo Barbarians'), as the Evo Battle Ram's Barbarian_EV1 has it.
         if let Some(rage) = &extra.evo_hit_rage {
@@ -15534,14 +15564,16 @@ impl CardDb {
         c.ability = Some(AbilityDef { cost: a.mana_cost, cast_ms: a.cast_ms, trigger_ms: a.trigger_delay_ms, keep_target: a.keep_current_target, effect });
         // THE SHIELD IT COMES WITH (`RawHeroForm::spawn_shield_pct`, the Hero Knight's 0): the rest is its button's to set
         // (`AbilityAction::SetShield`, which keeps the row's whole figure). Measured on client 15.535.29
-        // (sp-form-Knight-hero-s0): a Musketeer's 217 took the hero from 1766 to 1549 before the press.
+        // (sp-form-Knight-hero-s0): a Musketeer's 217 took the hero from 1766 to 1549 before the press. The row's column
+        // stays whole (`spawn_shield_pct` carries the share): the press and a stat read (state.rs `kill_heals`, the Evo
+        // P.E.K.K.A.'s victim size) take the row's ShieldHitpoints, not the share the unit is born with.
         if let Some(p) = extra.spawn_shield_pct {
             if !(0..=100).contains(&p) {
                 return Err(format!("a shield share of {p} % at the hero's creation"));
             }
             #[cfg(not(clash_plant = "shield_start_ignored"))]
             {
-                c.shield_hitpoints = c.shield_hitpoints * p / 100;
+                c.spawn_shield_pct = p;
             }
         }
         c.form_of = Some(base);
@@ -16476,6 +16508,21 @@ impl CardDb {
     /// does not exist for that rarity. Never clamps: a silently clamped level is
     /// a silently wrong battle.
     pub fn level_multiplier(&self, idx: u16, level: i32) -> Result<i32, String> {
+        self.multiplier_at(idx, level, true)
+    }
+
+    /// THE RECORD'S OWN LADDER at a unified level, with no bound by the CARD's rarity: `level_multiplier` for every
+    /// level the record's ladder has, from its base level up, however far below the card's playable range that goes.
+    /// The client's own stat rows are Rarity Common with unified level-1 bases, so a champion's object has a level 1
+    /// even though the card is played from 11 (`DelevelPulseDef`: the Evo Electro Giant's debuff runs while
+    /// `character_level >= 1`, character_level being the victim OBJECT's 0-based level index). Still never clamps: a
+    /// level below the base or past the ladder's tail is Err.
+    pub fn ladder_multiplier(&self, idx: u16, level: i32) -> Result<i32, String> {
+        self.multiplier_at(idx, level, false)
+    }
+
+    /// `level_multiplier` (`card_range`) or `ladder_multiplier` (not).
+    fn multiplier_at(&self, idx: u16, level: i32, card_range: bool) -> Result<i32, String> {
         let c = self.get(idx);
         let r = self.rarity(&c.rarity).ok_or_else(|| format!("{}: unknown rarity", c.name))?;
         // The CARD's rarity bounds the playable levels...
@@ -16488,7 +16535,7 @@ impl CardDb {
         let past = (r.tail.len() as i32).max(LEVELS_PAST_COUNT);
         #[cfg(clash_plant = "levels_past_count_refused")]
         let past = 0; // PLANT: a level past the rarity's count is refused, as before.
-        if local < 1 || local > r.level_count + past {
+        if card_range && (local < 1 || local > r.level_count + past) {
             return Err(format!(
                 "{} ({}) has no level {level} (local {local}, valid 1..={})",
                 c.name, c.rarity, r.level_count + past
@@ -16565,6 +16612,12 @@ impl CardDb {
         }
         #[allow(unreachable_code)]
         Ok(Self::scale(base, m))
+    }
+
+    /// `scaled` on the record's own ladder (`ladder_multiplier`): a stat at a unified level the record's ladder has,
+    /// whether or not the CARD is played there.
+    pub fn ladder_scaled(&self, idx: u16, level: i32, base: i32) -> Result<i32, String> {
+        Ok(Self::scale(base, self.ladder_multiplier(idx, level)?))
     }
 
     #[inline]
