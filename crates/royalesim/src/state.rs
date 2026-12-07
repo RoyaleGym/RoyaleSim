@@ -15493,7 +15493,8 @@ pub enum ScheduledAction {
         #[serde(default)]
         cost: i32,
         /// The press has started: its hero was free on a tick after the press, took its cast hold then, and the
-        /// clock has run since (`fire_scheduled`). `default` false.
+        /// clock has run since (`fire_scheduled`); or a squad member free at its group's run took its cast hold on the
+        /// run's tick, the entry written started (`fire_ability`, AbilityEffect::SquadCloak). `default` false.
         #[serde(default)]
         started: bool,
         /// The press WAITED for its hero: a Status phase read it while she was not free, so its cast hold starts after
@@ -42276,15 +42277,20 @@ impl BattleState {
                 let _ = (team, level, pos);
             }
             // THE SQUAD'S CLOAK (the Evo Archer Queen's group, the Season 90 table; card.rs `SquadCloakDef`), from the trigger:
-            //   - the run (`run_delay_ms`, 0): every living unit of her play's group on her side but herself (her Rangers,
-            //     `EvoBoard::squads`) fires its own button, as a press does but free (status.SQUAD_MEMBER_CAST =
-            //     press_path): its cast holds it from its first free tick after the run (a Ranger still deploying, stunned
-            //     or frozen waits for it), and its cloak lands its TriggerDelay after the run (`ScheduledAction::Ability`);
-            //     one that dies first takes nothing;
+            //   - the run (`run_delay_ms`, 0, which the loader requires): every living unit of her play's group on her side
+            //     but herself (her Rangers, `EvoBoard::squads`) fires its own button, as a press does but free
+            //     (status.SQUAD_MEMBER_CAST = press_path), its cloak TriggerDelay in whole ticks after its cast's first
+            //     frame, as a press's effect is (`press_ability_button`): a Ranger free at the run (`hero_free`, as
+            //     `fire_scheduled` reads a waiting press) starts its cast on the run's tick (`start_ability`), so its
+            //     cloak lands on P + 4 with hers (P the run); one still deploying, stunned or frozen starts it on its
+            //     first free tick (the waiting press's path, `ScheduledAction::Ability` unstarted, ABILITY_START_TICKS
+            //     before its TriggerDelay) and is cloaked 4 ticks on from there; one that dies first takes nothing;
             //   - her own cloak `buff_delay_ms` on (`ScheduledAction::OwnBuff`), landed as the cape is (`land_buff`), if
             //     she lives then; the delivery marker beside it is recorded, not run (RefundUntilGroupDelivered).
             // Unmeasured: the whole group's timing (combat.SQUAD_CLOAK_TRIGGER). PLANT (tests/evo_archer_queen.rs)
-            // squad_members_uncloaked: the run reaches no one, so the Rangers stay targetable.
+            // squad_members_uncloaked: the run reaches no one, so the Rangers stay targetable. PLANT (tests/evo_archer_queen.rs)
+            // squad_member_cast_next_tick: every Ranger's entry waits unstarted for the run + TriggerDelay, the earlier
+            // reading (its cast from the tick after the run, its cloak 3 ticks after that cast's first frame).
             crate::card::AbilityEffect::SquadCloak(sq) => {
                 let dt = self.cfg.calib.tick_ms.max(1);
                 #[cfg(not(clash_plant = "squad_members_uncloaked"))]
@@ -42297,9 +42303,28 @@ impl BattleState {
                         .map(|(id, _)| *id)
                         .collect();
                     for m in members {
-                        let Some(ma) = self.cfg.cards.get(self.ents.card[m.index as usize]).ability.as_ref() else { continue };
-                        let ms = whole_ticks_ms(sq.run_delay_ms, dt) + whole_ticks_ms(ma.trigger_ms, dt);
-                        self.scheduled.push(Scheduled { ms, action: ScheduledAction::Ability { hero: m, team, cost: 0, started: false, waited: false } });
+                        let Some(trigger) = self.cfg.cards.get(self.ents.card[m.index as usize]).ability.as_ref().map(|a| whole_ticks_ms(a.trigger_ms, dt)) else { continue };
+                        let i = m.index as usize;
+                        // Free now as `fire_scheduled` would find a waiting press's hero on this tick: its dash's end, and a
+                        // cube's let-go of the tick before (status.ICE_RELEASE_PRESS), read the same way.
+                        let let_go = self.ice_press_next() && self.warps.ice_freed.iter().any(|(id, t)| *id == m && *t + 1 == self.tick);
+                        #[cfg(not(clash_plant = "squad_member_cast_next_tick"))]
+                        let free = hero_free(&self.ents, &self.cfg.cards, i, self.dash_ends_now(i)) && !let_go;
+                        #[cfg(clash_plant = "squad_member_cast_next_tick")]
+                        let free = {
+                            let _ = (i, let_go);
+                            false
+                        };
+                        #[cfg(not(clash_plant = "squad_member_cast_next_tick"))]
+                        let wait = ABILITY_START_TICKS * dt + trigger;
+                        #[cfg(clash_plant = "squad_member_cast_next_tick")]
+                        let wait = whole_ticks_ms(sq.run_delay_ms, dt) + trigger;
+                        if free {
+                            self.start_ability(m);
+                            self.scheduled.push(Scheduled { ms: trigger, action: ScheduledAction::Ability { hero: m, team, cost: 0, started: true, waited: false } });
+                        } else {
+                            self.scheduled.push(Scheduled { ms: wait, action: ScheduledAction::Ability { hero: m, team, cost: 0, started: false, waited: false } });
+                        }
                     }
                 }
                 let ms = whole_ticks_ms(sq.buff_delay_ms, dt);
