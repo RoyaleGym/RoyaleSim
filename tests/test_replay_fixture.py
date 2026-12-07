@@ -2276,6 +2276,11 @@ def test_the_table_switch_sets_the_card_file_the_id_pack_and_the_census_together
         assert m.CARDS.endswith(os.path.join("derived", "cards-172612006.json"))
         assert m.RAW.endswith(os.path.join("raw", "cr-172612006", "csv_logic")), "the 17.456 client's own pack"
         assert m.CENSUS == "card_census-172612006.json"
+        m.select_table("172612006-20261207")
+        assert m.CARDS.endswith(os.path.join("derived", "cards-172612006-20261207.json"))
+        assert m.RAW.endswith(os.path.join("raw", "cr-172612006", "csv_logic")), "the 17.456 client's own pack"
+        assert m.CENSUS == "card_census-172612006-20261207.json"
+        m.select_table("172612006")
         if os.path.isdir(m.RAW):
             # its card CSVs are named *_base.csv (`id_file`); their rows are the 16.635 pack's, the King appended
             assert m.missing_id_files() == [], m.missing_id_files()

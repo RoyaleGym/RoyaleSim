@@ -26,9 +26,11 @@ def data_dir() -> Path:
     exists; a wheel runs the copy compiled into it. A Battle runs the 16.635 client's table unless calibration
     ``cards.CARD_TABLE`` names another (``royalesim.card_table_source()``): its file here is
     ``derived/cards-160635007-20261103.json``. ``derived/cards.json`` is the 15.535.29 table,
-    ``cards.CARD_TABLE = "client15535"``, and ``derived/cards-172612006.json`` the 17.456 client's,
-    ``cards.CARD_TABLE = "client172612006"`` (``royalesim.client_arms("17.456")``). A wheel's folder carries all three
-    (tools/stage_wheel_data.py).
+    ``cards.CARD_TABLE = "client15535"``, ``derived/cards-172612006.json`` the 17.456 client's,
+    ``cards.CARD_TABLE = "client172612006"`` (``royalesim.client_arms("17.456")``), and
+    ``derived/cards-172612006-20261207.json`` the same client's with its 2026-12-07 content push,
+    ``cards.CARD_TABLE = "client172612006_20261207"`` (``royalesim.client_arms("17.456-20261207")``). A wheel's folder
+    carries all four (tools/stage_wheel_data.py).
     """
     built = getattr(_native, "BUILD_DATA_DIR", None)
     if built is not None and (Path(built) / "derived" / "cards.json").is_file():

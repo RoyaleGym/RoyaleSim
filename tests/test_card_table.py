@@ -294,6 +294,7 @@ def read_text(file_name: str, embedded: str) -> str:
         ("client15535", "cards.json", "EMBEDDED_CARDS_JSON"),
         ("client160635007_20261103", "cards-160635007-20261103.json", "EMBEDDED_CARDS_160635007_20261103_JSON"),
         ("client172612006", "cards-172612006.json", "EMBEDDED_CARDS_172612006_JSON"),
+        ("client172612006_20261207", "cards-172612006-20261207.json", "EMBEDDED_CARDS_172612006_20261207_JSON"),
     ],
 )
 def test_the_battle_hashes_the_table_it_read(table, file_name, embedded):
@@ -367,5 +368,39 @@ def test_the_17456_client_runs_its_table_under_per_pulse():
     assert b.card_table() == "cards-172612006.3"
     b.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])
     alone = royalesim.Battle(None, SLOTS, calibration_overrides={KEY: json.dumps("client172612006")})
+    with pytest.raises(ValueError, match="per hit"):
+        alone.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])
+
+
+def test_the_17456_20261207_client_runs_its_table_under_per_pulse():
+    """THE 17.456 CLIENT WITH ITS 2026-12-07 CONTENT PUSH (client_arms("17.456-20261207"): its table,
+    client172612006_20261207, and per_pulse). Structure only, as the table is re-extracted from the real content: every
+    card of the 17.456 table keeps its id, a card new to the content comes after them; a battle resets under its arms
+    and is refused on its table under the shipped pulse arm; a save made on it restores in a Battle built with the same
+    arms, and in another table's Battle is refused naming that remedy."""
+    over = royalesim.client_arms("17.456-20261207")
+    assert over == {KEY: json.dumps("client172612006_20261207"), "status.BUFF_PULSE_AMOUNT": json.dumps("per_pulse")}
+
+    def names(o: dict) -> list[str]:
+        b = royalesim.Battle(None, SLOTS, calibration_overrides=o)
+        return [row[0] for row in json.loads(b.catalogue_json())]
+
+    new, old = names(over), names(royalesim.client_arms("17.456"))
+    assert len(old) > 100, len(old)
+    assert new[: len(old)] == old, "card ids are fixed, append only"
+    b = royalesim.Battle(None, SLOTS, calibration_overrides=over)
+    assert b.card_table() == "cards-172612006-20261207.1"
+    assert royalesim.Battle(None, SLOTS, calibration_overrides=royalesim.client_arms("17.456")).card_table() == (
+        "cards-172612006.3"), "the 17.456 arm keeps its own table"
+    b.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])
+    b.step([], 20)
+    blob, h = b.save(), b.state_hash()
+    again = royalesim.Battle(None, SLOTS, calibration_overrides=over)
+    again.load(blob)
+    assert again.state_hash() == h, "a save made on it restores on it"
+    with pytest.raises(ValueError, match="card table client172612006_20261207") as e:
+        battle(None).load(blob)
+    assert 'calibration_overrides=royalesim.client_arms("17.456-20261207")' in str(e.value), str(e.value)
+    alone = royalesim.Battle(None, SLOTS, calibration_overrides={KEY: json.dumps("client172612006_20261207")})
     with pytest.raises(ValueError, match="per hit"):
         alone.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])

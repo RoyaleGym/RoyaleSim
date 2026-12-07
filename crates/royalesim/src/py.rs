@@ -601,6 +601,7 @@ pub struct Battle {
 const FLIGHT_15535_JSON: &str = include_str!("../../../data/derived/flight-15.535.json");
 const FLIGHT_160635007_20261103_JSON: &str = include_str!("../../../data/derived/flight-160635007-20261103.json");
 const FLIGHT_172612006_JSON: &str = include_str!("../../../data/derived/flight-172612006.json");
+const FLIGHT_172612006_20261207_JSON: &str = include_str!("../../../data/derived/flight-172612006-20261207.json");
 
 /// The flight columns of `table`'s client, or None for a table that has none (client160402017, read from a checkout only).
 fn flight_text(table: crate::state::CardTable) -> Option<&'static str> {
@@ -608,6 +609,7 @@ fn flight_text(table: crate::state::CardTable) -> Option<&'static str> {
         crate::state::CardTable::Client15535 => Some(FLIGHT_15535_JSON),
         crate::state::CardTable::Client160635007Nov03 => Some(FLIGHT_160635007_20261103_JSON),
         crate::state::CardTable::Client172612006 => Some(FLIGHT_172612006_JSON),
+        crate::state::CardTable::Client172612006Dec07 => Some(FLIGHT_172612006_20261207_JSON),
         crate::state::CardTable::Client160402017Install => None,
     }
 }
@@ -2033,12 +2035,14 @@ fn table_mismatch(saved: crate::state::CardTable, mine: crate::state::CardTable,
             mine.version(),
         );
     }
-    // The 17.456 table runs only under its client's arms (its buffs are per hit): name those, so the Battle the remedy
-    // builds can also reset, not only restore.
-    let remedy = if saved == crate::state::CardTable::Client172612006 {
-        "calibration_overrides=royalesim.client_arms(\"17.456\")".to_string()
-    } else {
-        format!(r#"calibration_overrides={{"cards.CARD_TABLE": "\"{}\""}}"#, saved.calibration_name())
+    // The 17.456 tables run only under their client's arms (their buffs are per hit): name those, so the Battle the
+    // remedy builds can also reset, not only restore.
+    let remedy = match saved {
+        crate::state::CardTable::Client172612006 => "calibration_overrides=royalesim.client_arms(\"17.456\")".to_string(),
+        crate::state::CardTable::Client172612006Dec07 => {
+            "calibration_overrides=royalesim.client_arms(\"17.456-20261207\")".to_string()
+        }
+        _ => format!(r#"calibration_overrides={{"cards.CARD_TABLE": "\"{}\""}}"#, saved.calibration_name()),
     };
     format!(
         "snapshot was saved on card table {} ({}){older}, and this Battle runs card table {} ({}): a save is restored \
@@ -2244,7 +2248,7 @@ impl Battle {
     /// The `version` of the card table this object's battles run (calibration cards.CARD_TABLE):
     /// "cards-160635007-20261103.2" for the 16.635 client's (the default since RoyaleSim 0.1.65), "cards-15535.1" for the
     /// 15.535.29 table, "cards-160402017.1" for the 160402017 client's install-time table, "cards-172612006.3" for the
-    /// 17.456 client's.
+    /// 17.456 client's, "cards-172612006-20261207.1" for the 17.456 client's with its 2026-12-07 content push.
     fn card_table(&self) -> String {
         self.cards.version.clone()
     }
@@ -3314,7 +3318,8 @@ fn card_table_source() -> PyResult<String> {
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S SETUP (client_arms.rs `client_overrides`): a dict of
 /// `section.KEY` -> JSON value to pass as a Battle's `calibration_overrides`. "16.635" (or any "16.635.<build>") gives
 /// {}: the ledger is that client's. "17.456" (or any "17.456.<build>") gives its table and the pulse arm its per-hit
-/// buffs need (cards.CARD_TABLE = client172612006, status.BUFF_PULSE_AMOUNT = per_pulse), unmeasured. The older
+/// buffs need (cards.CARD_TABLE = client172612006, status.BUFF_PULSE_AMOUNT = per_pulse), unmeasured; "17.456-20261207"
+/// gives the table of that client's 2026-12-07 content push (client172612006_20261207) with per_pulse. The older
 /// clients ("15.535.29", "16.402") are a ValueError naming the release that removed their mechanics; so is any other
 /// client, naming the known ones.
 #[pyfunction]
@@ -3345,10 +3350,12 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("EMBEDDED_CARDS_JSON", crate::card::EMBEDDED_CARDS_JSON)?;
     m.add("EMBEDDED_CARDS_160635007_20261103_JSON", crate::card::EMBEDDED_CARDS_160635007_20261103_JSON)?;
     m.add("EMBEDDED_CARDS_172612006_JSON", crate::card::EMBEDDED_CARDS_172612006_JSON)?;
+    m.add("EMBEDDED_CARDS_172612006_20261207_JSON", crate::card::EMBEDDED_CARDS_172612006_20261207_JSON)?;
     // each table's flight columns, so tests/test_ledger_build_step.py can tell a stale build from the files on disk
     m.add("EMBEDDED_FLIGHT_15535_JSON", FLIGHT_15535_JSON)?;
     m.add("EMBEDDED_FLIGHT_160635007_20261103_JSON", FLIGHT_160635007_20261103_JSON)?;
     m.add("EMBEDDED_FLIGHT_172612006_JSON", FLIGHT_172612006_JSON)?;
+    m.add("EMBEDDED_FLIGHT_172612006_20261207_JSON", FLIGHT_172612006_20261207_JSON)?;
     #[cfg(feature = "checkout-data")]
     m.add("BUILD_DATA_DIR", BUILD_DATA_DIR)?;
     m.add_function(wrap_pyfunction!(card_table_source, m)?)?;
@@ -3378,7 +3385,13 @@ mod tests {
     fn buff_kinds_name_every_buff_a_row_can_carry() {
         use crate::state::CardTable as T;
         let mut groups = 0;
-        for (t, label) in [(T::Client15535, "15.535"), (T::Client160402017Install, "16.402"), (T::Client160635007Nov03, "16.635"), (T::Client172612006, "17.456")] {
+        for (t, label) in [
+            (T::Client15535, "15.535"),
+            (T::Client160402017Install, "16.402"),
+            (T::Client160635007Nov03, "16.635"),
+            (T::Client172612006, "17.456"),
+            (T::Client172612006Dec07, "17.456-20261207"),
+        ] {
             let db = CardDb::load_table(t).unwrap_or_else(|e| panic!("{label}: {e}"));
             assert_eq!(db.buff_names.len(), db.buffs.len(), "{label}: a buff without a name");
             let kinds = buff_kinds_of(&db);

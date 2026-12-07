@@ -25,8 +25,9 @@
 //! 15.535.29 one: data/derived/cards-160635007-20261103.json, the 16.635 table every Battle runs with no override since
 //! RoyaleSim 0.1.65 (cards.CARD_TABLE = client160635007_20261103), and data/derived/cards-172612006.json, the 17.456
 //! one (client172612006), which follows each content update in place, so an update that moves a row moves its list
-//! in the same change. Each list belongs to one table `version`. This file does not go through `common::cards()`,
-//! which panics without cards.json: a table that is absent, or that holds another
+//! in the same change, and data/derived/cards-172612006-20261207.json, the same client's table with its 2026-12-07
+//! content push (client172612006_20261207). Each list belongs to one table `version`. This file does not go through
+//! `common::cards()`, which panics without cards.json: a table that is absent, or that holds another
 //! version, is SKIPPED LOUDLY instead. The skip is one line on stderr, written past
 //! the harness's output capture so that it shows in a passing run too, naming the
 //! file. Under CI, which writes both tables, a skip is a failure.
@@ -46,7 +47,10 @@
 //!   5. `a_first_clause_ends_at_a_colon_or_semicolon_outside_parentheses`;
 //!   6. `the_16635_table_loads_exactly_the_pinned_rows`: the same over the 16.635 table, the default catalogue of
 //!      every Battle with no override, so its list is that catalogue's ids;
-//!   7. `the_17456_table_loads_exactly_the_pinned_rows`: the same over the 17.456 table.
+//!   7. `the_17456_table_loads_exactly_the_pinned_rows`: the same over the 17.456 table;
+//!   8. `the_17456_20261207_table_loads_exactly_the_pinned_rows`: the same over the 17.456 table with its 2026-12-07
+//!      content push. Its lists were pinned from a stand-in of that content (the 2026-12-03 content, so they are the
+//!      17.456 table's), and are re-pinned from the real 2026-12-07 content when the table is re-extracted from it.
 //!
 //! 3, 4 and 5 need no table. 6 and 7 were pinned after their tables landed (RoyaleSim 0.1.66), from the loader of
 //! that day: they guard every later change, not the landing itself.
@@ -111,6 +115,14 @@ const TABLE_17456: Table = Table {
     version: "cards-172612006.3",
     make: "committed; tools/extract_cards.py --vintage 172612006 writes it",
     tag: "17456",
+};
+
+const TABLE_17456_20261207: Table = Table {
+    test: "the_17456_20261207_table_loads_exactly_the_pinned_rows",
+    file: "cards-172612006-20261207.json",
+    version: "cards-172612006-20261207.1",
+    make: "committed; tools/extract_cards.py --vintage 172612006-20261207 writes it",
+    tag: "17456_20261207",
 };
 
 /// A table's two lists.
@@ -900,6 +912,168 @@ const REJECTED_17456: &[(&str, &str)] = &[
     ("SuperHogRider", "units.SantaPresent"),
 ];
 
+/// cards-172612006-20261207.json at `version` cards-172612006-20261207.1, FNV-1a 64 c60e93e27361f250: 146
+/// rows load (the towers last) and 2 are refused. PINNED FROM A STAND-IN: the 2026-12-03 content in place of the
+/// 2026-12-07 one, so the lists are the 17.456 table's; re-pinned from the real 2026-12-07 content (the digest, the
+/// counts and both lists) when the table is re-extracted from it.
+const PIN_17456_20261207: Option<Pin> = Some(Pin { loadable: LOADABLE_17456_20261207, rejected: REJECTED_17456_20261207 });
+
+// re-pinned from the real 2026-12-07 content
+const LOADABLE_17456_20261207: &[&str] = &[
+    "Knight",
+    "Archer",
+    "Goblins",
+    "Giant",
+    "Pekka",
+    "Minions",
+    "Balloon",
+    "Witch",
+    "Barbarians",
+    "Golem",
+    "Skeletons",
+    "Valkyrie",
+    "SkeletonArmy",
+    "Bomber",
+    "Musketeer",
+    "BabyDragon",
+    "Prince",
+    "Wizard",
+    "MiniPekka",
+    "SpearGoblins",
+    "GiantSkeleton",
+    "HogRider",
+    "MinionHorde",
+    "IceWizard",
+    "RoyalGiant",
+    "SkeletonWarriors",
+    "Princess",
+    "DarkPrince",
+    "ThreeMusketeers",
+    "LavaHound",
+    "IceSpirits",
+    "FireSpirits",
+    "Miner",
+    "ZapMachine",
+    "Bowler",
+    "RageBarbarian",
+    "BattleRam",
+    "InfernoDragon",
+    "IceGolemite",
+    "MegaMinion",
+    "BlowdartGoblin",
+    "GoblinGang",
+    "ElectroWizard",
+    "AngryBarbarians",
+    "Hunter",
+    "AxeMan",
+    "Assassin",
+    "RoyalRecruits",
+    "DarkWitch",
+    "Bats",
+    "Ghost",
+    "RamRider",
+    "MiniSparkys",
+    "Rascals",
+    "MovingCannon",
+    "MegaKnight",
+    "SkeletonBalloon",
+    "DartBarrell",
+    "Wallbreakers",
+    "RoyalHogs",
+    "GoblinGiant",
+    "Fisherman",
+    "EliteArcher",
+    "ElectroDragon",
+    "Firecracker",
+    "MightyMiner",
+    "SuperWitch",
+    "ElixirGolem",
+    "BattleHealer",
+    "SkeletonKing",
+    "SuperLavaHound",
+    "SuperEliteArcher",
+    "ArcherQueen",
+    "GoldenKnight",
+    "SuperIceGolemite",
+    "Monk",
+    "SuperArcher",
+    "RoyalRecruits_Chess",
+    "SkeletonDragons",
+    "SuperHogRiderTerry",
+    "SuperMiniPekka",
+    "WitchMother",
+    "ElectroSpirit",
+    "ElectroGiant",
+    "PrinceBuff",
+    "Phoenix",
+    "LittlePrince",
+    "TriWizards",
+    "GoblinDemolisher",
+    "GoblinMachine",
+    "SuspiciousBush",
+    "SuperKnight",
+    "Goblinstein",
+    "SkeletonWarriors_SpookyChess",
+    "GiantBuffer",
+    "Berserker",
+    "BossBandit",
+    "MergeMaiden_Normal",
+    "MergeMaiden_Mounted",
+    "Ronin",
+    "MinionGiant",
+    "Cannon",
+    "GoblinHut",
+    "Mortar",
+    "InfernoTower",
+    "BombTower",
+    "BarbarianHut",
+    "Tesla",
+    "Elixir Collector",
+    "Xbow",
+    "Tombstone",
+    "FirespiritHut",
+    "BarbarianLauncher",
+    "GoblinCage",
+    "GoblinDrill",
+    "GoblinPartyHut",
+    "GoblinRocketSilo",
+    "Fireball",
+    "Arrows",
+    "Rage",
+    "Rocket",
+    "GoblinBarrel",
+    "Freeze",
+    "Mirror",
+    "Lightning",
+    "Zap",
+    "Poison",
+    "Graveyard",
+    "Log",
+    "Tornado",
+    "Clone",
+    "Earthquake",
+    "BarbLog",
+    "Heal",
+    "Snowball",
+    "RoyalDelivery",
+    "GlobalClone",
+    "GoblinPartyRocket",
+    "WarmSpell",
+    "DarkMagic",
+    "GoblinCurse",
+    "MergeMaiden",
+    "Vines",
+    "BarbarianKing",
+    "PrincessTower",
+    "KingTower",
+];
+
+// re-pinned from the real 2026-12-07 content
+const REJECTED_17456_20261207: &[(&str, &str)] = &[
+    ("GlobalLightning", "area effect Event_Global_Lightning_Charge1 runs an action graph this loader does not read (ActionSpawnToLocation; spawns AreaEffectType:Event_Global_Lightning_Strike)"),
+    ("SuperHogRider", "units.SantaPresent"),
+];
+
 #[test]
 fn the_16635_table_loads_exactly_the_pinned_rows() {
     check_table(&TABLE_16635, PIN_16635.as_ref());
@@ -908,6 +1082,11 @@ fn the_16635_table_loads_exactly_the_pinned_rows() {
 #[test]
 fn the_17456_table_loads_exactly_the_pinned_rows() {
     check_table(&TABLE_17456, PIN_17456.as_ref());
+}
+
+#[test]
+fn the_17456_20261207_table_loads_exactly_the_pinned_rows() {
+    check_table(&TABLE_17456_20261207, PIN_17456_20261207.as_ref());
 }
 
 // ---------------------------------------------------------------------------

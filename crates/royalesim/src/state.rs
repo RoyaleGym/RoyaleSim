@@ -6550,6 +6550,12 @@ calib_enum!(
         /// `EMBEDDED_CARDS_172612006_JSON`. `client_arms("17.456")` selects it with per_pulse; a battle on it under
         /// another pulse arm is refused (`BattleState::try_new`).
         Client172612006 = "client172612006",
+        /// The 17.456 client's table with its 2026-12-07 content push (build 172612006, the Season 90 balance content:
+        /// buffs per hit, read under status.BUFF_PULSE_AMOUNT = per_pulse; the 17.456 table's card ids, a card new to
+        /// that content appended), data/derived/cards-172612006-20261207.json, `EMBEDDED_CARDS_172612006_20261207_JSON`.
+        /// `client_arms("17.456-20261207")` selects it with per_pulse; a battle on it under another pulse arm is refused
+        /// (`BattleState::try_new`). The 17.456 table (client172612006) keeps its 2026-12-03 content.
+        Client172612006Dec07 = "client172612006_20261207",
     }
 );
 
@@ -6563,6 +6569,7 @@ impl CardTable {
             (c::CARDS_160402017_INSTALL_VERSION, CardTable::Client160402017Install),
             (c::CARDS_160635007_20261103_VERSION, CardTable::Client160635007Nov03),
             (c::CARDS_172612006_VERSION, CardTable::Client172612006),
+            (c::CARDS_172612006_20261207_VERSION, CardTable::Client172612006Dec07),
         ]
         .into_iter()
         .find(|(version, _)| *version == v)
@@ -6577,6 +6584,7 @@ impl CardTable {
             CardTable::Client160402017Install => c::CARDS_160402017_INSTALL_VERSION,
             CardTable::Client160635007Nov03 => c::CARDS_160635007_20261103_VERSION,
             CardTable::Client172612006 => c::CARDS_172612006_VERSION,
+            CardTable::Client172612006Dec07 => c::CARDS_172612006_20261207_VERSION,
         }
     }
 
@@ -6587,6 +6595,7 @@ impl CardTable {
             CardTable::Client160402017Install => "client160402017",
             CardTable::Client160635007Nov03 => "client160635007_20261103",
             CardTable::Client172612006 => "client172612006",
+            CardTable::Client172612006Dec07 => "client172612006_20261207",
         }
     }
 }
@@ -46600,6 +46609,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    blob saved before it deserializes and hashes as it did.
 /// 20, unchanged, cards.CARD_TABLE client172612006 (the 17.456 client's table): a new arm, no new state, so a blob saved
 ///    before it deserializes and hashes as it did.
+/// 20, unchanged, cards.CARD_TABLE client172612006_20261207 (the 17.456 client's table with its 2026-12-07 content
+///    push): a new arm, no new state, so a blob saved before it deserializes and hashes as it did.
 /// 20, unchanged, match.BATTLE_END: Calib gained battle_end (serde default the old arm, rules), no new state (read at
 ///    each Judge phase), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle
 ///    at the old arm.
@@ -48846,13 +48857,14 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
 /// The card table `t` names (cards.CARD_TABLE, card.rs `CardDb::load_table`), loaded once per process, for
 /// `BattleState::load`.
 fn repo_cards(t: CardTable) -> Result<Arc<CardDb>, String> {
-    static CELLS: [OnceLock<Result<Arc<CardDb>, String>>; 4] =
-        [OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new()];
+    static CELLS: [OnceLock<Result<Arc<CardDb>, String>>; 5] =
+        [OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new()];
     let i = match t {
         CardTable::Client15535 => 0,
         CardTable::Client160402017Install => 1,
         CardTable::Client160635007Nov03 => 2,
         CardTable::Client172612006 => 3,
+        CardTable::Client172612006Dec07 => 4,
     };
     CELLS[i].get_or_init(|| CardDb::load_table(t).map(Arc::new)).clone()
 }

@@ -2,7 +2,8 @@
 
 WHAT THIS PINS. The engine models client 16.635: `royalesim.client_arms("16.635")` is {} (the ledger is that client's).
 The older clients' own mechanics were removed in RoyaleSim 0.1.62, so asking for "15.535.29" or "16.402" is a
-ValueError naming that release, and an unknown client is a ValueError naming the known one.
+ValueError naming that release, and an unknown client is a ValueError naming the known one. "17.456-20261207" (exactly)
+selects the table of the 17.456 client's 2026-12-07 content push with per_pulse; "17.456" keeps its own pair.
 
 PLANTS. None.
 """
@@ -35,3 +36,14 @@ def test_an_unknown_client_is_refused():
 def test_the_17456_client_selects_its_table_and_per_pulse(name):
     assert royalesim.client_arms(name) == {"cards.CARD_TABLE": '"client172612006"',
                                            "status.BUFF_PULSE_AMOUNT": '"per_pulse"'}
+
+
+def test_the_17456_20261207_client_selects_its_own_table_and_per_pulse():
+    assert royalesim.client_arms("17.456-20261207") == {"cards.CARD_TABLE": '"client172612006_20261207"',
+                                                        "status.BUFF_PULSE_AMOUNT": '"per_pulse"'}
+
+
+@pytest.mark.parametrize("bad", ["17.456-20261207.1", "17.456-20261208", "17.0"])
+def test_an_unknown_client_names_the_20261207_key(bad):
+    with pytest.raises(ValueError, match=r'known clients.*"17\.456-20261207"'):
+        royalesim.client_arms(bad)

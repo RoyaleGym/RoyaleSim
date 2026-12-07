@@ -5,11 +5,14 @@
 //!   2. the older clients (15.535, 16.402, any build of either) are refused, the error naming the release that removed
 //!      their mechanics and the client the engine models;
 //!   3. any other name is refused, the error naming the known client;
-//!   4. "17.456" and any 17.456 build select that client's table and the pulse arm its per-hit buffs need.
+//!   4. "17.456" and any 17.456 build select that client's table and the pulse arm its per-hit buffs need;
+//!   5. "17.456-20261207", exactly, selects the table of that client's 2026-12-07 content push and per_pulse, ahead of
+//!      the "17.456" branch, which keeps its own pair for "17.456" and every "17.456.<digits>" build; every error that
+//!      lists the known clients names it.
 //!
 //! PLANTS: none.
 
-use royalesim::client_arms::{client_overrides, CLIENT, CLIENT_17456};
+use royalesim::client_arms::{client_overrides, CLIENT, CLIENT_17456, CLIENT_17456_20261207};
 use royalesim::removed_arms::ARMS_REMOVED_IN;
 
 /// (1)
@@ -35,6 +38,34 @@ fn the_17456_client_selects_its_table_and_per_pulse() {
     for bad in ["17.456.", "17.4561", "17.45"] {
         let err = client_overrides(bad).expect_err(bad);
         assert!(err.contains("known clients") && err.contains(CLIENT_17456), "{bad}: {err}");
+    }
+}
+
+/// (5)
+#[test]
+fn the_17456_20261207_client_selects_its_own_table_and_per_pulse() {
+    assert_eq!(CLIENT_17456_20261207, "17.456-20261207");
+    let o = client_overrides("17.456-20261207").expect("17.456-20261207");
+    let want = [("cards.CARD_TABLE", "\"client172612006_20261207\""), ("status.BUFF_PULSE_AMOUNT", "\"per_pulse\"")];
+    assert_eq!(o.len(), want.len(), "{o:?}");
+    for (k, v) in want {
+        assert_eq!(o.get(k).map(String::as_str), Some(v), "{k}");
+    }
+    // "17.456" and its builds keep their own pair exactly
+    for name in ["17.456", "17.456.261206", "17.456.20261207"] {
+        let o = client_overrides(name).expect(name);
+        assert_eq!(o.get("cards.CARD_TABLE").map(String::as_str), Some("\"client172612006\""), "{name}");
+        assert_eq!(o.len(), 2, "{name}: {o:?}");
+    }
+    // the name is exact
+    for bad in ["17.456-20261207.1", "17.456-2026120", "17.456-", "17.456-20261208", " 17.456-20261207"] {
+        let err = client_overrides(bad).expect_err(bad);
+        assert!(err.contains("known clients") && err.contains(CLIENT_17456_20261207), "{bad}: {err}");
+    }
+    // every refusal that lists the known clients names it
+    for bad in ["17.0", "15.535.29", "16.402"] {
+        let err = client_overrides(bad).expect_err(bad);
+        assert!(err.contains(&format!("{CLIENT_17456_20261207:?}")), "{bad}: {err}");
     }
 }
 

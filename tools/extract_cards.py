@@ -522,6 +522,35 @@ VINTAGES = {
         per_hit_buffs=True,
         keeps_order_of="cards-160635007-20261103.json",
     ),
+    # THE 17.456 CLIENT (build 172612006) WITH ITS 2026-12-07 CONTENT PUSH, the Season 90 balance content: the same
+    # install-time pack with the 2026-12-07 server content update laid over it (data/raw/cr-172612006-20261207). A table
+    # of its own beside the 17.456 one above, which keeps its 2026-12-03 content; its card ids are that table's (the
+    # Barbarian King keeps his place), and a card new to this content goes after them.
+    "172612006-20261207": Vintage(
+        key="172612006-20261207",
+        raw=ROOT / "data" / "raw" / "cr-172612006" / "csv_logic",
+        update=ROOT / "data" / "raw" / "cr-172612006-20261207" / "csv_logic",
+        version="cards-172612006-20261207.1",
+        warning=(
+            "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with its 2026-12-07 Season 90 content "
+            "update; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT SPEC: the "
+            "columns are the client's, what the engine does with each is calibration.json's. Stats are UNIFIED "
+            "LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML rows; "
+            "evolutions and hero forms are excluded from `cards`."
+        ),
+        source="Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-07 content update "
+        "laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
+        vintage="172612006 client (17.456), with its 2026-12-07 Season 90 content push",
+        roster_dating="The build is in the files (MANIFEST.json build 172612006); the content is the 17.456 client's "
+                      "2026-12-07 Season 90 content push.",
+        sources=SOURCES_17456,
+        overlays=OVERLAYS_16402,
+        character_dirs=("characters", "events"),
+        filters_format=True,
+        forms_16635=True,
+        per_hit_buffs=True,
+        keeps_order_of="cards-172612006.json",
+    ),
 }
 # The 15.535 file became the default once it passed every gate (cargo test, clippy,
 # tools/check_data.py).
