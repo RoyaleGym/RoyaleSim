@@ -3,6 +3,17 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.68 (2026-12-07)
+
+- A new card table: the 17.456 client's with its 2026-12-07 Season 90 content push.
+  `calibration_overrides=royalesim.client_arms("17.456-20261207")` runs it (`cards.CARD_TABLE =
+  "client172612006_20261207"` with `status.BUFF_PULSE_AMOUNT = "per_pulse"`); `card_table()` on it returns
+  `"cards-172612006-20261207.1"`. Every card keeps its 17.456 id, and a card new to that content comes after them.
+  Like the 17.456 table, it raises ValueError at `reset` under any other pulse arm.
+- Nothing else changes: `client_arms("17.456")` and every `"17.456.<build>"` still run the `"client172612006"` table
+  (`"cards-172612006.3"`), and the other tables, the default and saves are as in 0.1.67. The error for an unknown
+  client now also names `"17.456-20261207"`.
+
 ## 0.1.67 (2026-12-04)
 
 - `Battle.progress_json()` gains an `areas` list: what the engine runs without a spell object (the Evo Tesla's ring,
