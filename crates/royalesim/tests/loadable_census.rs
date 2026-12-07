@@ -912,10 +912,12 @@ const REJECTED_17456: &[(&str, &str)] = &[
     ("SuperHogRider", "units.SantaPresent"),
 ];
 
-/// cards-172612006-20261207.json at `version` cards-172612006-20261207.1, FNV-1a 64 c60e93e27361f250: 146
+/// cards-172612006-20261207.json at `version` cards-172612006-20261207.1, FNV-1a 64 e87fa947fc69cfe3: 146
 /// rows load (the towers last) and 2 are refused. PINNED FROM A STAND-IN: the 2026-12-03 content in place of the
 /// 2026-12-07 one, so the lists are the 17.456 table's; re-pinned from the real 2026-12-07 content (the digest, the
-/// counts and both lists) when the table is re-extracted from it.
+/// counts and both lists) when the table is re-extracted from it. The digest moved with the Evo Archer Queen (an
+/// `evolutions` record and the globals' EVO_CHAMPION_SLOT_TRANSFORM_ENABLED, this table's alone); an evolution is no
+/// row of these lists, so they did not.
 const PIN_17456_20261207: Option<Pin> = Some(Pin { loadable: LOADABLE_17456_20261207, rejected: REJECTED_17456_20261207 });
 
 // re-pinned from the real 2026-12-07 content

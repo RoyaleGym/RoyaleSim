@@ -2369,7 +2369,9 @@ impl Battle {
     /// (state.rs `scenario_spawn_batch`). A bad spec is reported by its list entry.
     /// `forms`: [blue, red], each empty or parallel to its deck: 0 the base card, 1 its evolution, 2 its hero form
     /// (module doc, EVOLVED AND HERO FORMS; state.rs `BattleConfig::forms`, which checks them). None plays every card
-    /// as itself.
+    /// as itself. On a table whose globals set EVO_CHAMPION_SLOT_TRANSFORM_ENABLED (the Season 90 table,
+    /// `client_arms("17.456-20261207")`) a deck with an evolved champion (the Evo Archer Queen) holds at most one more
+    /// evolution, hero or champion beside it, else the reset is refused naming that global (match.EVO_CHAMPION_SLOT).
     /// `levels`: [blue, red], each empty or parallel to its deck: the unified level of each deck card (a real deck's
     /// cards each have their own). `tower_levels`: [blue, red], each side's crown towers' level. None plays both sides
     /// at the object's `card_level()` and `tower_level()`, as before.

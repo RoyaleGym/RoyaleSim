@@ -1039,6 +1039,16 @@
       "meaning": "Whether a unit an arc pull carries is a target for ground-only attackers. airborne: not from its first step to its landing. ground: it stays one.",
       "promotion_rules": "A client 17.456 capture of a pulled unit held by a ground-only attacker: the frame the attacker lets it go, against the arc's first step.",
       "engine": "state.rs pull_air_slots, merged into TargetCtx::upper_air in the Target phase, read with only() in Calib::from_json; tests/barbarian_king.rs."
+    },
+    "CLOAK_AREA_DAMAGE": {
+      "value": "lands",
+      "candidates": ["lands", "row_flag"],
+      "status": "hypothesis",
+      "confidence": "LOW: no capture of the Season 90 content exists; the engine's carried-invisibility rule is taken for the Rangers.",
+      "provenance": "A carried Invisible buff hides its carrier from targeting (target.rs invisible_at; the base Archer Queen's cape, measured on client 15.535.29: every enemy dropped her) and the engine lands area damage on it all the same (status.rs), a reading the base Queen's row agrees with (AllowAreaDmgWhenInvisible) and no capture has tested. Her Evo row extends hers and keeps the column; the Ranger's own row (ArcherQueen_EV1_Ranger) sets no AllowAreaDmgWhenInvisible. lands takes the engine's rule for every carrier: a cloaked Ranger takes area damage as she does. row_flag would keep area damage off a cloaked unit whose row leaves the column unset (the loader refuses that idle-invisibility shape elsewhere, card.rs).",
+      "meaning": "Whether area damage lands on a cloaked Ranger. lands: as on any buff-invisible carrier. row_flag: only where its row sets AllowAreaDmgWhenInvisible.",
+      "promotion_rules": "A capture of the Season 90 content: an area spell (an Arrows, a Fireball) cast on a cloaked Ranger, its hitpoints on the landing frame.",
+      "engine": "target.rs invisible_at and status.rs area damage (unchanged), read with only() in Calib::from_json; tests/evo_archer_queen.rs."
     }
   },
   "collision": {
@@ -4023,6 +4033,16 @@
       "meaning": "The tick the Barbarian King's button puts its pull and slash areas down, from the press. early_trigger: the cast's start + TriggerDelay, less a tick. whole_ticks: the cast's start + TriggerDelay.",
       "promotion_rules": "A client 17.456 capture of a free Barbarian King's press: the first frame a pulled unit moves, or the slash's damage, against the press tick, read through status.ARC_PULL_CLOCK and spells.OFFSET_ONE_HIT_AREA.",
       "engine": "state.rs press_ability_button (EARLY_TRIGGER_TICKS for AbilityEffect::ArcPull), read with only() in Calib::from_json; tests/barbarian_king.rs."
+    },
+    "SQUAD_CLOAK_TRIGGER": {
+      "value": "early_trigger",
+      "candidates": ["early_trigger", "whole_ticks"],
+      "status": "hypothesis",
+      "confidence": "LOW: no capture of the 17.456 client's Season 90 content (2026-12-07) exists yet; the champions' measured early trigger and the base cape's measured landing are taken for the Evo Archer Queen's group.",
+      "provenance": "The Season 90 table's ArcherQueen_EV1_Ability (characters/archer_queen_ev1.toml: CastTime 933, TriggerDelay 50, the base Queen's 200) runs its effect from an OnActivationAction group (ArcherQueen_EV1_Ability_Start_Group: the run over her group at 0, her own cloak and the delivery marker at 200), as the Little Prince's, the Skeleton King's, Goblinstein's, the Mighty Miner's, the Boss Bandit's and the Barbarian King's buttons do, and each measured one landed EARLY_TRIGGER_TICKS (one tick) before the cast's start + TriggerDelay (clients 15.535.29 and 16.402; state.rs press_ability_button). early_trigger takes that for her: the group runs on P + 0 (P the cast's first frame) and her cloak and her Rangers' land 200 ms on, on P + 4, the tick the base cape was measured on (sp-champ-ArcherQueen-s0, client 15.535.29). whole_ticks would run the group on P + 1 and land the cloaks on P + 5.",
+      "meaning": "The tick the Evo Archer Queen's button runs its group (her Rangers' buttons fire) and so the tick her cloak and theirs land, from the press. early_trigger: the cast's start + TriggerDelay, less a tick. whole_ticks: the cast's start + TriggerDelay.",
+      "promotion_rules": "A capture of the Season 90 content's Evo Archer Queen pressed while free: the first frame no enemy holds her and each Ranger, against the press tick.",
+      "engine": "state.rs press_ability_button (EARLY_TRIGGER_TICKS for AbilityEffect::SquadCloak), fire_ability (the group), read with only() in Calib::from_json; tests/evo_archer_queen.rs."
     }
   },
   "match": {
@@ -4422,6 +4442,16 @@
       "open": "The hand a user observes on the live client cycles at the run: the client shows a waiting play's card in its slot until the play runs, where the engine's hand under client16635_cycles_at_touch has cycled at the touch. A play refused at its run (its point refused then; no recorded play was) keeps its card in the hand on the client, while under client16635_cycles_at_touch the card has already cycled. A Mirror tapped while a play waits is costed at its touch from the last play that ran, under both arms. The il-mg-16635 replays run without a command delay, so this key does not move them. Client 15.535.29 unread.",
       "promotion_rules": "client16635_cycles_at_touch SHIPS for clients 16.402 and 16.635 since parity r105 (2026-12-01; held by parity r102 until RoyaleGym read a play's card and elixir from the engine's run reports, which RoyaleGym 0.1.33 does). Before: The test file passes. Score client16635_cycles_at_touch by override on the play-stream battles (Live's 16.635 battles and the 400 recorded ones). Registered prediction: the 3 Live battles whose first parting is a refused play (t336, t385, t614) and the 27 recorded ones part later, and no battle parts earlier: a battle with no play of a card brought in by a waiting play is unchanged.",
       "engine": "state.rs `deploy_slot` (the delayed branch's `touch_cycle`), `run_due_commands` (`deploy_touched`), `resolve_card` (resolve_play's resolution from a card) and `delayed_play_cycles_at_touch`, selected by Calib::delayed_play_hand; tests/delayed_play_hand.rs."
+    },
+    "EVO_CHAMPION_SLOT": {
+      "value": "one_more_special",
+      "candidates": ["one_more_special", "unchecked"],
+      "status": "hypothesis",
+      "confidence": "LOW: no row states the merge; the global names the switch and the client's text the rule.",
+      "provenance": "The 172612006 install pack's globals.csv sets EVO_CHAMPION_SLOT_TRANSFORM_ENABLED = TRUE (absent from every 160635007 file; the 12-03 and 12-07 updates carry no globals.csv), read on the Season 90 table alone (tools/extract_cards.py GLOBALS_SEASON90_ONLY; card.rs CardGlobals::evo_champion_slot_transform). loadout.toml gives the ladder's slot counts (EvoSlots 1, HeroSlots 1, FlexSlots 1, as on 16.635) and card_forms.toml only the champion evolution's frame art. one_more_special reads the switch as the client describes it: an evolved champion takes the champion's slot and the deck's other special slots merge into one, so beside it at most one more evolution, hero or champion. unchecked would leave the deck's forms to the existing checks (a hero once per card, at most ABILITY_BUTTONS buttons).",
+      "meaning": "The deck rule on a table whose EVO_CHAMPION_SLOT_TRANSFORM_ENABLED is true. one_more_special: a deck with an evolved champion may hold at most one more special card (an evolution, a hero or a champion). unchecked: no such rule.",
+      "promotion_rules": "The Season 90 client's deck builder: a deck with an Evo Archer Queen and an evolution, a hero or a champion beside her, then two of them, each accepted or refused.",
+      "engine": "state.rs BattleState::try_new (the slot rule, on the table's global), read with only() in Calib::from_json; tests/evo_archer_queen.rs, tests/test_evo_champion_slot.py."
     }
   },
   "rng": {
@@ -6308,6 +6338,16 @@
       "open": "Whether the building figure is level-scaled at all (a figure that is not would deal 112 at every level).",
       "promotion_rules": "A client 17.456 capture of an Earthquake on a building at a level above 1: its hitpoints a pulse against the three figures.",
       "engine": "spell.rs building_pulse (the scaled figure on the slot, BuffSlot::building_amount) and state.rs buff_pulse_pass, selected by Calib::building_damage_per_hit; tests/earthquake_17456.rs."
+    },
+    "SQUAD_MEMBER_CAST": {
+      "value": "press_path",
+      "candidates": ["press_path", "at_once"],
+      "status": "hypothesis",
+      "confidence": "LOW: no capture of the Season 90 content exists; a member's ActionUseAbility is read as a press of its own button.",
+      "provenance": "Her group's ArcherQueen_EV1_Ability_Run_In_Group (ActionRunOnMatchingUnitsInGroup over ArcherQueen_EV1_friendly_troop_no_self) runs ActionUseAbility on each match: the Ranger's own ArcherQueen_EV1_Ranger_Ability (CastTime 933, TriggerDelay 200, KeepCurrentTarget, ManaCost 0, Cooldown 0, its Buff ArcherQueen_EV1_Ranger_Rapid for 3500 ms). press_path runs it through the path every button press takes (state.rs ScheduledAction::Ability, start_ability, fire_ability): its cast holds it from its first free tick after the run (a Ranger still deploying, stunned or frozen waits for it, as a press waits for its hero, measured on client 15.535.29), its swing frozen and its target kept (KeepCurrentTarget, measured on the Hero Mini PEKKA and the Little Prince), and its cloak lands its TriggerDelay after the run, on P + 4 with her own. at_once would land the cloak at the run itself, with no cast.",
+      "meaning": "How a Ranger's button runs when her group reaches it. press_path: a free press (no elixir), its cast from its first free tick after the run, its effect TriggerDelay after the run. at_once: its buff at the run, no cast.",
+      "promotion_rules": "A capture of the Season 90 content's Evo Archer Queen pressed: each Ranger's attack progress and its targetability frame by frame from the press, one of them pressed while still deploying.",
+      "engine": "state.rs fire_ability (AbilityEffect::SquadCloak: ScheduledAction::Ability for each member), fire_scheduled, start_ability, read with only() in Calib::from_json; tests/evo_archer_queen.rs."
     }
   },
   "hide": {
@@ -8709,6 +8749,16 @@
       "meaning": "deploy_column_range_own_frame: side 0's formula in the owner's frame for both seats, the seat-symmetric arm -- one native unit short of the measurement at the river and up to 750 short of it on a Red back-row deploy. none: no clamp; a ground member past the bank is ejected to the nearest passable ground (arena.rs nearest_passable_ground) like a spell release -- it agrees with the own-frame arm, so the same 34 clamped side-1 members refute both. WHAT IS MEASURED IS THE TWO ABSOLUTE BOUNDS (31000 and 17499); turning them into an own-frame pair needs a seat step that the corpus shows is itself one native unit out for a GROUND member. Over the tap-tile groups, a side-1 ground member's own-frame offsets are ONE LARGER than a side-0 member's of the same card -- Skeletons 808 / -402 against 807 / -403, Goblins 762 against 761 -- so a Red ground member's absolute y is one below the rotation of its Blue twin's. A FLYING member shows no such difference (Minions 579 / -288 on both seats). Read the two measured absolute bounds back through that one unit and side 1's own-frame pair is [999, 14500] against side 0's [0, 14500]: the RIVER bound comes out seat-symmetric and only the back edge stays asymmetric. So the `- 1` this arm carries in side 1's lo is one way to carry a difference that is on every Red ground member, clamped or not, and the pair of them is a decomposition of the measurement rather than the measurement. client16635_deploy_column_range_own_buildings: the measured per-side pair. The two seats are NOT rotations of each other. At the BACK EDGE the bounds are a FULL ROW apart -- side 1's lo is the highest deployable row's near edge, side 0's rotated is the arena edge -- which the [250, H - 250] bounds clamp turns into at most 750 native on where a member actually lands (the Red Goblins of capture 20260918-164951-B t2262 stand on 31000, not the 31261 the rotation gives: 261 native on that deploy). At the RIVER the bounds are ONE native unit apart, side 1's the looser, and capture 20260918-121158 t2439 stands two Goblins on side 1's 17499 rather than the rotation's 17500. The rows an own standing building's box covers (its tile centre inside, state.rs `building_box`) left out of the column; crown towers kept (state.rs ground_y_range, `own_boxes`).",
       "promotion_rules": "client16635_deploy_column_range_own_buildings SHIPS for clients 16.402 and 16.635 since parity r93 (2026-11-10). Before: Stays measured: 34 clamped members over 17 clean groups separate the shipped pair from both other candidates, 0 against. What MEDIUM still records, each wanting a designed capture with every tower standing: (1) SIDE 0's range is carried by the formula alone -- its hi wants a three-summon ground card tapped on side 0's bank row on each lane, and its lo is unobservable while it is at or below 250 native because the bounds clamp covers it, so the entry says so rather than claiming it; (2) side 1's back edge is 16 groups of ONE card (Goblins) on ONE row (absolute 30) -- a second card and a second row on each lane; (3) side 1's river bound rests on a single group's two members, and that group's tap is a centroid -- a tap-tile-sourced group on the other lane hardens it; (4) the half-arena drop rests on one group, a side-1 deploy whose column had opened -- the side-0 direction is untested; (5) the mask agreeing with deploy_zone cell for cell on a corner tap of every card class. AND ONE THING THIS KEY CANNOT SETTLE: the two ABSOLUTE bounds are what the corpus shows; their split into an own-frame formula plus a seat step is not, because the seat step is one native unit out for a ground member on its own (see `meaning`). A SECOND one-unit effect says the same thing from outside this key's reach: a GROUND member deployed on the arena's LEFT half stands one native unit lower in absolute X than the same ring on the right half, on BOTH seats (Skeletons, Goblins, Spear Goblins, Barbarians, Goblin Gang, Skeleton Army, Skeleton Warriors: 57 tap-tile groups at -1 on the left, 0 on the right; Minions, Minion Horde and Skeleton Dragons show 0 on both). Both effects are on the SPAWN POINT only -- a member's track leaves them behind on its first walking frame -- and this clamp touches only y, so it can be neither's cause and can only be masking the y one. Settling them is a change to how a ground summon's point is laid, not to this key, and the `- 1` here must not be removed on its own: the two only cancel together.",
       "engine": "state.rs Calib::from_json (pick), BattleState::ground_y_range; tests/formations.rs"
+    },
+    "MEMBER_DELAY_LIST": {
+      "value": "deploy_stagger",
+      "candidates": ["deploy_stagger", "creation_delay"],
+      "status": "hypothesis",
+      "confidence": "LOW: no capture of the Season 90 content exists; the shape of the measured SummonDeployDelay stagger is taken for the new column.",
+      "provenance": "The Season 90 table's [SPELL_EVOLVED.ArcherQueen_EV1] (characters/archer_queen_ev1_spell.toml; the 12-03 update first wrote it) sets SummonCharactersDelayList [0, 100, 200] beside its three-member SummonCharactersList; the install pack's row had none. Read (tools/extract_cards.py squad_block) as the deploy stagger the measured SummonDeployDelay / SummonSpawnDelay is (formation.DEPLOY_STAGGER; the Evo Elite Barbarians' second member leaves its deploy 2 ticks after the first, client 15.535.29): every member is created on the play's tick and member k waits k x 100 ms before its DeployTime runs, so the Rangers leave their deploys 2 and 4 ticks after her. creation_delay would create member k k x 100 ms after the play (spells.DEPLOY_AREA_EFFECT_DEPLOY_TIME's one-tick SummonCharactersDelayList on the deploy-area cards is the measured case of a delayed creation, of one member at 50 ms).",
+      "meaning": "What a card's SummonCharactersDelayList (k x d) does to its members. deploy_stagger: all created on the play's tick, member k's deploy starts k x d later (formation.rs stagger_ms, the card's summon_deploy_delay_ms d). creation_delay: member k created k x d after the play.",
+      "promotion_rules": "A capture of the Season 90 content's Evo Archer Queen played: each Ranger's first frame and its deploy's last, against hers.",
+      "engine": "tools/extract_cards.py squad_block (summon_deploy_delay_ms), formation.rs stagger_ms, read with only() in Calib::from_json; tests/evo_archer_queen.rs."
     }
   },
   "rider": {

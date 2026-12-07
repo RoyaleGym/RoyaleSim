@@ -166,7 +166,9 @@ per-hit buffs need; that table under another pulse arm raises ValueError at `res
 `calibration_overrides=royalesim.client_arms("17.456-20261207")` runs the same client's table with its 2026-12-07
 Season 90 content push (`"client172612006_20261207"`, `card_table()` `"cards-172612006-20261207.1"`) the same way: the
 17.456 table's card ids, with any card new to that content appended, under `"per_pulse"` only. The `"client172612006"`
-table keeps the content of 2026-12-03.
+table keeps the content of 2026-12-03. That table alone loads the Evo Archer Queen (`forms=` 1 on the Archer Queen), and
+on it a deck with an evolved champion holds at most one more evolution, hero or champion: `reset` refuses a second with
+ValueError naming `EVO_CHAMPION_SLOT_TRANSFORM_ENABLED`.
 
 **Overrides are JSON.** Each value in `calibration_overrides` is JSON text: pass `json.dumps("none")`, which is
 `'"none"'`. A bare `"none"` raises ValueError.

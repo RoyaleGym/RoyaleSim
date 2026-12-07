@@ -1524,6 +1524,29 @@ pub enum AbilityEffect {
     Surge(SurgeDef),
     /// THE ARC PULL (the Barbarian King's, client 17.456; `ArcPullDef`).
     ArcPull(ArcPullDef),
+    /// THE SQUAD'S CLOAK (the Evo Archer Queen's, the Season 90 table; `SquadCloakDef`).
+    SquadCloak(SquadCloakDef),
+}
+
+/// THE EVO ARCHER QUEEN'S BUTTON (characters/archer_queen_ev1.toml ArcherQueen_EV1_Ability, the 17.456 client's Season 90
+/// content; tools/extract_cards.py `squad_block`; state.rs `fire_ability`, `squad_pass`). Its OnActivationAction is a
+/// group of three steps from the trigger: at `run_delay_ms` an ActionRunOnMatchingUnitsInGroup over her own side's troops
+/// of her play's group but herself (her two Rangers, `member`, while they live) that fires each one's own button (an
+/// ActionUseAbility: the Ranger's cast and its cloak, `CardDef::ability` on the member's record, through the press path
+/// every button takes, free of elixir); at `buff_delay_ms` her own cloak, `buff` on herself for its time; and the delivery
+/// marker at `delivered_delay_ms` (RefundUntilGroupDelivered: recorded, not run). One charge, no cooldown.
+///
+/// Unmeasured (no client capture of the Season 90 content): the group's run and her cloak's tick (combat.SQUAD_CLOAK_TRIGGER),
+/// a Ranger's cast when it is not free (status.SQUAD_MEMBER_CAST), the area damage a cloaked Ranger takes
+/// (targeting.CLOAK_AREA_DAMAGE) and the refund.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct SquadCloakDef {
+    /// The Ranger's record (a summon-only unit loaded right after the form, both list entries after the first).
+    pub member: u16,
+    pub run_delay_ms: i32,
+    pub buff: BuffApply,
+    pub buff_delay_ms: i32,
+    pub delivered_delay_ms: i32,
 }
 
 /// The parts of an ice cube's areas (spell.rs `attached_def`): the bridge, then the freeze.
@@ -5604,9 +5627,32 @@ struct RawEvolution {
     evo_mirror: Option<RawMirror>,
     /// The Evo Lumberjack's ghost (`rage_ghost_block`).
     evo_rage_ghost: Option<RawRageGhost>,
+    /// The Evo Archer Queen's squad (`squad_block`; the Season 90 table): her Rangers and their button.
+    evo_squad: Option<RawSquad>,
     /// spells_evolved DarkElixirCost (`EvoDef::cycles`).
     evo_cycles: Option<i32>,
     cloned_version: Option<String>,
+}
+
+/// cards.json `evolutions[].evo_squad` (tools/extract_cards.py `squad_block`): the member unit the play puts down beside
+/// the form's own (both list entries after the first) and that member's own button.
+#[derive(Deserialize)]
+struct RawSquad {
+    member: Option<String>,
+    is_a_group: Option<bool>,
+    member_ability: Option<RawSquadMemberAbility>,
+}
+
+/// cards.json `evolutions[].evo_squad.member_ability`: a free button with no cooldown that hangs its buff on its unit.
+#[derive(Deserialize)]
+struct RawSquadMemberAbility {
+    mana_cost: Option<i32>,
+    cooldown_ms: Option<i32>,
+    cast_ms: Option<i32>,
+    trigger_delay_ms: Option<i32>,
+    keep_current_target: Option<bool>,
+    buff: Option<RawBuff>,
+    time_ms: Option<i32>,
 }
 
 /// cards.json `evolutions[].evo_shot_spawn` (tools/extract_cards.py `shot_spawn_block`).
@@ -6735,6 +6781,50 @@ struct RawSpear {
 
 /// THE SPEAR'S MEMBER GRAPH: the action classes a spear member's row runs (tools/extract_cards.py `spear_block` reads
 /// every row of them), all of them the spear's state and its checks.
+/// THE SQUAD'S MEMBER (the Evo Archer Queen's Ranger; tools/extract_cards.py `squad_block`): its own unit row, a plain
+/// troop with its shot, its graph the prop interval alone (`SQUAD_GRAPH`), loaded as a summon-only record, and its own
+/// button from the block: free, no cooldown, its Invisible buff on itself for its time (`AbilityEffect::SelfBuff`), its
+/// CastTime and TriggerDelay run through the press path every button takes (state.rs `fire_ability`, the squad's run).
+fn squad_member_of(u: &str, sq: &RawSquad, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<CardDef, String> {
+    let what = format!("member {u}");
+    if sq.is_a_group != Some(true) {
+        return Err(format!("{what}: a squad that is not its play's group; not simulated"));
+    }
+    let mut uv = ctx.units.get(u).cloned().ok_or_else(|| format!("{what}: no units record"))?;
+    let obj = uv.as_object_mut().ok_or_else(|| format!("{what}: not an object"))?;
+    obj.insert("kind".into(), serde_json::Value::String("troop".into()));
+    obj.entry("count").or_insert(serde_json::Value::from(1));
+    let mut ur: RawCard = serde_json::from_value(uv).map_err(|e| format!("{what}: {e}"))?;
+    if let Some(g) = ur.action_graph.as_ref().filter(|g| g.mechanic.unwrap_or(false)) {
+        if !g.spawns.is_empty() || g.class_types.iter().any(|c| !SQUAD_GRAPH.contains(&c.as_str())) {
+            return Err(format!("{what} runs an action graph the squad does not read ({})", g.class_types.join(", ")));
+        }
+    }
+    ur.action_graph = None;
+    let (mut m, _, needs) = convert(ur, buffs, ctx).map_err(|e| format!("{what}: {e}"))?;
+    if let Some((_, n)) = needs.first() {
+        return Err(format!("{what} needs {n}; not simulated"));
+    }
+    if m.ability.is_some() || m.kind != CardKind::Troop {
+        return Err(format!("{what}: not a troop whose button is the squad's"));
+    }
+    let a = sq.member_ability.as_ref().ok_or_else(|| format!("{what}: a squad member with no button"))?;
+    if a.mana_cost != Some(0) || a.cooldown_ms != Some(0) {
+        return Err(format!("{what}: a member's button that costs or recharges; not simulated"));
+    }
+    let nonneg = |v: Option<i32>, k: &str| v.filter(|x| *x >= 0).ok_or_else(|| format!("{what}: its button has no {k}"));
+    let (cast_ms, trigger_ms) = (nonneg(a.cast_ms, "CastTime")?, nonneg(a.trigger_delay_ms, "TriggerDelay")?);
+    let rb = a.buff.as_ref().ok_or_else(|| format!("{what}: its button hangs no buff"))?;
+    let buff = buffs.apply(rb, a.time_ms, &what)?;
+    m.ability = Some(AbilityDef { cost: 0, cast_ms, trigger_ms, keep_target: a.keep_current_target.unwrap_or(false), effect: AbilityEffect::SelfBuff { buff } });
+    m.summon_only = true;
+    Ok(m)
+}
+
+/// THE EVO ARCHER QUEEN'S SQUAD'S GRAPH (tools/extract_cards.py `squad_prop`): both units' OnStartingAction, an interval
+/// selecting an animation layer on the cloak's tag (display only; the extractor reads it whole).
+const SQUAD_GRAPH: [&str; 3] = ["ActionInterval", "ActionSelect", "ActionSetAnimationModifier"];
+
 const SPEAR_GRAPH: [&str; 8] = [
     "ActionFilter",
     "ActionGroup",
@@ -7164,6 +7254,12 @@ struct RawAbilityEffect {
     root_ms: Option<i32>,
     slash: Option<RawHeroArea>,
     rage_quest: Option<RawRageQuest>,
+    /// `squad_cloak` (tools/extract_cards.py `squad_block`, the Season 90 table; `buff`, `time_ms` and `buff_delay_ms`
+    /// above: her own cloak, its time and its step's delay): the run step's delay, the group's filter (read by the
+    /// extractor), the delivery marker's delay.
+    run_delay_ms: Option<i32>,
+    group_filter: Option<String>,
+    delivered_delay_ms: Option<i32>,
 }
 
 /// An `arc_pull`'s rage quest (tools/extract_cards.py `rage_quest`): the enemy plays it takes, whose plays count, and
@@ -7230,6 +7326,7 @@ pub const UNMODELLED_KEYS: &[(&str, &str)] = &[
     ("cards[].ability.refund_window_ms", "a button's refund window (RefundWindow); unmeasured"),
     ("hero_forms[].ability.refund_window_ms", "a hero button's refund window (RefundWindow); unmeasured"),
     ("cards[].ability.refund_until_delivered", "a button refunded until delivered (RefundUntilDelivered); unmeasured"),
+    ("evolutions[].ability.refund_until_group_delivered", "the Evo Archer Queen's button refunded until her group's delivery (RefundUntilGroupDelivered); unmeasured"),
     ("hero_forms[].ability.refund_until_delivered", "a hero button refunded until delivered; unmeasured"),
     ("cards[].ability.effect.hit_filter_dash_immune", "the Little Prince's guard charge skips the dash-immune; unmeasured"),
     ("evolutions[].evo_ram.push.damage_flags", "the Evo Battle Ram's push damage flag (NoCounter); unmeasured"),
@@ -7518,6 +7615,10 @@ pub struct CardGlobals {
     pub clone_flags: [Option<bool>; 8],
     /// MIRROR_EVO_LEVEL_OFFSET, the level increase when a charged Mirror copies an evolution.
     pub mirror_evo_level_offset: Option<i32>,
+    /// EVO_CHAMPION_SLOT_TRANSFORM_ENABLED (the Season 90 table alone; tools/extract_cards.py reads it on that vintage
+    /// only): an evolved champion in a deck takes the champion's slot and leaves one special slot beside it (state.rs
+    /// `BattleState::try_new`, match.EVO_CHAMPION_SLOT). None on every other table: no such rule.
+    pub evo_champion_slot_transform: Option<bool>,
 }
 
 impl std::fmt::Debug for CardGlobals {
@@ -7531,6 +7632,10 @@ impl std::fmt::Debug for CardGlobals {
             .field("clone_flags", &self.clone_flags);
         if let Some(offset) = self.mirror_evo_level_offset {
             globals.field("mirror_evo_level_offset", &offset);
+        }
+        // Printed only where the table carries it (the Season 90 table), so no other table's fingerprint moves.
+        if let Some(on) = self.evo_champion_slot_transform {
+            globals.field("evo_champion_slot_transform", &on);
         }
         globals.finish()
     }
@@ -7580,6 +7685,7 @@ impl CardGlobals {
             clone_numbers,
             clone_flags,
             mirror_evo_level_offset: int("MIRROR_EVO_LEVEL_OFFSET")?,
+            evo_champion_slot_transform: flag("EVO_CHAMPION_SLOT_TRANSFORM_ENABLED")?,
         })
     }
 
@@ -10482,6 +10588,25 @@ fn convert_champion_ability(raw: Option<RawAbility>, kind: CardKind, buffs: &mut
         let buff = buffs.apply(rb, e.time_ms, &what)?;
         return Ok(Some(AbilityDef { cost: a.mana_cost, cast_ms: a.cast_ms, trigger_ms: a.trigger_delay_ms, keep_target: a.keep_current_target, effect: AbilityEffect::SelfBuff { buff } }));
     }
+    // THE EVO ARCHER QUEEN'S SQUAD CLOAK (`SquadCloakDef`; the Season 90 table): one charge, no cooldown; the group's run
+    // at the trigger itself, her own cloak and the delivery marker together at or after it. Its member is the form's
+    // (`load_evolution` writes it; a card outside an evolution with this button is refused there).
+    if a.effect.kind == "squad_cloak" {
+        let e = &a.effect;
+        if a.max_charges != Some(1) || a.cooldown_ms.is_some() || a.mana_cost < 0 || a.cast_ms < 0 || a.trigger_delay_ms < 0 || a.keep_current_target {
+            return Err(format!("{what}: a squad cloak other than one charge with no cooldown that drops its target is not simulated"));
+        }
+        let run_delay_ms = e.run_delay_ms.ok_or_else(|| format!("{what}: a squad cloak with no run step"))?;
+        let buff_delay_ms = e.buff_delay_ms.filter(|d| *d >= run_delay_ms).ok_or_else(|| format!("{what}: a squad cloak whose own cloak comes before its run"))?;
+        let delivered_delay_ms = e.delivered_delay_ms.filter(|d| *d == buff_delay_ms).ok_or_else(|| format!("{what}: a squad cloak whose delivery is not its own cloak's step"))?;
+        if run_delay_ms != 0 || e.group_filter.is_none() {
+            return Err(format!("{what}: a squad cloak whose run is not at its trigger, or names no filter, is not simulated"));
+        }
+        let rb = e.buff.as_ref().ok_or_else(|| format!("{what}: a squad cloak with no buff"))?;
+        let buff = buffs.apply(rb, e.time_ms, &what)?;
+        let effect = AbilityEffect::SquadCloak(SquadCloakDef { member: u16::MAX, run_delay_ms, buff, buff_delay_ms, delivered_delay_ms });
+        return Ok(Some(AbilityDef { cost: a.mana_cost, cast_ms: a.cast_ms, trigger_ms: a.trigger_delay_ms, keep_target: a.keep_current_target, effect }));
+    }
     if a.effect.kind == "deflect" {
         if a.max_charges != Some(1) || a.cooldown_ms.is_some() || a.mana_cost < 0 || a.cast_ms < 0 || a.trigger_delay_ms < 0 {
             return Err(format!("{what}: a deflect other than one charge with no cooldown is not simulated"));
@@ -12105,6 +12230,12 @@ impl CardDb {
                         db.rejected.push((name, format!("rarity {} not in rarities.csv", c.rarity)));
                         continue;
                     }
+                    // A SQUAD'S CLOAK runs over its form's members (`SquadCloakDef::member`), which an evolution alone
+                    // carries (`load_evolution`).
+                    if matches!(c.ability.as_ref().map(|a| &a.effect), Some(AbilityEffect::SquadCloak(_))) {
+                        db.rejected.push((name, "a squad's cloak on a card that is no evolution; not simulated".into()));
+                        continue;
+                    }
                     db.push(c, display)?;
                     let idx = (db.cards.len() - 1) as u16;
                     // A deploy at explicit offsets: member 0 is the card's own row.
@@ -13077,6 +13208,13 @@ impl CardDb {
             extra.evo_drill.is_some(),
             extra.evo_mirror.is_some(),
             extra.evo_rage_ghost.is_some(),
+            {
+                #[cfg(not(clash_plant = "squad_block_unread"))]
+                let squad = extra.evo_squad.is_some();
+                #[cfg(clash_plant = "squad_block_unread")]
+                let squad = false; // PLANT (tests/evo_archer_queen.rs): the loader skips the block, so the form is refused.
+                squad
+            },
         ];
         let carried = blocks.iter().filter(|b| **b).count();
         // A spell form's mechanic is its own spell object's, save the Evo Goblin Barrel's decoy, a block of its own.
@@ -13090,6 +13228,9 @@ impl CardDb {
             &["ActionGroup", "ActionMusketeerSnipe", "ActionPlayEffect"]
         } else if extra.evo_spear.is_some() {
             &SPEAR_GRAPH
+        } else if extra.evo_squad.is_some() {
+            // The prop interval both units start (`squad_prop` reads it whole).
+            &SQUAD_GRAPH
         } else if extra.evo_ram.is_some() {
             &["ActionDamagingPushBack"]
         } else if extra.evo_stages.is_some() {
@@ -13297,6 +13438,9 @@ impl CardDb {
         // A SPEAR FORM'S OTHER MEMBERS (summon_members 1..): each its own unit row, loaded here as a summon-only record
         // after the form, with the form's block, and held to the form's graph. Any other unit a form needs is refused.
         let mut members: Vec<(u8, CardDef)> = Vec::new();
+        // A SQUAD FORM'S MEMBER (the Evo Archer Queen's Ranger) and the list entries that name it.
+        let mut squad_member: Option<CardDef> = None;
+        let mut squad_slots: Vec<u8> = Vec::new();
         // A RAM FORM'S DEATH SPAWN (Barbarian_EV1): its own unit row, loaded here as a summon-only record after the form,
         // carrying the rage it lands after its hits (`HitRageDef`) in an EvoDef of its own.
         let mut death: Option<CardDef> = None;
@@ -13478,8 +13622,20 @@ impl CardDb {
             let UnitUse::SummonMember(k) = which else {
                 return Err(format!("needs unit {u} loaded; a form with units of its own is not simulated"));
             };
+            // A SQUAD FORM'S MEMBERS (the Evo Archer Queen's two Rangers): one unit row, loaded once as a summon-only record
+            // after the form, every list entry after the first pointing at it, with its own button (`squad_member`).
+            if let Some(sq) = extra.evo_squad.as_ref() {
+                if sq.member.as_deref() != Some(u.as_str()) {
+                    return Err(format!("member {u} is not the squad's member {:?}", sq.member));
+                }
+                squad_slots.push(k);
+                if squad_member.is_none() {
+                    squad_member = Some(squad_member_of(&u, sq, buffs, ctx)?);
+                }
+                continue;
+            }
             if extra.evo_spear.is_none() {
-                return Err(format!("needs member {u}; only a spear form's members load here"));
+                return Err(format!("needs member {u}; only a spear form's and a squad form's members load here"));
             }
             let mut uv = ctx.units.get(&u).cloned().ok_or_else(|| format!("member {u}: no units record"))?;
             let obj = uv.as_object_mut().ok_or_else(|| format!("member {u}: not an object"))?;
@@ -13611,6 +13767,13 @@ impl CardDb {
         }
         if c.kind != bc.kind || c.elixir != bc.elixir || c.rarity != bc.rarity {
             return Err(format!("a {:?} of {} elixir ({}) against its base's {:?} of {} ({})", c.kind, c.elixir, c.rarity, bc.kind, bc.elixir, bc.rarity));
+        }
+        // formation.MEMBER_DELAY_LIST = deploy_stagger: the squad's SummonCharactersDelayList is its deploy stagger
+        // (`summon_deploy_delay_ms`, the extractor's `squad_block`), formation.rs `stagger_ms`. PLANT
+        // (tests/evo_archer_queen.rs) member_delay_list_unread: no stagger, all three deploys end together.
+        #[cfg(clash_plant = "member_delay_list_unread")]
+        if extra.evo_squad.is_some() {
+            c.formation.summon_deploy_delay_ms = 0;
         }
         let shapes = [&c.spell, &c.death_area_effect, &c.deploy_projectile, &c.death_projectile, &c.deploy_area_effect, &c.spawn_area_effect, &c.projectile_area];
         if extra.evo_barrage.is_some() && shapes.iter().any(|d| d.is_some()) {
@@ -14391,6 +14554,36 @@ impl CardDb {
             m.evo = Some(evo.clone());
             m.projectile_area = c.projectile_area.clone();
         }
+        // THE SQUAD (the Evo Archer Queen): her button is the squad's cloak and the block's member is every list entry
+        // after the first; a squad's cloak with no block, or a block whose button is another, is refused. The member
+        // carries the form's EvoDef (so it joins its play's group, state.rs `evo_created`), but for its ClonedVersion: a
+        // Clone copies a Ranger as itself, not as the base card's Archer Queen.
+        let squad_button = matches!(c.ability.as_ref().map(|a| &a.effect), Some(AbilityEffect::SquadCloak(_)));
+        if squad_button != extra.evo_squad.is_some() {
+            return Err("a squad's cloak with no squad, or a squad whose button is not its cloak".into());
+        }
+        if let Some(m) = squad_member.as_mut() {
+            let n = c.summon_members.as_ref().map_or(0, Vec::len);
+            if n < 2 || squad_slots != (1..n as u8).collect::<Vec<u8>>() {
+                return Err(format!("the squad's member stands in list entries {squad_slots:?} of {n}, not every one after the first"));
+            }
+            if !self.rarities.iter().any(|r| r.name == m.rarity) {
+                return Err(format!("member {}: rarity {} not in rarities.csv", m.name, m.rarity));
+            }
+            if self.index(&m.name).is_some() {
+                return Err(format!("member {} is already loaded", m.name));
+            }
+            let mut own = evo.clone();
+            #[cfg(not(clash_plant = "squad_member_cloned_as_queen"))]
+            {
+                own.cloned_as = None;
+            }
+            // PLANT (tests/evo_archer_queen.rs) squad_member_cloned_as_queen: the Ranger keeps the form's ClonedVersion, so
+            // a Clone copies it as the base card's Archer Queen.
+            m.evo = Some(own);
+        } else if extra.evo_squad.is_some() {
+            return Err("a squad with no member in its list".into());
+        }
         c.evo = Some(evo);
         if members.iter().any(|(_, m)| self.index(&m.name).is_some()) {
             return Err("a member's name is already loaded".into());
@@ -14407,6 +14600,19 @@ impl CardDb {
             let ui = (self.cards.len() - 1) as u16;
             if let Some(ms) = self.cards[form as usize].summon_members.as_mut() {
                 ms[k as usize].unit = ui;
+            }
+        }
+        // The squad's member after the form, once: every list entry after the first is it, and her cloak names it.
+        if let Some(m) = squad_member {
+            self.push(m, None)?;
+            let ri = (self.cards.len() - 1) as u16;
+            if let Some(ms) = self.cards[form as usize].summon_members.as_mut() {
+                for k in &squad_slots {
+                    ms[*k as usize].unit = ri;
+                }
+            }
+            if let Some(AbilityDef { effect: AbilityEffect::SquadCloak(sq), .. }) = self.cards[form as usize].ability.as_mut() {
+                sq.member = ri;
             }
         }
         if let Some(d) = death {
@@ -15619,7 +15825,7 @@ impl CardDb {
     }
 
     /// IS CARD `idx` A CHAMPION: does its own row carry a champion's button (a dash chain, a deflect, a self buff, a warp
-    /// back, a lane switch, a soul summon, a guard, a tether or an arc pull)? The battle gives such a deck entry an ability button
+    /// back, a lane switch, a soul summon, a guard, a tether, an arc pull or a squad's cloak)? The battle gives such a deck entry an ability button
     /// with no form chosen (state.rs `champion_button`); the catalogue reports it (`catalogue_json`'s "champion").
     pub fn is_champion(&self, idx: u16) -> bool {
         matches!(
@@ -15634,8 +15840,15 @@ impl CardDb {
                     | AbilityEffect::Guard(_)
                     | AbilityEffect::Tether(_)
                     | AbilityEffect::ArcPull(_)
+                    | AbilityEffect::SquadCloak(_)
             )
         )
+    }
+
+    /// THE SQUAD RECORD `idx` BELONGS TO (card.rs `SquadCloakDef`, the Evo Archer Queen's, the Season 90 table): the form
+    /// for the form itself and for its member (her Ranger); None for every other record, and on every table without one.
+    pub fn squad_of(&self, idx: u16) -> Option<u16> {
+        self.forms.iter().map(|(_, _, f)| *f).find(|&f| matches!(self.get(f).ability.as_ref().map(|a| &a.effect), Some(AbilityEffect::SquadCloak(s)) if f == idx || s.member == idx))
     }
 
     /// THE CARD A DECK ENTRY OF `base` WITH FORM `form` PLAYS (`BattleConfig::forms`): the base itself for 0, its
