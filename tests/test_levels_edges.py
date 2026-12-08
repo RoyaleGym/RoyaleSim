@@ -12,8 +12,10 @@ THE CLIENT ROWS (the same in the 16.635 and the 17.456 pack):
 
 WHAT THIS FILE PINS: through the API on both tables, a level-17 deck's Mirror after a Knight is priced 4, its play is
 taken, and its copy stands at level 18 with 3415 hitpoints (690 x 495 %); the engine before this change priced it -1
-and refused the play (INVALID_LEVEL). The extractor's tower-rate check passes on every client pack the engine follows,
-and refuses a globals file whose rate parts, naming the row.
+and refused the play (InvalidLevel, reason ENGINE_ERROR). That old reading, match.MIRROR_LEVEL_BEYOND_MAX =
+refuse_play, stays one `calibration_overrides` entry away and still does exactly that, while a level-16 deck's Mirror
+copies at 17 under either arm. The extractor's tower-rate check passes on every client pack the engine follows, and
+refuses a globals file whose rate parts, naming the row.
 
 PLANT `tower_rates_unchecked`: TOWER_RATES_CHECKED off (monkeypatched) lets a parted rate through. The refusal test
 runs the same rows under the plant too and asserts that they pass there, so the check is one that can fail. The two
@@ -42,9 +44,13 @@ TABLES = [(None, "16.635"), ("17.456", "17.456")]
 DECK = ["Knight", "Archer", "Giant", "Bomber", "Mirror", "Valkyrie", "HogRider", "Minions"]
 
 
-def battle(client: str | None, level: int):
-    """A battle on the client's table, both decks DECK at `level`, crown towers at 16, past the start lockout."""
-    over = None if client is None else royalesim.client_arms(client)
+def battle(client: str | None, level: int, arm: str | None = None):
+    """A battle on the client's table, both decks DECK at `level`, crown towers at 16, past the start lockout; `arm`
+    overrides match.MIRROR_LEVEL_BEYOND_MAX."""
+    over = {} if client is None else dict(royalesim.client_arms(client))
+    if arm is not None:
+        over["match.MIRROR_LEVEL_BEYOND_MAX"] = json.dumps(arm)
+    over = over or None
     b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over)
     ids = {r[0]: i for i, r in enumerate(json.loads(b.catalogue_json()))}
     deck = [ids[n] for n in DECK]
@@ -76,6 +82,32 @@ def test_a_level_17_decks_mirror_puts_its_knight_copy_down_at_18(client, what):
 @pytest.mark.parametrize(("client", "what"), TABLES)
 def test_a_level_16_decks_mirror_is_unchanged(client, what):
     b, ids = battle(client, 16)
+    b.step([(0, 0, 9000 * SUB, 9000 * SUB)], 1)
+    b.step([], 40)
+    assert b.hand_costs(0)[0] == 4, what
+    out = b.step([(0, 0, 5500 * SUB, 10500 * SUB)], 1)
+    assert out[0][:2] == (ids["Mirror"], REASON["OK"]), f"{what}: {out}"
+    b.step([], 40)
+    assert blue_knights(b, ids) == [(16, 2822), (17, 3105)], what
+
+
+@pytest.mark.parametrize(("client", "what"), TABLES)
+def test_the_old_refuse_play_arm_runs_by_override_and_refuses_a_level_17_decks_mirror(client, what):
+    """refuse_play, the engine through 0.1.68: the level-17 deck's Mirror is priced -1, its play refused and it stays in
+    hand with no copy put down; the level-16 deck's still copies at 17. Plant mirror_beyond_max_unread (levels_edges.rs)
+    turns the Rust twin of this test red."""
+    b, ids = battle(client, 17, "refuse_play")
+    assert b.calibration_overrides()["match.MIRROR_LEVEL_BEYOND_MAX"] == '"refuse_play"', f"{what}: the override is run"
+    b.step([(0, 0, 9000 * SUB, 9000 * SUB)], 1)
+    b.step([], 40)
+    assert json.loads(b.state_json())["players"][0]["hand"][0] == ids["Mirror"], what
+    assert b.hand_costs(0)[0] == -1, f"{what}: no play resolves from the Mirror's slot: {b.hand_costs(0)}"
+    out = b.step([(0, 0, 5500 * SUB, 10500 * SUB)], 1)
+    assert out[0][:2] == (ids["Mirror"], REASON["ENGINE_ERROR"]), f"{what}: the Mirror's play is refused: {out}"
+    assert json.loads(b.state_json())["players"][0]["hand"][0] == ids["Mirror"], f"{what}: it stays in hand"
+    b.step([], 40)
+    assert blue_knights(b, ids) == [(17, 3105)], f"{what}: the Knight alone, no copy"
+    b, ids = battle(client, 16, "refuse_play")
     b.step([(0, 0, 9000 * SUB, 9000 * SUB)], 1)
     b.step([], 40)
     assert b.hand_costs(0)[0] == 4, what

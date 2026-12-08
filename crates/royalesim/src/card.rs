@@ -16253,12 +16253,13 @@ impl CardDb {
         self.check_levels_at(idx, level, &mut seen)
     }
 
-    /// THE LEVELS A MIRROR'S COPY STANDS AT (`CardGlobals::mirror_cap_to_max_level` FALSE, the only reading the loader
-    /// takes): every level the record's ladder has, past the count as far as its rarity's PowerLevelMultiplier runs
-    /// (`level_multiplier`, the tail: unified 20 on the 15.535.29 to 17.456 tables), and every unit it can put down at
-    /// the level it gives that unit, as `check_levels` walks them. Not held to the levels a card is played at
-    /// (`check_play_level`): a level-17 deck's Mirror puts its copy down at 18. A level past the ladder is still refused,
-    /// never clamped.
+    /// THE LEVELS A MIRROR'S COPY STANDS AT under calibration match.MIRROR_LEVEL_BEYOND_MAX = ladder_tail
+    /// (`CardGlobals::mirror_cap_to_max_level` FALSE, the only reading the loader takes; the key's old arm,
+    /// refuse_play, checks the copy with `check_levels` instead): every level the record's ladder has, past the count
+    /// as far as its rarity's PowerLevelMultiplier runs (`level_multiplier`, the tail: unified 20 on the 15.535.29 to
+    /// 17.456 tables), and every unit it can put down at the level it gives that unit, as `check_levels` walks them.
+    /// Not held to the levels a card is played at (`check_play_level`): a level-17 deck's Mirror puts its copy down at
+    /// 18. A level past the ladder is still refused, never clamped.
     pub fn check_copy_levels(&self, idx: u16, level: i32) -> Result<(), String> {
         let mut seen: Vec<(u16, i32)> = Vec::new();
         self.check_levels_at(idx, level, &mut seen)
@@ -16266,8 +16267,9 @@ impl CardDb {
 
     /// THE LEVELS A CARD IS PLAYED AT: its CARD rarity's range, 1..=level_count local, and `LEVELS_PAST_COUNT` past it
     /// (the live max-level cards' 17). A deck entry and a play are checked here (`check_levels`); a Mirror's copy, which
-    /// the table's MIRROR_CAP_TO_MAX_LEVEL leaves uncapped, is not (`check_copy_levels`); a level the battle reaches on
-    /// its own, a hero's level-up stack, is not a play and runs on along the ladder's tail (`level_multiplier`).
+    /// the table's MIRROR_CAP_TO_MAX_LEVEL leaves uncapped, is not under match.MIRROR_LEVEL_BEYOND_MAX = ladder_tail
+    /// (`check_copy_levels`); a level the battle reaches on its own, a hero's level-up stack, is not a play and runs on
+    /// along the ladder's tail (`level_multiplier`).
     pub fn check_play_level(&self, idx: u16, level: i32) -> Result<(), String> {
         let c = self.get(idx);
         let r = self.rarity(&c.rarity).ok_or_else(|| format!("{}: unknown rarity", c.name))?;

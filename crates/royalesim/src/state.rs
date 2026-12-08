@@ -2414,6 +2414,10 @@ pub struct Calib {
     /// after SNAPSHOT_FORMAT 20; the default is the old arm, `SingleDiscOneHitPerWave`, what a battle saved before it ran.
     #[serde(default = "wave_area_model_default")]
     pub wave_area_model: WaveAreaModel,
+    /// match.MIRROR_LEVEL_BEYOND_MAX (the levels a Mirror's copy may stand at, state.rs `resolve_card`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, `RefusePlay`, what a battle saved before it ran.
+    #[serde(default = "mirror_level_beyond_max_default")]
+    pub mirror_level_beyond_max: MirrorLevelBeyondMax,
 }
 
 impl Calib {
@@ -3392,6 +3396,10 @@ fn tap_refusal_default() -> TapRefusal {
 
 fn wave_area_model_default() -> WaveAreaModel {
     WaveAreaModel::SingleDiscOneHitPerWave
+}
+
+fn mirror_level_beyond_max_default() -> MirrorLevelBeyondMax {
+    MirrorLevelBeyondMax::RefusePlay
 }
 
 
@@ -4513,6 +4521,23 @@ calib_enum!(
         /// and the old arm refuses all 31): the hand card cycles at the touch, as a play at once cycles it (`touch_cycle`);
         /// the elixir, the evolution counter, the Mirror's record and the units wait for the run (`deploy_touched`).
         Client16635CyclesAtTouch = "client16635_cycles_at_touch",
+    }
+);
+calib_enum!(
+    /// match.MIRROR_LEVEL_BEYOND_MAX -- the levels a Mirror's copy may stand at (state.rs `resolve_card`, the Mirror
+    /// arm). The copy stands at the Mirror's own level plus the table's MIRROR_LEVEL_OFFSET (MIRROR_EVO_LEVEL_OFFSET
+    /// for a charged Mirror's evolution), uncapped (the loader takes a Mirror only where MIRROR_CAP_TO_MAX_LEVEL is
+    /// FALSE).
+    MirrorLevelBeyondMax {
+        /// The copy is checked against its ladder alone (card.rs `CardDb::check_copy_levels`): past the count as far as
+        /// the rarity's PowerLevelMultiplier runs (unified 20 on the 15.535.29 to 17.456 tables), so a level-17 deck's
+        /// Mirror puts a Knight down at 18 (690 x 495 % = 3415). The rows' reading: MIRROR_CAP_TO_MAX_LEVEL FALSE, and
+        /// client 15.535.29 put a level-16 Mirror's copy down at 17, uncapped. Past the ladder: refused, never clamped.
+        LadderTail = "ladder_tail",
+        /// The engine through RoyaleSim 0.1.68: the copy is held to the levels a card is played at (card.rs
+        /// `CardDb::check_levels`, one past the count), so a level-16 Mirror's copy stands at 17 but a level-17 deck's
+        /// Mirror is refused InvalidLevel and its hand slot priced -1. Kept runnable as the foil.
+        RefusePlay = "refuse_play",
     }
 );
 calib_enum!(
@@ -13479,6 +13504,7 @@ impl Calib {
             guard_landing_straight_shot: pick(&v, &["combat", "GUARD_LANDING_STRAIGHT_SHOT", "value"], GuardLandingStraightShot::from_calibration_name)?,
             death_projectile_water_point: pick(&v, &["spawner", "DEATH_PROJECTILE_WATER_POINT", "value"], DeathProjectileWaterPoint::from_calibration_name)?,
             delayed_play_hand: pick(&v, &["match", "DELAYED_PLAY_HAND", "value"], DelayedPlayHand::from_calibration_name)?,
+            mirror_level_beyond_max: pick(&v, &["match", "MIRROR_LEVEL_BEYOND_MAX", "value"], MirrorLevelBeyondMax::from_calibration_name)?,
             deflect_catch: pick(&v, &["combat", "DEFLECT_CATCH", "value"], DeflectCatch::from_calibration_name)?,
             direct_non_homing_shot: pick(&v, &["combat", "DIRECT_NON_HOMING_SHOT", "value"], DirectNonHomingShot::from_calibration_name)?,
             chain_hop_reach: pick(&v, &["combat", "CHAIN_HOP_REACH", "value"], ChainHopReach::from_calibration_name)?,
@@ -13606,12 +13632,12 @@ impl Calib {
         // rider(t) = mount(t - 1) copy at the top of the Move phase; `riders_die_with_their_mounts`).
         only(&v, &["rider", "POSITION", "value"], "mount_previous_tick_position")?;
         only(&v, &["rider", "DIES_WITH_MOUNT", "value"], "same_tick_full_hp")?;
-        // THE MIRROR AND THE VARIANT CARD (`resolve_play`): one implemented arm each.
+        // THE MIRROR AND THE VARIANT CARD (`resolve_play`): one implemented arm each (match.MIRROR_LEVEL_BEYOND_MAX has
+        // two, read into `mirror_level_beyond_max` above).
         only(&v, &["match", "MIRROR_COST_RULE", "value"], "copied_elixir_plus_own_elixir")?;
         only(&v, &["match", "MIRROR_PLACEMENT", "value"], "copied_card_rule")?;
         only(&v, &["match", "MIRROR_EVOLUTION", "value"], "evolve_copied_card_if_available")?;
         only(&v, &["match", "MIRROR_RECORD", "value"], "last_non_mirror_play")?;
-        only(&v, &["match", "MIRROR_LEVEL_BEYOND_MAX", "value"], "ladder_tail")?;
         only(&v, &["match", "MIRROR_OF_VARIANT", "value"], "played_form")?;
         only(&v, &["match", "VARIANT_ELIXIR_MOMENT", "value"], "command")?;
         // The Rune Giant's enchant: the pick's filter has one reading (measured on client 15.535.29). His pause on each
@@ -41823,8 +41849,9 @@ impl BattleState {
     /// with MIRROR_EVO_LEVEL_OFFSET when one exists (match.MIRROR_EVOLUTION). Otherwise it copies the recorded form.
     /// Measured on client 15.535.29, a Knight 11 copied by a Mirror 9 stood at level 10. The copy is not capped (the
     /// table's MIRROR_CAP_TO_MAX_LEVEL is FALSE): it stands past the count as far as its ladder runs, a level-17 deck's
-    /// Mirror putting its copy down at 18 (match.MIRROR_LEVEL_BEYOND_MAX = ladder_tail). The engine refuses a copy
-    /// beyond the loaded ladder and a Mirror with no target (NothingToMirror).
+    /// Mirror putting its copy down at 18 (match.MIRROR_LEVEL_BEYOND_MAX = ladder_tail; its old arm, refuse_play, holds
+    /// the copy to a play's levels and refuses that Mirror). The engine refuses a copy beyond the loaded ladder and a
+    /// Mirror with no target (NothingToMirror).
     pub fn resolve_play(&self, team: Team, slot: usize) -> Result<Play, DeployError> {
         let idx = self.hand_card(team, slot)?;
         self.resolve_card(team, idx)
@@ -41900,11 +41927,16 @@ impl BattleState {
             };
             // match.MIRROR_LEVEL_BEYOND_MAX = ladder_tail: the copy is not held to the levels a card is played at (the
             // table's MIRROR_CAP_TO_MAX_LEVEL is FALSE, the only reading the loader takes), only to its ladder, so a
-            // level-17 deck's Mirror puts a Knight down at 18 (690 x 495 % = 3415); past the ladder it is refused.
-            #[cfg(not(clash_plant = "mirror_copy_play_range"))]
-            cards.check_copy_levels(copy, lvl).map_err(DeployError::InvalidLevel)?;
+            // level-17 deck's Mirror puts a Knight down at 18 (690 x 495 % = 3415); past the ladder it is refused. The
+            // old arm, refuse_play, holds it to a play's levels (one past the count): that Mirror is refused.
+            #[cfg(not(any(clash_plant = "mirror_copy_play_range", clash_plant = "mirror_beyond_max_unread")))]
+            let ladder_tail = self.cfg.calib.mirror_level_beyond_max == MirrorLevelBeyondMax::LadderTail;
             #[cfg(clash_plant = "mirror_copy_play_range")]
-            cards.check_levels(copy, lvl).map_err(DeployError::InvalidLevel)?; // PLANT: the copy held to a play's levels.
+            let ladder_tail = false; // PLANT (regression): the copy held to a play's levels whatever the key says.
+            #[cfg(clash_plant = "mirror_beyond_max_unread")]
+            let ladder_tail = true; // PLANT: the key not read, every copy on its ladder's tail.
+            let in_range = if ladder_tail { cards.check_copy_levels(copy, lvl) } else { cards.check_levels(copy, lvl) };
+            in_range.map_err(DeployError::InvalidLevel)?;
             #[cfg(not(clash_plant = "mirror_flat_cost"))]
             let cost = cards.get(last).elixir + c.elixir;
             #[cfg(clash_plant = "mirror_flat_cost")]
@@ -48009,6 +48041,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, the readers' shot rows (py.rs `progress_json`): ObjTag gained seq, custom and spark (serde default,
 ///    skipped when unset, never hashed, as the whole tag is not), so a blob saved before them deserializes and hashes as
 ///    it did, its shots reading their firer's Projectile row as before.
+/// 20, unchanged, match.MIRROR_LEVEL_BEYOND_MAX (two arms, ladder_tail shipped): Calib gained mirror_level_beyond_max
+///    (serde default the old arm, refuse_play), no new state (the arm decides whether a Mirror's play resolves), so a
+///    blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old arm.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -49095,6 +49130,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("tap_refusal".into(), serde_json::to_value(TapRefusal::TouchedCells).map_err(|e| e.to_string())?);
     // spells.WAVE_AREA_MODEL: a format-3 battle cast no spell (the same rule), so its old arm.
     sh.insert("wave_area_model".into(), serde_json::to_value(WaveAreaModel::SingleDiscOneHitPerWave).map_err(|e| e.to_string())?);
+    // match.MIRROR_LEVEL_BEYOND_MAX: a format-3 battle ran its old arm.
+    sh.insert("mirror_level_beyond_max".into(), serde_json::to_value(MirrorLevelBeyondMax::RefusePlay).map_err(|e| e.to_string())?);
     for (k, val) in sh.iter() {
         calib.entry(k.clone()).or_insert_with(|| val.clone());
     }

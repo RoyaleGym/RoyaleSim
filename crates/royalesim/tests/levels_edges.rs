@@ -1,6 +1,6 @@
 //! A MIRROR IN A MAX-LEVEL DECK (card.rs `CardGlobals::mirror_cap_to_max_level`, `CardDb::check_copy_levels`; state.rs
 //! `resolve_card`, the Mirror arm; calibration match.MIRROR_LEVEL_BEYOND_MAX = ladder_tail), on the 16.635 and the
-//! 17.456 table under each client's arms.
+//! 17.456 table under each client's arms, and the key's old arm, refuse_play, one override away.
 //!
 //! THE CLIENT'S ROWS (the same in both packs): globals.csv MIRROR_LEVEL_OFFSET 1, MIRROR_EVO_LEVEL_OFFSET 1,
 //! MIRROR_CAP_TO_MAX_LEVEL FALSE; rarities.csv's PowerLevelMultiplier runs four entries past every LevelCount (Common:
@@ -17,11 +17,16 @@
 //!      18 with its base x 495 %: 3415, 1395 and 7271 (the original at 17, x 450 %: 3105, 1269, 6610); 18 is still no
 //!      level a card is played at (`check_levels`);
 //!   3. a charged Evo Mirror of the same deck puts the Evo Knight down at 18 (MIRROR_EVO_LEVEL_OFFSET 1), 3415;
-//!   4. a battle saved with the level-18 copy on the board loads to its hash and runs on hash for hash.
+//!   4. a battle saved with the level-18 copy on the board loads to its hash and runs on hash for hash;
+//!   5. the ledger ships ladder_tail, loads refuse_play (the engine through 0.1.68) by override and refuses a name it
+//!      has no code for; under refuse_play a level-17 deck's Mirror is refused InvalidLevel, priced -1, its play
+//!      refused with nothing debited and no copy put down, and a level-16 deck's Mirror still copies at 17 (3105).
 //!
 //! PLANTS (named at their cfg sites; proven in the batched plant run):
-//!   * `mirror_copy_play_range` (state.rs `resolve_card`): the copy held to a play's levels (`check_levels`): (2), (3) and
-//!     (4) go red (the copy refused InvalidLevel).
+//!   * `mirror_copy_play_range` (state.rs `resolve_card`): the copy held to a play's levels (`check_levels`), the old
+//!     arm whatever the key says: (2), (3) and (4) go red (the copy refused InvalidLevel).
+//!   * `mirror_beyond_max_unread` (state.rs `resolve_card`): the key not read, every copy on its ladder's tail: (5)
+//!     goes red (refuse_play's level-17 Mirror is taken).
 //!   * `mirror_cap_flag_unread` (card.rs, the Mirror's loader): the table's MIRROR_CAP_TO_MAX_LEVEL is not read: (1) goes
 //!     red (the Mirror loads on TRUE and without the row).
 mod common;
@@ -29,7 +34,8 @@ mod common;
 use common::*;
 use royalesim::card::{CardDb, CardSource, FORM_EVOLUTION};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CardTable};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, DeployError, MirrorLevelBeyondMax};
+use std::collections::BTreeMap;
 use royalesim::Team;
 
 const TABLES: [CardTable; 2] = [CardTable::Client160635007Nov03, CardTable::Client172612006];
@@ -50,8 +56,16 @@ fn deck(first: &str) -> Vec<String> {
 /// A battle on `table` under its client's arms, every deck entry at `level` (the Mirror's `mirror_form` 0 or
 /// FORM_EVOLUTION), `first` played at OWN from slot 0, the Mirror in slot 0 after it, Blue at 10 elixir.
 fn after_playing(table: CardTable, first: &str, level: i32, mirror_form: u8) -> BattleState {
+    after_playing_under(table, first, level, mirror_form, None)
+}
+
+/// `after_playing` with match.MIRROR_LEVEL_BEYOND_MAX set to `arm` (None: the arm the table's calibration ships).
+fn after_playing_under(table: CardTable, first: &str, level: i32, mirror_form: u8, arm: Option<MirrorLevelBeyondMax>) -> BattleState {
     let mut cfg = BattleConfig::with_cards(CardDb::load_table(table).expect("the table loads"));
-    let calib = calib_for_table(&cfg.cards);
+    let mut calib = calib_for_table(&cfg.cards);
+    if let Some(arm) = arm {
+        calib.mirror_level_beyond_max = arm;
+    }
     cfg.set_calib(calib);
     cfg.decks = [deck(first), deck(first)];
     cfg.forms[0] = vec![0, 0, 0, 0, mirror_form, 0, 0, 0];
@@ -173,5 +187,43 @@ fn a_battle_saved_with_the_level_18_copy_resumes_hash_for_hash() {
             b.tick();
             assert_eq!(b.state_hash(), s.state_hash(), "{table:?}: tick {t} after the load");
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5. the old arm, one override away
+
+/// Plant: mirror_beyond_max_unread.
+#[test]
+fn the_old_refuse_play_arm_loads_by_override_and_refuses_a_level_17_decks_mirror() {
+    let key = |arm: &str| BTreeMap::from([("match.MIRROR_LEVEL_BEYOND_MAX".to_string(), format!("\"{arm}\""))]);
+    assert_eq!(Calib::shipped().mirror_level_beyond_max, MirrorLevelBeyondMax::LadderTail, "the arm the ledger ships");
+    let (old, _) = Calib::shipped_with_overrides(&key("refuse_play")).unwrap_or_else(|e| panic!("refuse_play by override: {e}"));
+    assert_eq!(old.mirror_level_beyond_max, MirrorLevelBeyondMax::RefusePlay, "the override reaches the field");
+    let why = Calib::shipped_with_overrides(&key("clamp")).map(|_| ()).expect_err("an arm with no code is refused");
+    assert!(why.contains("match.MIRROR_LEVEL_BEYOND_MAX.value = clamp has no engine implementation"), "{why}");
+    for table in TABLES {
+        // Level 17: the copy at 18 is past a play's levels, so the Mirror is refused, priced -1, debits nothing, stays
+        // in hand and puts nothing down.
+        let mut s = after_playing_under(table, "Knight", 17, 0, Some(old.mirror_level_beyond_max));
+        let play = s.resolve_play(Team::Blue, 0);
+        assert!(matches!(play, Err(DeployError::InvalidLevel(_))), "{table:?}: level 17 under refuse_play: {play:?}");
+        assert_eq!(s.hand_costs(Team::Blue)[0], -1, "{table:?}: no play resolves from the Mirror's slot");
+        let before = s.elixir_raw(Team::Blue);
+        let out = s.deploy_slot(Team::Blue, 0, at(OWN2));
+        assert!(matches!(out, Err(DeployError::InvalidLevel(_))), "{table:?}: the Mirror's play: {out:?}");
+        assert_eq!(s.elixir_raw(Team::Blue), before, "{table:?}: a refused Mirror debits nothing");
+        assert_eq!(s.hand(Team::Blue)[0], "Mirror", "{table:?}: a refused Mirror stays in hand");
+        for _ in 0..40 {
+            s.tick();
+        }
+        assert_eq!(levels_and_hp(&s, "Knight"), vec![(17, 3105)], "{table:?}: the Knight alone, no copy");
+        // Level 16: the copy at 17 is a play's level, so both arms put it down (690 x 450 % = 3105).
+        let mut s = after_playing_under(table, "Knight", 16, 0, Some(old.mirror_level_beyond_max));
+        let play = s.resolve_play(Team::Blue, 0).unwrap_or_else(|e| panic!("{table:?}: level 16 under refuse_play: {e:?}"));
+        assert_eq!((play.card, play.level, play.cost), (idx(&s, "Knight"), 17, 4), "{table:?}");
+        s.deploy_slot(Team::Blue, 0, at(OWN2)).unwrap_or_else(|e| panic!("{table:?}: the Mirror: {e:?}"));
+        run_until(&mut s, 20, |s| find_live(s, Team::Blue, "Knight").len() == 2);
+        assert_eq!(levels_and_hp(&s, "Knight"), vec![(16, 2822), (17, 3105)], "{table:?}: the original at 16, the copy at 17");
     }
 }

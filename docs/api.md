@@ -55,10 +55,12 @@ Each side accepts `None` for the Princess, or `"ChefTower"`, `"Cannoneer"` or `"
 `king_levels=[13, None]` sets the blue king's own level and uses the red side's tower level for its king.
 
 **Mirror.** A Mirror's copy is one level above the Mirror on the shipped tables, with no cap (the table's
-`MIRROR_CAP_TO_MAX_LEVEL` is false): a level-17 deck's Mirror puts its copy down at 18. On the November 16.635 card
-table, a form-1 Mirror charges after two basic Mirror plays. A charged Mirror uses the last play's base card to look up
-its evolution, including after a hero play or a play from an ordinary deck slot. When no evolution is available, it
-copies the last form as usual. The table gives the ordinary and evolved copies separate level offsets.
+`MIRROR_CAP_TO_MAX_LEVEL` is false): a level-17 deck's Mirror puts its copy down at 18. The calibration key
+`match.MIRROR_LEVEL_BEYOND_MAX` keeps the earlier reading as its `refuse_play` arm, which refuses that play and prices
+the slot -1 in `hand_costs`. On the November 16.635 card table, a form-1 Mirror charges after two basic Mirror plays. A
+charged Mirror uses the last play's base card to look up its evolution, including after a hero play or a play from an
+ordinary deck slot. When no evolution is available, it copies the last form as usual. The table gives the ordinary and
+evolved copies separate level offsets.
 
 **A battle under way.** `reset` can also start from the middle of a battle:
 
