@@ -2845,6 +2845,12 @@ fn step_straight(
             #[cfg(clash_plant = "spark_aim_untested")]
             crate::state::StraightShotRangeEnd::Client172612006SparkAimTested => !spark,
         };
+        // The plant's shot is gone untested under every arm, as the plant before the spark arm left it.
+        #[cfg(clash_plant = "straight_aim_untested")]
+        let aim_tested = {
+            let _ = spark;
+            false
+        };
         if !stop && aim_tested {
             p.pos = np;
             let _ = straight_hits(ents, hash, cards, calib, p, np, dmg, fx, nb, tick);
