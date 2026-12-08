@@ -15557,8 +15557,11 @@ enum RingOrientation {
 /// degrees: SpawnAngleShift plus `k + on` steps of 360 / n, `on` the measured member order (spawner.DEATH_SPAWN_RING_ORDER).
 /// A death spawn with a second row (card.rs `SecondDeathSpawn`, the Goblin Party Hut's GoblinBrawler; members `first` on)
 /// shares the ring, both rows dividing it by their joint count: the first row as above, the second from half a step past
-/// the opposite side of the first row's start (spawner.DEATH_SPAWN_SECOND_ROW = shared_ring_half_step_past_opposite, a
-/// hypothesis). With no second row (`first` = `n`) this is the one-row ring as it always ran.
+/// the opposite side of the first row's start, member 0 (spawner.DEATH_SPAWN_SECOND_ROW =
+/// shared_ring_half_step_past_opposite, a hypothesis). That keeps the reference engine's places as a set, not its
+/// members' identities: its rows run the other way from their LAST child, so there the GoblinBrawler stands beside the
+/// first-made SpearGoblin and here beside the last-made (the ledger's shared_ring_identity_kept and reference_unturned
+/// are the other readings, not built). With no second row (`first` = `n`) this is the one-row ring as it always ran.
 fn ring_member_deg(k: i32, n: i32, first: i32, angle_shift_deg: i32, on: i32) -> i32 {
     let step = 360 / n;
     // PLANT (regression, tests/event_robustness.rs) second_row_continues_ring: the second row takes the next places of
@@ -21559,7 +21562,13 @@ impl BattleState {
                 if p.tag.firer_uid.is_none() {
                     p.tag.firer_uid = p.firer.filter(named).map(|f| {
                         let fi = f.index as usize;
-                        self.ents.team_seq[fi] * 2 + self.ents.home(fi) as u32
+                        // PLANT (regression, tests/event_robustness.rs) firer_uid_from_current_team: a charmed firer's
+                        // shot is named off the side it fights for again.
+                        #[cfg(not(clash_plant = "firer_uid_from_current_team"))]
+                        let side = self.ents.home(fi);
+                        #[cfg(clash_plant = "firer_uid_from_current_team")]
+                        let side = self.ents.team[fi];
+                        self.ents.team_seq[fi] * 2 + side as u32
                     });
                 }
             } else if advance {

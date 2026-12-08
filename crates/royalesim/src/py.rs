@@ -1942,8 +1942,14 @@ pub fn state_json_text_opts(
         first = false;
         let ti = e.team as usize;
         // A crown tower's slot is in its HOME side's list (`EntityView::home_team`): a charmed tower keeps its slot, its
-        // uid and its card_id, and only its `team` column names the side it fights for.
+        // uid and its card_id, and only its `team` column names the side it fights for. So while a charm holds, its row
+        // and the other side's own tower of that slot both read (team, tower_slot) alike: (team, tower_slot) is no key
+        // for a crown tower, its uid is (and the player rows' `tower_hp` stays by the home side).
+        // PLANT (regression, tests/event_robustness.rs) tower_slot_by_current_team: the list of the side it fights for.
+        #[cfg(not(clash_plant = "tower_slot_by_current_team"))]
         let home = e.home_team as usize;
+        #[cfg(clash_plant = "tower_slot_by_current_team")]
+        let home = ti;
         let tower_k = ids[home].iter().position(|t| *t == Some(e.id));
         let (card_id, slot) = match tower_k {
             Some(k) => (-1, slot_of_k[home][k]),

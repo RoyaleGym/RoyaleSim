@@ -19,7 +19,11 @@
 //!   2. a blue Super Elite Archer at (14500, 17500) charms red's right princess tower for exactly 80 ticks; on each of
 //!      them the tower keeps its uid, its home side, its `tower_slot` and card_id -1 in `state_json`, only its `team`
 //!      column reading 0, no two live entities share a uid, the catalogue check passes and the save loads and runs on
-//!      as the unsaved battle (the charm made the tower red's uid-2 namesake and the load refused it);
+//!      as the unsaved battle (the charm made the tower red's uid-2 namesake and the load refused it); and on every
+//!      tick each crown tower's shot in `progress_json` names its firer by the uid the tower had before any charm, the
+//!      9 named while their tower was charmed included (the right tower's 7 at its own king, red's king's 1 on the tick
+//!      an arrow charms it, the left tower's 1 once the next arrow charms it), which named blue's namesake, the
+//!      current side's uid;
 //!   3. a blue Barbarian Launcher at (9500, 10500) shooting a red Elixir Collector at (9500, 20500) puts one blue
 //!      Barbarian down where each shot lands, on the landing tick, deploying 200 ms, at level 11 (it put none down,
 //!      and its shots went on landing on the Collector);
@@ -32,6 +36,8 @@
 //!   * `load_refuses_stage_transform` -- `load_with` refuses a silo's pending stage again: (1) red;
 //!   * `tower_check_by_current_team` -- `catalogue_violation` looks a charmed tower up on the side it fights for: (2) red;
 //!   * `uid_from_current_team` -- the readers' uid is read off the current side again: (2) red;
+//!   * `tower_slot_by_current_team` -- `state_json` looks a charmed tower's slot up on the side it fights for: (2) red;
+//!   * `firer_uid_from_current_team` -- `tag_for_readers` names a charmed firer's shot off its current side: (2) red;
 //!   * `shot_spawn_unread` -- the loader drops the shot's SpawnCharacter again: (3) red;
 //!   * `death_spawn_second_unread` -- the loader drops the second death spawn row again: (4) red;
 //!   * `second_row_continues_ring` -- the second row takes the next place of the first row's ring: (4) red.
@@ -132,11 +138,13 @@ fn row_of(s: &BattleState, ids: &[i32], uid: i64, what: &str) -> (i64, i64, i64)
     (r[col("team")].as_i64().unwrap(), r[col("card_id")].as_i64().unwrap(), r[col("tower_slot")].as_i64().unwrap())
 }
 
-/// Plants: tower_check_by_current_team, uid_from_current_team.
+/// Plants: tower_check_by_current_team, uid_from_current_team, tower_slot_by_current_team, firer_uid_from_current_team.
 #[test]
 fn a_charmed_crown_tower_keeps_its_uid_and_slot_and_its_battle_saves_and_loads() {
     for (table, what) in TABLES {
         let mut s = battle(table, "SuperEliteArcher");
+        let (text, _) = CardDb::table_text(table).expect("the table's text");
+        let reads = royalesim::py::read_names(s.cards(), &text, table).expect("the table's names");
         s.scenario_spawn_batch(&[(Team::Blue, "SuperEliteArcher", n((14500, 17500)), None)]).expect("the Super Elite Archer");
         let catalogue: Vec<u16> = ["SuperEliteArcher"].iter().chain(FILL.iter()).map(|c| s.cards().index(c).expect("a deck card")).collect();
         let ids = royalesim::py::ids_of_indices(s.cards(), &catalogue);
@@ -146,10 +154,33 @@ fn a_charmed_crown_tower_keeps_its_uid_and_slot_and_its_battle_saves_and_loads()
         let uid = e0.uid();
         let (team0, card0, slot0) = row_of(&s, &ids, uid, what);
         assert_eq!((team0, card0), (1, -1), "{what}: the tower's row before the charm");
+        // Every crown tower with its uid and side before any charm, and the shots seen from each (shot uid -> its
+        // tower's uid, and whether the tower fought for the other side on the tick that made it, which is the tick the
+        // shot was named on).
+        let crowns: Vec<(EntityId, i64, Team)> = [Team::Blue, Team::Red]
+            .into_iter()
+            .flat_map(|t| s.tower_ids(t).into_iter().flatten().map(move |id| (id, t)))
+            .map(|(id, t)| (id, s.entity(id).expect("a crown tower").uid(), t))
+            .collect();
+        let mut shots: BTreeMap<u64, (i64, bool)> = BTreeMap::new();
         let (mut hashes, mut blobs, mut charmed) = (Vec::new(), Vec::new(), Vec::new());
         for k in 0..260usize {
             s.tick();
             hashes.push(s.state_hash());
+            // A shot's firer_uid (state.rs `tag_for_readers`, noted at the end of the tick that made it) is its crown
+            // tower's own uid, a charmed tower's included.
+            let p: Value = serde_json::from_str(&royalesim::py::progress_json_text(&s, &reads)).expect("progress_json is JSON");
+            let listed = p["projectiles"].as_array().expect("progress_json shots");
+            assert_eq!(listed.len(), s.projectiles().len(), "{what}: progress_json's shots after record {k}");
+            for (shot, row) in s.projectiles().iter().zip(listed) {
+                let Some(&(by, by_uid, home)) = crowns.iter().find(|c| shot.firer == Some(c.0)) else { continue };
+                let su = row["uid"].as_u64().expect("a shot uid");
+                assert_eq!(row["firer_uid"].as_i64(), Some(by_uid), "{what}: crown tower {by_uid}'s shot {su} after record {k}: its firer_uid");
+                shots.entry(su).or_insert_with(|| {
+                    let side = s.entity(by).unwrap_or_else(|| panic!("{what}: crown tower {by_uid} fell")).team;
+                    (by_uid, side != home)
+                });
+            }
             let e = s.entity(tower).unwrap_or_else(|| panic!("{what}: the tower fell"));
             assert_eq!((e.uid(), e.home_team), (uid, Team::Red), "{what}: the tower's uid and home side after record {k}");
             let row = row_of(&s, &ids, uid, what);
@@ -167,6 +198,16 @@ fn a_charmed_crown_tower_keeps_its_uid_and_slot_and_its_battle_saves_and_loads()
         assert_eq!(&charmed[..80], &(first..first + 80).collect::<Vec<_>>()[..], "{what}: the first charm holds 80 ticks");
         assert!(charmed.get(80).is_none_or(|k| *k > first + 80), "{what}: the first charm ends after 80 ticks");
         assert_saves_run_on(&blobs, &hashes, what);
+        // The scene: the shots named while their tower was charmed, by tower uid: the right tower's 7 at red's king in
+        // its two charms, red's king's 1 at the Archer on the tick her arrow charms the king (its Attack ran first, on
+        // red's side), and the left tower's 1 once the next arrow charms it.
+        let mut while_charmed: BTreeMap<i64, usize> = BTreeMap::new();
+        for (by_uid, _) in shots.values().filter(|v| v.1) {
+            *while_charmed.entry(*by_uid).or_default() += 1;
+        }
+        let red_at = |p: (i32, i32)| crowns.iter().find(|c| c.2 == Team::Red && s.entity(c.0).is_some_and(|e| e.pos == n(p))).expect("a red crown tower").1;
+        let (king, left) = (red_at((9000, 29000)), red_at((3500, 25500)));
+        assert_eq!(while_charmed, BTreeMap::from([(king, 1), (uid, 7), (left, 1)]), "{what}: the scene: the crown towers' shots named while charmed");
     }
 }
 

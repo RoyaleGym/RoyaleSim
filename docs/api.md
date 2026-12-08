@@ -118,7 +118,9 @@ unit's own idle buff is listed while it is on (the Evo Knight's `Knight_Fortify_
 `IDLE_BUFF_SHOWN_MS` as its milliseconds, since it has no clock.
 A unit's `uid` is never reused and never changes. A unit charmed to the other side (the Super Elite Archer's charm)
 keeps its `uid`, and a charmed crown tower keeps its `tower_slot`; only `team` names the side it fights for until
-the charm ends.
+the charm ends. So while a charm holds a crown tower, its row and the other side's own tower in the same slot read the
+same `team` and `tower_slot`. Key crown towers by `uid`, not by `team` and `tower_slot`, or read each side's tower
+hit points from its player row's `tower_hp`, which keeps every tower with the side it belongs to.
 
 **More per player.** `state_json(extra=True)` adds three player fields. `queue` lists the draw queue in order.
 `ability_uids` gives the live carrier's UID for each ability button, or null when there is no carrier.
