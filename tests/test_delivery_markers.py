@@ -15,8 +15,11 @@ client pack needed):
      group makes, a marker still named by another table's row or by a button;
   5. a graph with no marker is left as it is;
   6. a marker in a group's SubActions that is not a bare step at 0 (it sits at a delay, or leads on: 17.456's
-     ArcherQueen_EV1, a NotInUse form) stays where it stands, its group listed in UNSTRIPPED_MARKER_GROUPS, so a card
-     that reaches it carries ActionAbilityDelivered in its graph and is refused by name; the marker's row stays.
+     ArcherQueen_EV1, whose button's group delivers at 200 ms) stays where it stands, its group listed in
+     UNSTRIPPED_MARKER_GROUPS, so a card that reaches it carries ActionAbilityDelivered in its graph and is refused by
+     name; the marker's row stays. The Evo Archer Queen's button is the one reader of such a group (`squad_block`, the
+     Season 90 table alone): it reads the marker as the step that times her refund (RefundUntilGroupDelivered, recorded)
+     and her Rangers' OnActivationAction, which names it.
 """
 
 from __future__ import annotations

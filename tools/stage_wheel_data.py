@@ -6,12 +6,14 @@ client pack, which is not redistributed (mechanic_register.json needs that pack,
 
 THE CARD TABLES. A wheel runs the tables compiled into it (card.rs `EMBEDDED_CARDS_JSON`, the 15.535.29 one,
 `EMBEDDED_CARDS_160635007_20261103_JSON`, the 16.635 one a Battle runs by default since RoyaleSim 0.1.65, and
-`EMBEDDED_CARDS_172612006_JSON`, the 17.456 one `client_arms("17.456")` runs), and its `royalesim.data_dir()` carries
-the same files a checkout's does for each, so a consumer reading the derived/ file of the table a Battle runs finds it
-in either: derived/cards-160635007-20261103.json for the default (`DEFAULT_TABLE`), derived/cards-172612006.json under
-cards.CARD_TABLE = "client172612006", derived/cards.json (and cards-15.535.json, of which it is a copy) under
-cards.CARD_TABLE = "client15535". The 160402017 install-time table is read from a checkout only (a wheel cannot run
-it), so it is not staged.
+`EMBEDDED_CARDS_172612006_JSON`, the 17.456 one `client_arms("17.456")` runs, and
+`EMBEDDED_CARDS_172612006_20261207_JSON`, its Season 90 one `client_arms("17.456-20261207")` runs),
+and its `royalesim.data_dir()` carries the same files a checkout's does for each, so a consumer reading the derived/
+file of the table a Battle runs finds it in either: derived/cards-160635007-20261103.json for the default
+(`DEFAULT_TABLE`), derived/cards-172612006.json under cards.CARD_TABLE = "client172612006",
+derived/cards-172612006-20261207.json under cards.CARD_TABLE = "client172612006_20261207", derived/cards.json (and
+cards-15.535.json, of which it is a copy) under cards.CARD_TABLE = "client15535". The 160402017 install-time table is
+read from a checkout only (a wheel cannot run it), so it is not staged.
 """
 
 import shutil
@@ -28,6 +30,7 @@ FILES = [
     "derived/cards-15.535.json",
     DEFAULT_TABLE,
     "derived/cards-172612006.json",
+    "derived/cards-172612006-20261207.json",
     "derived/cards-2018.json",
     "derived/globals.json",
     "raw/retroroyale-2018/README.md",

@@ -998,6 +998,9 @@ TABLES = {
     # The 17.456 client (build 172612006): its own install pack names every card id (its card CSVs are named *_base.csv,
     # `id_file`; their rows are the 16.635 pack's with the Barbarian King appended).
     "172612006": ("cards-172612006.json", "cr-172612006", "card_census-172612006.json"),
+    # The same client with its Season 90 content (2026-12-07): the same install pack names every card id (the
+    # 17.456 table's, a card new to that content appended).
+    "172612006-20261207": ("cards-172612006-20261207.json", "cr-172612006", "card_census-172612006-20261207.json"),
 }
 
 
@@ -1030,6 +1033,7 @@ LEDGER_TABLES = {
     "client160402017": "160402017",
     "client160635007_20261103": "160635007-20261103",
     "client172612006": "172612006",
+    "client172612006_20261207": "172612006-20261207",
 }
 
 

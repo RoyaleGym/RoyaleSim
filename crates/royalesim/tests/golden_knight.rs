@@ -18,7 +18,8 @@
 //!   1. the press row walks, the dash moves 400 a tick, and the hit tick 250, with the Giant's 335 on it;
 //!   2. one tick standing, the chain's end, and his attack from the tick after;
 //!   3. the chain takes the next closest ground character not yet hit, and never the Giant again;
-//!   4. the button: charged from his first frame, the press takes it, a press while it is out is AbilityNotReady, it
+//!   4. the button: charged from his first frame, the press takes it, a press while it is out is AbilityNotReady (under a
+//!      numeric cooldown; under the shipped "none" his charge is spent and a press AbilitySpent), it
 //!      comes back combat.DASH_CHAIN_COOLDOWN after the chain's end, and never under "none";
 //!   5. combat.DASH_CHAIN_END = client15535_no_target_two_ticks: at the chain's end (H + 2) he holds no target, on
 //!      H + 3 still none, and on H + 4 he takes one by the ordinary rule; keep_last_target keeps the Knight;
@@ -202,6 +203,28 @@ fn the_button_is_charged_from_his_first_frame_and_a_press_takes_the_charge() {
     let b = s.ability_buttons(Team::Blue)[0];
     assert!(!b.available && !b.spent, "the charge is out, and a champion's is never spent: {b:?}");
     assert_eq!(s.check_ability_button(Team::Blue, 0), Err(DeployError::AbilityNotReady), "a press while the charge is out");
+}
+
+#[test]
+fn under_the_shipped_none_a_used_charge_reads_spent_and_a_press_is_ability_spent() {
+    // combat.DASH_CHAIN_COOLDOWN ships "none" (measured: no re-press taken, the client reading charges 0), so his
+    // one charge is spent as every champion's but the Boss Bandit's: the row reads spent, and a press AbilitySpent.
+    // Plant dash_chain_recovers_under_none: the row reads not spent and the press AbilityNotReady, as before 0.1.68.
+    let mut s = BattleState::try_new(0, cfg_with(None)).expect("the decks load");
+    past_deploy_lockout(&mut s);
+    s.scenario_set_elixir_milli(Team::Blue, 10_000);
+    s.deploy(Team::Blue, "GoldenKnight", n(GK_AT)).expect("the play");
+    s.tick();
+    assert!(!s.ability_buttons(Team::Blue)[0].spent, "charged from his first frame");
+    s.press_ability_button(Team::Blue, 0).expect("a press on his first frame is taken");
+    let b = s.ability_buttons(Team::Blue)[0];
+    assert!(!b.available && b.spent, "spent from the press itself, not from the chain's end: {b:?}");
+    for _ in 0..400 {
+        s.tick();
+    }
+    let b = s.ability_buttons(Team::Blue)[0];
+    assert!(b.champion && !b.available && b.spent && b.cooldown_ticks == 0, "his one charge is spent: {b:?}");
+    assert_eq!(s.check_ability_button(Team::Blue, 0), Err(DeployError::AbilitySpent), "a press after it is AbilitySpent");
 }
 
 /// Ticks from the press until the button reads available again, under `cooldown`, or None within `max`.

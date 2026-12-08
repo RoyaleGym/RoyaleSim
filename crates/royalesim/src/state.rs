@@ -6583,6 +6583,12 @@ calib_enum!(
         /// `EMBEDDED_CARDS_172612006_JSON`. `client_arms("17.456")` selects it with per_pulse; a battle on it under
         /// another pulse arm is refused (`BattleState::try_new`).
         Client172612006 = "client172612006",
+        /// The 17.456 client's table with its Season 90 content (2026-12-07) (build 172612006, the Season 90 balance content:
+        /// buffs per hit, read under status.BUFF_PULSE_AMOUNT = per_pulse; the 17.456 table's card ids, a card new to
+        /// that content appended), data/derived/cards-172612006-20261207.json, `EMBEDDED_CARDS_172612006_20261207_JSON`.
+        /// `client_arms("17.456-20261207")` selects it with per_pulse; a battle on it under another pulse arm is refused
+        /// (`BattleState::try_new`). The 17.456 table (client172612006) keeps its 2026-12-03 content.
+        Client172612006Dec07 = "client172612006_20261207",
     }
 );
 
@@ -6596,6 +6602,7 @@ impl CardTable {
             (c::CARDS_160402017_INSTALL_VERSION, CardTable::Client160402017Install),
             (c::CARDS_160635007_20261103_VERSION, CardTable::Client160635007Nov03),
             (c::CARDS_172612006_VERSION, CardTable::Client172612006),
+            (c::CARDS_172612006_20261207_VERSION, CardTable::Client172612006Dec07),
         ]
         .into_iter()
         .find(|(version, _)| *version == v)
@@ -6610,6 +6617,7 @@ impl CardTable {
             CardTable::Client160402017Install => c::CARDS_160402017_INSTALL_VERSION,
             CardTable::Client160635007Nov03 => c::CARDS_160635007_20261103_VERSION,
             CardTable::Client172612006 => c::CARDS_172612006_VERSION,
+            CardTable::Client172612006Dec07 => c::CARDS_172612006_20261207_VERSION,
         }
     }
 
@@ -6620,6 +6628,7 @@ impl CardTable {
             CardTable::Client160402017Install => "client160402017",
             CardTable::Client160635007Nov03 => "client160635007_20261103",
             CardTable::Client172612006 => "client172612006",
+            CardTable::Client172612006Dec07 => "client172612006_20261207",
         }
     }
 }
@@ -13620,6 +13629,14 @@ impl Calib {
         only(&v, &["targeting", "ARC_PULL_FLIGHT_TARGETABILITY", "value"], "airborne")?;
         only(&v, &["spells", "OFFSET_ONE_HIT_AREA", "value"], "client16402_offset_plus_update")?;
         only(&v, &["actions", "RAGE_QUEST_COUNT", "value"], "enemy_play_tick")?;
+        // THE EVO ARCHER QUEEN'S ONE-ARM KEYS (the Season 90 table; card.rs `SquadCloakDef`; `press_ability_button`,
+        // `fire_ability`, `BattleState::try_new`; formation.rs `stagger_ms`): each the reading the rows and the measured
+        // analogues argue for, unmeasured until a capture of that content; the other candidates are listed, not run.
+        only(&v, &["combat", "SQUAD_CLOAK_TRIGGER", "value"], "early_trigger")?;
+        only(&v, &["formation", "MEMBER_DELAY_LIST", "value"], "deploy_stagger")?;
+        only(&v, &["status", "SQUAD_MEMBER_CAST", "value"], "press_path")?;
+        only(&v, &["targeting", "CLOAK_AREA_DAMAGE", "value"], "lands")?;
+        only(&v, &["match", "EVO_CHAMPION_SLOT", "value"], "one_more_special")?;
         // THE ELIXIR ECONOMY'S ONE-ARM KEYS (`mana_pass`, `phase_reap`): a payout due at the cap is held and paid on
         // the first tick below it, the timer reloaded that tick; an overflowing payout fills to the cap and loses the
         // rest; any death pays ManaOnDeath. And an interval spawner's point (`spawner_pass`): half tiles in the
@@ -14249,6 +14266,11 @@ pub struct EvoBoard {
     /// still loads; hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rage_areas: Vec<RageAreaRun>,
+    /// Each Evo Archer Queen and Ranger and its play's group (card.rs `SquadCloakDef`; `evo_created`), which her button's
+    /// run reads (`fire_ability`). `default` so a battle saved before it still loads; written and hashed only when not
+    /// empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub squads: Vec<(EntityId, u32)>,
 }
 
 /// AN EVO GIANT'S RAGE UNDER WAY (card.rs `RageAreasDef`; `rage_area_arm`, `rage_area_pass`): the giant, the first tick
@@ -14525,6 +14547,7 @@ impl EvoBoard {
             && self.snipe_last.is_empty()
             && self.copies_due.is_empty()
             && self.rage_areas.is_empty()
+            && self.squads.is_empty()
     }
 
     /// Is unit `id` an Evo Battle Ram whose own recoil's ladder is running (`RamState::recoil`)?
@@ -15535,7 +15558,8 @@ pub enum ScheduledAction {
         #[serde(default)]
         cost: i32,
         /// The press has started: its hero was free on a tick after the press, took its cast hold then, and the
-        /// clock has run since (`fire_scheduled`). `default` false.
+        /// clock has run since (`fire_scheduled`); or a squad member free at its group's run took its cast hold on the
+        /// run's tick, the entry written started (`fire_ability`, AbilityEffect::SquadCloak). `default` false.
         #[serde(default)]
         started: bool,
         /// The press WAITED for its hero: a Status phase read it while she was not free, so its cast hold starts after
@@ -15544,6 +15568,11 @@ pub enum ScheduledAction {
         #[serde(default)]
         waited: bool,
     },
+    /// A button's own buff on its unit, due after the trigger (card.rs `SquadCloakDef::buff_delay_ms`, the Evo Archer
+    /// Queen's cloak, 200 ms after her group's run): `buff` for `time_ms` on `target`, landed when due at the top of the
+    /// Status phase as a self buff lands (`land_buff`), so that tick's Target phase sees it. Dropped when the unit is gone
+    /// by then. A variant of its own, saved and hashed only where one stands: no battle without it changes.
+    OwnBuff { target: EntityId, buff: u16, time_ms: i32 },
 }
 
 /// The one death spawn's ring, as `BattleState::death_spawn_points` needs it: the
@@ -17188,7 +17217,9 @@ impl BattleState {
                     0 => {}
                     FORM_EVOLUTION => {
                         let form = cards.form_card(idx, FORM_EVOLUTION).ok_or_else(|| {
-                            let why: Vec<String> = cards.rejected_evolutions.iter().map(|(n, w)| format!("{n}: {w}")).collect();
+                            // This card's own form's refusal alone (a spells_evolved name is its base card's, `_EV` on).
+                            let own = format!("{name}_EV");
+                            let why: Vec<String> = cards.rejected_evolutions.iter().filter(|(n, _)| n.starts_with(&own)).map(|(n, w)| format!("{n}: {w}")).collect();
                             format!("{name} has no evolution that loads{}", if why.is_empty() { String::new() } else { format!(" (refused: {})", why.join("; ")) })
                         })?;
                         cards.check_levels(form, entry_level)?;
@@ -17229,6 +17260,30 @@ impl BattleState {
                     }
                     v
                 });
+            // THE EVOLVED CHAMPION'S SLOT (match.EVO_CHAMPION_SLOT = one_more_special; the table's
+            // EVO_CHAMPION_SLOT_TRANSFORM_ENABLED, the Season 90 table alone): an evolved champion takes the champion's
+            // slot and the deck's other special slots (an evolution, a hero, another champion) merge into one, so at most
+            // one more special card stands beside it. No row states the merge (globals.csv names the switch, loadout.toml
+            // the ladder's slot counts): the client's wording, unmeasured. Every other table carries no such global and
+            // checks nothing here. PLANT (tests/test_evo_champion_slot.py, tests/evo_archer_queen.rs)
+            // evo_champion_slot_unchecked: the rule is skipped; evo_champion_slot_ungated: it runs whatever the global says.
+            #[cfg(not(any(clash_plant = "evo_champion_slot_unchecked", clash_plant = "evo_champion_slot_ungated")))]
+            let slot_rule = cards.globals.evo_champion_slot_transform == Some(true);
+            #[cfg(clash_plant = "evo_champion_slot_ungated")]
+            let slot_rule = true;
+            #[cfg(clash_plant = "evo_champion_slot_unchecked")]
+            let slot_rule = false;
+            if slot_rule {
+                let evo_champs: Vec<u16> = evo.iter().map(|e| e.card).filter(|&c| cards.is_champion(c)).collect();
+                if !evo_champs.is_empty() {
+                    let others = evo.len() - evo_champs.len() + heroes.len() + champions.iter().filter(|c| !evo_champs.contains(c)).count() + (evo_champs.len() - 1);
+                    if others > 1 {
+                        return Err(format!(
+                            "forms[{t}]: an evolved champion takes the champion's slot and merges the other special slots into one (globals EVO_CHAMPION_SLOT_TRANSFORM_ENABLED): {others} more evolutions, heroes or champions beside it, at most 1"
+                        ));
+                    }
+                }
+            }
             if heroes.len() + champions.len() > ABILITY_BUTTONS {
                 return Err(format!(
                     "forms[{t}] marks {} heroes beside {} champions; a side has at most {ABILITY_BUTTONS} ability buttons",
@@ -18114,6 +18169,16 @@ impl BattleState {
             }
             self.evo.armies.push(ArmyMember { id, group: g, role });
         }
+        // AN EVO ARCHER QUEEN OR ONE OF HER RANGERS (card.rs `SquadCloakDef`, the Season 90 table) joins its play's group,
+        // the one this phase gave its side: her button's run reaches the group's living units but herself. A copy
+        // (`scenario_spawn_copy`) joins the group its phase gives it, as an army's does (unmeasured).
+        if cards.squad_of(card).is_some() {
+            let g = *groups[team as usize].get_or_insert_with(|| {
+                self.evo.next_group += 1;
+                self.evo.next_group
+            });
+            self.evo.squads.push((id, g));
+        }
     }
 
     /// AN EVOLVED UNIT'S FIRE (`phase_attack_for`, right after `combat::fire`), `shots_from` the projectile list's
@@ -18584,6 +18649,7 @@ impl BattleState {
         self.evo.snipers.retain(|(m, _, _)| ents.is_alive(*m));
         self.evo.snipe_last.retain(|(m, _)| ents.is_alive(*m));
         self.evo.spears.retain(|(m, _)| ents.is_alive(*m));
+        self.evo.squads.retain(|(m, _)| ents.is_alive(*m));
     }
 
     /// THE EVO MUSKETEER'S SNIPE TARGETS, in the Move phase after the move pass and before the deploy countdown, for
@@ -22560,6 +22626,12 @@ impl BattleState {
                 ScheduledAction::Ability { hero, .. } => {
                     if self.ents.is_alive(hero) {
                         self.fire_ability(hero);
+                    }
+                }
+                ScheduledAction::OwnBuff { target, buff, time_ms } => {
+                    if self.ents.is_alive(target) {
+                        let h = crate::status::BuffHit::plain(target, buff, time_ms, 0);
+                        land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, target.index as usize, &h);
                     }
                 }
             }
@@ -42008,10 +42080,17 @@ impl BattleState {
         matches!(self.cfg.cards.get(form).ability.as_ref().map(|a| &a.effect), Some(crate::card::AbilityEffect::WarpBack(w)) if u.uses < w.charges)
     }
 
-    /// Does `form`'s used charge come back? The Golden Knight's does (combat.DASH_CHAIN_COOLDOWN); the Monk's Deflect is
-    /// one charge (measured on client 15.535.29: no second press taken within 60 s), spent as a hero's is.
+    /// Does `form`'s used charge come back? The Golden Knight's does only under a numeric combat.DASH_CHAIN_COOLDOWN; the
+    /// shipped "none" (measured: no re-press taken, the client reading charges 0) leaves it spent, as every champion's
+    /// one charge is but the Boss Bandit's (`charges_left`). The Monk's Deflect is one charge (measured on client
+    /// 15.535.29: no second press taken within 60 s), spent as a hero's is.
     fn charge_recovers(&self, form: u16) -> bool {
-        matches!(self.cfg.cards.get(form).ability.as_ref().map(|a| &a.effect), Some(crate::card::AbilityEffect::DashChain { .. }))
+        #[cfg(not(clash_plant = "dash_chain_recovers_under_none"))]
+        let cooldown = self.cfg.calib.dash_chain_cooldown_ms.is_some();
+        #[cfg(clash_plant = "dash_chain_recovers_under_none")]
+        let cooldown = true; // PLANT (regression): the Golden Knight's row reads recovering under "none", as before 0.1.68.
+        cooldown
+            && matches!(self.cfg.cards.get(form).ability.as_ref().map(|a| &a.effect), Some(crate::card::AbilityEffect::DashChain { .. }))
     }
 
     /// The `hero_units` entry of the NEWEST copy of `team`'s form `form` if it lives, or None: an older copy left alive
@@ -42023,9 +42102,14 @@ impl BattleState {
         })
     }
 
-    /// Is a unit of card `card` a copy of the button form `form`: the form itself, its button unit or its spent unit?
+    /// Is a unit of card `card` a copy of the button form `form`: the form itself, its button unit, its spent unit, or a
+    /// champion's evolution (the Evo Archer Queen holds her base card's button, and a newer copy of either supersedes
+    /// the older, `HeroUnit::superseded`)?
     fn copy_of(&self, card: u16, form: u16) -> bool {
-        card == form || self.cfg.cards.button_unit(form) == Some(card) || self.cfg.cards.spent_unit(form) == Some(card)
+        card == form
+            || self.cfg.cards.button_unit(form) == Some(card)
+            || self.cfg.cards.spent_unit(form) == Some(card)
+            || (self.champion_button(form) && self.cfg.cards.form_card(form, FORM_EVOLUTION) == Some(card))
     }
 
     /// EACH LIVING EVO MUSKETEER'S SNIPES LEFT (AmmoCount less those fired; `evo_created`, `snipe_pass`), in slot
@@ -42046,7 +42130,8 @@ impl BattleState {
                 let cost = self.cfg.cards.get(form).ability.as_ref().map_or(0, |a| a.cost);
                 let hu = self.newest_hero(team, form).map(|h| self.hero_units[h]);
                 let used = hu.is_some_and(|u| u.spent);
-                // A champion's used charge comes back: it is never `spent`, and reads its recharge instead.
+                // A champion's charge that comes back (`charge_recovers`, `charges_left`) is not `spent` while it is out, and
+                // reads its recharge instead; a one-charge champion's used charge is spent, as a hero's is.
                 let champion = self.champion_button(form);
                 let cooldown_ticks = hu.map_or(0, |u| u.recharge_at.saturating_sub(self.tick));
                 let recovers = champion && (self.charge_recovers(form) || hu.is_some_and(|u| self.charges_left(&u, form)));
@@ -42179,7 +42264,17 @@ impl BattleState {
         }
         let (_, form) = self.button_form(team, k).expect("checked");
         let h = self.newest_hero(team, form).expect("checked");
-        let a = self.cfg.cards.get(form).ability.clone().expect("checked");
+        // AN EVOLVED CHAMPION'S PRESS (the Evo Archer Queen, the Season 90 table) runs her own button: its ManaCost, its
+        // TriggerDelay (50, where the base card's is 200) and its effect. PLANT (tests/evo_archer_queen.rs)
+        // squad_button_base_ability: the press reads the base card's TriggerDelay.
+        let hero_card = self.ents.card[self.hero_units[h].id.index as usize];
+        let own = hero_card != form && self.cfg.cards.form_card(form, FORM_EVOLUTION) == Some(hero_card);
+        #[allow(unused_mut)]
+        let mut a = self.cfg.cards.get(if own { hero_card } else { form }).ability.clone().expect("checked");
+        #[cfg(clash_plant = "squad_button_base_ability")]
+        if own {
+            a.trigger_ms = self.cfg.cards.get(form).ability.as_ref().map_or(a.trigger_ms, |b| b.trigger_ms);
+        }
         self.players[team as usize].mana -= (a.cost as i64) * self.mana_unit;
         self.hero_units[h].spent = true;
         // A MANY-CHARGE CHAMPION'S PRESS (the Boss Bandit's): one of its charges; its next comes back after its cooldown
@@ -42229,6 +42324,14 @@ impl BattleState {
         // taken for his. PLANT (tests/barbarian_king.rs) arc_pull_trigger_whole_ticks: his trigger counts whole ticks.
         #[cfg(not(clash_plant = "arc_pull_trigger_whole_ticks"))]
         if matches!(a.effect, crate::card::AbilityEffect::ArcPull(_)) {
+            ms -= EARLY_TRIGGER_TICKS * self.cfg.calib.tick_ms;
+        }
+        // combat.SQUAD_CLOAK_TRIGGER = early_trigger: the Evo Archer Queen's group (the Season 90 table, an
+        // OnActivationAction group as every champion's above) runs EARLY_TRIGGER_TICKS early too: her TriggerDelay 50 runs
+        // it on P + 0, the cast's first frame, and her cloak and her Rangers' land 200 ms on, on P + 4, the base cape's
+        // measured tick. Unmeasured. PLANT (tests/evo_archer_queen.rs) squad_cloak_trigger_whole_ticks: P + 1 and P + 5.
+        #[cfg(not(clash_plant = "squad_cloak_trigger_whole_ticks"))]
+        if matches!(a.effect, crate::card::AbilityEffect::SquadCloak(_)) {
             ms -= EARLY_TRIGGER_TICKS * self.cfg.calib.tick_ms;
         }
         self.scheduled.push(Scheduled { ms, action: ScheduledAction::Ability { hero: id, team, cost: a.cost, started: false, waited: false } });
@@ -42524,6 +42627,61 @@ impl BattleState {
                 let h = crate::status::BuffHit::plain(hero, buff.buff, buff.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 let _ = (team, level, pos);
+            }
+            // THE SQUAD'S CLOAK (the Evo Archer Queen's group, the Season 90 table; card.rs `SquadCloakDef`), from the trigger:
+            //   - the run (`run_delay_ms`, 0, which the loader requires): every living unit of her play's group on her side
+            //     but herself (her Rangers, `EvoBoard::squads`) fires its own button, as a press does but free
+            //     (status.SQUAD_MEMBER_CAST = press_path), its cloak TriggerDelay in whole ticks after its cast's first
+            //     frame, as a press's effect is (`press_ability_button`): a Ranger free at the run (`hero_free`, as
+            //     `fire_scheduled` reads a waiting press) starts its cast on the run's tick (`start_ability`), so its
+            //     cloak lands on P + 4 with hers (P the run); one still deploying, stunned or frozen starts it on its
+            //     first free tick (the waiting press's path, `ScheduledAction::Ability` unstarted, ABILITY_START_TICKS
+            //     before its TriggerDelay) and is cloaked 4 ticks on from there; one that dies first takes nothing;
+            //   - her own cloak `buff_delay_ms` on (`ScheduledAction::OwnBuff`), landed as the cape is (`land_buff`), if
+            //     she lives then; the delivery marker beside it is recorded, not run (RefundUntilGroupDelivered).
+            // Unmeasured: the whole group's timing (combat.SQUAD_CLOAK_TRIGGER). PLANT (tests/evo_archer_queen.rs)
+            // squad_members_uncloaked: the run reaches no one, so the Rangers stay targetable. PLANT (tests/evo_archer_queen.rs)
+            // squad_member_cast_next_tick: every Ranger's entry waits unstarted for the run + TriggerDelay, the earlier
+            // reading (its cast from the tick after the run, its cloak 3 ticks after that cast's first frame).
+            crate::card::AbilityEffect::SquadCloak(sq) => {
+                let dt = self.cfg.calib.tick_ms.max(1);
+                #[cfg(not(clash_plant = "squad_members_uncloaked"))]
+                if let Some(g) = self.evo.squads.iter().find(|(id, _)| *id == hero).map(|(_, g)| *g) {
+                    let members: Vec<EntityId> = self
+                        .evo
+                        .squads
+                        .iter()
+                        .filter(|(id, k)| *k == g && *id != hero && self.ents.is_alive(*id) && self.ents.team[id.index as usize] == team)
+                        .map(|(id, _)| *id)
+                        .collect();
+                    for m in members {
+                        let Some(trigger) = self.cfg.cards.get(self.ents.card[m.index as usize]).ability.as_ref().map(|a| whole_ticks_ms(a.trigger_ms, dt)) else { continue };
+                        let i = m.index as usize;
+                        // Free now as `fire_scheduled` would find a waiting press's hero on this tick: its dash's end, and a
+                        // cube's let-go of the tick before (status.ICE_RELEASE_PRESS), read the same way.
+                        let let_go = self.ice_press_next() && self.warps.ice_freed.iter().any(|(id, t)| *id == m && *t + 1 == self.tick);
+                        #[cfg(not(clash_plant = "squad_member_cast_next_tick"))]
+                        let free = hero_free(&self.ents, &self.cfg.cards, i, self.dash_ends_now(i)) && !let_go;
+                        #[cfg(clash_plant = "squad_member_cast_next_tick")]
+                        let free = {
+                            let _ = (i, let_go);
+                            false
+                        };
+                        #[cfg(not(clash_plant = "squad_member_cast_next_tick"))]
+                        let wait = ABILITY_START_TICKS * dt + trigger;
+                        #[cfg(clash_plant = "squad_member_cast_next_tick")]
+                        let wait = whole_ticks_ms(sq.run_delay_ms, dt) + trigger;
+                        if free {
+                            self.start_ability(m);
+                            self.scheduled.push(Scheduled { ms: trigger, action: ScheduledAction::Ability { hero: m, team, cost: 0, started: true, waited: false } });
+                        } else {
+                            self.scheduled.push(Scheduled { ms: wait, action: ScheduledAction::Ability { hero: m, team, cost: 0, started: false, waited: false } });
+                        }
+                    }
+                }
+                let ms = whole_ticks_ms(sq.buff_delay_ms, dt);
+                self.scheduled.push(Scheduled { ms, action: ScheduledAction::OwnBuff { target: hero, buff: sq.buff.buff, time_ms: sq.buff.time_ms } });
+                let _ = (level, pos);
             }
             // THE LIFT (the Hero Wizard's; `LiftRun`, `lift_pass`): in the air from the trigger (a ground-only attacker drops it
             // on this tick's Target phase), its buff on it now; and when its target stands within the instant hit's range
@@ -44107,7 +44265,14 @@ impl BattleState {
             active = true;
             ticks = ticks.max(r.until.saturating_sub(now));
         }
-        if let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::SelfBuff { buff }, .. }) = self.cfg.cards.get(self.ents.card[i]).ability.as_ref() {
+        // A self buff its button lands (the Archer Queen's cape, a Ranger's cloak) or the Evo Archer Queen's own cloak
+        // (`SquadCloakDef::buff`), while it lasts.
+        let own = match self.cfg.cards.get(self.ents.card[i]).ability.as_ref().map(|a| &a.effect) {
+            Some(crate::card::AbilityEffect::SelfBuff { buff }) => Some(*buff),
+            Some(crate::card::AbilityEffect::SquadCloak(sq)) => Some(sq.buff),
+            _ => None,
+        };
+        if let Some(buff) = own {
             if let Some(slot) = self.ents.buff_slots(i).iter().find(|b| b.id as usize == buff.buff as usize + 1 && b.ms > 0) {
                 active = true;
                 ticks = ticks.max(slot.ms as u32 / tick_ms);
@@ -46023,6 +46188,15 @@ impl BattleState {
                     h.u32(r.hits);
                 }
             }
+            // The Evo Archer Queens' squads (the Season 90 table), only when there are some.
+            if !b.squads.is_empty() {
+                h.u32(0x5351_4144);
+                h.u32(b.squads.len() as u32);
+                for (id, g) in &b.squads {
+                    h.id(*id);
+                    h.u32(*g);
+                }
+            }
             // The Evo Goblin Cages' captures, only when there are some.
             if !b.cages.is_empty() {
                 h.u32(0x4341_4745);
@@ -46369,6 +46543,12 @@ impl BattleState {
                             h.u32(0x4741_5445);
                             h.u32(g.unless as u32);
                         }
+                    }
+                    ScheduledAction::OwnBuff { target, buff, time_ms } => {
+                        h.u32(0x4f42_5546);
+                        h.id(target);
+                        h.u32(buff as u32);
+                        h.i32(time_ms);
                     }
                 }
             }
@@ -46976,6 +47156,12 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    blob saved before it deserializes and hashes as it did.
 /// 20, unchanged, cards.CARD_TABLE client172612006 (the 17.456 client's table): a new arm, no new state, so a blob saved
 ///    before it deserializes and hashes as it did.
+/// 20, unchanged, cards.CARD_TABLE client172612006_20261207 (the 17.456 client's table with its 2026-12-07 content
+///    push): a new arm, no new state, so a blob saved before it deserializes and hashes as it did.
+/// 20, unchanged, the Evo Archer Queen (card.rs `SquadCloakDef`, the Season 90 table alone): EvoBoard gained `squads`
+///    and ScheduledAction `OwnBuff`, each written and hashed only where one stands (serde default empty); the card data
+///    gained an AbilityEffect variant and CardGlobals `evo_champion_slot_transform`, printed only where present, so every
+///    other table's fingerprint and every blob saved before deserializes and hashes as it did.
 /// 20, unchanged, match.BATTLE_END: Calib gained battle_end (serde default the old arm, rules), no new state (read at
 ///    each Judge phase), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle
 ///    at the old arm.
@@ -49258,13 +49444,14 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
 /// The card table `t` names (cards.CARD_TABLE, card.rs `CardDb::load_table`), loaded once per process, for
 /// `BattleState::load`.
 fn repo_cards(t: CardTable) -> Result<Arc<CardDb>, String> {
-    static CELLS: [OnceLock<Result<Arc<CardDb>, String>>; 4] =
-        [OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new()];
+    static CELLS: [OnceLock<Result<Arc<CardDb>, String>>; 5] =
+        [OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new()];
     let i = match t {
         CardTable::Client15535 => 0,
         CardTable::Client160402017Install => 1,
         CardTable::Client160635007Nov03 => 2,
         CardTable::Client172612006 => 3,
+        CardTable::Client172612006Dec07 => 4,
     };
     CELLS[i].get_or_init(|| CardDb::load_table(t).map(Arc::new)).clone()
 }
@@ -49629,6 +49816,7 @@ impl BattleState {
                 ScheduledAction::Buff { target, buff, gate, .. } => {
                     (target.index as usize) >= n || (buff as usize) >= cards.buffs.len() || gate.is_some_and(|g| g.unless != u16::MAX && (g.unless as usize) >= cards.cards.len())
                 }
+                ScheduledAction::OwnBuff { target, buff, .. } => (target.index as usize) >= n || (buff as usize) >= cards.buffs.len(),
             })
         {
             return Err("snapshot entity tables are inconsistent".into());

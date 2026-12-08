@@ -24,15 +24,21 @@
 //!      per_pulse) loads that table: its buffs per hit (the Poison's 36 a hit, 8 on a crown tower), the 16.635 card ids
 //!      with the Barbarian King appended, its compiled-in copy the committed file; a battle runs on it under per_pulse,
 //!      is refused on it under the shipped pulse arm, and a battle saved under it restores on it.
+//!   8. the 17.456 client with its Season 90 content (2026-12-07) (client_arms "17.456-20261207": cards.CARD_TABLE =
+//!      client172612006_20261207, per_pulse) loads that table: per-hit buffs, every 17.456 card at its 17.456 id, its
+//!      compiled-in copy the committed file; a battle runs on it under per_pulse, is refused on it under the shipped
+//!      pulse arm, and a battle saved under it restores on it. Its content is re-extracted when the real 2026-12-07
+//!      content lands, so nothing here pins one card's numbers on it: its structure only.
 //!
-//! Plant card_table_unread: every arm loads the 15.535.29 table and every blob restores on it, so 1, 3, 4, 5 and 7 go
-//! red.
+//! Plant card_table_unread: every arm loads the 15.535.29 table and every blob restores on it, so 1, 3, 4, 5, 7 and 8
+//! go red.
 //! Plant with_cards_keeps_ledger_table: the config names the ledger's table whatever its cards are, so 6 goes red. (2)
 //! fails as serde's or the override's plain error without the removed rows (src/removed_arms.rs).
 use royalesim::card::{
     CardDb, CardSource, CARDS_160402017_INSTALL_VERSION, CARDS_160635007_20261103_FILE, CARDS_160635007_20261103_VERSION,
     EMBEDDED_CARDS_160635007_20261103_JSON,
     CARDS_172612006_FILE, CARDS_172612006_VERSION, EMBEDDED_CARDS_172612006_JSON,
+    CARDS_172612006_20261207_FILE, CARDS_172612006_20261207_VERSION, EMBEDDED_CARDS_172612006_20261207_JSON,
 };
 use royalesim::fixed::milli;
 use royalesim::removed_arms::{ARMS_REMOVED_IN_0_1_65, SAVE_ADVICE};
@@ -96,7 +102,14 @@ fn an_override_naming_a_removed_table_is_refused_saying_why() {
     // the ledger's candidates no longer list them
     let ledger: serde_json::Value = serde_json::from_str(royalesim::py::EMBEDDED_CALIBRATION_JSON).expect("the ledger");
     let cands: Vec<&str> = ledger["cards"]["CARD_TABLE"]["candidates"].as_array().expect("candidates").iter().filter_map(|c| c.as_str()).collect();
-    assert_eq!(cands, ["client15535", "client160402017", "client160635007_20261103", "client172612006"], "the arms the engine runs");
+    assert_eq!(
+        cands,
+        ["client15535", "client160402017", "client160635007_20261103", "client172612006", "client172612006_20261207"],
+        "the arms the engine runs"
+    );
+    for c in cands {
+        assert!(CardTable::from_calibration_name(c).is_some(), "{c}: a candidate the engine does not parse");
+    }
 }
 
 /// (2) a saved battle that ran a removed table, restored by `BattleState::load` (which picks its table from the save)
@@ -132,10 +145,11 @@ fn a_saved_battle_restores_on_the_table_it_ran() {
         ("client160402017", CARDS_160402017_INSTALL_VERSION),
         ("client160635007_20261103", CARDS_160635007_20261103_VERSION),
         ("client172612006", CARDS_172612006_VERSION),
+        ("client172612006_20261207", CARDS_172612006_20261207_VERSION),
     ] {
         let mut c = arm(name);
-        if c.card_table == CardTable::Client172612006 {
-            c.buff_pulse_amount = PulseAmount::PerPulse; // its buffs are per hit (7)
+        if matches!(c.card_table, CardTable::Client172612006 | CardTable::Client172612006Dec07) {
+            c.buff_pulse_amount = PulseAmount::PerPulse; // their buffs are per hit (7, 8)
         }
         let mut cfg = BattleConfig::with_cards(CardDb::load_table(c.card_table).expect("the table loads"));
         cfg.calib = c;
@@ -232,6 +246,63 @@ fn the_17456_client_runs_its_own_table_under_per_pulse() {
     assert!(e.contains("per hit"), "{e}");
 }
 
+/// The 17.456 client's arms with its Season 90 content (2026-12-07) (`client_arms("17.456-20261207")`), on the shipped ledger.
+fn client_17456_20261207() -> Calib {
+    let o = royalesim::client_arms::client_overrides("17.456-20261207").expect("the 17.456 client's 2026-12-07 content");
+    Calib::shipped_with_overrides(&o).expect("its overrides apply").0
+}
+
+/// (8) Structure only: the table is re-extracted from the real 2026-12-07 content, so no card's numbers are pinned.
+#[test]
+fn the_17456_20261207_client_runs_its_own_table_under_per_pulse() {
+    let c = client_17456_20261207();
+    assert_eq!((c.card_table, c.buff_pulse_amount), (CardTable::Client172612006Dec07, PulseAmount::PerPulse));
+    assert_eq!(CardTable::of_version(CARDS_172612006_20261207_VERSION), Some(CardTable::Client172612006Dec07));
+    assert_eq!(CardTable::Client172612006Dec07.calibration_name(), "client172612006_20261207");
+    let db = CardDb::load_table(c.card_table).expect("the 2026-12-07 17.456 table loads");
+    assert_eq!(db.version, CARDS_172612006_20261207_VERSION, "the arm loads its own table");
+    assert_eq!(db.pulse_format(), Ok(Some(true)), "its buffs are per hit");
+    // CARD IDS NEVER MOVE: every card of the 17.456 table at its own id, a card new to this content after them.
+    let old = CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table");
+    assert_eq!(old.version, CARDS_172612006_VERSION, "the 17.456 arm keeps its own table");
+    let names = |db: &CardDb| db.cards.iter().take_while(|c| c.name != "PrincessTower").map(|c| c.name.clone()).collect::<Vec<_>>();
+    let (new, n17) = (names(&db), names(&old));
+    assert!(n17.len() > 100, "the 17.456 catalogue: {}", n17.len());
+    assert!(new.len() >= n17.len(), "a 17.456 card is gone: {} against {}", new.len(), n17.len());
+    assert_eq!(&new[..n17.len()], &n17[..], "card ids never move");
+    for (i, n) in n17.iter().enumerate() {
+        assert_eq!(db.index(n), old.index(n), "{n} (17.456 id {i}) moved");
+    }
+    // a battle runs on it under per_pulse, and is refused on it under the shipped pulse arm
+    let mut cfg = BattleConfig::with_cards(db.clone());
+    assert_eq!(cfg.calib.card_table, CardTable::Client172612006Dec07, "the config names the table its cards are");
+    cfg.calib = c.clone();
+    let mut s = BattleState::try_new(3, cfg).expect("a battle on the 2026-12-07 17.456 table under per_pulse");
+    for _ in 0..20 {
+        s.tick();
+    }
+    let back = BattleState::load(&s.save()).unwrap_or_else(|e| panic!("a battle on the 2026-12-07 17.456 table: {e}"));
+    assert_eq!((back.config().cards.version.as_str(), back.state_hash()), (CARDS_172612006_20261207_VERSION, s.state_hash()));
+    assert_eq!(back.config().calib.card_table, CardTable::Client172612006Dec07);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = Calib { buff_pulse_amount: Calib::shipped().buff_pulse_amount, ..c };
+    let e = BattleState::try_new(3, cfg).expect_err("the 2026-12-07 17.456 table under the shipped pulse arm");
+    assert!(e.contains("per hit"), "{e}");
+}
+
+/// (8)
+#[test]
+fn the_compiled_in_172612006_20261207_table_is_the_committed_file() {
+    let on_disk = std::fs::read_to_string(CardDb::repo_file_path(CARDS_172612006_20261207_FILE)).expect("the committed table");
+    assert_eq!(EMBEDDED_CARDS_172612006_20261207_JSON.replace("\r\n", "\n"), on_disk.replace("\r\n", "\n"));
+    let embedded = CardDb::from_json_str(EMBEDDED_CARDS_172612006_20261207_JSON, CardSource::Embedded).expect("the copy parses");
+    let file = CardDb::load_repo_file(CARDS_172612006_20261207_FILE).expect("the file loads");
+    let names = |db: &CardDb| db.cards.iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+    assert_eq!(embedded.version, CARDS_172612006_20261207_VERSION);
+    assert_eq!(names(&embedded), names(&file));
+    assert_eq!(CardDb::table_file_name(CardTable::Client172612006Dec07), CARDS_172612006_20261207_FILE);
+}
+
 #[test]
 fn the_compiled_in_172612006_table_is_the_committed_file() {
     let on_disk = std::fs::read_to_string(CardDb::repo_file_path(CARDS_172612006_FILE)).expect("the committed table");
@@ -269,6 +340,8 @@ fn a_config_names_the_table_its_cards_are() {
     assert_eq!(BattleConfig::with_cards(new).calib.card_table, CardTable::Client160635007Nov03);
     let c17 = CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table");
     assert_eq!(BattleConfig::with_cards(c17).calib.card_table, CardTable::Client172612006);
+    let c17_dec07 = CardDb::load_table(CardTable::Client172612006Dec07).expect("the 2026-12-07 17.456 table");
+    assert_eq!(BattleConfig::with_cards(c17_dec07).calib.card_table, CardTable::Client172612006Dec07);
     let y2018 = CardDb::load_repo_file("cards-2018.json").expect("cards-2018.json (tools/extract_cards.py --vintage 2018)");
     assert_eq!(CardTable::of_version(&y2018.version), None, "the 2018 table is no cards.CARD_TABLE arm");
     assert_eq!(BattleConfig::with_cards(y2018).calib.card_table, Calib::shipped().card_table, "no listed table: the ledger's");

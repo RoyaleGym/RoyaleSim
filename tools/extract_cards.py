@@ -244,6 +244,12 @@ class Vintage:
     # The forms first in play in the 16.635 client (EVOLUTIONS_16635_ONLY): its packs carry their rows, every earlier
     # pack a NotInUse placeholder.
     forms_16635: bool = False
+    # THE SEASON 90 CONTENT (the 17.456 client's 2026-12-07 push, the "172612006-20261207" vintage alone): the forms
+    # first in play there (EVOLUTIONS_SEASON90_ONLY: the Evo Archer Queen, whose rows every earlier pack and the 12-03
+    # update carry unreleased or unread) and the evolved champion's deck rule (globals
+    # EVO_CHAMPION_SLOT_TRANSFORM_ENABLED, read on this vintage only: the install pack's globals.csv carries it, so the
+    # 17.456 table would gain it too). Every other vintage's table stays as it was, byte for byte.
+    forms_season90: bool = False
     # THE PER-HIT BUFF FORMAT (17.456 on, `normalize_per_hit_buffs`): a buff's damage and heal are nested blocks of
     # per-HIT figures (Damage {BaseDamage, TowerDamage, BuildingDamage, Flags}, Heal {BaseHealing, MaxHealPercent,
     # TowerHealing}) in place of the per-SECOND columns (DamagePerSecond, HealPerSecond, CrownTowerDamagePercent /
@@ -528,6 +534,43 @@ VINTAGES = {
         per_hit_buffs=True,
         level_indexes_zero_based=True,
         keeps_order_of="cards-160635007-20261103.json",
+    ),
+    # THE 17.456 CLIENT (build 172612006) IN SEASON 90 (from the 2026-12-07 switch): a table of its own beside the
+    # 17.456 one above, so a battle recorded before the season keeps that table. Its card ids are that table's (the
+    # Barbarian King keeps his place), and a card new to the season goes after them.
+    "172612006-20261207": Vintage(
+        key="172612006-20261207",
+        raw=ROOT / "data" / "raw" / "cr-172612006" / "csv_logic",
+        # THE SEASON 90 TABLE: the content live at the 2026-12-07 Season 90 switch is the 2026-12-03 update folder's
+        # (content 17.456.261209; the switch brought no csv_logic), so this vintage lays that folder; what it adds over
+        # the "172612006" vintage is what that content releases for the season (the forms_season90 gate: the Evo Archer
+        # Queen, EVO_CHAMPION_SLOT_TRANSFORM_ENABLED). When the season's balance content lands, `update` names its
+        # folder and the version moves to .2.
+        update=ROOT / "data" / "raw" / "cr-172612006-20261203" / "csv_logic",
+        version="cards-172612006-20261207.1",
+        warning=(
+            "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with the content live at its 2026-12-07 "
+            "Season 90 switch, the 2026-12-03 update; decoded by tools/decode_sc_assets.py). Every number in this "
+            "file is EVIDENCE, NOT SPEC: the columns are the client's, what the engine does with each is "
+            "calibration.json's. "
+            "Stats are UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the "
+            "client's TOML rows; evolutions and hero forms are excluded from `cards`."
+        ),
+        source="Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-03 content update "
+        "(content 17.456.261209, the content live at the 2026-12-07 Season 90 switch) laid over it, both decoded by "
+        "tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
+        vintage="172612006 client (17.456), content 17.456.261209 as live at the 2026-12-07 Season 90 switch, with the "
+        "season's releases (the Evo Archer Queen and the evolved-champion slot rule)",
+        roster_dating="The build is in the files (MANIFEST.json build 172612006); the content is the 2026-12-03 update "
+                      "(17.456.261209), unchanged at the 2026-12-07 Season 90 switch.",
+        sources=SOURCES_17456,
+        overlays=OVERLAYS_16402,
+        character_dirs=("characters", "events"),
+        filters_format=True,
+        forms_16635=True,
+        forms_season90=True,
+        per_hit_buffs=True,
+        keeps_order_of="cards-172612006.json",
     ),
 }
 # The 15.535 file became the default once it passed every gate (cargo test, clippy,
@@ -1299,10 +1342,11 @@ def strip_delivery_markers(t: Tables) -> None:
             delays = acts.arrays.get(name, {}).get("SubActionsDelay") or (
                 [rec["SubActionsDelay"]] if rec.get("SubActionsDelay") is not None else [])
             marked = [s for s, h_ in zip(subs, hit, strict=True) if h_]
-            # A MARKER THAT IS NOT A BARE STEP AT 0 (17.456's ArcherQueen_EV1, a NotInUse form: its ability start group
-            # delivers at 200 ms beside a new ActionRunOnMatchingUnitsInGroup) is left where it stands and the group
-            # listed in UNSTRIPPED_MARKER_GROUPS: a card that reaches it carries ActionAbilityDelivered in its graph,
-            # which no reader reads, so that card is refused by name; a form no card fields (NotInUse) is not read.
+            # A MARKER THAT IS NOT A BARE STEP AT 0 (17.456's ArcherQueen_EV1: its ability start group delivers at
+            # 200 ms beside an ActionRunOnMatchingUnitsInGroup) is left where it stands and the group listed in
+            # UNSTRIPPED_MARKER_GROUPS: a card that reaches it carries ActionAbilityDelivered in its graph, which no
+            # reader reads, so that card is refused by name. The Evo Archer Queen's group is read whole by its own
+            # reader (`squad_block`) on the Season 90 table alone; every other table builds no such form.
             if len(delays) != len(subs) or any(d != 0 for h_, d in zip(hit, delays, strict=True) if h_) \
                     or any(acts.records[s].get("NextAction") is not None for s in marked):
                 UNSTRIPPED_MARKER_GROUPS.append(name)
@@ -6261,6 +6305,8 @@ def sha256_of(p: Path) -> str:
 # `globals_number`); the crown towers' rates among them are held to the client's (`check_tower_rates`). The
 # evolution offset is optional so older tables can still be generated. A missing required row or an untyped
 # value stops the build.
+# EVO_CHAMPION_SLOT_TRANSFORM_ENABLED (the evolved champion's deck rule, state.rs `BattleState::try_new`) is read on a
+# Season 90 vintage alone (`Vintage.forms_season90`; GLOBALS_SEASON90_ONLY), and optional there.
 GLOBALS_READ = (
     "MIRROR_LEVEL_OFFSET",
     "MIRROR_EVO_LEVEL_OFFSET",
@@ -6277,7 +6323,10 @@ GLOBALS_READ = (
     "CLONE_RESET_TARGET",
     "CLONE_RESET_CHARGE",
     "CLONE_INHERIT_CHARGE",
+    "EVO_CHAMPION_SLOT_TRANSFORM_ENABLED",
 )
+GLOBALS_SEASON90_ONLY = frozenset({"EVO_CHAMPION_SLOT_TRANSFORM_ENABLED"})
+GLOBALS_OPTIONAL = frozenset({"MIRROR_EVO_LEVEL_OFFSET", "EVO_CHAMPION_SLOT_TRANSFORM_ENABLED"})
 
 
 def globals_rows(path: Path) -> dict[str, dict[str, str]]:
@@ -6345,9 +6394,11 @@ def globals_block(v: Vintage) -> dict:
     check_tower_rates(rows, path.name)
     out: dict[str, int | bool] = {}
     for n in GLOBALS_READ:
+        if n in GLOBALS_SEASON90_ONLY and not v.forms_season90:
+            continue
         r = rows.get(n)
         if r is None:
-            if n == "MIRROR_EVO_LEVEL_OFFSET":
+            if n in GLOBALS_OPTIONAL:
                 continue
             raise SystemExit(f"{path.name}: no row {n}")
         num, boo = (r.get("NumberValue") or "").strip(), (r.get("BooleanValue") or "").strip().upper()
@@ -6374,6 +6425,7 @@ EVOLUTIONS = (
     "FirespiritHut_EV1", "ElectroDragon_EV1", "GoblinDrill_EV1", "GoblinBarrel_EV1", "RageBarbarian_EV1",
     "ElectroGiant_EV1",  # 16.402 on (EVOLUTIONS_16402_ONLY)
     "Giant_EV1", "Mirror_EV1",  # 16.635 on (EVOLUTIONS_16635_ONLY)
+    "ArcherQueen_EV1",  # the Season 90 content alone (EVOLUTIONS_SEASON90_ONLY)
 )
 # THE EVO SKELETON BARREL'S DROPS (`barrel_block`): the keys its pop action may set (read, or display only), the keys
 # its health trigger may set, and the columns a drop's area may set; any other stops the build.
@@ -6620,14 +6672,184 @@ def overlay_evolved_rows(t: Tables, ev) -> None:
     spells_evolved.csv rows (the table loader skips the section everywhere else, SKIP_SECTIONS): the Elite Barbarians'
     SummonCharactersList and its offsets live there alone. A section for a row outside EVOLUTIONS is not read, so no
     other row changes."""
+    # A Season 90 form's section is laid on a Season 90 vintage alone (EVOLUTIONS_SEASON90_ONLY): every other vintage
+    # keeps its placeholder row, as before the form was read.
+    built = {n for n in EVOLUTIONS if n not in EVOLUTIONS_SEASON90_ONLY or t.vintage.forms_season90}
     for p in t.vintage.glob("characters", "*.toml"):
         doc = client_toml(p)
         body = doc.get("SPELL_EVOLVED")
         if not isinstance(body, dict):
             continue
-        mine = {n: f for n, f in body.items() if n in EVOLUTIONS and isinstance(f, dict)}
+        mine = {n: f for n, f in body.items() if n in built and isinstance(f, dict)}
         if mine:
             ev.overlay(p, mine, f"characters/{p.name} [SPELL_EVOLVED]")
+
+
+# THE EVO ARCHER QUEEN'S SQUAD (`squad_block`; the Season 90 content alone, EVOLUTIONS_SEASON90_ONLY): the columns her
+# button and her Rangers' may set (read, or display only: DEFLECT_ABILITY_COSMETIC), the filter her group runs over,
+# her button's group's three steps, and the classes of the prop interval both units start (display only: a 50 ms
+# select of an animation layer on the cloak's tag). Any other column, step or class stops the build.
+SQUAD_QUEEN_ABILITY_READ = {"CastTime", "TriggerDelay", "RefundUntilGroupDelivered", "ManaCost", "MaxCharges",
+                            "BuffTime", "OnActivationAction", "Name", "Stats", "StatsTags"}
+SQUAD_MEMBER_ABILITY_READ = {"CastTime", "TriggerDelay", "ManaCost", "Cooldown", "KeepCurrentTarget", "IsChampion",
+                             "Buff", "BuffTime", "OnActivationAction"}
+SQUAD_FILTER = {"MatchTeamOwn": True, "MatchTypeCharacters": True, "Filters": ["Summoner", "PrincessTowers", "Self"]}
+SQUAD_PROP_CLASSES = ["ActionInterval", "ActionSelect", "ActionSetAnimationModifier"]
+
+
+def squad_prop(t: Tables, unit: str) -> str:
+    """A squad unit's OnStartingAction, which must be the prop interval alone (display only): an ActionInterval running
+    an ActionSelect of two ActionSetAnimationModifier on the cloak's tag. Returns the tag; anything else stops the
+    build."""
+    acts = t["actions"]
+    _, row = unit_record(t, unit)
+    start = row["OnStartingAction"]
+    iv = acts.get(start) if isinstance(start, str) else None
+    if iv is None or iv["ClassType"] != "ActionInterval" \
+            or _present(iv) != {"ClassType", "Interval", "ActionToExecute"}:
+        raise SystemExit(f"{unit}: OnStartingAction {start!r} is not the squad's prop interval")
+    pick = iv["ActionToExecute"]
+    sel = acts.get(pick) if isinstance(pick, str) else None
+    conds = _action_list(acts, pick, "PerActionConditions") if sel is not None else []
+    if sel is None or sel["ClassType"] != "ActionSelect" \
+            or _present(sel) != {"ClassType", "PerActionConditions", "SubActions"} or len(conds) != 1:
+        raise SystemExit(f"{unit}: its prop interval runs {pick!r}, not one select on one tag")
+    for sub in _action_list(acts, pick, "SubActions"):
+        m = acts.get(sub)
+        if m is None or m["ClassType"] != "ActionSetAnimationModifier" \
+                or _present(m) != {"ClassType", "Parameter", "Value"}:
+            raise SystemExit(f"{unit}: its prop select runs {sub!r}, not an animation modifier")
+    graph = (norm_unit(t, unit).get("action_graph") or {})
+    if graph.get("class_types") != SQUAD_PROP_CLASSES or graph.get("spawns"):
+        raise SystemExit(f"{unit}: its graph {graph.get('class_types')} / {graph.get('spawns')} is not the prop "
+                         "interval")
+    return conds[0]
+
+
+def squad_block(t: Tables, card: dict, s) -> dict:
+    """ArcherQueen_EV1's squad (characters/archer_queen_ev1.toml and _spell.toml, the Season 90 content), read whole or
+    the build stops:
+      - the play (its [SPELL_EVOLVED] section): IsAGroup, SummonCharactersList [the Queen, R, R] (R her Ranger),
+        offsets for each, and SummonCharactersDelayList [0, d, 2 d] with d > 0, written as the deploy stagger
+        `summon_deploy_delay_ms` d (formation.MEMBER_DELAY_LIST);
+      - her button (`card["ability"]`, kind squad_cloak): one charge, no cooldown; its OnActivationAction a group of
+        three steps: at `run_delay_ms` an ActionRunOnMatchingUnitsInGroup over SQUAD_FILTER (her own side's troops but
+        herself, no tower) that runs ActionUseAbility (each match fires its own button), at `buff_delay_ms` a BuffType
+        spawn of an Invisible buff on herself for its SpawnTime (= BuffTime, `time_ms`), and the delivery marker at the
+        same delay (RefundUntilGroupDelivered, recorded: `refund_until_group_delivered`);
+      - the Ranger's button (`member_ability`): ManaCost 0, Cooldown 0, IsChampion false, its Buff (Invisible) for its
+        BuffTime, KeepCurrentTarget, its OnActivationAction the delivery marker alone;
+      - both units' OnStartingAction, the prop interval (`squad_prop`), display only.
+    The cloak's tag the prop reads is the one both cloak buffs set (GameTagsToSet)."""
+    name = s["Name"]
+    acts = t["actions"]
+    unit = card["summon_character"]
+    chars = [m["character"] for m in card.get("summon_members") or []]
+    if len(chars) != 3 or chars[0] != unit or chars[1] != chars[2] or chars[1] == unit or card["count"] != 3:
+        raise SystemExit(f"{name}: SummonCharactersList {chars} is not the Queen and two of one Ranger")
+    member = chars[1]
+    if not flag(s, "IsAGroup"):
+        raise SystemExit(f"{name}: not IsAGroup; the squad is one play's group")
+    delays = t["spells_evolved"].arrays.get(name, {}).get("SummonCharactersDelayList")
+    d = delays[1] if isinstance(delays, list) and len(delays) == 3 else None
+    if not isinstance(d, int) or isinstance(d, bool) or d <= 0 or delays != [0, d, 2 * d]:
+        raise SystemExit(f"{name}: SummonCharactersDelayList {delays!r} is not [0, d, 2 d] with d > 0")
+    if card.get("summon_deploy_delay_ms") not in (None, d):
+        raise SystemExit(f"{name}: a SummonDeployDelay {card['summon_deploy_delay_ms']} beside the delay list")
+    card["summon_deploy_delay_ms"] = d
+    # Her button.
+    _, qrow = unit_record(t, unit)
+    qa_name = qrow["Ability"]
+    qa = t.abilities.get(qa_name) if isinstance(qa_name, str) else None
+    if qa is None or set(qa) - SQUAD_QUEEN_ABILITY_READ - DEFLECT_ABILITY_COSMETIC:
+        raise SystemExit(f"{unit}: ability {qa_name!r} sets {sorted(set(qa or {}) - SQUAD_QUEEN_ABILITY_READ)}")
+
+    def whole(v, low: int = 0) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool) and v >= low
+
+    ints = [qa.get(k) for k in ("CastTime", "TriggerDelay", "ManaCost", "BuffTime")]
+    if qa.get("MaxCharges") != 1 or not all(whole(v) for v in ints) or qa.get("RefundUntilGroupDelivered") is not True:
+        raise SystemExit(f"{unit}: ability {qa_name} is not one charge with whole times and a group refund")
+    cast_ms, trigger_ms, mana, buff_ms = ints
+    on = qa["OnActivationAction"]
+    got = _group_leaves(acts, on) if isinstance(on, str) else None
+    if got is None or _present(acts.get(on)) != {"ClassType", "SubActions", "SubActionsDelay"} or len(got[0]) != 3:
+        raise SystemExit(f"{unit}: OnActivationAction {on!r} is not a group of three steps")
+    by_class = {acts.get(n)["ClassType"]: (n, dl) for n, dl in zip(*got, strict=True)}
+    if set(by_class) != {"ActionRunOnMatchingUnitsInGroup", "ActionSpawn", "ActionAbilityDelivered"}:
+        raise SystemExit(f"{unit}: its group runs {sorted(by_class)}, not the run, the cloak and the marker")
+    run_n, run_d = by_class["ActionRunOnMatchingUnitsInGroup"]
+    own_n, own_d = by_class["ActionSpawn"]
+    mark_n, mark_d = by_class["ActionAbilityDelivered"]
+    run = acts.get(run_n)
+    if _present(run) != {"ClassType", "ObjectFilter", "ActionToRun"} \
+            or t.filters.get(run["ObjectFilter"]) != SQUAD_FILTER:
+        raise SystemExit(f"{unit}: {run_n} is not a run over {SQUAD_FILTER}")
+    use = acts.get(run["ActionToRun"]) if isinstance(run["ActionToRun"], str) else None
+    if use is None or _present(use) != {"ClassType"} or use["ClassType"] != "ActionUseAbility":
+        raise SystemExit(f"{unit}: {run_n} runs {run['ActionToRun']!r}, not ActionUseAbility")
+    own = acts.get(own_n)
+    if _present(own) != {"ClassType", "SpawnType", "SpawnData", "SpawnTime"} or own["SpawnType"] != "BuffType" \
+            or own["SpawnTime"] != buff_ms:
+        raise SystemExit(f"{unit}: {own_n} is not a buff spawn for the ability's BuffTime {buff_ms}")
+    qbuff = norm_buff(t, own["SpawnData"])
+    if qbuff is None or not qbuff.get("invisible"):
+        raise SystemExit(f"{unit}: {own_n}'s buff {own['SpawnData']} is not an Invisible buff")
+    if mark_d != own_d or not whole(run_d) or not whole(own_d) or own_d < run_d:
+        raise SystemExit(f"{unit}: the group's delays {got[1]} are not the run, then the cloak with its marker")
+    # The Ranger's button.
+    _, mrow = unit_record(t, member)
+    ma_name = mrow["Ability"]
+    ma = t.abilities.get(ma_name) if isinstance(ma_name, str) else None
+    if ma is None or set(ma) - SQUAD_MEMBER_ABILITY_READ - DEFLECT_ABILITY_COSMETIC:
+        raise SystemExit(f"{member}: ability {ma_name!r} sets {sorted(set(ma or {}) - SQUAD_MEMBER_ABILITY_READ)}")
+    mints = [ma.get(k) for k in ("CastTime", "TriggerDelay", "BuffTime")]
+    if not all(whole(v) for v in mints) or ma.get("ManaCost") != 0 or ma.get("Cooldown") != 0 \
+            or ma.get("IsChampion") is not False or ma.get("OnActivationAction") != mark_n:
+        raise SystemExit(f"{member}: ability {ma_name} is not a free one with no cooldown whose action is the marker")
+    mbuff = norm_buff(t, ma.get("Buff"))
+    if mbuff is None or not mbuff.get("invisible") or mints[2] <= 0:
+        raise SystemExit(f"{member}: ability {ma_name}'s buff {ma.get('Buff')!r} is not an Invisible buff with a time")
+    # Both units' prop interval, on the tag both cloak buffs set.
+    tags = {squad_prop(t, unit), squad_prop(t, member)}
+    buff_rows = t["character_buffs"]
+    set_tags = {str((buff_rows.get(b) or {}).get("GameTagsToSet") or "") for b in (own["SpawnData"], ma["Buff"])}
+    if len(tags) != 1 or set_tags != tags:
+        raise SystemExit(f"{name}: the prop's tag {sorted(tags)} is not the one the cloaks set {sorted(set_tags)}")
+    card["ability"] = {
+        "name": qa_name,
+        "mana_cost": mana,
+        "max_charges": 1,
+        "cooldown_ms": None,
+        "cast_ms": cast_ms,
+        "trigger_delay_ms": trigger_ms,
+        "keep_current_target": False,
+        "is_champion": True,
+        "refund_until_group_delivered": True,
+        "effect": {
+            "kind": "squad_cloak",
+            "run_delay_ms": run_d,
+            "group_filter": run["ObjectFilter"],
+            "buff": qbuff,
+            "time_ms": buff_ms,
+            "buff_delay_ms": own_d,
+            "delivered_delay_ms": mark_d,
+        },
+    }
+    return {
+        "member": member,
+        "is_a_group": True,
+        "member_ability": {
+            "name": ma_name,
+            "mana_cost": 0,
+            "cooldown_ms": 0,
+            "cast_ms": mints[0],
+            "trigger_delay_ms": mints[1],
+            "keep_current_target": bool(ma.get("KeepCurrentTarget")),
+            "buff": mbuff,
+            "time_ms": mints[2],
+        },
+    }
 
 
 def spear_block(t: Tables, card: dict) -> dict:
@@ -9230,6 +9452,10 @@ def delevel_pulse_block(t: Tables, card: dict) -> dict:
 # 160635007 pack is the first to carry the form in play (every earlier Giant_EV1 row is a NotInUse Knight placeholder),
 # so the row is built on a forms_16635 vintage alone (EVOLUTIONS_16635_ONLY).
 EVOLUTIONS_16635_ONLY = frozenset({"Giant_EV1", "Mirror_EV1"})
+# THE EVO ARCHER QUEEN (`squad_block`): the 17.456 client's 2026-12-07 Season 90 content is the first to release her
+# (the install pack's spells_evolved_base.csv row is a NotInUse Knight placeholder; the 12-03 update's section is read
+# on that table by nothing), so she is built on a forms_season90 vintage alone and every other table stays as it was.
+EVOLUTIONS_SEASON90_ONLY = frozenset({"ArcherQueen_EV1"})
 # The unit row's own columns: the ones it reads, and the display one beside DATA_ONLY_DISPLAY and COSMETIC (PrefabAsset:
 # the 3D model). Base and ClonedVersion (DATA_ONLY_DISPLAY) are pinned to the base card's unit below.
 RAGE_ROW = {"OnStartingAction", "OnHitTargetAction", "AttackSequenceMode", "AttackSequence", "AttackSequenceList",
@@ -9617,6 +9843,8 @@ def evolution_records(t: Tables, rarities: dict) -> list[dict]:
             card["evo_kill_heal"] = kill_heal_block(t, card)
         elif name == "Archer_EV1":
             card["evo_far_shot"] = far_shot_block(t, card)
+        elif name == "ArcherQueen_EV1":
+            card["evo_squad"] = squad_block(t, card, s)
         elif name == "AngryBarbarians_EV1":
             card["evo_spear"] = spear_block(t, card)
             # SummonSpawnDelay (its [SPELL_EVOLVED] section's; the base card's row says SummonDeployDelay): member k
@@ -9633,6 +9861,9 @@ def evolution_records(t: Tables, rarities: dict) -> list[dict]:
             continue
         # A form whose pack row is a placeholder before 16.635 (EVOLUTIONS_16635_ONLY) is built from 16.635 on alone.
         if name in EVOLUTIONS_16635_ONLY and not t.vintage.forms_16635:
+            continue
+        # A form first in play in the Season 90 content (EVOLUTIONS_SEASON90_ONLY) is built on that vintage alone.
+        if name in EVOLUTIONS_SEASON90_ONLY and not t.vintage.forms_season90:
             continue
         card = census(f"spells_evolved.{name}", one, name)
         if card is not None:

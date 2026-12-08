@@ -2,8 +2,8 @@
 
 CI runs this from an empty folder after `pip install royalesim` from a built wheel. It fails (exit 1) unless the
 engine loads its full compiled-in card table, the shipped data folder is complete (the default table's file included,
-the very text a default Battle reads, and the 17.456 table's, the very text a Battle under `client_arms("17.456")`
-reads), and a battle runs.
+the very text a default Battle reads, and the 17.456 tables', the very texts a Battle under `client_arms("17.456")`
+and under `client_arms("17.456-20261207")` reads), and a battle runs.
 """
 
 import json
@@ -15,6 +15,9 @@ import royalesim
 DEFAULT_TABLE = "derived/cards-160635007-20261103.json"
 #: The file of the 17.456 client's table (cards.CARD_TABLE = "client172612006", `client_arms("17.456")`).
 TABLE_17456 = "derived/cards-172612006.json"
+#: The file of the 17.456 client's table with its Season 90 content (2026-12-07) (cards.CARD_TABLE =
+#: "client172612006_20261207", `client_arms("17.456-20261207")`).
+TABLE_17456_20261207 = "derived/cards-172612006-20261207.json"
 
 
 def fnv1a64(data: bytes) -> str:
@@ -35,16 +38,17 @@ def main() -> int:
         errors.append(f"card table source is {source!r}, not the compiled-in table")
     data = royalesim.data_dir()
     for f in ["calibration.json", "derived/arena.json", "derived/cards.json", DEFAULT_TABLE, TABLE_17456,
-              "derived/globals.json"]:
+              TABLE_17456_20261207, "derived/globals.json"]:
         if not (data / f).is_file():
             errors.append(f"{data / f} is missing")
     b = royalesim.Battle(card_names=None, slot_of_k=[[0, 1, 2], [0, 1, 2]])
     if (data / DEFAULT_TABLE).is_file() and fnv1a64((data / DEFAULT_TABLE).read_bytes()) != b.card_table_fnv1a64():
         errors.append(f"{data / DEFAULT_TABLE} is not the table a default Battle reads ({b.card_table()})")
-    b17 = royalesim.Battle(card_names=None, slot_of_k=[[0, 1, 2], [0, 1, 2]],
-                           calibration_overrides=royalesim.client_arms("17.456"))
-    if (data / TABLE_17456).is_file() and fnv1a64((data / TABLE_17456).read_bytes()) != b17.card_table_fnv1a64():
-        errors.append(f"{data / TABLE_17456} is not the table a 17.456 Battle reads ({b17.card_table()})")
+    for client, table in (("17.456", TABLE_17456), ("17.456-20261207", TABLE_17456_20261207)):
+        b17 = royalesim.Battle(card_names=None, slot_of_k=[[0, 1, 2], [0, 1, 2]],
+                               calibration_overrides=royalesim.client_arms(client))
+        if (data / table).is_file() and fnv1a64((data / table).read_bytes()) != b17.card_table_fnv1a64():
+            errors.append(f"{data / table} is not the table a {client} Battle reads ({b17.card_table()})")
     catalogue = json.loads(b.catalogue_json())
     if len(catalogue) < 100:
         errors.append(f"the catalogue has {len(catalogue)} cards, not the full table")

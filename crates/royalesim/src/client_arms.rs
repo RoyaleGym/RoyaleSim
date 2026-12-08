@@ -19,9 +19,18 @@ pub const CLIENT_17456: &str = "17.456";
 pub const CLIENT_17456_ARMS: &[(&str, &str)] =
     &[("cards.CARD_TABLE", "\"client172612006\""), ("status.BUFF_PULSE_AMOUNT", "\"per_pulse\"")];
 
+/// THE 17.456 CLIENT WITH ITS 2026-12-07 CONTENT PUSH (build 172612006, the Season 90 balance content): that content's
+/// table and the pulse arm its per-hit buffs need. Its other mechanics are the ledger's, as for "17.456", and unmeasured.
+/// The name is exact: no build number follows it.
+pub const CLIENT_17456_20261207: &str = "17.456-20261207";
+pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] =
+    &[("cards.CARD_TABLE", "\"client172612006_20261207\""), ("status.BUFF_PULSE_AMOUNT", "\"per_pulse\"")];
+
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's
 /// `calibration_overrides` (state.rs `Calib::shipped_with_overrides`):
 ///   - "16.635" or "16.635.<build>": none. The ledger ships that client's setup.
+///   - "17.456-20261207": the 17.456 client's table with its Season 90 content (2026-12-07) (cards.CARD_TABLE =
+///     client172612006_20261207) and per_pulse, `CLIENT_17456_20261207_ARMS`. Matched before "17.456", exactly.
 ///   - "17.456" or "17.456.<build>": its table (cards.CARD_TABLE = client172612006) and the pulse arm its per-hit buffs
 ///     need (status.BUFF_PULSE_AMOUNT = per_pulse), `CLIENT_17456_ARMS`.
 ///   - "15.535" or "16.402" (or a build of either): refused; their own mechanics were removed in
@@ -40,14 +49,19 @@ pub fn client_overrides(client: &str) -> Result<BTreeMap<String, String>, String
     if is(CLIENT) {
         return Ok(BTreeMap::new());
     }
+    // Ahead of "17.456", whose builds ("17.456.<digits>") it must never be read as.
+    if client == CLIENT_17456_20261207 {
+        return Ok(CLIENT_17456_20261207_ARMS.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect());
+    }
     if is(CLIENT_17456) {
         return Ok(CLIENT_17456_ARMS.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect());
     }
     if is("15.535") || is("16.402") {
         return Err(format!(
-            "client {client:?}: its own mechanics were removed in {}; the known clients are \"{CLIENT}\", \"{CLIENT_17456}\"",
+            "client {client:?}: its own mechanics were removed in {}; the known clients are \"{CLIENT}\", \"{CLIENT_17456}\", \
+             \"{CLIENT_17456_20261207}\"",
             crate::removed_arms::ARMS_REMOVED_IN
         ));
     }
-    Err(format!("client {client:?}: the known clients are \"{CLIENT}\", \"{CLIENT_17456}\""))
+    Err(format!("client {client:?}: the known clients are \"{CLIENT}\", \"{CLIENT_17456}\", \"{CLIENT_17456_20261207}\""))
 }

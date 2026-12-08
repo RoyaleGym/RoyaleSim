@@ -88,6 +88,29 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   Evo Electro Dragon's chain block its rows by hop (`rows`), for the readers alone, and `Battle.card_table_fnv1a64()`
   moves with them; the version stems stay `"cards-160635007-20261103.3"` and `"cards-172612006.4"`.
 
+## 0.1.68 (2026-12-07)
+
+- A new card table for Season 90 (2026-12-07): the 17.456 client's, with the content live at the season's switch
+  (17.456.261209; the season's balance changes are not in the client yet, and will come as this table's next version)
+  and what that content releases for the season. `calibration_overrides=royalesim.client_arms("17.456-20261207")` runs it (`cards.CARD_TABLE =
+  "client172612006_20261207"` with `status.BUFF_PULSE_AMOUNT = "per_pulse"`); `card_table()` on it returns
+  `"cards-172612006-20261207.1"`. Every card keeps its 17.456 id, and a card new to that content comes after them.
+  Like the 17.456 table, it raises ValueError at `reset` under any other pulse arm.
+- On that table alone the Archer Queen has an evolution: `reset(..., forms=)` may mark her 1 (the Evo Archer Queen, whose
+  play puts her down with two Rangers and whose button cloaks all three; the timings are read off its rows, not
+  measured). The catalogue's `evo_cycle` for her is 1 there. A deck with an evolved champion holds at most one more
+  evolution, hero or champion on that table: a deck with two raises ValueError at `reset`, naming
+  `EVO_CHAMPION_SLOT_TRANSFORM_ENABLED`. Its `unit_types_json` gains `ArcherQueen_EV1` and `ArcherQueen_EV1_Ranger`, so
+  the ids of the unit types after `ArcherQueen` move by two on that table.
+- The Golden Knight's ability row (`state_json` players' `abilities`, `ability_buttons`) now reads `spent` from the
+  press on, and a second press is refused as `AbilitySpent`, as every one-charge champion's is. It read not spent and
+  `AbilityNotReady` forever, though his charge never comes back under the shipped `combat.DASH_CHAIN_COOLDOWN =
+  "none"`. Every champion has one charge but the Boss Bandit, whose two come back one at a time, so `cooldown_ticks`
+  is non-zero for his button only. Battles play and hash as before.
+- Nothing else changes: `client_arms("17.456")` and every `"17.456.<build>"` still run the `"client172612006"` table
+  (`"cards-172612006.3"`), and the other tables, the default and saves are as in 0.1.67. The error for an unknown
+  client now also names `"17.456-20261207"`.
+
 ## 0.1.67 (2026-12-04)
 
 - `Battle.progress_json()` gains an `areas` list: what the engine runs without a spell object (the Evo Tesla's ring,

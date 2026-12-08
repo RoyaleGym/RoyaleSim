@@ -294,6 +294,7 @@ def read_text(file_name: str, embedded: str) -> str:
         ("client15535", "cards.json", "EMBEDDED_CARDS_JSON"),
         ("client160635007_20261103", "cards-160635007-20261103.json", "EMBEDDED_CARDS_160635007_20261103_JSON"),
         ("client172612006", "cards-172612006.json", "EMBEDDED_CARDS_172612006_JSON"),
+        ("client172612006_20261207", "cards-172612006-20261207.json", "EMBEDDED_CARDS_172612006_20261207_JSON"),
     ],
 )
 def test_the_battle_hashes_the_table_it_read(table, file_name, embedded):
@@ -325,13 +326,15 @@ def test_the_override_runs_the_16635_table():
 
 
 @pytest.mark.parametrize(
-    ("over", "file_name", "embedded"),
+    ("over", "file_name", "embedded", "count"),
     [
-        (None, "cards-160635007-20261103.json", "EMBEDDED_CARDS_160635007_20261103_JSON"),
-        ("17.456", "cards-172612006.json", "EMBEDDED_CARDS_172612006_JSON"),
+        (None, "cards-160635007-20261103.json", "EMBEDDED_CARDS_160635007_20261103_JSON", 45),
+        ("17.456", "cards-172612006.json", "EMBEDDED_CARDS_172612006_JSON", 45),
+        # The Season 90 table adds the Evo Archer Queen (tools/extract_cards.py EVOLUTIONS_SEASON90_ONLY).
+        ("17.456-20261207", "cards-172612006-20261207.json", "EMBEDDED_CARDS_172612006_20261207_JSON", 46),
     ],
 )
-def test_every_evolution_of_the_table_loads(over, file_name, embedded):
+def test_every_evolution_of_the_table_loads(over, file_name, embedded, count):
     """EVERY EVOLVED FORM OF A COMPILED TABLE LOADS: each card's catalogue evo_cycle is the evo_cycles of the table's
     evolution row for it, and 0 where it has none. On the 17.456 table the Evo Lumberjack's ghost lists IgnoreBuff Rage
     while the Barbarian King's BarbarianKing_Rage_Buff (Base Rage) carries the Rage's columns: each row keeps a buff of
@@ -341,7 +344,7 @@ def test_every_evolution_of_the_table_loads(over, file_name, embedded):
     rows = json.loads(b.catalogue_json())
     cycle = royalesim.CATALOGUE_FIELDS.index("evo_cycle")
     want = {e["form_of"]: e["evo_cycles"] for e in json.loads(read_text(file_name, embedded))["evolutions"]}
-    assert len(want) == 45, len(want)
+    assert len(want) == count, len(want)
     assert {r[0]: r[cycle] for r in rows if r[cycle]} == want
     ids = {r[0]: i for i, r in enumerate(rows)}
     names = ["RageBarbarian", "Knight", "Archer", "Giant", "Musketeer", "Valkyrie", "HogRider", "Minions"]
@@ -367,5 +370,39 @@ def test_the_17456_client_runs_its_table_under_per_pulse():
     assert b.card_table() == "cards-172612006.4"
     b.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])
     alone = royalesim.Battle(None, SLOTS, calibration_overrides={KEY: json.dumps("client172612006")})
+    with pytest.raises(ValueError, match="per hit"):
+        alone.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])
+
+
+def test_the_17456_20261207_client_runs_its_table_under_per_pulse():
+    """THE 17.456 CLIENT WITH ITS 2026-12-07 CONTENT PUSH (client_arms("17.456-20261207"): its table,
+    client172612006_20261207, and per_pulse). Structure only, as the table is re-extracted from the real content: every
+    card of the 17.456 table keeps its id, a card new to the content comes after them; a battle resets under its arms
+    and is refused on its table under the shipped pulse arm; a save made on it restores in a Battle built with the same
+    arms, and in another table's Battle is refused naming that remedy."""
+    over = royalesim.client_arms("17.456-20261207")
+    assert over == {KEY: json.dumps("client172612006_20261207"), "status.BUFF_PULSE_AMOUNT": json.dumps("per_pulse")}
+
+    def names(o: dict) -> list[str]:
+        b = royalesim.Battle(None, SLOTS, calibration_overrides=o)
+        return [row[0] for row in json.loads(b.catalogue_json())]
+
+    new, old = names(over), names(royalesim.client_arms("17.456"))
+    assert len(old) > 100, len(old)
+    assert new[: len(old)] == old, "card ids are fixed, append only"
+    b = royalesim.Battle(None, SLOTS, calibration_overrides=over)
+    assert b.card_table() == "cards-172612006-20261207.1"
+    assert royalesim.Battle(None, SLOTS, calibration_overrides=royalesim.client_arms("17.456")).card_table() == (
+        "cards-172612006.4"), "the 17.456 arm keeps its own table"
+    b.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])
+    b.step([], 20)
+    blob, h = b.save(), b.state_hash()
+    again = royalesim.Battle(None, SLOTS, calibration_overrides=over)
+    again.load(blob)
+    assert again.state_hash() == h, "a save made on it restores on it"
+    with pytest.raises(ValueError, match="card table client172612006_20261207") as e:
+        battle(None).load(blob)
+    assert 'calibration_overrides=royalesim.client_arms("17.456-20261207")' in str(e.value), str(e.value)
+    alone = royalesim.Battle(None, SLOTS, calibration_overrides={KEY: json.dumps("client172612006_20261207")})
     with pytest.raises(ValueError, match="per hit"):
         alone.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])

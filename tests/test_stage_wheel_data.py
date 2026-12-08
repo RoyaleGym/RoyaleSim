@@ -3,10 +3,12 @@
 A wheel runs the card tables compiled into it, and its data_dir() is the folder Python consumers read the derived files
 from. Pinned: the file of the table a Battle runs with no override (the ledger's cards.CARD_TABLE, the 16.635 client's
 since RoyaleSim 0.1.65) is staged, as are the 17.456 client's (cards.CARD_TABLE = "client172612006",
-`client_arms("17.456")`) and cards.json (the 15.535.29 table, cards.CARD_TABLE = "client15535"), so a wheel's
-data_dir() carries the file of each table it can run, as a checkout's does; the install-time 16.402 table, which a
-wheel cannot run, is not. The stage copies every listed file byte for byte, and the default table's and the 17.456
-table's staged files are the very texts a Battle on each reads (its `card_table_fnv1a64`).
+`client_arms("17.456")`), the same client's with its Season 90 content (2026-12-07) (cards.CARD_TABLE =
+"client172612006_20261207", `client_arms("17.456-20261207")`) and cards.json (the 15.535.29 table, cards.CARD_TABLE =
+"client15535"), so a wheel's data_dir() carries the file of each table it can run, as a checkout's does; the
+install-time 16.402 table, which a wheel cannot run, is not. The stage copies every listed file byte for byte, and the
+default table's and the 17.456 tables' staged files are the very texts a Battle on each reads (its
+`card_table_fnv1a64`).
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ WHEEL_TABLES = {
     "client15535": "derived/cards.json",
     "client160635007_20261103": "derived/cards-160635007-20261103.json",
     "client172612006": "derived/cards-172612006.json",
+    "client172612006_20261207": "derived/cards-172612006-20261207.json",
 }
 
 
@@ -74,6 +77,10 @@ def test_the_stage_copies_every_file_and_the_default_is_the_text_a_battle_reads(
     b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=royalesim.client_arms("17.456"))
     assert b.card_table_fnv1a64() == fnv1a64(staged), "the 17.456 table's staged file"
     assert staged.decode("utf-8") == royalesim.EMBEDDED_CARDS_172612006_JSON, "the 17.456 copy a wheel compiles in"
+    staged = (dst / WHEEL_TABLES["client172612006_20261207"]).read_bytes()
+    b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=royalesim.client_arms("17.456-20261207"))
+    assert b.card_table_fnv1a64() == fnv1a64(staged), "the 2026-12-07 17.456 table's staged file"
+    assert staged.decode("utf-8") == royalesim.EMBEDDED_CARDS_172612006_20261207_JSON, "the copy a wheel compiles in"
 
 
 def test_the_stage_refuses_a_missing_file(tmp_path):

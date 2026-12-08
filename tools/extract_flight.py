@@ -32,6 +32,7 @@ TABLES = {
     "15.535.29": ("cards-15.535.json", "flight-15.535.json"),
     "160635007-20261103": ("cards-160635007-20261103.json", "flight-160635007-20261103.json"),
     "172612006": ("cards-172612006.json", "flight-172612006.json"),
+    "172612006-20261207": ("cards-172612006-20261207.json", "flight-172612006-20261207.json"),
 }
 # Each file's version stem, moved when its content moves: .2 from RoyaleSim 0.1.69, the hero form rows laid over.
 VERSION = {"15.535.29": 1, "160635007-20261103": 2, "172612006": 2}
