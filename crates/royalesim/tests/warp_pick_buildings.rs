@@ -44,7 +44,8 @@
 //!      hero: the standing one is the mark; troops_max_hp marks the waiting one.
 //!
 //! PLANTS (the batched plant run: `--cfg clash_plant="NAME"` on this crate alone):
-//!   * `warp_pick_buildings_dropped` -- state.rs `warp_pick`, the mark keeps to troops: (2), (3), (5), (7) and (8) red;
+//!   * `warp_pick_buildings_dropped` -- state.rs `warp_pick`, the mark keeps to troops and reads no filter: (2), (3), (5),
+//!     (7), (8) and (9) red;
 //!   * `warp_pick_shield_unread` -- state.rs `warp_pick`, the rank is the maximum hitpoints alone: (4) red;
 //!   * `warp_pick_takes_hidden` -- state.rs `warp_pick` and `warp_target`, a Tesla fully under may be the mark: (5) and
 //!     (8) red;
@@ -437,7 +438,7 @@ fn a_tesla_put_down_while_the_mark_searches_is_marked_before_a_knight_while_it_g
     }
 }
 
-/// (9) Plants: warp_pick_takes_waiting, warp_pick_filter_unread (the troops_max_hp half).
+/// (9) Plants: warp_pick_takes_waiting, warp_pick_buildings_dropped, warp_pick_filter_unread (the troops_max_hp half).
 #[test]
 fn a_formation_member_waiting_out_its_deploy_stagger_is_no_mark() {
     for (table, what) in TABLES {
