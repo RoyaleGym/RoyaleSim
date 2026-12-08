@@ -9595,7 +9595,19 @@ ABILITY_UI_KEYS = {
     "TID", "TID_INFO", "IconSWF", "IconExportName", "KeepIconEvenWhenOutOfCharges", "HideChargesTextField",
     "DeployedEffect", "DeployedClip", "PopoverIconFileName", "PopoverIconExportName", "Stats", "StatsTags",
     "OutOfChargesTID", "DeployedEffectAbsolutePositionToParent",
+    # The Hero Barbarian Barrel's (the only row that sets it): the button draws its casting state while the barrel
+    # rolls. No battle rule reads it; a press needs a live unit behind the button, and there is none until the roll
+    # ends (a reference engine of the 16.635 client lists it with the button's display columns, and its press gate
+    # refuses a press with no unit).
+    "CanBePreCasted",
 }
+
+
+def ability_is_champion(a) -> bool:
+    """An [ABILITY] row's IsChampion as the client reads it: a row that leaves the column out is a champion's button.
+    character_abilities.csv carries no IsChampion column, yet every champion there has a button, and the rows that are
+    not one set false (the Rune Giant's, the Evo Archer Queen's)."""
+    return a.get("IsChampion") is not False
 # The columns a hero ability's area may set: the ones `hero_area` reads, and the display ones.
 HERO_AREA_READ = {
     "Rarity", "LifeDuration", "HitSpeed", "HitSpeedOffset", "Damage", "CrownTowerDamagePercent", "Radius",
@@ -9892,7 +9904,8 @@ WARP_STRIKE_SHOWN = {
 
 
 # THE HERO GIANT'S SLAP (`slap_effect`): the keys its seeker and its push may set, the two filters it implements (its
-# pick: enemy troops, air or ground; its landing blow: enemy ground troops) and the tags that refuse the push.
+# pick: enemy troops, air or ground; its landing blow: enemy ground troops, and from 16.402 on the buildings and crown
+# towers its filter takes) and the tags that refuse the push.
 SLAP_SEEKER_KEYS = {
     "ClassType", "GameTagsToSet", "OncePerTarget", "WaitForTarget", "TargetSelectionMode", "TargetFilter", "Actions",
     "Delays", "Shape", "ActionOnSelfWhenTriggeredLeft", "ActionOnSelfWhenTriggeredRight", "PauseTags",
@@ -9909,6 +9922,14 @@ SLAP_REFUSING_TAGS = {"NO_PUSHBACK", "UNTARGETABLE", "DASHING", "DISABLE_PHYSICA
 
 # 16.402: the slap's landing filter (`slap_effect`): the same enemy ground troops but for the invisible and cloning.
 SLAP_LANDING_FILTER_16402 = "CommonAreaDamageGround"
+# Its keys, and the exclusions of its Filters list the landing blow is read with: a filter that matches enemy characters
+# takes buildings and crown towers unless it lists them (Buildings, Towers: the 16.402 format's own
+# Enemy_Characters_No_Buildings_Or_Towers lists both, CommonAreaDamageGround neither). Flying is the air layer the
+# blow leaves out; the others are states the engine's area hit already passes by or does not tell apart. Any other
+# exclusion (PrincessTowers or Summoner alone) or key stops the build.
+SLAP_LANDING_FILTER_KEYS = {"MatchTeamEnemy", "MatchTypeCharacters", "Filters", "FilterTags", "FilterDescriptionTID"}
+SLAP_LANDING_EXCLUDES = {"Hidden", "Underground", "DashImmune", "Dragging", "Jumping", "Flying", "NoHitpointComponent",
+                         "Cloning", "Invisible", "Buildings", "Towers"}
 
 
 def slap_effect(h: Tables, name: str, subs: list[str], delays: list[int]) -> dict:
@@ -9918,8 +9939,10 @@ def slap_effect(h: Tables, name: str, subs: list[str], delays: list[int]) -> dic
     on the Giant it runs, left or right, an animation and a hold (an ActionWithDuration of NO_MOVE and NO_ATTACK:
     `hold_ms`); on the target, the push: `push_delay_ms` on, toward the arena's horizontal centre, `push_milli` long,
     refused by SLAP_REFUSING_TAGS. On success the target is knocked up for `flight_ms` and lands with the landing blow
-    (an area of one hit: `landing_damage`, its level scaling, `landing_radius_milli`, enemy ground troops), and takes
-    the stun (a full stop, `buff` for `time_ms`); on failure the seeker runs again `retry_ms` on."""
+    (an area of one hit: `landing_damage`, its level scaling, `landing_radius_milli`, enemy ground troops; from 16.402
+    on, where the area names a Filter, the buildings and crown towers that filter takes too: `landing_ignore_buildings`,
+    `landing_no_effect_to_crown_towers`, read off its Filters list), and takes the stun (a full stop, `buff` for
+    `time_ms`); on failure the seeker runs again `retry_ms` on."""
     acts = h["actions"]
 
     def need(ok: bool, what: str) -> None:
@@ -9996,6 +10019,17 @@ def slap_effect(h: Tables, name: str, subs: list[str], delays: list[int]) -> dic
     lshape = h.shapes.get(r["Shape"]) if isinstance(r["Shape"], str) else None
     need(lshape is not None and lshape.get("ClassType") == "Circle" and isinstance(lshape.get("Radius"), int),
          "the landing's circle")
+    # 16.402 on: the blow's reach is its Filter's (SLAP_LANDING_EXCLUDES). CommonAreaDamageGround lists neither
+    # Buildings nor Towers, so an enemy building or crown tower within the circle takes the blow, the full figure (no
+    # TowerDamage).
+    reach = {}
+    if v16:
+        lf = h.filters.get(r["Filter"]) or {}
+        ex = set(lf.get("Filters") or [])
+        need(set(lf) <= SLAP_LANDING_FILTER_KEYS and lf.get("MatchTeamEnemy") is True
+             and lf.get("MatchTypeCharacters") is True and "Flying" in ex and ex <= SLAP_LANDING_EXCLUDES,
+             f"the landing's filter {r['Filter']}: {lf}")
+        reach = {"landing_ignore_buildings": "Buildings" in ex, "landing_no_effect_to_crown_towers": "Towers" in ex}
     dt = h.damage_types.get(r["DamageType"]) if isinstance(r["DamageType"], str) else None
     fail = _group_leaves(acts, push["FailureActionOnInstigator"])
     need(fail is not None and seek[0][0] in fail[0], "the push's failure does not seek again")
@@ -10014,7 +10048,7 @@ def slap_effect(h: Tables, name: str, subs: list[str], delays: list[int]) -> dic
         "landing_radius_milli": lshape["Radius"],
         "landing_level_scaled": ("NoScaling" not in str(r.get("DamageFlags") or "").split(",")) if v16
         else not (dt is not None and dt.get("EnableLevelScaling") is False),
-        **({"landing_filter": r["Filter"]} if v16 else {}),
+        **reach,
         "retry_ms": fail[1][fail[0].index(seek[0][0])],
     }
 
@@ -10467,7 +10501,7 @@ def reroll_button(h: Tables, form: str, unit: str, units: dict) -> dict:
             raise SystemExit(f"hero form {form}: {what}")
 
     ab = h.abilities.get(urow["Ability"])
-    need(ab is not None and not set(ab) - ABILITY_READ_KEYS - ABILITY_UI_KEYS - {"CanBePreCasted"}, "its button")
+    need(ab is not None and not set(ab) - ABILITY_READ_KEYS - ABILITY_UI_KEYS, "its button")
     need(ab.get("MaxCharges") == 1 and not ab.get("Cooldown"), "its button's charges")
     rr = acts.get(ab["OnActivationAction"])
     need(rr is not None and rr["ClassType"] == "ActionBarbBarrelHeroReRoll", "its button is not a re-roll")
@@ -10501,7 +10535,11 @@ def reroll_button(h: Tables, form: str, unit: str, units: dict) -> dict:
         "cast_ms": ab["CastTime"],
         "trigger_delay_ms": ab["TriggerDelay"],
         "keep_current_target": bool(ab.get("KeepCurrentTarget")),
-        "is_champion": True,
+        # Its row leaves IsChampion out, which is a champion's button (`ability_is_champion`).
+        "is_champion": ability_is_champion(ab),
+        # Its RefundWindow (400), as the other hero buttons' carry theirs.
+        **({"refund_window_ms": ab["RefundWindow"]} if ab.get("RefundWindow") is not None else {}),
+        **({"refund_until_delivered": True} if ab.get("RefundUntilDelivered") is True else {}),
         "effect": {"kind": "reroll", "unit": unit, "offset_y_milli": rr["OffsetY"], "spawn_delay_ms": rr["SpawnDelay"],
                    "deploy_ms": rr["DeployDuration"], "heal_missing_pct": pct, "roll": roll},
     }
@@ -10523,8 +10561,11 @@ def warp_effect(h: Tables, name: str, lock: str, tagged: dict | None = None) -> 
     (an ActionSetInstantHit on `target_in_range(N) && is_combat_enabled`: `instant_range_milli`). The strike buff hides
     the hero (Invisible) until its attack (RemoveOnAttack); its OverrideProjectile is the strike's shot
     (`strike_damage`, `strike_crown_pct`), and its OnRemoveAction lands, `after_delay_ms` on, a buff whose
-    OverrideProjectile gives every later shot `after_crown_pct` on a crown tower. The mark's re-pick after a death
-    (DelayBeforeSearchForNextTarget, the forced cooldown) and its bots' buff are read and not run."""
+    OverrideProjectile gives every later shot `after_crown_pct` on a crown tower. When the mark's target leaves, its
+    OnTargetDiedAction forces the button's Cooldown (an ActionReadyChampionAbility that readies nothing and recovers no
+    charge: `died_cooldown_ms`), and the mark searches nothing while that cooldown runs (PauseIfInCooldown) nor before
+    DelayBeforeSearchForNextTarget has passed without a target (`remark_delay_ms`); meanwhile it holds the button off
+    (GameTagsToSetWhileHasNotTarget ABILITY_DISABLED). Its bots' buff is read and not run."""
     acts = h["actions"]
 
     def need(ok: bool, what: str) -> None:
@@ -10539,6 +10580,15 @@ def warp_effect(h: Tables, name: str, lock: str, tagged: dict | None = None) -> 
                     WARP_HERO_KEYS | (WARP_HERO_RETURN_KEYS if ret16 else set()))
     mark = _one_action(acts, x["ActionToGetTargetFrom"], "ActionSetIndicatorOnTarget",
                        WARP_MARK_KEYS | (WARP_MARK_PIN_KEYS if ret16 else set()))
+    # The mark's wait after its target leaves (`died_cooldown_ms`, `remark_delay_ms`), read whole or the build stops.
+    died = _one_action(acts, mark["OnTargetDiedAction"], "ActionReadyChampionAbility",
+                       {"ClassType", "ReadyAbility", "RecoverCharge", "ForceCooldown"})
+    cooldown = h.abilities.get(name)["Cooldown"]
+    need(died["ReadyAbility"] is False and died["RecoverCharge"] is False and died["ForceCooldown"] is True
+         and isinstance(cooldown, int) and cooldown > 0, f"the mark's died action {mark['OnTargetDiedAction']}")
+    need(mark["PauseIfInCooldown"] is True and mark["GameTagsToSetWhileHasNotTarget"] == "ABILITY_DISABLED"
+         and isinstance(mark["DelayBeforeSearchForNextTarget"], int) and mark["DelayBeforeSearchForNextTarget"] >= 0,
+         "the mark's wait without a target")
     back = None
     if ret16:
         need(x["ReturnToOrigin"] is True and isinstance(x["ReturnDelay"], int) and x["ReturnDelay"] > 0
@@ -10602,6 +10652,8 @@ def warp_effect(h: Tables, name: str, lock: str, tagged: dict | None = None) -> 
         "after_crown_pct": shot2["crown_tower_damage_percent"] if shot2 else None,
         "after_delay_ms": rm["ActionDelay"] or 0,
         "mark": x["ActionToGetTargetFrom"],
+        "died_cooldown_ms": cooldown,
+        "remark_delay_ms": mark["DelayBeforeSearchForNextTarget"],
         **({"return": back} if back is not None else {}),
     }
 
@@ -10833,7 +10885,7 @@ def ability_block(h: Tables, name: str, units: dict, hero_unit: str | None = Non
             **({"refund_window_ms": a["RefundWindow"]} if a.get("RefundWindow") is not None else {}),
             **({"refund_until_delivered": True} if a.get("RefundUntilDelivered") is True else {}),
             "keep_current_target": a.get("KeepCurrentTarget") is True,
-            "is_champion": a.get("IsChampion") is True,
+            "is_champion": ability_is_champion(a),
             "effect": effect,
         }
     # 16.402 (the Hero Mega Minion): a group, at 0, of a tag held until the hero's return and the warp's lock.
@@ -10859,7 +10911,7 @@ def ability_block(h: Tables, name: str, units: dict, hero_unit: str | None = Non
             **({"refund_window_ms": a["RefundWindow"]} if a.get("RefundWindow") is not None else {}),
             **({"refund_until_delivered": True} if a.get("RefundUntilDelivered") is True else {}),
             "keep_current_target": a.get("KeepCurrentTarget") is True,
-            "is_champion": a.get("IsChampion") is True,
+            "is_champion": ability_is_champion(a),
             "effect": warp_effect(h, name, lock, tagged),
         }
     # THE HERO DARK PRINCE'S DISMOUNT: a group whose sub-group hops the hero (an ActionWarpCharacter), read whole by
@@ -10880,7 +10932,7 @@ def ability_block(h: Tables, name: str, units: dict, hero_unit: str | None = Non
             **({"refund_window_ms": a["RefundWindow"]} if a.get("RefundWindow") is not None else {}),
             **({"refund_until_delivered": True} if a.get("RefundUntilDelivered") is True else {}),
             "keep_current_target": a.get("KeepCurrentTarget") is True,
-            "is_champion": a.get("IsChampion") is True,
+            "is_champion": ability_is_champion(a),
             "effect": dismount_effect(h, name, a["OnActivationAction"], units, hero_unit or ""),
         }
     got = _group_leaves(acts, a["OnActivationAction"])
@@ -10981,7 +11033,7 @@ def ability_block(h: Tables, name: str, units: dict, hero_unit: str | None = Non
         "cast_ms": a.get("CastTime") or 0,
         "trigger_delay_ms": a.get("TriggerDelay") or 0,
         "keep_current_target": a.get("KeepCurrentTarget") is True,
-        "is_champion": a.get("IsChampion") is True,
+        "is_champion": ability_is_champion(a),
         # 16.402: the Hero Ice Golem's, Giant's and Valkyrie's RefundWindow (50), as the other paths carry it.
         **({"refund_window_ms": a["RefundWindow"]} if a.get("RefundWindow") is not None else {}),
         **({"refund_until_delivered": True} if a.get("RefundUntilDelivered") is True else {}),
@@ -11415,7 +11467,7 @@ def tomb_button(h: Tables, form: str, group: dict, units: dict, card: dict) -> d
         "cast_ms": 0,
         "trigger_delay_ms": 0,
         "keep_current_target": bool(ab.get("KeepCurrentTarget")),
-        "is_champion": ab.get("IsChampion") is True,
+        "is_champion": ability_is_champion(ab),
         "effect": {"kind": "tomb_monster", "unit": mname, "active": active_name, "check_ms": check_ms,
                    "kill_ms": kill_ms, "window_ms": iv[0], "fade_ms": kills[0][1],
                    "hold": norm_buff_row(h, hsp["SpawnData"], hb), "hold_ms": hsp["SpawnTime"],

@@ -34,6 +34,14 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 - The 16.635 and 17.456 card tables' `death_spawn` block carries a second row, `character2` and `count2`, where the
   client's row names one (the Goblin Party Hut's GoblinBrawler), and `Battle.card_table_fnv1a64()` moves with it. The
   version stems stay `"cards-160635007-20261103.3"` and `"cards-172612006.4"`.
+- The 16.635 and 17.456 card tables' hero blocks carry more of their rows. The Hero Giant's slap block carries its
+  landing blow's reach, `landing_ignore_buildings` and `landing_no_effect_to_crown_towers` (both false), in place of
+  `landing_filter`. The Hero Mega Minion's warp block carries `died_cooldown_ms` and `remark_delay_ms` (1000 each). The
+  Hero Barbarian Barrel's button carries its `refund_window_ms` (400). A hero button whose row leaves `IsChampion` out
+  now reads `is_champion` true, as the client reads such a row: the Hero Berserker's, Wizard's, Mini P.E.K.K.A.'s and
+  Mega Minion's. `Battle.card_table_fnv1a64()` moves with them; the version stems stay as above. A Hero Mega Minion's
+  held mark is now part of `state_hash` before its press too (it was saved, but hashed only beside other warp state),
+  so such a battle's hash moves.
 
 ## 0.1.67 (2026-12-04)
 

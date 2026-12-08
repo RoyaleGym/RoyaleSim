@@ -15093,6 +15093,8 @@ pub struct FlagRun {
 impl WarpBoard {
     fn is_empty(&self) -> bool {
         self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
+            // combat.WARP_PICK = client16402_held_mark: a held mark (and its wait) alone is state to hash too.
+            && self.marks.is_empty()
     }
 
     /// A surge's recovery holds its hero's attack (card.rs `SurgeDef::no_attack_ms`; `surge_pass` sets `hold_until`): from
@@ -15151,6 +15153,12 @@ pub struct WarpRun {
 pub struct WarpMark {
     pub hero: EntityId,
     pub mark: EntityId,
+    /// combat.WARP_MARK_DEATH_WAIT: the mark's target left before a press, and the mark waits (card.rs
+    /// `WarpDef::mark_wait_ms`): the tick from which it is re-chosen, the button held off until then (`mark` the target
+    /// that left). None while it holds a target, on a table without the wait, and in older snapshots; hashed only when
+    /// set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait_until: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -26542,6 +26550,11 @@ impl BattleState {
     /// the marked enemy is gone; every tick at the top of the Path phase, after Reap, beside `warp_pass`. Measured on client
     /// 16.402 (parity r83, live13): 10 of 10 presses warped to the held mark; the press-time pick named 6. PLANT (regression)
     /// warp_pick_at_press: the new arm still picks at the press.
+    ///
+    /// combat.WARP_MARK_DEATH_WAIT (card.rs `WarpDef::mark_wait_ms`, the 16.635 and 17.456 tables): a mark whose enemy is
+    /// gone before the hero's press is not re-chosen on that tick; it waits `mark_wait_ms` (the forced cooldown and the search
+    /// delay, 1000 ms) and is re-chosen on the tick that wait runs out, from the enemies standing then, the button held off
+    /// meanwhile (`button_verdict`). After the press the mark is re-chosen at once, as before: its charge is spent.
     fn warp_marks(&mut self) {
         #[cfg(not(clash_plant = "warp_pick_at_press"))]
         let held_mark = self.cfg.calib.warp_pick == WarpPick::Client16402HeldMark;
@@ -26562,12 +26575,31 @@ impl BattleState {
                     continue;
                 }
                 let hero = self.ents.id_of(i);
-                let held = marks.iter().find(|m| m.hero == hero).map(|m| m.mark);
-                if held.map_or(true, |t| !self.ents.is_alive(t)) {
-                    marks.retain(|m| m.hero != hero);
-                    if let Some(t) = self.warp_pick(i) {
-                        marks.push(WarpMark { hero, mark: t });
+                if let Some(m) = marks.iter_mut().find(|m| m.hero == hero) {
+                    match m.wait_until {
+                        // Waiting: re-chosen on the tick the wait runs out.
+                        Some(until) if self.tick < until => continue,
+                        Some(_) => {}
+                        None if self.ents.is_alive(m.mark) => continue,
+                        None => {
+                            // Its enemy is gone. Before the press the wait starts here (the client's search counter and
+                            // forced cooldown both run from this tick); with the charge spent, or on a table without the
+                            // wait, it is re-chosen at once. PLANT (tests/hero_details.rs) mark_death_wait_unread: no wait.
+                            #[cfg(not(clash_plant = "mark_death_wait_unread"))]
+                            let wait = (w.mark_wait_ms().max(0) + tick_ms - 1) / tick_ms;
+                            #[cfg(clash_plant = "mark_death_wait_unread")]
+                            let wait = 0;
+                            let spent = self.hero_units.iter().any(|u| u.id == hero && u.spent);
+                            if wait > 0 && !spent {
+                                m.wait_until = Some(self.tick + wait as u32);
+                                continue;
+                            }
+                        }
                     }
+                }
+                marks.retain(|m| m.hero != hero);
+                if let Some(t) = self.warp_pick(i) {
+                    marks.push(WarpMark { hero, mark: t, wait_until: None });
                 }
             }
             self.warps.marks = marks;
@@ -42008,10 +42040,13 @@ impl BattleState {
         }
         // THE WARP'S BUTTON (card.rs `WarpDef`, the Hero Mega Minion's): taken from `available_after_ms` after the hero's
         // creation (its start's mark), and only with a pick (the table's ABILITY_DISABLED while the mark has no target).
+        // combat.WARP_MARK_DEATH_WAIT: not while its mark waits after its enemy left (`warp_marks`), which holds the forced
+        // cooldown too.
         if let crate::card::AbilityEffect::Warp(w) = &a.effect {
             let i = u.id.index as usize;
             let from = self.ents.spawn_tick[i] + (w.available_after_ms / self.cfg.calib.tick_ms.max(1)) as u32;
-            if self.tick < from || self.warp_target(i).is_none() {
+            let waits = self.warps.marks.iter().any(|m| m.hero == u.id && m.wait_until.is_some());
+            if self.tick < from || waits || self.warp_target(i).is_none() {
                 return Err(DeployError::AbilityNotReady);
             }
         }
@@ -45359,6 +45394,11 @@ impl BattleState {
                 for m in &self.warps.marks {
                     h.id(m.hero);
                     h.id(m.mark);
+                    // combat.WARP_MARK_DEATH_WAIT: a waiting mark's end, only when set.
+                    if let Some(w) = m.wait_until {
+                        h.u32(0x5741_4954);
+                        h.u32(w);
+                    }
                 }
             }
             h.u32(self.warps.strikes.len() as u32);
@@ -47883,6 +47923,12 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    (serde default false, skipped when false, written by `note_ramp_walks` under that arm only, hashed only when set),
 ///    the walk the next tick's `ramp_pass` reads, which it read before from the unsaved scratch. A blob saved before it
 ///    deserializes and hashes as it did, and its first tick reads no walk, as a load did before.
+/// 20, unchanged, the Hero Mega Minion's mark wait (combat.WARP_MARK_DEATH_WAIT): WarpMark gained wait_until (serde default
+///    None, skipped when None, written by `warp_marks` only on a table whose warp carries the wait, hashed only when set), so
+///    a blob saved before it deserializes as it did. The warps' hash block now also runs when the held marks are its only
+///    state (`WarpBoard::is_empty` left them out, so a Hero Mega Minion's mark before its press was saved and never
+///    hashed): such a battle's state_hash moves, nothing plays differently. WarpDef gained died_cooldown_ms and
+///    remark_delay_ms, so the card fingerprint moves, as it already did in this release.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {

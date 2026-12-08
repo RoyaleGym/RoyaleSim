@@ -85776,7 +85776,7 @@
     "cast_ms": 1450,
     "trigger_delay_ms": 100,
     "keep_current_target": false,
-    "is_champion": false,
+    "is_champion": true,
     "refund_window_ms": 150,
     "effect": {
      "kind": "action_group",
@@ -86904,7 +86904,7 @@
     "cast_ms": 950,
     "trigger_delay_ms": 200,
     "keep_current_target": true,
-    "is_champion": false,
+    "is_champion": true,
     "effect": {
      "kind": "ground_to_air",
      "flying_height_milli": 3500,
@@ -87461,7 +87461,7 @@
     "cast_ms": 950,
     "trigger_delay_ms": 200,
     "keep_current_target": true,
-    "is_champion": false,
+    "is_champion": true,
     "effect": {
      "kind": "level_up",
      "levels": [
@@ -87985,7 +87985,7 @@
     "cast_ms": 250,
     "trigger_delay_ms": 200,
     "keep_current_target": false,
-    "is_champion": false,
+    "is_champion": true,
     "effect": {
      "kind": "warp",
      "speed": 1500,
@@ -87997,6 +87997,8 @@
      "after_crown_pct": null,
      "after_delay_ms": 0,
      "mark": "MegaMinion_hero_mark_target",
+     "died_cooldown_ms": 1000,
+     "remark_delay_ms": 1000,
      "return": {
       "delay_ms": 3500,
       "on_target_death": true,
@@ -88290,7 +88292,8 @@
      "landing_damage": 53,
      "landing_radius_milli": 1000,
      "landing_level_scaled": true,
-     "landing_filter": "CommonAreaDamageGround",
+     "landing_ignore_buildings": false,
+     "landing_no_effect_to_crown_towers": false,
      "retry_ms": 400
     }
    },
@@ -90164,6 +90167,7 @@
     "trigger_delay_ms": 50,
     "keep_current_target": true,
     "is_champion": true,
+    "refund_window_ms": 400,
     "effect": {
      "kind": "reroll",
      "unit": "BarbLogBarbarianHero",

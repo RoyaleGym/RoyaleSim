@@ -2033,7 +2033,9 @@ pub struct LaneSwitchDef {
 /// centre along x: a pushback ladder of `push` (native; move16402.rs `ladder_speed`, 25 off before each step) whose every
 /// step is capped at SLAP_FLIGHT_STEP, its last the ladder's step back; stunned (`stun`) from the throw and held until the
 /// ladder ends. `flight_ms` after its first step it lands, and the blow (`landing`, on the level-1 figure unless
-/// `landing_level_scaled`) strikes on the next tick. A target dashing or riding is not thrown, and the seek runs again
+/// `landing_level_scaled`) strikes on the next tick: enemy ground troops, and on the 16.635 and 17.456 tables the enemy
+/// buildings and crown towers its area's Filter takes too (calibration combat.SLAP_LANDING_REACH, a hypothesis: no
+/// capture shows a landing beside one). A target dashing or riding is not thrown, and the seek runs again
 /// `retry_ms` on (the table's GameTagsToDisallowPush); a row's IgnorePushback refuses nothing (measured: the Golem is
 /// thrown as a Knight). Radii in subtiles.
 ///
@@ -2210,6 +2212,21 @@ pub struct WarpDef {
     pub available_after_ms: i32,
     /// THE RETURN (the 160402017 row's return block; combat.WARP_LAW = client16402_brake_and_return): None for a row with none.
     pub ret: Option<WarpReturn>,
+    /// THE MARK'S WAIT AFTER ITS TARGET LEAVES, before a press (calibration combat.WARP_MARK_DEATH_WAIT; state.rs
+    /// `warp_marks`): the mark's OnTargetDiedAction forces the button's Cooldown (`died_cooldown_ms`), the mark searches
+    /// nothing while that cooldown runs (PauseIfInCooldown) nor before DelayBeforeSearchForNextTarget has passed without a
+    /// target (`remark_delay_ms`), and until it searches again the button is held off (ABILITY_DISABLED). Both 0 on a
+    /// table that carries neither (15.535, 16.402): the mark is re-chosen at once, as the engine ran.
+    pub died_cooldown_ms: i32,
+    pub remark_delay_ms: i32,
+}
+
+impl WarpDef {
+    /// THE MARK'S WAIT, ms: the later of the search delay and the forced cooldown's end, since the mark does not search
+    /// while the cooldown runs. 0 where the table carries neither.
+    pub fn mark_wait_ms(&self) -> i32 {
+        self.remark_delay_ms.max(self.died_cooldown_ms)
+    }
 }
 
 /// A WARP'S RETURN (card.rs `WarpDef::ret`; state.rs `WarpBack`): `delay_ms` after the strike frame, or on the target's
@@ -7145,6 +7162,10 @@ struct RawAbilityEffect {
     landing_damage: Option<i32>,
     landing_radius_milli: Option<i32>,
     landing_level_scaled: Option<bool>,
+    /// The landing blow's reach off its area's Filter (the 16.635 and 17.456 tables; absent on the older ones, whose blow
+    /// keeps to troops).
+    landing_ignore_buildings: Option<bool>,
+    landing_no_effect_to_crown_towers: Option<bool>,
     retry_ms: Option<i32>,
     /// `warp` (tools/extract_cards.py `warp_effect`, `warp_start`; `speed` above).
     accel: Option<i32>,
@@ -7154,6 +7175,10 @@ struct RawAbilityEffect {
     after_crown_pct: Option<i32>,
     after_delay_ms: Option<i32>,
     available_after_ms: Option<i32>,
+    /// The mark's wait after its target leaves before a press (the 16.635 and 17.456 tables; absent on the older ones,
+    /// whose mark is re-chosen at once): the forced cooldown and the search delay.
+    died_cooldown_ms: Option<i32>,
+    remark_delay_ms: Option<i32>,
     /// `warp`'s return block (tools/extract_cards.py; the 160402017 row's): delay_ms, on_target_death, speed, accel.
     #[serde(rename = "return")]
     ret: Option<RawWarpReturn>,
@@ -7350,7 +7375,8 @@ pub const UNMODELLED_KEYS: &[(&str, &str)] = &[
     ("evolutions[].evo_kill_heal.flight_ms", "the Evo P.E.K.K.A.'s heal flies before it lands; unmeasured"),
     ("evolutions[].evo_spear.switch_range_milli", "the Evo Barbarians' spear switch range; unmeasured"),
     ("hero_forms[].ability.effect.areas[].filter.filter_dash_immune", "a hero area skips dash-immune units"),
-    ("hero_forms[].ability.effect.landing_filter", "the Hero Giant's landing filter; unmeasured"),
+    // The frozen 16.402 tables name the filter alone; the tables that follow the data carry its reach, which is read.
+    ("hero_forms[].ability.effect.landing_filter", "the Hero Giant's landing filter by name; unmeasured"),
     ("hero_forms[].ability.effect.monster_level_from_tomb", "the Hero Tombstone's monster takes the tomb's level"),
     ("hero_forms[].ability.effect.monster_no_collisions", "the Hero Tombstone's waiting monster collides with nothing"),
     ("hero_forms[].ability.effect.no_attack", "the Hero Elite Archers' decoy does not attack"),
@@ -14868,8 +14894,9 @@ impl CardDb {
         // THE BUTTON.
         let a = &extra.ability;
         let what = format!("ability {}", a.name);
-        // A warp's cooldown runs only after its mark's target dies before a press (the table's forced cooldown), which is
-        // not simulated: with its one charge it is read and not run.
+        // A warp's cooldown runs only after its mark's target dies before a press (the table's forced cooldown): with its
+        // one charge it is read there alone, as the effect's `died_cooldown_ms` where the table carries it
+        // (`WarpDef::mark_wait_ms`).
         if a.max_charges != Some(1) || (a.cooldown_ms.is_some() && a.effect.kind != "warp") {
             return Err(format!("{what}: {:?} charges and cooldown {:?}; only one charge and no cooldown is simulated", a.max_charges, a.cooldown_ms));
         }
@@ -15116,6 +15143,18 @@ impl CardDb {
                 let pos = |v: Option<i32>, k: &str| v.filter(|x| *x > 0).ok_or_else(|| format!("{what}: a slap with no {k}"));
                 let rb = e.buff.as_ref().ok_or_else(|| format!("{what}: a slap with no stun"))?;
                 let stun = buffs.apply(rb, Some(pos(e.time_ms, "stun time")?), "the slap's stun")?;
+                // THE BLOW'S REACH: its area's Filter (CommonAreaDamageGround on the 16.635 and 17.456 tables) matches
+                // enemy characters and lists neither Buildings nor Towers, so an enemy building or crown tower in its
+                // circle takes it, the full figure (no TowerDamage). A table that carries no reach (15.535, 16.402)
+                // keeps it to troops, as the engine ran. PLANT (tests/hero_details.rs) slap_landing_troops_only: the
+                // reach is not read, the blow keeps to troops on every table.
+                #[cfg(not(clash_plant = "slap_landing_troops_only"))]
+                let (ignore_buildings, no_effect_to_crown_towers) = (e.landing_ignore_buildings.unwrap_or(true), e.landing_no_effect_to_crown_towers.unwrap_or(true));
+                #[cfg(clash_plant = "slap_landing_troops_only")]
+                let (ignore_buildings, no_effect_to_crown_towers) = {
+                    let _ = (e.landing_ignore_buildings, e.landing_no_effect_to_crown_towers);
+                    (true, true)
+                };
                 let hit = SpellHit {
                     damage: pos(e.landing_damage, "landing damage")?,
                     crown_pct: 100,
@@ -15125,8 +15164,8 @@ impl CardDb {
                     hits_ground: true,
                     only_enemies: true,
                     only_own_troops: false,
-                    ignore_buildings: true,
-                    no_effect_to_crown_towers: true,
+                    ignore_buildings,
+                    no_effect_to_crown_towers,
                     knockback: None,
                     buff: None,
                     buff2: None,
@@ -15176,6 +15215,17 @@ impl CardDb {
                             speed: pos(r.speed.or(e.speed), "return speed")?,
                             accel: pos(r.accel.or(e.accel), "return acceleration")?,
                         }),
+                    },
+                    // The forced cooldown is the button's own Cooldown, which the row names beside it.
+                    died_cooldown_ms: match e.died_cooldown_ms {
+                        None => 0,
+                        Some(c) if c > 0 && a.cooldown_ms == Some(c) => c,
+                        Some(c) => return Err(format!("{what}: a mark's forced cooldown of {c} ms beside the button's {:?}", a.cooldown_ms)),
+                    },
+                    remark_delay_ms: match e.remark_delay_ms {
+                        None => 0,
+                        Some(d) if d >= 0 => d,
+                        Some(d) => return Err(format!("{what}: a mark's search delay of {d} ms")),
                     },
                 })
             }
