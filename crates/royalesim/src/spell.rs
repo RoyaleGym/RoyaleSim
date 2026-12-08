@@ -1457,6 +1457,15 @@ fn impact(ctx: &SpellCtx, team: Team, card: u16, level: i32, centre: Vec2, hit: 
     let skip_newborn = area.is_some() && ctx.calib.live_spawn_area_birth == crate::state::LiveSpawnAreaBirth::Client16402UnseenOnBirthTick;
     #[cfg(clash_plant = "live_spawn_seen_on_birth")]
     let skip_newborn = false;
+    // spells.BARRAGE_LANDING_PHASE = client172612006_newborn_unseen: an Evo Cannon bomb does not reach a unit created on its
+    // landing tick (the tick's Spawn phase, entity.rs spawn_tick), whoever made it. Measured on client 17.456 (parity r112,
+    // the six truth battles): a Firecracker played to appear on a bomb's landing tick, 2,121 from it and inside its reach,
+    // kept all its hitpoints and its point, where every older unit in reach took the bomb's damage in both engines.
+    // PLANT (regression) barrage_newborn_seen: the new arm's bomb still reaches the newborn.
+    #[cfg(not(clash_plant = "barrage_newborn_seen"))]
+    let skip_barrage_newborn = barrage.is_some() && ctx.calib.barrage_landing_phase == crate::state::BarrageLandingPhase::Client172612006NewbornUnseen;
+    #[cfg(clash_plant = "barrage_newborn_seen")]
+    let skip_barrage_newborn = false;
     // The hidden-target area's damage lands on a building hidden under ground (DamagesHidden; combat.rs `resolve` drops
     // every other hit on one). PLANT (tests/hidden_targets.rs) hidden_split_blocked_by_hide: it is dropped too.
     #[cfg(not(clash_plant = "hidden_split_blocked_by_hide"))]
@@ -1469,6 +1478,9 @@ fn impact(ctx: &SpellCtx, team: Team, card: u16, level: i32, centre: Vec2, hit: 
             continue;
         }
         if skip_newborn && e.spawned_by[v].is_some() && e.spawn_tick[v] == ctx.tick {
+            continue;
+        }
+        if skip_barrage_newborn && e.spawn_tick[v] == ctx.tick {
             continue;
         }
         // combat.GUARD_LANDING_AREA = client16402_bodiless_passed_over: an impact or a pulse passes over a landed guard through its

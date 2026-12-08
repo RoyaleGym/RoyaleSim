@@ -5240,6 +5240,12 @@ calib_enum!(
         /// the tick: 22 of 22 barrage-killed units with a hit due did not strike; every other killer's victims still struck
         /// on their death tick.
         Client16635BeforeAttack = "client16635_before_attack",
+        /// Client 17.456 (parity r112, the six truth battles): it lands as client16635_before_attack does, and a bomb does
+        /// not reach a unit created on its landing tick (spell.rs `impact`; entity.rs spawn_tick, the tick's Spawn phase).
+        /// An Evo Cannon whose first frame is t2827 lands its 1100 ms bombs on t2852; a Firecracker played to appear on
+        /// t2852 (its tap + 21, as every exact troop deploy of the set) stood 2,121 from one, inside its reach, and kept all
+        /// its 442 hitpoints and its point, where every other unit in reach took the bomb's 417 in both engines.
+        Client172612006NewbornUnseen = "client172612006_newborn_unseen",
     }
 );
 calib_enum!(
@@ -36893,11 +36899,15 @@ impl BattleState {
     ///
     /// A barrage bomb releases nothing (its shot spawns no unit and leaves no area), so what `step_spells` hands on here
     /// stays empty.
-    /// spells.BARRAGE_LANDING_PHASE = client16635_before_attack is on. PLANT (regression) barrage_kill_after_attack: the new arm's
+    /// spells.BARRAGE_LANDING_PHASE = client16635_before_attack (or client172612006_newborn_unseen, which lands the same way)
+    /// is on. PLANT (regression) barrage_kill_after_attack: the new arm's
     /// bombs still land at the Path phase's call, after the attack pass, and no victim is held.
     fn barrage_before_attack(&self) -> bool {
         #[cfg(not(clash_plant = "barrage_kill_after_attack"))]
-        let on = self.cfg.calib.barrage_landing_phase == BarrageLandingPhase::Client16635BeforeAttack;
+        let on = matches!(
+            self.cfg.calib.barrage_landing_phase,
+            BarrageLandingPhase::Client16635BeforeAttack | BarrageLandingPhase::Client172612006NewbornUnseen
+        );
         #[cfg(clash_plant = "barrage_kill_after_attack")]
         let on = false;
         on
