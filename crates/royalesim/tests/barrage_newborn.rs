@@ -1,15 +1,16 @@
 //! spells.BARRAGE_LANDING_PHASE = client172612006_newborn_unseen: an Evo Cannon's barrage bomb does not reach a unit created
 //! on its landing tick (spell.rs `impact`, `skip_barrage_newborn`; entity.rs spawn_tick).
 //!
-//! THE LAW, measured on client 17.456 (parity r112, the six truth battles): an Evo Cannon whose first frame is t2827 lands
-//! its 1100 ms bombs on t2852 (the play + 26 measured on client 15.535.29, state.rs `BARRAGE_LAND_EXTRA_TICKS`). Every
-//! older unit in reach of that barrage lost the bomb's 417 or died in both engines (a Dark Witch, a Giant, two Bats); no
-//! victim had lost anything on t2851. A Firecracker played to appear on t2852 (its tap + 21, as every troop deploy of the
-//! set with an exact tick) stood 2,121 from the bomb on (9000, 13000), inside its reach (2,000 + its radius 500), and on
-//! t2858 it had all its 442 hitpoints and stood on its point; the engine hit it for 417 and pushed it. The reference
-//! engine reads the same way: the bomb is a projectile dropped onto its area, its impact applies the barrage's one-hit
-//! damage buff, and that buff deals its hit on its first visit after the impact, so the victims are the units the impact
-//! found, before the landing tick's new units are there.
+//! THE LAW, measured on client 17.456 (parity r112, the six truth battles): an Evo Cannon whose first frame is t2827
+//! lands its 1100 ms bombs on t2852 (the play + 26 measured on client 15.535.29, state.rs `BARRAGE_LAND_EXTRA_TICKS`)
+//! and its 1200 ms bombs on t2854. On t2852 the 1100 ms bombs took the bomb's 417 off a Giant and killed a Bat; on
+//! t2854 a 1200 ms bomb took 417 off a Dark Witch; none of them had lost anything on t2851, in both engines (the two
+//! other Bats then in the battle stood outside every bomb's reach). A Firecracker played to appear on t2852 (its tap + 21,
+//! as every troop deploy of the set with an exact tick) stood 2,121 from the bomb on (9000, 13000), inside its reach
+//! (2,000 + its radius 500), and on t2858 it had all its 442 hitpoints and stood on its point; the engine hit it for 417
+//! and pushed it. The reference engine reads the same way: the bomb is a projectile dropped onto its area, its impact
+//! applies the barrage's one-hit damage buff, and that buff deals its hit on its first visit after the impact, so the
+//! victims are the units the impact found, before the landing tick's new units are there.
 //!
 //! THE SCENE: the 17.456 table under its own arms, the cannon at level 16 and the troops at 15 (the set's levels), points
 //! as placed. A Blue Evo Cannon is played on I on (9000, 9500): its 1100 ms bomb of the far row stands on (9000, 18000)
@@ -24,7 +25,8 @@
 //!   2. under client16635_before_attack (the shipped arm) both lose 417 on the landing call and the newborn is pushed off
 //!      its point;
 //!   3. the landing is the newborn's own Spawn call under both arms (the scene's timing), the candidate reads by its
-//!      ledger name and the shipped value is unchanged.
+//!      ledger name and the shipped value is unchanged (a flip of the shipped value moves that pin with it; (2) names
+//!      its arm by value and stays valid).
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! barrage_newborn`):
@@ -134,7 +136,8 @@ fn the_shipped_arm_reaches_the_newborn() {
     assert_ne!(at, n(NEWBORN.0, NEWBORN.1), "client16635_before_attack: the bomb pushes the newborn off its point");
 }
 
-/// (3): the ledger's own names, and the shipped value untouched.
+/// (3): the ledger's own names, and the shipped value untouched. A flip of spells.BARRAGE_LANDING_PHASE's shipped value
+/// moves the shipped-value pin below with it.
 #[test]
 fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
     assert_eq!(
