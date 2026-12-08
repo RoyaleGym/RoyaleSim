@@ -468,7 +468,8 @@ pub struct Entities {
     pub load_hold: Vec<u8>,
     /// combat.RETARGET_WAIT_WHILE_HELD = client16402_first_held_counts: this unit was held (`held`) on its post-kill wait's
     /// previous Target phase (state.rs `phase_target`), so a held phase now pauses the wait; false otherwise and on every
-    /// unit under the other arms. `default` and sized on load at false.
+    /// unit under the other arms. Under client172612006_hold_first_at_loss: held on its previous Target phase, whether or
+    /// not a wait ran on it. `default` and sized on load at false.
     #[serde(default)]
     pub wait_held: Vec<bool>,
     /// combat.TOWER_TROOP_BURST = client16402_burst_attack: a Dagger Duchess tower's charges, recharge counter and mode
