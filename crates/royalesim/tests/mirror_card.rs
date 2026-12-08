@@ -8,21 +8,24 @@
 //!     troop itself would, a river tap is refused;
 //!   - a Mirror's own play is not recorded, a refused play is not recorded, and before any play there is nothing to
 //!     copy;
-//!   - a copy past the rarity's last level: the client plays it (16 + 16 stood at 17), and so does this engine, one
-//!     level past the count (card.rs `LEVELS_PAST_COUNT`); two past is refused
-//!     (match.MIRROR_LEVEL_BEYOND_MAX = refuse_play, marked refuted in the ledger). Pinned here as shipped.
+//!   - a copy past the rarity's last level: the client plays it (16 + 16 stood at 17), with no cap (the table's
+//!     MIRROR_CAP_TO_MAX_LEVEL is FALSE), and so does this engine, on the ladder as far as its PowerLevelMultiplier runs
+//!     (match.MIRROR_LEVEL_BEYOND_MAX = ladder_tail, card.rs `CardDb::check_copy_levels`): a level-17 deck's copy at 18,
+//!     not held to the one level past the count a card is played at (card.rs `LEVELS_PAST_COUNT`).
 //!
 //! WHAT IS PINNED, each with its precondition:
-//!   1. the loader reads the Mirror as a shape of its own and the table's MIRROR_LEVEL_OFFSET; a file without the
-//!      global, or with an offset below 1, refuses the card (synthetic file);
+//!   1. the loader reads the Mirror as a shape of its own, the table's MIRROR_LEVEL_OFFSET and its
+//!      MIRROR_CAP_TO_MAX_LEVEL; a file without the offset, with an offset below 1, without the cap flag or with the
+//!      flag TRUE refuses the card (synthetic file);
 //!   2. the Mirror after a Knight, a Fireball and the Three Musketeers costs 4, 5 and 10, and plays the copied card at
 //!      the team's level plus 1; its own play cycles the Mirror and leaves the record alone;
 //!   3. the copy stands at the level above: its hitpoints are the ladder's one step up;
 //!   4. with nothing to copy the Mirror is refused NothingToMirror, and a refused play is not recorded;
 //!   5. the copy's tap is judged and resolved exactly as the copied Knight's own play would be;
 //!   6. a Fireball copy is the Fireball cast one level up;
-//!   7. a copy one past the last level plays at it (a Knight 16's copy stands at 17, 3105 hp); two past is refused
-//!      and debits nothing;
+//!   7. a copy one past the last level plays at it (a Knight 16's copy stands at 17, 3105 hp), and so does a copy two
+//!      past (a level-17 deck's Knight copy at 18, 3415 hp = 690 x 495 %); a copy past the ladder's last entry (an
+//!      offset of 4 from 17: 21) is refused and debits nothing (synthetic offsets 3 and 4);
 //!   8. the record survives a save and load, and is state where a Mirror is in the deck (and only there);
 //!   9. a charged Mirror uses the target's evolution and the table's evolution offset when available. It preserves
 //!      the recorded form of a hero-only target and spends only its own charge on a successful play. A table without
@@ -40,6 +43,10 @@
 //!   * `mirror_evolution_ignored` -- the charged Mirror never evolves its target: (9) and its offset test go red.
 //!   * `delayed_mirror_charge_kept` -- a delayed play's run counts a charged Mirror's copy of a card without an
 //!     evolution as a basic play: (10) goes red.
+//!   * `mirror_copy_play_range` -- the copy held to the levels a card is played at (`check_levels`, one past the
+//!     count): (7) goes red (the level-17 deck's copy is refused).
+//!   * `mirror_cap_flag_unread` -- the loader takes a Mirror whatever the table's MIRROR_CAP_TO_MAX_LEVEL says: (1)
+//!     goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -87,6 +94,7 @@ fn idx(s: &BattleState, name: &str) -> u16 {
 // ---------------------------------------------------------------------------
 // 1. the loader
 
+/// Plant: mirror_cap_flag_unread.
 #[test]
 fn the_loader_reads_the_mirror_and_its_level_offset() {
     let s = BattleState::new(0, config());
@@ -106,13 +114,22 @@ fn the_loader_reads_the_mirror_and_its_level_offset() {
     };
     let load = |globals: &str| CardDb::from_json_str(&file(globals), CardSource::DerivedJson).expect("the synthetic file parses");
     let why = |db: &CardDb, n: &str| db.rejected.iter().find(|(r, _)| r == n).map(|(_, w)| w.clone());
-    let db = load(r#", "globals": { "MIRROR_LEVEL_OFFSET": 1 }"#);
+    assert_eq!(s.cards().globals.mirror_cap_to_max_level, Some(false), "globals.csv MIRROR_CAP_TO_MAX_LEVEL");
+    let db = load(r#", "globals": { "MIRROR_LEVEL_OFFSET": 1, "MIRROR_CAP_TO_MAX_LEVEL": false }"#);
     assert!(db.index("Glass").is_some_and(|i| db.get(i).is_mirror()), "{:?}", db.rejected);
-    assert_eq!(db.globals.mirror_level_offset, Some(1));
+    assert_eq!((db.globals.mirror_level_offset, db.globals.mirror_cap_to_max_level), (Some(1), Some(false)));
+    // The copy's cap: a table that says TRUE names a cap whose level the rows do not give, and one that does not say
+    // cannot be read; both refuse the Mirror.
+    let db = load(r#", "globals": { "MIRROR_LEVEL_OFFSET": 1, "MIRROR_CAP_TO_MAX_LEVEL": true }"#);
+    assert!(why(&db, "Glass").is_some_and(|w| w.contains("MIRROR_CAP_TO_MAX_LEVEL is TRUE")), "{:?}", db.rejected);
+    let db = load(r#", "globals": { "MIRROR_LEVEL_OFFSET": 1 }"#);
+    assert!(why(&db, "Glass").is_some_and(|w| w.contains("needs the table's MIRROR_CAP_TO_MAX_LEVEL")), "{:?}", db.rejected);
+    let bad = CardDb::from_json_str(&file(r#", "globals": { "MIRROR_LEVEL_OFFSET": 1, "MIRROR_CAP_TO_MAX_LEVEL": "no" }"#), CardSource::DerivedJson);
+    assert!(bad.is_err(), "a cap flag of the wrong type refuses the file");
     assert!(why(&db, "Glass2").is_some_and(|w| w.contains("mechanic of its own")), "a Mirror with a projectile of its own: {:?}", db.rejected);
     let db = load("");
     assert!(why(&db, "Glass").is_some_and(|w| w.contains("MIRROR_LEVEL_OFFSET")), "{:?}", db.rejected);
-    let db = load(r#", "globals": { "MIRROR_LEVEL_OFFSET": 0 }"#);
+    let db = load(r#", "globals": { "MIRROR_LEVEL_OFFSET": 0, "MIRROR_CAP_TO_MAX_LEVEL": false }"#);
     assert!(why(&db, "Glass").is_some_and(|w| w.contains("MIRROR_LEVEL_OFFSET")), "{:?}", db.rejected);
     let bad = CardDb::from_json_str(&file(r#", "globals": { "MIRROR_LEVEL_OFFSET": "one" }"#), CardSource::DerivedJson);
     assert!(bad.is_err(), "a global of the wrong type refuses the file");
@@ -270,14 +287,15 @@ fn an_evolved_copy_uses_its_own_offset_and_preserves_charge_when_its_level_is_re
         let why = db.rejected_evolutions.iter().find(|(n, _)| n == "Mirror_EV1").map(|(_, w)| w.as_str());
         assert!(why.is_some_and(|w| w.contains("MIRROR_EVO_LEVEL_OFFSET")), "offset {offset}: {:?}", db.rejected_evolutions);
     }
-    data["globals"]["MIRROR_EVO_LEVEL_OFFSET"] = 2.into();
+    data["globals"]["MIRROR_EVO_LEVEL_OFFSET"] = 5.into();
     let table = CardDb::from_json_str(&data.to_string(), CardSource::DerivedJson).unwrap();
     let mut s = after_playing_with_evo_mirror(table.clone(), "Knight", 0, 2, 11);
-    assert_eq!(s.resolve_play(Team::Blue, 0).unwrap().level, 13);
+    assert_eq!(s.resolve_play(Team::Blue, 0).unwrap().level, 16);
     s.scenario_set_evo_plays(Team::Blue, "Mirror", 1).unwrap();
     assert_eq!(s.resolve_play(Team::Blue, 0).unwrap().level, 12);
 
-    // A charged Mirror at level 16 would make an evolved Knight at 18. The normal offset would fit.
+    // A charged Mirror at level 16 would make an evolved Knight at 21, past its ladder's last entry (unified 20: the
+    // copy is held to the ladder, match.MIRROR_LEVEL_BEYOND_MAX). The normal offset would fit.
     let mut s = after_playing_with_evo_mirror(table, "Knight", 0, 2, 16);
     let before = s.state_hash();
     assert!(matches!(s.deploy_slot(Team::Blue, 0, at(OWN2)), Err(DeployError::InvalidLevel(_))));
@@ -376,26 +394,69 @@ fn a_fireball_copy_is_the_fireball_cast_one_level_up() {
 // ---------------------------------------------------------------------------
 // 7. past the last level
 
+/// Plant: mirror_copy_play_range.
 #[test]
-fn a_copy_one_past_the_last_level_plays_there_and_two_past_is_refused() {
+fn a_copy_past_the_last_level_plays_as_far_as_its_ladder_runs() {
     // THE CLIENT'S: client 15.535.29 put a Knight 16 copied by a Mirror 16 down at level 17 (3105 hp = 690 x 450 %, the
-    // multiplier list running past the rarity's LevelCount), and the engine plays one level past the count
-    // (card.rs `LEVELS_PAST_COUNT`, the live max-level cards' 17).
+    // multiplier list running past the rarity's LevelCount), with no cap (globals MIRROR_CAP_TO_MAX_LEVEL FALSE).
     let mut s = after_playing("Knight", OWN, 16);
     let play = s.resolve_play(Team::Blue, 0).expect("the copy one past the count");
     assert_eq!(play.level, 17, "{play:?}");
     s.deploy_slot(Team::Blue, 0, at(OWN2)).expect("the copy goes down");
     run_until(&mut s, 10, |s| find_live(s, Team::Blue, "Knight").len() == 2);
-    let hps: Vec<i32> = find_live(&s, Team::Blue, "Knight").iter().map(|k| k.max_hp).collect();
-    assert!(hps.contains(&3105), "the copy at 17, 690 x 450 %: {hps:?}");
-    // Two past the count (a Knight 17's copy at 18) is refused, debits nothing and leaves the Mirror in hand.
+    let mut knights = find_live(&s, Team::Blue, "Knight");
+    knights.sort_by_key(|v| v.team_seq);
+    let hps: Vec<(i32, i32)> = knights.iter().map(|v| (v.level, v.max_hp)).collect();
+    assert_eq!(hps, vec![(16, 2822), (17, 3105)], "the Knight at 16 (690 x 409 %), the copy at 17 (690 x 450 %)");
+    // A level-17 deck (the live max-level cards' level, one past the count) puts its copy down at 18, the column's next
+    // entry (690 x 495 % = 3415), though 18 is no level a card is PLAYED at.
     let mut s = after_playing("Knight", OWN, 17);
-    assert!(matches!(s.resolve_play(Team::Blue, 0), Err(DeployError::InvalidLevel(_))), "{:?}", s.resolve_play(Team::Blue, 0));
-    assert_eq!(s.hand_costs(Team::Blue)[0], -1);
-    let before = s.elixir_raw(Team::Blue);
-    assert!(matches!(s.deploy_slot(Team::Blue, 0, at(OWN2)), Err(DeployError::InvalidLevel(_))));
-    assert_eq!(s.elixir_raw(Team::Blue), before, "a refused copy debits nothing");
-    assert_eq!(s.hand(Team::Blue)[0], "Mirror", "a refused Mirror stays in hand");
+    let k = idx(&s, "Knight");
+    assert!(s.cards().check_levels(k, 18).is_err(), "18 is no play level");
+    let play = s.resolve_play(Team::Blue, 0).expect("the copy two past the count");
+    assert_eq!((play.card, play.level, play.cost), (k, 18, 4), "{play:?}");
+    assert_eq!(s.hand_costs(Team::Blue)[0], 4, "the hand prices the copy");
+    let (before, unit) = s.elixir_raw(Team::Blue);
+    s.deploy_slot(Team::Blue, 0, at(OWN2)).expect("the copy at 18 goes down");
+    assert_eq!(before - s.elixir_raw(Team::Blue).0, 4 * unit, "the copy debits 4");
+    run_until(&mut s, 10, |s| find_live(s, Team::Blue, "Knight").len() == 2);
+    let mut knights = find_live(&s, Team::Blue, "Knight");
+    knights.sort_by_key(|v| v.team_seq);
+    assert_eq!(knights.iter().map(|v| (v.level, v.max_hp)).collect::<Vec<_>>(), vec![(17, 3105), (18, 3415)]);
+    // Past the column's last entry nothing is played: synthetic offsets on the 15.535.29 table, whose Common column
+    // runs four entries past the count (to unified 20). A Mirror 17 with an offset of 3 puts its copy down at 20 (690 x
+    // 600 % = 4140); with 4, at 21, it is refused, debits nothing and stays in hand.
+    let mut data: serde_json::Value = serde_json::from_str(&CardDb::table_text(CardTable::Client15535).unwrap().0).unwrap();
+    assert_eq!(data["rarities"]["Common"]["unused_tail"], serde_json::json!([450, 495, 545, 600]));
+    for (offset, want) in [(3, Some((20, 4140))), (4, None)] {
+        data["globals"]["MIRROR_LEVEL_OFFSET"] = offset.into();
+        let db = CardDb::from_json_str(&data.to_string(), CardSource::DerivedJson).unwrap();
+        let mut cfg = BattleConfig::with_cards(db);
+        cfg.card_level = [17, 17];
+        cfg.decks = [deck("Knight"), deck("Knight")];
+        let mut s = BattleState::new(0, cfg);
+        past_deploy_lockout(&mut s);
+        s.scenario_set_elixir_milli(Team::Blue, 10000);
+        s.deploy_slot(Team::Blue, 0, at(OWN)).expect("play the Knight");
+        s.scenario_set_elixir_milli(Team::Blue, 10000);
+        match want {
+            Some((level, hp)) => {
+                assert_eq!(s.resolve_play(Team::Blue, 0).map(|p| p.level), Ok(level), "offset {offset}");
+                s.deploy_slot(Team::Blue, 0, at(OWN2)).expect("the copy at the column's last entry");
+                run_until(&mut s, 10, |s| find_live(s, Team::Blue, "Knight").len() == 2);
+                let hps: Vec<i32> = find_live(&s, Team::Blue, "Knight").iter().map(|k| k.max_hp).collect();
+                assert!(hps.contains(&hp), "offset {offset}: the copy at {level}, {hp}: {hps:?}");
+            }
+            None => {
+                assert!(matches!(s.resolve_play(Team::Blue, 0), Err(DeployError::InvalidLevel(_))), "offset {offset}: {:?}", s.resolve_play(Team::Blue, 0));
+                assert_eq!(s.hand_costs(Team::Blue)[0], -1);
+                let before = s.elixir_raw(Team::Blue);
+                assert!(matches!(s.deploy_slot(Team::Blue, 0, at(OWN2)), Err(DeployError::InvalidLevel(_))));
+                assert_eq!(s.elixir_raw(Team::Blue), before, "a refused copy debits nothing");
+                assert_eq!(s.hand(Team::Blue)[0], "Mirror", "a refused Mirror stays in hand");
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -7637,6 +7637,12 @@ pub struct CardGlobals {
     pub clone_flags: [Option<bool>; 8],
     /// MIRROR_EVO_LEVEL_OFFSET, the level increase when a charged Mirror copies an evolution.
     pub mirror_evo_level_offset: Option<i32>,
+    /// MIRROR_CAP_TO_MAX_LEVEL: whether a Mirror's copy is held to a top level. FALSE in every client table that
+    /// carries the Mirror (15.535.29 to 17.456): the copy stands at the Mirror's level plus the offset with no cap, as
+    /// far as its ladder runs (state.rs `resolve_card`, `CardDb::check_copy_levels`; calibration
+    /// match.MIRROR_LEVEL_BEYOND_MAX). The Mirror is refused on a file that says TRUE (the rows do not name the level
+    /// it would cap at) or does not carry the row.
+    pub mirror_cap_to_max_level: Option<bool>,
 }
 
 impl std::fmt::Debug for CardGlobals {
@@ -7650,6 +7656,9 @@ impl std::fmt::Debug for CardGlobals {
             .field("clone_flags", &self.clone_flags);
         if let Some(offset) = self.mirror_evo_level_offset {
             globals.field("mirror_evo_level_offset", &offset);
+        }
+        if let Some(cap) = self.mirror_cap_to_max_level {
+            globals.field("mirror_cap_to_max_level", &cap);
         }
         globals.finish()
     }
@@ -7699,6 +7708,7 @@ impl CardGlobals {
             clone_numbers,
             clone_flags,
             mirror_evo_level_offset: int("MIRROR_EVO_LEVEL_OFFSET")?,
+            mirror_cap_to_max_level: flag("MIRROR_CAP_TO_MAX_LEVEL")?,
         })
     }
 
@@ -8711,8 +8721,9 @@ pub struct RarityRow {
 /// multiplier, the PowerLevelMultiplier entry past the count (Common 450 after 409). Measured on the reader's own
 /// per-unit level of live 2026-10-08 battles: every level-17 unit's max_hp is exactly its base x 450 % (Minion 90 ->
 /// 405, P.E.K.K.A 1469 -> 6610, Lava Hound 1399 -> 6295, Golden Knight 703 -> 3163, Skeleton Balloon 936; 19 plays in
-/// 8 battles, all opponents with level-16 towers). The same continuation is what a Mirror of a max-level card plays
-/// at (calibration match.MIRROR_LEVEL_BEYOND_MAX), one level past; two past is still refused.
+/// 8 battles, all opponents with level-16 towers). A Mirror's copy is not a play of its own: it runs on the same
+/// continuation as far as the ladder goes (calibration match.MIRROR_LEVEL_BEYOND_MAX, `CardDb::check_copy_levels`), so
+/// a level-17 deck's Mirror puts its copy down at 18; a deck entry or a play two past the count is still refused.
 pub const LEVELS_PAST_COUNT: i32 = 1;
 
 /// Minimal RFC-4180-ish splitter: Supercell CSVs quote strings and never embed
@@ -10043,6 +10054,16 @@ fn convert_spell(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<(
             Some(n) if n >= 1 => {}
             Some(n) => return Err(format!("a Mirror whose MIRROR_LEVEL_OFFSET is {n} is not simulated")),
             None => return Err("a Mirror needs the table's MIRROR_LEVEL_OFFSET (cards.json `globals`), which this file does not carry".into()),
+        }
+        // ...and that copy is not held to a top level while the table's MIRROR_CAP_TO_MAX_LEVEL is FALSE, as every client
+        // table's is: it stands as far past the count as its ladder runs (state.rs `resolve_card`,
+        // `CardDb::check_copy_levels`). TRUE names a cap whose level the rows do not give, so it is refused, as is a file
+        // that does not say.
+        #[cfg(not(clash_plant = "mirror_cap_flag_unread"))]
+        match ctx.globals.mirror_cap_to_max_level {
+            Some(false) => {}
+            Some(true) => return Err("a Mirror whose MIRROR_CAP_TO_MAX_LEVEL is TRUE is not simulated (the rows do not give the level it caps at)".into()),
+            None => return Err("a Mirror needs the table's MIRROR_CAP_TO_MAX_LEVEL (cards.json `globals`), which this file does not carry".into()),
         }
         def.spell = Some(SpellDef { shape: SpellShape::Mirror, placement: SpellPlacement::Anywhere });
         return Ok((def, Vec::new()));
@@ -16197,10 +16218,21 @@ impl CardDb {
         self.check_levels_at(idx, level, &mut seen)
     }
 
+    /// THE LEVELS A MIRROR'S COPY STANDS AT (`CardGlobals::mirror_cap_to_max_level` FALSE, the only reading the loader
+    /// takes): every level the record's ladder has, past the count as far as its rarity's PowerLevelMultiplier runs
+    /// (`level_multiplier`, the tail: unified 20 on the 15.535.29 to 17.456 tables), and every unit it can put down at
+    /// the level it gives that unit, as `check_levels` walks them. Not held to the levels a card is played at
+    /// (`check_play_level`): a level-17 deck's Mirror puts its copy down at 18. A level past the ladder is still refused,
+    /// never clamped.
+    pub fn check_copy_levels(&self, idx: u16, level: i32) -> Result<(), String> {
+        let mut seen: Vec<(u16, i32)> = Vec::new();
+        self.check_levels_at(idx, level, &mut seen)
+    }
+
     /// THE LEVELS A CARD IS PLAYED AT: its CARD rarity's range, 1..=level_count local, and `LEVELS_PAST_COUNT` past it
-    /// (the live max-level cards' 17). A deck entry, a play and a Mirror's copy are checked here (`check_levels`); a level
-    /// the battle reaches on its own, a hero's level-up stack, is not a play and runs on along the ladder's tail
-    /// (`level_multiplier`).
+    /// (the live max-level cards' 17). A deck entry and a play are checked here (`check_levels`); a Mirror's copy, which
+    /// the table's MIRROR_CAP_TO_MAX_LEVEL leaves uncapped, is not (`check_copy_levels`); a level the battle reaches on
+    /// its own, a hero's level-up stack, is not a play and runs on along the ladder's tail (`level_multiplier`).
     pub fn check_play_level(&self, idx: u16, level: i32) -> Result<(), String> {
         let c = self.get(idx);
         let r = self.rarity(&c.rarity).ok_or_else(|| format!("{}: unknown rarity", c.name))?;

@@ -42,6 +42,10 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   Mega Minion's. `Battle.card_table_fnv1a64()` moves with them; the version stems stay as above. A Hero Mega Minion's
   held mark is now part of `state_hash` before its press too (it was saved, but hashed only beside other warp state),
   so such a battle's hash moves.
+- The Mirror now reads its table's `MIRROR_CAP_TO_MAX_LEVEL` (false in every shipped table): its copy is no longer held
+  to the levels a card is played at, so a level-17 deck's Mirror is priced in `hand_costs` where it read -1, and its
+  play puts the copy down at 18. A card table whose `globals` say true, or leave the row out, loads without its Mirror.
+  The flag is part of the card data a save is checked against (0.1.67 saves are refused already, above).
 
 ## 0.1.67 (2026-12-04)
 

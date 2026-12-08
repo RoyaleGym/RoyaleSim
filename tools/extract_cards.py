@@ -6222,11 +6222,13 @@ def sha256_of(p: Path) -> str:
 
 # THE 15.535 GLOBALS THE LOADER READS (card.rs `CardDb::globals`): named rows of the vintage's own
 # globals.csv, typed -- NumberValue as an integer, BooleanValue as a boolean. Only the rows a loaded
-# mechanics read are carried. The Mirror's level offsets are read, with its two neighbours
-# MIRROR_CAP_TO_MAX_LEVEL and MIRROR_IGNORE_CHAMPIONS carried for the record (read by nothing). The
-# Clone's eleven CLONE_* rules (card.rs `clone_shape` reads every one). The engine's other globals still
-# come from the embedded 2018 globals.csv (state.rs `globals_number`). The evolution offset is optional
-# so older tables can still be generated. A missing required row or an untyped value stops the build.
+# mechanics read are carried. The Mirror's level offsets are read, and MIRROR_CAP_TO_MAX_LEVEL (the copy is
+# uncapped on FALSE, and the Mirror refused on TRUE: card.rs `CardGlobals`), with MIRROR_IGNORE_CHAMPIONS
+# carried for the record (read by nothing). The Clone's eleven CLONE_* rules (card.rs `clone_shape` reads
+# every one). The engine's other globals still come from the embedded 2018 globals.csv (state.rs
+# `globals_number`); the crown towers' rates among them are held to the client's (`check_tower_rates`). The
+# evolution offset is optional so older tables can still be generated. A missing required row or an untyped
+# value stops the build.
 GLOBALS_READ = (
     "MIRROR_LEVEL_OFFSET",
     "MIRROR_EVO_LEVEL_OFFSET",
@@ -6246,13 +6248,69 @@ GLOBALS_READ = (
 )
 
 
-def globals_block(v: Vintage) -> dict:
-    path = v.file("globals.csv")
-    with path.open(encoding="utf-8", newline="") as fh:
+def globals_rows(path: Path) -> dict[str, dict[str, str]]:
+    """A globals.csv's rows by Name, each {column: text}, the types row left out."""
+    with path.open(encoding="utf-8-sig", newline="") as fh:
         rd = csv.reader(fh)
         header = next(rd)
         next(rd, None)  # the types row
-        rows = {r[0]: dict(zip(header, r, strict=False)) for r in rd if r and r[0]}
+        return {r[0]: dict(zip(header, r, strict=False)) for r in rd if r and r[0]}
+
+
+# THE CROWN TOWERS' PER-LEVEL RATES (state.rs `Calib::from_json`, `tower_multiplier_percent`; calibration
+# combat.TOWER_HITPOINT_LADDER and combat.KING_DAMAGE_PERCENT_PER_LEVEL). The engine does not read them from the
+# table it loads: it reads the twelve percents from its embedded 2018 globals.csv (state.rs GLOBALS_CSV), save the
+# king's damage rate, which is the ledger's measured KING_DAMAGE_PERCENT_PER_LEVEL (8; the 2018 row says 7), and the
+# level the after-cap rate starts above, which is the ledger's TOWER_HITPOINT_LADDER cap_level (9). A table is built
+# only when its client's globals give every one of those numbers, so a client that moves a rate stops the build
+# instead of running on the old rate unseen. Every client from 15.535.29 to 17.456 gives them all (7 / 8 / 8 / 8 and
+# 10, from 9). TOWER_RATES_CHECKED is module state so a test can turn the check off (the plant
+# `tower_rates_unchecked`, tests/test_levels_edges.py).
+TOWER_RATES_CHECKED = True
+TOWER_RATE_ROWS = (
+    *(
+        f"{stat}_INCREASE_PERCENT_PER_{tower}_LEVEL{when}"
+        for stat in ("HITPOINT", "DAMAGE")
+        for tower in ("KING", "TOWER")
+        for when in ("", "_AFTER_TOURNAMENTCAP", "_AT_TOURNAMENTCAP")
+    ),
+    "TOWER_SCALING_START_EXP_LEVEL",
+)
+GLOBALS_2018 = ROOT / "data" / "raw" / "retroroyale-2018" / "csv_logic" / "globals.csv"
+CALIBRATION = ROOT / "data" / "calibration.json"
+
+
+def engine_tower_rates() -> dict[str, int]:
+    """The tower rates the engine runs, by the client's globals row names (`TOWER_RATE_ROWS`)."""
+    rows = globals_rows(GLOBALS_2018)
+    out = {n: int(rows[n]["NumberValue"]) for n in TOWER_RATE_ROWS if n in rows}
+    combat = json.loads(CALIBRATION.read_text(encoding="utf-8"))["combat"]
+    out["DAMAGE_INCREASE_PERCENT_PER_KING_LEVEL"] = int(combat["KING_DAMAGE_PERCENT_PER_LEVEL"]["value"])
+    out["TOWER_SCALING_START_EXP_LEVEL"] = int(combat["TOWER_HITPOINT_LADDER"]["value"]["cap_level"])
+    return out
+
+
+def check_tower_rates(rows: dict[str, dict[str, str]], where: str) -> dict[str, int | None]:
+    """The client's tower rates (`TOWER_RATE_ROWS`) from its globals `rows`, each held to the one the engine runs
+    (`engine_tower_rates`): a row that is missing, untyped or parts stops the build, naming it."""
+    engine = engine_tower_rates()
+    client: dict[str, int | None] = {}
+    for n in TOWER_RATE_ROWS:
+        num = ((rows.get(n) or {}).get("NumberValue") or "").strip()
+        client[n] = int(num) if num.lstrip("-").isdigit() else None
+        if TOWER_RATES_CHECKED and client[n] != engine[n]:
+            raise SystemExit(
+                f"{where}: {n} = {client[n]} parts from the {engine[n]} the engine's tower ladder runs (state.rs "
+                "GLOBALS_CSV; calibration combat.TOWER_HITPOINT_LADDER, combat.KING_DAMAGE_PERCENT_PER_LEVEL): the "
+                "engine would scale this client's crown towers on the other rate"
+            )
+    return client
+
+
+def globals_block(v: Vintage) -> dict:
+    path = v.file("globals.csv")
+    rows = globals_rows(path)
+    check_tower_rates(rows, path.name)
     out: dict[str, int | bool] = {}
     for n in GLOBALS_READ:
         r = rows.get(n)

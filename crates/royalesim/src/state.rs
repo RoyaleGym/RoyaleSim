@@ -13611,7 +13611,7 @@ impl Calib {
         only(&v, &["match", "MIRROR_PLACEMENT", "value"], "copied_card_rule")?;
         only(&v, &["match", "MIRROR_EVOLUTION", "value"], "evolve_copied_card_if_available")?;
         only(&v, &["match", "MIRROR_RECORD", "value"], "last_non_mirror_play")?;
-        only(&v, &["match", "MIRROR_LEVEL_BEYOND_MAX", "value"], "refuse_play")?;
+        only(&v, &["match", "MIRROR_LEVEL_BEYOND_MAX", "value"], "ladder_tail")?;
         only(&v, &["match", "MIRROR_OF_VARIANT", "value"], "played_form")?;
         only(&v, &["match", "VARIANT_ELIXIR_MOMENT", "value"], "command")?;
         // The Rune Giant's enchant: the pick's filter has one reading (measured on client 15.535.29). His pause on each
@@ -41761,8 +41761,10 @@ impl BattleState {
     /// Mirror's own level plus the table's MIRROR_LEVEL_OFFSET (card.rs `CardGlobals`), for that card's cost plus the
     /// Mirror's own (match.MIRROR_COST_RULE). A charged Mirror looks up the last play's base card and uses its evolution
     /// with MIRROR_EVO_LEVEL_OFFSET when one exists (match.MIRROR_EVOLUTION). Otherwise it copies the recorded form.
-    /// Measured on client 15.535.29, a Knight 11 copied by a Mirror 9 stood at level 10. The engine refuses a copy
-    /// beyond the loaded ladder (match.MIRROR_LEVEL_BEYOND_MAX) and a Mirror with no target (NothingToMirror).
+    /// Measured on client 15.535.29, a Knight 11 copied by a Mirror 9 stood at level 10. The copy is not capped (the
+    /// table's MIRROR_CAP_TO_MAX_LEVEL is FALSE): it stands past the count as far as its ladder runs, a level-17 deck's
+    /// Mirror putting its copy down at 18 (match.MIRROR_LEVEL_BEYOND_MAX = ladder_tail). The engine refuses a copy
+    /// beyond the loaded ladder and a Mirror with no target (NothingToMirror).
     pub fn resolve_play(&self, team: Team, slot: usize) -> Result<Play, DeployError> {
         let idx = self.hand_card(team, slot)?;
         self.resolve_card(team, idx)
@@ -41836,7 +41838,13 @@ impl BattleState {
                 let _ = offset;
                 level // PLANT: the copy at the Mirror's own level.
             };
-            cards.check_levels(copy, lvl).map_err(DeployError::InvalidLevel)?;
+            // match.MIRROR_LEVEL_BEYOND_MAX = ladder_tail: the copy is not held to the levels a card is played at (the
+            // table's MIRROR_CAP_TO_MAX_LEVEL is FALSE, the only reading the loader takes), only to its ladder, so a
+            // level-17 deck's Mirror puts a Knight down at 18 (690 x 495 % = 3415); past the ladder it is refused.
+            #[cfg(not(clash_plant = "mirror_copy_play_range"))]
+            cards.check_copy_levels(copy, lvl).map_err(DeployError::InvalidLevel)?;
+            #[cfg(clash_plant = "mirror_copy_play_range")]
+            cards.check_levels(copy, lvl).map_err(DeployError::InvalidLevel)?; // PLANT: the copy held to a play's levels.
             #[cfg(not(clash_plant = "mirror_flat_cost"))]
             let cost = cards.get(last).elixir + c.elixir;
             #[cfg(clash_plant = "mirror_flat_cost")]
@@ -41858,7 +41866,7 @@ impl BattleState {
     }
 
     /// THE ELIXIR EACH HAND SLOT'S PLAY COSTS NOW (`resolve_play`'s cost), -1 where no play resolves from the slot
-    /// at any elixir (an empty slot, a Mirror with nothing to copy or a copy past the last level). A variant card's
+    /// at any elixir (an empty slot, a Mirror with nothing to copy or a copy past its ladder). A variant card's
     /// slot reads its form's cost at the elixir held, so it moves as the elixir crosses a trigger.
     pub fn hand_costs(&self, team: Team) -> [i32; HAND_SIZE] {
         let mut out = [-1; HAND_SIZE];
