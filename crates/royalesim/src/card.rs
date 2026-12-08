@@ -132,7 +132,7 @@ pub const EMBEDDED_CARDS_172612006_20261207_JSON: &str = include_str!("../../../
 pub const CARDS_172612006_20261207_FILE: &str = "cards-172612006-20261207.json";
 
 /// The 2026-12-07 17.456 table's `version` (its file's own).
-pub const CARDS_172612006_20261207_VERSION: &str = "cards-172612006-20261207.1";
+pub const CARDS_172612006_20261207_VERSION: &str = "cards-172612006-20261207.2";
 
 /// EVERY TABLE OTHER THAN THE 15.535.29 ONE, as (`version`, file under data/derived/): what a loaded CardDb's
 /// `version` names, so a census or a stamp names the file the table came from (examples/replay_parity/harness.rs

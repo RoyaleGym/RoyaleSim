@@ -2596,7 +2596,7 @@ impl Battle {
     /// The `version` of the card table this object's battles run (calibration cards.CARD_TABLE):
     /// "cards-160635007-20261103.3" for the 16.635 client's (the default since RoyaleSim 0.1.65), "cards-15535.1" for the
     /// 15.535.29 table, "cards-160402017.1" for the 160402017 client's install-time table, "cards-172612006.4" for the
-    /// 17.456 client's, "cards-172612006-20261207.1" for the 17.456 client's with its Season 90 content (2026-12-07).
+    /// 17.456 client's, "cards-172612006-20261207.2" for the 17.456 client's with its Season 90 content (2026-12-07).
     fn card_table(&self) -> String {
         self.cards.version.clone()
     }

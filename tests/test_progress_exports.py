@@ -1,6 +1,7 @@
 """WHAT A READER IS HANDED FOLLOWS THE CLIENT'S ROWS (Battle.progress_json, Battle.state_json's entity buffs).
 
-On the 16.635 table (the default) and the 17.456 one (client_arms("17.456")), through the API Gym and Train read:
+On the 16.635 table (the default), the 17.456 one (client_arms("17.456")) and its Season 90 table
+(client_arms("17.456-20261207")), through the API Gym and Train read:
 the Princess's real arrow is her CustomFirstProjectile, PrincessProjectile, not the decoration of her Projectile column;
 the Evo Princess's first volley is her freezing entry's row and her second her plain entry's; a Fire Spirit, whose shot
 is its death, keeps its uid on that shot; the Rage's bottle, area and damage name their rows down the chain; a 16.635
@@ -18,7 +19,7 @@ import json
 
 import pytest
 
-CLIENTS = [None, "17.456"]
+CLIENTS = [None, "17.456", "17.456-20261207"]
 FILL = ["Knight", "Archer", "Giant", "Musketeer", "MiniPekka", "HogRider", "Fireball", "Zap", "Minions"]
 
 
@@ -135,7 +136,7 @@ def test_an_earthquakes_hidden_split_is_an_area_on_16635_alone(client):
     assert [s["row"] for s in pg["spells"]] == ["Earthquake"], "one Earthquake row"
     assert len(st["spells"]) == 1, "one Earthquake row in state_json"
     splits = [a for a in pg["areas"] if a["kind"] == "split"]
-    if client == "17.456":
+    if client in ("17.456", "17.456-20261207"):
         assert splits == [], "the 17.456 Earthquake has no hidden split"
         return
     royalesim = pytest.importorskip("royalesim")

@@ -12,7 +12,7 @@
 //!   5. a unit's deploy total is the deploy time it came out with, whether put down between ticks or released by a
 //!      spell, and 0 once deployed;
 //!   6. a river jump and a dash count their ticks, and land on the tick their ticks left name;
-//!   7. the flight columns of the three embedded tables give the three firers combat.rs `DEFLECT_FLIGHT_ROWS` measured.
+//!   7. the flight columns of the four embedded tables give the three firers combat.rs `DEFLECT_FLIGHT_ROWS` measured.
 mod common;
 
 use common::*;
@@ -355,7 +355,7 @@ fn a_river_jump_and_a_dash_count_their_ticks_and_land_when_their_ticks_run_out()
 
 #[test]
 fn the_flight_columns_give_the_three_measured_firers() {
-    for table in [CardTable::Client15535, CardTable::Client160635007Nov03, CardTable::Client172612006] {
+    for table in [CardTable::Client15535, CardTable::Client160635007Nov03, CardTable::Client172612006, CardTable::Client172612006Dec07] {
         let (text, source) = CardDb::table_text(table).expect("the table");
         let db = CardDb::from_json_str(&text, source).expect("it loads");
         let r = royalesim::py::read_names(&db, &text, table).expect("its names");

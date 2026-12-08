@@ -1,6 +1,6 @@
 //! THE READERS' EXPORTS FOLLOW THE CLIENT'S ROWS (py.rs `progress_json_text`, `state_json_text`, `ReadNames`;
 //! state.rs `tag_for_readers`, `idle_buff_shown`, `taunt_hold`; combat.rs `ObjTag`; tools/extract_flight.py), on the
-//! 16.635 and 17.456 tables. Nothing here moves a battle: these are what a reader is handed, pinned to the client's rows
+//! 16.635 and 17.456 tables and the 17.456 client's Season 90 table. Nothing here moves a battle: these are what a reader is handed, pinned to the client's rows
 //! by name and value.
 //!   1. a shot names the row it was made from: the Princess's CustomFirstProjectile, the Evo Princess's freezing and
 //!      plain arrows (her attack entries' CustomFirstProjectile), an attack entry's row (the Evo Archer's far shot, the
@@ -53,7 +53,7 @@ fn n(x: i32, y: i32) -> Vec2 {
     Vec2::new(x * K, y * K)
 }
 
-const TABLES: [CardTable; 2] = [CardTable::Client160635007Nov03, CardTable::Client172612006];
+const TABLES: [CardTable; 3] = [CardTable::Client160635007Nov03, CardTable::Client172612006, CardTable::Client172612006Dec07];
 const FILL: [&str; 9] = ["Knight", "Archer", "Giant", "Musketeer", "MiniPekka", "HogRider", "Fireball", "Zap", "Minions"];
 
 /// The table's names, read as `Battle` reads them.
@@ -552,7 +552,7 @@ fn a_16635_earthquake_lists_its_hidden_split_as_an_area() {
             assert!(quake <= 1, "{table:?}: one Earthquake row");
             splits.extend(v["areas"].as_array().expect("areas").iter().filter(|a| a["kind"] == "split").cloned());
         }
-        if table == CardTable::Client172612006 {
+        if matches!(table, CardTable::Client172612006 | CardTable::Client172612006Dec07) {
             assert!(splits.is_empty(), "17.456 carries no hidden split: {splits:?}");
             continue;
         }

@@ -1,5 +1,5 @@
 {
- "version": "cards-172612006-20261207.1",
+ "version": "cards-172612006-20261207.2",
  "vintage_warning": "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with the content live at its 2026-12-07 Season 90 switch, the 2026-12-03 update; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT SPEC: the columns are the client's, what the engine does with each is calibration.json's. Stats are UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML rows; evolutions and hero forms are excluded from `cards`.",
  "provenance": {
   "source": "Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-03 content update (content 17.456.261209, the content live at the 2026-12-07 Season 90 switch) laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
@@ -4084,7 +4084,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": null,
@@ -4711,7 +4712,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -4855,7 +4857,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -7963,7 +7966,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "level_scaling": {
     "rarity": "Legendary",
@@ -8331,7 +8335,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -9026,7 +9031,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -11084,7 +11090,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": null,
@@ -11581,7 +11588,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -11954,7 +11962,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -16585,7 +16594,9 @@
     "character": "SpearGoblin",
     "count": 3,
     "radius_milli": 1500,
-    "deploy_time_ms": null
+    "deploy_time_ms": null,
+    "character2": "GoblinBrawler",
+    "count2": 1
    },
    "death_area_effect": null,
    "spawner": null,
@@ -17828,7 +17839,8 @@
       "spawn_count": null,
       "scatter": null,
       "spawn_radius_raw": null,
-      "apply_buff_before_damage": false
+      "apply_buff_before_damage": false,
+      "no_deflect": true
      },
      "spawn_character": null,
      "spawn_interval_ms": null,
@@ -18666,7 +18678,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": null,
    "crown_tower_damage_percent": 13,
@@ -19338,7 +19351,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": null,
    "crown_tower_damage_percent": 100,
@@ -19782,7 +19796,8 @@
       "spawn_count": null,
       "scatter": null,
       "spawn_radius_raw": null,
-      "apply_buff_before_damage": false
+      "apply_buff_before_damage": false,
+      "no_deflect": true
      },
      "spawn_character": null,
      "spawn_interval_ms": null,
@@ -27536,7 +27551,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -27942,7 +27958,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -28212,7 +28229,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -29202,7 +29220,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -34139,7 +34158,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -34883,7 +34903,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -35040,7 +35061,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -38759,7 +38781,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": null,
@@ -38888,7 +38911,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": null,
@@ -42552,7 +42576,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": null,
@@ -43426,7 +43451,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -44889,7 +44915,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -45014,7 +45041,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -45154,7 +45182,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -49469,7 +49498,9 @@
     "character": "BabyDragon",
     "count": null,
     "radius_milli": null,
-    "deploy_time_ms": null
+    "deploy_time_ms": null,
+    "character2": "ElectroDragon",
+    "count2": null
    },
    "death_area_effect": null,
    "death_spawn_projectile": null,
@@ -55335,7 +55366,9 @@
     "character": "SpearGoblin",
     "count": 3,
     "radius_milli": 1500,
-    "deploy_time_ms": null
+    "deploy_time_ms": null,
+    "character2": "GoblinBrawler",
+    "count2": 1
    },
    "death_area_effect": null,
    "death_spawn_projectile": "GoblinProjectile",
@@ -58947,7 +58980,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "MegaCannonProjectile": {
    "name": "MegaCannonProjectile",
@@ -60665,7 +60699,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "BarbLogProjectileRolling": {
    "name": "BarbLogProjectileRolling",
@@ -61456,7 +61491,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "electro_dragon_ev1_lightning_2": {
    "name": "electro_dragon_ev1_lightning_2",
@@ -61493,7 +61529,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "electro_dragon_ev1_lightning_1": {
    "name": "electro_dragon_ev1_lightning_1",
@@ -61551,7 +61588,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "ElectroDragonProjectile": {
    "name": "ElectroDragonProjectile",
@@ -61611,7 +61649,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "ElectroSpiritProjectile": {
    "name": "ElectroSpiritProjectile",
@@ -61671,7 +61710,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "EliteArcherArrow": {
    "name": "EliteArcherArrow",
@@ -62002,7 +62042,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "FishermanProjectile": {
    "name": "FishermanProjectile",
@@ -62076,7 +62117,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "Furnace_Evolution_Projectile": {
    "name": "Furnace_Evolution_Projectile",
@@ -62245,7 +62287,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "GoblinDemolisherProjectile": {
    "name": "GoblinDemolisherProjectile",
@@ -62319,7 +62362,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "GoblinMachineRocketProjectile": {
    "name": "GoblinMachineRocketProjectile",
@@ -62821,7 +62865,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "HunterProjectile": {
    "name": "HunterProjectile",
@@ -63064,7 +63109,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "IceSpiritsProjectile_EV1": {
    "name": "IceSpiritsProjectile_EV1",
@@ -63133,7 +63179,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "KingProjectile": {
    "name": "KingProjectile",
@@ -63302,7 +63349,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "LittlePrinceProjectile": {
    "name": "LittlePrinceProjectile",
@@ -63412,7 +63460,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "LogProjectileRolling": {
    "name": "LogProjectileRolling",
@@ -63486,7 +63535,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "MegaKnightAppear": {
    "name": "MegaKnightAppear",
@@ -63523,7 +63573,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "MegaMinionSpit": {
    "name": "MegaMinionSpit",
@@ -63930,7 +63981,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "PrincessProjectileDeco": {
    "name": "PrincessProjectileDeco",
@@ -63967,7 +64019,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "PrincessProjectile": {
    "name": "PrincessProjectile",
@@ -64041,7 +64094,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "Princess_EV1_FreezeProjectileDeco": {
    "name": "Princess_EV1_FreezeProjectileDeco",
@@ -64078,7 +64132,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "Princess_EV1_Projectile": {
    "name": "Princess_EV1_Projectile",
@@ -64407,7 +64462,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "RoyalGiantProjectile": {
    "name": "RoyalGiantProjectile",
@@ -64609,7 +64665,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "SnowballSpell_EV1_Rolling": {
    "name": "SnowballSpell_EV1_Rolling",
@@ -64851,7 +64908,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "SuperEliteArcherArrow": {
    "name": "SuperEliteArcherArrow",
@@ -65057,7 +65115,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "ThreeMusketeer_Rework_Projectile": {
    "name": "ThreeMusketeer_Rework_Projectile",
@@ -65131,7 +65190,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "WallbreakerProjectile_EV1": {
    "name": "WallbreakerProjectile_EV1",
@@ -65168,7 +65228,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "WallbreakerBarrelExplosion_EV1": {
    "name": "WallbreakerBarrelExplosion_EV1",
@@ -65205,7 +65266,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "WallbreakerMiniProjectile": {
    "name": "WallbreakerMiniProjectile",
@@ -65242,7 +65304,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "WitchProjectile": {
    "name": "WitchProjectile",
@@ -65668,7 +65731,8 @@
    "spawn_count": null,
    "scatter": null,
    "spawn_radius_raw": null,
-   "apply_buff_before_damage": false
+   "apply_buff_before_damage": false,
+   "no_deflect": true
   },
   "GoblinRocketSpell": {
    "name": "GoblinRocketSpell",
@@ -69223,7 +69287,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "spawn_character": null,
    "spawn_interval_ms": null,
@@ -69315,7 +69380,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "spawn_character": null,
    "spawn_interval_ms": null,
@@ -70769,7 +70835,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "spawn_character": null,
    "spawn_interval_ms": null,
@@ -71720,7 +71787,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "spawn_character": null,
    "spawn_interval_ms": null,
@@ -73684,7 +73752,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "spawn_character": null,
    "spawn_interval_ms": null,
@@ -79490,7 +79559,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": null,
    "crown_tower_damage_percent": 25,
@@ -82104,7 +82174,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "level_scaling": {
     "rarity": "Legendary",
@@ -82275,7 +82346,7 @@
    "spells_evolved_row": 4,
    "evo_cycles": 1,
    "evo_kill_heal": {
-    "level": 10,
+    "level": 11,
     "below": [
      990,
      1990
@@ -82563,7 +82634,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -82764,7 +82836,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -83774,7 +83847,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": null,
@@ -84157,6 +84231,7 @@
     },
     "snare_ms": 3000,
     "ground_ms": 3000,
+    "ground_transition_ms": 200,
     "hit_unless": "is_dodging_damage"
    },
    "cloned_version": "Hunter"
@@ -84610,7 +84685,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": 0,
    "crown_tower_damage_percent": 100,
@@ -84700,7 +84776,13 @@
     "towers_until": 2,
     "weak_damage": 25,
     "weak_speed": 400,
-    "invisible": true
+    "invisible": true,
+    "rows": [
+     "electro_dragon_ev1_lightning_1",
+     "electro_dragon_ev1_lightning_1_continued",
+     "electro_dragon_ev1_lightning_1_continued",
+     "electro_dragon_ev1_lightning_2"
+    ]
    },
    "cloned_version": "ElectroDragon"
   },
@@ -86426,7 +86508,8 @@
        "spawn_count": null,
        "scatter": null,
        "spawn_radius_raw": null,
-       "apply_buff_before_damage": false
+       "apply_buff_before_damage": false,
+       "no_deflect": true
       }
      }
     },
@@ -86920,7 +87003,7 @@
     "cast_ms": 1450,
     "trigger_delay_ms": 100,
     "keep_current_target": false,
-    "is_champion": false,
+    "is_champion": true,
     "refund_window_ms": 150,
     "effect": {
      "kind": "action_group",
@@ -88048,7 +88131,7 @@
     "cast_ms": 950,
     "trigger_delay_ms": 200,
     "keep_current_target": true,
-    "is_champion": false,
+    "is_champion": true,
     "effect": {
      "kind": "ground_to_air",
      "flying_height_milli": 3500,
@@ -88605,7 +88688,7 @@
     "cast_ms": 950,
     "trigger_delay_ms": 200,
     "keep_current_target": true,
-    "is_champion": false,
+    "is_champion": true,
     "effect": {
      "kind": "level_up",
      "levels": [
@@ -88878,6 +88961,8 @@
        "hits_ground": true,
        "troop_ms": 4000,
        "tower_ms": 4000,
+       "troop_buff": "Knight_hero_IsTauntedBuff",
+       "tower_buff": "Knight_hero_IsTauntedBuff",
        "stop_if_row": "GoblinDemolisher_kamikaze_form"
       }
      ]
@@ -89129,7 +89214,7 @@
     "cast_ms": 250,
     "trigger_delay_ms": 200,
     "keep_current_target": false,
-    "is_champion": false,
+    "is_champion": true,
     "effect": {
      "kind": "warp",
      "speed": 1500,
@@ -89141,6 +89226,8 @@
      "after_crown_pct": null,
      "after_delay_ms": 0,
      "mark": "MegaMinion_hero_mark_target",
+     "died_cooldown_ms": 1000,
+     "remark_delay_ms": 1000,
      "return": {
       "delay_ms": 3500,
       "on_target_death": true,
@@ -89434,7 +89521,8 @@
      "landing_damage": 53,
      "landing_radius_milli": 1000,
      "landing_level_scaled": true,
-     "landing_filter": "CommonAreaDamageGround",
+     "landing_ignore_buildings": false,
+     "landing_no_effect_to_crown_towers": false,
      "retry_ms": 400
     }
    },
@@ -91227,7 +91315,8 @@
     "spawn_count": null,
     "scatter": null,
     "spawn_radius_raw": null,
-    "apply_buff_before_damage": false
+    "apply_buff_before_damage": false,
+    "no_deflect": true
    },
    "shield_hitpoints": null,
    "crown_tower_damage_percent": 100,
@@ -91308,6 +91397,7 @@
     "trigger_delay_ms": 50,
     "keep_current_target": true,
     "is_champion": true,
+    "refund_window_ms": 400,
     "effect": {
      "kind": "reroll",
      "unit": "BarbLogBarbarianHero",
@@ -91920,7 +92010,8 @@
        "spawn_count": null,
        "scatter": null,
        "spawn_radius_raw": null,
-       "apply_buff_before_damage": false
+       "apply_buff_before_damage": false,
+       "no_deflect": true
       }
      }
     },

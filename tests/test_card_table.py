@@ -391,7 +391,7 @@ def test_the_17456_20261207_client_runs_its_table_under_per_pulse():
     assert len(old) > 100, len(old)
     assert new[: len(old)] == old, "card ids are fixed, append only"
     b = royalesim.Battle(None, SLOTS, calibration_overrides=over)
-    assert b.card_table() == "cards-172612006-20261207.1"
+    assert b.card_table() == "cards-172612006-20261207.2"
     assert royalesim.Battle(None, SLOTS, calibration_overrides=royalesim.client_arms("17.456")).card_table() == (
         "cards-172612006.4"), "the 17.456 arm keeps its own table"
     b.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])

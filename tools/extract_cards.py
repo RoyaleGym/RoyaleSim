@@ -545,9 +545,10 @@ VINTAGES = {
         # (content 17.456.261209; the switch brought no csv_logic), so this vintage lays that folder; what it adds over
         # the "172612006" vintage is what that content releases for the season (the forms_season90 gate: the Evo Archer
         # Queen, EVO_CHAMPION_SLOT_TRANSFORM_ENABLED). When the season's balance content lands, `update` names its
-        # folder and the version moves to .2.
+        # folder and the version moves to its next stem. .2 (RoyaleSim 0.1.69): the 0.1.69 readers (the 0-based level
+        # indexes, the hero, net, deflect, death spawn and reader blocks), as on the "172612006" vintage.
         update=ROOT / "data" / "raw" / "cr-172612006-20261203" / "csv_logic",
-        version="cards-172612006-20261207.1",
+        version="cards-172612006-20261207.2",
         warning=(
             "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with the content live at its 2026-12-07 "
             "Season 90 switch, the 2026-12-03 update; decoded by tools/decode_sc_assets.py). Every number in this "
@@ -570,6 +571,7 @@ VINTAGES = {
         forms_16635=True,
         forms_season90=True,
         per_hit_buffs=True,
+        level_indexes_zero_based=True,
         keeps_order_of="cards-172612006.json",
     ),
 }
