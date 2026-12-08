@@ -88,6 +88,17 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="compare, write nothing")
     ap.add_argument("--vintage", choices=sorted(TABLES), action="append", help="only this table (repeatable)")
     a = ap.parse_args()
+    # A table added to TABLES needs its version stem and a decision on the hero form rows before anything is written: a
+    # stem moves with the file's content, and a released file's content moves only with a new stem.
+    unversioned = sorted(set(TABLES) - set(VERSION))
+    if unversioned:
+        raise SystemExit(
+            f"no VERSION for {unversioned}: give each its stem (a released file's bumped), and decide its"
+            " WITH_HERO_FORMS"
+        )
+    stray = sorted(WITH_HERO_FORMS - set(TABLES))
+    if stray:
+        raise SystemExit(f"WITH_HERO_FORMS names tables TABLES does not: {stray}")
     bad = 0
     for key, (_, out) in TABLES.items():
         if a.vintage and key not in a.vintage:

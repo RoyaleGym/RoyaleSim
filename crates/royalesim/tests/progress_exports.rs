@@ -4,21 +4,35 @@
 //! by name and value.
 //!   1. a shot names the row it was made from: the Princess's CustomFirstProjectile, the Evo Princess's freezing and
 //!      plain arrows (her attack entries' CustomFirstProjectile), an attack entry's row (the Evo Archer's far shot, the
-//!      Hero Bowler's own shot and siege shells, the Evo Musketeer's snipe), an Evo Electro Dragon's chain rows by hop,
-//!      the Firecracker's sparks;
-//!   2. a firer killed on the tick it fires (a Fire Spirit, whose shot is its death) keeps its uid on the shot;
+//!      Hero Bowler's own shot and siege shells, the Evo Musketeer's snipe and plain shot, the Evo Elite Barbarian's
+//!      spear), an Evo Electro Dragon's chain rows by hop, the Firecracker's sparks, each shot fired by the engine; and
+//!      leaves from its attack entry's CustomProjectileStartZ where the entry sets one (the far siege shell 4000, the
+//!      near one 0, the spear 1400), else from its unit row's ProjectileStartZ (the Hero Bowler's boulder 1000, which
+//!      his siege form, a record of the engine's own, reads too);
+//!   2. a firer killed on the tick it fires (a Fire Spirit, whose shot is its death) keeps its uid on the shot; a chain
+//!      hop and a spark carry their firer's uid, and a spark its carrier's once the firer is gone and its slot taken;
 //!   3. the objects down a spell chain name their rows: the Rage's bottle, area and its damage, the Goblin Curse's
-//!      circle, the Royal Delivery's crate;
+//!      circle, the Royal Delivery's crate; a unit's death area and its child (the Evo Princess's), a card's deploy
+//!      area (the Tri-Wizards'), the Hero Musketeer's turret push (its turret a record no section lists, read off its
+//!      form's own unit row); an Evo Goblin Barrel's decoy barrel;
 //!   4. a 16.635 Earthquake lists its hidden split (EarthquakeHiddenDamage) as an area, and no spell row shows it;
 //!   5. an Evo Knight's entity row lists Knight_Fortify_EV1 while it is on, and not while it attacks;
 //!   6. a unit the Hero Knight's taunt holds says so: the hero, the ticks left, the buff row;
 //!   7. the flight columns carry the hero form rows (ProjectileStartZ, Gravity).
 //!
 //! Plants (`clash_plant`), each turning its items red:
-//!   - shot_row_by_card (combat.rs `ObjTag::fired`) -> 1 (the Princess, the Evo Princess, the Evo Archer);
+//!   - shot_row_by_card (combat.rs `ObjTag::fired`) -> 1 (the Princess, the Evo Princess, the Evo Archer, the Hero
+//!     Bowler's siege shells, the Evo Musketeer's snipe, the spear's start height);
+//!   - evo_chain_rows_unread (py.rs `ReadNames::shot_row_of`) -> 1 (the Evo Electro Dragon's hops);
 //!   - spark_row_unnamed (combat.rs `ObjTag::spark_from`) -> 1 (the sparks);
-//!   - firer_uid_needs_live_firer (state.rs `tag_for_readers`) -> 2;
-//!   - chain_rows_unread (py.rs `progress_json_text`) -> 3;
+//!   - entry_start_z_unread (py.rs `ReadNames::shot_start_z`) -> 1 (the siege shells, the spear);
+//!   - siege_start_z_own_record (py.rs `read_names`) -> 1 (the siege form's own start height);
+//!   - firer_uid_needs_live_firer (state.rs `tag_for_readers`) -> 2 (the Fire Spirit);
+//!   - parent_firer_uid_dropped (combat.rs `ObjTag::parent_firer`) -> 2 (the spark once its firer's slot is taken);
+//!   - chain_rows_unread (py.rs `progress_json_text`) -> 3 (the Rage, the Goblin Curse, the Royal Delivery, the Evo
+//!     Princess's death areas, the Tri-Wizards' spawn area, the turret push);
+//!   - decoy_row_unread (py.rs `progress_json_text`) -> 3 (the decoy barrel);
+//!   - form_unit_rows_unread (py.rs `read_names`) -> 3 (the turret push);
 //!   - split_area_unlisted (py.rs `progress_json_text`) -> 4;
 //!   - idle_buff_unshown (state.rs `idle_buff_shown`) -> 5;
 //!   - taunt_hold_unread (state.rs `taunt_hold`) -> 6.
@@ -81,8 +95,19 @@ fn uid_of(s: &BattleState, id: EntityId) -> i64 {
     (e.team_seq as i64) * 2 + e.home_team as i64
 }
 
-/// Blue's shots by uid, in the order they were first seen: (row, firer_uid, hop) at their first reading.
-type Shots = Vec<(u64, Option<String>, i64, Option<u64>)>;
+/// A shot of the firer's at its first reading in `progress_json`.
+#[derive(Clone, Debug)]
+struct Shot {
+    uid: u64,
+    row: Option<String>,
+    firer_uid: i64,
+    hop: Option<u64>,
+    start_z: Option<i64>,
+    gravity: Option<i64>,
+}
+
+/// The firer's shots, in the order they were first seen.
+type Shots = Vec<Shot>;
 
 /// Run `ticks` ticks, holding the units of `held` on their points at full hitpoints, and collect the shots `me` fired
 /// (its chain hops and sparks with them: they keep their firer).
@@ -100,10 +125,17 @@ fn shots(s: &mut BattleState, r: &ReadNames, me: EntityId, held: &[(EntityId, Ve
         let v = progress(s, r);
         for (p, q) in v["projectiles"].as_array().expect("projectiles").iter().zip(s.projectiles()) {
             let uid = p["uid"].as_u64().expect("a uid");
-            if q.firer != Some(me) || out.iter().any(|(u, ..)| *u == uid) {
+            if q.firer != Some(me) || out.iter().any(|x| x.uid == uid) {
                 continue;
             }
-            out.push((uid, p["row"].as_str().map(str::to_string), p["firer_uid"].as_i64().expect("a firer uid"), p["hop"].as_u64()));
+            out.push(Shot {
+                uid,
+                row: p["row"].as_str().map(str::to_string),
+                firer_uid: p["firer_uid"].as_i64().expect("a firer uid"),
+                hop: p["hop"].as_u64(),
+                start_z: p["start_z"].as_i64(),
+                gravity: p["gravity"].as_i64(),
+            });
         }
     }
     out
@@ -122,7 +154,12 @@ fn firing(table: CardTable, card: &str, form: u8, record: &str, at: (i32, i32), 
 }
 
 fn rows_of(shots: &Shots) -> Vec<&str> {
-    shots.iter().map(|(_, row, ..)| row.as_deref().unwrap_or("null")).collect()
+    shots.iter().map(|x| x.row.as_deref().unwrap_or("null")).collect()
+}
+
+/// (row, start_z, gravity) of each shot.
+fn flights_of(shots: &Shots) -> Vec<(&str, Option<i64>, Option<i64>)> {
+    shots.iter().map(|x| (x.row.as_deref().unwrap_or("null"), x.start_z, x.gravity)).collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -167,32 +204,64 @@ fn the_evo_archer_names_her_far_shot_projectile2_and_her_near_shot_her_projectil
 }
 
 #[test]
-fn the_hero_bowler_names_his_attack_entries() {
+fn the_hero_bowler_names_his_boulder_and_his_siege_shells_and_where_they_leave_from() {
     for table in TABLES {
-        let (mut s, r, me, held) = firing(table, "Bowler", FORM_HERO, "Bowler_hero", (9000, 9000), &[("Golem", (9000, 13000))]);
-        let got = shots(&mut s, &r, me, &held, 120);
-        assert!(!got.is_empty(), "{table:?}: he fires");
-        assert!(rows_of(&got).iter().all(|r| *r == "BowlerHeroProjectile"), "{table:?}: {:?}", rows_of(&got));
-        // his siege form's entries 1 and 2: the far and the near shell
-        let db = s.cards();
-        let siege = db.index("BowlerHero_Siege").unwrap_or_else(|| panic!("{table:?}: the siege record"));
-        for (seq, want) in [(0, "BowlerHeroProjectile"), (1, "BowlerHero_SiegeProjectile"), (2, "BowlerHero_SiegeProjectile_CloseRange")] {
-            let tag = ObjTag { seq, ..ObjTag::default() };
-            assert_eq!(r.shot_row_of(siege, &tag, None).as_deref(), Some(want), "{table:?}: entry {seq}");
+        // A red Knight held 2561 off: his boulder (his entry 0, BowlerHeroProjectile, from his row's ProjectileStartZ
+        // 1000), then after the press his near entry 2's shells (BowlerHero_SiegeProjectile_CloseRange, its
+        // CustomProjectileStartZ 0, Gravity 40).
+        let (mut s, r, me, held) = firing(table, "Bowler", FORM_HERO, "Bowler_hero", (9000, 9000), &[("Knight", (10600, 11000))]);
+        let before = shots(&mut s, &r, me, &held, 40);
+        assert!(!before.is_empty(), "{table:?}: he throws his boulder");
+        assert!(flights_of(&before).iter().all(|f| *f == ("BowlerHeroProjectile", Some(1000), Some(0))), "{table:?}: {:?}", flights_of(&before));
+        s.press_ability_button(Team::Blue, 0).unwrap_or_else(|e| panic!("{table:?}: the press: {e:?}"));
+        let after = shots(&mut s, &r, me, &held, 140);
+        let near: Vec<_> = flights_of(&after).into_iter().filter(|f| f.0 != "BowlerHeroProjectile").collect();
+        assert!(near.len() >= 2, "{table:?}: his near shells: {:?}", flights_of(&after));
+        assert!(near.iter().all(|f| *f == ("BowlerHero_SiegeProjectile_CloseRange", Some(0), Some(40))), "{table:?}: {near:?}");
+        // A red Knight held 9000 ahead, past his boulder's reach: after the press, his far entry 1's shells only
+        // (BowlerHero_SiegeProjectile, its CustomProjectileStartZ 4000, Gravity 100).
+        let (mut s, r, me, held) = firing(table, "Bowler", FORM_HERO, "Bowler_hero", (9000, 9000), &[("Knight", (9000, 18000))]);
+        assert!(shots(&mut s, &r, me, &held, 40).is_empty(), "{table:?}: nothing in his reach before the press");
+        s.press_ability_button(Team::Blue, 0).unwrap_or_else(|e| panic!("{table:?}: the press: {e:?}"));
+        let far = shots(&mut s, &r, me, &held, 120);
+        assert!(far.len() >= 2, "{table:?}: his far shells: {:?}", flights_of(&far));
+        assert!(flights_of(&far).iter().all(|f| *f == ("BowlerHero_SiegeProjectile", Some(4000), Some(100))), "{table:?}: {:?}", flights_of(&far));
+        // His siege form is a record of the engine's own (BowlerHero_Siege), the client's BowlerHero on another entry:
+        // a shot of it that its entry gives no height (its entry 0, a spark) leaves from BowlerHero's ProjectileStartZ.
+        // The engine's siege form fires entries 1 and 2 alone, so this is read off the names, not a fired shot.
+        let siege = s.cards().index("BowlerHero_Siege").unwrap_or_else(|| panic!("{table:?}: the siege record"));
+        for (tag, z) in [(ObjTag::default(), 1000), (ObjTag { spark: true, seq: 1, ..ObjTag::default() }, 1000), (ObjTag { seq: 1, ..ObjTag::default() }, 4000), (ObjTag { seq: 2, ..ObjTag::default() }, 0)] {
+            assert_eq!(r.shot_start_z(siege, &tag), Some(z), "{table:?}: {tag:?}");
         }
     }
 }
 
 #[test]
-fn the_evo_musketeer_names_her_snipe_and_her_plain_shot_by_their_entries() {
+fn the_evo_musketeer_names_her_snipe_and_her_plain_shot_as_she_fires_them() {
     for table in TABLES {
-        let (s, r) = scene(table, "Musketeer", FORM_EVOLUTION);
-        let db = s.cards();
-        let me = db.index("Musketeer_EV1").unwrap_or_else(|| panic!("{table:?}: her record"));
-        for (seq, want) in [(0, "Musketeer_EV1_normal_projectile"), (1, "Musketeer_EV1_snipe_projectile")] {
-            let tag = ObjTag { seq, ..ObjTag::default() };
-            assert_eq!(r.shot_row_of(me, &tag, None).as_deref(), Some(want), "{table:?}: entry {seq}");
-        }
+        // A red Knight held 12000 ahead, past her reach (6000) and inside her snipe's (30000): her snipe entry 1.
+        let (mut s, r, me, held) = firing(table, "Musketeer", FORM_EVOLUTION, "Musketeer_EV1", (9000, 8000), &[("Knight", (9000, 20000))]);
+        let far = shots(&mut s, &r, me, &held, 160);
+        assert!(far.len() >= 2, "{table:?}: she snipes: {:?}", rows_of(&far));
+        assert!(rows_of(&far).iter().all(|r| *r == "Musketeer_EV1_snipe_projectile"), "{table:?}: far {:?}", rows_of(&far));
+        // One held 4500 ahead, inside her reach: her plain entry 0.
+        let (mut s, r, me, held) = firing(table, "Musketeer", FORM_EVOLUTION, "Musketeer_EV1", (9000, 8000), &[("Knight", (9000, 12500))]);
+        let near = shots(&mut s, &r, me, &held, 120);
+        assert!(near.len() >= 2, "{table:?}: she fires: {:?}", rows_of(&near));
+        assert!(rows_of(&near).iter().all(|r| *r == "Musketeer_EV1_normal_projectile"), "{table:?}: near {:?}", rows_of(&near));
+    }
+}
+
+#[test]
+fn the_evo_elite_barbarians_spear_names_its_entry_and_leaves_from_its_height() {
+    for table in TABLES {
+        // A red Golem held 5000 ahead: outside the spear's minimum, inside its reach (as attack reaches). The thrown
+        // entry 1 names AngryBarbarian_EV1_RangedProjectile, CustomProjectileStartZ 1400 (the unit row's own 450 is not
+        // its height), Gravity 70.
+        let (mut s, r, me, held) = firing(table, "AngryBarbarians", FORM_EVOLUTION, "AngryBarbarians_EV1", (9000, 8500), &[("Golem", (9000, 13500))]);
+        let got = shots(&mut s, &r, me, &held, 120);
+        assert!(!got.is_empty(), "{table:?}: it throws its spear");
+        assert!(flights_of(&got).iter().all(|f| *f == ("AngryBarbarian_EV1_RangedProjectile", Some(1400), Some(70))), "{table:?}: {:?}", flights_of(&got));
     }
 }
 
@@ -208,12 +277,14 @@ fn the_evo_electro_dragon_names_his_chain_rows_by_hop() {
             &[("Golem", (9000, 13000)), ("Golem", (11000, 13500)), ("Golem", (7000, 13500))],
         );
         let got = shots(&mut s, &r, me, &held, 200);
+        let mine = uid_of(&s, me);
+        assert!(got.iter().all(|x| x.firer_uid == mine), "{table:?}: every hop names him ({mine}): {got:?}");
         let want = |hop: u64| match hop {
             0 => "electro_dragon_ev1_lightning_1",
             1 | 2 => "electro_dragon_ev1_lightning_1_continued",
             _ => "electro_dragon_ev1_lightning_2",
         };
-        let hops: Vec<(u64, &str)> = got.iter().map(|(_, row, _, hop)| (hop.expect("a chained shot"), row.as_deref().unwrap_or("null"))).collect();
+        let hops: Vec<(u64, &str)> = got.iter().map(|x| (x.hop.expect("a chained shot"), x.row.as_deref().unwrap_or("null"))).collect();
         assert!(hops.iter().any(|(h, _)| *h >= 3), "{table:?}: a weak hop: {hops:?}");
         for (h, row) in &hops {
             assert_eq!(*row, want(*h), "{table:?}: hop {h} in {hops:?}");
@@ -227,10 +298,12 @@ fn the_firecrackers_sparks_name_their_spawn_projectile() {
         for (form, record, spark) in [(0, "Firecracker", "FirecrackerExplosion"), (FORM_EVOLUTION, "Firecracker_EV1", "FirecrackerExplosion_EV1")] {
             let (mut s, r, me, held) = firing(table, "Firecracker", form, record, (9000, 9000), &[("Golem", (9000, 13500))]);
             let got = shots(&mut s, &r, me, &held, 160);
-            let sparks: Vec<&str> = got.iter().filter_map(|(_, row, ..)| row.as_deref()).filter(|r| r.contains("Explosion")).collect();
+            let mine = uid_of(&s, me);
+            let sparks: Vec<&str> = got.iter().filter_map(|x| x.row.as_deref()).filter(|r| r.contains("Explosion")).collect();
             assert!(!sparks.is_empty(), "{table:?}: {record}'s sparks: {:?}", rows_of(&got));
             assert!(sparks.iter().all(|r| *r == spark), "{table:?}: {record}: {sparks:?}");
-            let nulls = got.iter().filter(|(_, row, ..)| row.is_none()).count();
+            assert!(got.iter().all(|x| x.firer_uid == mine), "{table:?}: {record}: every shot and spark names it ({mine}): {got:?}");
+            let nulls = got.iter().filter(|x| x.row.is_none()).count();
             assert_eq!(nulls, 0, "{table:?}: {record}: every shot named: {:?}", rows_of(&got));
         }
     }
@@ -273,6 +346,54 @@ fn a_fire_spirit_keeps_its_uid_on_the_shot_its_death_fires() {
     }
 }
 
+#[test]
+fn a_spark_keeps_its_firers_uid_once_the_firer_is_gone_and_its_slot_taken() {
+    for table in TABLES {
+        // The Firecracker fires its rocket at a red Golem held 5000 ahead, and is killed on the next tick; a red Knight
+        // put down once it is gone takes its slot (the most recently freed, entity.rs `spawn`), so the slot no longer
+        // names it. The sparks its rocket releases after that still name it: they carry the rocket's firer uid.
+        let (mut s, r, me, held) = firing(table, "Firecracker", 0, "Firecracker", (9000, 9000), &[("Golem", (9000, 14000))]);
+        let mine = uid_of(&s, me);
+        let hold = |s: &mut BattleState| {
+            for (id, p) in held.iter().filter(|(id, _)| *id != me) {
+                let full = s.entity(*id).expect("held").max_hp;
+                assert!(s.debug_set_pos(*id, *p));
+                assert!(s.debug_set_hp(*id, full));
+            }
+        };
+        let mut fired = false;
+        for _ in 0..160 {
+            hold(&mut s);
+            assert!(s.debug_set_pos(me, n(9000, 9000)));
+            s.tick();
+            if s.projectiles().iter().any(|q| q.firer == Some(me)) {
+                fired = true;
+                break;
+            }
+        }
+        assert!(fired, "{table:?}: it fires its rocket");
+        assert!(s.debug_set_hp(me, 0));
+        hold(&mut s);
+        s.tick();
+        assert!(s.entity(me).is_none(), "{table:?}: it is gone");
+        let taker = s.scenario_spawn_now(Team::Red, "Knight", n(2000, 20000), None).expect("a red Knight");
+        assert_eq!(taker.index, me.index, "{table:?}: the Knight takes its slot");
+        let mut sparks = 0;
+        for _ in 0..60 {
+            hold(&mut s);
+            s.tick();
+            let v = progress(&s, &r);
+            for (p, q) in v["projectiles"].as_array().expect("projectiles").iter().zip(s.projectiles()) {
+                if q.firer == Some(me) && p["row"].as_str() == Some("FirecrackerExplosion") && p["ticks_flown"].as_u64() == Some(0) {
+                    assert_eq!(p["firer_uid"].as_i64(), Some(mine), "{table:?}: a spark names the Firecracker: {p}");
+                    sparks += 1;
+                }
+            }
+        }
+        assert!(sparks > 0, "{table:?}: its rocket releases its sparks after the slot is taken");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 3. spell chains
 
@@ -307,6 +428,104 @@ fn the_objects_down_a_spell_chain_name_their_rows() {
         assert_eq!(curse, vec![want(1, "GoblinCurseBase")], "{table:?}: the Goblin Curse's circle (its parent is spent on the cast tick)");
         let delivery = chain_rows_seen(table, "RoyalDelivery", (9000, 10000));
         assert_eq!(delivery, vec![want(0, "RoyalDeliveryArea"), want(1, "RoyalDeliveryProjectile")], "{table:?}: Royal Delivery");
+    }
+}
+
+/// Every (depth, row) the spell objects show over `ticks` ticks of `s` (the scenes' only objects are blue's).
+fn rows_seen(s: &mut BattleState, r: &ReadNames, ticks: u32) -> Vec<(u64, Option<String>)> {
+    let mut seen: Vec<(u64, Option<String>)> = Vec::new();
+    for _ in 0..ticks {
+        s.tick();
+        for sp in progress(s, r)["spells"].as_array().expect("spells") {
+            let k = (sp["depth"].as_u64().expect("a depth"), sp["row"].as_str().map(str::to_string));
+            if !seen.contains(&k) {
+                seen.push(k);
+            }
+        }
+    }
+    seen
+}
+
+fn want(d: u64, n: &str) -> (u64, Option<String>) {
+    (d, Some(n.to_string()))
+}
+
+#[test]
+fn an_evo_goblin_barrels_barrel_and_its_decoy_name_their_rows() {
+    for table in TABLES {
+        // a deck of the Goblin Barrel (its evolution) and a Knight, so the barrel is always in hand
+        let db = CardDb::load_table(table).expect("the table loads");
+        let r = names(table, &db);
+        let calib = calib_for_table(&db);
+        let mut cfg = BattleConfig::with_cards(db);
+        cfg.calib = calib;
+        cfg.decks = [vec!["GoblinBarrel".into(), "Knight".into()], vec!["Knight".into()]];
+        cfg.forms = [vec![FORM_EVOLUTION, 0], Vec::new()];
+        cfg.card_level = [11, 11];
+        cfg.tower_level = [11, 11];
+        let mut s = BattleState::try_new(7, cfg).unwrap_or_else(|e| panic!("{table:?}: the deck does not load: {e}"));
+        let lockout = s.config().calib.deploy_lockout_ticks as u32;
+        s.scenario_set_tick(lockout);
+        // basic plays far off until the next play is the form (state.rs `resolve_play`)
+        let next = |s: &BattleState| -> String {
+            let slot = s.hand(Team::Blue).iter().position(|c| *c == "GoblinBarrel").expect("the Goblin Barrel in hand");
+            let p = s.resolve_play(Team::Blue, slot).expect("a play resolves");
+            s.cards().get(p.card).name.clone()
+        };
+        let mut plays = 0;
+        while next(&s) != "GoblinBarrel_EV1" {
+            s.scenario_set_elixir_milli(Team::Blue, 10_000);
+            s.deploy(Team::Blue, "GoblinBarrel", n(3000, 28000)).expect("a basic play");
+            s.tick();
+            run_until(&mut s, 200, |s| s.spells().is_empty());
+            assert!(s.spells().is_empty(), "{table:?}: the basic barrel has landed");
+            plays += 1;
+            assert!(plays < 6, "{table:?}: no evolved play after {plays}");
+        }
+        s.scenario_set_elixir_milli(Team::Blue, 10_000);
+        s.deploy(Team::Blue, "GoblinBarrel", n(14500, 13500)).expect("the evolved play");
+        // its own barrel (the form's GoblinBarrelSpell_EV1) and the decoy its evolution flies to the mirrored point
+        // (GoblinBarrelSpell_EV1_Decoy, the form's DecoyProjectile), both first objects of their records
+        assert_eq!(rows_seen(&mut s, &r, 60), vec![want(0, "GoblinBarrelSpell_EV1"), want(0, "GoblinBarrelSpell_EV1_Decoy")], "{table:?}");
+    }
+}
+
+#[test]
+fn an_evo_princesss_death_area_and_its_damage_name_their_rows() {
+    for table in TABLES {
+        let (mut s, r, me, _held) = firing(table, "Princess", FORM_EVOLUTION, "Princess_EV1", (9000, 8000), &[]);
+        for _ in 0..30 {
+            s.tick();
+        }
+        assert!(s.spells().is_empty(), "{table:?}: nothing under way before her death");
+        assert!(s.debug_set_hp(me, 0));
+        // DeathAreaEffect Princess_EV1_DeathFreeze (LifeDuration 3500), its SpawnAreaEffectObject
+        // Princess_EV1_DeathFreeze_Damage
+        assert_eq!(rows_seen(&mut s, &r, 20), vec![want(0, "Princess_EV1_DeathFreeze"), want(1, "Princess_EV1_DeathFreeze_Damage")], "{table:?}");
+    }
+}
+
+#[test]
+fn the_tri_wizards_spawn_area_names_its_row() {
+    for table in TABLES {
+        let (mut s, r) = scene(table, "TriWizards", 0);
+        s.spawn_unit(Team::Blue, "TriWizards", n(9000, 9000), None).unwrap_or_else(|e| panic!("{table:?}: the play: {e:?}"));
+        // the card's AreaEffectObject, TriWizardSpawn
+        assert_eq!(rows_seen(&mut s, &r, 30), vec![want(0, "TriWizardSpawn")], "{table:?}");
+    }
+}
+
+#[test]
+fn the_hero_musketeers_turret_push_names_its_row() {
+    for table in TABLES {
+        let (mut s, r, _me, _held) = firing(table, "Musketeer", FORM_HERO, "Musketeer_hero", (9000, 9000), &[]);
+        for _ in 0..40 {
+            s.tick();
+        }
+        s.press_ability_button(Team::Blue, 0).unwrap_or_else(|e| panic!("{table:?}: the press: {e:?}"));
+        // the turret (MusketeerTurret, a unit row of the hero form's own) lands its DeployProjectile,
+        // MusketeerTurret_KnockBack
+        assert_eq!(rows_seen(&mut s, &r, 40), vec![want(0, "MusketeerTurret_KnockBack")], "{table:?}");
     }
 }
 

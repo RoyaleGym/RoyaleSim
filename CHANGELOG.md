@@ -74,9 +74,13 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
     hold still runs (`left_ticks`) and the buff row it hangs (`row`, `Knight_hero_IsTauntedBuff`); null otherwise.
   - `areas` lists a 16.635 Earthquake's hidden split (`kind` "split", row `EarthquakeHiddenDamage`), the area it
     puts down for the units it leaves out. It is still no row of `spells` in `state_json` or `progress_json`.
-  - A hero form's shots read their unit's `ProjectileStartZ` and their row's `Gravity` (the Hero Bowler's 1000, his
-    siege shells' 100 and 40...), where they read 0: the flight columns of the 16.635 and 17.456 tables now carry the
-    client's hero form rows (`flight-160635007-20261103.2`, `flight-172612006.2`; the 15.535 file is unchanged).
+  - A hero form's shots read their unit's `ProjectileStartZ` and their row's `Gravity` (the Hero Bowler's boulder
+    from 1000, the gravity of his siege shells 100 and 40...), where they read 0: the flight columns of the 16.635 and
+    17.456 tables now carry the client's hero form rows (`flight-160635007-20261103.2`, `flight-172612006.2`; the
+    15.535 file is unchanged).
+  - A shot fired from an attack entry that sets its own `CustomProjectileStartZ` leaves from that height (`start_z`):
+    the Hero Bowler's far siege shell 4000 and his near one 0, the Evo Elite Barbarian's spear 1400, on every table.
+    They read their unit's `ProjectileStartZ` before (0 for the shells, 450 for the spear).
 - `state_json`'s entity `buffs` lists a unit's own idle buff while it is on: the Evo Knight's `Knight_Fortify_EV1`,
   whose damage reduction the engine already ran, with `royalesim.IDLE_BUFF_SHOWN_MS` (`i32::MAX / 4`) as its ms,
   since it holds until his next attack. The name was already in `buff_kinds_json()`.

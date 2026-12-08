@@ -640,11 +640,14 @@ pub struct SpellRows {
 /// Projectile2 and CustomFirstProjectile columns and each attack sequence entry's Projectile and CustomFirstProjectile
 /// (`list_columns.AttackSequenceList`); its shot's SpawnProjectile (a spark's row); and an Evo Electro Dragon's chain
 /// rows, hop k flying row k (`evo_chain.rows`).
+/// Each attack sequence entry's CustomProjectileStartZ (`seq_z`, None where the entry sets none) goes with it: the
+/// height a shot of that entry leaves from (`ReadNames::shot_start_z`).
 #[derive(Default, Debug)]
 struct ShotRows {
     second: Option<String>,
     custom: Option<String>,
     seq: Vec<(Option<String>, Option<String>)>,
+    seq_z: Vec<Option<i64>>,
     spark: Option<String>,
     chain: Vec<String>,
 }
@@ -660,6 +663,9 @@ pub struct ReadNames {
     area_rows: HashMap<(u16, &'static str), String>,
     chain_rows: Vec<Vec<Option<String>>>,
     taunt_buffs: HashMap<u16, (String, String)>,
+    /// The client unit row whose ProjectileStartZ a record's shots read, per CardDb index: its own unit, or for a Hero
+    /// Bowler's siege form (`AbilityEffect::Siege`'s unit, a record of the engine's own) its hero's, BowlerHero.
+    z_unit: Vec<String>,
     start_z: Option<HashMap<String, i64>>,
     gravity: Option<HashMap<String, i64>>,
 }
@@ -680,6 +686,24 @@ impl ReadNames {
         self.gravity.as_ref().map(|m| m.get(row).copied().unwrap_or(0))
     }
 
+    /// THE HEIGHT SHOT `tag` OF CardDb card `card` LEAVES FROM: the CustomProjectileStartZ of the attack sequence entry it
+    /// was fired from, where the entry sets one (the Hero Bowler's far siege shell 4000 and near one 0, the Evo Elite
+    /// Barbarian's spear 1400); else its client unit row's ProjectileStartZ (`z_unit`: a Hero Bowler's siege form reads
+    /// its hero's row, BowlerHero, 1000). A spark and a shot of another row than its firer's own attack read the unit
+    /// row. None when the table has no flight columns.
+    pub fn shot_start_z(&self, card: u16, tag: &crate::combat::ObjTag) -> Option<i64> {
+        let m = self.start_z.as_ref()?;
+        let fired = !tag.spark && !tag.other_row;
+        // PLANT (tests/progress_exports.rs) entry_start_z_unread: every shot leaves from its unit row's height, as before.
+        let entry = if cfg!(clash_plant = "entry_start_z_unread") {
+            None
+        } else {
+            self.shot_rows.get(card as usize).and_then(|r| r.seq_z.get(tag.seq as usize)).copied().flatten().filter(|_| fired)
+        };
+        let unit = self.z_unit.get(card as usize)?;
+        Some(entry.unwrap_or_else(|| m.get(unit).copied().unwrap_or(0)))
+    }
+
     /// THE ROW SHOT `tag` OF CardDb card `card` WAS MADE FROM (combat.rs `ObjTag`'s `seq`, `custom`, `spark`; `chain` its
     /// chain, an Evo Electro Dragon's hop counted in it): a spark's SpawnProjectile row; an Evo Electro Dragon's hop k
     /// its chain's row k (the last for every later hop); else the attack sequence entry it was fired from, its
@@ -693,7 +717,10 @@ impl ReadNames {
         if tag.spark {
             return r.spark.clone();
         }
-        if let (Some(e), Some(last)) = (chain.and_then(|c| c.evo), r.chain.len().checked_sub(1)) {
+        // PLANT (tests/progress_exports.rs) evo_chain_rows_unread: an Evo Electro Dragon's hops read his Projectile
+        // column, as before.
+        let hop = chain.and_then(|c| c.evo).filter(|_| !cfg!(clash_plant = "evo_chain_rows_unread"));
+        if let (Some(e), Some(last)) = (hop, r.chain.len().checked_sub(1)) {
             return r.chain.get(usize::from(e.n).min(last)).cloned();
         }
         if let Some((proj, custom)) = r.seq.get(tag.seq as usize) {
@@ -888,24 +915,36 @@ pub fn read_names(db: &CardDb, text: &str, table: crate::state::CardTable) -> Re
             }
         }
     }
+    // a Hero Bowler's siege form (a record of the engine's own, `AbilityEffect::Siege`'s unit) -> its hero's record
+    let siege_hero: HashMap<u16, u16> = db
+        .hero_forms
+        .iter()
+        .filter_map(|(_, f)| match db.get(*f).ability.as_ref().map(|a| &a.effect) {
+            Some(crate::card::AbilityEffect::Siege(sg)) => Some((sg.unit, *f)),
+            _ => None,
+        })
+        .collect();
     let mut out = ReadNames::default();
     for (k, c) in db.cards.iter().enumerate() {
         let k = k as u16;
         // a record of the file's sections, else a hero form's or an evolution's own unit row (the Hero Musketeer's turret)
-        let r = rows.get(c.name.as_str()).or_else(|| unit_rows.get(c.name.as_str())).copied();
+        // PLANT (tests/progress_exports.rs) form_unit_rows_unread: a record no section lists reads no row, as before.
+        let r = rows.get(c.name.as_str()).or_else(|| unit_rows.get(c.name.as_str()).filter(|_| !cfg!(clash_plant = "form_unit_rows_unread"))).copied();
         // the rows its shots are made from (`ShotRows`)
         let unit = unit_rows.get(c.unit_name.as_str()).copied();
         let raw = |col: &str| unit.and_then(|u| u.get("raw")).and_then(|v| v.get(col)).and_then(|v| v.as_str()).map(str::to_string);
-        let seq = unit
-            .and_then(|u| u.get("list_columns"))
-            .and_then(|l| l.get("AttackSequenceList"))
-            .and_then(|v| v.as_array())
-            .map(|entries| entries.iter().map(|e| (name_at(e, &["Projectile"]), name_at(e, &["CustomFirstProjectile"]))).collect())
-            .unwrap_or_default();
+        let entries = unit.and_then(|u| u.get("list_columns")).and_then(|l| l.get("AttackSequenceList")).and_then(|v| v.as_array());
+        let seq = entries.map(|es| es.iter().map(|e| (name_at(e, &["Projectile"]), name_at(e, &["CustomFirstProjectile"]))).collect()).unwrap_or_default();
+        let seq_z = entries.map(|es| es.iter().map(|e| e.get("CustomProjectileStartZ").and_then(serde_json::Value::as_i64)).collect()).unwrap_or_default();
+        // PLANT (tests/progress_exports.rs) siege_start_z_own_record: the siege form reads its own record's name, which
+        // no flight row carries (0).
+        let z_of = siege_hero.get(&k).filter(|_| !cfg!(clash_plant = "siege_start_z_own_record")).map_or(k, |f| *f);
+        out.z_unit.push(db.get(z_of).unit_name.clone());
         out.shot_rows.push(ShotRows {
             second: raw("Projectile2"),
             custom: raw("CustomFirstProjectile"),
             seq,
+            seq_z,
             spark: r.and_then(|r| name_at(r, &["projectile", "spawn_projectile", "name"])),
             chain: r
                 .and_then(|r| r.get("evo_chain"))
@@ -1012,7 +1051,8 @@ pub fn progress_json_text(s: &BattleState, reads: &ReadNames) -> String {
         let firer = p.firer_card.filter(|c| (*c as usize) < cards.cards.len());
         // the row it was made from (`ReadNames::shot_row_of`), null for a shot of another row than its firer's
         let row = firer.filter(|_| !p.tag.other_row).and_then(|c| reads.shot_row_of(c, &p.tag, p.chain.as_ref()));
-        let start_z = reads.start_z.as_ref().zip(firer).map(|(m, c)| m.get(&cards.get(c).unit_name).copied().unwrap_or(0));
+        // the height it left from (`ReadNames::shot_start_z`: its attack entry's CustomProjectileStartZ, else its unit row's)
+        let start_z = firer.and_then(|c| reads.shot_start_z(c, &p.tag));
         let gravity = reads.gravity.as_ref().zip(row.as_ref()).map(|(m, r)| m.get(r).copied().unwrap_or(0));
         let flown = u32::from(p.tag.flown);
         let total = flown + s.shot_steps_left(k).unwrap_or(0);
@@ -1054,7 +1094,8 @@ pub fn progress_json_text(s: &BattleState, reads: &ReadNames) -> String {
             (SpellMotion::Area { .. } | SpellMotion::Pulsing(_) | SpellMotion::Strikes { .. } | SpellMotion::Scheduled { .. }, Some(r)) => r.area.clone(),
             (SpellMotion::Fuse { .. }, Some(r)) => r.bottle.clone(),
             // an Evo Goblin Barrel's decoy barrel (`EvoDef::mirror`), which is no spell card of the table
-            (SpellMotion::Flight { .. }, None) if sp.depth == 0 => reads.decoy_flight.get(&sp.card).cloned(),
+            // PLANT (tests/progress_exports.rs) decoy_row_unread: the decoy barrel reads null, as before.
+            (SpellMotion::Flight { .. }, None) if sp.depth == 0 && !cfg!(clash_plant = "decoy_row_unread") => reads.decoy_flight.get(&sp.card).cloned(),
             _ => None,
         };
         // an area a record's unit or button puts down: by its part (an area riding a unit), else by its depth; else the
@@ -3200,8 +3241,10 @@ impl Battle {
     /// Evo Princess's two arrows, the Evo Musketeer's snipe, the Hero Bowler's own shot and siege shells, the Evo Archer's
     /// far shot, the Evo Elite Barbarian's spear), an Evo Electro Dragon's chain row by hop, a spark's row (the
     /// Firecracker's), else the firer's Projectile (null for a shot made from another row than its firer's attack: a
-    /// hook, a pancake, an enchant, a net...), `start_z` the firer's
-    /// ProjectileStartZ and `gravity` the row's Gravity (null where the card table carries no flight columns),
+    /// hook, a pancake, an enchant, a net...), `start_z` the height it left from, the CustomProjectileStartZ of the
+    /// attack sequence entry it was fired from where the entry sets one (the Hero Bowler's far siege shell 4000 and near
+    /// one 0, the Evo Elite Barbarian's spear 1400), else the firer's ProjectileStartZ (a Hero Bowler's siege form reads
+    /// his row's), and `gravity` the row's Gravity (null where the card table carries no flight columns),
     /// `ticks_flown`, `total_ticks` (flown plus the steps left to its aim: for a homing shot, to where its target stood
     /// at its last step) and `z`, its height, native units, by the arc law combat.rs `arc_height`. That law is measured
     /// on the client's deflect catches for three firers only (the Princess Tower, the Ice Wizard, the Cannon); for every

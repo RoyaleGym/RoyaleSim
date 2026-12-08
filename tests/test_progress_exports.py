@@ -6,8 +6,10 @@ the Evo Princess's first volley is her freezing entry's row and her second her p
 is its death, keeps its uid on that shot; the Rage's bottle, area and damage name their rows down the chain; a 16.635
 Earthquake lists its hidden split (EarthquakeHiddenDamage) among the areas, and 17.456 has none; an Evo Knight's row
 lists Knight_Fortify_EV1 while it runs; a unit the Hero Knight's taunt holds says who holds it, for how long and with
-which buff row; a Hero Bowler's shot leaves from his row's ProjectileStartZ, 1000. crates/royalesim/tests/
-progress_exports.rs pins the same through the engine's own API, the other shot rows with it.
+which buff row; a Hero Bowler's shot leaves from his row's ProjectileStartZ, 1000, and his siege shells from their
+attack entries' CustomProjectileStartZ (the far one 4000, the near one 0); the Evo Elite Barbarian's spear names its
+entry's row and leaves from its CustomProjectileStartZ, 1400; an Evo Goblin Barrel's decoy names its row.
+crates/royalesim/tests/progress_exports.rs pins the same through the engine's own API, the other shot rows with it.
 """
 
 from __future__ import annotations
@@ -20,9 +22,10 @@ CLIENTS = [None, "17.456"]
 FILL = ["Knight", "Archer", "Giant", "Musketeer", "MiniPekka", "HogRider", "Fireball", "Zap", "Minions"]
 
 
-def battle(client, card, form=0, reds=()):
-    """A level-11 Battle: blue's deck `card` (as `form`: 1 evolved, 2 hero) and seven FILL cards, red `reds` =
-    [(name, x, y)] standing (milli-tiles). Returns (battle, ids)."""
+def battle(client, card, form=0, reds=(), count=2):
+    """A level-11 Battle: blue's deck `card` (as `form`: 1 evolved, its next play evolved after `count` basic plays
+    counted, the card's cycle; 2 hero) and seven FILL cards, red `reds` = [(name, x, y)] standing (milli-tiles).
+    Returns (battle, ids)."""
     royalesim = pytest.importorskip("royalesim")
     sub = royalesim.SUBTILE_PER_MILLITILE
     over = None if client is None else royalesim.client_arms(client)
@@ -31,7 +34,7 @@ def battle(client, card, form=0, reds=()):
     deck = [ids[n] for n in [card, *[n for n in FILL if n != card][:7]]]
     spawns = [(1, ids[n], x * sub, y * sub, -1) for n, x, y in reds]
     forms = [[form] + [0] * 7, [0] * 8]
-    counts = [[2] + [0] * 7, [0] * 8] if form == 1 else None
+    counts = [[count] + [0] * 7, [0] * 8] if form == 1 else None
     b.reset(3, [deck, deck], 0, 100, [10000, 10000], None, spawns, forms=forms, evo_counts=counts)
     return b, ids
 
@@ -193,3 +196,52 @@ def test_a_hero_bowlers_shot_leaves_from_his_rows_start_height(client):
     got = {(p["row"], p["start_z"], p["gravity"]) for p, _ in blue_shots(b, 200).values()}
     assert got, "the scene drifted: he does not fire"
     assert got == {("BowlerHeroProjectile", 1000, 0)}, got
+
+
+# the rows and start heights of the Hero Bowler's shots: (start_z, gravity) by row
+BOWLER_FLIGHTS = {
+    "BowlerHeroProjectile": (1000, 0),
+    "BowlerHero_SiegeProjectile": (4000, 100),
+    "BowlerHero_SiegeProjectile_CloseRange": (0, 40),
+}
+
+
+@pytest.mark.parametrize("client", CLIENTS)
+def test_a_hero_bowlers_siege_shells_leave_from_their_entries_start_heights(client):
+    # a red Knight 9000 ahead, past his boulder's reach: after the press, his far shells (entry 1,
+    # CustomProjectileStartZ 4000), then the near ones (entry 2, 0) as the Knight walks up to him
+    b, ids = battle(client, "Bowler", 2, [("Knight", 9000, 18000)])
+    play(b, ids, "Bowler", 9000, 9000)
+    b.step([], 40)
+    out = b.step([(0, 4, 0, 0)], 1)
+    assert out[0][1] == 0, f"the press was refused: {out}"
+    got = [(p["row"], p["start_z"], p["gravity"]) for p, _ in blue_shots(b, 140).values()]
+    mine = [g for g in got if g[0] in BOWLER_FLIGHTS]
+    assert ("BowlerHero_SiegeProjectile", 4000, 100) in mine, got
+    assert all((z, g) == BOWLER_FLIGHTS[r] for r, z, g in mine), mine
+
+
+@pytest.mark.parametrize("client", CLIENTS)
+def test_the_evo_elite_barbarians_spear_names_its_entry_and_leaves_from_its_height(client):
+    b, ids = battle(client, "AngryBarbarians", 1, [("Golem", 9000, 13500)], count=1)
+    play(b, ids, "AngryBarbarians", 9000, 8500)
+    got = [
+        (p["row"], p["start_z"], p["gravity"])
+        for p, q in blue_shots(b, 120).values()
+        if q["firer_card_id"] == ids["AngryBarbarians"]
+    ]
+    assert got, "the scene drifted: no spear"
+    assert set(got) == {("AngryBarbarian_EV1_RangedProjectile", 1400, 70)}, got
+
+
+@pytest.mark.parametrize("client", CLIENTS)
+def test_an_evo_goblin_barrels_decoy_names_its_row(client):
+    b, ids = battle(client, "GoblinBarrel", 1, [("Knight", 9000, 22000)])
+    play(b, ids, "GoblinBarrel", 9000, 22000)
+    seen = []
+    for _ in range(60):
+        b.step([], 1)
+        for s in json.loads(b.progress_json())["spells"]:
+            if (s["depth"], s["row"]) not in seen:
+                seen.append((s["depth"], s["row"]))
+    assert seen == [(0, "GoblinBarrelSpell_EV1"), (0, "GoblinBarrelSpell_EV1_Decoy")]

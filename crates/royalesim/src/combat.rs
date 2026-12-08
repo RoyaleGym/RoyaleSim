@@ -381,12 +381,23 @@ impl ObjTag {
     /// The tag of a shot made from shot `p` (a bounce, a chain hop): a new id, the same kind of row and firer, `p` its
     /// parent.
     pub fn copied(p: &ObjTag) -> ObjTag {
-        ObjTag { other_row: p.other_row, firer_uid: p.firer_uid, parent_uid: (p.uid != 0).then_some(p.uid), seq: p.seq, custom: p.custom, spark: p.spark, ..ObjTag::default() }
+        ObjTag { other_row: p.other_row, firer_uid: p.parent_firer(), parent_uid: (p.uid != 0).then_some(p.uid), seq: p.seq, custom: p.custom, spark: p.spark, ..ObjTag::default() }
+    }
+
+    /// The firer uid a shot made from this one carries (a chain hop, a bounce, a spark): this one's, noted while its
+    /// firer was named, so it holds after the firer is gone and its slot taken again (state.rs `tag_for_readers`).
+    fn parent_firer(&self) -> Option<u32> {
+        // PLANT (tests/progress_exports.rs) parent_firer_uid_dropped: a shot made from another is named afresh off its
+        // firer's slot, -1 once that slot holds another unit.
+        if cfg!(clash_plant = "parent_firer_uid_dropped") {
+            return None;
+        }
+        self.firer_uid
     }
 
     /// The tag of a shot made from shot `p` of another row (a spark of its carrier): `p` its parent, its firer `p`'s.
     pub fn other_from(p: &ObjTag) -> ObjTag {
-        ObjTag { firer_uid: p.firer_uid, parent_uid: (p.uid != 0).then_some(p.uid), ..ObjTag::OTHER }
+        ObjTag { firer_uid: p.parent_firer(), parent_uid: (p.uid != 0).then_some(p.uid), ..ObjTag::OTHER }
     }
 
     /// The tag of a spark carrier `p` releases (`release_sparks`): its firer's spark row (its projectile's
@@ -396,7 +407,7 @@ impl ObjTag {
         if cfg!(clash_plant = "spark_row_unnamed") {
             return ObjTag::other_from(p);
         }
-        ObjTag { firer_uid: p.firer_uid, parent_uid: (p.uid != 0).then_some(p.uid), spark: true, ..ObjTag::default() }
+        ObjTag { firer_uid: p.parent_firer(), parent_uid: (p.uid != 0).then_some(p.uid), spark: true, ..ObjTag::default() }
     }
 }
 

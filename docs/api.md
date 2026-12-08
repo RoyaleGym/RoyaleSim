@@ -144,8 +144,10 @@ Without it the rows are exactly as before. They are:
 `entities`, each in `state_json()`'s order for that key, so row k of one is row k of the other, and `areas`. Every shot
 and spell object has a stable `uid`. A shot gives its firer's `firer_uid` (kept when the firer dies on the tick it
 fires), the projectile `row` it was made from (its firer's attack entry, so the Princess's real arrow, an Evo Musketeer's
-snipe or a Hero Bowler's siege shell reads its own row; a spark its spark row), `ticks_flown`, `total_ticks`, its
-height `z`, the shot it was made from (`parent_uid`: a chain hop's, a spark's rocket) and its place in a chain (`hop`).
+snipe or a Hero Bowler's siege shell reads its own row; a spark its spark row), the height it left from (`start_z`:
+its attack entry's `CustomProjectileStartZ` where the entry sets one, so a Hero Bowler's far siege shell leaves from
+4000, else its firer's `ProjectileStartZ`), `ticks_flown`, `total_ticks`, its height `z`, the shot it was made from
+(`parent_uid`: a chain hop's, a spark's rocket) and its place in a chain (`hop`).
 A spell object gives its `row`, including the areas a unit or a hero's ability puts down and the objects further down
 a spell's chain (the Rage's area, the Royal Delivery's crate) where the card table names them, and `left_ticks` until
 it ends. A unit gives the deploy time it came out with and, mid river-jump or dash, the ticks into it and left of it; a
