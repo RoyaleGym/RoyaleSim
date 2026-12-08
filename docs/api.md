@@ -113,7 +113,9 @@ built on one card table. `unit_types_digest()` is a short hash of it, so you can
 numbering. `buffs` lists what is on the unit as `[name, milliseconds left]` pairs. `buff_kinds_json()` lists every name
 a unit can carry under the card table, sorted, and `buff_kinds_digest()` is its short hash. Some names join several of
 the table's buffs with `|`, where the table gives them identical values, so split a name on `|` for the buffs in it.
-Two identical buffs that an `IgnoreBuff` list tells apart (it names one and not the other) stay separate names.
+Two identical buffs that an `IgnoreBuff` list tells apart (it names one and not the other) stay separate names. A
+unit's own idle buff is listed while it is on (the Evo Knight's `Knight_Fortify_EV1`, until his next attack), with
+`IDLE_BUFF_SHOWN_MS` as its milliseconds, since it has no clock.
 A unit's `uid` is never reused and never changes. A unit charmed to the other side (the Super Elite Archer's charm)
 keeps its `uid`, and a charmed crown tower keeps its `tower_slot`; only `team` names the side it fights for until
 the charm ends.
@@ -136,15 +138,19 @@ Without it the rows are exactly as before. They are:
 
 **Progress.** `progress_json()` returns JSON text with the progress of what is under way: `projectiles`, `spells` and
 `entities`, each in `state_json()`'s order for that key, so row k of one is row k of the other, and `areas`. Every shot
-and spell object has a stable `uid`. A shot gives its firer's `firer_uid`, its projectile `row`, `ticks_flown`,
-`total_ticks`, its height `z`, the shot it was made from (`parent_uid`: a chain hop's, a spark's rocket) and its place
-in a chain (`hop`). A spell object gives its `row`, including the areas a unit or a hero's ability puts down where the
-card table names them, and `left_ticks` until it ends. A unit gives the deploy time it came out with and, mid
-river-jump or dash, the ticks into it and left of it; a unit the Hero Giant has thrown gives the tick and the point it
-lands on (`thrown`). `areas` lists what the engine runs without a spell object: the Evo Tesla's ring, the Evo Electro
-Giant's pulse, the Evo Baby Dragon's wind and the Hero Knight's taunt, each with its row, owner, centre, reach and the
-ticks it has left. The height follows an arc law measured for three firers only (the Princess Tower, the Ice Wizard and
-the Cannon), so for other shots it is an estimate. `cycle_queue(team)` lists a side's cycle queue as card ids, front
+and spell object has a stable `uid`. A shot gives its firer's `firer_uid` (kept when the firer dies on the tick it
+fires), the projectile `row` it was made from (its firer's attack entry, so the Princess's real arrow, an Evo Musketeer's
+snipe or a Hero Bowler's siege shell reads its own row; a spark its spark row), `ticks_flown`, `total_ticks`, its
+height `z`, the shot it was made from (`parent_uid`: a chain hop's, a spark's rocket) and its place in a chain (`hop`).
+A spell object gives its `row`, including the areas a unit or a hero's ability puts down and the objects further down
+a spell's chain (the Rage's area, the Royal Delivery's crate) where the card table names them, and `left_ticks` until
+it ends. A unit gives the deploy time it came out with and, mid river-jump or dash, the ticks into it and left of it; a
+unit the Hero Giant has thrown gives the tick and the point it lands on (`thrown`); a unit the Hero Knight's taunt
+holds gives the hero, the ticks left and the buff row (`taunted`). `areas` lists what the engine runs without a spell
+object: the Evo Tesla's ring, the Evo Electro Giant's pulse, the Evo Baby Dragon's wind and the Hero Knight's taunt,
+and the 16.635 Earthquake's hidden split (`split`), each with its row, owner, centre, reach and the ticks it has left.
+The height follows an arc law measured for three firers only (the Princess Tower, the Ice Wizard and the Cannon), so
+for other shots it is an estimate. `cycle_queue(team)` lists a side's cycle queue as card ids, front
 first. Neither changes the battle or its hash.
 
 **Saving.** `save()` returns bytes, and `load(blob)` restores them into a Battle with the same cards. A save made on

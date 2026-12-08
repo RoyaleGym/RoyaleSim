@@ -52,6 +52,32 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   `"cards-160635007-20261103.3"` and `"cards-172612006.4"`. A table whose projectile row names a deflect flag the
   extractor does not know stops the build. The flag is part of the card data a save is checked against (0.1.67 saves
   are refused already, above).
+- `Battle.progress_json()` names more of what is under way after the client's rows:
+  - A shot's `row` is the row it was made from: the attack sequence entry its firer fired it from, on the entry's
+    `CustomFirstProjectile` where it flies on that. The Princess's real arrow reads `PrincessProjectile`, not her
+    decoration; the Evo Princess's two arrows, the Evo Musketeer's snipe, the Evo Archer's far shot, the Hero
+    Bowler's own shot and siege shells and the Evo Elite Barbarian's spear read their own rows; an Evo Electro
+    Dragon's hops read his chain's rows by hop; the Firecracker's sparks read their spark row, where they read null.
+    A shot's `gravity` follows its row.
+  - A shot whose firer died on the tick it fired (a Fire Spirit's, always) keeps the firer's `firer_uid`, where it
+    read -1. A chain hop or a spark keeps its parent shot's.
+  - A spell object further down a chain names its row: the Rage's area and its damage (`Rage`, `RageDamage`), the
+    Goblin Curse's circle, the Royal Delivery's crate, a unit's death or deploy area (the Evo Princess's death freeze,
+    the Tri-Wizards' spawn area, the Hero Musketeer's turret push), an Evo Goblin Barrel's decoy barrel. They read null
+    before.
+  - An entity gains `taunted`: for a unit the Hero Knight's taunt holds, the hero's uid (`by_uid`), the ticks the
+    hold still runs (`left_ticks`) and the buff row it hangs (`row`, `Knight_hero_IsTauntedBuff`); null otherwise.
+  - `areas` lists a 16.635 Earthquake's hidden split (`kind` "split", row `EarthquakeHiddenDamage`), the area it
+    puts down for the units it leaves out. It is still no row of `spells` in `state_json` or `progress_json`.
+  - A hero form's shots read their unit's `ProjectileStartZ` and their row's `Gravity` (the Hero Bowler's 1000, his
+    siege shells' 100 and 40...), where they read 0: the flight columns of the 16.635 and 17.456 tables now carry the
+    client's hero form rows (`flight-160635007-20261103.2`, `flight-172612006.2`; the 15.535 file is unchanged).
+- `state_json`'s entity `buffs` lists a unit's own idle buff while it is on: the Evo Knight's `Knight_Fortify_EV1`,
+  whose damage reduction the engine already ran, with `royalesim.IDLE_BUFF_SHOWN_MS` (`i32::MAX / 4`) as its ms,
+  since it holds until his next attack. The name was already in `buff_kinds_json()`.
+- The 16.635 and 17.456 card tables' Hero Knight taunt step carries its buff rows (`troop_buff`, `tower_buff`) and the
+  Evo Electro Dragon's chain block its rows by hop (`rows`), for the readers alone, and `Battle.card_table_fnv1a64()`
+  moves with them; the version stems stay `"cards-160635007-20261103.3"` and `"cards-172612006.4"`.
 
 ## 0.1.67 (2026-12-04)
 

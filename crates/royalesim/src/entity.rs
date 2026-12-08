@@ -803,6 +803,15 @@ impl Entities {
         i < self.alive.len() && self.alive[i] && self.generation[i] == id.generation
     }
 
+    /// Does `id`'s slot still hold `id`'s occupant, alive or dead (a slot freed and not taken again: `spawn` bumps the
+    /// generation on reuse)? Its columns (`team_seq`, `home`) are then still that occupant's, so a reader can name a
+    /// unit gone this tick (state.rs `tag_for_readers`).
+    #[inline]
+    pub fn holds(&self, id: EntityId) -> bool {
+        let i = id.index as usize;
+        i < self.generation.len() && self.generation[i] == id.generation
+    }
+
     /// Held by a knockback: mid-slide under the fixed_distance arm (`knock_ms`), or
     /// mid-ladder under the 16.402 one (`push_active`). The one predicate every
     /// "does not walk, does not attack" site reads, so the two arms cannot part.

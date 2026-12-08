@@ -321,8 +321,9 @@ pub struct Projectile {
 /// A SHOT'S READER TAG (`Projectile::tag`). `uid`: its stable id, unique in the battle across shots and spell objects
 /// (state.rs `ReadTags::next_uid`), 0 until the end of the tick that made it (or, for one put down between ticks, the
 /// start of the next). `flown`: the tick ends it has stood through since then, the steps it has taken. `other_row`:
-/// made from another row than its firer's own attack (a hook, a spear, a pancake, an enchant, a net, a rocket, a power
-/// copy, a spark, a deflected return), set where it is made; such a shot reports no row name.
+/// made from another row than its firer's own attack (a hook, a pancake, an enchant, a net, a rocket, a power copy, a
+/// deflected return), set where it is made; such a shot reports no row name. `seq`, `custom`, `spark`: which of its
+/// firer's rows it was made from (an attack entry's, a CustomFirstProjectile, a spark).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ObjTag {
     #[serde(default)]
@@ -331,8 +332,9 @@ pub struct ObjTag {
     pub flown: u16,
     #[serde(default)]
     pub other_row: bool,
-    /// The firing unit's uid (team_seq x 2 + team) as it was when the shot was tagged, kept after the firer is gone;
-    /// None for a shot with no firer, or whose firer was gone by then.
+    /// The firing unit's uid (team_seq x 2 + team) as it was when the shot was tagged, kept after the firer is gone (a
+    /// firer killed on the tick it fired included: state.rs `tag_for_readers`), and carried to a shot made from this one
+    /// (`copied`); None for a shot with no firer, or whose firer's slot another unit had taken by then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub firer_uid: Option<u32>,
     /// The shot it was made from, by that shot's `uid`: a chain hop's last hop or the fired shot, a spark's carrier,
@@ -340,24 +342,61 @@ pub struct ObjTag {
     /// yet tagged (made on the same tick).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_uid: Option<u32>,
+    /// THE ROW IT WAS MADE FROM, for readers (py.rs `progress_json`'s `row`, `ReadNames::shot_row_of`): `seq` the attack
+    /// sequence entry its firer fired it from (entities `attack_seq` at the fire: an Evo Musketeer's snipe, a Hero
+    /// Bowler's siege shells, an Evo Archer's far shot, an Evo Elite Barbarian's spear; 1 for an Evo Princess's freezing
+    /// volley, which state.rs `evo_after_fire` remakes), `custom` whether it flies on the entry's CustomFirstProjectile
+    /// (the Princess's), `spark` a spark its carrier released (`release_sparks`). All 0 / false on every other shot, and
+    /// in a snapshot saved before them; skipped when so.
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub seq: u8,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub custom: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spark: bool,
+}
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
 }
 
 impl ObjTag {
     /// A shot made from another row than its firer's own attack (`other_row`).
-    pub const OTHER: ObjTag = ObjTag { uid: 0, flown: 0, other_row: true, firer_uid: None, parent_uid: None };
+    pub const OTHER: ObjTag = ObjTag { uid: 0, flown: 0, other_row: true, firer_uid: None, parent_uid: None, seq: 0, custom: false, spark: false };
+
+    /// The tag of a shot its firer fires from attack sequence entry `seq`, on the entry's CustomFirstProjectile when
+    /// `custom` (`fire`).
+    pub fn fired(seq: u8, custom: bool) -> ObjTag {
+        // PLANT (tests/progress_exports.rs) shot_row_by_card: every shot reads its firer's Projectile column, as before.
+        if cfg!(clash_plant = "shot_row_by_card") {
+            return ObjTag::default();
+        }
+        ObjTag { seq, custom, ..ObjTag::default() }
+    }
 
     pub fn is_unset(&self) -> bool {
         *self == ObjTag::default()
     }
 
-    /// The tag of a shot made from shot `p` (a bounce, a chain hop): a new id, the same kind of row, `p` its parent.
+    /// The tag of a shot made from shot `p` (a bounce, a chain hop): a new id, the same kind of row and firer, `p` its
+    /// parent.
     pub fn copied(p: &ObjTag) -> ObjTag {
-        ObjTag { other_row: p.other_row, parent_uid: (p.uid != 0).then_some(p.uid), ..ObjTag::default() }
+        ObjTag { other_row: p.other_row, firer_uid: p.firer_uid, parent_uid: (p.uid != 0).then_some(p.uid), seq: p.seq, custom: p.custom, spark: p.spark, ..ObjTag::default() }
     }
 
-    /// The tag of a shot made from shot `p` of another row (a spark of its carrier): `p` its parent.
+    /// The tag of a shot made from shot `p` of another row (a spark of its carrier): `p` its parent, its firer `p`'s.
     pub fn other_from(p: &ObjTag) -> ObjTag {
-        ObjTag { parent_uid: (p.uid != 0).then_some(p.uid), ..ObjTag::OTHER }
+        ObjTag { firer_uid: p.firer_uid, parent_uid: (p.uid != 0).then_some(p.uid), ..ObjTag::OTHER }
+    }
+
+    /// The tag of a spark carrier `p` releases (`release_sparks`): its firer's spark row (its projectile's
+    /// SpawnProjectile), `p` its parent.
+    pub fn spark_from(p: &ObjTag) -> ObjTag {
+        // PLANT (tests/progress_exports.rs) spark_row_unnamed: a spark reads null, as before.
+        if cfg!(clash_plant = "spark_row_unnamed") {
+            return ObjTag::other_from(p);
+        }
+        ObjTag { firer_uid: p.firer_uid, parent_uid: (p.uid != 0).then_some(p.uid), spark: true, ..ObjTag::default() }
     }
 }
 
@@ -1611,7 +1650,8 @@ pub fn fire(
             ground_ms: 0,
             net_guard: false,
             no_deflect: false,
-            tag: ObjTag::OTHER,
+            // the spear is its attack entry's Projectile (the thrown entry, `attack_seq` 1)
+            tag: ObjTag::fired(ents.attack_seq[a], false),
         });
         return;
     }
@@ -1831,7 +1871,7 @@ pub fn fire(
                         ground_ms: 0,
                         net_guard: false,
                         no_deflect: false,
-                        tag: ObjTag::default(),
+                        tag: ObjTag::fired(ents.attack_seq[a], false),
                     };
                     // THE CREATION TICK'S TEST (a one-way shot born on its launch point): the
                     // launch point against the start-of-tick positions, measured on client
@@ -2034,7 +2074,7 @@ pub fn fire(
             ground_ms: 0,
             net_guard: false,
             no_deflect,
-            tag: ObjTag::default(),
+            tag: ObjTag::fired(ents.attack_seq[a], custom.is_some()),
         });
         return;
     }
@@ -3583,7 +3623,7 @@ fn release_sparks(
             ground_ms: 0,
             net_guard: false,
             no_deflect: false,
-            tag: ObjTag::other_from(&p.tag),
+            tag: ObjTag::spark_from(&p.tag),
         };
         // combat.SPARK_LANDING_REACH = client16402_start_extra: on the landing tick the spark reaches ProjectileRadius +
         // ProjectileStartExtraRadius about the landing point; in flight, ProjectileRadius.

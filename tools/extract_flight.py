@@ -1,13 +1,16 @@
 """THE FLIGHT COLUMNS of each embedded card table's client (data/derived/flight-<table>.json), for the bindings'
 `Battle.progress_json`: every unit row's ProjectileStartZ (the height its shots leave from) and every projectile row's
-Gravity (its arc's pull), as the decoded csv_logic/ of the client writes them, bases resolved (tools/extract_cards.py
-`load_tables`). A row the client leaves without the column is left out: it reads as 0.
+Gravity (its arc's pull), as the decoded csv_logic/ of the client writes them, bases resolved and, on the tables that
+follow the client's data (`WITH_HERO_FORMS`), the client's hero form files laid over (tools/extract_cards.py
+`load_tables` with `hero_forms_of`: a hero's own unit and shot rows, the Hero Bowler's BowlerHero and its siege
+shells, carry the columns too). A row the client leaves without the column is left out: it reads as 0.
 
 These are kept apart from the card tables on purpose: no rule of the engine reads them (combat.rs
 `DEFLECT_FLIGHT_ROWS` carries the three firers a rule does), so they change no card fingerprint, no table version and
 no save.
 
     python tools/extract_flight.py            # every table below, written in place
+    python tools/extract_flight.py --vintage 172612006   # one table
     python tools/extract_flight.py --check    # exit 1 if a written file differs from what the pack gives
 """
 
@@ -30,6 +33,11 @@ TABLES = {
     "160635007-20261103": ("cards-160635007-20261103.json", "flight-160635007-20261103.json"),
     "172612006": ("cards-172612006.json", "flight-172612006.json"),
 }
+# Each file's version stem, moved when its content moves: .2 from RoyaleSim 0.1.69, the hero form rows laid over.
+VERSION = {"15.535.29": 1, "160635007-20261103": 2, "172612006": 2}
+# The tables whose file carries the hero form rows: the two that follow the client's data. The 15.535 file is frozen as
+# it shipped (as its card table is), without them: a hero's shot reads start_z 0 and gravity 0 there.
+WITH_HERO_FORMS = {"160635007-20261103", "172612006"}
 
 
 def column(table, col: str) -> dict[str, int]:
@@ -47,8 +55,10 @@ def column(table, col: str) -> dict[str, int]:
 
 
 def build(key: str) -> dict:
-    t = ec.load_tables(key)
     v = ec.VINTAGES[key]
+    # The hero form files laid over, as the card table's hero pass reads them: a hero form's rows are rows of the
+    # client's tables that no base file carries (BowlerHero, MusketeerHero, BowlerHero_SiegeProjectile...).
+    t = ec.load_tables(key, hero=ec.hero_forms_of(v) if key in WITH_HERO_FORMS else None)
     start_z: dict[str, int] = {}
     for k in ("characters", "buildings"):
         for name, z in column(t[k], "ProjectileStartZ").items():
@@ -56,7 +66,7 @@ def build(key: str) -> dict:
                 raise SystemExit(f"{key}: {name} is a character and a building with two ProjectileStartZ")
             start_z[name] = z
     return {
-        "version": f"flight-{key}.1",
+        "version": f"flight-{key}.{VERSION[key]}",
         "card_table": TABLES[key][0],
         "source": v.source,
         "vintage": v.vintage,
@@ -76,9 +86,12 @@ def text(doc: dict) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--check", action="store_true", help="compare, write nothing")
+    ap.add_argument("--vintage", choices=sorted(TABLES), action="append", help="only this table (repeatable)")
     a = ap.parse_args()
     bad = 0
     for key, (_, out) in TABLES.items():
+        if a.vintage and key not in a.vintage:
+            continue
         p = ROOT / "data" / "derived" / out
         new = text(build(key))
         if a.check:

@@ -83893,7 +83893,13 @@
     "towers_until": 2,
     "weak_damage": 25,
     "weak_speed": 400,
-    "invisible": true
+    "invisible": true,
+    "rows": [
+     "electro_dragon_ev1_lightning_1",
+     "electro_dragon_ev1_lightning_1_continued",
+     "electro_dragon_ev1_lightning_1_continued",
+     "electro_dragon_ev1_lightning_2"
+    ]
    },
    "cloned_version": "ElectroDragon"
   },
@@ -87804,6 +87810,8 @@
        "hits_ground": true,
        "troop_ms": 4000,
        "tower_ms": 4000,
+       "troop_buff": "Knight_hero_IsTauntedBuff",
+       "tower_buff": "Knight_hero_IsTauntedBuff",
        "stop_if_row": "GoblinDemolisher_kamikaze_form"
       }
      ]

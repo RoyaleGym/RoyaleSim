@@ -8134,7 +8134,9 @@ def evo_chain_block(t: Tables, card: dict) -> dict:
     (MaximumTargetsToRememberForRepeatChecks), within ChainRange (`range_milli`); its Projectiles list is his shot, as
     his base's Projectile in play, `strong` times, then the weak lightning (`weak_damage`, `weak_speed`, no buff) for
     every later hop; its ChainTargets take a crown tower on the first `towers_until` projectiles only, and the
-    invisible on all. His next shot ends it (its GameTagsToSet, the next action's ForceStopIfTrue)."""
+    invisible on all. His next shot ends it (its GameTagsToSet, the next action's ForceStopIfTrue). `rows`: the
+    Projectiles list by name, hop k flying row k (the last for every later hop), for the readers alone (py.rs
+    `progress_json`'s shot `row`)."""
     unit = card["summon_character"]
     table, row = unit_record(t, unit)
     acts, pt = t["actions"], t["projectiles"]
@@ -8182,7 +8184,7 @@ def evo_chain_block(t: Tables, card: dict) -> dict:
          and isinstance(weak["Damage"], int) and isinstance(weak["Speed"], int), "its weak lightning")
     return {"remember": remember, "range_milli": ch["ChainRange"], "strong": len(projs) - 1,
             "towers_until": targets.index(EVO_CHAIN_NO_TOWERS), "weak_damage": weak["Damage"],
-            "weak_speed": weak["Speed"], "invisible": True}
+            "weak_speed": weak["Speed"], "invisible": True, "rows": list(projs)}
 
 
 # THE EVO FURNACE (`furnace_block`): the unit row's columns it reads besides display, and the keys of each action.
@@ -10822,8 +10824,9 @@ def taunt_area(h: Tables, ability: str, name: str) -> dict:
     an effect. Its OnHitAction is an ActionGroup of one ActionTaunt at delay 0, run on a unit that is not warping
     (ExecuteIfTrue `!WARP`, read as: not under ground). The taunt: Singleton, not reset by distance, a building-only
     attacker taken too (AllowBuildingRetargeting), for ValidDuration on a unit and CrownTowerDuration on a crown tower
-    (`troop_ms`, `tower_ms`), each with a buff that only shows, and stopped when its unit's row is the one
-    ForceStopIfTrue's `has_data(ROW)` names (`stop_if_row`: the Goblin Demolisher's kamikaze form)."""
+    (`troop_ms`, `tower_ms`), each with a buff that only shows (`troop_buff`, `tower_buff`: ValidTargetBuff and
+    CrownTowerBuff by name, for the readers alone, py.rs `progress_json`'s `taunted`), and stopped when its unit's row
+    is the one ForceStopIfTrue's `has_data(ROW)` names (`stop_if_row`: the Goblin Demolisher's kamikaze form)."""
     tb = h["area_effect_objects"]
     r = tb.get(name)
     if r is None:
@@ -10876,6 +10879,8 @@ def taunt_area(h: Tables, ability: str, name: str) -> dict:
         "hits_ground": r["HitsGround"] is True,
         "troop_ms": t["ValidDuration"],
         "tower_ms": t["CrownTowerDuration"],
+        "troop_buff": t["ValidTargetBuff"],
+        "tower_buff": t["CrownTowerBuff"],
         "stop_if_row": m.group(1) if m else None,
     }
 

@@ -18330,6 +18330,8 @@ impl BattleState {
                     p.buff = fv.buff;
                     p.pulse = 0;
                     p.release = Some((card, level));
+                    // for readers: her freezing entry's row (attack sequence entry 1), not her plain volley's
+                    p.tag.seq = 1;
                 }
             }
         }
@@ -21545,11 +21547,21 @@ impl BattleState {
             if p.tag.uid == 0 {
                 p.tag.uid = next;
                 next += 1;
-                // The readers' uid (`EntityView::uid`): on the firer's home side, a charmed firer's too.
-                p.tag.firer_uid = p.firer.filter(|f| self.ents.is_alive(*f)).map(|f| {
-                    let fi = f.index as usize;
-                    self.ents.team_seq[fi] * 2 + self.ents.home(fi) as u32
-                });
+                // The readers' uid (`EntityView::uid`): on the firer's home side, a charmed firer's too. A firer killed on
+                // the tick it fired is named too: its slot still holds it (entity.rs `holds`) until a spawn takes the
+                // slot again. A shot made from another (a chain hop, a bounce) keeps the uid its parent noted
+                // (combat.rs `ObjTag::copied`).
+                // PLANT (tests/progress_exports.rs) firer_uid_needs_live_firer: a firer gone this tick reads -1.
+                #[cfg(not(clash_plant = "firer_uid_needs_live_firer"))]
+                let named = |f: &EntityId| self.ents.holds(*f);
+                #[cfg(clash_plant = "firer_uid_needs_live_firer")]
+                let named = |f: &EntityId| self.ents.is_alive(*f);
+                if p.tag.firer_uid.is_none() {
+                    p.tag.firer_uid = p.firer.filter(named).map(|f| {
+                        let fi = f.index as usize;
+                        self.ents.team_seq[fi] * 2 + self.ents.home(fi) as u32
+                    });
+                }
             } else if advance {
                 p.tag.flown = p.tag.flown.saturating_add(1);
             }
@@ -21592,6 +21604,41 @@ impl BattleState {
     /// The readers' tags (`ReadTags`, `tag_for_readers`).
     pub fn read_tags(&self) -> &ReadTags {
         &self.read_tags
+    }
+
+    /// THE IDLE BUFF A READER SEES on entity slot `i` (py.rs `state_json`'s `buffs`): its card's own idle buff (card.rs
+    /// `IdleBuffDef::own`, the Evo Knight's Knight_Fortify_EV1, BuffWhenNotAttacking), as an index into `cards().buffs`,
+    /// while it is on for the next tick's hits (combat.rs `idle_on`, the test `damage_reduction_of` reads); None
+    /// otherwise, and on a card whose idle buff is an area (the Super Knight's). The engine runs the buff as derived
+    /// state, never as a buff slot, so this changes nothing the simulation does.
+    pub fn idle_buff_shown(&self, i: usize) -> Option<u16> {
+        if i >= self.ents.capacity() || !self.ents.alive[i] {
+            return None;
+        }
+        // PLANT (tests/progress_exports.rs) idle_buff_unshown: the readers see no idle buff, as before.
+        if cfg!(clash_plant = "idle_buff_unshown") {
+            return None;
+        }
+        let own = self.cfg.cards.get(self.ents.card[i]).idle_buff.and_then(|ib| ib.own)?;
+        combat::idle_on(&self.ents, &self.cfg.cards, &self.cfg.calib, self.tick, i).then_some(own)
+    }
+
+    /// THE TAUNT HOLDING UNIT `id` for a reader (py.rs `progress_json`'s `taunted`): the hero it must target and the ticks
+    /// the hold still runs, the next included (`Taunted::until`, as `taunt_override` reads it), while the hero and the
+    /// unit live; None when no taunt holds it.
+    pub fn taunt_hold(&self, id: EntityId) -> Option<(EntityId, u32)> {
+        // PLANT (tests/progress_exports.rs) taunt_hold_unread: the readers see no taunt, as before.
+        if cfg!(clash_plant = "taunt_hold_unread") {
+            return None;
+        }
+        let t = self.taunts.taunted.iter().find(|t| t.victim == id && t.until > self.tick && self.ents.is_alive(t.by) && self.ents.is_alive(id))?;
+        Some((t.by, t.until - self.tick))
+    }
+
+    /// The card index of the unit in slot `id` (alive or not, while the slot holds it): the card whose taunt names its
+    /// buff rows (py.rs `progress_json`).
+    pub fn card_of(&self, id: EntityId) -> Option<u16> {
+        self.ents.holds(id).then(|| self.ents.card[id.index as usize])
     }
 
     /// THE STEPS SHOT `k` (`projectiles()` order) STILL TAKES to its aim at its speed, under the battle's step law
@@ -47950,6 +47997,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    default false, set by `fire` from the row the shot flies on, hashed only when set), so a blob saved before it
 ///    deserializes and hashes as it did. CardDef gained shot_no_deflect and CustomShotDef no_deflect, so the card
 ///    fingerprint moves, as it already did in this release.
+/// 20, unchanged, the readers' shot rows (py.rs `progress_json`): ObjTag gained seq, custom and spark (serde default,
+///    skipped when unset, never hashed, as the whole tag is not), so a blob saved before them deserializes and hashes as
+///    it did, its shots reading their firer's Projectile row as before.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
