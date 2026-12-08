@@ -3,7 +3,7 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
-## 0.1.68 (unreleased)
+## 0.1.69 (unreleased)
 
 - One new setting, `economy.PRODUCTION_SPAWN_SPEED` (default `"buffed"`, also `"tick_ms"`): whether an elixir
   producer's payout timer runs at its composed SpawnSpeed, as a periodic spawner's clock does, so a Rage on an Elixir
@@ -14,16 +14,23 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 - A battle saved while a ramped Little Prince walks now resumes exactly as the battle that was not saved. The loaded
   battle missed one tick of his grace running down, so it could keep his faster attack where the other had lost it.
   His walk is now part of the save and of `state_hash`.
-- A save made by 0.1.67 is refused on every card table: each pulsing area the engine loads now carries the
+- A save made by 0.1.68 is refused on every card table: each pulsing area the engine loads now carries the
   `HitSpeedOffset` its own row names, so the card data a save is checked against changed. What that value does is in
   the release notes: the Warm Spell's first WarmUp now lands ten ticks after its area instead of on it, and the Evo
   Giant's rage areas apply on their first update.
 - The 16.635 and 17.456 card tables move to `"cards-160635007-20261103.3"` and `"cards-172612006.4"`, so a save made
-  on either by 0.1.67 is refused: its card data changed. The Evo P.E.K.K.A.'s kill-heal block now carries the level it
+  on either by 0.1.68 is refused: its card data changed. The Evo P.E.K.K.A.'s kill-heal block now carries the level it
   sizes a victim at as the client's `HitpointsLevelIndex` names it (unified level 11, not 10), and says whether the
   victim's shield is added to its size (it is, on both tables). The Evo Hunter's net block now carries the
   `TransitionDuration` of the air-to-ground action its hit runs (200 ms, beside the 3000 ms it already carried) and the
   guard on that hit (`hit_unless`). `Battle.card_table()` and `Battle.card_table_fnv1a64()` name the new tables.
+- The Season 90 table (`client_arms("17.456-20261207")`, new in 0.1.68) moves to `"cards-172612006-20261207.2"`, so a
+  save made on it by 0.1.68 is refused: its card data changed. 0.1.68 made it with that release's extractor; it is now
+  made with this one's, so it carries every row this release adds to the 17.456 table (the Evo P.E.K.K.A.'s kill-heal
+  level and the Evo Hunter's net above, the death spawn's second row, the hero blocks, `no_deflect` and the readers'
+  rows below), and no other change: its rows differ from the 0.1.68 file exactly where the 17.456 table's differ from
+  0.1.67's. Every item below that names the 17.456 table holds on it too, and `Battle.card_table_fnv1a64()` moves with
+  it. Its Evo Archer Queen and its deck rule are as in 0.1.68.
 - A battle saved while a Goblin Rocket Silo waits for its changes, or while the Super Elite Archer's charm holds a crown
   tower, loads again. `Battle.load` refused the first as an inconsistent snapshot and the second as a board entity
   outside the catalogue.
@@ -47,7 +54,7 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 - The Mirror now reads its table's `MIRROR_CAP_TO_MAX_LEVEL` (false in every shipped table): its copy is no longer held
   to the levels a card is played at, so a level-17 deck's Mirror is priced in `hand_costs` where it read -1, and its
   play puts the copy down at 18. A card table whose `globals` say true, or leave the row out, loads without its Mirror.
-  The flag is part of the card data a save is checked against (0.1.67 saves are refused already, above). The
+  The flag is part of the card data a save is checked against (0.1.68 saves are refused already, above). The
   calibration key `match.MIRROR_LEVEL_BEYOND_MAX` ships the new reading, `ladder_tail`; the old one, `refuse_play`,
   is still a candidate, so `calibration_overrides={"match.MIRROR_LEVEL_BEYOND_MAX": "\"refuse_play\""}` runs the
   Mirror as it ran before this change.
@@ -55,7 +62,7 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   `NoDeflect` (the Electro Dragon's, the Electro Spirit's, the Fire, Ice and Heal Spirits', the Wall Breakers', the
   Princess's decoration and a few spell rows), and `Battle.card_table_fnv1a64()` moves with it; the version stems stay
   `"cards-160635007-20261103.3"` and `"cards-172612006.4"`. A table whose projectile row names a deflect flag the
-  extractor does not know stops the build. The flag is part of the card data a save is checked against (0.1.67 saves
+  extractor does not know stops the build. The flag is part of the card data a save is checked against (0.1.68 saves
   are refused already, above).
 - `Battle.progress_json()` names more of what is under way after the client's rows:
   - A shot's `row` is the row it was made from: the attack sequence entry its firer fired it from, on the entry's
@@ -76,8 +83,8 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
     puts down for the units it leaves out. It is still no row of `spells` in `state_json` or `progress_json`.
   - A hero form's shots read their unit's `ProjectileStartZ` and their row's `Gravity` (the Hero Bowler's boulder
     from 1000, the gravity of his siege shells 100 and 40...), where they read 0: the flight columns of the 16.635 and
-    17.456 tables now carry the client's hero form rows (`flight-160635007-20261103.2`, `flight-172612006.2`; the
-    15.535 file is unchanged).
+    17.456 tables now carry the client's hero form rows (`flight-160635007-20261103.2`, `flight-172612006.2`,
+    `flight-172612006-20261207.2`; the 15.535 file is unchanged).
   - A shot fired from an attack entry that sets its own `CustomProjectileStartZ` leaves from that height (`start_z`):
     the Hero Bowler's far siege shell 4000 and his near one 0, the Evo Elite Barbarian's spear 1400, on every table.
     They read their unit's `ProjectileStartZ` before (0 for the shells, 450 for the spear).
