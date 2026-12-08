@@ -36,8 +36,8 @@ TABLES = {
 }
 # Each file's version stem, moved when its content moves: .2 from RoyaleSim 0.1.69, the hero form rows laid over.
 VERSION = {"15.535.29": 1, "160635007-20261103": 2, "172612006": 2, "172612006-20261207": 2}
-# The tables whose file carries the hero form rows: the three that follow the client's data. The 15.535 file is frozen as
-# it shipped (as its card table is), without them: a hero's shot reads start_z 0 and gravity 0 there.
+# The tables whose file carries the hero form rows: the three that follow the client's data. The 15.535 file is frozen
+# as it shipped (as its card table is), without them: a hero's shot reads start_z 0 and gravity 0 there.
 WITH_HERO_FORMS = {"160635007-20261103", "172612006", "172612006-20261207"}
 
 
