@@ -64,6 +64,12 @@ Save and load use a serde_json snapshot with card and arena fingerprints taken o
 data, plus a `state_hash` self-check on load, so a snapshot cannot be silently restored against
 different card data or a different arena.
 
+A tick's working columns (`Scratch` in `state.rs`) are not saved: a load starts them empty. So a
+rule that reads what an earlier tick did keeps its own copy in saved state. The Little Prince's
+ramp is one: his grace runs down on the ticks his own walk stepped, and his run saves that walk
+as the move pass ends (`RampRun::walked`). It does not read the move pass's column on the next
+tick.
+
 ## Where the numbers come from
 
 Nothing in the crate hardcodes a number that belongs to data:

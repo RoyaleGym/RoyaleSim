@@ -11,6 +11,9 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   ran, with the timer stepping a fixed tick whatever the producer carried. No save, table or pin moves: the key is a
   calibration arm, and a battle saved before it runs the old arm.
 
+- A battle saved while a ramped Little Prince walks now resumes exactly as the battle that was not saved. The loaded
+  battle missed one tick of his grace running down, so it could keep his faster attack where the other had lost it.
+  His walk is now part of the save and of `state_hash`.
 - A save made by 0.1.67 is refused on every card table: each pulsing area the engine loads now carries the
   `HitSpeedOffset` its own row names, so the card data a save is checked against changed. What that value does is in
   the release notes: the Warm Spell's first WarmUp now lands ten ticks after its area instead of on it, and the Evo

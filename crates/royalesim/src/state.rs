@@ -15045,6 +15045,13 @@ pub struct RampRun {
     /// come off on the next. Absent in older snapshots; hashed only when set.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub clear_due: bool,
+    /// combat.RAMP_GRACE_MOVE = client15535_own_walk: his own walk stepped on the last move pass (its requested step,
+    /// `Scratch::walk_step`, above 0), noted by `note_ramp_walks` as that pass ends and read by the next Status phase's
+    /// `ramp_pass`. Saved with the run because the scratch is not: a load empties it, and a first update later in the
+    /// same tick (a spawner's unit, a death spawn) rebuilds it for its fresh units alone. Written under that arm only;
+    /// absent in older snapshots; hashed only when set.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub walked: bool,
 }
 
 /// A LITTLE PRINCE'S GUARD UNDER WAY (card.rs `GuardDef`; `guard_release`, `guard_bind`, `guard_moves`): his side, card
@@ -17417,7 +17424,7 @@ impl BattleState {
         // A HERO UNIT'S ONE CHARGE (`HeroUnit`), for every creation of a card with an ability but a Clone's copy.
         // THE LITTLE PRINCE'S RAMP (card.rs `RampDef`): from his creation (`ramp_pass`).
         if c.ramp.is_some() {
-            self.warps.ramps.push(RampRun { id, count: 0, grace_ms: 0, at: pos, clear_due: false });
+            self.warps.ramps.push(RampRun { id, count: 0, grace_ms: 0, at: pos, clear_due: false, walked: false });
         }
         // A FLAG FORM'S UNITS (the Hero Goblins') hold no charge: the flag they leave does, from its creation, hidden for
         // good (card.rs `FlagSpawnsDef`).
@@ -26691,9 +26698,10 @@ impl BattleState {
     }
 
     /// THE LITTLE PRINCES' RAMPS (card.rs `RampDef`), in the Status phase: the grace runs down 50 a tick he moves (his
-    /// point is not the last tick's; under combat.RAMP_GRACE_MOVE = client15535_own_walk, his last walk stepped), and the
-    /// count is 0, every level buff off, when the grace is 0 or his combat is disabled (a stun or a cast's hold: the stun
-    /// timer; a freeze: his attack clock stopped). A Little Prince gone ends his run.
+    /// point is not the last tick's; under combat.RAMP_GRACE_MOVE = client15535_own_walk, his last walk stepped:
+    /// `RampRun::walked`, noted by `note_ramp_walks`), and the count is 0, every level buff off, when the grace is 0 or
+    /// his combat is disabled (a stun or a cast's hold: the stun timer; a freeze: his attack clock stopped). A Little
+    /// Prince gone ends his run.
     fn ramp_pass(&mut self) {
         let tick_ms = self.cfg.calib.tick_ms;
         let runs = std::mem::take(&mut self.warps.ramps);
@@ -26717,7 +26725,15 @@ impl BattleState {
             let own_walk = self.cfg.calib.ramp_grace_move == RampGraceMove::Client15535OwnWalk;
             #[cfg(clash_plant = "ramp_grace_pushed")]
             let own_walk = false;
-            let moved = if own_walk { self.scratch.walk_step.get(i).is_some_and(|&l| l > 0) } else { pos != r.at };
+            // The walk is the one his run saved as the move pass ended (`note_ramp_walks`), not the scratch column it was
+            // read from: the client's ticker reads his own state, which a restored battle carries, and nothing that
+            // happens to another unit later in the tick reaches it. PLANT (regression) ramp_walk_from_scratch: the
+            // unsaved scratch again, which a load empties and a later first update rebuilds for its fresh units alone.
+            #[cfg(not(clash_plant = "ramp_walk_from_scratch"))]
+            let walked = r.walked;
+            #[cfg(clash_plant = "ramp_walk_from_scratch")]
+            let walked = self.scratch.walk_step.get(i).is_some_and(|&l| l > 0);
+            let moved = if own_walk { walked } else { pos != r.at };
             // combat.RAMP_GRACE_RESET = client16402_below_zero: the grace runs on below zero, and the count goes when it
             // would (the 7th moving tick on 300 ms); under at_zero, when it reaches zero (the 6th).
             #[cfg(not(clash_plant = "ramp_reset_at_zero"))]
@@ -26780,6 +26796,22 @@ impl BattleState {
             keep.push(r);
         }
         self.warps.ramps = keep;
+    }
+
+    /// combat.RAMP_GRACE_MOVE = client15535_own_walk: each Little Prince's walk on this tick's move pass (his requested
+    /// step, `Scratch::walk_step`, above 0), noted on his run as the pass ends (`phase_move`, beside the charge
+    /// accumulator's read of the same column) for the next tick's `ramp_pass`. The client's ticker runs his grace down by
+    /// his own `is_moving`, so a restored battle reads it from the run, and a first update later in this tick (a spawner's
+    /// emission at the end of this phase, a death spawn in the Reap), whose pass rebuilds the column for its fresh units
+    /// alone, does not erase it. Written under that arm only, so the other arm's battles hash as they did.
+    fn note_ramp_walks(&mut self) {
+        if self.cfg.calib.ramp_grace_move != RampGraceMove::Client15535OwnWalk {
+            return;
+        }
+        for r in self.warps.ramps.iter_mut() {
+            let i = r.id.index as usize;
+            r.walked = self.ents.is_alive(r.id) && self.scratch.walk_step.get(i).is_some_and(|&l| l > 0);
+        }
     }
 
     /// combat.GUARD_CHARGE_IMMUNITY = client16402_charge_immune in force.
@@ -34103,6 +34135,11 @@ impl BattleState {
         #[cfg(clash_plant = "rider_copies_post_move")]
         self.carry_riders();
         self.charge_pass();
+        // THE LITTLE PRINCES' WALKS on this move pass, onto their runs (`note_ramp_walks`), before the spawners below
+        // emit: an emission's first update rebuilds the move pass's columns for its fresh units alone.
+        if !self.warps.ramps.is_empty() {
+            self.note_ramp_walks();
+        }
         // THE EVO MUSKETEER'S SNIPE TARGETS (`snipe_pass`), on the positions after the move and before the deploy
         // countdown: a snipe target taken here is shot at from the next tick's attack pass.
         if !self.evo.snipers.is_empty() {
@@ -45371,6 +45408,9 @@ impl BattleState {
                     if r.clear_due {
                         h.u32(0x4443_4c52);
                     }
+                    if r.walked {
+                        h.u32(0x574c_4b44);
+                    }
                 }
             }
             if !self.warps.guards.is_empty() {
@@ -47781,6 +47821,10 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, economy.PRODUCTION_SPAWN_SPEED: Calib gained production_spawn_speed (serde default the old arm,
 ///    tick_ms), no new state (the new arm reads the producer's buff slots, already saved), so a blob saved before it
 ///    deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, the Little Prince's ramp walk (combat.RAMP_GRACE_MOVE = client15535_own_walk): RampRun gained walked
+///    (serde default false, skipped when false, written by `note_ramp_walks` under that arm only, hashed only when set),
+///    the walk the next tick's `ramp_pass` reads, which it read before from the unsaved scratch. A blob saved before it
+///    deserializes and hashes as it did, and its first tick reads no walk, as a load did before.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
