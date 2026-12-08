@@ -7256,7 +7256,9 @@ def ghost_block(t: Tables, card: dict) -> dict:
       - the damage area: ground units of the other side within `area_radius_milli`, `area_damage` (level-scaled);
       - each unit a Ghost row of its own (Name Ghost) that starts visible (StartWithBuffWhenNotAttacking false) and
         runs no graph of consequence;
-      - ClonedVersion (`clone`): a Ghost row whose OnStartingAction hangs the plain Invisibility for good, 50 ms in."""
+      - ClonedVersion (`clone`): a Ghost row whose OnStartingAction hangs the plain Invisibility (SpawnTime 999999;
+        50 ms in on 16.635, at once on 17.456), the row its inherited BuffWhenNotAttacking takes off on a hit and hangs
+        again after its idle time: a plain Royal Ghost, hidden from its birth and revealed by its hits."""
     unit = card["summon_character"]
     _, row = unit_record(t, unit)
     acts = t["actions"]
@@ -7307,7 +7309,7 @@ def ghost_block(t: Tables, card: dict) -> dict:
     inv = acts.get(csubs[0][0]) if len(csubs) == 1 else None
     need(cr["Name"] == "Ghost" and inv is not None and inv["ClassType"] == "ActionSpawn"
          and inv["SpawnType"] == "BuffType" and inv["SpawnData"] == "Invisibility" and inv["SpawnTime"] == 999999,
-         f"ClonedVersion {clone} is not a Ghost row that hangs the Invisibility for good")
+         f"ClonedVersion {clone} is not a Ghost row that hangs the Invisibility (SpawnTime 999999)")
     out = {
         "distance_milli": a["SummonDistance"],
         "left": sp["LeftSummonType"],

@@ -3148,8 +3148,11 @@ pub struct WindDef {
 /// a hit it makes while hidden (its first, or one after its idle window ran out: target.rs `invisible_at`'s window)
 /// puts its `pair` down on the next tick, `distance` either side of the unit it hit, across the line from the
 /// ghost to that unit, each deploying for its own DeployTime; `strike`, its damage area, lands on that unit's point
-/// `strike_delay_ms` after them. Its ClonedVersion is a Ghost row that stays invisible for good: a Clone copies the
-/// form as its base card, and that lasting invisibility is not simulated.
+/// `strike_delay_ms` after them. Its ClonedVersion is a Ghost row whose start action hangs the plain Invisibility
+/// (SpawnTime 999999) and which inherits the base Ghost's idle invisibility (BuffWhenNotAttacking, 2000 ms): its hits
+/// take that buff off and its idle rule hangs it again, so the copy is a plain Royal Ghost, hidden from its birth and
+/// revealed by its hits. A Clone copies the form as its base card, which does the same; the copy runs no pair action
+/// (Ghost_EV1_Start_Group), so it makes no pair.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct GhostDef {
     /// SummonDistance, NATIVE: the offset is taken in native units, truncated (state.rs `ghost_pair`).
@@ -14832,8 +14835,8 @@ impl CardDb {
             evo.spear = Some(spear_of(sp)?);
         }
         // ClonedVersion names the base card's own unit row: the Clone copies the base card. The Evo Royal Ghost's names a
-        // row of its own, a Ghost that stays invisible for good (tools/extract_cards.py `ghost_block` pins it): the
-        // Clone copies the base card for it too, and the lasting invisibility is not simulated (`GhostDef`).
+        // row of its own (tools/extract_cards.py `ghost_block` pins it), a Ghost hidden from its birth whose hits reveal
+        // it as any Royal Ghost's do (`GhostDef`): the Clone copies the base card for it too.
         if let Some(cv) = extra.cloned_version.as_deref() {
             let ghost_clone = extra.evo_ghost.as_ref().and_then(|g| g.clone.as_deref()) == Some(cv);
             if bc.unit_name != cv && !ghost_clone {
