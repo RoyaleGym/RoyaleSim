@@ -3,6 +3,7 @@
 //! The ledger (data/calibration.json) ships client 16.635's mechanics. The older clients' own mechanics (15.535.29's
 //! list of arms, which ran a replay of a capture that client recorded) were removed in RoyaleSim 0.1.62
 //! (removed_arms.rs): a battle on an older client's rules is no longer runnable, and asking for one is refused.
+#![allow(unexpected_cfgs)]
 
 use std::collections::BTreeMap;
 
