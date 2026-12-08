@@ -303,6 +303,13 @@ pub struct Projectile {
     /// still loads.
     #[serde(default)]
     pub net_guard: bool,
+    /// A SHOT WHOSE ROW SAYS NoDeflect (card.rs `CardDef::shot_no_deflect`, `CustomShotDef::no_deflect`; calibration
+    /// combat.DEFLECT_ROW_BEHAVIOUR): a deflecting champion's area neither catches it nor sends it back
+    /// (`step_projectiles`); a chain's hops carry it on. Set by `fire` on the shot it makes from the attacker's own row (a
+    /// straight shot never meets a catch, so it carries false); false on every other shot. `default` so a snapshot saved
+    /// before it still loads; hashed only when set.
+    #[serde(default)]
+    pub no_deflect: bool,
     /// FOR READERS ONLY (py.rs `projectile_rows`): the shot's stable id and its ticks in flight, kept by state.rs
     /// `tag_for_readers` at each tick's end, and whether it flies on another row than its firer's own attack (`ObjTag`).
     /// Nothing the simulation does reads it, so it is NOT in the state hash. `default` so a snapshot saved before it
@@ -1603,6 +1610,7 @@ pub fn fire(
             push: None,
             ground_ms: 0,
             net_guard: false,
+            no_deflect: false,
             tag: ObjTag::OTHER,
         });
         return;
@@ -1822,6 +1830,7 @@ pub fn fire(
                         push: None,
                         ground_ms: 0,
                         net_guard: false,
+                        no_deflect: false,
                         tag: ObjTag::default(),
                     };
                     // THE CREATION TICK'S TEST (a one-way shot born on its launch point): the
@@ -1970,6 +1979,14 @@ pub fn fire(
         let point: Option<i32> = None;
         let aim = point.map_or(ents.pos[ti], |r| toward_native(ents.pos[a], ents.pos[ti], r, ents.team[a]));
         let fixed = fixed || point.is_some();
+        // combat.DEFLECT_ROW_BEHAVIOUR: the NoDeflect of the row the shot flies on, its CustomFirstProjectile's when it
+        // flies on that (the Princess's real arrow, which names no flag, where her Projectile column's decoration says
+        // NoDeflect).
+        // PLANT (regression) no_deflect_from_deco: the shot takes its card's Projectile-column flag on every row.
+        #[cfg(not(clash_plant = "no_deflect_from_deco"))]
+        let no_deflect = custom.map_or(card.shot_no_deflect, |c| c.no_deflect);
+        #[cfg(clash_plant = "no_deflect_from_deco")]
+        let no_deflect = card.shot_no_deflect;
         projectiles.push(Projectile {
             team: ents.team[a],
             pos,
@@ -2016,6 +2033,7 @@ pub fn fire(
             push: push.filter(|_| carrier.is_none()),
             ground_ms: 0,
             net_guard: false,
+            no_deflect,
             tag: ObjTag::default(),
         });
         return;
@@ -2309,6 +2327,7 @@ pub fn launch_hook(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, tar
         push: None,
         ground_ms: 0,
         net_guard: false,
+        no_deflect: false,
         tag: ObjTag::OTHER,
     });
 }
@@ -3050,9 +3069,20 @@ pub fn step_projectiles(
                 }
             }
         }
+        // combat.DEFLECT_ROW_BEHAVIOUR: a shot whose row says NoDeflect (`Projectile::no_deflect`: the Electro Dragon's,
+        // the Electro Spirit's, the Fire, Ice and Heal Spirits') passes a deflecting champion's area. It is not caught
+        // (below), so it flies to him and lands on its arrival as on anyone, a splash shot splashing round him; where it
+        // lands on him nothing goes back; and no flight start is noted for a catch it never meets. Read off the client's
+        // rows (projectiles DeflectBehaviour, clients 16.635 and 17.456), not measured: no capture shows a deflecting Monk
+        // against one of these shooters.
+        // PLANT (regression) no_deflect_unread: every shot at him is caught and sent back, as before.
+        #[cfg(not(clash_plant = "no_deflect_unread"))]
+        let passes = p.no_deflect;
+        #[cfg(clash_plant = "no_deflect_unread")]
+        let passes = false;
         // combat.DEFLECT_CATCH = client16635_flight_height: a shot at a champion with a Deflect notes where its flight
         // begins, its point before its first step, and the unit it flies at (`Projectile::flight_start`).
-        if flight && alive && !p.flight_start.is_some_and(|(_, by)| by == p.target) && carries_deflect(cards, ents, p.target) {
+        if flight && alive && !passes && !p.flight_start.is_some_and(|(_, by)| by == p.target) && carries_deflect(cards, ents, p.target) {
             p.flight_start = Some((p.pos, p.target));
         }
         // combat.PROJECTILE_STEP: the aim is the target's position after it moved this tick.
@@ -3068,7 +3098,7 @@ pub fn step_projectiles(
         // il-mg-16635 set: 72 of 72 caught shots in 12 deflect windows, 667 of 667 tick decisions; the ground plane fits
         // 23 of the 72, a tick early on the others: the tower arrows 1,160 to 1,435 from him after a step flew on).
         #[cfg(not(clash_plant = "deflect_catches_at_body"))]
-        let caught = alive && (p.splash == 0 || flight) && !p.deflected && {
+        let caught = alive && !passes && (p.splash == 0 || flight) && !p.deflected && {
             let tp = ents.pos[p.target.index as usize];
             let shot: &Projectile = p;
             deflecting.iter().any(|(id, r)| *id == shot.target && deflect_reaches(cards, shot, np, tp, *r, flight))
@@ -3260,10 +3290,11 @@ pub fn step_projectiles(
             // is active also goes back at its firer, for its full damage, from where he stands; the hit on him stands
             // (his buff's DamageReduction cuts it, combat.rs `reduce_hit`). Measured on client 15.535.29: a level-11
             // Musketeer's 217 took 75 off the deflecting Monk and 217 off the Musketeer six ticks later, three shots of
-            // three. A splash shot, and a shot that was itself deflected, go nowhere; a returned shot carries its damage
-            // only, not the shot's buff, area or trail (an Evo Elite Barbarian's spear comes back bare); all unmeasured.
+            // three. A splash shot, a shot that was itself deflected and a shot whose row says NoDeflect (`passes`,
+            // combat.DEFLECT_ROW_BEHAVIOUR) go nowhere; a returned shot carries its damage only, not the shot's buff, area
+            // or trail (an Evo Elite Barbarian's spear comes back bare); all unmeasured.
             #[cfg(not(clash_plant = "deflect_returns_nothing"))]
-            let returns = !p.deflected && deflecting.iter().any(|(id, _)| *id == p.target);
+            let returns = !p.deflected && !passes && deflecting.iter().any(|(id, _)| *id == p.target);
             #[cfg(clash_plant = "deflect_returns_nothing")]
             let returns = {
                 let _ = deflecting;
@@ -3310,6 +3341,7 @@ pub fn step_projectiles(
                     push: None,
                     ground_ms: 0,
                     net_guard: false,
+                    no_deflect: false,
                     bonus: 0,
                     bonus_crown: 0,
                     tag: ObjTag::OTHER,
@@ -3550,6 +3582,7 @@ fn release_sparks(
             push: None,
             ground_ms: 0,
             net_guard: false,
+            no_deflect: false,
             tag: ObjTag::other_from(&p.tag),
         };
         // combat.SPARK_LANDING_REACH = client16402_start_extra: on the landing tick the spark reaches ProjectileRadius +

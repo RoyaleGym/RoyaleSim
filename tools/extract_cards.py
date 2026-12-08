@@ -3272,7 +3272,39 @@ def norm_projectile(t: dict[str, Table], name: str | None, chain: tuple[str, ...
         # still carries it (the Mother Witch's VoodooProjectile), read under calibration
         # status.APPLY_BUFF_BEFORE_DAMAGE. 15.535 only, so the 2018 file stays byte-identical.
         out["apply_buff_before_damage"] = flag(p, "ApplyBuffBeforeDamage")
+        # DeflectBehaviour NoDeflect: a deflecting champion's area lets the shot through (the Electro Dragon's, the
+        # spirits'), read by card.rs `RawProjectileObj::no_deflect` and `CustomShotDef::no_deflect` under calibration
+        # combat.DEFLECT_ROW_BEHAVIOUR. Written only where set, so every other record is unchanged.
+        if no_deflect(name, p):
+            out["no_deflect"] = True
     return out
+
+
+# DeflectBehaviour, a projectile row's comma list of the flags a deflecting champion's area (the Monk's
+# DeflectProjectilesEnabled) reads off the shot. NoDeflect is carried (`no_deflect`). The others are not, and
+# calibration combat.DEFLECT_ROW_BEHAVIOUR's `open` names their rows: InvertDirection (a straight shot or a roll turned
+# round where it is, not sent back at its shooter), UseSpellsTowerDamageMul (a turned shot's crown-tower share is the
+# spells' global, not the projectiles'), CheckOnlyTargetPosition (the Arrows: the area asks the volley's target point)
+# and IgnoreHeight (no flight height in the catch). Any other flag stops the build, so a client that adds one is read
+# before it ships.
+DEFLECT_BEHAVIOURS = {
+    "NoDeflect", "InvertDirection", "UseSpellsTowerDamageMul", "CheckOnlyTargetPosition", "IgnoreHeight",
+}
+
+
+def no_deflect(name: str, p: dict) -> bool:
+    """Does projectile row `name`'s DeflectBehaviour name NoDeflect? A flag outside DEFLECT_BEHAVIOURS stops the
+    build."""
+    raw = p["DeflectBehaviour"]
+    if raw is None or raw == "":
+        return False
+    if not isinstance(raw, str):
+        raise SystemExit(f"projectile {name}: DeflectBehaviour {raw!r} is no list of flags")
+    flags = [f.strip() for f in raw.split(",")]
+    unknown = sorted(set(flags) - DEFLECT_BEHAVIOURS)
+    if unknown:
+        raise SystemExit(f"projectile {name}: DeflectBehaviour {raw!r} names {unknown}, which no reader here knows")
+    return "NoDeflect" in flags
 
 
 def norm_aeo(t: dict[str, Table], name: str | None) -> dict | None:

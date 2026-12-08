@@ -46,6 +46,12 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   to the levels a card is played at, so a level-17 deck's Mirror is priced in `hand_costs` where it read -1, and its
   play puts the copy down at 18. A card table whose `globals` say true, or leave the row out, loads without its Mirror.
   The flag is part of the card data a save is checked against (0.1.67 saves are refused already, above).
+- The 16.635 and 17.456 card tables' projectile records carry `no_deflect` (true) where the client's row says
+  `NoDeflect` (the Electro Dragon's, the Electro Spirit's, the Fire, Ice and Heal Spirits', the Wall Breakers', the
+  Princess's decoration and a few spell rows), and `Battle.card_table_fnv1a64()` moves with it; the version stems stay
+  `"cards-160635007-20261103.3"` and `"cards-172612006.4"`. A table whose projectile row names a deflect flag the
+  extractor does not know stops the build. The flag is part of the card data a save is checked against (0.1.67 saves
+  are refused already, above).
 
 ## 0.1.67 (2026-12-04)
 

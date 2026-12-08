@@ -218,6 +218,11 @@ pub struct CustomShotDef {
     pub hits_ground: bool,
     /// Effective crown-tower percent.
     pub crown_pct: i32,
+    /// projectiles DeflectBehaviour NoDeflect on this row (`CardDef::shot_no_deflect` for the Projectile column's): a
+    /// deflecting champion's area lets the shot through. False on every row a shipped table loads here (the Princess's
+    /// PrincessProjectile and the Evo Princess's two arrows name no flag), where her Projectile column's decoration
+    /// (PrincessProjectileDeco) says NoDeflect: the flag rides the row the shot flies on (combat.rs `fire`).
+    pub no_deflect: bool,
 }
 
 /// THE SPLASH OF A TROOP'S OR A BUILDING'S SHOT THAT IS NO STRAIGHT SHOT TO A RANGE (`shot_splash_of`): its projectile
@@ -3430,6 +3435,16 @@ pub struct CardDef {
     /// On the card, not on `ProjectileDef`, whose Debug is inside the format-3 card fingerprint.
     /// A blank reads as homing; false on a card with no projectile.
     pub projectile_homing: bool,
+    /// THE CARD'S PROJECTILE ROW SAYS NoDeflect (projectiles DeflectBehaviour; calibration combat.DEFLECT_ROW_BEHAVIOUR):
+    /// a deflecting champion's area (card.rs `AbilityEffect::Deflect`, the Monk's) neither catches its shot nor sends
+    /// it back (combat.rs `step_projectiles`); it flies on, lands on him as on anyone and goes on (a chain hops on, a
+    /// splash splashes). On the 16.635 and 17.456 tables: the Electro Dragon's (its evolution's too), the Electro
+    /// Spirit's, the Fire, Ice and Heal Spirits' (the Evo Ice Spirits' too), the Super Mini P.E.K.K.A.'s, the Super
+    /// Archer's (a straight shot, which no catch ever met), the Wall Breakers' and the Evo Wall Breakers' runner's
+    /// (which go for buildings alone) and the Princess's Projectile column, her decoration; her real arrow flies on her
+    /// CustomFirstProjectile row, whose own flag rides it (`CustomShotDef::no_deflect`). False on every other card, and
+    /// on every card of a table that does not carry the flag (the frozen 15.535 and 16.402 tables).
+    pub shot_no_deflect: bool,
     /// THE AREA EFFECT THIS CARD'S DEATH LEAVES ON THE GROUND (characters /
     /// buildings DeathAreaEffect, resolved against cards.json `area_effect_objects`
     /// by `CardDb::from_json_str`). The Ice Golem's FreezeIceGolemite: a 2000
@@ -3977,6 +3992,9 @@ struct RawProjectileObj {
     spawn_character_deploy_time_ms: Option<i32>,
     spawn_character_count: Option<i32>,
     spawn_character_level_index: Option<i32>,
+    /// projectiles DeflectBehaviour NoDeflect (tools/extract_cards.py `no_deflect`, written only where set; absent
+    /// reads false): `CardDef::shot_no_deflect`.
+    no_deflect: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -7808,6 +7826,10 @@ struct RawSpellProjectile {
     /// ProjectileStartExtraRadius, read on a spark row (`spark_of`, combat.SPARK_LANDING_REACH).
     projectile_start_extra_radius_milli: Option<i32>,
     action_graph: Option<RawActionGraph>,
+    /// projectiles DeflectBehaviour NoDeflect, read on a CustomFirstProjectile row (`CustomShotDef::no_deflect`). A
+    /// spell's own flight is never deflected (calibration combat.DEFLECT_ROW_BEHAVIOUR's open), so a spell reads
+    /// nothing from it.
+    no_deflect: Option<bool>,
 }
 
 #[derive(Deserialize, Default)]
@@ -8940,6 +8962,7 @@ fn stat_less(name: String, rarity: String, elixir: i32) -> CardDef {
         kamikaze: false,
         attack_buff: None,
         projectile_homing: false,
+        shot_no_deflect: false,
         death_area_effect: None,
         death_spawn_pushback: false,
         dash: None,
@@ -11370,6 +11393,7 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
     let mut attack_buff: Option<BuffApply> = None;
     let mut attack_buff_first = false;
     let mut projectile_homing = false;
+    let mut shot_no_deflect = false;
     let mut projectile_name: Option<String> = None;
     let mut range_shot: Option<RangeShotDef> = None;
     let mut range_point: Option<i32> = None;
@@ -11413,6 +11437,14 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
             // (status.APPLY_BUFF_BEFORE_DAMAGE).
             attack_buff_first = p.apply_buff_before_damage.unwrap_or(false);
             projectile_homing = p.homing.unwrap_or(true);
+            // projectiles DeflectBehaviour NoDeflect (calibration combat.DEFLECT_ROW_BEHAVIOUR): a deflecting champion's
+            // area lets the shot through. PLANT (regression) no_deflect_row_unread: the row's flag is dropped.
+            #[cfg(not(clash_plant = "no_deflect_row_unread"))]
+            {
+                shot_no_deflect = p.no_deflect.unwrap_or(false);
+            }
+            #[cfg(clash_plant = "no_deflect_row_unread")]
+            let _ = p.no_deflect;
             projectile_name = p.name.clone();
             range_shot = range_shot_of(&p);
             range_point = range_point_of(&p);
@@ -11909,6 +11941,7 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
         kamikaze,
         attack_buff,
         projectile_homing,
+        shot_no_deflect,
         // Resolved by `CardDb::from_json_str` against the file's `area_effect_objects`
         // table, with the card's `death_area_effect` name (pushed on `units` above).
         death_area_effect: None,
@@ -12120,6 +12153,7 @@ fn custom_shot_of(name: &str, table: &BTreeMap<String, serde_json::Value>) -> Re
         hits_air: p.aoe_to_air.unwrap_or(false),
         hits_ground: p.aoe_to_ground.unwrap_or(false),
         crown_pct: crown(p.crown_tower_damage_percent),
+        no_deflect: p.no_deflect.unwrap_or(false),
     })
 }
 
@@ -14324,6 +14358,7 @@ impl CardDb {
                     hits_air: p.aoe_to_air.unwrap_or(false),
                     hits_ground: p.aoe_to_ground.unwrap_or(false),
                     crown_pct: crown(p.crown_tower_damage_percent),
+                    no_deflect: p.no_deflect.unwrap_or(false),
                 })
             };
             c.custom_first_projectile = Some(shot(&plain, "arrow")?);

@@ -586,7 +586,7 @@ fn the_2018_table_loads_exactly_the_pinned_rows() {
 // (6), (7)
 
 /// cards-160635007-20261103.json at `version` cards-160635007-20261103.3, the shipped default table, FNV-1a 64
-/// c33706022b731cb7: 145 rows load (the towers last) and 2 are refused.
+/// c598c3c16912cb85: 145 rows load (the towers last) and 2 are refused.
 const PIN_16635: Option<Pin> = Some(Pin { loadable: LOADABLE_16635, rejected: REJECTED_16635 });
 
 const LOADABLE_16635: &[&str] = &[
@@ -742,7 +742,7 @@ const REJECTED_16635: &[(&str, &str)] = &[
     ("SuperHogRider", "units.SantaPresent"),
 ];
 
-/// cards-172612006.json at `version` cards-172612006.4, content 17.456.261209, FNV-1a 64 ae5deaa97f00c3bb: 146
+/// cards-172612006.json at `version` cards-172612006.4, content 17.456.261209, FNV-1a 64 2c30ef5184b4e52f: 146
 /// rows load (the Barbarian King appended, the towers last) and 2 are refused.
 const PIN_17456: Option<Pin> = Some(Pin { loadable: LOADABLE_17456, rejected: REJECTED_17456 });
 

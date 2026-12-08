@@ -20704,6 +20704,7 @@ impl BattleState {
                     push: None,
                     ground_ms: 0,
                     net_guard: false,
+                    no_deflect: false,
                     tag: ObjTag::OTHER,
                 });
             }
@@ -26100,6 +26101,7 @@ impl BattleState {
                 push: None,
                 ground_ms: 0,
                 net_guard: false,
+                no_deflect: false,
                 tag: ObjTag::OTHER,
             });
         }
@@ -26164,6 +26166,7 @@ impl BattleState {
             ground_ms: nd.ground.window_ms(self.cfg.calib.air_to_ground_window),
             // Its hit's guard (`NetDef::dodging_evades`): a unit in a dash's flight takes neither the snare nor the window.
             net_guard: nd.dodging_evades,
+            no_deflect: false,
             tag: ObjTag::OTHER,
         });
     }
@@ -28904,6 +28907,7 @@ impl BattleState {
                         push: None,
                         ground_ms: 0,
                         net_guard: false,
+                        no_deflect: false,
                         team,
                         pos: Vec2::new(from.x + off.x, from.y + off.y),
                         target: th.target,
@@ -44919,6 +44923,11 @@ impl BattleState {
                 if p.net_guard {
                     h.u32(0x4e47_4455);
                 }
+                // A shot whose row says NoDeflect (`Projectile::no_deflect`), only on one, so a table that carries no flag
+                // hashes as before.
+                if p.no_deflect {
+                    h.u32(0x4e4f_4446);
+                }
             }
             // A spark carrier (combat.SPAWN_PROJECTILE new arm) hashes its own state; every other
             // shot writes nothing more, so a battle without one hashes as it did.
@@ -47937,6 +47946,10 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    state (`WarpBoard::is_empty` left them out, so a Hero Mega Minion's mark before its press was saved and never
 ///    hashed): such a battle's state_hash moves, nothing plays differently. WarpDef gained died_cooldown_ms and
 ///    remark_delay_ms, so the card fingerprint moves, as it already did in this release.
+/// 20, unchanged, a shot whose row says NoDeflect (combat.DEFLECT_ROW_BEHAVIOUR): Projectile gained no_deflect (serde
+///    default false, set by `fire` from the row the shot flies on, hashed only when set), so a blob saved before it
+///    deserializes and hashes as it did. CardDef gained shot_no_deflect and CustomShotDef no_deflect, so the card
+///    fingerprint moves, as it already did in this release.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {

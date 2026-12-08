@@ -1773,6 +1773,7 @@ fn strike(ctx: &SpellCtx, team: Team, card: u16, level: i32, damage: i32, def: &
         push: None,
         ground_ms: 0,
         net_guard: false,
+        no_deflect: false,
         tag: ObjTag::OTHER,
     });
 }
@@ -1847,6 +1848,7 @@ fn launch_hop(ctx: &SpellCtx, team: Team, card: u16, level: i32, hd: &crate::car
         push: None,
         ground_ms: 0,
         net_guard: false,
+        no_deflect: false,
         tag: ObjTag::OTHER,
     });
 }
