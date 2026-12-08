@@ -6877,6 +6877,13 @@ calib_enum!(
         /// pushed off their slot, 150 at the contact cap (the sweep's t318 one (139, -55)); the other 111 appear on their
         /// slots under either arm.
         ClientCreationTick = "client_creation_tick",
+        /// Client 17.456 (parity r113, the six truth battles): as client_creation_tick, except that the move step of that
+        /// first update meets every other unit at the point it stood on before this tick's walk (`Scratch::pre`; a unit
+        /// made on this tick where it stands), as the tomb-press arm of spawner.TOMB_PRESS_SPAWN_FIRST_UPDATE reads it.
+        /// A Graveyard Skeleton born on (1000, 26000) stood on its slot on its first frame: an enemy Skeleton that began
+        /// the tick 1,028 from the slot, out of contact, ended its step 957 from it, and the engine's update read that
+        /// moved point and pushed the newborn (-30, 31).
+        Client172612006StartOfTick = "client172612006_start_of_tick",
     }
 );
 calib_enum!(
@@ -16259,6 +16266,13 @@ struct Scratch {
     /// spawner.TOMB_PRESS_SPAWN_FIRST_UPDATE: this tick's press-killed Hero Tombstones (their team and point), whose death
     /// spawns `materialise_released` gives the start-of-tick board under client15535_start_of_tick.
     tomb_press_kills: Vec<(Team, Vec2)>,
+    /// spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: (the tick, the index in `released`) of each
+    /// scheduled area's unit `phase_projectile` released this tick, which `materialise_released` turns into
+    /// `start_board`. Empty under every other arm. Not hashed (Scratch).
+    start_board_marks: Vec<(u32, usize)>,
+    /// The units whose creation-tick move step `first_update` runs on the board as it stood before this tick's walk
+    /// (`Scratch::pre`), filled and drained inside one `materialise_released`.
+    start_board: Vec<usize>,
     /// The requested step of every entity's walk this tick in NATIVE units
     /// (`L = min(speed, dist, 250)`, the step move16402::move_towards asks for),
     /// for the charge accumulator's client16402 reading; 0 on a tick with no walk.
@@ -17944,7 +17958,11 @@ impl BattleState {
         let mut fresh: Vec<usize> = Vec::new();
         // spawner.DEATH_SPAWN_BIRTH_TARGET = client16635_birth_scan: the members to scan from their death point, after the loop.
         let mut scan_now: Vec<(usize, Vec2)> = Vec::new();
-        for p in std::mem::take(&mut self.released) {
+        // spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: this tick's scheduled area's units, by their
+        // place in `released` (`phase_projectile`).
+        let marks = std::mem::take(&mut self.scratch.start_board_marks);
+        self.scratch.start_board.clear();
+        for (k, p) in std::mem::take(&mut self.released).into_iter().enumerate() {
             let kind = match self.cfg.cards.get(p.card).kind {
                 CardKind::Building => EntityKind::Building,
                 CardKind::Troop => EntityKind::Troop,
@@ -17977,6 +17995,9 @@ impl BattleState {
             }
             if p.first_update {
                 fresh.push(id.index as usize);
+                if marks.contains(&(self.tick, k)) {
+                    self.scratch.start_board.push(id.index as usize);
+                }
             }
             if p.slide_radius > 0 && self.scratch.birth_scans.iter().any(|(tm, c, at)| *tm == p.team && *c == p.card && *at == p.slide_centre) {
                 scan_now.push((id.index as usize, p.slide_centre));
@@ -18048,6 +18069,7 @@ impl BattleState {
             }
             self.hash.rebuild(&self.ents);
         }
+        self.scratch.start_board.clear();
         // transform.DISMOUNT_MOUNT_BIRTH = client15535_hero_point: the heroes' pre-hop bodies served this first update only.
         self.scratch.mount_bodies.clear();
         self.scratch.birth_targets.clear();
@@ -21158,6 +21180,53 @@ impl BattleState {
         (0..sum.len()).filter(|&j| sum[j] > 0 && sum[j] >= i64::from(self.ents.hp[j])).collect()
     }
 
+    /// spawner.SCHEDULED_UNIT_FIRST_UPDATE: whether a scheduled area's unit (and a Skeleton King's copy, and a spell's
+    /// released unit, which follow it) takes its first update on its creation tick: client_creation_tick, and
+    /// client172612006_start_of_tick, which takes it there too.
+    fn scheduled_update_on_creation_tick(&self) -> bool {
+        matches!(
+            self.cfg.calib.scheduled_unit_first_update,
+            ScheduledUnitFirstUpdate::ClientCreationTick | ScheduledUnitFirstUpdate::Client172612006StartOfTick
+        )
+    }
+
+    /// spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: the move step of a scheduled area's unit's
+    /// creation-tick update meets the other units where they stood before this tick's walk. Measured on client 17.456
+    /// (parity r113, the six truth battles): a Graveyard Skeleton born on (1000, 26000) stood on its slot on its first
+    /// frame, where an enemy Skeleton that began the tick 1,028 from the slot, out of contact, had ended its step 957 from
+    /// it; the next tick each pushed the other by the ordinary contact law from there. The three of the set's 24 Graveyard
+    /// Skeletons born against a standing body were pushed on their first frame in both engines, as client_creation_tick
+    /// has it. The reference engine registers a unit an action spawns with its visit at once, inside the tick's first
+    /// pending pass, before any component moves, over the tick's index as its pre-pass built it.
+    /// PLANT (regression) scheduled_first_update_reads_moved: the new arm's units still step on the moved board.
+    fn scheduled_update_reads_start_board(&self) -> bool {
+        #[cfg(not(clash_plant = "scheduled_first_update_reads_moved"))]
+        let on = self.cfg.calib.scheduled_unit_first_update == ScheduledUnitFirstUpdate::Client172612006StartOfTick;
+        #[cfg(clash_plant = "scheduled_first_update_reads_moved")]
+        let on = false;
+        on
+    }
+
+    /// The board a creation-tick move step of one of `Scratch::start_board`'s units reads: every unit but `movers` put
+    /// back on the point it stood on before this tick's walk (`Scratch::pre`, taken after the knockback slides); a unit
+    /// made on this tick stays where it stands. Returns the positions it took down, for `first_update` to put back after
+    /// the step; None, and nothing moves, when no mover is one of them.
+    fn start_board_for(&mut self, movers: &[usize]) -> Option<Vec<Vec2>> {
+        if !movers.iter().any(|i| self.scratch.start_board.contains(i)) {
+            return None;
+        }
+        let moved = self.ents.pos.clone();
+        for j in 0..self.ents.capacity() {
+            if self.ents.alive[j] && !movers.contains(&j) && self.ents.spawn_tick[j] != self.tick {
+                if let Some(p) = self.scratch.pre.get(j).copied() {
+                    self.ents.pos[j] = p;
+                }
+            }
+        }
+        self.hash.rebuild(&self.ents);
+        Some(moved)
+    }
+
     /// THE FIRST UPDATE OF A UNIT CREATED AFTER THE TICK'S PASSES (spawner.SPAWNED_FIRST_STEP =
     /// client16402_same_tick): a periodic emission at the end of Move (`create_emissions`, under
     /// spawner.EMISSION_TIMING = move_phase_immediate) and a death spawn at the end of Reap
@@ -21260,7 +21329,18 @@ impl BattleState {
             vec![(fresh.clone(), Vec::new())]
         };
         for (movers, unseen) in batches {
+            // spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: a scheduled area's unit steps on the board as
+            // it stood before this tick's walk (`start_board_for`), which is put back after its step.
+            let moved = self.start_board_for(&movers);
             self.phase_path16402_for(Some(&movers), &unseen, blockers, dying);
+            if let Some(moved) = moved {
+                for (j, p) in moved.into_iter().enumerate().take(self.ents.capacity()) {
+                    if !movers.contains(&j) {
+                        self.ents.pos[j] = p;
+                    }
+                }
+                self.hash.rebuild(&self.ents);
+            }
             // the Move phase's position write under the 16.402 contact law: the delta IS the
             // position write, clamped to the arena
             let (w, h) = (self.cfg.arena.width, self.cfg.arena.height);
@@ -28523,7 +28603,7 @@ impl BattleState {
                 // frame, by 30 to 151 (the contact law's push, capped at 150; sp-champ-SkeletonKing-late-s0 t275, a Knight
                 // 279 off: (145, 39)), where the next tick's update left every one on its point for a frame.
                 #[cfg(not(clash_plant = "souls_first_update_next_tick"))]
-                let first_update = self.cfg.calib.scheduled_unit_first_update == ScheduledUnitFirstUpdate::ClientCreationTick;
+                let first_update = self.scheduled_update_on_creation_tick();
                 #[cfg(clash_plant = "souls_first_update_next_tick")]
                 let first_update = false; // PLANT (regression): the copy's first update is the next tick's.
                 #[cfg(not(clash_plant = "souls_not_copies"))]
@@ -36392,7 +36472,7 @@ impl BattleState {
         // (sp-form-GoblinBarrel-evo-s0 t117: a Goblin born on (16000, 2212) beside an own Skeleton stands on (16148, 2235),
         // the Skeleton's push of 150).
         #[cfg(not(clash_plant = "release_first_update_next_tick"))]
-        let release_first = self.cfg.calib.scheduled_unit_first_update == ScheduledUnitFirstUpdate::ClientCreationTick;
+        let release_first = self.scheduled_update_on_creation_tick();
         #[cfg(clash_plant = "release_first_update_next_tick")]
         let release_first = false; // PLANT (regression): the released units' first update is the next tick's.
         // spells.EVO_BARREL_DECOY_POINTS = client16402_mirrored_members: the real barrel's members' points (a release whose
@@ -36476,9 +36556,12 @@ impl BattleState {
         // of the tick's Reap with the death spawns (`materialise_released`, `first_update`); next_tick leaves it to the
         // next tick.
         #[cfg(not(clash_plant = "scheduled_first_update_unread"))]
-        let first_update = self.cfg.calib.scheduled_unit_first_update == ScheduledUnitFirstUpdate::ClientCreationTick;
+        let first_update = self.scheduled_update_on_creation_tick();
         #[cfg(clash_plant = "scheduled_first_update_unread")]
         let first_update = false; // PLANT (regression): the new arm's units take their first update on the next tick.
+        // spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: each one's place in `released`, so that
+        // `materialise_released` runs its move step on the board as it stood before this tick's walk.
+        let start_board = first_update && self.scheduled_update_reads_start_board() && self.release_timing() == ReleaseTiming::EndOfEventPhase;
         for r in scheduled {
             let flying = self.cfg.cards.get(r.unit).is_flying();
             let pos = self.scheduled_point(r.team, r.centre, r.offset, flying);
@@ -36499,7 +36582,13 @@ impl BattleState {
             match r.via {
                 // spawner.SCHEDULED_UNIT_FIRST_UPDATE: a released unit's first update (a deploy area's unit is a play
                 // of its card, in the next Spawn phase)
-                crate::card::SpawnVia::Action | crate::card::SpawnVia::OwnSpawn => self.release(PendingSpawn { first_update, ..p }),
+                crate::card::SpawnVia::Action | crate::card::SpawnVia::OwnSpawn => {
+                    if start_board {
+                        let k = self.released.len();
+                        self.scratch.start_board_marks.push((self.tick, k));
+                    }
+                    self.release(PendingSpawn { first_update, ..p })
+                }
                 crate::card::SpawnVia::DeployArea => self.spawn_queue.push(p),
             }
         }
