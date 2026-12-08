@@ -38,8 +38,9 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   on either by 0.1.68 is refused: its card data changed. The Evo P.E.K.K.A.'s kill-heal block now carries the level it
   sizes a victim at as the client's `HitpointsLevelIndex` names it (unified level 11, not 10), and says whether the
   victim's shield is added to its size (it is, on both tables). The Evo Hunter's net block now carries the
-  `TransitionDuration` of the air-to-ground action its hit runs (200 ms, beside the 3000 ms it already carried) and the
-  guard on that hit (`hit_unless`). `Battle.card_table()` and `Battle.card_table_fnv1a64()` name the new tables.
+  `TransitionDuration` of the air-to-ground action its hit runs (`ground_transition_ms`, 200 ms, beside the 3000 ms it
+  already carried), and the guard on that hit, `hit_unless`, which the block already carried, is now read.
+  `Battle.card_table()` and `Battle.card_table_fnv1a64()` name the new tables.
 - The Season 90 table (`client_arms("17.456-20261207")`, new in 0.1.68) moves to `"cards-172612006-20261207.2"`, so a
   save made on it by 0.1.68 is refused: its card data changed. 0.1.68 made it with that release's extractor; it is now
   made with this one's, so it carries every row this release adds to the 17.456 table (the Evo P.E.K.K.A.'s kill-heal
@@ -61,12 +62,14 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   version stems stay `"cards-160635007-20261103.3"` and `"cards-172612006.4"`.
 - The 16.635 and 17.456 card tables' hero blocks carry more of their rows. The Hero Giant's slap block carries its
   landing blow's reach, `landing_ignore_buildings` and `landing_no_effect_to_crown_towers` (both false), in place of
-  `landing_filter`. The Hero Mega Minion's warp block carries `died_cooldown_ms` and `remark_delay_ms` (1000 each). The
-  Hero Barbarian Barrel's button carries its `refund_window_ms` (400). A hero button whose row leaves `IsChampion` out
-  now reads `is_champion` true, as the client reads such a row: the Hero Berserker's, Wizard's, Mini P.E.K.K.A.'s and
-  Mega Minion's. `Battle.card_table_fnv1a64()` moves with them; the version stems stay as above. A Hero Mega Minion's
-  held mark is now part of `state_hash` before its press too (it was saved, but hashed only beside other warp state),
-  so such a battle's hash moves.
+  `landing_filter`. The Hero Mega Minion's warp block carries `died_cooldown_ms` and `remark_delay_ms` (1000 each). On
+  those tables the hero's button row in `state_json` (`abilities`) now reads not ready, and a press is refused as
+  `AbilityNotReady`, for the 20 ticks after its held mark's enemy dies before the press. The Hero Barbarian Barrel's
+  button carries its `refund_window_ms` (400). A hero button whose row leaves `IsChampion` out now reads `is_champion`
+  true, as the client reads such a row: the Hero Berserker's, Wizard's, Mini P.E.K.K.A.'s and Mega Minion's.
+  `Battle.card_table_fnv1a64()` moves with them; the version stems stay as above. A Hero Mega Minion's held mark is now
+  part of `state_hash` before its press too (it was saved, but hashed only beside other warp state), so such a battle's
+  hash moves.
 - The Mirror now reads its table's `MIRROR_CAP_TO_MAX_LEVEL` (false in every shipped table): its copy is no longer held
   to the levels a card is played at, so a level-17 deck's Mirror is priced in `hand_costs` where it read -1, and its
   play puts the copy down at 18. A card table whose `globals` say true, or leave the row out, loads without its Mirror.
@@ -104,6 +107,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   - A shot fired from an attack entry that sets its own `CustomProjectileStartZ` leaves from that height (`start_z`):
     the Hero Bowler's far siege shell 4000 and his near one 0, the Evo Elite Barbarian's spear 1400, on every table.
     They read their unit's `ProjectileStartZ` before (0 for the shells, 450 for the spear).
+- A unit's entity `buffs` in `state_json` can now list five or more distinct rows. The engine kept four and dropped a
+  fifth, so a unit under the Goblin Curse's two rows, a Poison and a slow never took an Earthquake cast on it, and a
+  pressed Archer Queen under the same three spells never took her rapid. This change moves nothing in a battle where no
+  unit carries more than four rows. A reader that keeps a fixed number of buff slots may now see more rows than it
+  keeps.
 - `state_json`'s entity `buffs` lists a unit's own idle buff while it is on: the Evo Knight's `Knight_Fortify_EV1`,
   whose damage reduction the engine already ran, with `royalesim.IDLE_BUFF_SHOWN_MS` (`i32::MAX / 4`) as its ms,
   since it holds until his next attack. The name was already in `buff_kinds_json()`.
