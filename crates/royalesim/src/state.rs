@@ -24499,8 +24499,9 @@ impl BattleState {
                 // combat.RETARGET_WAIT_WHILE_HELD = client_paused: a Target phase on which the unit is held (a stun, a
                 // freeze) does not count toward its wait; it holds with no target and the count resumes after.
                 // client16402_first_held_counts: a hold's first phase counts; the wait pauses from its second.
-                // client172612006_hold_first_at_loss: the same, the hold's first phase its own (`wait_held` marks every
-                // held phase, not only a waiting one's), so a hold already on at the phase that starts the wait counted there.
+                // client172612006_hold_first_at_loss: the same, the hold's first phase its own: a hold already on at the phase
+                // that starts the wait (a stun that landed on the kill tick) spent its counted phase there, and `wait_held` is
+                // set from it as the wait starts (below), so the wait pauses from the next held phase.
                 // spells.REROLL_HOLD_END (its new arms): past its press's cast to its landing a re-rolled Barbarian's wait
                 // counts although the ride holds it (`reroll_hold_marks`).
                 let held_any = e.held(&cards.buffs, i, calib.full_stop_buff_is_stun) && !reroll_ride.contains(&i);
@@ -24515,7 +24516,7 @@ impl BattleState {
                 #[cfg(clash_plant = "first_held_phase_paused")]
                 let counted = false;
                 if first_counts {
-                    e.wait_held[i] = if hold_own_first { held_any } else { held_now };
+                    e.wait_held[i] = held_now;
                 }
                 #[cfg(not(clash_plant = "retarget_wait_runs_while_held"))]
                 let paused = first_counts && held_now && !counted;
@@ -24611,6 +24612,9 @@ impl BattleState {
                         };
                         if inferno && left && !next_in_reach && waits {
                             e.retarget_wait[i] = wait_ticks - 1;
+                            if hold_own_first {
+                                e.wait_held[i] = held_any;
+                            }
                             e.target[i] = None;
                             e.target_locked[i] = false;
                             e.attack_phase[i] = AttackPhase::Idle;
@@ -24662,6 +24666,10 @@ impl BattleState {
                     }
                 {
                     e.retarget_wait[i] = wait_ticks - 1;
+                    // combat.RETARGET_WAIT_WHILE_HELD = client172612006_hold_first_at_loss: a hold already on here counted.
+                    if hold_own_first {
+                        e.wait_held[i] = held_any;
+                    }
                     e.target[i] = None;
                     e.target_locked[i] = false;
                     if e.retarget_wait[i] > 0 {
@@ -37005,21 +37013,6 @@ impl BattleState {
     /// spells.BARRAGE_LANDING_PHASE = client16635_before_attack (or client172612006_newborn_unseen, which lands the same way)
     /// is on. PLANT (regression) barrage_kill_after_attack: the new arm's
     /// bombs still land at the Path phase's call, after the attack pass, and no victim is held.
-    /// combat.RETARGET_WAIT_WHILE_HELD = client172612006_hold_first_at_loss is on: `phase_target` marks a unit's hold on every
-    /// Target phase it takes (entity.rs `wait_held`), not only on its wait's, so a hold already on at the phase that finds
-    /// the kill and starts the wait spends its one counted phase there and the wait pauses from the next held phase.
-    /// Measured on client 17.456 (parity r114): an Electro Wizard's last zap landed on the Knight attacking him on the tick
-    /// he died (H); the Knight's progress held through H + 13, read 0 on H + 14 and he walked on H + 15, the stun's end + 5.
-    /// PLANT (regression) loss_phase_hold_unmarked: the new arm marks the hold on its wait's phases alone, as
-    /// client16402_first_held_counts does, so the wait counts the hold's second phase and the Knight walks on H + 14.
-    fn retarget_wait_hold_own_first(&self) -> bool {
-        #[cfg(not(clash_plant = "loss_phase_hold_unmarked"))]
-        let on = self.cfg.calib.retarget_wait_while_held == RetargetWaitWhileHeld::Client172612006HoldFirstAtLoss;
-        #[cfg(clash_plant = "loss_phase_hold_unmarked")]
-        let on = false;
-        on
-    }
-
     fn barrage_before_attack(&self) -> bool {
         #[cfg(not(clash_plant = "barrage_kill_after_attack"))]
         let on = matches!(
@@ -37027,6 +37020,21 @@ impl BattleState {
             BarrageLandingPhase::Client16635BeforeAttack | BarrageLandingPhase::Client172612006NewbornUnseen
         );
         #[cfg(clash_plant = "barrage_kill_after_attack")]
+        let on = false;
+        on
+    }
+
+    /// combat.RETARGET_WAIT_WHILE_HELD = client172612006_hold_first_at_loss is on: `phase_target` marks a unit held on the
+    /// phase that finds the kill and starts its wait (entity.rs `wait_held`), so that hold spends its one counted phase there
+    /// and the wait pauses from the next held phase.
+    /// Measured on client 17.456 (parity r114): an Electro Wizard's last zap landed on the Knight attacking him on the tick
+    /// he died (H); the Knight's progress held through H + 13, read 0 on H + 14 and he walked on H + 15, the stun's end + 5.
+    /// PLANT (regression) loss_phase_hold_unmarked: the new arm leaves the hold at the wait's start unmarked, as
+    /// client16402_first_held_counts does, so the wait counts the hold's second phase and the Knight walks on H + 14.
+    fn retarget_wait_hold_own_first(&self) -> bool {
+        #[cfg(not(clash_plant = "loss_phase_hold_unmarked"))]
+        let on = self.cfg.calib.retarget_wait_while_held == RetargetWaitWhileHeld::Client172612006HoldFirstAtLoss;
+        #[cfg(clash_plant = "loss_phase_hold_unmarked")]
         let on = false;
         on
     }

@@ -28,8 +28,8 @@
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! wait_hold_at_loss`):
-//!   * `loss_phase_hold_unmarked` -- the new arm marks a hold on its wait's phases alone: (1) goes red, (2), (3) and (4)
-//!     stay green.
+//!   * `loss_phase_hold_unmarked` -- the new arm leaves the hold at the wait's start unmarked: (1) goes red, (2), (3) and
+//!     (4) stay green.
 #![allow(unexpected_cfgs)]
 mod common;
 
