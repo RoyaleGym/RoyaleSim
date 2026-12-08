@@ -12086,6 +12086,13 @@ calib_enum!(
     StraightShotRangeEnd {
         /// Client 16.402 (parity r80, live13): that last step reaches the aim point and tests there before the shot is gone.
         Client16402AimPointTested = "client16402_aim_point_tested",
+        /// Client 17.456 (parity r111, the six truth battles): the same for a Firecracker's spark, which the 16.402 arm
+        /// leaves gone on the step that reaches its aim. A spark flies its 5000 from the landing point at 550 a tick, so its
+        /// tenth step is the aim step; two buildings of the set take a spark on consecutive ticks, from two different sparks
+        /// of one fan, a side-1 king tower (93 on t888 and t889) and a king tower (93 on t2610 and t2611, and again on
+        /// t2669 and t2670), where the engine took the first of each pair. Landing reach is not the cause:
+        /// combat.SPARK_LANDING_REACH = projectile_radius leaves the t888 hit alone.
+        Client172612006SparkAimTested = "client172612006_spark_aim_tested",
     }
 );
 calib_enum!(

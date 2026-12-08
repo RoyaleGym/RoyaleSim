@@ -2828,7 +2828,24 @@ fn step_straight(
         // that does not stop on a hit). Measured on client 16.402 (parity r80, live13): 9 of 9 crown-tower hits only the last
         // step of a Magic Archer arrow can reach. PLANT (regression) straight_aim_untested: the shot is still gone untested.
         #[cfg(not(clash_plant = "straight_aim_untested"))]
-        if !stop && !spark && calib.straight_shot_range_end == crate::state::StraightShotRangeEnd::Client16402AimPointTested {
+        let aim_tested = match calib.straight_shot_range_end {
+            // combat.STRAIGHT_SHOT_RANGE_END = client172612006_spark_aim_tested (parity r111, client 17.456, the six truth
+            // battles): a Firecracker's spark tests the step that reaches its aim too. A spark flies its 5000 from the
+            // landing point at 550 a tick, so its tenth step IS the aim step, and a building it reaches there loses the
+            // spark's damage on it. Two buildings of the set take a spark on two consecutive ticks, from two DIFFERENT
+            // sparks of one fan (a spark hits a unit once): a side-1 king tower (key 4, 9,000/29,000) loses 93 on t888 and
+            // again on t889, and a king tower loses 93 on t2610 and t2611 and again on t2669 and t2670 (59 ticks apart,
+            // one shot a 60). The engine takes the first of each pair under every arm before this one: the second spark
+            // was gone on the aim step, untested. r110's landing-reach candidate is NOT the cause (the t888 hit is
+            // identical under combat.SPARK_LANDING_REACH = projectile_radius). PLANT (regression) spark_aim_untested: a
+            // spark is still gone untested on that step.
+            crate::state::StraightShotRangeEnd::Client16402AimPointTested => !spark,
+            #[cfg(not(clash_plant = "spark_aim_untested"))]
+            crate::state::StraightShotRangeEnd::Client172612006SparkAimTested => true,
+            #[cfg(clash_plant = "spark_aim_untested")]
+            crate::state::StraightShotRangeEnd::Client172612006SparkAimTested => !spark,
+        };
+        if !stop && aim_tested {
             p.pos = np;
             let _ = straight_hits(ents, hash, cards, calib, p, np, dmg, fx, nb, tick);
         }
