@@ -10,6 +10,16 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   Collector pulls its next payout earlier and an Ice Wizard's slow pushes it later. `"tick_ms"` is the engine as it
   ran, with the timer stepping a fixed tick whatever the producer carried. No save, table or pin moves: the key is a
   calibration arm, and a battle saved before it runs the old arm.
+- One new setting, `combat.WARP_PICK_FILTER` (default `"client16635_buildings_and_shield"`, also `"troops_max_hp"`):
+  what a Hero Mega Minion's mark may take and how it ranks it. The Hero Mega Minion's warp block in the 16.635, 17.456
+  and Season 90 tables carries `pick_ignore_buildings` (false) and `pick_counts_shield` (true), as its target filter and
+  order read, and on those tables the mark may now be an enemy building (never a crown tower), ranked by its maximum
+  hitpoints plus its shield. So the hero's button row in `state_json` (`abilities`) can read available with only an
+  enemy building standing, and a warp can end on a building and name it as the hero's target. `"troops_max_hp"` is the
+  engine as it ran: enemy troops alone, by maximum hitpoints. The 15.535 and 16.402 tables carry neither key and run
+  that rule under either arm. `Battle.card_table_fnv1a64()` moves with the three tables; the version stems stay
+  `"cards-160635007-20261103.3"`, `"cards-172612006.4"` and `"cards-172612006-20261207.2"`. A battle saved before the
+  key loads on the old arm.
 - `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` return two more keys, the arms measured on
   that client's battles: `combat.LOST_TARGET_SHOT = "client172612006_kept_point"` (new) and
   `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` (new). A battle built with either runs them, so

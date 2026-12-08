@@ -598,7 +598,7 @@ fn the_2018_table_loads_exactly_the_pinned_rows() {
 // (6), (7)
 
 /// cards-160635007-20261103.json at `version` cards-160635007-20261103.3, the shipped default table, FNV-1a 64
-/// abeb10069001e89c: 145 rows load (the towers last) and 2 are refused.
+/// f9f26e1999f88851: 145 rows load (the towers last) and 2 are refused.
 const PIN_16635: Option<Pin> = Some(Pin { loadable: LOADABLE_16635, rejected: REJECTED_16635 });
 
 const LOADABLE_16635: &[&str] = &[
@@ -754,7 +754,7 @@ const REJECTED_16635: &[(&str, &str)] = &[
     ("SuperHogRider", "units.SantaPresent"),
 ];
 
-/// cards-172612006.json at `version` cards-172612006.4, content 17.456.261209, FNV-1a 64 dc61955dfeeda8dc: 146
+/// cards-172612006.json at `version` cards-172612006.4, content 17.456.261209, FNV-1a 64 afc6df6b3804fe27: 146
 /// rows load (the Barbarian King appended, the towers last) and 2 are refused.
 const PIN_17456: Option<Pin> = Some(Pin { loadable: LOADABLE_17456, rejected: REJECTED_17456 });
 
@@ -912,13 +912,13 @@ const REJECTED_17456: &[(&str, &str)] = &[
     ("SuperHogRider", "units.SantaPresent"),
 ];
 
-/// cards-172612006-20261207.json at `version` cards-172612006-20261207.2, FNV-1a 64 8b56a214402c8102: 146
+/// cards-172612006-20261207.json at `version` cards-172612006-20261207.2, FNV-1a 64 6015148155e3ae45: 146
 /// rows load (the towers last) and 2 are refused. PINNED FROM A STAND-IN: the 2026-12-03 content in place of the
 /// 2026-12-07 one, so the lists are the 17.456 table's; re-pinned when the season's balance content lands (its next version) (the digest, the
 /// counts and both lists) when the table is re-extracted from it. The digest moved with the Evo Archer Queen (an
 /// `evolutions` record and the globals' EVO_CHAMPION_SLOT_TRANSFORM_ENABLED, this table's alone); an evolution is no
 /// row of these lists, so they did not. It moved again at .2 (RoyaleSim 0.1.69) with the 17.456 table's .4 readers (the
-/// projectile records' `no_deflect`, the death spawn's second row, the hero, net and kill-heal blocks); no row of
+/// projectile records' `no_deflect`, the death spawn's second row, the hero, net and kill-heal blocks, the warp's mark filter); no row of
 /// these lists moved with them.
 const PIN_17456_20261207: Option<Pin> = Some(Pin { loadable: LOADABLE_17456_20261207, rejected: REJECTED_17456_20261207 });
 

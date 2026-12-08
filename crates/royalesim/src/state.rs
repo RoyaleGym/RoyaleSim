@@ -2418,6 +2418,10 @@ pub struct Calib {
     /// SNAPSHOT_FORMAT 20; the default is the old arm, `RefusePlay`, what a battle saved before it ran.
     #[serde(default = "mirror_level_beyond_max_default")]
     pub mirror_level_beyond_max: MirrorLevelBeyondMax,
+    /// combat.WARP_PICK_FILTER (what the Hero Mega Minion's mark may take and how it ranks it, state.rs `warp_pick`). Added
+    /// after SNAPSHOT_FORMAT 20; the default is the old arm, `TroopsMaxHp`, what a battle saved before it ran.
+    #[serde(default = "warp_pick_filter_default")]
+    pub warp_pick_filter: WarpPickFilter,
 }
 
 impl Calib {
@@ -3400,6 +3404,10 @@ fn wave_area_model_default() -> WaveAreaModel {
 
 fn mirror_level_beyond_max_default() -> MirrorLevelBeyondMax {
     MirrorLevelBeyondMax::RefusePlay
+}
+
+fn warp_pick_filter_default() -> WarpPickFilter {
+    WarpPickFilter::TroopsMaxHp
 }
 
 
@@ -12323,6 +12331,23 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.WARP_PICK_FILTER -- what the Hero Mega Minion's mark may take and how it ranks it (state.rs `warp_pick`;
+    /// card.rs `WarpDef::pick_buildings`, `WarpDef::pick_counts_shield`). Its resolver's filter, default_targets_no_towers,
+    /// matches enemy characters and lists Towers but not Buildings; its RESOLVER_STRATEGY_LOWEST_MAX_HP compares the
+    /// maximum hitpoints plus the maximum shield.
+    WarpPickFilter {
+        /// The engine through RoyaleSim 0.1.68, and every table that carries no filter (15.535, 16.402) under either arm:
+        /// enemy troops alone, ranked by their maximum hitpoints alone.
+        TroopsMaxHp = "troops_max_hp",
+        /// Client 16.635: on a table whose warp block carries the filter (the 16.635 and 17.456 tables), an enemy building
+        /// may be the mark too (never a crown tower), unless hidden (a Tesla under ground) or an untargetable body (a
+        /// spawner's bottle, which has no hitpoints in the client); every candidate ranks by its maximum hitpoints plus
+        /// its card's shield at its level (a copy's: the Clone's shield where its row has one). Two of the 29 measured
+        /// warps of client 16.635 ended on a Cannon.
+        Client16635BuildingsAndShield = "client16635_buildings_and_shield",
+    }
+);
+calib_enum!(
     /// combat.GUARD_LANDING_AREA -- a landed Little Prince guard against area tests while it has no body (state.rs
     /// `guard_moves`, Entities::landing_until; spell.rs impact, strike, roll; combat.rs splash_passing).
     GuardLandingArea {
@@ -13524,6 +13549,7 @@ impl Calib {
             death_projectile_water_point: pick(&v, &["spawner", "DEATH_PROJECTILE_WATER_POINT", "value"], DeathProjectileWaterPoint::from_calibration_name)?,
             delayed_play_hand: pick(&v, &["match", "DELAYED_PLAY_HAND", "value"], DelayedPlayHand::from_calibration_name)?,
             mirror_level_beyond_max: pick(&v, &["match", "MIRROR_LEVEL_BEYOND_MAX", "value"], MirrorLevelBeyondMax::from_calibration_name)?,
+            warp_pick_filter: pick(&v, &["combat", "WARP_PICK_FILTER", "value"], WarpPickFilter::from_calibration_name)?,
             deflect_catch: pick(&v, &["combat", "DEFLECT_CATCH", "value"], DeflectCatch::from_calibration_name)?,
             direct_non_homing_shot: pick(&v, &["combat", "DIRECT_NON_HOMING_SHOT", "value"], DirectNonHomingShot::from_calibration_name)?,
             chain_hop_reach: pick(&v, &["combat", "CHAIN_HOP_REACH", "value"], ChainHopReach::from_calibration_name)?,
@@ -26682,23 +26708,85 @@ impl BattleState {
     /// THE WARP'S PICK from hero `i` (card.rs `WarpDef`; the resolver default_targets_no_towers, LOWEST_MAX_HP then
     /// FURTHEST_TARGET): an enemy troop, air or ground, alive, visible, above ground, not mid-leap, not a rider; the
     /// lowest max hitpoints, then the furthest centre, then the earliest created. None when none is.
+    ///
+    /// combat.WARP_PICK_FILTER = client16635_buildings_and_shield, on a table whose warp block carries the mark's filter
+    /// (`WarpDef::pick_buildings`, `pick_counts_shield`: the 16.635 and 17.456 tables): an enemy building may be the mark
+    /// too (the filter lists Towers, not Buildings, so never a crown tower), unless it is hidden under ground (the filter's
+    /// Hidden: a Tesla with nothing to shoot) or an untargetable body (its NoHitpointComponent and UNTARGETABLE: a
+    /// spawner's bottle, which the client makes without hitpoints); and the rank adds each candidate's maximum shield
+    /// (`warp_max_shield`). Measured on client 16.635 (its recorded battles): 2 of 29 warps ended on an enemy building, a
+    /// Cannon and an Evo Cannon, which troops alone cannot pick (troops name 23 of the 29 picks, buildings let in 26). On a
+    /// table that carries neither (15.535, 16.402), and under troops_max_hp, the pick is the one above.
     fn warp_pick(&self, i: usize) -> Option<EntityId> {
         let e = &self.ents;
+        let (buildings, shield) = self.warp_pick_rows(i);
+        // PLANT (tests/warp_pick_buildings.rs) warp_pick_buildings_dropped: the mark keeps to troops on every table.
+        #[cfg(clash_plant = "warp_pick_buildings_dropped")]
+        let buildings = buildings && false;
+        // PLANT (tests/warp_pick_buildings.rs) warp_pick_shield_unread: the rank is the maximum hitpoints alone.
+        #[cfg(clash_plant = "warp_pick_shield_unread")]
+        let shield = shield && false;
+        // The filter's Hidden: a building hidden under ground is no mark. PLANT (tests/warp_pick_buildings.rs)
+        // warp_pick_takes_hidden: a hidden Tesla may be the mark (here and at the press, `warp_target`).
+        #[cfg(not(clash_plant = "warp_pick_takes_hidden"))]
+        let hidden = |j: usize| buildings && e.hide[j] == HideState::Hidden;
+        #[cfg(clash_plant = "warp_pick_takes_hidden")]
+        let hidden = |_j: usize| false;
+        // The filter's NoHitpointComponent and UNTARGETABLE: a spawner's bottle's body is no mark. PLANT
+        // (tests/warp_pick_buildings.rs) warp_pick_takes_untargetable: it may be.
+        #[cfg(not(clash_plant = "warp_pick_takes_untargetable"))]
+        let untargetable = |j: usize| buildings && self.cfg.cards.get(e.card[j]).untargetable;
+        #[cfg(clash_plant = "warp_pick_takes_untargetable")]
+        let untargetable = |_j: usize| false;
         (0..e.capacity())
             .filter(|&j| {
                 e.alive[j]
                     && e.hp[j] > 0
                     && e.team[j] != e.team[i]
-                    && e.kind[j] == EntityKind::Troop
+                    && (e.kind[j] == EntityKind::Troop || (buildings && e.kind[j] == EntityKind::Building))
                     && !e.jumping[j]
                     && e.tunnel_dest[j].is_none()
                     && !e.underground(j)
                     && !e.attached(j)
+                    && !hidden(j)
+                    && !untargetable(j)
                     && !target::invisible_at(&self.cfg.calib, &self.cfg.cards, e, self.tick, j)
             })
-            .map(|j| (e.max_hp[j], -e.pos[j].dist2(e.pos[i]), e.creation_seq[j], j))
+            .map(|j| (i64::from(e.max_hp[j]) + if shield { i64::from(self.warp_max_shield(j)) } else { 0 }, -e.pos[j].dist2(e.pos[i]), e.creation_seq[j], j))
             .min()
             .map(|(_, _, _, j)| e.id_of(j))
+    }
+
+    /// combat.WARP_PICK_FILTER: (buildings, shield) for hero `i`'s mark: whether it takes enemy buildings and whether its
+    /// rank adds the shield, both as its warp block carries them (`WarpDef::pick_buildings`, `pick_counts_shield`) under
+    /// client16635_buildings_and_shield, neither under troops_max_hp. PLANT (tests/warp_pick_buildings.rs)
+    /// warp_pick_filter_unread: the key is not read, every table that carries the filter runs it.
+    fn warp_pick_rows(&self, i: usize) -> (bool, bool) {
+        let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::Warp(w), .. }) = &self.cfg.cards.get(self.ents.card[i]).ability else {
+            return (false, false);
+        };
+        #[cfg(not(clash_plant = "warp_pick_filter_unread"))]
+        let on = self.cfg.calib.warp_pick_filter == WarpPickFilter::Client16635BuildingsAndShield;
+        #[cfg(clash_plant = "warp_pick_filter_unread")]
+        let on = true;
+        (on && w.pick_buildings, on && w.pick_counts_shield)
+    }
+
+    /// combat.WARP_PICK_FILTER = client16635_buildings_and_shield: unit `j`'s maximum shield as the mark's lowest-maximum
+    /// strategy reads it. The engine keeps a unit's shield as it stands, not its maximum, so this is its card's
+    /// ShieldHitpoints at its level (the row's whole column: the Hero Knight, born with none, counts its row's), or for a
+    /// copy the Clone made (`Entities::cloned`) the Clone's shield where its row has one and the table's
+    /// CLONE_PRESERVE_SHIELD keeps it (TRUE on the 16.635 and 17.456 tables), else 0.
+    fn warp_max_shield(&self, j: usize) -> i32 {
+        let cards = &self.cfg.cards;
+        let c = cards.get(self.ents.card[j]);
+        if c.shield_hitpoints <= 0 {
+            return 0;
+        }
+        if self.ents.cloned[j] {
+            return if cards.globals.clone_flag("CLONE_PRESERVE_SHIELD") == Some(true) { self.cfg.calib.clone_hitpoints.1 } else { 0 };
+        }
+        cards.scaled(self.ents.card[j], self.ents.level[j], c.shield_hitpoints).unwrap_or(0).max(0)
     }
 
     /// THE WARPS' STEPS (card.rs `WarpDef`), at the top of the Path phase: a run whose hero is gone ends; one that
@@ -26716,13 +26804,20 @@ impl BattleState {
     }
 
     /// combat.WARP_PICK: the warp's target from hero `i`: under client16402_held_mark its held mark while that stands pickable
-    /// (alive, above ground, not mid-leap), else `warp_pick`; under at_press `warp_pick`.
+    /// (alive, above ground, not mid-leap; a marked building not hidden under ground, combat.WARP_PICK_FILTER), else
+    /// `warp_pick`; under at_press `warp_pick`.
     fn warp_target(&self, i: usize) -> Option<EntityId> {
         if self.cfg.calib.warp_pick == WarpPick::Client16402HeldMark {
             let (e, hero) = (&self.ents, self.ents.id_of(i));
+            // combat.WARP_PICK_FILTER: a marked Tesla that has gone under ground is passed over at the press as a marked
+            // unit under ground is (unmeasured). PLANT (tests/warp_pick_buildings.rs) warp_pick_takes_hidden: it is not.
+            #[cfg(not(clash_plant = "warp_pick_takes_hidden"))]
+            let shut = |j: usize| e.hide[j] == HideState::Hidden;
+            #[cfg(clash_plant = "warp_pick_takes_hidden")]
+            let shut = |_j: usize| false;
             let held = self.warps.marks.iter().find(|m| m.hero == hero).map(|m| m.mark).filter(|t| {
                 let j = t.index as usize;
-                e.is_alive(*t) && e.hp[j] > 0 && !e.jumping[j] && e.tunnel_dest[j].is_none() && !e.underground(j) && !e.attached(j)
+                e.is_alive(*t) && e.hp[j] > 0 && !e.jumping[j] && e.tunnel_dest[j].is_none() && !e.underground(j) && !e.attached(j) && !shut(j)
             });
             if held.is_some() {
                 return held;
@@ -48276,6 +48371,11 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, match.MIRROR_LEVEL_BEYOND_MAX (two arms, ladder_tail shipped): Calib gained mirror_level_beyond_max
 ///    (serde default the old arm, refuse_play), no new state (the arm decides whether a Mirror's play resolves), so a
 ///    blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.WARP_PICK_FILTER (two arms, client16635_buildings_and_shield shipped): Calib gained
+///    warp_pick_filter (serde default the old arm, troops_max_hp), no new state (the arm decides which enemy a Hero Mega
+///    Minion's held mark names, an id WarpBoard::marks already saves and hashes), so a blob saved before it deserializes
+///    and hashes as it did. WarpDef gained pick_buildings and pick_counts_shield, so the card fingerprint moves, as it
+///    already did in this release. migrate_v3 runs a migrated battle at the old arm.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -49364,6 +49464,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("wave_area_model".into(), serde_json::to_value(WaveAreaModel::SingleDiscOneHitPerWave).map_err(|e| e.to_string())?);
     // match.MIRROR_LEVEL_BEYOND_MAX: a format-3 battle ran its old arm.
     sh.insert("mirror_level_beyond_max".into(), serde_json::to_value(MirrorLevelBeyondMax::RefusePlay).map_err(|e| e.to_string())?);
+    // combat.WARP_PICK_FILTER: a format-3 battle ran its old arm.
+    sh.insert("warp_pick_filter".into(), serde_json::to_value(WarpPickFilter::TroopsMaxHp).map_err(|e| e.to_string())?);
     for (k, val) in sh.iter() {
         calib.entry(k.clone()).or_insert_with(|| val.clone());
     }

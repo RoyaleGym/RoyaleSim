@@ -10224,6 +10224,17 @@ WARP_MARK_KEYS = {
 }
 WARP_FILTER = "default_targets_no_towers"
 WARP_STRATEGIES = ["RESOLVER_STRATEGY_LOWEST_MAX_HP", "RESOLVER_STRATEGY_FURTHEST_TARGET"]
+# 16.402 on (a Filters list): the mark's filter, read whole (`warp_effect`). It must match enemy characters, which take
+# buildings and crown towers unless it lists them; it must list Towers (the mark never takes a crown tower) and the
+# states the engine's pick leaves out (WARP_FILTER_NEEDED: hidden, under ground, invisible); Cloning (no copy the engine
+# makes waits in a setup state) and NoHitpointComponent (the engine's one hitpointless body, a spawner's bottle, is an
+# untargetable building it leaves out) may be listed, and Buildings decides `pick_ignore_buildings`. Its tags are the
+# untargetable-object tags every troop's own filter carries (an untargetable body is left out). Any other key,
+# exclusion or tag stops the build.
+WARP_FILTER_KEYS = {"MatchTeamEnemy", "MatchTypeCharacters", "Filters", "FilterTags", "FilterDescriptionTID"}
+WARP_FILTER_NEEDED = {"Hidden", "Underground", "Invisible", "Towers"}
+WARP_FILTER_EXCLUDES = WARP_FILTER_NEEDED | {"Cloning", "NoHitpointComponent", "Buildings"}
+WARP_FILTER_TAGS = {"NO_CHECKAVOIDANCE", "NO_CHECKCOLLISIONS", "UNTARGETABLE"}
 WARP_STRIKE_SHOWN = {
     "Rarity", "FilterFile", "FilterExportName", "ContinuousEffect", "Invisible", "RemoveOnAttack", "OverrideProjectile",
     "OnRemoveAction", "NotCloned",
@@ -10884,9 +10895,12 @@ def warp_effect(h: Tables, name: str, lock: str, tagged: dict | None = None) -> 
     stops. The lock (no warp or lock delay) runs an ActionMegaMinionHeroAbility, which takes its target from the mark
     (an ActionSetIndicatorOnTarget) and runs the warp (an ActionWarpCharacter, InjectedCharacter: `speed`, `accel`, no
     offset, its target kept). Mark and warp read one resolver: a Global shape, WARP_FILTER, WARP_STRATEGIES (the lowest
-    max hitpoints, then the furthest). The warp's end is a group of the strike buff (`strike_ms`) and the instant hit
-    (an ActionSetInstantHit on `target_in_range(N) && is_combat_enabled`: `instant_range_milli`). The strike buff hides
-    the hero (Invisible) until its attack (RemoveOnAttack); its OverrideProjectile is the strike's shot
+    max hitpoints, then the furthest). From 16.402 on (a Filters list) the filter is read whole (WARP_FILTER_KEYS): it
+    matches enemy characters, so it takes an enemy building unless it lists Buildings (`pick_ignore_buildings`), and
+    never a crown tower (it lists Towers); RESOLVER_STRATEGY_LOWEST_MAX_HP compares the maximum hitpoints plus the
+    maximum shield (`pick_counts_shield`). The warp's end is a group of the strike buff (`strike_ms`) and the instant
+    hit (an ActionSetInstantHit on `target_in_range(N) && is_combat_enabled`: `instant_range_milli`). The strike buff
+    hides the hero (Invisible) until its attack (RemoveOnAttack); its OverrideProjectile is the strike's shot
     (`strike_damage`, `strike_crown_pct`), and its OnRemoveAction lands, `after_delay_ms` on, a buff whose
     OverrideProjectile gives every later shot `after_crown_pct` on a crown tower. When the mark's target leaves, its
     OnTargetDiedAction forces the button's Cooldown (an ActionReadyChampionAbility that readies nothing and recovers no
@@ -10940,6 +10954,17 @@ def warp_effect(h: Tables, name: str, lock: str, tagged: dict | None = None) -> 
     need(res is not None and shape is not None and shape.get("ClassType") == "Global"
          and res.get("Filter") == WARP_FILTER
          and list(res.get("StrategyList") or []) == WARP_STRATEGIES, f"the resolver {w['TargetResolver']!r}")
+    # 16.402 on: the mark's reach is its filter's (WARP_FILTER_EXCLUDES). default_targets_no_towers lists Towers and not
+    # Buildings, so an enemy building may be the mark, and the lowest-maximum strategy adds the shield.
+    pick = {}
+    if h.vintage.filters_format:
+        pf = h.filters.get(res["Filter"]) or {}
+        ex = set(pf.get("Filters") or [])
+        tags = {s.strip() for s in str(pf.get("FilterTags") or "").split(",") if s.strip()}
+        need(set(pf) <= WARP_FILTER_KEYS and pf.get("MatchTeamEnemy") is True and pf.get("MatchTypeCharacters") is True
+             and WARP_FILTER_NEEDED <= ex <= WARP_FILTER_EXCLUDES and tags <= WARP_FILTER_TAGS,
+             f"the mark's filter {res['Filter']}: {pf}")
+        pick = {"pick_ignore_buildings": "Buildings" in ex, "pick_counts_shield": True}
     end = _group_leaves(acts, w["OnWarpEndAction"])
     need(end is not None and end[1] == [0] * len(end[0]), "the warp's end is not a group at delay 0")
     by = {acts.get(s)["ClassType"]: s for s in end[0]}
@@ -10981,6 +11006,7 @@ def warp_effect(h: Tables, name: str, lock: str, tagged: dict | None = None) -> 
         "mark": x["ActionToGetTargetFrom"],
         "died_cooldown_ms": cooldown,
         "remark_delay_ms": mark["DelayBeforeSearchForNextTarget"],
+        **pick,
         **({"return": back} if back is not None else {}),
     }
 

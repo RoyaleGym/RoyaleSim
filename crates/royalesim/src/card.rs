@@ -2227,7 +2227,8 @@ pub struct PowerArrow {
 
 /// THE WARP (the Hero Mega Minion's; tools/extract_cards.py `warp_effect`; state.rs `WarpBoard`, `warp_pass`, the step in
 /// the 16402 move pass, `land_warps`, `strike_after_fire`). From the trigger the hero warps to its pick (enemy troops, air
-/// or ground, visible and above ground: the lowest max hitpoints, then the furthest, then the earliest created), a step
+/// or ground, visible and above ground: the lowest max hitpoints, then the furthest, then the earliest created; on the
+/// tables that carry the mark's filter also enemy buildings, ranked with the shield, `pick_buildings`), a step
 /// a tick toward the target's centre where the move pass has it: WARP_FIRST_STEP on the first, then `accel` more a tick
 /// while under `speed` and `accel` less while over; the tick a step covers the rest it stands on that centre. There it
 /// keeps its target, is hidden (the strike buff, `strike_ms`) until it fires, and, with the target within
@@ -2262,6 +2263,13 @@ pub struct WarpDef {
     /// table that carries neither (15.535, 16.402): the mark is re-chosen at once, as the engine ran.
     pub died_cooldown_ms: i32,
     pub remark_delay_ms: i32,
+    /// THE MARK'S FILTER AND RANKING (calibration combat.WARP_PICK_FILTER; state.rs `warp_pick`): the resolver's filter,
+    /// default_targets_no_towers, matches enemy characters and lists Towers but not Buildings, so an enemy building may be
+    /// the mark (`pick_buildings`), never a crown tower; its RESOLVER_STRATEGY_LOWEST_MAX_HP compares the maximum
+    /// hitpoints plus the maximum shield (`pick_counts_shield`). Both false on a table that carries neither (15.535,
+    /// 16.402): enemy troops by maximum hitpoints alone, as the engine ran.
+    pub pick_buildings: bool,
+    pub pick_counts_shield: bool,
 }
 
 impl WarpDef {
@@ -7305,6 +7313,11 @@ struct RawAbilityEffect {
     /// whose mark is re-chosen at once): the forced cooldown and the search delay.
     died_cooldown_ms: Option<i32>,
     remark_delay_ms: Option<i32>,
+    /// The mark's filter and ranking (the 16.635 and 17.456 tables; absent on the older ones, whose mark takes enemy troops
+    /// by maximum hitpoints alone): whether its filter lists Buildings, and whether its lowest-maximum strategy adds the
+    /// shield.
+    pick_ignore_buildings: Option<bool>,
+    pick_counts_shield: Option<bool>,
     /// `warp`'s return block (tools/extract_cards.py; the 160402017 row's): delay_ms, on_target_death, speed, accel.
     #[serde(rename = "return")]
     ret: Option<RawWarpReturn>,
@@ -15507,6 +15520,11 @@ impl CardDb {
                         Some(d) if d >= 0 => d,
                         Some(d) => return Err(format!("{what}: a mark's search delay of {d} ms")),
                     },
+                    // The mark's filter (default_targets_no_towers on the 16.635 and 17.456 tables) takes enemy buildings,
+                    // and its lowest-maximum strategy adds the shield; a table that carries neither (15.535, 16.402) keeps
+                    // to troops by maximum hitpoints, as the engine ran.
+                    pick_buildings: !e.pick_ignore_buildings.unwrap_or(true),
+                    pick_counts_shield: e.pick_counts_shield.unwrap_or(false),
                 })
             }
             // THE DECOY AND WARP (the Hero Magic Archer's): its decoy loads as the ability's unit, standing still; its buff,

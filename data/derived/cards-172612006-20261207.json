@@ -89228,6 +89228,8 @@
      "mark": "MegaMinion_hero_mark_target",
      "died_cooldown_ms": 1000,
      "remark_delay_ms": 1000,
+     "pick_ignore_buildings": false,
+     "pick_counts_shield": true,
      "return": {
       "delay_ms": 3500,
       "on_target_death": true,
