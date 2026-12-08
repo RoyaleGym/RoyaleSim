@@ -26711,10 +26711,11 @@ impl BattleState {
     ///
     /// combat.WARP_PICK_FILTER = client16635_buildings_and_shield, on a table whose warp block carries the mark's filter
     /// (`WarpDef::pick_buildings`, `pick_counts_shield`: the 16.635 and 17.456 tables): an enemy building may be the mark
-    /// too (the filter lists Towers, not Buildings, so never a crown tower), unless it is hidden under ground (the filter's
-    /// Hidden: a Tesla with nothing to shoot) or an untargetable body (its NoHitpointComponent and UNTARGETABLE: a
-    /// spawner's bottle, which the client makes without hitpoints); and the rank adds each candidate's maximum shield
-    /// (`warp_max_shield`). Measured on client 16.635 (its recorded battles): 2 of 29 warps ended on an enemy building, a
+    /// too (the filter lists Towers, not Buildings, so never a crown tower), unless it is fully under ground (the filter's
+    /// Hidden, `warp_mark_hidden`: a Tesla with nothing to shoot whose hide count has reached its HideTimeMs; one still
+    /// going under stands) or an untargetable body (its NoHitpointComponent and UNTARGETABLE: a spawner's bottle, which
+    /// the client makes without hitpoints); no formation member still waiting out its deploy stagger is the mark (the
+    /// filter's Hidden, as targeting reads it); and the rank adds each candidate's maximum shield (`warp_max_shield`). Measured on client 16.635 (its recorded battles): 2 of 29 warps ended on an enemy building, a
     /// Cannon and an Evo Cannon, which troops alone cannot pick (troops name 23 of the 29 picks, buildings let in 26). On a
     /// table that carries neither (15.535, 16.402), and under troops_max_hp, the pick is the one above.
     fn warp_pick(&self, i: usize) -> Option<EntityId> {
@@ -26726,12 +26727,20 @@ impl BattleState {
         // PLANT (tests/warp_pick_buildings.rs) warp_pick_shield_unread: the rank is the maximum hitpoints alone.
         #[cfg(clash_plant = "warp_pick_shield_unread")]
         let shield = shield && false;
-        // The filter's Hidden: a building hidden under ground is no mark. PLANT (tests/warp_pick_buildings.rs)
-        // warp_pick_takes_hidden: a hidden Tesla may be the mark (here and at the press, `warp_target`).
+        // The filter's Hidden: a building fully under ground is no mark (`warp_mark_hidden`). PLANT
+        // (tests/warp_pick_buildings.rs) warp_pick_takes_hidden: a Tesla fully under may be the mark (here and at the
+        // press, `warp_target`).
         #[cfg(not(clash_plant = "warp_pick_takes_hidden"))]
-        let hidden = |j: usize| buildings && e.hide[j] == HideState::Hidden;
+        let hidden = |j: usize| buildings && self.warp_mark_hidden(j);
         #[cfg(clash_plant = "warp_pick_takes_hidden")]
         let hidden = |_j: usize| false;
+        // The filter's Hidden again: a formation member still waiting out its deploy stagger (formation.STAGGER_WAIT, as
+        // target.rs `can_target` leaves it out) is no mark. PLANT (tests/warp_pick_buildings.rs) warp_pick_takes_waiting:
+        // it may be.
+        #[cfg(not(clash_plant = "warp_pick_takes_waiting"))]
+        let waiting = |j: usize| buildings && self.cfg.calib.formation_stagger_wait.waits() && e.stagger_ms[j] > 0;
+        #[cfg(clash_plant = "warp_pick_takes_waiting")]
+        let waiting = |_j: usize| false;
         // The filter's NoHitpointComponent and UNTARGETABLE: a spawner's bottle's body is no mark. PLANT
         // (tests/warp_pick_buildings.rs) warp_pick_takes_untargetable: it may be.
         #[cfg(not(clash_plant = "warp_pick_takes_untargetable"))]
@@ -26749,12 +26758,46 @@ impl BattleState {
                     && !e.underground(j)
                     && !e.attached(j)
                     && !hidden(j)
+                    && !waiting(j)
                     && !untargetable(j)
                     && !target::invisible_at(&self.cfg.calib, &self.cfg.cards, e, self.tick, j)
             })
             .map(|j| (i64::from(e.max_hp[j]) + if shield { i64::from(self.warp_max_shield(j)) } else { 0 }, -e.pos[j].dist2(e.pos[i]), e.creation_seq[j], j))
             .min()
             .map(|(_, _, _, j)| e.id_of(j))
+    }
+
+    /// combat.WARP_PICK_FILTER: is unit `j` hidden as the mark's filter reads its Hidden? The engine's targeting reading of
+    /// it (target.rs `hidden_from_targeting` less `seen_going_under`, as `can_target` asks it of a scan's candidate): a
+    /// hiding building fully under, its hide count at its HideTimeMs (`fully_under`), or a dug Evo Goblin Drill. A Tesla
+    /// still going under, its count short of its HideTimeMs (the 16 ticks after it goes under, or while its count runs
+    /// round from a rise), is not: every enemy sees it so (measured on client 16.635, `seen_going_under`), and the
+    /// reference engine's filter Hidden is that same count test. PLANT (tests/warp_pick_buildings.rs)
+    /// warp_pick_hidden_while_going_under: the hide state alone, so a Tesla is passed over from the tick it goes under.
+    fn warp_mark_hidden(&self, j: usize) -> bool {
+        #[cfg(clash_plant = "warp_pick_hidden_while_going_under")]
+        return self.ents.hide[j] == HideState::Hidden;
+        #[cfg(not(clash_plant = "warp_pick_hidden_while_going_under"))]
+        {
+            let ctx = TargetCtx {
+                ents: &self.ents,
+                hash: &self.hash,
+                cards: &self.cfg.cards,
+                arena: &self.cfg.arena,
+                calib: &self.cfg.calib,
+                reading: self.cfg.tower_sight_reading,
+                towers: &self.towers,
+                king_active: self.king_active,
+                tick: self.tick,
+                doomed: &[],
+                lane_doomed: &[],
+                slap_air: &[],
+                upper_air: &[],
+                chase_walked: &[],
+                became_building: &[],
+            };
+            target::hidden_from_targeting(&self.cfg.calib, &self.ents, j) && !target::seen_going_under(&ctx, j)
+        }
     }
 
     /// combat.WARP_PICK_FILTER: (buildings, shield) for hero `i`'s mark: whether it takes enemy buildings and whether its
@@ -26804,15 +26847,17 @@ impl BattleState {
     }
 
     /// combat.WARP_PICK: the warp's target from hero `i`: under client16402_held_mark its held mark while that stands pickable
-    /// (alive, above ground, not mid-leap; a marked building not hidden under ground, combat.WARP_PICK_FILTER), else
+    /// (alive, above ground, not mid-leap; a marked building not fully under ground, combat.WARP_PICK_FILTER), else
     /// `warp_pick`; under at_press `warp_pick`.
     fn warp_target(&self, i: usize) -> Option<EntityId> {
         if self.cfg.calib.warp_pick == WarpPick::Client16402HeldMark {
             let (e, hero) = (&self.ents, self.ents.id_of(i));
-            // combat.WARP_PICK_FILTER: a marked Tesla that has gone under ground is passed over at the press as a marked
-            // unit under ground is (unmeasured). PLANT (tests/warp_pick_buildings.rs) warp_pick_takes_hidden: it is not.
+            // combat.WARP_PICK_FILTER: a marked Tesla fully under ground (`warp_mark_hidden`) is passed over at the press as
+            // a marked unit under ground is. The engine's own rule, unmeasured: the reference engine checks no held mark at
+            // the press. One still going under is warped to. PLANT (tests/warp_pick_buildings.rs) warp_pick_takes_hidden:
+            // a Tesla fully under is not passed over.
             #[cfg(not(clash_plant = "warp_pick_takes_hidden"))]
-            let shut = |j: usize| e.hide[j] == HideState::Hidden;
+            let shut = |j: usize| self.warp_mark_hidden(j);
             #[cfg(clash_plant = "warp_pick_takes_hidden")]
             let shut = |_j: usize| false;
             let held = self.warps.marks.iter().find(|m| m.hero == hero).map(|m| m.mark).filter(|t| {

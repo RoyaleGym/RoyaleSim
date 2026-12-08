@@ -10,7 +10,9 @@
 //!     Underground, Cloning, Invisible, NoHitpointComponent, Towers; FilterTags NO_CHECKAVOIDANCE, NO_CHECKCOLLISIONS,
 //!     UNTARGETABLE. A filter that matches characters takes buildings and crown towers unless it lists them, and this one
 //!     lists Towers, not Buildings: an enemy building may be the mark, never a crown tower. The reference engine's
-//!     lowest-maximum strategy compares the maximum hitpoints plus the maximum shield.
+//!     lowest-maximum strategy compares the maximum hitpoints plus the maximum shield, and its filter's Hidden is a hiding
+//!     building's count at its HideTimeMs (fully under, not going under) or a unit waiting out its deploy stagger, as the
+//!     engine's targeting reads them (target.rs `seen_going_under`, `can_target`'s formation.STAGGER_WAIT).
 //!
 //! MEASURED on client 16.635: of 29 Hero Mega Minion presses taken in its recorded battles, 2 warped to an enemy building
 //! (a Cannon, an Evo Cannon), which troops alone cannot pick; the engine's mark on the recording's positions names the
@@ -27,21 +29,32 @@
 //!   3. a red Cannon and a red Knight: the mark is the Cannon (824 below 1766); troops_max_hp's is the Knight;
 //!   4. a red Dark Prince and a red Mini P.E.K.K.A.: the mark is the Mini P.E.K.K.A. (1390 below 1200 + 240);
 //!      troops_max_hp's and the 15.535 table's is the Dark Prince (1200 below 1390);
-//!   5. a red Tesla hidden under ground is no mark (the button refused); risen to a blue Knight beside it, it is the mark
-//!      (the button available); gone under again after the Knight's death, the held mark is passed over and the button
-//!      is refused;
+//!   5. a red Tesla fully under ground is no mark (the button refused); risen to a blue Knight beside it, it is the mark
+//!      (the button available); the Knight killed, the Tesla goes under on H and is still the held mark with the button
+//!      available on H .. H + 15, its count short of 800 (a press on H warps to it), and fully under from H + 16 the held
+//!      mark is passed over at the press and the button is refused;
 //!   6. a spawner's bottle's body (the Super Mini P.E.K.K.A.'s pancake: a building whose row has 1 hitpoint, 2 at level 11,
 //!      an object without hitpoints in the client) is no mark;
 //!   7. a battle saved while the mark is the Cannon loads to its hash, runs on hash for hash, and its press warps to the
-//!      Cannon.
+//!      Cannon;
+//!   8. a red Tesla (1182) and a red Knight (1766) put down while the mark searches: the Tesla, going under from its first
+//!      tick, is the mark (before this, the Knight), held to post-tick 20 with the button available; a press on post-tick
+//!      1 warps to the Tesla, and one on post-tick 16, the Tesla fully under, passes it over and warps to the Knight;
+//!   9. red Archers put down while the mark searches, the second waiting out its deploy stagger and the further from the
+//!      hero: the standing one is the mark; troops_max_hp marks the waiting one.
 //!
 //! PLANTS (the batched plant run: `--cfg clash_plant="NAME"` on this crate alone):
-//!   * `warp_pick_buildings_dropped` -- state.rs `warp_pick`, the mark keeps to troops: (2), (3), (5) and (7) red;
+//!   * `warp_pick_buildings_dropped` -- state.rs `warp_pick`, the mark keeps to troops: (2), (3), (5), (7) and (8) red;
 //!   * `warp_pick_shield_unread` -- state.rs `warp_pick`, the rank is the maximum hitpoints alone: (4) red;
-//!   * `warp_pick_takes_hidden` -- state.rs `warp_pick` and `warp_target`, a Tesla under ground may be the mark: (5) red;
+//!   * `warp_pick_takes_hidden` -- state.rs `warp_pick` and `warp_target`, a Tesla fully under may be the mark: (5) and
+//!     (8) red;
+//!   * `warp_pick_hidden_while_going_under` -- state.rs `warp_mark_hidden`, the hide state alone, so a Tesla going under
+//!     is passed over: (5) and (8) red;
+//!   * `warp_pick_takes_waiting` -- state.rs `warp_pick`, a formation member waiting out its stagger may be the mark: (9)
+//!     red;
 //!   * `warp_pick_takes_untargetable` -- state.rs `warp_pick`, the bottle's body may be the mark: (6) red;
 //!   * `warp_pick_filter_unread` -- state.rs `warp_pick_rows`, the key not read: troops_max_hp runs the new mark, so the
-//!     old-arm halves of (2), (3) and (4) red.
+//!     old-arm halves of (2), (3), (4) and (9) red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -138,6 +151,37 @@ fn marks(s: &BattleState) -> Vec<(EntityId, EntityId)> {
 /// The button: (its row's `available`, the press check taken).
 fn button(s: &BattleState) -> (bool, bool) {
     (s.ability_buttons(Team::Blue)[0].available, s.check_ability_button(Team::Blue, 0).is_ok())
+}
+
+/// Unit `id`'s saved column `col` (0 where the column is absent: the hide count before any hiding building ran).
+fn column(s: &BattleState, col: &str, id: EntityId) -> i64 {
+    let v: serde_json::Value = serde_json::from_slice(&s.save()).expect("a snapshot is JSON");
+    v["ents"][col][id.index as usize].as_i64().unwrap_or(0)
+}
+
+/// A hiding building's hide count (Entities::hide_ctr_ms): its HideTimeMs, 800 for a Tesla, once it is fully under.
+fn count(s: &BattleState, id: EntityId) -> i64 {
+    column(s, "hide_ctr_ms", id)
+}
+
+/// Presses blue's button and returns the target of the warp it makes (the run the save carries), the reds held on their
+/// points and the hero left alone; None when no warp is made within 40 ticks.
+fn warp_goes_to(s: &mut BattleState, reds: &[(EntityId, Vec2)]) -> Option<EntityId> {
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    let id = |x: &serde_json::Value| serde_json::from_value::<EntityId>(x.clone()).expect("an id");
+    for _ in 0..40 {
+        for (r, p) in reds {
+            if s.entity(*r).is_some() {
+                assert!(s.debug_set_pos(*r, *p));
+            }
+        }
+        s.tick();
+        let v: serde_json::Value = serde_json::from_slice(&s.save()).expect("a snapshot is JSON");
+        if let Some(run) = v["warps"]["runs"].as_array().and_then(|a| a.iter().find(|r| !r["back"].as_bool().unwrap_or(false))) {
+            return Some(id(&run["target"]));
+        }
+    }
+    None
 }
 
 /// (1) Plants: none reach a loaded block.
@@ -242,22 +286,23 @@ fn the_rank_adds_the_shield_so_a_mini_pekka_is_marked_before_a_dark_prince() {
     assert_eq!(marks(&s), vec![(hero, reds[0].0)], "15.535: the frozen table ranks by maximum hitpoints alone");
 }
 
-/// (5) Plants: warp_pick_takes_hidden (the hidden halves), warp_pick_buildings_dropped (the risen half).
+/// (5) Plants: warp_pick_takes_hidden (the fully-under halves), warp_pick_hidden_while_going_under (the going-under
+/// window), warp_pick_buildings_dropped (the risen half).
 #[test]
-fn a_tesla_is_the_mark_only_while_it_stands_above_ground() {
+fn a_tesla_is_the_mark_until_it_is_fully_under() {
     for (table, what) in TABLES {
         // The Tesla 7,200 from the hero, out of its reach (and of blue's king's): nothing for it to shoot, so it stays under
         // ground.
         let tesla_at = (3000, 13000);
         let (mut s, hero, reds) = scene(cfg_of(table, None), &[("Tesla", tesla_at)]);
         let tesla = reds[0].0;
-        assert!(s.entity(tesla).expect("the Tesla").hidden, "{what}: the scene: the Tesla is under ground");
-        assert_eq!((marks(&s), button(&s)), (vec![], (false, false)), "{what}: a hidden Tesla is no mark");
-        // A blue Knight beside it: the Tesla rises to it and is the mark.
+        assert_eq!((s.entity(tesla).expect("the Tesla").hidden, count(&s, tesla)), (true, 800), "{what}: the scene: the Tesla is fully under");
+        assert_eq!((marks(&s), button(&s)), (vec![], (false, false)), "{what}: a Tesla fully under is no mark");
+        // A blue Knight beside it, held there 40 ticks: the Tesla rises to it, is the mark, and is up past its UpTimeMs.
         let knight_at = n((3000, 11500));
         let knight = s.scenario_spawn_now(Team::Blue, "Knight", knight_at, None).expect("the blue Knight");
         let mut risen = None;
-        for f in 0..60 {
+        for f in 0..40 {
             hold(&mut s, hero, &reds);
             assert!(s.debug_set_pos(knight, knight_at));
             s.tick();
@@ -265,27 +310,39 @@ fn a_tesla_is_the_mark_only_while_it_stands_above_ground() {
             if !s.entity(tesla).expect("the Tesla").hidden {
                 risen.get_or_insert(f);
             }
-            if risen.is_some_and(|r| f >= r + 2) {
-                break;
-            }
         }
-        assert!(risen.is_some(), "{what}: the scene drifted: the Tesla never rose to the Knight");
+        assert!(risen.is_some_and(|r| r < 10) && !s.entity(tesla).expect("the Tesla").hidden, "{what}: the scene drifted: the Tesla is not up on the Knight ({risen:?})");
         assert_eq!((marks(&s), button(&s)), (vec![(hero, tesla)], (true, true)), "{what}: the risen Tesla is the mark");
-        // The Knight gone, the Tesla goes under again: the held mark stays, the press passes it over, nothing else to take.
+        // The Knight gone, the Tesla goes under on H. Going under (its count short of its HideTimeMs, 800) it is still the
+        // mark and the press takes it, H .. H + 15; fully under from H + 16, the held mark is passed over at the press and
+        // there is nothing else to take.
         assert!(s.debug_set_hp(knight, 0));
-        let mut under = false;
-        for _ in 0..200 {
+        let mut rows = Vec::new();
+        let (mut h, mut on_h) = (None, None);
+        for k in 0..60 {
             hold(&mut s, hero, &reds);
             s.tick();
             assert_buttons_agree(&s, Team::Blue);
-            if s.entity(tesla).expect("the Tesla").hidden {
-                under = true;
-                break;
+            let hidden = s.entity(tesla).expect("the Tesla").hidden;
+            if hidden && h.is_none() {
+                h = Some(k);
+                on_h = Some(BattleState::load(&s.save()).expect("the copy loads"));
             }
+            rows.push((hidden, count(&s, tesla), button(&s), marks(&s)));
         }
-        assert!(under, "{what}: the scene drifted: the Tesla never went under again");
-        assert_eq!(marks(&s), vec![(hero, tesla)], "{what}: the mark is held while its Tesla lives");
-        assert_eq!(button(&s), (false, false), "{what}: a held Tesla under ground is passed over at the press");
+        let h = h.unwrap_or_else(|| panic!("{what}: the scene drifted: the Tesla never went under again: {rows:?}"));
+        assert!(rows.len() > h + 16, "{what}: the scene drifted: the Tesla went under too late: {rows:?}");
+        for (k, r) in rows.iter().enumerate().skip(h).take(16) {
+            assert!(r.0 && r.1 < 800, "{what}: the scene drifted: H + {}: the Tesla not going under: {r:?}", k - h);
+            assert_eq!((&r.2, &r.3), (&(true, true), &vec![(hero, tesla)]), "{what}: H + {}: a Tesla going under is the mark and the button takes it", k - h);
+        }
+        assert_eq!((rows[h + 16].0, rows[h + 16].1), (true, 800), "{what}: the scene drifted: H + 16, the Tesla not fully under: {rows:?}");
+        assert_eq!(rows[h + 16].3, vec![(hero, tesla)], "{what}: H + 16: the mark is held while its Tesla lives");
+        assert_eq!(rows[h + 16].2, (false, false), "{what}: H + 16: a held Tesla fully under is passed over at the press");
+        // The warp takes its target at its trigger (the button's TriggerDelay, 200 ms, after the hero's start), so a press
+        // on H warps to the Tesla while it still goes under.
+        let mut c = on_h.expect("the copy on H");
+        assert_eq!(warp_goes_to(&mut c, &reds), Some(tesla), "{what}: a press on H warps to the Tesla going under");
     }
 }
 
@@ -335,5 +392,92 @@ fn a_battle_saved_while_a_cannon_is_the_mark_resumes_hash_for_hash() {
         let (a, b) = (s.entity(hero).expect("the hero"), l.entity(hero).expect("the loaded hero"));
         assert_eq!((a.target, a.pos), (Some(cannon), n((9000, 13000))), "{what}: the warp stood on the Cannon");
         assert_eq!((b.target, b.pos), (a.target, a.pos), "{what}: the loaded battle's warp");
+    }
+}
+
+/// (8) Plants: warp_pick_hidden_while_going_under (the going-under mark), warp_pick_takes_hidden (the press on post-tick
+/// 16), warp_pick_buildings_dropped.
+#[test]
+fn a_tesla_put_down_while_the_mark_searches_is_marked_before_a_knight_while_it_goes_under() {
+    for (table, what) in TABLES {
+        let (mut s, hero, _) = scene(cfg_of(table, None), &[]);
+        assert_eq!((marks(&s), button(&s)), (vec![], (false, false)), "{what}: no enemy to mark");
+        // A red Tesla put down under ground, its count running from 0 (nothing for it to shoot), and a red Knight, both
+        // 7,200 from the hero and out of everyone's reach, put down while the mark searches.
+        let reds = [("Tesla", n((3000, 13000))), ("Knight", n((15000, 13000)))].map(|(card, p)| (s.scenario_spawn_now(Team::Red, card, p, None).expect("a red unit"), p));
+        let (tesla, knight) = (reds[0].0, reds[1].0);
+        let (t, k) = (s.entity(tesla).expect("the Tesla"), s.entity(knight).expect("the Knight"));
+        assert_eq!((t.hidden, count(&s, tesla), t.max_hp, k.max_hp), (true, 0, 1182, 1766), "{what}: the scene: a Tesla put down under ground, below the Knight's maximum");
+        let mut rows = Vec::new();
+        let (mut on_1, mut on_16) = (None, None);
+        for f in 1..=20 {
+            hold(&mut s, hero, &reds);
+            s.tick();
+            assert_buttons_agree(&s, Team::Blue);
+            if f == 1 {
+                on_1 = Some(BattleState::load(&s.save()).expect("the copy loads"));
+            }
+            if f == 16 {
+                on_16 = Some(BattleState::load(&s.save()).expect("the copy loads"));
+            }
+            rows.push((f, s.entity(tesla).expect("the Tesla").hidden, count(&s, tesla), button(&s), marks(&s)));
+        }
+        assert!(rows.iter().all(|r| r.1), "{what}: the scene drifted: the Tesla rose: {rows:?}");
+        assert_eq!((rows[0].2, rows[14].2, rows[15].2), (50, 750, 800), "{what}: the scene drifted: the Tesla's count (fully under from post-tick 16): {rows:?}");
+        for r in &rows {
+            assert_eq!(r.4, vec![(hero, tesla)], "{what}: post-tick {}: the Tesla going under (1182) is the mark before the Knight (1766), and held", r.0);
+            assert_eq!(r.3, (true, true), "{what}: post-tick {}: the button", r.0);
+        }
+        assert_eq!(warp_goes_to(&mut on_1.expect("the copy on post-tick 1"), &reds), Some(tesla), "{what}: a press on post-tick 1 warps to the Tesla going under");
+        assert_eq!(
+            warp_goes_to(&mut on_16.expect("the copy on post-tick 16"), &reds),
+            Some(knight),
+            "{what}: a press on post-tick 16 passes over the held Tesla, fully under, and warps to the Knight"
+        );
+    }
+}
+
+/// (9) Plants: warp_pick_takes_waiting, warp_pick_filter_unread (the troops_max_hp half).
+#[test]
+fn a_formation_member_waiting_out_its_deploy_stagger_is_no_mark() {
+    for (table, what) in TABLES {
+        for (arm, waiting_marked) in [(None, false), (Some(WarpPickFilter::TroopsMaxHp), true)] {
+            let (mut s, hero, _) = scene(cfg_of(table, arm), &[]);
+            assert_eq!(marks(&s), vec![], "{what}: no enemy to mark");
+            // Red's Archers: two of equal maximum hitpoints, the second waiting out its SummonDeployDelay (100 ms) before
+            // its DeployTime starts; put down on the side that stands the waiting one further from the hero, where the
+            // rank's FURTHEST_TARGET would take it.
+            let tap = [(12000, 13000), (6000, 13000)]
+                .into_iter()
+                .map(n)
+                .find(|t| {
+                    let m = s.formation_preview(Team::Red, "Archer", *t).expect("the preview");
+                    m.len() == 2 && m[1].2 > m[0].2 && m[1].1.dist2(n(AT)) > m[0].1.dist2(n(AT))
+                })
+                .unwrap_or_else(|| panic!("{what}: the scene: neither side stands the waiting Archer further from the hero"));
+            s.spawn_unit(Team::Red, "Archer", tap, None).expect("the red Archers");
+            let mut seen = None;
+            for _ in 0..6 {
+                assert!(s.debug_set_pos(hero, n(AT)));
+                s.tick();
+                assert_buttons_agree(&s, Team::Blue);
+                if !marks(&s).is_empty() {
+                    seen = Some(marks(&s));
+                    break;
+                }
+            }
+            let seen = seen.unwrap_or_else(|| panic!("{what}: the scene drifted: no mark after the Archers"));
+            let archers: Vec<(EntityId, Vec2, i64)> = find_live(&s, Team::Red, "Archer").iter().map(|e| (e.id, e.pos, column(&s, "stagger_ms", e.id))).collect();
+            let standing: Vec<_> = archers.iter().filter(|a| a.2 == 0).collect();
+            let waiting: Vec<_> = archers.iter().filter(|a| a.2 > 0).collect();
+            assert_eq!((standing.len(), waiting.len()), (1, 1), "{what}: the scene: one Archer standing, one waiting out its stagger as the mark is taken: {archers:?}");
+            let (standing, waiting) = (standing[0], waiting[0]);
+            assert!(waiting.1.dist2(n(AT)) > standing.1.dist2(n(AT)), "{what}: the scene drifted: the waiting Archer is not the further: {archers:?}");
+            if waiting_marked {
+                assert_eq!(seen, vec![(hero, waiting.0)], "{what}: troops_max_hp marks the further Archer, waiting or not");
+            } else {
+                assert_eq!(seen, vec![(hero, standing.0)], "{what}: the Archer waiting out its stagger is no mark; the standing one is");
+            }
+        }
     }
 }
