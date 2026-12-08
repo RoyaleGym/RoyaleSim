@@ -16585,7 +16585,9 @@
     "character": "SpearGoblin",
     "count": 3,
     "radius_milli": 1500,
-    "deploy_time_ms": null
+    "deploy_time_ms": null,
+    "character2": "GoblinBrawler",
+    "count2": 1
    },
    "death_area_effect": null,
    "spawner": null,
@@ -49469,7 +49471,9 @@
     "character": "BabyDragon",
     "count": null,
     "radius_milli": null,
-    "deploy_time_ms": null
+    "deploy_time_ms": null,
+    "character2": "ElectroDragon",
+    "count2": null
    },
    "death_area_effect": null,
    "death_spawn_projectile": null,
@@ -55335,7 +55339,9 @@
     "character": "SpearGoblin",
     "count": 3,
     "radius_milli": 1500,
-    "deploy_time_ms": null
+    "deploy_time_ms": null,
+    "character2": "GoblinBrawler",
+    "count2": 1
    },
    "death_area_effect": null,
    "death_spawn_projectile": "GoblinProjectile",

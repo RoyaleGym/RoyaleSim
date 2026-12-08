@@ -3891,6 +3891,14 @@ def norm_unit(t: dict[str, Table], name: str, with_raw: bool = False) -> dict:
             "count": c["DeathSpawnCount"],
             "radius_milli": c["DeathSpawnRadius"],
             "deploy_time_ms": c["DeathSpawnDeployTime"],
+            # The second row (DeathSpawnCharacter2 / DeathSpawnCount2: the Goblin Party Hut's GoblinBrawler after its 3
+            # SpearGoblin; card.rs `SecondDeathSpawn`), written only on a row that sets it, so every other block is as
+            # before. The Hero Tombstone's, its first row's character again, is merged into the first below.
+            **(
+                {"character2": c.get("DeathSpawnCharacter2"), "count2": c.get("DeathSpawnCount2")}
+                if c.get("DeathSpawnCharacter2") is not None
+                else {}
+            ),
         },
         "death_area_effect": c["DeathAreaEffect"],
         # DeathSpawnProjectile: the NAME of a `projectiles` row the unit leaves where it dies (the
@@ -11245,6 +11253,9 @@ def tomb_button(h: Tables, form: str, group: dict, units: dict, card: dict) -> d
         rec["spawner"]["character"] = "Skeleton"
         rec["death_spawn"] = {**rec["death_spawn"], "character": "Skeleton",
                               "count": rec["death_spawn"]["count"] + count2}
+        # Its second row is the count merged above, not a row of its own.
+        rec["death_spawn"].pop("character2", None)
+        rec["death_spawn"].pop("count2", None)
         rec["action_graph"] = None
     # The tomb's start: its check for the active monster, its kill, the listener; the rest display.
     tstart = group_subactions(h, trow["OnStartingAction"], f"hero form {form} tomb start")

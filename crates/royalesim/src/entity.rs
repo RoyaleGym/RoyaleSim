@@ -790,6 +790,13 @@ impl Entities {
         self.alive.len()
     }
 
+    /// THE SIDE SLOT `i` WAS MADE FOR: its `team`, or its home side while a charm holds it on the other one
+    /// (`home_team`, the Super Elite Archer's charm). Its `team_seq` counts on this side.
+    #[inline]
+    pub fn home(&self, i: usize) -> crate::Team {
+        self.home_team.get(i).copied().flatten().unwrap_or(self.team[i])
+    }
+
     #[inline]
     pub fn is_alive(&self, id: EntityId) -> bool {
         let i = id.index as usize;

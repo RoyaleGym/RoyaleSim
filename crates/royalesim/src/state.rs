@@ -15519,7 +15519,11 @@ pub enum ScheduledAction {
 /// client_ring_slide instead of DEATH_SPAWN_LAYOUT (`fixed_slide_ring`).
 #[derive(Clone, Copy, Debug)]
 struct DeathSpawnRing {
+    /// Every member, both rows of a death spawn with a second row (card.rs `SecondDeathSpawn`).
     count: i32,
+    /// The members of the first row: `count` with no second row. Members from `first` on are the second row, laid by
+    /// `ring_member_deg` on the facing rings, after the first row's in creation order on every other layout.
+    first: i32,
     unit_radius: i32,
     flying: bool,
     facing: Vec2,
@@ -15539,6 +15543,25 @@ enum RingOrientation {
     /// A container whose fuse ended (the Skeleton Barrel's; `BattleState::release_fuse_end`):
     /// `container_slide_ring`, the ring in its owner's frame, x-mirrored by the arena half.
     Container,
+}
+
+/// THE ANGLE OF MEMBER `k` OF A FACING RING OF `n` (spawner.DEATH_SPAWN_LAYOUT's facing rings), from the ring's axis, in
+/// degrees: SpawnAngleShift plus `k + on` steps of 360 / n, `on` the measured member order (spawner.DEATH_SPAWN_RING_ORDER).
+/// A death spawn with a second row (card.rs `SecondDeathSpawn`, the Goblin Party Hut's GoblinBrawler; members `first` on)
+/// shares the ring, both rows dividing it by their joint count: the first row as above, the second from half a step past
+/// the opposite side of the first row's start (spawner.DEATH_SPAWN_SECOND_ROW = shared_ring_half_step_past_opposite, a
+/// hypothesis). With no second row (`first` = `n`) this is the one-row ring as it always ran.
+fn ring_member_deg(k: i32, n: i32, first: i32, angle_shift_deg: i32, on: i32) -> i32 {
+    let step = 360 / n;
+    // PLANT (regression, tests/event_robustness.rs) second_row_continues_ring: the second row takes the next places of
+    // the first row's ring instead.
+    #[cfg(not(clash_plant = "second_row_continues_ring"))]
+    if k >= first {
+        return angle_shift_deg + 180 + step / 2 + (k - first + on) * step;
+    }
+    #[cfg(clash_plant = "second_row_continues_ring")]
+    let _ = first;
+    angle_shift_deg + (k + on) * 360 / n
 }
 
 /// THE CONTAINER RING'S ANGLE LAW, one member (spawner.DEATH_SPAWN_PUSHBACK = client_ring_slide on a
@@ -15847,7 +15870,12 @@ pub struct DoomReading {
 #[derive(Clone, Copy, Debug)]
 pub struct EntityView<'a> {
     pub id: EntityId,
+    /// The side it fights for now: its home side, or the other one while a charm holds it (`home_team`).
     pub team: Team,
+    /// THE SIDE IT WAS MADE FOR (entity.rs `home_team`, `Entities::home`): `team` on every entity but a charmed one (the
+    /// Super Elite Archer's charm), which keeps its home side here while `team` names the other. Its `team_seq` counts
+    /// on this side, so the readers' uid (`uid`) and a crown tower's place in its side's tower list are read off it.
+    pub home_team: Team,
     pub kind: EntityKind,
     pub card: &'a str,
     /// Index of `card` in the CardDb (for bindings that must not look names up).
@@ -15999,6 +16027,20 @@ pub struct EntityView<'a> {
     /// puts down (a spawner's, a death spawn, a release) the level its parent gives it (`CardDb::unit_level`), a crown
     /// tower its tower level. py.rs ENTITY_FIELDS `level`.
     pub level: i32,
+}
+
+impl EntityView<'_> {
+    /// THE READERS' UID (py.rs ENTITY_FIELDS `uid`, `progress_json`, the `*_states` readers): the entity's spawn ordinal on
+    /// its home side, interleaved by that side. Never reused and never moved: a charm (`home_team`) changes the side it
+    /// fights for, not the uid, which was the other side's next one while the charm held (two live rows of one uid).
+    /// PLANT (regression, tests/event_robustness.rs) uid_from_current_team: the uid is read off the current side again.
+    pub fn uid(&self) -> i64 {
+        #[cfg(not(clash_plant = "uid_from_current_team"))]
+        let side = self.home_team;
+        #[cfg(clash_plant = "uid_from_current_team")]
+        let side = self.team;
+        i64::from(self.team_seq) * 2 + side as i64
+    }
 }
 
 /// spells.SCHEDULED_SPAWN_INVALID_POINT: how far inside each arena edge a scheduled area's point is clamped, native.
@@ -21108,7 +21150,7 @@ impl BattleState {
     ///
     /// Under spawner.DEATH_SLIDE_AIM = fixed_end_point, where each of those slides ends is `slide_ends`.
     fn death_spawn_points(&self, team: Team, pos: Vec2, ring: DeathSpawnRing) -> Vec<Vec2> {
-        let DeathSpawnRing { count, unit_radius, flying, facing, angle_shift_deg, radius, slide, orientation } = ring;
+        let DeathSpawnRing { count, first, unit_radius, flying, facing, angle_shift_deg, radius, slide, orientation } = ring;
         let arena = &self.cfg.arena;
         let r = radius.max(0) as i64;
         let points: Vec<Vec2> = match self.cfg.calib.death_spawn_layout {
@@ -21139,7 +21181,7 @@ impl BattleState {
                 let on = self.ring_step_on();
                 (0..n)
                     .map(|k| {
-                        let deg = angle_shift_deg + (k + on) * 360 / n;
+                        let deg = ring_member_deg(k, n, first, angle_shift_deg, on);
                         let (sn, cs) = (crate::formation::sin1024(deg) as i64, crate::formation::sin1024(deg + 90) as i64);
                         // rotate the unit facing by deg, scale to r: (ux cos - uy sin, ux sin + uy cos)
                         let rx = ((u.x as i64) * cs - (u.y as i64) * sn) * r / (ulen * 1024);
@@ -21171,7 +21213,7 @@ impl BattleState {
                 let on = self.ring_step_on();
                 (0..n)
                     .map(|k| {
-                        let deg = a + angle_shift_deg + (k + on) * 360 / n;
+                        let deg = a + ring_member_deg(k, n, first, angle_shift_deg, on);
                         // in whole native units (formation.rs `ring_offset_native`)
                         pos.add(crate::formation::ring_offset_native(r as i32, deg))
                     })
@@ -21494,9 +21536,10 @@ impl BattleState {
             if p.tag.uid == 0 {
                 p.tag.uid = next;
                 next += 1;
+                // The readers' uid (`EntityView::uid`): on the firer's home side, a charmed firer's too.
                 p.tag.firer_uid = p.firer.filter(|f| self.ents.is_alive(*f)).map(|f| {
                     let fi = f.index as usize;
-                    self.ents.team_seq[fi] * 2 + self.ents.team[fi] as u32
+                    self.ents.team_seq[fi] * 2 + self.ents.home(fi) as u32
                 });
             } else if advance {
                 p.tag.flown = p.tag.flown.saturating_add(1);
@@ -36245,6 +36288,7 @@ impl BattleState {
         let slide = slide && unit.kind == CardKind::Troop;
         let ring = DeathSpawnRing {
             count: ds.count,
+            first: ds.count,
             unit_radius: unit.collision_radius,
             flying: unit.is_flying(),
             facing: Vec2::default(),
@@ -38625,7 +38669,13 @@ impl BattleState {
                 // keeps DEATH_SPAWN_LAYOUT. Plant death_slide_on_a_building drops this line.
                 #[cfg(not(clash_plant = "death_slide_on_a_building"))]
                 let slide = slide && unit.kind == CardKind::Troop;
-                let ring = DeathSpawnRing { count: ds.count, unit_radius: unit.collision_radius, flying: unit.is_flying(), facing: axis, angle_shift_deg: shift, radius, slide, orientation: RingOrientation::Troop };
+                // A SECOND ROW (card.rs `SecondDeathSpawn`, the Goblin Party Hut's GoblinBrawler after its 3 SpearGoblin): its
+                // members are laid with the first row's, after them, on one ring of both rows' members (`ring_member_deg`,
+                // spawner.DEATH_SPAWN_SECOND_ROW), at the first row's radius and deploy time, each at the level its own
+                // ladder gives it. Never a death bomb (the loader refuses one beside a second row).
+                let second = ds.second.filter(|s2| s2.unit != u16::MAX);
+                let total = ds.count + second.map_or(0, |s2| s2.count);
+                let ring = DeathSpawnRing { count: total, first: ds.count, unit_radius: unit.collision_radius, flying: unit.is_flying(), facing: axis, angle_shift_deg: shift, radius, slide, orientation: RingOrientation::Troop };
                 // spawner.DEATH_SPAWN_AT_EMISSION_POINT = client16402_measured_list: a LISTED unit
                 // with a spawner puts every member on the point its periodic units come out at
                 // (`spawn_point`, through the one-member formation its timed waves use), all
@@ -38655,8 +38705,8 @@ impl BattleState {
                 // rider.DISMOUNT_POINT: an attached rider's death spawn at its mount's position plus its offset
                 // (`dismount_point`; the Goblin Giant's Spear Goblins), ahead of every other layout.
                 let points = match (self.dismount_point(i, unit.is_flying()), emission) {
-                    (Some(p), _) | (None, Some(p)) => vec![p; ds.count.max(1) as usize],
-                    (None, None) if listed => self.fixed_death_ring(team, self.ents.pos[i], ds.count, radius, unit.is_flying()),
+                    (Some(p), _) | (None, Some(p)) => vec![p; total.max(1) as usize],
+                    (None, None) if listed => self.fixed_death_ring(team, self.ents.pos[i], total, radius, unit.is_flying()),
                     (None, None) => self.death_spawn_points(team, self.ents.pos[i], ring),
                 };
                 // The slide each member of the fixed ring carries: from the death point out to
@@ -38767,7 +38817,14 @@ impl BattleState {
                     let slide_ticks = inset_moves.unwrap_or(slide_ticks);
                     let (slide_centre, slide_radius, slide_end) =
                         if inset_moves == Some(0) { (Vec2::default(), 0, Vec2::default()) } else { (slide_centre, slide_radius, slide_end) };
-                    spawned.push((team, self.ents.team_seq[i], k as u32, PendingSpawn { team, card: ds.unit, level, pos: p, deploy_ms, owner: None, stagger_ms: 0, slide_centre, slide_radius, slide_ticks, slide_end, acquire_delay: true, first_update, facing: member_facing, summon_x: None, morph_birth: false, cloned: copy_spawns, action_made: false, ring_rank: 0, source: self.ents.producer(i) }));
+                    // Member k of the second row: its own unit, at the level the dying unit gives that unit.
+                    let (card, level) = match second {
+                        Some(s2) if k as i32 >= ds.count => {
+                            (s2.unit, self.cfg.cards.unit_level(self.ents.card[i], s2.unit, None, self.ents.level[i]).expect("second death spawn level validated at deploy"))
+                        }
+                        _ => (ds.unit, level),
+                    };
+                    spawned.push((team, self.ents.team_seq[i], k as u32, PendingSpawn { team, card, level, pos: p, deploy_ms, owner: None, stagger_ms: 0, slide_centre, slide_radius, slide_ticks, slide_end, acquire_delay: true, first_update, facing: member_facing, summon_x: None, morph_birth: false, cloned: copy_spawns, action_made: false, ring_rank: 0, source: self.ents.producer(i) }));
                 }
             }
             // THE DEATH SPAWN OF A BUFF THE DYING UNIT CARRIES (status.rs `BuffDeathSpawn`: the Mother Witch's VoodooCurse
@@ -43812,6 +43869,7 @@ impl BattleState {
         EntityView {
             id: e.id_of(i),
             team: e.team[i],
+            home_team: e.home(i),
             kind: e.kind[i],
             card: &self.cfg.cards.get(e.card[i]).name,
             card_idx: e.card[i],
@@ -48216,12 +48274,14 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
                 // ~~... volley~~ -- a splash shot's own layers and pushback (still format 20) added `shot_splash` after it.
                 // ~~... shot_splash~~ -- the client's 0-based level indexes (still format 20) added
                 // `spawn_shield_pct` after it.
+                // ~~... spawn_shield_pct~~ -- a troop's or building's shot's unit (still format 20) added `shot_spawn`
+                // after it.
                 // That keeps the strip itself working and does NOT make a format-3 blob load:
                 // `unit_name`, declared second, is in the head this leaves, and format 3 never
                 // printed it, so the rebuilt text cannot match a format-3 fingerprint and every
                 // such blob is refused below as saved against different card data.
                 let tail = format!(
-                    ", ignore_pushback: {}, spell: None, summon_only: false, stop_movement_after_ms: {}, wait_ms: {}, hide: {:?}, spawner: {:?}, death_spawn: {:?}, charge: {:?}, jump: {:?}, level_base: {:?}, formation: {:?}, projectile_start_radius: {}, kamikaze: {}, attack_buff: {:?}, projectile_homing: {}, death_area_effect: {:?}, death_spawn_pushback: {}, dash: {:?}, reflect: {:?}, range_shot: {:?}, multiple_projectiles: {}, custom_first_projectile: {:?}, multiple_targets: {}, all_targets_hit: {}, deploy_projectile: {:?}, load_first_hit: {}, variable_damage: {:?}, attack_pushback: {}, special: {:?}, death_projectile: {:?}, deploy_area_effect: {:?}, spawn_area_effect: {:?}, hovering: {}, minimum_range: {}, spark: {:?}, projectile_area: {:?}, life_state: {:?}, invisible_when_idle: {:?}, spawn_pathfind: {:?}, can_deploy_on_enemy_side: {}, mana: {:?}, omit_from_starting_hand: {}, attach: {:?}, target_only_troops: {}, deprioritize_buff: {:?}, summon_members: {:?}, summon_offsets_x_mirrored: {}, attack_select: {:?}, ignore_buffs: {:?}, attack_buff_first: {}, enchant: {:?}, transform_at_hp: {:?}, parry: {:?}, kamikaze_time_ms: {}, death_pushback: {}, ignore_clone: {}, projectile_y_offset: {}, evo: {:?}, form_of: {:?}, ability: {:?}, idle_buff: {:?}, idle_area: {:?}, deploy_spawn_area: {:?}, combo: {:?}, override_attack_finish: {}, chain_hit: {:?}, ramp: {:?}, avoidance_as_obstacle: {}, row_attacks_ground: {}, row_attacks_air: {}, inert_attack_row: {}, volley: {:?}, shot_splash: {:?}, spawn_shield_pct: {} }}",
+                    ", ignore_pushback: {}, spell: None, summon_only: false, stop_movement_after_ms: {}, wait_ms: {}, hide: {:?}, spawner: {:?}, death_spawn: {:?}, charge: {:?}, jump: {:?}, level_base: {:?}, formation: {:?}, projectile_start_radius: {}, kamikaze: {}, attack_buff: {:?}, projectile_homing: {}, death_area_effect: {:?}, death_spawn_pushback: {}, dash: {:?}, reflect: {:?}, range_shot: {:?}, multiple_projectiles: {}, custom_first_projectile: {:?}, multiple_targets: {}, all_targets_hit: {}, deploy_projectile: {:?}, load_first_hit: {}, variable_damage: {:?}, attack_pushback: {}, special: {:?}, death_projectile: {:?}, deploy_area_effect: {:?}, spawn_area_effect: {:?}, hovering: {}, minimum_range: {}, spark: {:?}, projectile_area: {:?}, life_state: {:?}, invisible_when_idle: {:?}, spawn_pathfind: {:?}, can_deploy_on_enemy_side: {}, mana: {:?}, omit_from_starting_hand: {}, attach: {:?}, target_only_troops: {}, deprioritize_buff: {:?}, summon_members: {:?}, summon_offsets_x_mirrored: {}, attack_select: {:?}, ignore_buffs: {:?}, attack_buff_first: {}, enchant: {:?}, transform_at_hp: {:?}, parry: {:?}, kamikaze_time_ms: {}, death_pushback: {}, ignore_clone: {}, projectile_y_offset: {}, evo: {:?}, form_of: {:?}, ability: {:?}, idle_buff: {:?}, idle_area: {:?}, deploy_spawn_area: {:?}, combo: {:?}, override_attack_finish: {}, chain_hit: {:?}, ramp: {:?}, avoidance_as_obstacle: {}, row_attacks_ground: {}, row_attacks_air: {}, inert_attack_row: {}, volley: {:?}, shot_splash: {:?}, spawn_shield_pct: {}, shot_spawn: {:?} }}",
                     c.ignore_pushback,
                     c.stop_movement_after_ms,
                     c.wait_ms,
@@ -48294,7 +48354,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
                     c.inert_attack_row,
                     c.volley,
                     c.shot_splash,
-                    c.spawn_shield_pct
+                    c.spawn_shield_pct,
+                    c.shot_spawn
                 );
                 let d = format!("{c:?}");
                 d.strip_suffix(&tail).map(|head| format!("{head} }}")).ok_or_else(|| bad("CardDef Debug layout changed; the v3 fingerprint cannot be rebuilt"))
@@ -49383,13 +49444,20 @@ impl BattleState {
             || snap.effects.enchants.iter().any(|(_, en)| cards.cards.get(en.card as usize).map_or(true, |c| c.enchant.is_none()))
             || snap.ents.enchant_picks.iter().zip(&snap.ents.card).any(|(picks, c)| !picks.is_empty() && cards.cards.get(*c as usize).map_or(true, |c| c.enchant.is_none()))
             // A scheduled transformation names an entity of the table and a row of this card data, and a live
-            // entity's card must carry that transformation.
+            // entity's card must carry that transformation: its health trigger's row, or a timed stage still to come on
+            // the row it stands as (card.rs `CardDb::stage_pending_on`, the Goblin Rocket Silo's chain, scheduled whole at
+            // its creation by `spawn_with`).
+            // PLANT (regression, tests/event_robustness.rs) load_refuses_stage_transform: a silo saved before its last
+            // change is refused as inconsistent again.
             || snap.scheduled.iter().any(|s| match s.action {
                 ScheduledAction::Transform { entity, into, .. } => {
+                    let stage = |cur: u16| cfg!(not(clash_plant = "load_refuses_stage_transform")) && cards.stage_pending_on(cur, into);
                     (entity.index as usize) >= n
                         || (into as usize) >= cards.cards.len()
-                        || (snap.ents.is_alive(entity)
-                            && cards.cards.get(snap.ents.card[entity.index as usize] as usize).and_then(|c| c.transform_at_hp).map(|t| t.unit) != Some(into))
+                        || (snap.ents.is_alive(entity) && {
+                            let cur = snap.ents.card[entity.index as usize];
+                            cards.cards.get(cur as usize).and_then(|c| c.transform_at_hp).map(|t| t.unit) != Some(into) && !stage(cur)
+                        })
                 }
                 // A delayed hit or buff names an entity of the table, and a buff a row of this card data's table.
                 ScheduledAction::Damage { target, .. } => (target.index as usize) >= n,

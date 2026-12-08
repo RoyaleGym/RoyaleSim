@@ -2496,6 +2496,22 @@ pub struct DeathSpawnDef {
     /// DeathSpawnDeployTime: overrides the unit's own DeployTime. None: calibration
     /// spawner.DEATH_SPAWN_DEPLOY_TIME_DEFAULT.
     pub deploy_time_ms: Option<i32>,
+    /// DeathSpawnCharacter2 / DeathSpawnCount2 (`SecondDeathSpawn`, the Goblin Party Hut's GoblinBrawler): a second row
+    /// the same death releases after the first, on the first row's ring (state.rs `phase_reap`). None on every other
+    /// row, and on every row of a table written before the extractor carried the two columns.
+    pub second: Option<SecondDeathSpawn>,
+}
+
+/// THE SECOND ROW OF A DEATH SPAWN (characters.csv / buildings.csv DeathSpawnCharacter2, DeathSpawnCount2): `count` of
+/// `unit` (a `summon_only` record, or a card serving as the unit), released after the first row's members, at the same
+/// level law, radius and deploy time. Its place on the ring is calibration spawner.DEATH_SPAWN_SECOND_ROW. The one
+/// loaded row that carries a second row of its own is the Goblin Party Hut (3 SpearGoblin, then 1 GoblinBrawler); the
+/// Hero Tombstone's, which names its first row's character again, is merged into the first by the extractor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SecondDeathSpawn {
+    /// The unit's CardDb index; u16::MAX until resolved.
+    pub unit: u16,
+    pub count: i32,
 }
 
 /// A CHARGE (characters.csv ChargeRange / DamageSpecial / ChargeSpeedMultiplier;
@@ -3753,6 +3769,10 @@ pub struct CardDef {
     /// wants (the Evo P.E.K.K.A.'s kill-heal sizes its victim by the victim row's ShieldHitpoints at the block's level,
     /// state.rs `kill_heals`) and what a hero's press sets its shield from (state.rs, `AbilityAction::SetShield`).
     pub spawn_shield_pct: i32,
+    /// THE UNIT THE CARD'S OWN SHOT PUTS DOWN WHERE IT LANDS (projectiles.csv SpawnCharacter on the card's Projectile; the
+    /// Barbarian Launcher's Barbarian, `ShotSpawnDef`; combat.rs `step_projectiles`). None on every other card; an
+    /// evolved form's block (the Evo Mortar's, `EvoDef::shot_spawn`) is read in its place (`CardDef::shot_unit`).
+    pub shot_spawn: Option<ShotSpawnDef>,
     // ^ THE POST-FORMAT-3 TAIL IS DECLARED LAST ON PURPOSE (in declared order; new fields
     // append here in landing order). state.rs `migrate_v3` rebuilds the FORMAT-3 card
     // fingerprint by stripping the fields added after format 3 off the END of this
@@ -3770,6 +3790,13 @@ impl CardDef {
     #[inline]
     pub fn is_flying(&self) -> bool {
         self.flying_height > 0
+    }
+
+    /// THE UNIT ONE OF THIS RECORD'S SHOTS PUTS DOWN WHERE IT LANDS, if any (combat.rs `step_projectiles`): an evolved
+    /// form's own block (the Evo Mortar's Goblin, `EvoDef::shot_spawn`), else the card's (the Barbarian Launcher's
+    /// Barbarian, `shot_spawn`). One a shot, never both.
+    pub fn shot_unit(&self) -> Option<ShotSpawnDef> {
+        self.evo.as_ref().and_then(|v| v.shot_spawn).or(self.shot_spawn)
     }
 
     /// The forms of a VARIANT card (`SpellShape::Variant`, the Spirit Empress), None on every other card.
@@ -3927,6 +3954,12 @@ struct RawProjectileObj {
     /// projectiles ApplyBuffBeforeDamage (`CardDef::attack_buff_first`; the Mother Witch's VoodooProjectile). Written
     /// on the 15.535 rows only; absent reads false.
     apply_buff_before_damage: Option<bool>,
+    /// projectiles.csv SpawnCharacter, SpawnCharacterDeployTime, SpawnCharacterCount and SpawnCharacterLevelIndex: the
+    /// unit the shot puts down where it lands (`CardDef::shot_spawn`, the Barbarian Launcher's Barbarian).
+    spawn_character: Option<String>,
+    spawn_character_deploy_time_ms: Option<i32>,
+    spawn_character_count: Option<i32>,
+    spawn_character_level_index: Option<i32>,
 }
 
 #[derive(Deserialize)]
@@ -5272,6 +5305,10 @@ struct RawDeathSpawn {
     count: Option<i32>,
     radius_milli: Option<i32>,
     deploy_time_ms: Option<i32>,
+    /// DeathSpawnCharacter2 / DeathSpawnCount2 (`DeathSpawnDef::second`): written by tools/extract_cards.py only on a
+    /// row that sets the character, so absent on every other row.
+    character2: Option<String>,
+    count2: Option<i32>,
 }
 
 /// Which mechanic of a card needs a unit loaded (`CardDb::from_json_str`).
@@ -5285,6 +5322,10 @@ enum UnitUse {
     Spawner2,
     /// The DeathSpawn* block.
     DeathSpawn,
+    /// The DeathSpawn* block's second row (`DeathSpawnDef::second`, the Goblin Party Hut's GoblinBrawler).
+    DeathSpawn2,
+    /// A troop's or building's own shot's SpawnCharacter (`CardDef::shot_spawn`, the Barbarian Launcher's Barbarian).
+    ShotSpawn,
     /// DeathAreaEffect: an area effect the death releases. NOT a unit -- it resolves
     /// against the file's `area_effect_objects` table into the card's own
     /// `death_area_effect` block, and a card whose area the loader refuses goes the
@@ -5463,6 +5504,9 @@ pub enum UnitRef {
     /// The row stage k of a timed transformation chain turns the unit into (`StageDef::unit`, the Goblin Rocket Silo's).
     /// The entity stays the same one, as a `Transform`'s.
     Stage(u8),
+    /// The unit a troop's or building's own shot puts down where it lands (`CardDef::shot_spawn`, the Barbarian
+    /// Launcher's Barbarian). The Evo Mortar's, an evolved form's block, is an `EvoUnit`.
+    ShotSpawn,
 }
 
 impl UnitRef {
@@ -5487,6 +5531,7 @@ impl UnitRef {
             UnitRef::EvoUnit(_) => "an evolved form's unit",
             UnitRef::DeploySpawn(_) => "a deploy spawn area's unit",
             UnitRef::Stage(_) => "a timed transformation's row",
+            UnitRef::ShotSpawn => "a shot's spawn",
         }
     }
 }
@@ -8832,6 +8877,7 @@ fn stat_less(name: String, rarity: String, elixir: i32) -> CardDef {
         count: 1,
         shield_hitpoints: 0,
         spawn_shield_pct: 100,
+        shot_spawn: None,
         crown_tower_damage_percent: 100,
         death_damage: 0,
         death_damage_radius: 0,
@@ -10327,7 +10373,7 @@ fn rider_shape(c: &CardDef, leaves: bool, unit: &str) -> Result<(), String> {
     if leaves || c.death_damage > 0 {
         return refuse("leaves something on the board of its own besides its dismount (a spawn, an area, a projectile or a death blow)".into());
     }
-    if let Some(ds) = c.death_spawn.filter(|ds| ds.count != 1) {
+    if let Some(ds) = c.death_spawn.filter(|ds| ds.count != 1 || ds.second.is_some()) {
         return refuse(format!("leaves {} units where it dies", ds.count));
     }
     if c.charge.is_some() || c.jump.is_some() || c.dash.is_some() || c.special.is_some() {
@@ -10346,7 +10392,7 @@ fn rider_shape(c: &CardDef, leaves: bool, unit: &str) -> Result<(), String> {
 /// units cannot load anyway (`from_json_str`), so both cards end up rejected -- but
 /// AFTER the push, which keeps the format-3 card list (state.rs `migrate_v3`)
 /// intact: the earlier loader ran the Balloon as a plain flyer.
-fn convert_death_spawn(raw: Option<RawDeathSpawn>) -> Result<Option<(DeathSpawnDef, String)>, String> {
+fn convert_death_spawn(raw: Option<RawDeathSpawn>) -> Result<Option<(DeathSpawnDef, String, Option<String>)>, String> {
     let Some(b) = raw else { return Ok(None) };
     let Some(unit) = b.character else {
         if b.count.is_some() || b.radius_milli.is_some() || b.deploy_time_ms.is_some() {
@@ -10358,7 +10404,25 @@ fn convert_death_spawn(raw: Option<RawDeathSpawn>) -> Result<Option<(DeathSpawnD
     if count < 1 || b.radius_milli.is_some_and(|r| r < 0) || b.deploy_time_ms.is_some_and(|d| d < 0) {
         return Err(format!("death_spawn {unit}: DeathSpawnCount {count} / DeathSpawnRadius {:?} / DeathSpawnDeployTime {:?} out of range", b.radius_milli, b.deploy_time_ms));
     }
-    Ok(Some((DeathSpawnDef { unit: u16::MAX, count, radius: b.radius_milli.map(milli), deploy_time_ms: b.deploy_time_ms }, unit)))
+    // THE SECOND ROW (DeathSpawnCharacter2): its count blank reads 1, as the first row's does; a count with no character
+    // is a data error, as the first row's is.
+    // PLANT (regression, tests/event_robustness.rs) death_spawn_second_unread: the second row is dropped again.
+    #[cfg(not(clash_plant = "death_spawn_second_unread"))]
+    let second = match (b.character2, b.count2) {
+        (None, None) => None,
+        (None, Some(n)) => return Err(format!("death_spawn {unit}: DeathSpawnCount2 {n} but no DeathSpawnCharacter2")),
+        (Some(u2), n) => {
+            let n = n.unwrap_or(1);
+            if n < 1 {
+                return Err(format!("death_spawn {unit}: DeathSpawnCount2 {n} out of range"));
+            }
+            Some((SecondDeathSpawn { unit: u16::MAX, count: n }, u2))
+        }
+    };
+    #[cfg(clash_plant = "death_spawn_second_unread")]
+    let second: Option<(SecondDeathSpawn, String)> = None;
+    let def = DeathSpawnDef { unit: u16::MAX, count, radius: b.radius_milli.map(milli), deploy_time_ms: b.deploy_time_ms, second: second.as_ref().map(|s| s.0) };
+    Ok(Some((def, unit, second.map(|s| s.1))))
 }
 
 /// The CHARGE half of the loader: the `charge` block is all-or-nothing. A block with
@@ -11002,7 +11066,10 @@ fn convert_death_bomb(raw: &RawCard, fuse_ms: i32, damage: i32, radius_milli: i3
     };
     let mut needs: UnitNeeds = Vec::new();
     if with_spawn {
-        let (ds, unit) = convert_death_spawn(raw.death_spawn.clone())?.ok_or("a container's death_spawn block names no DeathSpawnCharacter")?;
+        let (ds, unit, second) = convert_death_spawn(raw.death_spawn.clone())?.ok_or("a container's death_spawn block names no DeathSpawnCharacter")?;
+        if second.is_some() {
+            return Err("a container's second death spawn row is not simulated".into());
+        }
         c.death_spawn = Some(ds);
         // A blank (or a 2018 row, which never carries the key) is false, as in `convert`.
         #[cfg(not(clash_plant = "death_spawn_pushback_unread"))]
@@ -11263,6 +11330,8 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
     let mut spark: Option<SparkDef> = None;
     let mut chain_hit: Option<ChainHitDef> = None;
     let mut projectile_area_need: Option<String> = None;
+    let mut shot_spawn_need: Option<String> = None;
+    let mut shot_spawn: Option<ShotSpawnDef> = None;
     let projectile = match raw.projectile {
         None | Some(serde_json::Value::Null) => None,
         Some(serde_json::Value::Object(o)) => {
@@ -11306,6 +11375,23 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
             #[cfg(not(clash_plant = "projectile_area_unread"))]
             if let Some(a) = &p.spawn_area_effect_object {
                 projectile_area_need = Some(a.clone());
+            }
+            // THE UNIT THE SHOT PUTS DOWN (projectiles.csv SpawnCharacter on a troop's or building's own shot: the
+            // Barbarian Launcher's BarbarianLauncherProjectile puts a Barbarian down, deploying 200 ms): one per shot,
+            // where it lands, as the Evo Mortar's Goblin (`ShotSpawnDef`). A count past one or a level index is a
+            // shape no loaded shot has, refused rather than run as one plain unit.
+            // PLANT (regression, tests/event_robustness.rs) shot_spawn_unread: the column is dropped again.
+            #[cfg(not(clash_plant = "shot_spawn_unread"))]
+            if let Some(u) = p.spawn_character.as_ref().filter(|u| !u.is_empty()) {
+                if p.spawn_character_count.is_some_and(|n| n != 1) || p.spawn_character_level_index.is_some() {
+                    return Err(format!("projectile: its spawn of {u} counts {:?} at level index {:?}; only one unit at the shot's level is simulated", p.spawn_character_count, p.spawn_character_level_index));
+                }
+                let deploy_ms = p.spawn_character_deploy_time_ms.unwrap_or(0);
+                if deploy_ms < 0 {
+                    return Err(format!("projectile: its spawn of {u} deploys {deploy_ms} ms"));
+                }
+                shot_spawn_need = Some(u.clone());
+                shot_spawn = Some(ShotSpawnDef { unit: FormUnit { unit: u16::MAX }, deploy_ms });
             }
             Some(ProjectileDef {
                 speed: p.speed.ok_or("projectile without speed")?,
@@ -11483,8 +11569,14 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
     if let Some((_, u)) = &attach {
         units.push((UnitUse::Attach, u.clone()));
     }
-    if let Some((_, u)) = &death_spawn {
+    if let Some((_, u, u2)) = &death_spawn {
         units.push((UnitUse::DeathSpawn, u.clone()));
+        if let Some(u2) = u2 {
+            units.push((UnitUse::DeathSpawn2, u2.clone()));
+        }
+    }
+    if let Some(u) = &shot_spawn_need {
+        units.push((UnitUse::ShotSpawn, u.clone()));
     }
     if let Some(aeo) = &raw.death_area_effect {
         units.push((UnitUse::DeathAreaEffect, aeo.clone()));
@@ -11744,6 +11836,7 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
         count: raw.count.unwrap_or(1).max(1),
         shield_hitpoints: raw.shield_hitpoints.unwrap_or(0),
         spawn_shield_pct: 100,
+        shot_spawn,
         crown_tower_damage_percent: raw.crown_tower_damage_percent.unwrap_or(100),
         death_damage: raw.death_damage.unwrap_or(0),
         death_damage_radius: milli(raw.death_damage_radius_milli.unwrap_or(0)),
@@ -11760,7 +11853,7 @@ fn convert(raw: RawCard, buffs: &mut BuffTable, ctx: &LoadCtx) -> Result<Convert
         summon_only: false,
         hide,
         spawner: spawner.map(|(d, _)| d),
-        death_spawn: death_spawn.map(|(d, _)| d),
+        death_spawn: death_spawn.map(|(d, _, _)| d),
         charge,
         jump,
         level_base,
@@ -12712,6 +12805,19 @@ impl CardDb {
                 }
                 // A transformation turns the unit into a ROW the card owns, never into a playable card: the name of
                 // a card that serves as the unit (`CardDef::unit_name`) is refused here.
+                // A DEATH SPAWN'S SECOND ROW beside a death bomb (either row's unit one) is a shape no row has: `phase_reap`
+                // releases a bomb alone.
+                Ok(u) if which == UnitUse::DeathSpawn2
+                    && (db.cards[u as usize].death_bomb_fuse_ms().is_some()
+                        || db.cards[spell_idx as usize].death_spawn.map(|d| d.unit).filter(|&f| f != u16::MAX).is_some_and(|f| db.cards[f as usize].death_bomb_fuse_ms().is_some())) =>
+                {
+                    unloadable.push((spell_idx, format!("units.{unit}: a death spawn's second row beside a death bomb is not simulated")));
+                }
+                // A SHOT'S UNIT is a troop (the Barbarian Launcher's Barbarian, the Evo Mortar's Goblin): a building or a
+                // death bomb put down by a shot is a shape nothing measured.
+                Ok(u) if which == UnitUse::ShotSpawn && (db.cards[u as usize].kind != CardKind::Troop || db.cards[u as usize].death_bomb_fuse_ms().is_some()) => {
+                    unloadable.push((spell_idx, format!("units.{unit}: a shot's unit that is not a troop is not simulated")));
+                }
                 Ok(u) if (which == UnitUse::Transform || which == UnitUse::Stage) && !db.cards[u as usize].summon_only => {
                     unloadable.push((spell_idx, format!("units.{unit}: a transformation into a playable card is not simulated")));
                 }
@@ -12736,6 +12842,12 @@ impl CardDb {
                         UnitUse::Spawner => card.spawner.as_mut().expect("spawner block present").unit = u,
                         UnitUse::Spawner2 => card.spawner.as_mut().expect("spawner block present").unit2 = Some(u),
                         UnitUse::DeathSpawn => card.death_spawn.as_mut().expect("death_spawn block present").unit = u,
+                        UnitUse::DeathSpawn2 => {
+                            if let Some(s2) = card.death_spawn.as_mut().and_then(|d| d.second.as_mut()) {
+                                s2.unit = u;
+                            }
+                        }
+                        UnitUse::ShotSpawn => card.shot_spawn.as_mut().expect("shot_spawn present").unit = FormUnit { unit: u },
                         UnitUse::SecondSummon => card.formation.second_summon.as_mut().expect("second_summon present").unit = u,
                         UnitUse::DeathProjectileRelease => {
                             if let Some(SpellDef { shape: SpellShape::Projectile { spawn: Some(sp), .. }, .. }) = card.death_projectile.as_mut() {
@@ -13364,6 +13476,12 @@ impl CardDb {
             // AN EVOLVED FORM'S AREA ON HIT (characters AreaEffectOnHit; the Evo Royal Giant's Freeze, inert on 15.535.29) is
             // dropped: no unit of the form's, and combat.AREA_EFFECT_ON_HIT reads a base card's own-troop area alone.
             if which == UnitUse::HitAreaEffect {
+                continue;
+            }
+            // THE EVO MORTAR'S SHOT'S UNIT is its block's (`shot_spawn_block`, read below as `EvoDef::shot_spawn`): the
+            // card-level copy the shot's own row gave is dropped, so one shot puts one Goblin down.
+            if which == UnitUse::ShotSpawn && extra.evo_shot_spawn.is_some() {
+                c.shot_spawn = None;
                 continue;
             }
             // THE EVO GOBLIN BARREL'S GOBLINS: its barrel's, a loaded troop found by name.
@@ -15790,6 +15908,16 @@ impl CardDb {
         })
     }
 
+    /// IS A TIMED STAGE INTO ROW `into` STILL TO COME FOR A UNIT STANDING AS RECORD `cur` (state.rs `load_with`'s check of
+    /// a saved `ScheduledAction::Transform`)? True when some card's chain (`CardDef::stages`, the Goblin Rocket Silo's)
+    /// has a stage into `into` and `cur` is that card or the row of a stage before it: a silo saved before its first change
+    /// holds both changes, one saved as GoblinRocketSilo1 the second.
+    pub fn stage_pending_on(&self, cur: u16, into: u16) -> bool {
+        self.cards.iter().enumerate().any(|(d, c)| {
+            c.stages.iter().position(|s| s.unit == into).is_some_and(|k| d == cur as usize || c.stages[..k].iter().any(|s| s.unit == cur))
+        })
+    }
+
     /// IS RECORD `idx` ONE A HERO STANDS AS WHILE ITS BUTTON'S EFFECT RUNS, beside its form's own (state.rs
     /// `rebind_unit`), and one that carries no button of its own? The Hero Bowler's siege row (`SiegeDef::unit`) and
     /// the Hero Wizard's air row (`GroundToAir`'s `unit`): a saved battle's live hero may stand as one (state.rs
@@ -16066,7 +16194,8 @@ impl CardDb {
                 | UnitRef::AbilityUnit
                 | UnitRef::EvoUnit(_)
                 | UnitRef::DeploySpawn(_)
-                | UnitRef::Stage(_) => self.unit_level(idx, unit, level_index, level)?,
+                | UnitRef::Stage(_)
+                | UnitRef::ShotSpawn => self.unit_level(idx, unit, level_index, level)?,
                 // A variant's form is a card of its own, played at the same unified level: checked whole (its own
                 // units included) by the walk below, at that level. A form is never itself a variant (the loader
                 // refuses one).
@@ -16271,6 +16400,15 @@ impl CardDb {
         for (k, st) in c.stages.iter().enumerate() {
             out.push((UnitRef::Stage(k as u8), st.unit, None));
         }
+        // After them, so no earlier block's place moves: a death spawn's second row (the Goblin Party Hut's GoblinBrawler),
+        // a death spawn as the first row is, and the unit a troop's or building's own shot puts down (the Barbarian
+        // Launcher's Barbarian).
+        if let Some(s2) = c.death_spawn.and_then(|d| d.second) {
+            out.push((UnitRef::DeathSpawn, s2.unit, None));
+        }
+        if let Some(ss) = c.shot_spawn {
+            out.push((UnitRef::ShotSpawn, ss.unit.unit, None));
+        }
         out
     }
 
@@ -16319,6 +16457,7 @@ impl CardDb {
                 // An area that lost a unit goes whole, as a spell's schedule does.
                 UnitRef::DeploySpawn(_) => card.deploy_spawn_area = None,
                 UnitRef::Stage(_) => card.stages.clear(),
+                UnitRef::ShotSpawn => card.shot_spawn = None,
             }
         }
         let card = &mut self.cards[idx as usize];

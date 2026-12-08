@@ -113,6 +113,9 @@ numbering. `buffs` lists what is on the unit as `[name, milliseconds left]` pair
 a unit can carry under the card table, sorted, and `buff_kinds_digest()` is its short hash. Some names join several of
 the table's buffs with `|`, where the table gives them identical values, so split a name on `|` for the buffs in it.
 Two identical buffs that an `IgnoreBuff` list tells apart (it names one and not the other) stay separate names.
+A unit's `uid` is never reused and never changes. A unit charmed to the other side (the Super Elite Archer's charm)
+keeps its `uid`, and a charmed crown tower keeps its `tower_slot`; only `team` names the side it fights for until
+the charm ends.
 
 **More per player.** `state_json(extra=True)` adds three player fields. `queue` lists the draw queue in order.
 `ability_uids` gives the live carrier's UID for each ability button, or null when there is no carrier.

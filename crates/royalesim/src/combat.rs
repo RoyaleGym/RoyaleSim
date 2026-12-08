@@ -1591,7 +1591,7 @@ pub fn fire(
             bonus: 0,
             bonus_crown: 0,
             carrier: None,
-            release: (card.projectile_area.is_some() || card.evo.as_ref().is_some_and(|v| v.shot_spawn.is_some())).then(|| (ents.card[a], ents.level[a])),
+            release: (card.projectile_area.is_some() || card.shot_unit().is_some()).then(|| (ents.card[a], ents.level[a])),
             buff_first: false,
             src_level: ents.level[a],
             enchant: None,
@@ -2001,7 +2001,7 @@ pub fn fire(
             bonus: if carrier.is_some() { 0 } else { direct.hit },
             bonus_crown: if carrier.is_some() { 0 } else { direct.crown },
             carrier,
-            release: (card.projectile_area.is_some() || card.evo.as_ref().is_some_and(|v| v.shot_spawn.is_some())).then(|| (ents.card[a], ents.level[a])),
+            release: (card.projectile_area.is_some() || card.shot_unit().is_some()).then(|| (ents.card[a], ents.level[a])),
             buff_first: card.attack_buff_first,
             src_level: ents.level[a],
             enchant: None,
@@ -3429,11 +3429,12 @@ pub fn step_projectiles(
             let ahead = cards.get(card).projectile_area_ahead * crate::spell::forward_dy(p.team);
             areas.push(crate::spell::AreaRelease { team: p.team, card, level, pos: Vec2::new(p.aim.x, p.aim.y + ahead), target: Some(p.target), part: None });
         }
-        // THE UNIT THE SHOT PUTS DOWN (card.rs `ShotSpawnDef`, the Evo Mortar's Goblin): one, where it landed, released
-        // this tick at the firer's level on the unit's ladder (state.rs `phase_projectile`: on this frame, inert on it).
+        // THE UNIT THE SHOT PUTS DOWN (card.rs `ShotSpawnDef`, `CardDef::shot_unit`: the Evo Mortar's Goblin, the Barbarian
+        // Launcher's Barbarian): one, where it landed, released this tick at the firer's level on the unit's ladder
+        // (state.rs `phase_projectile`: on this frame, inert on it).
         #[cfg(not(clash_plant = "shot_spawn_dropped"))]
         if let Some((card, level)) = p.release {
-            if let Some(ss) = cards.get(card).evo.as_ref().and_then(|v| v.shot_spawn) {
+            if let Some(ss) = cards.get(card).shot_unit() {
                 let lvl = cards.unit_level(card, ss.unit.unit, None, level).expect("the shot's unit's level validated at deploy");
                 units.push(crate::spell::Release { team: p.team, unit: ss.unit.unit, level: lvl, pos: p.aim, deploy_ms: Some(ss.deploy_ms), count: 1, source: card });
             }

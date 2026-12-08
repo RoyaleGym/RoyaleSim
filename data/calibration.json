@@ -6780,6 +6780,17 @@
       "promotion_rules": "",
       "engine": "state.rs phase_reap (the death projectile release), selected by Calib::death_projectile_copies; tests/super_lava_hound.rs."
     },
+    "DEATH_SPAWN_SECOND_ROW": {
+      "value": "shared_ring_half_step_past_opposite",
+      "candidates": ["shared_ring_half_step_past_opposite", "dropped"],
+      "status": "hypothesis",
+      "confidence": "LOW: no capture shows a death with a second row on any client; the reading a reference engine of the 16.635 client gives, laid on this engine's measured one-row ring.",
+      "provenance": "The client's rows name a second death spawn row on three buildings: GoblinPartyHut (DeathSpawnCharacter 'SpearGoblin' x 3, DeathSpawnCharacter2 'GoblinBrawler', DeathSpawnCount2 1, DeathSpawnRadius 1500, DeathSpawnProjectile 'GoblinProjectile'), TombstoneHero (its first row's TombstoneHeroSkeleton again, merged into the first row by tools/extract_cards.py) and DragonEgg (no card loads it); the same on the 16.635 and the 17.456 pack. The engine never read the columns: the Goblin Party Hut died leaving its three SpearGoblin and no GoblinBrawler. A reference engine of the 16.635 client makes the second row's children after the first row's, on the first row's ring: the ring divided by the two rows' joint count, the first row starting from the row's SpawnAngleShift, the second half a step past the opposite side. Its death projectiles stay one per member of the FIRST row (spawner.DEATH_PROJECTILE_COPIES), which this engine already does.",
+      "meaning": "shared_ring_half_step_past_opposite: a death with a second row lays both rows on one ring of their joint count n at the first row's DeathSpawnRadius (state.rs ring_member_deg on the facing rings): first-row member k at SpawnAngleShift + (k + on) x 360 / n from the ring's axis, second-row member j at SpawnAngleShift + 180 + (360 / n) / 2 + (j + on) x 360 / n, each row's unit at its own level, the first row's deploy time, made after the first row's members. On a layout without angles (the formation grid, a listed fixed ring, an emission or a dismount point) the second row takes the places after the first row's. dropped: the engine before this key; the second row is never made.",
+      "open": "Where the second row stands: the reference engine does not turn either row by the dying unit's facing, where this engine's measured one-row ring (DEATH_SPAWN_LAYOUT, DEATH_RING_AXIS) is turned by it; this key keeps the turn so a one-row death is unchanged. The first row's step on such a death (360 / 4 for the Party Hut, not 360 / 3) follows the reference.",
+      "promotion_rules": "One Goblin Party Hut death in a client 16.635 or 17.456 capture: the four members' first points around the death point.",
+      "engine": "card.rs SecondDeathSpawn, DeathSpawnDef::second (UnitUse::DeathSpawn2); state.rs phase_reap and ring_member_deg (a documented reading, no Calib arm: the dropped engine is not kept runnable); tools/extract_cards.py norm_unit; tests/event_robustness.rs."
+    },
     "SPAWN_AREA_OBJECT_SCOPE": {
       "value": "every_row",
       "candidates": ["morph_targets_only", "every_row"],

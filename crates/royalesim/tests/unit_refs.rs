@@ -335,6 +335,14 @@ fn field_refs(db: &CardDb, c: &CardDef) -> Vec<(UnitRef, u16, Option<i32>)> {
     for (k, st) in c.stages.iter().enumerate() {
         out.push((UnitRef::Stage(k as u8), st.unit, None));
     }
+    // a death spawn's second row (the Goblin Party Hut's GoblinBrawler), a death spawn as its first row is
+    if let Some(s2) = c.death_spawn.as_ref().and_then(|d| d.second) {
+        out.push((UnitRef::DeathSpawn, s2.unit, None));
+    }
+    // the unit a troop's or building's own shot puts down where it lands (the Barbarian Launcher's Barbarian)
+    if let Some(ss) = &c.shot_spawn {
+        out.push((UnitRef::ShotSpawn, ss.unit.unit, None));
+    }
     out
 }
 
@@ -418,7 +426,7 @@ fn every_unit_block_is_enumerated() {
         }
         assert!(refs > 0, "{file}: vacuous, no record puts a unit on the board");
     }
-    for path in [UnitRef::SpellRelease, UnitRef::Spawner, UnitRef::DeathSpawn, UnitRef::SecondSummon, UnitRef::Attach, UnitRef::BuffDeathSpawn, UnitRef::Transform, UnitRef::Scheduled(0), UnitRef::DeploySpawn(0)] {
+    for path in [UnitRef::SpellRelease, UnitRef::Spawner, UnitRef::DeathSpawn, UnitRef::SecondSummon, UnitRef::Attach, UnitRef::BuffDeathSpawn, UnitRef::Transform, UnitRef::Scheduled(0), UnitRef::DeploySpawn(0), UnitRef::ShotSpawn] {
         assert!(seen.contains(&path), "vacuous: no shipped record carries {path:?}");
     }
 }

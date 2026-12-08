@@ -1580,6 +1580,9 @@ impl Roots {
                     UnitRef::EvoUnit(_) => &mut evo_unit_of,
                     // a deploy spawn area's units (the Tri Wizards' three) come ticks after the play that cast it
                     UnitRef::DeploySpawn(_) => &mut deploy_area_of,
+                    // a troop's or building's shot's unit (the Barbarian Launcher's Barbarian) comes from its shot's
+                    // landing, as the Evo Mortar's Goblin does: rooted to the firer's card the same way
+                    UnitRef::ShotSpawn => &mut evo_unit_of,
                 };
                 of.entry(unit).or_default().push(i);
             }

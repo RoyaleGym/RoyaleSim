@@ -24,6 +24,16 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   victim's shield is added to its size (it is, on both tables). The Evo Hunter's net block now carries the
   `TransitionDuration` of the air-to-ground action its hit runs (200 ms, beside the 3000 ms it already carried) and the
   guard on that hit (`hit_unless`). `Battle.card_table()` and `Battle.card_table_fnv1a64()` name the new tables.
+- A battle saved while a Goblin Rocket Silo waits for its changes, or while the Super Elite Archer's charm holds a crown
+  tower, loads again. `Battle.load` refused the first as an inconsistent snapshot and the second as a board entity
+  outside the catalogue.
+- A unit charmed to the other side (the Super Elite Archer's charm) keeps its `uid` in `state_json`, `progress_json`
+  and the `*_states` readers, and a charmed crown tower keeps its `tower_slot`. Only its `team` column names the side
+  it fights for while the charm holds. Before, the charm changed its uid, which could equal another live entity's, and
+  a charmed crown tower read `tower_slot` -1. A shot's `firer_uid` follows the same rule.
+- The 16.635 and 17.456 card tables' `death_spawn` block carries a second row, `character2` and `count2`, where the
+  client's row names one (the Goblin Party Hut's GoblinBrawler), and `Battle.card_table_fnv1a64()` moves with it. The
+  version stems stay `"cards-160635007-20261103.3"` and `"cards-172612006.4"`.
 
 ## 0.1.67 (2026-12-04)
 

@@ -769,7 +769,7 @@ pub fn read_names(db: &CardDb, text: &str, table: crate::state::CardTable) -> Re
 pub fn progress_json_text(s: &BattleState, reads: &ReadNames) -> String {
     use serde_json::{json, Value};
     let cards = s.cards();
-    let uid_of = |id: EntityId| s.entity(id).map_or(-1, |e| (e.team_seq as i64) * 2 + e.team as i64);
+    let uid_of = |id: EntityId| s.entity(id).map_or(-1, |e| e.uid());
     let opt = |v: Option<u32>| v.map_or(Value::Null, |v| json!(v));
     let mut shots = Vec::with_capacity(s.projectiles().len());
     for (k, p) in s.projectiles().iter().enumerate() {
@@ -841,7 +841,7 @@ pub fn progress_json_text(s: &BattleState, reads: &ReadNames) -> String {
         let left = s.leap_ticks_left(i);
         let thrown = landings.iter().find(|l| l.0 == e.id).map_or(Value::Null, |(_, at, p)| json!({"land_tick": at, "land_x": p.x, "land_y": p.y}));
         units.push(json!({
-            "uid": (e.team_seq as i64) * 2 + e.team as i64,
+            "uid": e.uid(),
             "deploy_ms": e.deploy_ms.max(0),
             "deploy_total_ms": if e.deploy_ms > 0 { total.max(e.deploy_ms) } else { 0 },
             "leap_ticks": if left.is_some() { leap } else { 0 },
@@ -984,7 +984,14 @@ pub fn catalogue_violation(s: &BattleState, id_of_idx: &[i32]) -> Result<(), Str
     }
     let towers = [s.tower_ids(Team::Blue), s.tower_ids(Team::Red)];
     for e in s.entities() {
-        if towers[e.team as usize].contains(&Some(e.id)) {
+        // A crown tower is in its HOME side's list (`EntityView::home_team`): a charmed one (the Super Elite Archer's
+        // charm) fights for the other side and is still that side's tower, not a board entity outside the catalogue.
+        // PLANT (regression, tests/event_robustness.rs) tower_check_by_current_team: the list of the side it fights for.
+        #[cfg(not(clash_plant = "tower_check_by_current_team"))]
+        let home = e.home_team;
+        #[cfg(clash_plant = "tower_check_by_current_team")]
+        let home = e.team;
+        if towers[home as usize].contains(&Some(e.id)) {
             continue;
         }
         if missing(e.card_idx) {
@@ -1409,7 +1416,7 @@ fn unit_rows_below(cards: &CardDb, calib: &Calib, idx: u16, level: i32, walked: 
     for (path, unit, level_index) in cards.unit_refs(idx) {
         let role = match path {
             UnitRef::SecondSummon | UnitRef::SummonMember(_) | UnitRef::Attach | UnitRef::DeploySpawn(_) => Some("second_summon"),
-            UnitRef::Spawner | UnitRef::LifeState | UnitRef::Morph | UnitRef::AbilityUnit | UnitRef::EvoUnit(_) => Some("spawn"),
+            UnitRef::Spawner | UnitRef::LifeState | UnitRef::Morph | UnitRef::AbilityUnit | UnitRef::EvoUnit(_) | UnitRef::ShotSpawn => Some("spawn"),
             UnitRef::DeathSpawn | UnitRef::DeathProjectile => Some("death_spawn"),
             UnitRef::BuffDeathSpawn => source_level.then_some("death_spawn"),
             UnitRef::SpellRelease | UnitRef::SpellSummon => Some("release"),
@@ -1612,7 +1619,7 @@ pub fn state_json_text_opts(
         if extra {
             let queue: Vec<i32> = s.queue_cards(team).into_iter().map(|i| id_of_idx[i as usize]).collect();
             let ability_uids: Vec<Option<i64>> = s.ability_buttons(team).iter().map(|b| {
-                b.hero.and_then(|id| s.entity(id)).map(|e| i64::from(e.team_seq) * 2 + ti as i64)
+                b.hero.and_then(|id| s.entity(id)).map(|e| e.uid())
             }).collect();
             let resolved: Vec<_> = (0..HAND_SIZE).map(|slot| {
                 s.resolve_play(team, slot).ok().map(|p| (cards.get(p.card).name.as_str(), cards.record_form(p.card)))
@@ -1654,9 +1661,12 @@ pub fn state_json_text_opts(
         }
         first = false;
         let ti = e.team as usize;
-        let tower_k = ids[ti].iter().position(|t| *t == Some(e.id));
+        // A crown tower's slot is in its HOME side's list (`EntityView::home_team`): a charmed tower keeps its slot, its
+        // uid and its card_id, and only its `team` column names the side it fights for.
+        let home = e.home_team as usize;
+        let tower_k = ids[home].iter().position(|t| *t == Some(e.id));
         let (card_id, slot) = match tower_k {
-            Some(k) => (-1, slot_of_k[ti][k]),
+            Some(k) => (-1, slot_of_k[home][k]),
             // THE PRODUCING CARD (entity.rs `source`): a unit reports the card whose play put it down, so a
             // Tombstone's Skeletons report the Tombstone, not the first card that can make a Skeleton. The static
             // first-producer id (`ids_of_indices`) where the producer has no id in this catalogue.
@@ -1665,10 +1675,10 @@ pub fn state_json_text_opts(
                 _ => (id_of_idx[e.card_idx as usize], -1),
             },
         };
-        // uid: the entity's spawn ordinal within its team, interleaved by team.
-        // Never reused (team counters only grow) and equal for mirror twins up
+        // uid: the entity's spawn ordinal within its home team, interleaved by that team (`EntityView::uid`).
+        // Never reused (team counters only grow), kept through a charm, and equal for mirror twins up
         // to the team bit -- unlike the slot index, which is reused.
-        let uid = (e.team_seq as i64) * 2 + ti as i64;
+        let uid = e.uid();
         // The 15th element: the placement footprint as a CLOSED box
         // [x0, y0, x1, y1] in subtiles, or null for anything that is not a
         // building or a crown tower. It is where the thing was PUT, not a
@@ -1692,8 +1702,8 @@ pub fn state_json_text_opts(
         // two without a second id space, and -1 once it is gone. Buffs by NAME from the
         // card data, `|`-joined where one engine buff stands for several (card.rs
         // `CardDb::buff_names`), with the milliseconds left.
-        let target_uid = e.target.and_then(|t| s.entity(t)).map(|t| (t.team_seq as i64) * 2 + t.team as i64).unwrap_or(-1);
-        let mount_uid = e.attached_to.and_then(|m| s.entity(m)).map(|m| (m.team_seq as i64) * 2 + m.team as i64).unwrap_or(-1);
+        let target_uid = e.target.and_then(|t| s.entity(t)).map(|t| t.uid()).unwrap_or(-1);
+        let mount_uid = e.attached_to.and_then(|m| s.entity(m)).map(|m| m.uid()).unwrap_or(-1);
         // ENTITY_FIELDS `unit_type`: the entity's OWN record, not the producer `card_id` reports.
         #[cfg(not(clash_plant = "unit_type_is_producer"))]
         let unit_type = unit_type_of_idx.get(e.card_idx as usize).copied().unwrap_or(-1);
@@ -1796,7 +1806,7 @@ pub fn state_json_text_opts(
             o.push(',');
         }
         // -1 once the target is gone: the projectile flies on to `aim`
-        let target_uid = s.entity(p.target).map(|t| (t.team_seq as i64) * 2 + t.team as i64).unwrap_or(-1);
+        let target_uid = s.entity(p.target).map(|t| t.uid()).unwrap_or(-1);
         // -1 A CROWN TOWER, decided from the firer's own card and never from a failed
         // lookup: -1 had meant "id_of_idx has no entry", which is also every unit the
         // catalogue failed to map, and read as "a tower fired this" for all of them.
@@ -2978,7 +2988,7 @@ impl Battle {
         let s = self.s()?;
         Ok(s.snipes_left()
             .into_iter()
-            .filter_map(|(id, left)| s.entity(id).map(|e| ((e.team_seq as i64) * 2 + e.team as i64, i32::from(left))))
+            .filter_map(|(id, left)| s.entity(id).map(|e| (e.uid(), i32::from(left))))
             .collect())
     }
 
@@ -2990,7 +3000,7 @@ impl Battle {
     /// hide.TARGETABLE_WHILE_RISING and take damage); `hide_states` has them.
     fn hidden_uids(&self) -> PyResult<Vec<i64>> {
         let s = self.s()?;
-        Ok(s.entities().filter(|e| e.hidden).map(|e| (e.team_seq as i64) * 2 + e.team as i64).collect())
+        Ok(s.entities().filter(|e| e.hidden).map(|e| e.uid()).collect())
     }
 
     /// SPAWNERS: `(uid, ms_to_next, wave_left)` for every live entity whose card is a
@@ -3003,7 +3013,7 @@ impl Battle {
         let cards = s.cards();
         Ok(s.entities()
             .filter(|e| cards.get(e.card_idx).spawner.is_some())
-            .map(|e| ((e.team_seq as i64) * 2 + e.team as i64, e.spawn_ms, e.spawn_wave_left))
+            .map(|e| (e.uid(), e.spawn_ms, e.spawn_wave_left))
             .collect())
     }
 
@@ -3016,8 +3026,8 @@ impl Battle {
         Ok(s.entities()
             .filter_map(|e| {
                 let sl = e.enchant?;
-                let source = s.entity(sl.source).map_or(-1, |g| (g.team_seq as i64) * 2 + g.team as i64);
-                Some(((e.team_seq as i64) * 2 + e.team as i64, source, sl.count, sl.finish_ms))
+                let source = s.entity(sl.source).map_or(-1, |g| g.uid());
+                Some((e.uid(), source, sl.count, sl.finish_ms))
             })
             .collect())
     }
@@ -3030,7 +3040,7 @@ impl Battle {
         let cards = s.cards();
         Ok(s.entities()
             .filter(|e| cards.get(e.card_idx).enchant.is_some())
-            .map(|e| ((e.team_seq as i64) * 2 + e.team as i64, e.enchant_state, e.enchant_ms, s.enchant_picks(e.id).len() as u32))
+            .map(|e| (e.uid(), e.enchant_state, e.enchant_ms, s.enchant_picks(e.id).len() as u32))
             .collect())
     }
 
@@ -3045,7 +3055,7 @@ impl Battle {
         let cards = s.cards();
         Ok(s.entities()
             .filter(|e| cards.get(e.card_idx).charge.is_some())
-            .map(|e| ((e.team_seq as i64) * 2 + e.team as i64, u8::from(e.charged), e.charge_progress))
+            .map(|e| (e.uid(), u8::from(e.charged), e.charge_progress))
             .collect())
     }
 
@@ -3057,7 +3067,7 @@ impl Battle {
         let cards = s.cards();
         Ok(s.entities()
             .filter(|e| cards.get(e.card_idx).hide.is_some())
-            .map(|e| ((e.team_seq as i64) * 2 + e.team as i64, e.hide_state as u8, e.hide_ms))
+            .map(|e| (e.uid(), e.hide_state as u8, e.hide_ms))
             .collect())
     }
 
@@ -3072,7 +3082,7 @@ impl Battle {
             .filter_map(|e| {
                 let m = e.attached_to?;
                 let mount = s.entity(m)?;
-                Some(((e.team_seq as i64) * 2 + e.team as i64, (mount.team_seq as i64) * 2 + mount.team as i64))
+                Some((e.uid(), mount.uid()))
             })
             .collect())
     }
@@ -3085,7 +3095,7 @@ impl Battle {
         let s = self.s()?;
         Ok(s.entities()
             .filter(|e| e.cloned || e.grounded_ms > 0)
-            .map(|e| ((e.team_seq as i64) * 2 + e.team as i64, e.cloned, e.grounded_ms))
+            .map(|e| (e.uid(), e.cloned, e.grounded_ms))
             .collect())
     }
 
@@ -3108,7 +3118,7 @@ impl Battle {
             .filter(|e| e.kind == EntityKind::Troop)
             .map(|e| {
                 let cells = e.route.iter().map(|p| a.subtile_to_half(*p)).collect();
-                ((e.team_seq as i64) * 2 + e.team as i64, e.card.to_string(), e.pos.x, e.pos.y, e.deploy_ms, e.speed, cells)
+                (e.uid(), e.card.to_string(), e.pos.x, e.pos.y, e.deploy_ms, e.speed, cells)
             })
             .collect())
     }
@@ -3128,7 +3138,7 @@ impl Battle {
         let s = self.s()?;
         Ok(s.entities()
             .filter(|e| e.kind == EntityKind::Troop)
-            .map(|e| ((e.team_seq as i64) * 2 + e.team as i64, e.avoid_offset, e.seg_dir.x, e.seg_dir.y, e.facing.x, e.facing.y))
+            .map(|e| (e.uid(), e.avoid_offset, e.seg_dir.x, e.seg_dir.y, e.facing.x, e.facing.y))
             .collect())
     }
 
@@ -3136,7 +3146,7 @@ impl Battle {
     /// by the Python plants to prove the determinism tests see a one-subtile change.
     fn debug_nudge(&mut self, uid: i64, dx: i32, dy: i32) -> PyResult<bool> {
         let s = self.s_mut()?;
-        let hit = s.entities().find(|e| (e.team_seq as i64) * 2 + e.team as i64 == uid).map(|e| (e.id, e.pos));
+        let hit = s.entities().find(|e| e.uid() == uid).map(|e| (e.id, e.pos));
         Ok(match hit {
             Some((id, p)) => s.debug_set_pos(id, Vec2::new(p.x + dx, p.y + dy)),
             None => false,
@@ -4102,9 +4112,9 @@ mod tests {
             let ents = v["entities"].as_array().unwrap();
             let uids: Vec<i64> = ents.iter().map(|r| r[0].as_i64().unwrap()).collect();
             // The engine's own hide state, per uid, for the status bits to be held against.
-            let hidden: Vec<i64> = s.entities().filter(|e| e.hidden).map(|e| (e.team_seq as i64) * 2 + e.team as i64).collect();
+            let hidden: Vec<i64> = s.entities().filter(|e| e.hidden).map(|e| e.uid()).collect();
             // The engine's own level per uid, for the level column to be held against.
-            let engine_level: BTreeMap<i64, i32> = s.entities().map(|e| ((e.team_seq as i64) * 2 + e.team as i64, e.level)).collect();
+            let engine_level: BTreeMap<i64, i32> = s.entities().map(|e| (e.uid(), e.level)).collect();
             for r in ents {
                 let r = r.as_array().unwrap();
                 assert_eq!(r.len(), ENTITY_FIELDS.len(), "an entity row is not ENTITY_FIELDS long: {r:?}");
