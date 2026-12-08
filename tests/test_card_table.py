@@ -357,7 +357,9 @@ def test_the_17456_client_runs_its_table_under_per_pulse():
     which its per-hit buffs need): the card ids of the 16.635 table with the Barbarian King appended; a battle resets
     under its arms and is refused on its table under the shipped pulse arm."""
     over = royalesim.client_arms("17.456")
-    assert over == {KEY: json.dumps("client172612006"), "status.BUFF_PULSE_AMOUNT": json.dumps("per_pulse")}
+    assert over == {KEY: json.dumps("client172612006"), "status.BUFF_PULSE_AMOUNT": json.dumps("per_pulse"),
+            "combat.LOST_TARGET_SHOT": json.dumps("client172612006_kept_point"),
+            "combat.STRAIGHT_SHOT_RANGE_END": json.dumps("client172612006_spark_aim_tested")}
 
     def names(o: dict) -> list[str]:
         b = royalesim.Battle(None, SLOTS, calibration_overrides=o)
@@ -381,7 +383,9 @@ def test_the_17456_20261207_client_runs_its_table_under_per_pulse():
     and is refused on its table under the shipped pulse arm; a save made on it restores in a Battle built with the same
     arms, and in another table's Battle is refused naming that remedy."""
     over = royalesim.client_arms("17.456-20261207")
-    assert over == {KEY: json.dumps("client172612006_20261207"), "status.BUFF_PULSE_AMOUNT": json.dumps("per_pulse")}
+    assert over == {KEY: json.dumps("client172612006_20261207"), "status.BUFF_PULSE_AMOUNT": json.dumps("per_pulse"),
+            "combat.LOST_TARGET_SHOT": json.dumps("client172612006_kept_point"),
+            "combat.STRAIGHT_SHOT_RANGE_END": json.dumps("client172612006_spark_aim_tested")}
 
     def names(o: dict) -> list[str]:
         b = royalesim.Battle(None, SLOTS, calibration_overrides=o)

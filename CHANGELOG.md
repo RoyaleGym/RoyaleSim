@@ -10,7 +10,12 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   Collector pulls its next payout earlier and an Ice Wizard's slow pushes it later. `"tick_ms"` is the engine as it
   ran, with the timer stepping a fixed tick whatever the producer carried. No save, table or pin moves: the key is a
   calibration arm, and a battle saved before it runs the old arm.
-
+- `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` return two more keys, the arms measured on
+  that client's battles: `combat.LOST_TARGET_SHOT = "client172612006_kept_point"` (new) and
+  `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` (new). A battle built with either runs them, so
+  a Firecracker plays differently there; what each does is in the release notes. Both keys ship their old values, so
+  the default 16.635 battle (`client_arms("16.635")` is still `{}`) does not move, and an override naming either old
+  arm on a 17.456 table runs it as 0.1.68 did.
 - A battle saved while a ramped Little Prince walks now resumes exactly as the battle that was not saved. The loaded
   battle missed one tick of his grace running down, so it could keep his faster attack where the other had lost it.
   His walk is now part of the save and of `state_hash`.

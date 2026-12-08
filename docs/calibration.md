@@ -145,6 +145,16 @@ calibration or a save that names it is refused by name (`docs/api.md`). Shipped 
 movement was rewritten on 2025-03-31, so anything pre-2025 about movement is archaeology until
 somebody re-measures it.
 
+A client newer than the one the ledger ships runs under its client arms (`royalesim.client_arms`,
+`crates/royalesim/src/client_arms.rs`): its card table, and the arm of each key that was measured on its own
+battles. Both 17.456 setups (`"17.456"` and `"17.456-20261207"`) run `combat.LOST_TARGET_SHOT =
+client172612006_kept_point` and `combat.STRAIGHT_SHOT_RANGE_END = client172612006_spark_aim_tested`
+since RoyaleSim 0.1.69. The pair was scored together on six recorded 17.456 battles: unit-ticks
+within 250 native units of the recording went from 0.9523 to 0.9541 and hit points exact from 0.9690
+to 0.9721, with the first divergence later in two battles and earlier in none. Both keys still ship
+the 16.635 client's value, so no 16.635 battle moves, and each entry's `meaning` records the 17.456
+arm.
+
 `tools/oracle_diff.py` diffs the engine against a trace tick by tick;
 `crates/royalesim/tests/oracle2026.rs` gates the recorded first paths.
 
