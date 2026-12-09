@@ -6877,9 +6877,11 @@ calib_enum!(
         /// pushed off their slot, 150 at the contact cap (the sweep's t318 one (139, -55)); the other 111 appear on their
         /// slots under either arm.
         ClientCreationTick = "client_creation_tick",
-        /// Client 17.456 (parity r113, the six truth battles): as client_creation_tick, except that the move step of that
-        /// first update meets every other unit at the point it stood on before this tick's walk (`Scratch::pre`; a unit
-        /// made on this tick where it stands), as the tomb-press arm of spawner.TOMB_PRESS_SPAWN_FIRST_UPDATE reads it.
+        /// Client 17.456 (parity r113, the six truth battles): as client_creation_tick, except that the whole first update
+        /// (its target, attack and move passes) meets every other unit at the point it stood on before this tick's walk
+        /// (`Scratch::pre`), as the tomb-press arm of spawner.TOMB_PRESS_SPAWN_FIRST_UPDATE reads it: a unit dying later in
+        /// the tick there too (a dying parent included), and a unit made after the walk began not at all
+        /// (`start_board_lay`, `start_board_dying`, `start_board_blockers`).
         /// A Graveyard Skeleton born on (1000, 26000) stood on its slot on its first frame: an enemy Skeleton that began
         /// the tick 1,028 from the slot, out of contact, ended its step 957 from it, and the engine's update read that
         /// moved point and pushed the newborn (-30, 31).
@@ -16278,9 +16280,21 @@ struct Scratch {
     /// scheduled area's unit `phase_projectile` released this tick, which `materialise_released` turns into
     /// `start_board`. Empty under every other arm. Not hashed (Scratch).
     start_board_marks: Vec<(u32, usize)>,
-    /// The units whose creation-tick move step `first_update` runs on the board as it stood before this tick's walk
-    /// (`Scratch::pre`), filled and drained inside one `materialise_released`.
+    /// The units whose creation-tick update `first_update` runs on the board as it stood before this tick's walk
+    /// (`Scratch::pre`, `start_board_lay`), filled and drained inside one `materialise_released`.
     start_board: Vec<usize>,
+    /// spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: the battle's creation counter as `pre` was taken
+    /// (`phase_move`). A unit whose `creation_seq` is at or past it was made after this tick's walk began, and the start
+    /// board does not hold it (`start_board_lay`).
+    pre_seq: u32,
+    /// spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: beside each of `dying_bodies`, the point that unit
+    /// stood on before this tick's walk (`pre`), or None for one made after the walk began. Filled under that arm alone.
+    dying_starts: Vec<Option<Vec2>>,
+    /// spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: beside each of `dying_blockers`, the point its
+    /// dying parent stood on before this tick's walk (`start_point`), as `dying_starts` is for `dying_bodies`. Filled
+    /// under that arm alone, cleared with `dying_blockers` at the head of `phase_reap` and at the end of
+    /// `materialise_released`.
+    dying_blocker_starts: Vec<Option<Vec2>>,
     /// The requested step of every entity's walk this tick in NATIVE units
     /// (`L = min(speed, dist, 250)`, the step move16402::move_towards asks for),
     /// for the charge accumulator's client16402 reading; 0 on a tick with no walk.
@@ -18078,6 +18092,7 @@ impl BattleState {
             self.hash.rebuild(&self.ents);
         }
         self.scratch.start_board.clear();
+        self.scratch.dying_blocker_starts.clear();
         // transform.DISMOUNT_MOUNT_BIRTH = client15535_hero_point: the heroes' pre-hop bodies served this first update only.
         self.scratch.mount_bodies.clear();
         self.scratch.birth_targets.clear();
@@ -21198,14 +21213,16 @@ impl BattleState {
         )
     }
 
-    /// spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: the move step of a scheduled area's unit's
-    /// creation-tick update meets the other units where they stood before this tick's walk. Measured on client 17.456
+    /// spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: a scheduled area's unit's creation-tick update
+    /// (its target, attack and move passes) reads the board as it stood before this tick's walk. Measured on client 17.456
     /// (parity r113, the six truth battles): a Graveyard Skeleton born on (1000, 26000) stood on its slot on its first
     /// frame, where an enemy Skeleton that began the tick 1,028 from the slot, out of contact, had ended its step 957 from
     /// it; the next tick each pushed the other by the ordinary contact law from there. The three of the set's 24 Graveyard
     /// Skeletons born against a standing body were pushed on their first frame in both engines, as client_creation_tick
-    /// has it. The reference engine registers a unit an action spawns with its visit at once, inside the tick's first
-    /// pending pass, before any component moves, over the tick's index as its pre-pass built it.
+    /// has it. The reference engine registers a unit an action spawns with its visit at once (every active component's),
+    /// inside the tick's first pending pass, before any component moves, over the tick's index as its pre-pass built it:
+    /// the units dying later in the tick still stand there at their start points, and a unit handed over during the tick
+    /// takes no part in it until the next cleanup (`start_board_lay`, `start_board_dying`, `start_board_blockers`).
     /// PLANT (regression) scheduled_first_update_reads_moved: the new arm's units still step on the moved board.
     fn scheduled_update_reads_start_board(&self) -> bool {
         #[cfg(not(clash_plant = "scheduled_first_update_reads_moved"))]
@@ -21215,24 +21232,76 @@ impl BattleState {
         on
     }
 
-    /// The board a creation-tick move step of one of `Scratch::start_board`'s units reads: every unit but `movers` put
-    /// back on the point it stood on before this tick's walk (`Scratch::pre`, taken after the knockback slides); a unit
-    /// made on this tick stays where it stands. Returns the positions it took down, for `first_update` to put back after
-    /// the step; None, and nothing moves, when no mover is one of them.
-    fn start_board_for(&mut self, movers: &[usize]) -> Option<Vec<Vec2>> {
-        if !movers.iter().any(|i| self.scratch.start_board.contains(i)) {
-            return None;
-        }
+    /// Lays the start board for the creation-tick update of `keep` (`Scratch::start_board`'s units): every other unit that
+    /// was on the board as this tick's walk began goes back on the point it stood on then (`Scratch::pre`, taken after the
+    /// knockback slides), a unit made in this tick's Spawn phase included. Returns the positions it took down, for
+    /// `start_board_restore`, and the units made after the walk began (an emission at the end of Move, another release of
+    /// this Reap), which the board does not hold: the caller hides them from the update.
+    /// PLANT (regression) scheduled_start_board_late_units_seen: a unit made after the walk began stays on the board where it stands.
+    fn start_board_lay(&mut self, keep: &[usize]) -> (Vec<Vec2>, Vec<usize>) {
+        let hide = !cfg!(clash_plant = "scheduled_start_board_late_units_seen");
         let moved = self.ents.pos.clone();
+        let mut late = Vec::new();
         for j in 0..self.ents.capacity() {
-            if self.ents.alive[j] && !movers.contains(&j) && self.ents.spawn_tick[j] != self.tick {
-                if let Some(p) = self.scratch.pre.get(j).copied() {
-                    self.ents.pos[j] = p;
-                }
+            if !self.ents.alive[j] || keep.contains(&j) {
+                continue;
+            }
+            match self.start_point(j) {
+                Some(p) => self.ents.pos[j] = p,
+                None if hide => late.push(j),
+                None => {}
             }
         }
         self.hash.rebuild(&self.ents);
-        Some(moved)
+        (moved, late)
+    }
+
+    /// Puts back every position `start_board_lay` took down, `keep`'s own (the update's) excepted.
+    fn start_board_restore(&mut self, moved: Vec<Vec2>, keep: &[usize]) {
+        for (j, p) in moved.into_iter().enumerate().take(self.ents.capacity()) {
+            if !keep.contains(&j) {
+                self.ents.pos[j] = p;
+            }
+        }
+        self.hash.rebuild(&self.ents);
+    }
+
+    /// The tick's dying bodies (`dying`, spawner.FIRST_STEP_DYING_BODIES) as a start-board update meets them: each on the
+    /// point it stood on before this tick's walk (`Scratch::dying_starts`), as the reference engine's pre-pass index holds a
+    /// unit that dies later in the tick; one made after the walk began is not on the board.
+    /// PLANT (regression) scheduled_start_board_dying_moved: the dying bodies stay where the tick's walk left them.
+    fn start_board_dying(&self, dying: &[move16402::Body]) -> Vec<move16402::Body> {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        #[cfg(not(clash_plant = "scheduled_start_board_dying_moved"))]
+        let starts: &[Option<Vec2>] = &self.scratch.dying_starts;
+        #[cfg(clash_plant = "scheduled_start_board_dying_moved")]
+        let starts: &[Option<Vec2>] = &dying.iter().map(|b| Some(Vec2::new(b.x * K, b.y * K))).collect::<Vec<_>>();
+        dying
+            .iter()
+            .zip(starts.iter())
+            .filter_map(|(b, p)| p.map(|p| move16402::Body { x: p.x / K, y: p.y / K, start_x: p.x / K, start_y: p.y / K, ..*b }))
+            .collect()
+    }
+
+    /// The tick's dying parents (`blockers`, the units whose death released a unit that takes a first update) as a
+    /// start-board update meets them: each blocker on the point its unit stood on before this tick's walk
+    /// (`Scratch::dying_blocker_starts`), as `start_board_dying` puts the other dying bodies; one made after the walk
+    /// began is not on the board. A blocker stays a blocker (the avoidance scan's static body), as it is for every
+    /// first update.
+    /// PLANT (regression) scheduled_start_board_parent_moved: the dying parents stay where the tick's walk left them.
+    fn start_board_blockers(&self, blockers: &[(i32, i32, i32, u8, bool, bool)]) -> Vec<(i32, i32, i32, u8, bool, bool)> {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        #[cfg(not(clash_plant = "scheduled_start_board_parent_moved"))]
+        let starts: &[Option<Vec2>] = &self.scratch.dying_blocker_starts;
+        #[cfg(clash_plant = "scheduled_start_board_parent_moved")]
+        let starts: &[Option<Vec2>] = &blockers.iter().map(|b| Some(Vec2::new(b.0 * K, b.1 * K))).collect::<Vec<_>>();
+        blockers.iter().zip(starts.iter()).filter_map(|(b, p)| p.map(|p| (p.x / K, p.y / K, b.2, b.3, b.4, b.5))).collect()
+    }
+
+    /// spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: the point entity `i` stood on before this tick's
+    /// walk (`Scratch::pre`), or None when it was made after the walk began (its slot's `pre` is another unit's, or none).
+    fn start_point(&self, i: usize) -> Option<Vec2> {
+        self.scratch.pre.get(i).copied().filter(|_| self.ents.creation_seq[i] < self.scratch.pre_seq)
     }
 
     /// THE FIRST UPDATE OF A UNIT CREATED AFTER THE TICK'S PASSES (spawner.SPAWNED_FIRST_STEP =
@@ -21323,10 +21392,32 @@ impl BattleState {
         for &(j, _) in &tick_deaths {
             self.ents.hp[j] = 0;
         }
+        // spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: a scheduled area's units take their whole update
+        // on the board as it stood before this tick's walk (`start_board_lay`), put back after each pass; the rest of
+        // `fresh` take theirs on the board as it stands.
+        let start: Vec<usize> = fresh.iter().copied().filter(|i| self.scratch.start_board.contains(i)).collect();
         #[cfg(not(clash_plant = "first_step_walks_only"))]
-        {
+        if start.is_empty() {
             self.phase_target_for(Some(&fresh));
             self.phase_attack_for(Some(&fresh));
+        } else {
+            let rest: Vec<usize> = fresh.iter().copied().filter(|i| !start.contains(i)).collect();
+            if !rest.is_empty() {
+                self.phase_target_for(Some(&rest));
+                self.phase_attack_for(Some(&rest));
+            }
+            // A unit made after the walk began is not on the start board: at 0 hitpoints, no target pass takes it.
+            let (moved, late) = self.start_board_lay(&start);
+            let late_hp: Vec<(usize, i32)> = late.iter().map(|&j| (j, self.ents.hp[j])).collect();
+            for &(j, _) in &late_hp {
+                self.ents.hp[j] = 0;
+            }
+            self.phase_target_for(Some(&start));
+            self.phase_attack_for(Some(&start));
+            for &(j, hp) in &late_hp {
+                self.ents.hp[j] = hp;
+            }
+            self.start_board_restore(moved, &start);
         }
         for &(j, hp) in &tick_deaths {
             self.ents.hp[j] = hp;
@@ -21337,17 +21428,18 @@ impl BattleState {
             vec![(fresh.clone(), Vec::new())]
         };
         for (movers, unseen) in batches {
-            // spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: a scheduled area's unit steps on the board as
-            // it stood before this tick's walk (`start_board_for`), which is put back after its step.
-            let moved = self.start_board_for(&movers);
-            self.phase_path16402_for(Some(&movers), &unseen, blockers, dying);
-            if let Some(moved) = moved {
-                for (j, p) in moved.into_iter().enumerate().take(self.ents.capacity()) {
-                    if !movers.contains(&j) {
-                        self.ents.pos[j] = p;
-                    }
-                }
-                self.hash.rebuild(&self.ents);
+            // client172612006_start_of_tick: the move step too, with the units made after the walk began hidden from its scans
+            // (as the batch's other members are) and the tick's dying bodies and dying parents on their start points
+            // (`start_board_dying`, `start_board_blockers`).
+            if movers.iter().any(|i| start.contains(i)) {
+                let (moved, late) = self.start_board_lay(&movers);
+                let unseen: Vec<usize> = unseen.iter().copied().chain(late.into_iter().filter(|j| !unseen.contains(j))).collect();
+                let dying = self.start_board_dying(dying);
+                let blockers = self.start_board_blockers(blockers);
+                self.phase_path16402_for(Some(&movers), &unseen, &blockers, &dying);
+                self.start_board_restore(moved, &movers);
+            } else {
+                self.phase_path16402_for(Some(&movers), &unseen, blockers, dying);
             }
             // the Move phase's position write under the 16.402 contact law: the delta IS the
             // position write, clamped to the arena
@@ -34676,6 +34768,8 @@ impl BattleState {
         // so a knockback displacement never counts as a walk.
         self.scratch.pre.clear();
         self.scratch.pre.extend_from_slice(&self.ents.pos);
+        // spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: what is on the board as the walk begins.
+        self.scratch.pre_seq = self.ents.allocator_state().2;
         let arena = &self.cfg.arena;
         for i in 0..self.ents.capacity() {
             if !self.ents.alive[i] {
@@ -36582,7 +36676,7 @@ impl BattleState {
         #[cfg(clash_plant = "scheduled_first_update_unread")]
         let first_update = false; // PLANT (regression): the new arm's units take their first update on the next tick.
         // spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: each one's place in `released`, so that
-        // `materialise_released` runs its move step on the board as it stood before this tick's walk.
+        // `materialise_released` runs its creation-tick update on the board as it stood before this tick's walk.
         let start_board = first_update && self.scheduled_update_reads_start_board() && self.release_timing() == ReleaseTiming::EndOfEventPhase;
         for r in scheduled {
             let flying = self.cfg.cards.get(r.unit).is_flying();
@@ -39039,7 +39133,9 @@ impl BattleState {
         // next_tick no death blow lands in this Reap (each is held for the next tick's Resolve, `blow_pass`), so a unit a
         // blow takes to 0 dies in that tick's Reap under either arm.
         self.scratch.dying_blockers.clear();
+        self.scratch.dying_blocker_starts.clear();
         self.scratch.dying_bodies.clear();
+        self.scratch.dying_starts.clear();
         let mut all_spectrals = Vec::new();
         {
             let deaths = std::mem::take(&mut self.death_queue);
@@ -39350,6 +39446,11 @@ impl BattleState {
                     use crate::fixed::SUBTILE_PER_MILLITILE as K;
                     let p = self.ents.pos[i];
                     self.scratch.dying_blockers.push((p.x / K, p.y / K, self.ents.radius[i] / K, self.ents.team[i] as u8, air, false));
+                    // spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: the parent's point before the walk too.
+                    if self.scheduled_update_reads_start_board() {
+                        let start = self.start_point(i);
+                        self.scratch.dying_blocker_starts.push(start);
+                    }
                 }
                 // spawner.DEATH_SPAWN_LAYOUT = facing_ring_rounded: the members start with the dying unit's heading, the
                 // ring's axis normalized to 256 in native units (measured on client 15.535.29: (28, -254) for a Ram dying
@@ -39523,6 +39624,11 @@ impl BattleState {
                         let blocker = (p.x / K, p.y / K, self.ents.radius[i] / K, self.ents.team[i] as u8, self.ents.flying[i], false);
                         if !self.scratch.dying_blockers.contains(&blocker) {
                             self.scratch.dying_blockers.push(blocker);
+                            // spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: the victim's point before the walk.
+                            if self.scheduled_update_reads_start_board() {
+                                let start = self.start_point(i);
+                                self.scratch.dying_blocker_starts.push(start);
+                            }
                         }
                     }
                     // status.BUFF_DEATH_SPAWN_FACING = client16402_victim_facing: the spawn takes its victim's facing (its
@@ -39858,11 +39964,18 @@ impl BattleState {
             // client 15.535.29 puts each Goblin at the Giant plus its offset, unpushed (tests/goblin_giant.rs).
             if self.cfg.calib.first_step_dying == FirstStepDying::Seen {
                 let mounts: Vec<EntityId> = parents.iter().filter_map(|&p| self.ents.attached_to[p]).collect();
+                // spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: each body's point before the walk too,
+                // taken while its slot is still its own (`start_board_dying`).
+                let starts = self.scheduled_update_reads_start_board();
                 for id in &deaths {
                     let i = id.index as usize;
                     if self.ents.alive[i] && !parents.contains(&i) && !mounts.contains(id) {
                         let b = self.dying_body(i);
                         self.scratch.dying_bodies.push(b);
+                        if starts {
+                            let p = self.start_point(i);
+                            self.scratch.dying_starts.push(p);
+                        }
                     }
                 }
             }
