@@ -25,8 +25,8 @@
 //! 15.535.29 one: data/derived/cards-160635007-20261103.json, the 16.635 table every Battle runs with no override since
 //! RoyaleSim 0.1.65 (cards.CARD_TABLE = client160635007_20261103), and data/derived/cards-172612006.json, the 17.456
 //! one (client172612006), which follows each content update in place, so an update that moves a row moves its list
-//! in the same change, and data/derived/cards-172612006-20261207.json, the same client's table with its 2026-12-07
-//! content push (client172612006_20261207). Each list belongs to one table `version`. This file does not go through
+//! in the same change, and data/derived/cards-172612006-20261207.json, the same client's table in Season 90 (from the
+//! 2026-12-07 switch; client172612006_20261207). Both carry content 17.456.261210 (the 2026-12-10 update). Each list belongs to one table `version`. This file does not go through
 //! `common::cards()`, which panics without cards.json: a table that is absent, or that holds another
 //! version, is SKIPPED LOUDLY instead. The skip is one line on stderr, written past
 //! the harness's output capture so that it shows in a passing run too, naming the
@@ -48,9 +48,9 @@
 //!   6. `the_16635_table_loads_exactly_the_pinned_rows`: the same over the 16.635 table, the default catalogue of
 //!      every Battle with no override, so its list is that catalogue's ids;
 //!   7. `the_17456_table_loads_exactly_the_pinned_rows`: the same over the 17.456 table;
-//!   8. `the_17456_20261207_table_loads_exactly_the_pinned_rows`: the same over the 17.456 table with its 2026-12-07
-//!      content push. Its lists were pinned from a stand-in of that content (the 2026-12-03 content, so they are the
-//!      17.456 table's), and are re-pinned when the season's balance content lands (its next version) when the table is re-extracted from it.
+//!   8. `the_17456_20261207_table_loads_exactly_the_pinned_rows`: the same over the Season 90 table. Its lists were
+//!      pinned from a stand-in of the season's content (the 2026-12-03 content); the season's balance content landed
+//!      as the 2026-12-10 update (17.456.261210, its .3), and the lists held: they are the 17.456 table's.
 //!
 //! 3, 4 and 5 need no table. 6 and 7 were pinned after their tables landed (RoyaleSim 0.1.66), from the loader of
 //! that day: they guard every later change, not the landing itself.
@@ -112,7 +112,7 @@ const TABLE_16635: Table = Table {
 const TABLE_17456: Table = Table {
     test: "the_17456_table_loads_exactly_the_pinned_rows",
     file: "cards-172612006.json",
-    version: "cards-172612006.4",
+    version: "cards-172612006.5",
     make: "committed; tools/extract_cards.py --vintage 172612006 writes it",
     tag: "17456",
 };
@@ -120,7 +120,7 @@ const TABLE_17456: Table = Table {
 const TABLE_17456_20261207: Table = Table {
     test: "the_17456_20261207_table_loads_exactly_the_pinned_rows",
     file: "cards-172612006-20261207.json",
-    version: "cards-172612006-20261207.2",
+    version: "cards-172612006-20261207.3",
     make: "committed; tools/extract_cards.py --vintage 172612006-20261207 writes it",
     tag: "17456_20261207",
 };
@@ -754,8 +754,9 @@ const REJECTED_16635: &[(&str, &str)] = &[
     ("SuperHogRider", "units.SantaPresent"),
 ];
 
-/// cards-172612006.json at `version` cards-172612006.4, content 17.456.261209, FNV-1a 64 afc6df6b3804fe27: 146
-/// rows load (the Barbarian King appended, the towers last) and 2 are refused.
+/// cards-172612006.json at `version` cards-172612006.5, content 17.456.261210, FNV-1a 64 45c49d1625ed7258: 146
+/// rows load (the Barbarian King appended, the towers last) and 2 are refused. The 2026-12-10 content (.5, RoyaleSim
+/// 0.1.70) moved no row of these lists.
 const PIN_17456: Option<Pin> = Some(Pin { loadable: LOADABLE_17456, rejected: REJECTED_17456 });
 
 const LOADABLE_17456: &[&str] = &[
@@ -912,17 +913,17 @@ const REJECTED_17456: &[(&str, &str)] = &[
     ("SuperHogRider", "units.SantaPresent"),
 ];
 
-/// cards-172612006-20261207.json at `version` cards-172612006-20261207.2, FNV-1a 64 6015148155e3ae45: 146
-/// rows load (the towers last) and 2 are refused. PINNED FROM A STAND-IN: the 2026-12-03 content in place of the
-/// 2026-12-07 one, so the lists are the 17.456 table's; re-pinned when the season's balance content lands (its next version) (the digest, the
-/// counts and both lists) when the table is re-extracted from it. The digest moved with the Evo Archer Queen (an
-/// `evolutions` record and the globals' EVO_CHAMPION_SLOT_TRANSFORM_ENABLED, this table's alone); an evolution is no
-/// row of these lists, so they did not. It moved again at .2 (RoyaleSim 0.1.69) with the 17.456 table's .4 readers (the
-/// projectile records' `no_deflect`, the death spawn's second row, the hero, net and kill-heal blocks, the warp's mark filter); no row of
-/// these lists moved with them.
+/// cards-172612006-20261207.json at `version` cards-172612006-20261207.3, content 17.456.261210, FNV-1a 64
+/// 1325abbb1c4909f1: 146 rows load (the towers last) and 2 are refused. .3 (RoyaleSim 0.1.70) is the season's balance
+/// content, the 2026-12-10 update (17.456.261210), which the 17.456 table carries too; the lists, first pinned from a
+/// stand-in of it (the 2026-12-03 content), held, so they are the 17.456 table's. The digest moved with the Evo Archer
+/// Queen (an `evolutions` record and the globals' EVO_CHAMPION_SLOT_TRANSFORM_ENABLED, this table's alone); an evolution
+/// is no row of these lists, so they did not. It moved again at .2 (RoyaleSim 0.1.69) with the 17.456 table's .4 readers
+/// (the projectile records' `no_deflect`, the death spawn's second row, the hero, net and kill-heal blocks, the warp's
+/// mark filter), and at .3 with the 2026-12-10 content; no row of these lists moved with them.
 const PIN_17456_20261207: Option<Pin> = Some(Pin { loadable: LOADABLE_17456_20261207, rejected: REJECTED_17456_20261207 });
 
-// re-pinned when the season's balance content lands (its next version)
+// The season's balance content (the 2026-12-10 update, .3) moved no row.
 const LOADABLE_17456_20261207: &[&str] = &[
     "Knight",
     "Archer",
@@ -1072,7 +1073,7 @@ const LOADABLE_17456_20261207: &[&str] = &[
     "KingTower",
 ];
 
-// re-pinned when the season's balance content lands (its next version)
+// The season's balance content (the 2026-12-10 update, .3) moved no row.
 const REJECTED_17456_20261207: &[(&str, &str)] = &[
     ("GlobalLightning", "area effect Event_Global_Lightning_Charge1 runs an action graph this loader does not read (ActionSpawnToLocation; spawns AreaEffectType:Event_Global_Lightning_Strike)"),
     ("SuperHogRider", "units.SantaPresent"),

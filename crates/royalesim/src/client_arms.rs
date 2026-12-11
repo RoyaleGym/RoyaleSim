@@ -35,7 +35,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 2] = [
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
 ];
 
-/// THE 17.456 CLIENT WITH ITS 2026-12-07 CONTENT PUSH (build 172612006, the Season 90 balance content): that content's
+/// THE 17.456 CLIENT IN SEASON 90 (build 172612006, from the 2026-12-07 switch, content 17.456.261210): that season's
 /// table, the pulse arm its per-hit buffs need and the client's measured arms (`CLIENT_17456_MEASURED`). Its other
 /// mechanics are the ledger's, as for "17.456". The name is exact: no build number follows it.
 pub const CLIENT_17456_20261207: &str = "17.456-20261207";
@@ -49,9 +49,9 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's
 /// `calibration_overrides` (state.rs `Calib::shipped_with_overrides`):
 ///   - "16.635" or "16.635.<build>": none. The ledger ships that client's setup.
-///   - "17.456-20261207": the 17.456 client's table with its Season 90 content (2026-12-07) (cards.CARD_TABLE =
-///     client172612006_20261207), per_pulse and the client's measured arms, `CLIENT_17456_20261207_ARMS`. Matched
-///     before "17.456", exactly.
+///   - "17.456-20261207": the 17.456 client's table in Season 90 (from the 2026-12-07 switch), content 17.456.261210
+///     (cards.CARD_TABLE = client172612006_20261207), per_pulse and the client's measured arms,
+///     `CLIENT_17456_20261207_ARMS`. Matched before "17.456", exactly.
 ///   - "17.456" or "17.456.<build>": its table (cards.CARD_TABLE = client172612006), the pulse arm its per-hit buffs
 ///     need (status.BUFF_PULSE_AMOUNT = per_pulse) and the client's measured arms (combat.LOST_TARGET_SHOT,
 ///     combat.STRAIGHT_SHOT_RANGE_END: `CLIENT_17456_MEASURED`), `CLIENT_17456_ARMS`.

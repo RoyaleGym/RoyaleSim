@@ -134,9 +134,11 @@ fn both_tables_leave_the_copy_uncapped_and_a_table_that_caps_it_or_does_not_say_
 #[test]
 fn a_level_17_decks_mirror_puts_its_copy_down_at_18_on_the_columns_next_entry() {
     // (card, its cost, its level-1 hitpoints, x 450 % at 17, x 495 % at 18): a Common, a Rare and an Epic, each on the
-    // Common column these tables give every card's stats.
+    // Common column these tables give every card's stats. The P.E.K.K.A.'s row is each table's own: 1469 on 16.635, 1520
+    // on 17.456 from its 2026-12-10 content (17.456.261210).
     for table in TABLES {
-        for (first, cost, base, at17, at18) in [("Knight", 3, 690, 3105, 3415), ("Musketeer", 4, 282, 1269, 1395), ("Pekka", 7, 1469, 6610, 7271)] {
+        let pekka = if table == CardTable::Client172612006 { ("Pekka", 7, 1520, 6840, 7524) } else { ("Pekka", 7, 1469, 6610, 7271) };
+        for (first, cost, base, at17, at18) in [("Knight", 3, 690, 3105, 3415), ("Musketeer", 4, 282, 1269, 1395), pekka] {
             let mut s = after_playing(table, first, 17, 0);
             let case = format!("{table:?} {first}");
             let card = idx(&s, first);

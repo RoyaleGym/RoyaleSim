@@ -1,16 +1,16 @@
 {
- "version": "cards-172612006.4",
- "vintage_warning": "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with its 2026-12-03 content update, content 17.456.261209; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT SPEC: the columns are the client's, what the engine does with each is calibration.json's. Stats are UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML rows; evolutions and hero forms are excluded from `cards`.",
+ "version": "cards-172612006.5",
+ "vintage_warning": "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with its 2026-12-10 content update, content 17.456.261210; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT SPEC: the columns are the client's, what the engine does with each is calibration.json's. Stats are UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML rows; evolutions and hero forms are excluded from `cards`.",
  "provenance": {
-  "source": "Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-03 content update laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
-  "vintage": "172612006 client, content 17.456.261209 (the 2026-12-03 update)",
-  "roster_dating": "The build and content are in the files (MANIFEST.json build 172612006, content 17.456.261209).",
+  "source": "Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-10 content update laid over it (the update folder is cumulative: every file changed since the install pack, the 2026-12-03 update's among them), both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
+  "vintage": "172612006 client, content 17.456.261210 (the 2026-12-10 update)",
+  "roster_dating": "The build and the update are in the files (the install pack's MANIFEST.json version 172612006, the update's MANIFEST.json version 172612006-20261210); the update is content 17.456.261210.",
   "files": {
    "actions.toml": {
     "sha256": "197adfa7c034bbdc00d95777ca68defdb7d7be0eff04c051dc3d9812bfdb22f6"
    },
    "characters/angry_barbarian_evo.toml": {
-    "sha256": "0263976ddea4633a9235d49f1400e09e5aaf4a23ca67e407c48164b7a5300938"
+    "sha256": "27cd5356b6f84ed09a0da901bc7f76997b54a6dcbd7526e6b3557b3b398a30c1"
    },
    "characters/archer.toml": {
     "sha256": "9b52cac5ac74edbe5e296a097e5c5eb0a7c5dd59f2f16264106aa2f51375acfd"
@@ -25,7 +25,7 @@
     "sha256": "eb06e43270691993bc140cddac8dd3c1e663b2b09b8b9bb4e98529c5453291ef"
    },
    "characters/axeman_ev1.toml": {
-    "sha256": "031963eaa869fbd7e53ac2d81e09df9cc4d2ffa5eaaf4296474ab71d34a51a00"
+    "sha256": "7017c724191c2a0748c3696506df0ce1574f10c01b1c3f92426124eccef24e85"
    },
    "characters/baby_dragon_ev1.toml": {
     "sha256": "54f4a6c08b36c9678255a7b228e4300b1c91e7e470edb2504bfffba69d40a1e4"
@@ -34,7 +34,7 @@
     "sha256": "4ddd98cf69f82575fcaf9da28a0880cb1d520bf7e9f2728012cd2f6beaa5ee8e"
    },
    "characters/barbarian_king.toml": {
-    "sha256": "058ad92a96ce6d3de0670e6aa086b6d46fe64ffad206042b9ab4d9c5c73f7d3d"
+    "sha256": "6e9c1de9abc9921995eefeac1464dc197e8c4daa1731422a6e951f18a77ff08e"
    },
    "characters/barbarian_king_spell.toml": {
     "sha256": "63e2d9d795e9654b9c79f80d9cb7693d48f5909f0db08b6e4b7f4327c5363cf6"
@@ -46,7 +46,7 @@
     "sha256": "2f6e08ed8a7a0acbbb8b208951e019a3b019f5bc905231281426832c1ff13476"
    },
    "characters/battleram_ev1.toml": {
-    "sha256": "400e60bca309326ef855cb3f2383405c8cfe1842a735d679fc8b731f1f96ea6b"
+    "sha256": "740b18e3c04afce320d0b167bbbfa96f02546e49b0f50580b036b45b0a8d62c1"
    },
    "characters/blowdart_goblin_evo.toml": {
     "sha256": "27c8b3a4e512f58bd82430dc04b58be609097eb81fe17934ac328bb80bd749a8"
@@ -58,16 +58,16 @@
     "sha256": "a03e3a270328b47d3d35d3844722c5a2d9b6a08c8f79637cdee900e3ad1ae4b9"
    },
    "characters/cannon_ev1.toml": {
-    "sha256": "9ea863d6b11f2f1a06fcc73abc8c9b67b11766db14b73d35dd984b29114b34f5"
+    "sha256": "bd16b5261a966c0b79815646dca5283f511f7de4499e133ffd14182a260f5784"
    },
    "characters/chef_tower.toml": {
-    "sha256": "e04b6eadedfa8457cd100a6c3a95e6b3a3d2cda716096e06b6e3e6a77eec5d3d"
+    "sha256": "1fe926e1017e081be008db6ed23b1d89c2e0b9f909543e3d5417e3b9ecad4761"
    },
    "characters/clone.toml": {
     "sha256": "c555e863ea60f05c785f7a9f08d2c10e2b0ab03bb73e14e62df8fae6ae97ff7a"
    },
    "characters/dark_magic.toml": {
-    "sha256": "d3ae62e983e31027a3f6896debb192f7bf2ea00626e001e9499f634f99d11df2"
+    "sha256": "3cd1e772864d9805e93c38b76b75cc3fc22028ed0af3e71bda6d384c0a3a3bc7"
    },
    "characters/electro_dragon_ev1.toml": {
     "sha256": "6ac5ce1265f5e93c1b2c9546e7f2b821523189e31db0770684ca940f837a0b15"
@@ -79,10 +79,10 @@
     "sha256": "b57c875e31d41aa5548d94d558468e5fb0d00adeb0cce98ba10337df30827b9d"
    },
    "characters/furnace_ev1.toml": {
-    "sha256": "b942389cdbb180fa1ab26f41b422dac3fbbbce36a454b85362c1137f3c1d9a37"
+    "sha256": "9d61f05b51b502aed4c67847eed01126a4a35ca8b6afc0a22b0c00bc3030087f"
    },
    "characters/furnace_rework.toml": {
-    "sha256": "f25e2885441a641240ae571993ece55faaf0d55e03591285e7b80b0360d10ba1"
+    "sha256": "27f3a702a2e38fcd75291fddd07f8c2feea46aff3933b29ac76eedf2f7b51ac5"
    },
    "characters/ghost_ev1.toml": {
     "sha256": "5581162b56097caf6039fdcb0c432796e9d6fecd81f36587fcc1b393f9913abe"
@@ -112,7 +112,7 @@
     "sha256": "0004245492ff309f8105431821b85e90c9ca01ce89a944fb66bf6f61ed13bbc2"
    },
    "characters/goblin_hut_rework.toml": {
-    "sha256": "d95c43fcae72a133ef80fd97958a6b6a167bc93752e77112b65efbcc1ce80908"
+    "sha256": "80580cb9654ed06c147900f81609b32068ad6fc5bfec5552993d518f123d9c44"
    },
    "characters/goblin_machine.toml": {
     "sha256": "79f157813697844490f0717c3ae8b3824cddf9dd9129bdb4e24e238a85575900"
@@ -133,7 +133,7 @@
     "sha256": "6a7699a4a37da30ce51cfb32dd423f565609365c9f9e93fba1029195f1231d23"
    },
    "characters/golden_knight.toml": {
-    "sha256": "cf5fdda82e2eb9705d083dc16d173cc2aebc77136d7b1769184ae3538c2f8d8d"
+    "sha256": "923941672863149b0f01932049f1708c2014af00c38a1661e56ae45db42ae1be"
    },
    "characters/graveyard_rework.toml": {
     "sha256": "3a98ccfddab9e696bfded1d8bf0db0882764ef1da34a66887066b32f2f6eaa89"
@@ -157,7 +157,7 @@
     "sha256": "b9fa3b65800c1f7bed6e77b271ae31ad42769c887952c196c4247babf0504677"
    },
    "characters/hero_form/bowler_hero.toml": {
-    "sha256": "88a387da00fc8b83f0221782802d057bd5c6380a67a5de85bff3546bbc63530d"
+    "sha256": "9593b77589f2e4c7fc3f552bae3df5b674b9c374871d18e9d7e4266bea4d0a82"
    },
    "characters/hero_form/bowler_hero_spell.toml": {
     "sha256": "62d86a377138a320a83fd569c60b0e3ac03382c316bb33de8723d16f7d6a7540"
@@ -199,7 +199,7 @@
     "sha256": "f11a221fa830c63475c6a6033a1c791e2e206dfb66fd7b1e5c3b7cd412b26a34"
    },
    "characters/hero_form/ice_wizard_hero.toml": {
-    "sha256": "e45308fea1e0528cc16bedf19f1eff12270f9b35bd5eec371ec8e448aee7af4a"
+    "sha256": "7c5845a351c63e0ddef6bae38b90c275c4c608c596e838d74442faa15a4beb4b"
    },
    "characters/hero_form/ice_wizard_hero_spell.toml": {
     "sha256": "3e471598a221bdc0e1eb6db98e4ec38c22b345785f9625b70f468418b5a11426"
@@ -235,7 +235,7 @@
     "sha256": "d6319537626cde53800591c9529a28bbc3d098ba112315f5e547d7951454abd8"
    },
    "characters/hero_form/valkyrie_hero.toml": {
-    "sha256": "f59872a13156d148d8f4cb12408bc13e8ca7870231ec68684fb7113d29cf8c65"
+    "sha256": "b99f43b315bcf70da6e15b6641cb55463d95a401b8ea181a3264a57e6d6e84a4"
    },
    "characters/hero_form/valkyrie_hero_spell.toml": {
     "sha256": "74da3217636188a34f8c546818a22bed9667626311a669da15e02d501401ca04"
@@ -265,13 +265,13 @@
     "sha256": "fa55bd5ee5f2c0c3a4a83e7e02e63745ae16406b89743eb8a0560c92334a04bc"
    },
    "characters/little_prince.toml": {
-    "sha256": "13e07be669dab6140ee0f5590f3652c5913869053fcb6b8a5b053bdbd2f58c26"
+    "sha256": "8c370a083250cf23fcfe9bb30857528b78ce8c4949fa860ed4005ced08e9f018"
    },
    "characters/mega_knight_ev1.toml": {
     "sha256": "1531cfb0bba68dfbae2dba0813f2094e5a58599fd43d983f8397e18d6cdf5ed9"
    },
    "characters/merge_maiden.toml": {
-    "sha256": "7c6b158b6bf5086157cbebb3c67944fca08f9440f01c5bfa61bb4dffbaa9e759"
+    "sha256": "8c434307f5125cf1cc44632f028f3f04233995bf7ef3188d2672f8e744d8f341"
    },
    "characters/minion_giant.toml": {
     "sha256": "30ffd2f791c9af83d188a6098fc33344eb018043c58e8efd2f2d4729f3021e68"
@@ -328,7 +328,7 @@
     "sha256": "8d3f757131db3bfdc0a8b48847736a8158832740a027f9a63825304d62932600"
    },
    "characters/skeleton_king.toml": {
-    "sha256": "c98c4781e66547f128ccfaa1296072fb02372f80241226059158768e6fa4080e"
+    "sha256": "03d6ea6f660541bdcc66b9e592663f27035a87d6cfc276d806723510c00d0800"
    },
    "characters/snowball_ev1.toml": {
     "sha256": "34b7ba24062bd9bf46960067838f8c57a25ff7656d45e4ba0cbb0c18260acf8d"
@@ -418,7 +418,7 @@
     "continuation_rows": 1
    },
    "spells_evolved.toml": {
-    "sha256": "2fb36d40248aefdbe22d658595bf510d6a86fd228c452265d38afae9e230afcc"
+    "sha256": "15d5731b8b1dcf7addce3eb3e469315e51aa3ca0a89c8236099141220edfa550"
    },
    "spells_evolved_base.csv": {
     "sha256": "7611c3fbe4dbc3a929aedbef1e0664e6404472690b99136e79c0b326d5dddf26",
@@ -1211,8 +1211,8 @@
    "elixir": 7,
    "rarity": "Epic",
    "summon_character": "Pekka",
-   "hitpoints": 1469,
-   "damage": 329,
+   "hitpoints": 1520,
+   "damage": 339,
    "damage_source": "characters.Pekka.Damage",
    "hit_speed_ms": 1800,
    "load_time_ms": 1300,
@@ -1222,7 +1222,7 @@
    "wait_ms": null,
    "range_milli": 1200,
    "minimum_range_milli": null,
-   "sight_range_milli": 5000,
+   "sight_range_milli": 5500,
    "collision_radius_milli": 750,
    "mass": 18,
    "deploy_time_ms": 1000,
@@ -3243,7 +3243,7 @@
    "wait_ms": null,
    "range_milli": 800,
    "minimum_range_milli": null,
-   "sight_range_milli": 5000,
+   "sight_range_milli": 5500,
    "collision_radius_milli": 750,
    "mass": 18,
    "deploy_time_ms": 1000,
@@ -5209,7 +5209,7 @@
    "hit_speed_ms": 2500,
    "load_time_ms": 2000,
    "load_first_hit": false,
-   "speed": 45,
+   "speed": 60,
    "stop_movement_after_ms": null,
    "wait_ms": null,
    "range_milli": 4000,
@@ -6597,7 +6597,7 @@
    "rarity": "Epic",
    "summon_character": "AxeMan",
    "hitpoints": 500,
-   "damage": 70,
+   "damage": 73,
    "damage_source": "projectiles.AxeManProjectile.Damage",
    "hit_speed_ms": 900,
    "load_time_ms": 400,
@@ -6620,7 +6620,7 @@
    "projectile": {
     "name": "AxeManProjectile",
     "speed": 550,
-    "damage": 70,
+    "damage": 73,
     "crown_tower_damage_percent": 100,
     "crown_tower_damage_percent_raw": null,
     "homing": false,
@@ -7313,7 +7313,7 @@
    "elixir": 5,
    "rarity": "Legendary",
    "summon_character": "Ram",
-   "hitpoints": 690,
+   "hitpoints": 727,
    "damage": 106,
    "damage_source": "characters.Ram.Damage",
    "hit_speed_ms": 1700,
@@ -8660,8 +8660,8 @@
    "hitpoints": 340,
    "damage": 76,
    "damage_source": "characters.Fisherman.Damage",
-   "hit_speed_ms": 1300,
-   "load_time_ms": 1200,
+   "hit_speed_ms": 1100,
+   "load_time_ms": 1000,
    "load_first_hit": false,
    "speed": 60,
    "stop_movement_after_ms": null,
@@ -9851,7 +9851,7 @@
    "rarity": "Champion",
    "summon_character": "SkeletonKing",
    "hitpoints": 898,
-   "damage": 80,
+   "damage": 87,
    "damage_source": "characters.SkeletonKing.Damage",
    "hit_speed_ms": 1600,
    "load_time_ms": 1300,
@@ -10597,7 +10597,7 @@
    "rarity": "Champion",
    "summon_character": "GoldenKnight",
    "hitpoints": 703,
-   "damage": 66,
+   "damage": 72,
    "damage_source": "characters.GoldenKnight.Damage",
    "hit_speed_ms": 900,
    "load_time_ms": 700,
@@ -10658,7 +10658,7 @@
    "action_graph": null,
    "death_spawn_pushback": false,
    "triggered_dash": {
-    "damage": 131,
+    "damage": 144,
     "min_range_milli": null,
     "max_range_milli": null,
     "radius_milli": null,
@@ -10704,7 +10704,7 @@
      "wait_for_target": true,
      "count": 10,
      "speed": 400,
-     "damage": 131,
+     "damage": 144,
      "secondary_range_milli": 5000,
      "landing_time_ms": 200,
      "immune_ms": 100,
@@ -12410,7 +12410,7 @@
    "rarity": "Champion",
    "summon_character": "LittlePrince",
    "hitpoints": 273,
-   "damage": 41,
+   "damage": 43,
    "damage_source": "projectiles.LittlePrinceProjectile.Damage",
    "hit_speed_ms": 1200,
    "load_time_ms": 800,
@@ -12433,7 +12433,7 @@
    "projectile": {
     "name": "LittlePrinceProjectile",
     "speed": 800,
-    "damage": 41,
+    "damage": 43,
     "crown_tower_damage_percent": 100,
     "crown_tower_damage_percent_raw": null,
     "homing": true,
@@ -14892,7 +14892,7 @@
    },
    "life_state_spawner": {
     "action_delay_ms": 1000,
-    "spawn_interval_ms": 2200,
+    "spawn_interval_ms": 2400,
     "character": "SpearGoblin_Dummy",
     "number": 1,
     "offset_milli": 1200,
@@ -16085,7 +16085,7 @@
    },
    "interval_spawner": {
     "start_counter_at_ms": 1950,
-    "interval_ms": 5000,
+    "interval_ms": 6000,
     "affected_by_spawn_speed": true,
     "pause_tags": [
      "NO_SUMMON",
@@ -20612,7 +20612,7 @@
      "strike_area": {
       "kind": "laser_ball",
       "start_delay_ms": 500,
-      "first_hit_delay_ms": 1000,
+      "first_hit_delay_ms": 800,
       "hit_frequency_ms": 1000,
       "detection_radius_milli": 2500,
       "max_units_per_list": [
@@ -20681,7 +20681,7 @@
          "death_spawn": null,
          "ignore_buildings": false,
          "crown_tower_damage_per_hit": 20,
-         "damage_per_hit": 120
+         "damage_per_hit": 131
         },
         "time_ms": 100,
         "add_as_individual_buff": true
@@ -20708,7 +20708,7 @@
          "death_spawn": null,
          "ignore_buildings": false,
          "crown_tower_damage_per_hit": 14,
-         "damage_per_hit": 60
+         "damage_per_hit": 66
         },
         "time_ms": 100,
         "add_as_individual_buff": true
@@ -21580,6 +21580,68 @@
       "crown_tower_damage_per_hit": null
      },
      "land_stun_ms": 250,
+     "special_stun": {
+      "if_data": [
+       "ZapMachine",
+       "InfernoDragon_EV1"
+      ],
+      "air_stun": {
+       "name": "BarbarianKing_Stun_special_no_reset",
+       "speed_multiplier_raw": -100,
+       "hit_speed_multiplier_raw": null,
+       "spawn_speed_multiplier_raw": -100,
+       "damage_per_second": null,
+       "hit_frequency_ms": null,
+       "heal_per_second": null,
+       "damage_reduction": null,
+       "damage_multiplier": null,
+       "crown_tower_damage_percent": null,
+       "immune_to_anti_magic": false,
+       "no_effect_to_crown_towers": false,
+       "attract_percentage": null,
+       "building_damage_percent": null,
+       "enable_stacking": true,
+       "hit_tick_from_source": false,
+       "controlled_by_parent": false,
+       "death_spawn": null,
+       "ignore_buildings": false,
+       "crown_tower_damage_per_hit": null
+      },
+      "air_stun_ms": 700,
+      "air_stun_tags": [
+       "NO_ATTACK",
+       "NO_MOVE",
+       "NO_SUMMON"
+      ],
+      "land_stun": {
+       "name": "BarbarianKing_Stun_special_no_reset",
+       "speed_multiplier_raw": -100,
+       "hit_speed_multiplier_raw": null,
+       "spawn_speed_multiplier_raw": -100,
+       "damage_per_second": null,
+       "hit_frequency_ms": null,
+       "heal_per_second": null,
+       "damage_reduction": null,
+       "damage_multiplier": null,
+       "crown_tower_damage_percent": null,
+       "immune_to_anti_magic": false,
+       "no_effect_to_crown_towers": false,
+       "attract_percentage": null,
+       "building_damage_percent": null,
+       "enable_stacking": true,
+       "hit_tick_from_source": false,
+       "controlled_by_parent": false,
+       "death_spawn": null,
+       "ignore_buildings": false,
+       "crown_tower_damage_per_hit": null
+      },
+      "land_stun_ms": 250,
+      "land_stun_tags": [
+       "NO_ATTACK",
+       "NO_MOVE",
+       "NO_SUMMON"
+      ]
+     },
      "root_ms": 200,
      "slash": {
       "name": "BarbarianKing_Damage_AeO",
@@ -22901,7 +22963,7 @@
    "projectile": {
     "name": "AngryBarbarian_EV1_RangedProjectile",
     "speed": 600,
-    "damage": 86,
+    "damage": 75,
     "crown_tower_damage_percent": 100,
     "crown_tower_damage_percent_raw": null,
     "homing": true,
@@ -23086,7 +23148,7 @@
    "projectile": {
     "name": "AngryBarbarian_EV1_RangedProjectile",
     "speed": 600,
-    "damage": 86,
+    "damage": 75,
     "crown_tower_damage_percent": 100,
     "crown_tower_damage_percent_raw": null,
     "homing": true,
@@ -24129,7 +24191,7 @@
    "source_table": "characters",
    "rarity": "Common",
    "hitpoints": 500,
-   "damage": 70,
+   "damage": 73,
    "damage_source": "projectiles.AxeManProjectile.Damage",
    "hit_speed_ms": 900,
    "load_time_ms": 400,
@@ -24152,7 +24214,7 @@
    "projectile": {
     "name": "AxeManProjectile",
     "speed": 550,
-    "damage": 70,
+    "damage": 73,
     "crown_tower_damage_percent": 100,
     "crown_tower_damage_percent_raw": null,
     "homing": false,
@@ -25529,11 +25591,13 @@
    "death_spawn_pushback": false,
    "raw": {
     "AttackPushBack": 2000,
+    "AttackSequence": 0,
     "ClonedVersion": "BattleRam",
     "DeathSpawnCharacter": "Barbarian_EV1",
     "Kamikaze": false,
     "KeepChargingAfterAttack": true,
     "OnStartChargingAction": "BattleRam_EV1_PushBack",
+    "AttackSequenceMode": "None",
     "AttacksGround": true,
     "ChargeRange": 300,
     "ChargeSpeedMultiplier": 200,
@@ -25559,6 +25623,22 @@
     "IgnoreBuff": "VoodooCurse"
    },
    "list_columns": {
+    "AttackSequence": [
+     0,
+     1
+    ],
+    "AttackSequenceList": [
+     {
+      "AdditionalOnNormalAttackAction": "BattleRam_EV1_UseFollowUp",
+      "AdditionalOnSpecialAttackAction": "BattleRam_EV1_UseFollowUp"
+     },
+     {
+      "DamageSpecialOverride": 112,
+      "StatsTags": {
+       "DamageSpecialOverride": "follow_up_bump_damage"
+      }
+     }
+    ],
     "IgnoreBuff": [
      "VoodooCurse",
      "GoblinCurse"
@@ -26359,7 +26439,7 @@
    "hit_speed_ms": 2500,
    "load_time_ms": 2000,
    "load_first_hit": false,
-   "speed": 45,
+   "speed": 60,
    "stop_movement_after_ms": null,
    "wait_ms": null,
    "range_milli": 4000,
@@ -26468,7 +26548,7 @@
     "Range": 4000,
     "Rarity": "Common",
     "SightRange": 5500,
-    "Speed": 45
+    "Speed": 60
    },
    "overlays": [
     "characters/bowler.toml [CHARACTER]"
@@ -29293,8 +29373,8 @@
    "hitpoints": 340,
    "damage": 76,
    "damage_source": "characters.Fisherman.Damage",
-   "hit_speed_ms": 1300,
-   "load_time_ms": 1200,
+   "hit_speed_ms": 1100,
+   "load_time_ms": 1000,
    "load_first_hit": false,
    "speed": 60,
    "stop_movement_after_ms": null,
@@ -29401,9 +29481,9 @@
     "Damage": 76,
     "DeployDelay": 300,
     "DeployTime": 1000,
-    "HitSpeed": 1300,
+    "HitSpeed": 1100,
     "Hitpoints": 340,
-    "LoadTime": 1200,
+    "LoadTime": 1000,
     "Mass": 10,
     "Name": "Fisherman",
     "ProjectileSpecial": "FishermanProjectile",
@@ -29690,7 +29770,7 @@
    },
    "interval_spawner": {
     "start_counter_at_ms": 1950,
-    "interval_ms": 5000,
+    "interval_ms": 6000,
     "affected_by_spawn_speed": true,
     "pause_tags": [
      "NO_SUMMON",
@@ -30960,7 +31040,7 @@
    "wait_ms": null,
    "range_milli": 800,
    "minimum_range_milli": null,
-   "sight_range_milli": 5000,
+   "sight_range_milli": 5500,
    "collision_radius_milli": 750,
    "mass": 18,
    "deploy_time_ms": 1000,
@@ -31032,7 +31112,7 @@
     "Name": "GiantSkeleton",
     "Range": 800,
     "Rarity": "Common",
-    "SightRange": 5000,
+    "SightRange": 5500,
     "Speed": 60,
     "WalkingSpeedTweakPercentage": -12
    },
@@ -33707,7 +33787,7 @@
    "source_table": "characters",
    "rarity": "Common",
    "hitpoints": 703,
-   "damage": 66,
+   "damage": 72,
    "damage_source": "characters.GoldenKnight.Damage",
    "hit_speed_ms": 900,
    "load_time_ms": 700,
@@ -33770,7 +33850,7 @@
    "action_graph": null,
    "death_spawn_pushback": false,
    "triggered_dash": {
-    "damage": 131,
+    "damage": 144,
     "min_range_milli": null,
     "max_range_milli": null,
     "radius_milli": null,
@@ -33783,9 +33863,9 @@
     "AttacksGround": true,
     "BackDashRadius": 5000,
     "CollisionRadius": 800,
-    "Damage": 66,
+    "Damage": 72,
     "DashCount": 10,
-    "DashDamage": 131,
+    "DashDamage": 144,
     "DashImmuneToDamageTime": 100,
     "DashLandingTime": 200,
     "DashPushBack": 2000,
@@ -35862,7 +35942,7 @@
    "source_table": "characters",
    "rarity": "Common",
    "hitpoints": 273,
-   "damage": 41,
+   "damage": 43,
    "damage_source": "projectiles.LittlePrinceProjectile.Damage",
    "hit_speed_ms": 1200,
    "load_time_ms": 800,
@@ -35885,7 +35965,7 @@
    "projectile": {
     "name": "LittlePrinceProjectile",
     "speed": 800,
-    "damage": 41,
+    "damage": 43,
     "crown_tower_damage_percent": 100,
     "crown_tower_damage_percent_raw": null,
     "homing": true,
@@ -38022,8 +38102,8 @@
    "name": "Pekka",
    "source_table": "characters",
    "rarity": "Common",
-   "hitpoints": 1469,
-   "damage": 329,
+   "hitpoints": 1520,
+   "damage": 339,
    "damage_source": "characters.Pekka.Damage",
    "hit_speed_ms": 1800,
    "load_time_ms": 1300,
@@ -38033,7 +38113,7 @@
    "wait_ms": null,
    "range_milli": 1200,
    "minimum_range_milli": null,
-   "sight_range_milli": 5000,
+   "sight_range_milli": 5500,
    "collision_radius_milli": 750,
    "mass": 18,
    "deploy_time_ms": 1000,
@@ -38088,17 +38168,17 @@
    "raw": {
     "AttacksGround": true,
     "CollisionRadius": 750,
-    "Damage": 329,
+    "Damage": 339,
     "DeployTime": 1000,
     "HitSpeed": 1800,
-    "Hitpoints": 1469,
+    "Hitpoints": 1520,
     "IgnorePushback": true,
     "LoadTime": 1300,
     "Mass": 18,
     "Name": "Pekka",
     "Range": 1200,
     "Rarity": "Common",
-    "SightRange": 5000,
+    "SightRange": 5500,
     "Speed": 45,
     "WalkingSpeedTweakPercentage": 20
    },
@@ -38110,8 +38190,8 @@
    "name": "Pekka_EV1",
    "source_table": "characters",
    "rarity": "Common",
-   "hitpoints": 1469,
-   "damage": 329,
+   "hitpoints": 1520,
+   "damage": 339,
    "damage_source": "characters.Pekka_EV1.Damage",
    "hit_speed_ms": 1800,
    "load_time_ms": 1300,
@@ -38121,7 +38201,7 @@
    "wait_ms": null,
    "range_milli": 1200,
    "minimum_range_milli": null,
-   "sight_range_milli": 5000,
+   "sight_range_milli": 5500,
    "collision_radius_milli": 750,
    "mass": 18,
    "deploy_time_ms": 1000,
@@ -38192,17 +38272,17 @@
     "ClonedVersion": "Pekka",
     "AttacksGround": true,
     "CollisionRadius": 750,
-    "Damage": 329,
+    "Damage": 339,
     "DeployTime": 1000,
     "HitSpeed": 1800,
-    "Hitpoints": 1469,
+    "Hitpoints": 1520,
     "IgnorePushback": true,
     "LoadTime": 1300,
     "Mass": 18,
     "Name": "Pekka",
     "Range": 1200,
     "Rarity": "Common",
-    "SightRange": 5000,
+    "SightRange": 5500,
     "Speed": 45,
     "WalkingSpeedTweakPercentage": 20
    },
@@ -39522,7 +39602,7 @@
    "name": "Ram",
    "source_table": "characters",
    "rarity": "Common",
-   "hitpoints": 690,
+   "hitpoints": 727,
    "damage": 106,
    "damage_source": "characters.Ram.Damage",
    "hit_speed_ms": 1700,
@@ -39611,7 +39691,7 @@
     "DamageSpecial": 212,
     "DeployTime": 1000,
     "HitSpeed": 1700,
-    "Hitpoints": 690,
+    "Hitpoints": 727,
     "JumpEnabled": true,
     "JumpHeight": 4000,
     "JumpSpeed": 160,
@@ -39638,7 +39718,7 @@
    "hitpoints": 232,
    "damage": 41,
    "damage_source": "projectiles.RamRiderBola.Damage",
-   "hit_speed_ms": 1100,
+   "hit_speed_ms": 1000,
    "load_time_ms": 700,
    "load_first_hit": false,
    "speed": 60,
@@ -39792,7 +39872,7 @@
     "CollisionRadius": 600,
     "DeployTime": 1000,
     "DeprioritizeTargetsWithBuff": true,
-    "HitSpeed": 1100,
+    "HitSpeed": 1000,
     "Hitpoints": 232,
     "IgnoreResurrect": true,
     "IgnoreTargetsWithBuff": "BolaSnare",
@@ -41990,7 +42070,7 @@
    "source_table": "characters",
    "rarity": "Common",
    "hitpoints": 898,
-   "damage": 80,
+   "damage": 87,
    "damage_source": "characters.SkeletonKing.Damage",
    "hit_speed_ms": 1600,
    "load_time_ms": 1300,
@@ -42069,7 +42149,7 @@
     "AreaDamageRadius": 1300,
     "AttacksGround": true,
     "CollisionRadius": 1000,
-    "Damage": 80,
+    "Damage": 87,
     "DeployTime": 1000,
     "HitSpeed": 1600,
     "Hitpoints": 898,
@@ -46576,7 +46656,7 @@
    "source_table": "characters",
    "rarity": "Common",
    "hitpoints": 500,
-   "damage": 70,
+   "damage": 73,
    "damage_source": "projectiles.AxeManProjectile.Damage",
    "hit_speed_ms": 900,
    "load_time_ms": 400,
@@ -46599,7 +46679,7 @@
    "projectile": {
     "name": "AxeManProjectile",
     "speed": 550,
-    "damage": 70,
+    "damage": 73,
     "crown_tower_damage_percent": 100,
     "crown_tower_damage_percent_raw": null,
     "homing": false,
@@ -54929,7 +55009,7 @@
    },
    "life_state_spawner": {
     "action_delay_ms": 1000,
-    "spawn_interval_ms": 2200,
+    "spawn_interval_ms": 2400,
     "character": "SpearGoblin_Dummy",
     "number": 1,
     "offset_milli": 1200,
@@ -60033,7 +60113,7 @@
   "AngryBarbarian_EV1_RangedProjectile": {
    "name": "AngryBarbarian_EV1_RangedProjectile",
    "speed": 600,
-   "damage": 86,
+   "damage": 75,
    "crown_tower_damage_percent": 100,
    "crown_tower_damage_percent_raw": null,
    "homing": true,
@@ -60348,7 +60428,7 @@
   "AxeManProjectile": {
    "name": "AxeManProjectile",
    "speed": 550,
-   "damage": 70,
+   "damage": 73,
    "crown_tower_damage_percent": 100,
    "crown_tower_damage_percent_raw": null,
    "homing": false,
@@ -63355,7 +63435,7 @@
   "LittlePrinceProjectile": {
    "name": "LittlePrinceProjectile",
    "speed": 800,
-   "damage": 41,
+   "damage": 43,
    "crown_tower_damage_percent": 100,
    "crown_tower_damage_percent_raw": null,
    "homing": true,
@@ -67294,13 +67374,16 @@
     "class_types": [
      "ActionArcPullToPosition",
      "ActionClaimLocksOnResolvedGameObjects",
+     "ActionFilter",
      "ActionGroup",
      "ActionPlayEffect",
      "ActionRunActionOnObjectsInContext",
      "ActionSpawn"
     ],
     "spawns": [
+     "BuffType:BarbarianKing_Stun_special_no_reset",
      "BuffType:BarbarianKing_Stun",
+     "BuffType:BarbarianKing_Stun_special_no_reset",
      "BuffType:BarbarianKing_Stun"
     ],
     "mechanic": true
@@ -67759,6 +67842,81 @@
   },
   "Cannon_EV1_barrage_aeo_slow": {
    "name": "Cannon_EV1_barrage_aeo_slow",
+   "life_duration_ms": 2050,
+   "radius_milli": 1000,
+   "hit_speed_ms": null,
+   "damage": null,
+   "crown_tower_damage_percent": 100,
+   "crown_tower_damage_percent_raw": null,
+   "no_effect_to_crown_towers": false,
+   "buff": null,
+   "buff_time_ms": null,
+   "only_enemies": false,
+   "only_own_troops": false,
+   "hits_ground": false,
+   "hits_air": false,
+   "ignore_buildings": false,
+   "pushback_milli": null,
+   "maximum_targets": null,
+   "projectile": null,
+   "spawn_character": null,
+   "spawn_interval_ms": null,
+   "spawn_max_count": null,
+   "spawn_initial_delay_ms": null,
+   "cap_buff_time_to_area_effect_time": false,
+   "affects_hidden": false,
+   "hit_speed_offset_ms": null,
+   "action_graph": {
+    "roots": {
+     "OnStartingAction": "Cannon_EV1_prepare_barrage_slow"
+    },
+    "class_types": [
+     "ActionGroup",
+     "ActionSpawn"
+    ],
+    "spawns": [
+     "AreaEffectType:Cannon_EV1_barrage_visualizer_slow",
+     "AreaEffectType:Cannon_EV1_barrage_flight_aeo_slow"
+    ],
+    "mechanic": true
+   },
+   "controls_buff": false,
+   "spawn_area_effect_object": null,
+   "buff_number": null,
+   "hit_biggest_targets": false,
+   "schedule": {
+    "root": "Cannon_EV1_prepare_barrage_slow",
+    "entries": [
+     {
+      "delay_ms": 0,
+      "action": "Cannon_EV1_barrage_spawn_visualizer_slow",
+      "class": "ActionSpawn",
+      "spawn_type": "AreaEffectType",
+      "spawn": "Cannon_EV1_barrage_visualizer_slow",
+      "use_deploy": false,
+      "deploy_time_ms": null,
+      "spawn_time_ms": null
+     },
+     {
+      "delay_ms": 750,
+      "action": "Cannon_EV1_spawn_flight_aeo_slow",
+      "class": "ActionSpawn",
+      "spawn_type": "AreaEffectType",
+      "spawn": "Cannon_EV1_barrage_flight_aeo_slow",
+      "use_deploy": false,
+      "deploy_time_ms": null,
+      "spawn_time_ms": null,
+      "unread": [
+       "columns AbortIfInstigatorDies, ParentGOAsSource"
+      ]
+     }
+    ]
+   },
+   "on_hit": null,
+   "spawn_time_ms": null
+  },
+  "Cannon_EV1_barrage_flight_aeo_slow": {
+   "name": "Cannon_EV1_barrage_flight_aeo_slow",
    "life_duration_ms": 1300,
    "radius_milli": 1000,
    "hit_speed_ms": null,
@@ -67788,12 +67946,9 @@
      "OnStartingAction": "Cannon_EV1_spawn_projectile_slow"
     },
     "class_types": [
-     "ActionCannonProjectileSpawn",
-     "ActionSpawn"
+     "ActionCannonProjectileSpawn"
     ],
-    "spawns": [
-     "AreaEffectType:Cannon_EV1_barrage_visualizer_slow"
-    ],
+    "spawns": [],
     "mechanic": true
    },
    "controls_buff": false,
@@ -67818,7 +67973,7 @@
   },
   "Cannon_EV1_barrage_visualizer_slow": {
    "name": "Cannon_EV1_barrage_visualizer_slow",
-   "life_duration_ms": 1300,
+   "life_duration_ms": 2050,
    "radius_milli": 1000,
    "hit_speed_ms": null,
    "damage": null,
@@ -67853,6 +68008,81 @@
   },
   "Cannon_EV1_barrage_aeo_fast": {
    "name": "Cannon_EV1_barrage_aeo_fast",
+   "life_duration_ms": 1850,
+   "radius_milli": 1000,
+   "hit_speed_ms": null,
+   "damage": null,
+   "crown_tower_damage_percent": 100,
+   "crown_tower_damage_percent_raw": null,
+   "no_effect_to_crown_towers": false,
+   "buff": null,
+   "buff_time_ms": null,
+   "only_enemies": false,
+   "only_own_troops": false,
+   "hits_ground": false,
+   "hits_air": false,
+   "ignore_buildings": false,
+   "pushback_milli": null,
+   "maximum_targets": null,
+   "projectile": null,
+   "spawn_character": null,
+   "spawn_interval_ms": null,
+   "spawn_max_count": null,
+   "spawn_initial_delay_ms": null,
+   "cap_buff_time_to_area_effect_time": false,
+   "affects_hidden": false,
+   "hit_speed_offset_ms": null,
+   "action_graph": {
+    "roots": {
+     "OnStartingAction": "Cannon_EV1_prepare_barrage_fast"
+    },
+    "class_types": [
+     "ActionGroup",
+     "ActionSpawn"
+    ],
+    "spawns": [
+     "AreaEffectType:Cannon_EV1_barrage_visualizer_fast",
+     "AreaEffectType:Cannon_EV1_barrage_flight_aeo_fast"
+    ],
+    "mechanic": true
+   },
+   "controls_buff": false,
+   "spawn_area_effect_object": null,
+   "buff_number": null,
+   "hit_biggest_targets": false,
+   "schedule": {
+    "root": "Cannon_EV1_prepare_barrage_fast",
+    "entries": [
+     {
+      "delay_ms": 0,
+      "action": "Cannon_EV1_barrage_spawn_visualizer_fast",
+      "class": "ActionSpawn",
+      "spawn_type": "AreaEffectType",
+      "spawn": "Cannon_EV1_barrage_visualizer_fast",
+      "use_deploy": false,
+      "deploy_time_ms": null,
+      "spawn_time_ms": null
+     },
+     {
+      "delay_ms": 750,
+      "action": "Cannon_EV1_spawn_flight_aeo_fast",
+      "class": "ActionSpawn",
+      "spawn_type": "AreaEffectType",
+      "spawn": "Cannon_EV1_barrage_flight_aeo_fast",
+      "use_deploy": false,
+      "deploy_time_ms": null,
+      "spawn_time_ms": null,
+      "unread": [
+       "columns AbortIfInstigatorDies, ParentGOAsSource"
+      ]
+     }
+    ]
+   },
+   "on_hit": null,
+   "spawn_time_ms": null
+  },
+  "Cannon_EV1_barrage_flight_aeo_fast": {
+   "name": "Cannon_EV1_barrage_flight_aeo_fast",
    "life_duration_ms": 1100,
    "radius_milli": 1000,
    "hit_speed_ms": null,
@@ -67882,12 +68112,9 @@
      "OnStartingAction": "Cannon_EV1_spawn_projectile_fast"
     },
     "class_types": [
-     "ActionCannonProjectileSpawn",
-     "ActionSpawn"
+     "ActionCannonProjectileSpawn"
     ],
-    "spawns": [
-     "AreaEffectType:Cannon_EV1_barrage_visualizer_fast"
-    ],
+    "spawns": [],
     "mechanic": true
    },
    "controls_buff": false,
@@ -67912,7 +68139,7 @@
   },
   "Cannon_EV1_barrage_visualizer_fast": {
    "name": "Cannon_EV1_barrage_visualizer_fast",
-   "life_duration_ms": 1100,
+   "life_duration_ms": 1850,
    "radius_milli": 1000,
    "hit_speed_ms": null,
    "damage": null,
@@ -67947,6 +68174,81 @@
   },
   "Cannon_EV1_barrage_aeo_JULIO": {
    "name": "Cannon_EV1_barrage_aeo_JULIO",
+   "life_duration_ms": 1950,
+   "radius_milli": 1000,
+   "hit_speed_ms": null,
+   "damage": null,
+   "crown_tower_damage_percent": 100,
+   "crown_tower_damage_percent_raw": null,
+   "no_effect_to_crown_towers": false,
+   "buff": null,
+   "buff_time_ms": null,
+   "only_enemies": false,
+   "only_own_troops": false,
+   "hits_ground": false,
+   "hits_air": false,
+   "ignore_buildings": false,
+   "pushback_milli": null,
+   "maximum_targets": null,
+   "projectile": null,
+   "spawn_character": null,
+   "spawn_interval_ms": null,
+   "spawn_max_count": null,
+   "spawn_initial_delay_ms": null,
+   "cap_buff_time_to_area_effect_time": false,
+   "affects_hidden": false,
+   "hit_speed_offset_ms": null,
+   "action_graph": {
+    "roots": {
+     "OnStartingAction": "Cannon_EV1_prepare_barrage_JULIO"
+    },
+    "class_types": [
+     "ActionGroup",
+     "ActionSpawn"
+    ],
+    "spawns": [
+     "AreaEffectType:Cannon_EV1_barrage_visualizer_JULIO",
+     "AreaEffectType:Cannon_EV1_barrage_flight_aeo_JULIO"
+    ],
+    "mechanic": true
+   },
+   "controls_buff": false,
+   "spawn_area_effect_object": null,
+   "buff_number": null,
+   "hit_biggest_targets": false,
+   "schedule": {
+    "root": "Cannon_EV1_prepare_barrage_JULIO",
+    "entries": [
+     {
+      "delay_ms": 0,
+      "action": "Cannon_EV1_barrage_spawn_visualizer_JULIO",
+      "class": "ActionSpawn",
+      "spawn_type": "AreaEffectType",
+      "spawn": "Cannon_EV1_barrage_visualizer_JULIO",
+      "use_deploy": false,
+      "deploy_time_ms": null,
+      "spawn_time_ms": null
+     },
+     {
+      "delay_ms": 750,
+      "action": "Cannon_EV1_spawn_flight_aeo_JULIO",
+      "class": "ActionSpawn",
+      "spawn_type": "AreaEffectType",
+      "spawn": "Cannon_EV1_barrage_flight_aeo_JULIO",
+      "use_deploy": false,
+      "deploy_time_ms": null,
+      "spawn_time_ms": null,
+      "unread": [
+       "columns AbortIfInstigatorDies, ParentGOAsSource"
+      ]
+     }
+    ]
+   },
+   "on_hit": null,
+   "spawn_time_ms": null
+  },
+  "Cannon_EV1_barrage_flight_aeo_JULIO": {
+   "name": "Cannon_EV1_barrage_flight_aeo_JULIO",
    "life_duration_ms": 1200,
    "radius_milli": 1000,
    "hit_speed_ms": null,
@@ -67976,12 +68278,9 @@
      "OnStartingAction": "Cannon_EV1_spawn_projectile_JULIO"
     },
     "class_types": [
-     "ActionCannonProjectileSpawn",
-     "ActionSpawn"
+     "ActionCannonProjectileSpawn"
     ],
-    "spawns": [
-     "AreaEffectType:Cannon_EV1_barrage_visualizer_JULIO"
-    ],
+    "spawns": [],
     "mechanic": true
    },
    "controls_buff": false,
@@ -68006,7 +68305,7 @@
   },
   "Cannon_EV1_barrage_visualizer_JULIO": {
    "name": "Cannon_EV1_barrage_visualizer_JULIO",
-   "life_duration_ms": 1200,
+   "life_duration_ms": 1950,
    "radius_milli": 1000,
    "hit_speed_ms": null,
    "damage": null,
@@ -68184,7 +68483,7 @@
    "strike_area": {
     "kind": "laser_ball",
     "start_delay_ms": 500,
-    "first_hit_delay_ms": 1000,
+    "first_hit_delay_ms": 800,
     "hit_frequency_ms": 1000,
     "detection_radius_milli": 2500,
     "max_units_per_list": [
@@ -68253,7 +68552,7 @@
        "death_spawn": null,
        "ignore_buildings": false,
        "crown_tower_damage_per_hit": 20,
-       "damage_per_hit": 120
+       "damage_per_hit": 131
       },
       "time_ms": 100,
       "add_as_individual_buff": true
@@ -68280,7 +68579,7 @@
        "death_spawn": null,
        "ignore_buildings": false,
        "crown_tower_damage_per_hit": 14,
-       "damage_per_hit": 60
+       "damage_per_hit": 66
       },
       "time_ms": 100,
       "add_as_individual_buff": true
@@ -75391,6 +75690,28 @@
    "ignore_buildings": false,
    "crown_tower_damage_per_hit": null
   },
+  "BarbarianKing_Stun_special_no_reset": {
+   "name": "BarbarianKing_Stun_special_no_reset",
+   "speed_multiplier_raw": -100,
+   "hit_speed_multiplier_raw": null,
+   "spawn_speed_multiplier_raw": -100,
+   "damage_per_second": null,
+   "hit_frequency_ms": null,
+   "heal_per_second": null,
+   "damage_reduction": null,
+   "damage_multiplier": null,
+   "crown_tower_damage_percent": null,
+   "immune_to_anti_magic": false,
+   "no_effect_to_crown_towers": false,
+   "attract_percentage": null,
+   "building_damage_percent": null,
+   "enable_stacking": true,
+   "hit_tick_from_source": false,
+   "controlled_by_parent": false,
+   "death_spawn": null,
+   "ignore_buildings": false,
+   "crown_tower_damage_per_hit": null
+  },
   "BarbarianKing_Stun": {
    "name": "BarbarianKing_Stun",
    "speed_multiplier_raw": -100,
@@ -77569,10 +77890,10 @@
  },
  "chef_cooking": {
   "name": "ChefTower_CookingAction",
-  "start_cooking_delay_ms": 7000,
+  "start_cooking_delay_ms": 13000,
   "contribution_needed": 23000,
-  "contribution_baseline": 600,
-  "contribution_idle": 200,
+  "contribution_baseline": 300,
+  "contribution_idle": 350,
   "contribution_attacking": 0,
   "contribution_destroyed": 0,
   "target_filter": "friendly_troops_for_chef_giant_buffer",
@@ -77875,56 +78196,83 @@
      {
       "h": 3,
       "v": 3,
-      "life_ms": 1300,
-      "area": "Cannon_EV1_barrage_aeo_slow"
+      "life_ms": 2050,
+      "area": "Cannon_EV1_barrage_aeo_slow",
+      "drop_ms": 750,
+      "flight_area": "Cannon_EV1_barrage_flight_aeo_slow",
+      "flight_life_ms": 1300
      },
      {
       "h": 13,
       "v": 3,
-      "life_ms": 1100,
-      "area": "Cannon_EV1_barrage_aeo_fast"
+      "life_ms": 1850,
+      "area": "Cannon_EV1_barrage_aeo_fast",
+      "drop_ms": 750,
+      "flight_area": "Cannon_EV1_barrage_flight_aeo_fast",
+      "flight_life_ms": 1100
      },
      {
       "h": 23,
       "v": 3,
-      "life_ms": 1100,
-      "area": "Cannon_EV1_barrage_aeo_fast"
+      "life_ms": 1850,
+      "area": "Cannon_EV1_barrage_aeo_fast",
+      "drop_ms": 750,
+      "flight_area": "Cannon_EV1_barrage_flight_aeo_fast",
+      "flight_life_ms": 1100
      },
      {
       "h": 33,
       "v": 3,
-      "life_ms": 1300,
-      "area": "Cannon_EV1_barrage_aeo_slow"
+      "life_ms": 2050,
+      "area": "Cannon_EV1_barrage_aeo_slow",
+      "drop_ms": 750,
+      "flight_area": "Cannon_EV1_barrage_flight_aeo_slow",
+      "flight_life_ms": 1300
      },
      {
       "h": 2,
       "v": 17,
-      "life_ms": 1300,
-      "area": "Cannon_EV1_barrage_aeo_slow"
+      "life_ms": 2050,
+      "area": "Cannon_EV1_barrage_aeo_slow",
+      "drop_ms": 750,
+      "flight_area": "Cannon_EV1_barrage_flight_aeo_slow",
+      "flight_life_ms": 1300
      },
      {
       "h": 10,
       "v": 17,
-      "life_ms": 1200,
-      "area": "Cannon_EV1_barrage_aeo_JULIO"
+      "life_ms": 1950,
+      "area": "Cannon_EV1_barrage_aeo_JULIO",
+      "drop_ms": 750,
+      "flight_area": "Cannon_EV1_barrage_flight_aeo_JULIO",
+      "flight_life_ms": 1200
      },
      {
       "h": 18,
       "v": 17,
-      "life_ms": 1100,
-      "area": "Cannon_EV1_barrage_aeo_fast"
+      "life_ms": 1850,
+      "area": "Cannon_EV1_barrage_aeo_fast",
+      "drop_ms": 750,
+      "flight_area": "Cannon_EV1_barrage_flight_aeo_fast",
+      "flight_life_ms": 1100
      },
      {
       "h": 26,
       "v": 17,
-      "life_ms": 1200,
-      "area": "Cannon_EV1_barrage_aeo_JULIO"
+      "life_ms": 1950,
+      "area": "Cannon_EV1_barrage_aeo_JULIO",
+      "drop_ms": 750,
+      "flight_area": "Cannon_EV1_barrage_flight_aeo_JULIO",
+      "flight_life_ms": 1200
      },
      {
       "h": 34,
       "v": 17,
-      "life_ms": 1300,
-      "area": "Cannon_EV1_barrage_aeo_slow"
+      "life_ms": 2050,
+      "area": "Cannon_EV1_barrage_aeo_slow",
+      "drop_ms": 750,
+      "flight_area": "Cannon_EV1_barrage_flight_aeo_slow",
+      "flight_life_ms": 1300
      }
     ],
     "projectile": "Cannon_EV1_barrage_projectile",
@@ -78182,7 +78530,7 @@
    "projectile": {
     "name": "AngryBarbarian_EV1_RangedProjectile",
     "speed": 600,
-    "damage": 86,
+    "damage": 75,
     "crown_tower_damage_percent": 100,
     "crown_tower_damage_percent_raw": null,
     "homing": true,
@@ -78363,7 +78711,7 @@
     "spear": {
      "name": "AngryBarbarian_EV1_RangedProjectile",
      "speed": 600,
-     "damage": 86,
+     "damage": 75,
      "crown_tower_damage_percent": 100,
      "crown_tower_damage_percent_raw": null,
      "homing": true,
@@ -78752,6 +79100,9 @@
    "spells_evolved_row": 36,
    "evo_cycles": 2,
    "evo_ram": {
+    "follow_up": {
+     "damage_special": 112
+    },
     "keep_charging": true,
     "push": {
      "delay_ms": 825,
@@ -82228,8 +82579,8 @@
    "elixir": 7,
    "rarity": "Epic",
    "summon_character": "Pekka_EV1",
-   "hitpoints": 1469,
-   "damage": 329,
+   "hitpoints": 1520,
+   "damage": 339,
    "damage_source": "characters.Pekka_EV1.Damage",
    "hit_speed_ms": 1800,
    "load_time_ms": 1300,
@@ -82239,7 +82590,7 @@
    "wait_ms": null,
    "range_milli": 1200,
    "minimum_range_milli": null,
-   "sight_range_milli": 5000,
+   "sight_range_milli": 5500,
    "collision_radius_milli": 750,
    "mass": 18,
    "deploy_time_ms": 1000,
@@ -83486,7 +83837,7 @@
    "rarity": "Epic",
    "summon_character": "AxeMan_EV1",
    "hitpoints": 500,
-   "damage": 70,
+   "damage": 73,
    "damage_source": "actions.AxeMan_EV1_Projectile_Controller.Damage",
    "hit_speed_ms": 900,
    "load_time_ms": 400,
@@ -83509,7 +83860,7 @@
    "projectile": {
     "name": "AxeMan_EV1_Projectile_Strong1",
     "speed": 550,
-    "damage": 70,
+    "damage": 73,
     "crown_tower_damage_percent": 100,
     "crown_tower_damage_percent_raw": null,
     "homing": false,
@@ -84582,7 +84933,7 @@
    "evo_cycles": 2,
    "evo_furnace": {
     "start_counter_at_ms": 1950,
-    "interval_ms": 5000,
+    "interval_ms": 6000,
     "character": "FireSpirits",
     "deploy_time_ms": 500,
     "mirrored_x": 0,
@@ -87486,7 +87837,7 @@
     "refund_until_delivered": true,
     "effect": {
      "kind": "spin_chain",
-     "radius_milli": 5500,
+     "radius_milli": 5000,
      "count": 24,
      "pending_delay_ms": 50,
      "every_ms": 250,
@@ -87546,7 +87897,7 @@
       "damage_per_second": null,
       "hit_frequency_ms": null,
       "heal_per_second": null,
-      "damage_reduction": 15,
+      "damage_reduction": 10,
       "damage_multiplier": null,
       "crown_tower_damage_percent": null,
       "immune_to_anti_magic": false,
@@ -87589,9 +87940,9 @@
       "name": "ValkyrieHero_AEO",
       "life_ms": 350,
       "radius_milli": 2500,
-      "damage": 38,
+      "damage": 34,
       "crown_tower_damage_percent": 100,
-      "tower_damage": 19,
+      "tower_damage": 16,
       "hits_ground": true,
       "hits_air": false,
       "only_enemies": true
@@ -89907,7 +90258,7 @@
    "hit_speed_ms": 2500,
    "load_time_ms": 2000,
    "load_first_hit": false,
-   "speed": 45,
+   "speed": 60,
    "stop_movement_after_ms": null,
    "wait_ms": null,
    "range_milli": 4000,
@@ -90098,7 +90449,7 @@
       "projectile": {
        "name": "BowlerHero_SiegeProjectile",
        "speed": 400,
-       "damage": 150,
+       "damage": 143,
        "crown_tower_damage_percent": 50,
        "crown_tower_damage_percent_raw": -50,
        "homing": false,
@@ -90138,7 +90489,7 @@
       "projectile": {
        "name": "BowlerHero_SiegeProjectile_CloseRange",
        "speed": 400,
-       "damage": 150,
+       "damage": 143,
        "crown_tower_damage_percent": 50,
        "crown_tower_damage_percent_raw": -50,
        "homing": false,
@@ -90189,7 +90540,7 @@
       "hit_speed_ms": 2500,
       "load_time_ms": 2000,
       "load_first_hit": false,
-      "speed": 45,
+      "speed": 60,
       "stop_movement_after_ms": null,
       "wait_ms": null,
       "range_milli": 4000,
@@ -90319,7 +90670,7 @@
        "Range": 4000,
        "Rarity": "Common",
        "SightRange": 5500,
-       "Speed": 45
+       "Speed": 60
       },
       "list_columns": {
        "AttackSequence": [
@@ -90364,12 +90715,12 @@
       "source_table": "characters",
       "rarity": "Common",
       "hitpoints": 813,
-      "damage": 150,
+      "damage": 143,
       "damage_source": "projectiles.BowlerHero_SiegeProjectile.Damage",
       "hit_speed_ms": 2500,
       "load_time_ms": 2000,
       "load_first_hit": false,
-      "speed": 45,
+      "speed": 60,
       "stop_movement_after_ms": null,
       "wait_ms": null,
       "range_milli": 11500,
@@ -90387,7 +90738,7 @@
       "projectile": {
        "name": "BowlerHero_SiegeProjectile",
        "speed": 400,
-       "damage": 150,
+       "damage": 143,
        "crown_tower_damage_percent": 50,
        "crown_tower_damage_percent_raw": -50,
        "homing": false,
@@ -90483,7 +90834,7 @@
        "Range": 4000,
        "Rarity": "Common",
        "SightRange": 5500,
-       "Speed": 45
+       "Speed": 60
       },
       "list_columns": {
        "AttackSequence": [
@@ -92582,12 +92933,13 @@
      "cube": {
       "unit": "IceWizardHero_IceCube",
       "use_deploy": true,
-      "life_ms": 5000,
+      "life_ms": 4500,
       "linger_ms": 2000,
       "check_first_ms": 100,
       "check_every_ms": 50,
       "no_move": true,
-      "no_attack": true
+      "no_attack": true,
+      "lifetime_ms": 3450
      },
      "freeze": {
       "area": "IceWizardHero_FreezeAeo",
@@ -92630,31 +92982,7 @@
        "ignore_buildings": false,
        "crown_tower_damage_per_hit": null
       },
-      "after": {
-       "buff": {
-        "name": "IceWizardHero_SlowBuff",
-        "speed_multiplier_raw": -30,
-        "hit_speed_multiplier_raw": -30,
-        "spawn_speed_multiplier_raw": -30,
-        "damage_per_second": null,
-        "hit_frequency_ms": null,
-        "heal_per_second": null,
-        "damage_reduction": null,
-        "damage_multiplier": null,
-        "crown_tower_damage_percent": null,
-        "immune_to_anti_magic": false,
-        "no_effect_to_crown_towers": false,
-        "attract_percentage": null,
-        "building_damage_percent": null,
-        "enable_stacking": false,
-        "hit_tick_from_source": false,
-        "controlled_by_parent": false,
-        "death_spawn": null,
-        "ignore_buildings": false,
-        "crown_tower_damage_per_hit": null
-       },
-       "time_ms": 2000
-      },
+      "after": null,
       "damage_level_scaling": true
      },
      "display_attached": "IceWizardHeroFloatingCube"
@@ -92818,7 +93146,7 @@
       "name": "IceWizardHero_IceCube",
       "source_table": "characters",
       "rarity": "Common",
-      "hitpoints": 104,
+      "hitpoints": 32,
       "damage": null,
       "damage_source": null,
       "hit_speed_ms": 1000,
@@ -92842,7 +93170,7 @@
       "projectile": null,
       "shield_hitpoints": 0,
       "crown_tower_damage_percent": null,
-      "lifetime_ms": 5000,
+      "lifetime_ms": 3450,
       "ignore_pushback": false,
       "tile_size_override": null,
       "death_damage": null,
@@ -92886,8 +93214,8 @@
       "death_spawn_pushback": false,
       "raw": {
        "Rarity": "Common",
-       "Hitpoints": 104,
-       "LifeTime": 5000,
+       "Hitpoints": 32,
+       "LifeTime": 3450,
        "SightRange": 5500,
        "DeployTime": 1000,
        "DeployDelay": 400,

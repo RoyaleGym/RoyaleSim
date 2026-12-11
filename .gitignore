@@ -54,10 +54,10 @@ data/derived/*
 # The 16.635 client's table (build 160635007, the 2026-11-03 Play update, with its content 16.635.8): what a capture
 # stamped 16.635.8 is scored against (cards.CARD_TABLE = client160635007_20261103). Same ruling, same category.
 !data/derived/cards-160635007-20261103.json
-# The 17.456 client's table (build 172612006, content 17.456.261209): its buffs per hit, the Barbarian King appended
+# The 17.456 client's table (build 172612006, content 17.456.261210): its buffs per hit, the Barbarian King appended
 # (cards.CARD_TABLE = client172612006, client_arms("17.456")). Same ruling, same category.
 !data/derived/cards-172612006.json
-# The 17.456 client's table with its 2026-12-07 Season 90 content push (build 172612006): the 17.456 table's card ids,
+# The 17.456 client's table in Season 90 (build 172612006, from the 2026-12-07 switch): the 17.456 table's card ids,
 # a card new to that content appended (cards.CARD_TABLE = client172612006_20261207, client_arms("17.456-20261207")).
 # Same ruling, same category.
 !data/derived/cards-172612006-20261207.json

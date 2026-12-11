@@ -3,6 +3,31 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.70 (unreleased)
+
+- Both 17.456 card tables carry the client's 2026-12-10 content update (17.456.261210) and move to
+  `"cards-172612006.5"` (`client_arms("17.456")`) and `"cards-172612006-20261207.3"` (the Season 90 table,
+  `client_arms("17.456-20261207")`), so a save made on either by 0.1.69 is refused: its card data changed.
+  `Battle.card_table()` and `Battle.card_table_fnv1a64()` name the new tables; their flight files move to
+  `flight-172612006.3` and `flight-172612006-20261207.3` (names only, no column moved). The update's numbers ride in
+  the existing columns (the P.E.K.K.A.'s hitpoints, damage and sight, the Bowler's speed, the Skeleton King's, the
+  Little Prince's and the Golden Knight's damage, and others), and the Season 90 table differs from the 17.456 one
+  exactly where it did. The 16.635 default table does not move.
+- New keys in the 17.456 tables' blocks, each written only where the 2026-12-10 rows carry it:
+  - the Barbarian King's `arc_pull` block carries `special_stun`, the stuns his pull's filters give Sparky and the
+    Evo Inferno Dragon (the rows `if_data`, both stuns, their times and their tags). It is listed as unmodelled: the
+    engine still lands the pull's full stun on every unit;
+  - each Evo Cannon barrage bomb carries `drop_ms`, `flight_area` and `flight_life_ms`, the flight area its shot now
+    drops through; its `life_ms`, the bomb's clock, is its area's longer life (2050, 1850 or 1950 ms). `drop_ms` is
+    listed as unmodelled;
+  - the Evo Battle Ram's `evo_ram` block carries `follow_up` (`damage_special` 112), the damage of every charge hit
+    after its first. It is listed as unmodelled;
+  - the Hero Ice Wizard's cube carries `lifetime_ms` (3450), its row's LifeTime, beside its kill timer `life_ms`
+    (4500), and its freeze's `after` is null (the freeze leaves no slow).
+- The keys the loader reads without modelling (card.rs `UNMODELLED_KEYS`, listed by the `table_census` example) gain
+  `cards[].ability.effect.special_stun`, `evolutions[].evo_ram.follow_up` and
+  `evolutions[].evo_barrage.bombs[].drop_ms`.
+
 ## 0.1.69 (unreleased)
 
 - One new setting, `economy.PRODUCTION_SPAWN_SPEED` (default `"buffed"`, also `"tick_ms"`): whether an elixir

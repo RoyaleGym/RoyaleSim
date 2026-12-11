@@ -1,8 +1,8 @@
 {
- "version": "flight-172612006-20261207.2",
+ "version": "flight-172612006-20261207.3",
  "card_table": "cards-172612006-20261207.json",
- "source": "Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-03 content update (content 17.456.261209, the content live at the 2026-12-07 Season 90 switch) laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
- "vintage": "172612006 client (17.456), content 17.456.261209 as live at the 2026-12-07 Season 90 switch, with the season's releases (the Evo Archer Queen and the evolved-champion slot rule)",
+ "source": "Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-10 content update (content 17.456.261210, the season's balance content; the update folder is cumulative: every file changed since the install pack, the 2026-12-03 update's among them) laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
+ "vintage": "172612006 client (17.456) in Season 90 (from the 2026-12-07 switch), content 17.456.261210 (the 2026-12-10 update), with the season's releases (the Evo Archer Queen and the evolved-champion slot rule)",
  "columns": {
   "start_z": "characters/buildings ProjectileStartZ, native units, by unit row; absent = 0",
   "gravity": "projectiles Gravity, by projectile row; absent = 0"

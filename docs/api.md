@@ -179,10 +179,12 @@ same client's later tables, `"client160402017_20261006"` and `"client160402017_2
 `calibration_overrides=royalesim.client_arms("17.456")` runs the 17.456 client's table (`"client172612006"`: the
 16.635 table's card ids with the Barbarian King appended) under `status.BUFF_PULSE_AMOUNT = "per_pulse"`, which its
 per-hit buffs need; that table under another pulse arm raises ValueError at `reset`.
-`calibration_overrides=royalesim.client_arms("17.456-20261207")` runs the same client's table with its 2026-12-07
-Season 90 content (`"client172612006_20261207"`, `card_table()` `"cards-172612006-20261207.2"`) the same way: the
-17.456 table's card ids, with any card new to that content appended, under `"per_pulse"` only. The `"client172612006"`
-table keeps the content of 2026-12-03. That table alone loads the Evo Archer Queen (`forms=` 1 on the Archer Queen), and
+`calibration_overrides=royalesim.client_arms("17.456-20261207")` runs the same client's table in Season 90 (from the
+2026-12-07 switch; `"client172612006_20261207"`, `card_table()` `"cards-172612006-20261207.3"`) the same way: the
+17.456 table's card ids, with any card new to that content appended, under `"per_pulse"` only. Both 17.456 tables carry
+the client's 2026-12-10 content (17.456.261210); the Season 90 table adds what the season releases.
+`client_arms("17.456")` and `client_arms("17.456.<n>")` select the newest 17.456 content's table
+(`"cards-172612006.5"`). The Season 90 table alone loads the Evo Archer Queen (`forms=` 1 on the Archer Queen), and
 on it a deck with an evolved champion holds at most one more evolution, hero or champion: `reset` refuses a second with
 ValueError naming `EVO_CHAMPION_SLOT_TRANSFORM_ENABLED`.
 

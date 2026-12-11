@@ -369,7 +369,7 @@ def test_the_17456_client_runs_its_table_under_per_pulse():
     assert new[: len(old)] == old, "card ids are fixed, append only"
     assert new[len(old):] == ["BarbarianKing"], new[len(old):]
     b = royalesim.Battle(None, SLOTS, calibration_overrides=over)
-    assert b.card_table() == "cards-172612006.4"
+    assert b.card_table() == "cards-172612006.5"
     b.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])
     alone = royalesim.Battle(None, SLOTS, calibration_overrides={KEY: json.dumps("client172612006")})
     with pytest.raises(ValueError, match="per hit"):
@@ -377,7 +377,7 @@ def test_the_17456_client_runs_its_table_under_per_pulse():
 
 
 def test_the_17456_20261207_client_runs_its_table_under_per_pulse():
-    """THE 17.456 CLIENT WITH ITS 2026-12-07 CONTENT PUSH (client_arms("17.456-20261207"): its table,
+    """THE 17.456 CLIENT IN SEASON 90 (client_arms("17.456-20261207"): its table,
     client172612006_20261207, and per_pulse). Structure only, as the table is re-extracted from the real content: every
     card of the 17.456 table keeps its id, a card new to the content comes after them; a battle resets under its arms
     and is refused on its table under the shipped pulse arm; a save made on it restores in a Battle built with the same
@@ -395,9 +395,9 @@ def test_the_17456_20261207_client_runs_its_table_under_per_pulse():
     assert len(old) > 100, len(old)
     assert new[: len(old)] == old, "card ids are fixed, append only"
     b = royalesim.Battle(None, SLOTS, calibration_overrides=over)
-    assert b.card_table() == "cards-172612006-20261207.2"
+    assert b.card_table() == "cards-172612006-20261207.3"
     assert royalesim.Battle(None, SLOTS, calibration_overrides=royalesim.client_arms("17.456")).card_table() == (
-        "cards-172612006.4"), "the 17.456 arm keeps its own table"
+        "cards-172612006.5"), "the 17.456 arm keeps its own table"
     b.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])
     b.step([], 20)
     blob, h = b.save(), b.state_hash()

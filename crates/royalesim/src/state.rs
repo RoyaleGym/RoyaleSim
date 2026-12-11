@@ -6586,16 +6586,17 @@ calib_enum!(
         /// cards-160635007-20261103.json, `EMBEDDED_CARDS_160635007_20261103_JSON`. What a capture stamped 16.635.8 is
         /// scored against; cards.CLIENT16402_VALUES does not apply to it. The ledger's table since RoyaleSim 0.1.65.
         Client160635007Nov03 = "client160635007_20261103",
-        /// The 17.456 client's table (build 172612006, content 17.456.261209: buffs per hit, read under
+        /// The 17.456 client's table (build 172612006, content 17.456.261210: buffs per hit, read under
         /// status.BUFF_PULSE_AMOUNT = per_pulse; the Barbarian King, appended), data/derived/cards-172612006.json,
         /// `EMBEDDED_CARDS_172612006_JSON`. `client_arms("17.456")` selects it with per_pulse; a battle on it under
         /// another pulse arm is refused (`BattleState::try_new`).
         Client172612006 = "client172612006",
-        /// The 17.456 client's table with its Season 90 content (2026-12-07) (build 172612006, the Season 90 balance content:
-        /// buffs per hit, read under status.BUFF_PULSE_AMOUNT = per_pulse; the 17.456 table's card ids, a card new to
-        /// that content appended), data/derived/cards-172612006-20261207.json, `EMBEDDED_CARDS_172612006_20261207_JSON`.
-        /// `client_arms("17.456-20261207")` selects it with per_pulse; a battle on it under another pulse arm is refused
-        /// (`BattleState::try_new`). The 17.456 table (client172612006) keeps its 2026-12-03 content.
+        /// The 17.456 client's table in Season 90 (build 172612006, from the 2026-12-07 switch, content 17.456.261210, the
+        /// season's balance content: buffs per hit, read under status.BUFF_PULSE_AMOUNT = per_pulse; the 17.456 table's
+        /// card ids, a card new to that content appended), data/derived/cards-172612006-20261207.json,
+        /// `EMBEDDED_CARDS_172612006_20261207_JSON`. `client_arms("17.456-20261207")` selects it with per_pulse; a battle
+        /// on it under another pulse arm is refused (`BattleState::try_new`). The 17.456 table (client172612006) carries
+        /// the same content without the season's releases.
         Client172612006Dec07 = "client172612006_20261207",
     }
 );

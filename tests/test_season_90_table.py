@@ -2,12 +2,13 @@
 flight-172612006-20261207.json, made by tools/extract_cards.py and tools/extract_flight.py from the "172612006-20261207"
 vintage; `client_arms("17.456-20261207")`).
 
-Both tables are read from the same 17.456 client's rows. The Season 90 one takes the content live at the 2026-12-07
-season switch, which so far adds the Evo Archer Queen and the deck rule an evolved champion brings
-(EVO_CHAMPION_SLOT_TRANSFORM_ENABLED), and nothing else. So with the fields that name each table and that content set
-aside, the two files are equal: a reader or a vintage setting the 17.456 table takes and the Season 90 table misses (the
-client's 0-based level indexes, which size the Evo P.E.K.K.A.'s kill-heal victim at level 11) shows here as a
-difference. When the season's own balance changes land in its content, the list of fields set aside grows to name them.
+Both tables are read from the same 17.456 client's rows. The Season 90 one adds what the season releases, the Evo Archer
+Queen and the deck rule an evolved champion brings (EVO_CHAMPION_SLOT_TRANSFORM_ENABLED), and nothing else. The
+season's balance changes landed as the 2026-12-10 content update (17.456.261210), which both tables lay (RoyaleSim
+0.1.70: .5 and .3), so the list of fields set aside did not grow: with the fields that name each table and the season's
+releases set aside, the two files are equal. A reader or a vintage setting the 17.456 table takes and the Season 90
+table misses (the client's 0-based level indexes, which size the Evo P.E.K.K.A.'s kill-heal victim at level 11), or a
+content update one table lays and the other does not, shows here as a difference.
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ def without_names_and_season(table: dict) -> dict:
 
 def test_the_season_90_card_table_is_the_17456_table_but_its_own_content():
     base, season = load("cards-172612006.json"), load("cards-172612006-20261207.json")
-    assert (base["version"], season["version"]) == ("cards-172612006.4", "cards-172612006-20261207.2")
+    assert (base["version"], season["version"]) == ("cards-172612006.5", "cards-172612006-20261207.3")
     keys = (base["provenance"]["vintage_key"], season["provenance"]["vintage_key"])
     assert keys == ("172612006", "172612006-20261207")
     # The season's own content: in the Season 90 table, not in the 17.456 one.
@@ -60,7 +61,7 @@ def test_the_season_90_card_table_is_the_17456_table_but_its_own_content():
 
 def test_the_season_90_flight_table_is_the_17456_table_but_its_names():
     base, season = load("flight-172612006.json"), load("flight-172612006-20261207.json")
-    assert (base["version"], season["version"]) == ("flight-172612006.2", "flight-172612006-20261207.2")
+    assert (base["version"], season["version"]) == ("flight-172612006.3", "flight-172612006-20261207.3")
     assert (base["card_table"], season["card_table"]) == ("cards-172612006.json", "cards-172612006-20261207.json")
     a, b = (dict(t) for t in (base, season))
     for t in (a, b):

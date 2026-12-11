@@ -34,8 +34,9 @@ TABLES = {
     "172612006": ("cards-172612006.json", "flight-172612006.json"),
     "172612006-20261207": ("cards-172612006-20261207.json", "flight-172612006-20261207.json"),
 }
-# Each file's version stem, moved when its content moves: .2 from RoyaleSim 0.1.69, the hero form rows laid over.
-VERSION = {"15.535.29": 1, "160635007-20261103": 2, "172612006": 2, "172612006-20261207": 2}
+# Each file's version stem, moved when its content moves: .2 from RoyaleSim 0.1.69, the hero form rows laid over; .3
+# from RoyaleSim 0.1.70 for the two 17.456 files: content 17.456.261210, its source and vintage named, no column moved.
+VERSION = {"15.535.29": 1, "160635007-20261103": 2, "172612006": 3, "172612006-20261207": 3}
 # The tables whose file carries the hero form rows: the three that follow the client's data. The 15.535 file is frozen
 # as it shipped (as its card table is), without them: a hero's shot reads start_z 0 and gravity 0 there.
 WITH_HERO_FORMS = {"160635007-20261103", "172612006", "172612006-20261207"}

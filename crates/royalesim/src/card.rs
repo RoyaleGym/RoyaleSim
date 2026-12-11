@@ -108,7 +108,7 @@ pub const CARDS_160635007_20261103_FILE: &str = "cards-160635007-20261103.json";
 /// The 16.635 table's `version` (its file's own).
 pub const CARDS_160635007_20261103_VERSION: &str = "cards-160635007-20261103.3";
 
-/// THE 17.456 CLIENT'S TABLE (build 172612006, content 17.456.261209 since the 2026-12-03 update;
+/// THE 17.456 CLIENT'S TABLE (build 172612006, content 17.456.261210 since the 2026-12-10 update;
 /// tools/extract_cards.py `--vintage 172612006`), compiled in: what a battle under calibration cards.CARD_TABLE = client172612006 loads away from a checkout. Its buffs
 /// give their damage and healing per hit, which status.BUFF_PULSE_AMOUNT = per_pulse reads (`client_arms("17.456")`
 /// sets both); its card ids are the 16.635 table's, the Barbarian King appended.
@@ -118,12 +118,13 @@ pub const EMBEDDED_CARDS_172612006_JSON: &str = include_str!("../../../data/deri
 pub const CARDS_172612006_FILE: &str = "cards-172612006.json";
 
 /// The 17.456 table's `version` (its file's own).
-pub const CARDS_172612006_VERSION: &str = "cards-172612006.4";
+pub const CARDS_172612006_VERSION: &str = "cards-172612006.5";
 
-/// THE 17.456 CLIENT'S TABLE WITH ITS 2026-12-07 CONTENT PUSH (build 172612006, the Season 90 balance content;
-/// tools/extract_cards.py `--vintage 172612006-20261207`), compiled in: what a battle under calibration
-/// cards.CARD_TABLE = client172612006_20261207 loads away from a checkout. A table of its own beside the 17.456 one
-/// (`EMBEDDED_CARDS_172612006_JSON`, which keeps its 2026-12-03 content): its buffs are per hit as well, which
+/// THE 17.456 CLIENT'S TABLE IN SEASON 90 (build 172612006, from the 2026-12-07 switch, content 17.456.261210: the
+/// season's balance content, the 2026-12-10 update; tools/extract_cards.py `--vintage 172612006-20261207`), compiled
+/// in: what a battle under calibration cards.CARD_TABLE = client172612006_20261207 loads away from a checkout. A table
+/// of its own beside the 17.456 one (`EMBEDDED_CARDS_172612006_JSON`, which carries the same content without the
+/// season's releases, the Evo Archer Queen and the evolved-champion slot rule): its buffs are per hit as well, which
 /// status.BUFF_PULSE_AMOUNT = per_pulse reads (`client_arms("17.456-20261207")` sets both); its card ids are the 17.456
 /// table's, a card new to this content appended.
 pub const EMBEDDED_CARDS_172612006_20261207_JSON: &str = include_str!("../../../data/derived/cards-172612006-20261207.json");
@@ -132,7 +133,7 @@ pub const EMBEDDED_CARDS_172612006_20261207_JSON: &str = include_str!("../../../
 pub const CARDS_172612006_20261207_FILE: &str = "cards-172612006-20261207.json";
 
 /// The 2026-12-07 17.456 table's `version` (its file's own).
-pub const CARDS_172612006_20261207_VERSION: &str = "cards-172612006-20261207.2";
+pub const CARDS_172612006_20261207_VERSION: &str = "cards-172612006-20261207.3";
 
 /// EVERY TABLE OTHER THAN THE 15.535.29 ONE, as (`version`, file under data/derived/): what a loaded CardDb's
 /// `version` names, so a census or a stamp names the file the table came from (examples/replay_parity/harness.rs

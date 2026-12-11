@@ -1,8 +1,8 @@
 {
- "version": "flight-172612006.2",
+ "version": "flight-172612006.3",
  "card_table": "cards-172612006.json",
- "source": "Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-03 content update laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
- "vintage": "172612006 client, content 17.456.261209 (the 2026-12-03 update)",
+ "source": "Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-10 content update laid over it (the update folder is cumulative: every file changed since the install pack, the 2026-12-03 update's among them), both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
+ "vintage": "172612006 client, content 17.456.261210 (the 2026-12-10 update)",
  "columns": {
   "start_z": "characters/buildings ProjectileStartZ, native units, by unit row; absent = 0",
   "gravity": "projectiles Gravity, by projectile row; absent = 0"

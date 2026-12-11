@@ -505,27 +505,34 @@ VINTAGES = {
         level_indexes_zero_based=True,
     ),
     # THE 17.456 CLIENT (build 172612006): its install-time pack (data/raw/cr-172612006, content 17.456.261204) with the
-    # 2026-12-03 server content update laid over it (data/raw/cr-172612006-20261203, content 17.456.261209: the
-    # Barbarian King's damage 136 -> 150 and his slash 170 -> 220 behind an ability delivery step, the unreleased Evo
-    # Archer Queen's spell, the Rune Giant's bola, the Evo P.E.K.K.A.'s stat tags). The 2026-12-01 content (261206)
-    # changed only assets.scdb. The newest content only: the table follows each update in place.
+    # 2026-12-10 server content update laid over it (data/raw/cr-172612006-20261210, content 17.456.261210, MANIFEST
+    # version 172612006-20261210). The update folder is CUMULATIVE: it holds every file changed since the install pack,
+    # the 2026-12-03 update's (content 17.456.261209: the Barbarian King's damage 136 -> 150 and his slash 170 -> 220
+    # behind an ability delivery step, the unreleased Evo Archer Queen's spell, the Rune Giant's bola, the Evo
+    # P.E.K.K.A.'s stat tags) among them, so it overlays the install pack directly. The 2026-12-10 balance changes: the
+    # P.E.K.K.A., the Bowler, the Skeleton King, the Little Prince, the Golden Knight and others; the Barbarian King's
+    # pull stuns behind a filter, the Evo Cannon's flight areas, the Hero Ice Wizard's cube, the Evo Battle Ram's
+    # follow-up bump. The 2026-12-01 content (261206) changed only assets.scdb. The newest content only: the table
+    # follows each update in place. .5 (RoyaleSim 0.1.70): content 17.456.261210.
     "172612006": Vintage(
         key="172612006",
         raw=ROOT / "data" / "raw" / "cr-172612006" / "csv_logic",
-        update=ROOT / "data" / "raw" / "cr-172612006-20261203" / "csv_logic",
-        version="cards-172612006.4",
+        update=ROOT / "data" / "raw" / "cr-172612006-20261210" / "csv_logic",
+        version="cards-172612006.5",
         warning=(
-            "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with its 2026-12-03 content update, "
-            "content 17.456.261209; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT "
+            "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with its 2026-12-10 content update, "
+            "content 17.456.261210; decoded by tools/decode_sc_assets.py). Every number in this file is EVIDENCE, NOT "
             "SPEC: the columns are the client's, what the engine does with each is calibration.json's. Stats are "
             "UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the client's TOML "
             "rows; evolutions and hero forms are excluded from `cards`."
         ),
-        source="Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-03 content update "
-        "laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
-        vintage="172612006 client, content 17.456.261209 (the 2026-12-03 update)",
-        roster_dating="The build and content are in the files (MANIFEST.json build 172612006, content "
-                      "17.456.261209).",
+        source="Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-10 content update "
+        "laid over it (the update folder is cumulative: every file changed since the install pack, the 2026-12-03 "
+        "update's among them), both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file "
+        "hashes)",
+        vintage="172612006 client, content 17.456.261210 (the 2026-12-10 update)",
+        roster_dating="The build and the update are in the files (the install pack's MANIFEST.json version 172612006, "
+                      "the update's MANIFEST.json version 172612006-20261210); the update is content 17.456.261210.",
         sources=SOURCES_17456,
         overlays=OVERLAYS_16402,
         character_dirs=("characters", "events"),
@@ -541,29 +548,33 @@ VINTAGES = {
     "172612006-20261207": Vintage(
         key="172612006-20261207",
         raw=ROOT / "data" / "raw" / "cr-172612006" / "csv_logic",
-        # THE SEASON 90 TABLE: the content live at the 2026-12-07 Season 90 switch is the 2026-12-03 update folder's
-        # (content 17.456.261209; the switch brought no csv_logic), so this vintage lays that folder; what it adds over
-        # the "172612006" vintage is what that content releases for the season (the forms_season90 gate: the Evo Archer
-        # Queen, EVO_CHAMPION_SLOT_TRANSFORM_ENABLED). When the season's balance content lands, `update` names its
-        # folder and the version moves to its next stem. .2 (RoyaleSim 0.1.69): the 0.1.69 readers (the 0-based level
-        # indexes, the hero, net, deflect, death spawn and reader blocks), as on the "172612006" vintage.
-        update=ROOT / "data" / "raw" / "cr-172612006-20261203" / "csv_logic",
-        version="cards-172612006-20261207.2",
+        # THE SEASON 90 TABLE: the 2026-12-07 Season 90 switch brought no csv_logic; the season's balance content landed
+        # as the 2026-12-10 update (17.456.261210), whose cumulative folder this vintage lays, as the "172612006" one
+        # does. What it adds over that vintage is what the content releases for the season (the forms_season90 gate:
+        # the Evo Archer Queen, EVO_CHAMPION_SLOT_TRANSFORM_ENABLED; her rows and spells_evolved_base.csv are untouched
+        # by the 2026-12-10 update, so she is still unreleased in the data and the gate is still needed). .2 (RoyaleSim
+        # 0.1.69): the 0.1.69 readers (the 0-based level indexes, the hero, net, deflect, death spawn and reader
+        # blocks), as on the "172612006" vintage. .3 (RoyaleSim 0.1.70): the season's balance content landed as the
+        # 2026-12-10 update (17.456.261210).
+        update=ROOT / "data" / "raw" / "cr-172612006-20261210" / "csv_logic",
+        version="cards-172612006-20261207.3",
         warning=(
-            "LIVE 2026 BUILD (the 172612006 client's install-time asset pack with the content live at its 2026-12-07 "
-            "Season 90 switch, the 2026-12-03 update; decoded by tools/decode_sc_assets.py). Every number in this "
-            "file is EVIDENCE, NOT SPEC: the columns are the client's, what the engine does with each is "
-            "calibration.json's. "
+            "LIVE 2026 BUILD (the 172612006 client's install-time asset pack in Season 90, from the 2026-12-07 switch, "
+            "with its 2026-12-10 content update, content 17.456.261210; decoded by tools/decode_sc_assets.py). Every "
+            "number in this file is EVIDENCE, NOT SPEC: the columns are the client's, what the engine does with each "
+            "is calibration.json's. "
             "Stats are UNIFIED LEVEL-1 base values (calibration.json combat.STAT_BASE_LEVEL). Effective row = the "
             "client's TOML rows; evolutions and hero forms are excluded from `cards`."
         ),
-        source="Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-03 content update "
-        "(content 17.456.261209, the content live at the 2026-12-07 Season 90 switch) laid over it, both decoded by "
+        source="Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-10 content update "
+        "(content 17.456.261210, the season's balance content; the update folder is cumulative: every file changed "
+        "since the install pack, the 2026-12-03 update's among them) laid over it, both decoded by "
         "tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
-        vintage="172612006 client (17.456), content 17.456.261209 as live at the 2026-12-07 Season 90 switch, with the "
-        "season's releases (the Evo Archer Queen and the evolved-champion slot rule)",
-        roster_dating="The build is in the files (MANIFEST.json build 172612006); the content is the 2026-12-03 update "
-                      "(17.456.261209), unchanged at the 2026-12-07 Season 90 switch.",
+        vintage="172612006 client (17.456) in Season 90 (from the 2026-12-07 switch), content 17.456.261210 (the "
+        "2026-12-10 update), with the season's releases (the Evo Archer Queen and the evolved-champion slot rule)",
+        roster_dating="The build and the update are in the files (the install pack's MANIFEST.json version 172612006, "
+                      "the update's MANIFEST.json version 172612006-20261210); the update is content 17.456.261210, "
+                      "Season 90's balance content (the season from the 2026-12-07 switch).",
         sources=SOURCES_17456,
         overlays=OVERLAYS_16402,
         character_dirs=("characters", "events"),
@@ -5489,8 +5500,8 @@ ARC_PULL_YANK_KEYS = {
     "AvoidBlockedTilesOnLanding", "OnPullStartAction", "OnLandingAction", "AbortIfInstigatorDies",
 }
 ARC_PULL_STUN_KEYS = {"ClassType", "SpawnType", "SpawnData", "SpawnTime", "AbortIfInstigatorDies", "StatsTags"}
-# 17.456.261210: a pull stun behind an ActionFilter on the pulled unit's row (`gated_stun`): has_data of one or more rows
-# joined by ||, its two branches plain stun spawns.
+# 17.456.261210: a pull stun behind an ActionFilter on the pulled unit's row (`gated_stun`): has_data of one or more
+# rows joined by ||, its two branches plain stun spawns.
 ARC_PULL_STUN_GATE = re.compile(r"^has_data\(\w+\)(?: \|\| has_data\(\w+\))*$")
 ARC_PULL_STUN_GATE_KEYS = {"ClassType", "Condition", "OnTrueAction", "OnFalseAction"}
 ARC_PULL_LOCK = re.compile(r"^(\w+) \+ (\d+)$")
@@ -6649,7 +6660,8 @@ def barrage_drop(t: dict, unit: str, aeo: str, area) -> dict:
          and isinstance(fa["LifeDuration"], int) and fa["LifeDuration"] > 0 and fa["Radius"] == area["Radius"],
          f"its flight area {flight}")
     need(isinstance(drop_ms, int) and drop_ms > 0 and drop_ms + fa["LifeDuration"] == area["LifeDuration"],
-         f"its drop ({drop_ms} ms) and its flight ({fa['LifeDuration']} ms) do not end with it ({area['LifeDuration']} ms)")
+         f"its drop ({drop_ms} ms) and its flight ({fa['LifeDuration']} ms) do not end with it "
+         f"({area['LifeDuration']} ms)")
     return {"drop_ms": drop_ms, "flight_area": flight, "flight_life_ms": fa["LifeDuration"]}
 
 

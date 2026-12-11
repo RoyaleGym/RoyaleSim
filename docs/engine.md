@@ -143,8 +143,8 @@ A battle runs the current client's card table, `cards-160635007-20261103.json` (
 its game update of 2026-11-03), unless calibration `cards.CARD_TABLE` picks another. It is committed to
 this repository, as numbers derived from the client's own data -- hitpoints, timers, radii. So are
 `cards-15.535.json`, the table the simulator was first calibrated against, the 17.456 client's table,
-`cards-172612006.json` (`client_arms("17.456")` runs it), the same client's table with its 2026-12-07 content
-push, `cards-172612006-20261207.json` (`client_arms("17.456-20261207")` runs it), and the 16.402 client's
+`cards-172612006.json` (`client_arms("17.456")` runs it), the same client's table in Season 90 (from 2026-12-07),
+`cards-172612006-20261207.json` (`client_arms("17.456-20261207")` runs it), and the 16.402 client's
 install-time table, `cards-160402017.json` (from before its 2026-10-06 update). The copy line puts the
 15.535 table at `cards.json`: the Rust tests load it, and a battle runs it under
 `cards.CARD_TABLE = "client15535"`. `extract_cards.py --vintage 2018` builds the older table beside it, which the

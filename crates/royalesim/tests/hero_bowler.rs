@@ -355,7 +355,9 @@ fn its_siege_shells_splash_their_own_2000() {
 /// tower's 7500, inside the far entry's 11500), every shell takes half its damage off the tower: 192 of 384 at level
 /// 11, and 307 of 613 at level 16, the half rounded up. Client 16.635 battles show the same at level 16: 16 of the 18
 /// crown tower drops on a siege shell's landing are 307 (the other two, 192 and 143, are neither a shell's half nor its
-/// whole), and the same shells took 613 off a troop. The hero's own row keeps its boulder's 100. The 15.535.29 and 16.402 tables are not
+/// whole), and the same shells took 613 off a troop. On the 17.456 table the shell row's Damage is 143 from its
+/// 2026-12-10 content (17.456.261210; 150 before), so its shells take 183 of 366 at level 11 and 292 of 584 at level
+/// 16. The hero's own row keeps its boulder's 100. The 15.535.29 and 16.402 tables are not
 /// regenerated: their siege rows still carry the boulder's 100.
 /// Plant: siege_crown_from_hero_row (the siege row takes the hero's 100: 384 a shell, 613 at level 16).
 #[test]
@@ -363,8 +365,12 @@ fn its_siege_shells_take_half_their_damage_off_a_crown_tower() {
     use royalesim::card::CardDb;
     use royalesim::entity::EntityKind;
     use royalesim::state::CardTable;
-    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006] {
-        for (level, full, half) in [(11, 384, 192), (16, 613, 307)] {
+    // (the table, the shell row's level-1 Damage, (level, the shell there, the half a crown tower takes)).
+    for (table, base, levels) in [
+        (CardTable::Client160635007Nov03, 150, [(11, 384, 192), (16, 613, 307)]),
+        (CardTable::Client172612006, 143, [(11, 366, 183), (16, 584, 292)]),
+    ] {
+        for (level, full, half) in levels {
             let db = CardDb::load_table(table).expect("the table");
             let calib = calib_for_table(&db);
             let (mut s, hero, _) = start_cfg_at_level(
@@ -381,7 +387,8 @@ fn its_siege_shells_take_half_their_damage_off_a_crown_tower() {
             let own = cards.index("Bowler_hero").expect("the hero's row");
             assert_eq!(cards.get(siege).crown_tower_damage_percent, 50, "{table:?}: the siege row's crown percent");
             assert_eq!(cards.get(own).crown_tower_damage_percent, 100, "{table:?}: the hero's own row's");
-            let shell = cards.scaled(siege, level, 150).unwrap();
+            assert_eq!(cards.get(siege).damage, base, "{table:?}: the shell row's damage");
+            let shell = cards.scaled(siege, level, base).unwrap();
             assert_eq!(shell, full, "{table:?}: the shell at level {level}");
             let tower = s.entities().find(|e| e.team == Team::Red && e.kind == EntityKind::PrincessTower && e.pos.x < n(9000, 0).x).expect("red's left princess tower");
             assert_eq!(dist(tower.pos, n(3500, 14500)), 11000, "{table:?}: the scene drifted");
