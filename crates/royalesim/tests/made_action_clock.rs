@@ -43,7 +43,7 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! made_action_clock`):
 //!   * `made_clock_from_made_tick` -- the candidate counts a made object's delays from the tick it is made, as
-//!     floor_from_creation: (1) to (4) go red, (5) and (6) stay green.
+//!     floor_from_creation: (1) to (4) and (6) go red, (5) stays green.
 #![allow(unexpected_cfgs)]
 mod common;
 
