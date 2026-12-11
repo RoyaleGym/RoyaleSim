@@ -2448,6 +2448,23 @@ impl Calib {
             AttackCycle::WindupLoadTime => phase == AttackPhase::Windup,
         }
     }
+
+    /// The ticks an object made during the tick (a death's scheduled area, the Little Prince's guard area, a thrown
+    /// spear, a dismount's mount) adds to each of its delayed actions (actions.SUB_TICK_DELAY_ROUNDING): 1 under
+    /// client172612006_made_next_tick on the 17.456 table (cards.CARD_TABLE = client172612006), else 0. That client
+    /// starts such an object's clock on the tick after it is made (its first frame shows its whole LifeDuration), and
+    /// its table's delays are 50 ms shorter than 16.635's, so its actions keep the 16.635 ticks. An object a play casts
+    /// (the Graveyard, the Evo Zap) is not one: it steps on its cast tick and keeps floor(ms / TICK_MS). Read by
+    /// state.rs `phase_reap` (a death's scheduled area), `guard_release`, `guard_bind`, `dismount_pass` and combat.rs
+    /// `step_projectiles` (the spear's trail).
+    #[inline]
+    pub fn made_clock_lag(&self) -> u32 {
+        #[cfg(not(clash_plant = "made_clock_from_made_tick"))]
+        let lag = self.sub_tick_delay_rounding == SubTickDelayRounding::Client172612006MadeNextTick && self.card_table == CardTable::Client172612006;
+        #[cfg(clash_plant = "made_clock_from_made_tick")]
+        let lag = false; // PLANT: the new arm counts a made object's delays from the tick it is made, as floor_from_creation.
+        u32::from(lag)
+    }
 }
 
 /// The three per-level percents of one tower stat (combat.TOWER_HITPOINT_LADDER).
@@ -9695,6 +9712,15 @@ calib_enum!(
         FloorFromCreation = "floor_from_creation",
         /// ceil(ms / TICK_MS).
         CeilToTick = "ceil_to_tick",
+        /// floor(ms / TICK_MS) for an object a play casts; on the 17.456 table (cards.CARD_TABLE = client172612006) an
+        /// object made during the tick counts its delayed actions from the tick after it is made, one tick more
+        /// (`Calib::made_clock_lag`): a death's scheduled area (the Suspicious Bush's), the Little Prince's guard, the
+        /// Evo Elite Barbarians' spear trail and the Hero Dark Prince's mount blow. Measured on client 17.456 (parity
+        /// r115, 42 recorded battles): the bush's goblins at 575 and 625 ms on the death tick + 12 and + 13 (18 of 18
+        /// deaths), the guard at 800 ms on the press's first frame + 17 (43 of 43), the spear's trail at 150 and 310 ms
+        /// on its steps 4 and 7 (5 of 5); a cast's Graveyard and Evo Zap act on floor(ms / TICK_MS) as before. The 17.456
+        /// export shortened each of those delays by 50 ms, so the client keeps the 16.635 ticks.
+        Client172612006MadeNextTick = "client172612006_made_next_tick",
     }
 );
 calib_enum!(
@@ -27505,10 +27531,15 @@ impl BattleState {
     /// GUARD_SPAWN_OFFSET in his side's frame, at his level on its own ladder, deploying its own DeployTime.
     fn guard_release(&mut self) {
         let tick_ms = self.cfg.calib.tick_ms.max(1) as u32;
+        // actions.SUB_TICK_DELAY_ROUNDING = client172612006_made_next_tick (`Calib::made_clock_lag`): the guard is the
+        // delayed action of the area his press makes, which counts from the tick after it is made. Measured on client
+        // 17.456 (parity r115, 43 of 43 presses): the area shows its whole 1000 ms on the press's first frame A, and the
+        // guard (800 ms) first stands on A + 17; floor(800 / 50) from A puts it on A + 16.
+        let lag = self.cfg.calib.made_clock_lag();
         let due: Vec<GuardRun> = self.warps.guards.iter().filter(|r| r.guard.is_none()).cloned().collect();
         for r in due {
             let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::Guard(g), .. }) = self.cfg.cards.get(r.card).ability else { continue };
-            if self.tick != r.made + g.spawn_delay_ms as u32 / tick_ms {
+            if self.tick != r.made + g.spawn_delay_ms as u32 / tick_ms + lag {
                 continue;
             }
             // combat.GUARD_BIRTH_POINT = client16402_behind_2000_first_step: born 2000 behind him; its first update on this
@@ -27540,6 +27571,8 @@ impl BattleState {
     /// side made now nearest its point). A run whose guard was not made is dropped.
     fn guard_bind(&mut self) {
         let (tick, tick_ms) = (self.tick, self.cfg.calib.tick_ms.max(1) as u32);
+        // The guard's due tick as `guard_release` reads it (`Calib::made_clock_lag`).
+        let lag = self.cfg.calib.made_clock_lag();
         let mut runs = std::mem::take(&mut self.warps.guards);
         let mut born: Vec<usize> = Vec::new();
         runs.retain_mut(|r| {
@@ -27547,8 +27580,9 @@ impl BattleState {
                 return true;
             }
             let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::Guard(g), .. }) = self.cfg.cards.get(r.card).ability else { return false };
-            if tick != r.made + g.spawn_delay_ms as u32 / tick_ms {
-                return tick < r.made + g.spawn_delay_ms as u32 / tick_ms;
+            let due = r.made + g.spawn_delay_ms as u32 / tick_ms + lag;
+            if tick != due {
+                return tick < due;
             }
             let at = guard_point(r.team, r.from, if self.guard_birth_behind() { crate::card::GUARD_BIRTH_BEHIND } else { crate::card::GUARD_SPAWN_OFFSET });
             let e = &self.ents;
@@ -38591,7 +38625,10 @@ impl BattleState {
             }
             let from = crate::card::DISMOUNT_MOUNT_HOLD_FROM_TICKS;
             let hold_end = from + (d.mount_hold_ms / dt) as u32 + crate::card::DISMOUNT_MOUNT_HOLD_EXTRA_TICKS - 1;
-            let blow_at = (d.blow_ms / dt) as u32;
+            // actions.SUB_TICK_DELAY_ROUNDING = client172612006_made_next_tick (`Calib::made_clock_lag`): the blow is a
+            // delayed action of the mount, made during the tick, so it counts from the tick after (17.456's 450 ms, the
+            // 16.635 row's 500 less a tick, lands on 16.635's tick).
+            let blow_at = (d.blow_ms / dt) as u32 + self.cfg.calib.made_clock_lag();
             if let Some(m) = r.mount.filter(|m| self.ents.is_alive(*m)) {
                 let mi = m.index as usize;
                 #[cfg(not(clash_plant = "mount_never_held"))]
@@ -39728,6 +39765,18 @@ impl BattleState {
                     for o in objects.iter_mut().filter(|o| o.depth == 0) {
                         if let spell::SpellMotion::Fuse { ms, .. } = &mut o.motion {
                             *ms += self.cfg.calib.tick_ms;
+                        }
+                    }
+                }
+                // actions.SUB_TICK_DELAY_ROUNDING = client172612006_made_next_tick (`Calib::made_clock_lag`): a death's
+                // scheduled area counts its entries and its life from the tick after the death. Measured on client 17.456
+                // (parity r115): the Suspicious Bush's area shows its whole 1000 ms on the death tick D and its goblins
+                // (575 and 625 ms) come on D + 12 and D + 13, 18 of 18 deaths; born on D they came on D + 11 and D + 12.
+                let lag = self.cfg.calib.made_clock_lag();
+                if lag > 0 {
+                    for o in objects.iter_mut() {
+                        if let spell::SpellMotion::Scheduled { born, .. } = &mut o.motion {
+                            *born += lag;
                         }
                     }
                 }

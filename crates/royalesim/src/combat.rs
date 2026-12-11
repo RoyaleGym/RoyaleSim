@@ -3203,7 +3203,11 @@ pub fn step_projectiles(
             #[cfg(not(clash_plant = "spear_trail_dropped"))]
             if let Some(sp) = cards.get(tr.card).evo.as_ref().and_then(|v| v.spear) {
                 let dt = calib.tick_ms.max(1);
-                while i32::from(tr.steps) >= (sp.trail_first_ms + sp.trail_every_ms * i32::from(tr.next)) / dt {
+                // actions.SUB_TICK_DELAY_ROUNDING = client172612006_made_next_tick (`Calib::made_clock_lag`): the spear is
+                // made during the tick, so its trail counts from the tick after. Measured on client 17.456 (parity r115,
+                // 5 of 5 spears): its first two areas on steps 4 and 7 (150 and 310 ms), on the points of steps 3 and 6.
+                let lag = calib.made_clock_lag() as i32;
+                while i32::from(tr.steps) >= (sp.trail_first_ms + sp.trail_every_ms * i32::from(tr.next)) / dt + lag {
                     areas.push(crate::spell::AreaRelease { team: p.team, card: tr.card, level: tr.level, pos: start, target: None, part: None });
                     tr.next = tr.next.saturating_add(1);
                 }

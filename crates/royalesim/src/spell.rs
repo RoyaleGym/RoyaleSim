@@ -2352,7 +2352,9 @@ pub fn delay_ticks(calib: &Calib, ms: i32) -> u32 {
     #[cfg(clash_plant = "sub_tick_delay_ceil")]
     let rule = SubTickDelayRounding::CeilToTick; // PLANT: every delay rounded up to a whole tick.
     (match rule {
-        SubTickDelayRounding::FloorFromCreation => ms / t,
+        // client172612006_made_next_tick rounds as floor_from_creation; its tick more for an object made during the tick
+        // is added where that object is made or read (`Calib::made_clock_lag`).
+        SubTickDelayRounding::FloorFromCreation | SubTickDelayRounding::Client172612006MadeNextTick => ms / t,
         SubTickDelayRounding::CeilToTick => (ms + t - 1) / t,
     }) as u32
 }
