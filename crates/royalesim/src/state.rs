@@ -2484,6 +2484,33 @@ impl Calib {
         on
     }
 
+    /// Does a unit created after the tick's passes take its first update on its creation tick (spawner.SPAWNED_FIRST_STEP
+    /// = client16402_same_tick, or client172612006_births_unseen, which takes it there too)?
+    #[inline]
+    pub fn spawned_first_step_now(&self) -> bool {
+        matches!(self.spawned_first_step, SpawnedFirstStep::SameTick | SpawnedFirstStep::Client172612006BirthsUnseen)
+    }
+
+    /// Does the creation-tick update of a released unit (a death spawn, a scheduled area's, a spell's or a Skeleton King's
+    /// released unit, the Hero Dark Prince's mount), a periodic emission and an Evo Skeletons copy leave out the units
+    /// made during the tick after its walk began (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen on the
+    /// 17.456 table, cards.CARD_TABLE = client172612006)? Then `BattleState::first_update` hides them from its target
+    /// pass and from both scans of its move step, and the tick's copies step apart: the reference engine registers a
+    /// unit made inside a pass with its visit at once over the tick's index as its pre-pass built it, which holds none
+    /// of the tick's newborns. Otherwise the update meets every unit on the board. On the older tables the arm plays as
+    /// client16402_same_tick.
+    #[inline]
+    pub fn first_update_hides_births(&self) -> bool {
+        #[cfg(not(clash_plant = "first_update_sees_births"))]
+        let on = self.spawned_first_step == SpawnedFirstStep::Client172612006BirthsUnseen && self.card_table == CardTable::Client172612006;
+        #[cfg(clash_plant = "first_update_sees_births")]
+        let on = {
+            let _ = self.spawned_first_step;
+            false // PLANT: the new arm's creation-tick update meets the tick's newborns, as client16402_same_tick's does.
+        };
+        on
+    }
+
     /// Does a projectile troop in its attack hold its target past its keep reach only once its hit has started
     /// (targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started on the 17.456 table, cards.CARD_TABLE =
     /// client172612006)? Then, while its cycle has not passed its first tick (attack progress mod HitSpeed at most one
@@ -11240,6 +11267,16 @@ calib_enum!(
         /// from the emission point on its first frame, and a dying Tombstone's four Skeletons
         /// stand together on one point one step past it.
         SameTick = "client16402_same_tick",
+        /// Client 17.456 (parity r118, 42 recorded 17.456 battles): as client16402_same_tick, and on the 17.456 table
+        /// (`Calib::first_update_hides_births`) the update of a released unit (a death spawn, a scheduled area's, a
+        /// spell's or a Skeleton King's released unit, the mount), a periodic emission and an Evo Skeletons copy does
+        /// not meet the units made during the tick after its walk began (`BattleState::first_update`): they
+        /// are hidden from its target pass and from both scans of its move step, and the tick's copies step apart.
+        /// Every other unit stands where it is. A Tombstone that emitted a Skeleton and died on the same tick put its
+        /// four death Skeletons on the emitted one's point, unpushed (the engine pushed them 150 off it); two Evo
+        /// Skeletons copies made on one tick were each pushed 150 off the enemy they overlapped alone (the engine
+        /// summed the other copy into the push), twice. On the older tables it plays as client16402_same_tick.
+        Client172612006BirthsUnseen = "client172612006_births_unseen",
     }
 );
 calib_enum!(
@@ -18146,12 +18183,14 @@ impl BattleState {
         } else {
             Vec::new()
         };
+        // spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen: the update meets none of the tick's other newborns.
+        let hide = self.cfg.calib.first_update_hides_births();
         if press.is_empty() {
-            self.first_update(&fresh, apart, &blockers, &dying);
+            self.first_update(&fresh, apart, &blockers, &dying, hide);
         } else {
             let rest: Vec<usize> = fresh.iter().copied().filter(|j| !press.contains(j)).collect();
             if !rest.is_empty() {
-                self.first_update(&rest, apart, &blockers, &dying);
+                self.first_update(&rest, apart, &blockers, &dying, hide);
             }
             let moved = self.ents.pos.clone();
             for j in 0..self.ents.capacity() {
@@ -18162,7 +18201,7 @@ impl BattleState {
                 }
             }
             self.hash.rebuild(&self.ents);
-            self.first_update(&press, apart, &blockers, &dying);
+            self.first_update(&press, apart, &blockers, &dying, hide);
             for (j, p) in moved.into_iter().enumerate().take(self.ents.capacity()) {
                 if !press.contains(&j) {
                     self.ents.pos[j] = p;
@@ -18752,7 +18791,8 @@ impl BattleState {
     /// the tick's move pass (at its hit, should the hitter be gone), already deployed, in its hitter's group. It takes
     /// its whole first update on this tick (`first_update`, spawner.SPAWNED_FIRST_STEP): it acquires, enters its attack
     /// on a target in reach or else takes one walk step, and the contact law pushes it out of what it overlaps. The
-    /// copies of one tick meet each other in it.
+    /// copies of one tick meet each other in it, except under spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen
+    /// on the 17.456 table, where each steps apart and meets none of the tick's newborns.
     /// Measured on client 15.535.29: the copy exists on the hit's own frame, with a target, at full hp. A copy is made
     /// while the group holds fewer than GroupMaxSize living skeletons (8 alive: measured that copying stopped at 8;
     /// whether dead members still count is not separated) and, under SpawnerAliveRequired, while its hitter lives.
@@ -18825,12 +18865,15 @@ impl BattleState {
         if !fresh.is_empty() {
             self.hash.rebuild(&self.ents);
             #[cfg(not(clash_plant = "evo_copy_stands"))]
-            let steps = self.cfg.calib.spawned_first_step == SpawnedFirstStep::SameTick && self.arm16402() && self.tick_order() != TickOrder::LegacyMoveBeforeAttack;
+            let steps = self.cfg.calib.spawned_first_step_now() && self.arm16402() && self.tick_order() != TickOrder::LegacyMoveBeforeAttack;
             // PLANT (regression): the earlier reading, a target and no step.
             #[cfg(clash_plant = "evo_copy_stands")]
             let steps = false;
             if steps {
-                self.first_update(&fresh, false, &[], &[]);
+                // spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen: the tick's copies step apart, and none meets the
+                // tick's other newborns.
+                let hide = self.cfg.calib.first_update_hides_births();
+                self.first_update(&fresh, hide, &[], &[], hide);
             } else {
                 self.phase_target_for(Some(&fresh));
             }
@@ -21088,7 +21131,9 @@ impl BattleState {
             if survivors {
                 self.scratch.birth_tick_deaths = self.tick_landing_deaths();
             }
-            self.first_update(&fresh, true, &[], &[]);
+            // spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen: none meets the tick's other newborns.
+            let hide = self.cfg.calib.first_update_hides_births();
+            self.first_update(&fresh, true, &[], &[], hide);
             self.scratch.birth_tick_deaths.clear();
             // spawner.HERO_TOMB_EMISSION_NUDGE = client15535_right_one: a Skeleton its live Hero Tombstone emitted, whose one
             // contact was that tomb at overlap 0 (a push of 1), lands 1 further to its right (FITTED; client 15.535.29: 15 of
@@ -21383,6 +21428,14 @@ impl BattleState {
         self.scratch.pre.get(i).copied().filter(|_| self.ents.creation_seq[i] < self.scratch.pre_seq)
     }
 
+    /// spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen: the living units made during this tick after its walk
+    /// began (their `creation_seq` at or past `Scratch::pre_seq`: a periodic emission at the end of Move, another death's
+    /// spawn, the tick's other copies), `keep` (the update's own units) left out. The creation-tick update of a death
+    /// spawn, a periodic emission and an Evo Skeletons copy does not meet them (`first_update`).
+    fn births_unseen(&self, keep: &[usize]) -> Vec<usize> {
+        (0..self.ents.capacity()).filter(|&j| self.ents.alive[j] && !keep.contains(&j) && self.ents.creation_seq[j] >= self.scratch.pre_seq).collect()
+    }
+
     /// THE FIRST UPDATE OF A UNIT CREATED AFTER THE TICK'S PASSES (spawner.SPAWNED_FIRST_STEP =
     /// client16402_same_tick): a periodic emission at the end of Move (`create_emissions`, under
     /// spawner.EMISSION_TIMING = move_phase_immediate) and a death spawn at the end of Reap
@@ -21432,12 +21485,20 @@ impl BattleState {
     /// out) joins the board: both scans meet them at their current positions. Measured on client 16.402 on
     /// the two corpus births beside such a unit, each to the native unit.
     ///
+    /// THE TICK'S OTHER NEWBORNS (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen, on the 17.456 table):
+    /// `hide_births` (under that arm: every released unit's update in `materialise_released`, a periodic emission's and
+    /// an Evo Skeletons copy's; the Spectrals and a thrown unit's landing pass false) leaves out
+    /// every unit made during the tick after its walk began, other than `fresh` (`births_unseen`): at 0 hitpoints for the
+    /// target pass, hidden from both scans of the move step. Measured on client 17.456 (parity r118): a Tombstone's four
+    /// death Skeletons stood unpushed on the point of the Skeleton it had emitted on the same tick, and the two copies of
+    /// one tick were each pushed off the enemy they overlapped alone, twice.
+    ///
     /// ONLY UNDER THE 16.402 MODEL (PathSearch::Client16402 and match.TICK_ORDER = client16402):
     /// the step is that model's move pass, and under the legacy tick order the Attack phase runs
     /// after Move anyway. Troops only: a building takes no step.
-    fn first_update(&mut self, fresh: &[usize], apart: bool, blockers: &[(i32, i32, i32, u8, bool, bool)], dying: &[move16402::Body]) {
+    fn first_update(&mut self, fresh: &[usize], apart: bool, blockers: &[(i32, i32, i32, u8, bool, bool)], dying: &[move16402::Body], hide_births: bool) {
         #[cfg(not(clash_plant = "first_step_unread"))]
-        let on = self.cfg.calib.spawned_first_step == SpawnedFirstStep::SameTick;
+        let on = self.cfg.calib.spawned_first_step_now();
         #[cfg(clash_plant = "first_step_unread")]
         let on = false; // PLANT (regression): the new arm stands on the creation point.
         if !on || !self.arm16402() || self.tick_order() == TickOrder::LegacyMoveBeforeAttack {
@@ -21471,6 +21532,13 @@ impl BattleState {
         for &(j, _) in &tick_deaths {
             self.ents.hp[j] = 0;
         }
+        // spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen: the tick's other newborns stand at 0 hitpoints for this
+        // update's target pass, and its move step hides them (below).
+        let births = if hide_births { self.births_unseen(&fresh) } else { Vec::new() };
+        let births_hp: Vec<(usize, i32)> = births.iter().map(|&j| (j, self.ents.hp[j])).collect();
+        for &(j, _) in &births_hp {
+            self.ents.hp[j] = 0;
+        }
         // spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick: a scheduled area's units take their whole update
         // on the board as it stood before this tick's walk (`start_board_lay`), put back after each pass; the rest of
         // `fresh` take theirs on the board as it stands.
@@ -21498,6 +21566,9 @@ impl BattleState {
             }
             self.start_board_restore(moved, &start);
         }
+        for &(j, hp) in &births_hp {
+            self.ents.hp[j] = hp;
+        }
         for &(j, hp) in &tick_deaths {
             self.ents.hp[j] = hp;
         }
@@ -21517,6 +21588,10 @@ impl BattleState {
                 let blockers = self.start_board_blockers(blockers);
                 self.phase_path16402_for(Some(&movers), &unseen, &blockers, &dying);
                 self.start_board_restore(moved, &movers);
+            } else if !births.is_empty() {
+                // client172612006_births_unseen: the tick's other newborns hidden from both scans, as the batch's other members are.
+                let unseen: Vec<usize> = unseen.iter().copied().chain(births.iter().copied().filter(|j| !unseen.contains(j) && !movers.contains(j))).collect();
+                self.phase_path16402_for(Some(&movers), &unseen, blockers, dying);
             } else {
                 self.phase_path16402_for(Some(&movers), &unseen, blockers, dying);
             }
@@ -25451,7 +25526,7 @@ impl BattleState {
             let walk_step = self.scratch.walk_step.clone();
             let pushed = self.scratch.pushed.clone();
             let jumped = self.scratch.jumped.clone();
-            self.first_update(&fresh, false, &[], &[]);
+            self.first_update(&fresh, false, &[], &[], false);
             self.scratch.deltas = deltas;
             self.scratch.walk_step = walk_step;
             self.scratch.pushed = pushed;
@@ -40295,7 +40370,7 @@ impl BattleState {
         #[cfg(clash_plant = "spectral_newborns_seen")]
         let apart = false;
         if steps && !fresh.is_empty() {
-            self.first_update(&fresh, apart, &blockers, &[]);
+            self.first_update(&fresh, apart, &blockers, &[], false);
         }
         let ents = &self.ents;
         self.evo.armies.retain(|m| ents.is_alive(m.id));
@@ -46090,8 +46165,8 @@ impl BattleState {
                     h.bool(s.acquire_delay);
                 }
                 // The same for spawner.SPAWNED_FIRST_STEP's flag, acted on only under
-                // client16402_same_tick (`materialise_released`).
-                if self.cfg.calib.spawned_first_step == SpawnedFirstStep::SameTick {
+                // client16402_same_tick and client172612006_births_unseen (`materialise_released`).
+                if self.cfg.calib.spawned_first_step_now() {
                     h.bool(s.first_update);
                 }
                 // spawner.DEATH_SPAWN_LAYOUT = facing_ring_rounded's member heading, set only under that arm.
