@@ -15,8 +15,9 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   exactly where it did. The 16.635 default table does not move.
 - New keys in the 17.456 tables' blocks, each written only where the 2026-12-10 rows carry it:
   - the Barbarian King's `arc_pull` block carries `special_stun`, the stuns his pull's filters give Sparky and the
-    Evo Inferno Dragon (the rows `if_data`, both stuns, their times and their tags). It is listed as unmodelled: the
-    engine still lands the pull's full stun on every unit;
+    Evo Inferno Dragon (the rows `if_data`, both stuns, their times and their tags), which the engine runs: those two
+    units are held by a buff that is no stun (no HitSpeedMultiplier, NO_ATTACK among its tags), every other unit is
+    stunned as before;
   - each Evo Cannon barrage bomb carries `drop_ms`, `flight_area` and `flight_life_ms`, the flight area its shot now
     drops through; its `life_ms`, the bomb's clock, is its area's longer life (2050, 1850 or 1950 ms). `drop_ms` is
     listed as unmodelled;
@@ -25,15 +26,18 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   - the Hero Ice Wizard's cube carries `lifetime_ms` (3450), its row's LifeTime, beside its kill timer `life_ms`
     (4500), and its freeze's `after` is null (the freeze leaves no slow).
 - The keys the loader reads without modelling (card.rs `UNMODELLED_KEYS`, listed by the `table_census` example) gain
-  `cards[].ability.effect.special_stun`, `evolutions[].evo_ram.follow_up` and
-  `evolutions[].evo_barrage.bombs[].drop_ms`.
+  `evolutions[].evo_ram.follow_up` and `evolutions[].evo_barrage.bombs[].drop_ms`.
 - A save made by 0.1.69 is refused on the 16.635 table as well (a 15.535.29 one still loads): the engine now holds the
   Hero Ice Wizard's after-slow as optional, which changes the card data a save is checked against on every table that
   loads that form, although the 16.635 table's file does not move.
 - On both 17.456 tables `buff_kinds_json()` names the slow entry the Hero Ice Wizard's after-slow shared without
-  `IceWizardHero_SlowBuff`, which nothing lands now (72 entries, as before), and `catalogue_json()` gives the
-  P.E.K.K.A. and the Ram Rider their new level-11 hitpoints (3891 and 1861). `unit_types_json()` does not move, and
-  neither list moves on the 16.635 and 15.535.29 tables.
+  `IceWizardHero_SlowBuff`, which nothing lands now, and gains `BarbarianKing_Stun_special_no_reset`, the Barbarian
+  King's hold of Sparky and the Evo Inferno Dragon (73 entries, from 72); an entity row's `buffs` may name it.
+  `catalogue_json()` gives the P.E.K.K.A. and the Ram Rider their new level-11 hitpoints (3891 and 1861).
+  `unit_types_json()` does not move, and neither list moves on the 16.635 and 15.535.29 tables.
+- One new ledger key, `status.NO_ATTACK_BUFF`, with one arm (`client17456_swing_cleared_load_runs`; its rival
+  `not_read` is listed, and an override to it is refused): what a buff whose row sets NO_ATTACK does. No row of the
+  16.635 or 15.535.29 tables sets it, so neither plays otherwise.
 
 ## 0.1.69 (unreleased)
 

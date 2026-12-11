@@ -222,6 +222,15 @@ pub struct BuffDef {
     /// fingerprint.
     #[serde(default, skip_serializing_if = "is_false")]
     pub ignore_pushback: bool,
+    /// NO_ATTACK among the row's GameTagsToSet (client 17.456.261210 on: the Barbarian King's pull's
+    /// BarbarianKing_Stun_special_no_reset, which his pull hangs on Sparky and the Evo Inferno Dragon; card.rs
+    /// `ArcPullSpared`): while it lasts its carrier starts no swing and the swing it has under way is dropped on every
+    /// tick, its target kept and its load timer running (combat.rs `attack_step`, calibration status.NO_ATTACK_BUFF). It
+    /// is no hold: such a row with no HitSpeedMultiplier lands none of a stun's resets. Read off the tags the table writes
+    /// beside the buff (card.rs `RawArcPullSpecial`); no other row carries it. `default` and not serialized when false,
+    /// so a table without it keeps its fingerprint.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub no_attack: bool,
 }
 
 fn is_zero(v: &i32) -> bool {
@@ -279,6 +288,9 @@ impl std::fmt::Debug for BuffDef {
         if self.ignore_pushback {
             d.field("ignore_pushback", &self.ignore_pushback);
         }
+        if self.no_attack {
+            d.field("no_attack", &self.no_attack);
+        }
         d.finish()
     }
 }
@@ -331,6 +343,7 @@ impl BuffDef {
             && !self.no_damage
             && !self.switch_team
             && !self.ignore_pushback
+            && !self.no_attack
     }
 
     /// Does this buff pulse damage or healing?

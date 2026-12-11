@@ -16,6 +16,15 @@
 //!     enemy within 2000 of the point, on T + 12 (spells.OFFSET_ONE_HIT_AREA).
 //!   - His rage quest: the fourth card his enemy plays from his creation on, a spell as a troop, hangs the Rage spell's
 //!     buff on him for 999999 ms on its tick (actions.RAGE_QUEST_COUNT); his own side's plays count nothing.
+//!   - The units his pull spares its stun (the 17.456.261210 rows, characters/barbarian_king.toml): each of the pull's
+//!     two stuns stands behind an ActionFilter whose Condition is `has_data(ZapMachine) || has_data(InfernoDragon_EV1)`.
+//!     Its false branch is the stun above (BarbarianKing_Stun: SpeedMultiplier, HitSpeedMultiplier and
+//!     SpawnSpeedMultiplier -100); its true branch spawns BarbarianKing_Stun_special_no_reset for the same 700 and 250
+//!     ms: SpeedMultiplier and SpawnSpeedMultiplier -100 and GameTagsToSet NO_MOVE, NO_ATTACK, NO_SUMMON, with no
+//!     HitSpeedMultiplier. That row is no hold under the shipped status.FULL_STOP_BUFF_IS_STUN, so Sparky and the Evo
+//!     Inferno Dragon take none of a stun's resets (the Sparky keeps its load, the dragon its count and its target), and
+//!     its NO_ATTACK stops their attack (status.NO_ATTACK_BUFF: no swing starts, the one under way is dropped every
+//!     tick, the load timer runs).
 //!
 //! THE 17.456 TABLE: the engine's 17.456 table (CardTable::Client172612006, data/derived/cards-172612006.json) under
 //! client_arms("17.456"): cards.CARD_TABLE = client172612006 and status.BUFF_PULSE_AMOUNT = per_pulse (tests/common
@@ -27,6 +36,14 @@
 //! target), a red Baby Dragon over the river on (5500, 15000) and a red Cannon on (9500, 17800), both in reach and out of
 //! reach of the King, and a red Knight C on (6000, 19500), out of the pull's reach. Each is held on its point until the
 //! trigger, then let go.
+//!
+//! THE SPARED SCENE (`spared_scene`, for (5)): blue's princess towers down; the blue King on (9000, 10500), held there for
+//! the whole run; red's Knight K on (12000, 11000), a Sparky on (6000, 17500) and an Evo Inferno Dragon on (12000,
+//! 13500), each within the pull's reach of its point (9000, 12500). For SPARED_PRE_ROLL ticks before the press the three
+//! are held on their points: the Sparky, out of its reach of every blue unit, loads in full (its load timer 0); the
+//! dragon, in its reach of the King, burns him, its count passing 9. From the trigger on they are let go, and before
+//! every tick the King's and the three's hitpoints are topped up, so the dragon, the slash and the King's swings kill
+//! nothing (no attack clock reads the hitpoints).
 //!
 //! WHAT IS PINNED:
 //!   1. under the 17.456 table the King, his id the first after the 16.635 catalogue, deploys with his row's stats at
@@ -41,7 +58,17 @@
 //!      whose decks hold only cards the two tables write alike (`PLAIN_BLUE`, `PLAIN_RED`) plays alike tick for tick
 //!      (every entity's id, card, side, point and hitpoints; not the state hash, which hashes card slots, and the
 //!      towers' slots sit one on past the King's: tests/hash_continuity.rs's WHY) on the 16.635 table under the shipped
-//!      ledger and on the 17.456 table under its client's arms, and it keeps no pull and no rage quest.
+//!      ledger and on the 17.456 table under its client's arms, and it keeps no pull and no rage quest;
+//!   5. the units the pull spares: one pull takes a Knight, a Sparky loaded in full and an Evo Inferno Dragon whose count
+//!      is past 9 (the scene `spared_scene`). The Knight's stun reads 700 on the pull's start S and 250 on its landing
+//!      S + 14, as everyone's. The Sparky and the dragon are never stunned; they carry the special row 700 ms from S and
+//!      250 ms from S + 14 (its slot gone on S + 19) and keep their targets. The row lands in S's Resolve, after S's
+//!      Attack phase (where the dragon still hits), and runs out in S + 19's, so from S + 1 to S + 19 their swing stands
+//!      Idle at progress 0 and the Sparky's load timer at 0. The dragon's count does not move until its first hit after
+//!      the hold, on S + 27: its fresh swing starts on S + 20 at progress 50 (HitSpeed 400), its load timer having run
+//!      through the hold. The Sparky enters on S + 20 at LoadTime + 50 with its timer at LoadTime (its whole load
+//!      credited, no reload) and shoots on S + 39, where its swing reaches HitSpeed (the shot sets its timer back to
+//!      LoadTime); under the stun's recharge (combat.LOAD_FIRST_HIT_HOLD) its timer would read LoadTime from S on.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test barbarian_king`):
 //!   * `arc_pull_unread` -- the loader drops his button: (1) goes red.
@@ -54,12 +81,15 @@
 //!   * `rage_quest_unread` -- no play counts: (3) goes red.
 //!   * `rage_quest_counts_own` -- his own side's plays count too: (3) goes red.
 //!   * `rage_quest_unguarded` -- every troop is counted as though it held a quest: (4) goes red.
+//!   * `arc_pull_spared_unread` -- has_data is not read, so the Sparky and the dragon take the full stun: (5) goes red.
+//!   * `no_attack_buff_unread` -- NO_ATTACK is not read, so the dragon burns the King through the hold: (5) goes red.
+//!   * `no_attack_runs_stun_resets` -- the special row lands as a stun, with its resets: (5) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::card::{AbilityEffect, ArcPullDef, CardDb, CardSource, ARC_PULL_SLASH, EMBEDDED_CARDS_160635007_20261103_JSON};
-use royalesim::entity::EntityKind;
+use royalesim::entity::{AttackPhase, EntityKind};
 use royalesim::fixed::{milli, mul_div, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::spell::SpellMotion;
 use royalesim::state::{BattleConfig, BattleState, CardTable};
@@ -402,4 +432,204 @@ fn a_16635_battle_where_the_card_does_not_exist_is_untouched() {
         panic!("the 16.635 battle plays otherwise on the 17.456 table, from its step {k}: {:?} vs {:?}", a[k], b[k]);
     }
     assert!(!kept, "a 16.635 battle keeps a pull or a rage quest");
+}
+
+/// The spared scene's red deck (its units are set down with `scenario_spawn_now`; the deck only names the cards).
+const SPARED_RED: [&str; 8] = ["Knight", "ZapMachine", "InfernoDragon", "Archer", "Musketeer", "Fireball", "Arrows", "Zap"];
+const K_AT: (i32, i32) = (12000, 11000);
+const SPARKY_AT: (i32, i32) = (6000, 17500);
+const EVO_AT: (i32, i32) = (12000, 13500);
+/// The ticks the spared scene holds its units before the press: the Sparky's load (3000 ms, 60 ticks) runs out, and the
+/// dragon hits the King well past 9 times.
+const SPARED_PRE_ROLL: u32 = 120;
+
+/// One watched unit after one tick of the spared scene.
+#[derive(Clone, Debug)]
+struct Watch {
+    stun: i32,
+    phase: AttackPhase,
+    progress: i32,
+    load: i32,
+    target: Option<EntityId>,
+    /// (buff index, ms) of every live slot.
+    buffs: Vec<(u16, i32)>,
+    /// The Evo Inferno Dragon's count (entity.rs `combo_ix`, off the snapshot).
+    count: u64,
+}
+
+/// What `spared_scene` recorded: the trigger, the King, and per tick run (from the press on) the `Watch` of Knight K, the
+/// Sparky and the dragon.
+struct Spared {
+    trigger: u32,
+    king: EntityId,
+    rows: Vec<(u32, [Option<Watch>; 3])>,
+}
+
+impl Spared {
+    fn at(&self, tick: u32, k: usize) -> &Watch {
+        let row = self.rows.iter().find(|r| r.0 == tick).unwrap_or_else(|| panic!("the scene drifted: no row for tick {tick}"));
+        row.1[k].as_ref().unwrap_or_else(|| panic!("the scene drifted: unit {k} gone after tick {tick}"))
+    }
+}
+
+fn spared_scene() -> Spared {
+    let mut s = battle(table_17456(), &BLUE, &SPARED_RED);
+    let towers: Vec<_> = s.entities().filter(|e| e.team == Team::Blue && e.kind == EntityKind::PrincessTower).map(|e| e.id).collect();
+    for t in towers {
+        assert!(s.debug_set_hp(t, 0));
+    }
+    past_deploy_lockout(&mut s);
+    let king = s.scenario_spawn_now(Team::Blue, KING, n(KAT), None).expect("the King");
+    let spots = [K_AT, SPARKY_AT, EVO_AT];
+    let names = ["Knight", "ZapMachine", "InfernoDragon_EV1"];
+    let ids: Vec<EntityId> = spots.iter().zip(names).map(|(p, name)| s.scenario_spawn_now(Team::Red, name, n(*p), None).expect(name)).collect();
+    let ids = [ids[0], ids[1], ids[2]];
+    let top_up = |s: &mut BattleState, all: &[EntityId]| {
+        for id in all {
+            if let Some(max) = s.entity(*id).map(|e| e.max_hp) {
+                assert!(s.debug_set_hp(*id, max));
+            }
+        }
+    };
+    let hold = |s: &mut BattleState| {
+        for (id, p) in ids.iter().zip(spots) {
+            assert!(s.debug_set_pos(*id, n(p)), "the scene drifted: a red unit died before the press");
+        }
+    };
+    let all = [king, ids[0], ids[1], ids[2]];
+    for _ in 0..SPARED_PRE_ROLL {
+        assert!(s.debug_set_pos(king, n(KAT)));
+        hold(&mut s);
+        top_up(&mut s, &all);
+        s.tick();
+    }
+    s.scenario_set_elixir_milli(Team::Blue, 10_000);
+    let press = s.tick_count() - 1;
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    let king_card = s.cards().index(KING).expect("the King is a card");
+    let mut rows = Vec::new();
+    let mut trigger = None;
+    while s.tick_count() < press + 70 {
+        assert!(s.debug_set_pos(king, n(KAT)));
+        if trigger.is_none() {
+            hold(&mut s);
+        }
+        top_up(&mut s, &all);
+        s.tick();
+        let snap: serde_json::Value = serde_json::from_slice(&s.save()).expect("a snapshot is JSON");
+        let watch = |id: EntityId| {
+            s.entity(id).map(|e| Watch {
+                stun: e.stun_ms,
+                phase: e.attack_phase,
+                progress: e.attack_ms,
+                load: e.attack_load_ms,
+                target: e.target,
+                buffs: e.buffs.iter().filter(|b| b.id != 0).map(|b| (b.id - 1, b.ms)).collect(),
+                count: snap["ents"]["combo_ix"][id.index as usize].as_u64().unwrap_or(0),
+            })
+        };
+        rows.push((s.tick_count() - 1, [watch(ids[0]), watch(ids[1]), watch(ids[2])]));
+        if trigger.is_none() && slash_at(&s, king_card).is_some() {
+            trigger = Some(s.tick_count() - 1);
+        }
+    }
+    Spared { trigger: trigger.expect("the scene drifted: the slash area never stood"), king, rows }
+}
+
+/// (5) Plants: arc_pull_spared_unread, no_attack_buff_unread, no_attack_runs_stun_resets.
+#[test]
+fn the_pull_holds_sparky_and_the_evo_inferno_dragon_without_a_stun_and_they_keep_their_load_and_count() {
+    let s = battle(table_17456(), &BLUE, &SPARED_RED);
+    let d = arc_pull(&s);
+    let sp = d.spared.expect("the 17.456.261210 pull spares two rows");
+    // The rows: the two named records, each the row's own; their buff, its two times, the Knight's stun beside it.
+    let named: Vec<&str> = sp.rows().iter().map(|&k| s.cards().get(k).unit_name.as_str()).collect();
+    assert_eq!(named, ["ZapMachine", "InfernoDragon_EV1"], "the rows has_data names");
+    assert_eq!((sp.air_stun.time_ms, sp.land_stun.time_ms, sp.air_stun.buff), (700, 250, sp.land_stun.buff), "the special row's times");
+    assert_eq!((d.air_stun.time_ms, d.land_stun.time_ms), (700, 250), "everyone's stun's times");
+    let special = s.cards().buffs[sp.air_stun.buff as usize];
+    assert_eq!(
+        (special.speed_pct, special.hit_speed_pct, special.spawn_speed_pct, special.no_attack, special.enable_stacking),
+        (-100, 0, -100, true, true),
+        "BarbarianKing_Stun_special_no_reset as loaded"
+    );
+    assert_eq!(s.cards().buff_names[sp.air_stun.buff as usize], "BarbarianKing_Stun_special_no_reset");
+    let stun = s.cards().buffs[d.air_stun.buff as usize];
+    assert_eq!((stun.speed_pct, stun.hit_speed_pct, stun.spawn_speed_pct, stun.no_attack), (-100, -100, -100, false), "BarbarianKing_Stun");
+    // No row of the older tables carries NO_ATTACK.
+    assert!(table_16635().buffs.iter().all(|b| !b.no_attack), "a 16.635 buff carries NO_ATTACK");
+    assert!(cards().buffs.iter().all(|b| !b.no_attack), "a 15.535.29 buff carries NO_ATTACK");
+
+    let run = spared_scene();
+    let (t, special_id) = (run.trigger, sp.air_stun.buff);
+    let start = t + 2;
+    for tick in start.saturating_sub(3)..start + 45 {
+        let w: Vec<String> = (0..3).map(|k| format!("{:?}", run.rows.iter().find(|r| r.0 == tick).and_then(|r| r.1[k].clone()))).collect();
+        eprintln!("S{:+} {} | K {} | Sparky {} | Evo {}", tick as i64 - start as i64, tick, w[0], w[1], w[2]);
+    }
+    let carries = |w: &Watch| w.buffs.iter().find(|(b, _)| *b == special_id).map(|(_, ms)| *ms);
+    // Knight K: everyone's stun, 700 on S and 250 on S + 14, no special row.
+    assert_eq!(run.at(start - 1, 0).stun, 0, "Knight K stunned before the pull's start");
+    assert_eq!((run.at(start, 0).stun, run.at(start + 14, 0).stun), (700, 250), "Knight K's stuns on S and S + 14");
+    assert!((start..start + 20).all(|tick| carries(run.at(tick, 0)).is_none()), "Knight K carries the special row");
+    // The scene before the pull: the Sparky loaded in full and idle, the dragon past 9 on the King.
+    let (sparky0, evo0) = (run.at(start - 1, 1).clone(), run.at(start - 1, 2).clone());
+    assert_eq!((sparky0.load, sparky0.phase), (0, AttackPhase::Idle), "the scene drifted: the Sparky is not loaded and idle");
+    assert!(evo0.count >= 9 && evo0.target == Some(run.king), "the scene drifted: the dragon's count {} on {:?}", evo0.count, evo0.target);
+    let count = run.at(start, 2).count;
+    for k in [1, 2] {
+        for tick in start..start + 45 {
+            assert_eq!(run.at(tick, k).stun, 0, "unit {k} stunned on S + {}", tick - start);
+        }
+        // The special row: 700 ms from S, 250 from S + 14, gone on S + 19.
+        for j in 0..14 {
+            assert_eq!(carries(run.at(start + j, k)), Some(700 - 50 * j as i32), "unit {k}'s special row on S + {j}");
+        }
+        for j in 14..19 {
+            assert_eq!(carries(run.at(start + j, k)), Some(250 - 50 * (j as i32 - 14)), "unit {k}'s special row on S + {j}");
+        }
+        assert_eq!(carries(run.at(start + 19, k)), None, "unit {k}'s special row on S + 19");
+        // No swing from S + 1 to S + 19: on every tick the row is on in the Attack phase (it lands in S's Resolve, after
+        // S's Attack phase, and the start's row still reads 50 ms in S + 14's, where the landing's lands in its Resolve; it
+        // runs out in S + 19's Resolve), the swing stands Idle at progress 0.
+        for j in 1..=19 {
+            let w = run.at(start + j, k);
+            assert_eq!((w.phase, w.progress), (AttackPhase::Idle, 0), "unit {k}'s swing on S + {j}");
+        }
+    }
+    // The dragon: its hit on S (count 16 in the scene) lands in S's Attack phase, before the row. It keeps the King, its
+    // target, and its count through the hold and up to its next hit; its load timer runs (LoadTime - 50 on S + 1,
+    // LoadTime - 950 on S + 19). On S + 20 a fresh swing (its LoadTime 1200 is longer than its HitSpeed 400, and its
+    // timer, 200, is within one cycle: progress 0 + 50), the hit on S + 27, 7 ticks later, moves the count on.
+    let (evo_lt, evo_hs) = (card_stat(&s, "InfernoDragon_EV1").load_time_ms, card_stat(&s, "InfernoDragon_EV1").hit_speed_ms);
+    assert_eq!((evo_lt, evo_hs), (1200, 400), "the Evo Inferno Dragon's row");
+    assert_eq!(run.at(start, 2).phase, AttackPhase::Cooldown, "the scene drifted: the dragon's hit on S");
+    for tick in start..=start + 26 {
+        assert_eq!(run.at(tick, 2).target, Some(run.king), "the dragon's target on S + {}", tick - start);
+        assert_eq!(run.at(tick, 2).count, count, "the dragon's count on S + {}", tick - start);
+    }
+    assert_eq!((run.at(start + 1, 2).load, run.at(start + 19, 2).load), (evo_lt - 50, evo_lt - 950), "the dragon's load timer runs through the hold");
+    let evo20 = run.at(start + 20, 2);
+    assert_eq!((evo20.phase, evo20.progress), (AttackPhase::Windup, 50), "the dragon's swing on S + 20");
+    let evo_fire = (start + 1..start + 45).find(|&tick| run.at(tick, 2).phase == AttackPhase::Cooldown).expect("the dragon hits again");
+    assert_eq!((evo_fire, run.at(evo_fire, 2).progress), (start + 27, evo_hs), "the dragon's first hit after the hold");
+    assert_eq!(run.at(evo_fire, 2).count, count + 1, "the dragon's count after its hit");
+    // The Sparky: its load timer stays 0 through the hold (no recharge), its target the King from S + 4 on. On S + 20 it
+    // enters with its whole load credited (progress LoadTime + 50, the timer LoadTime), and its swing runs out on S + 39
+    // (HitSpeed - 50 on S + 38), where the shot's reload sets its timer back to LoadTime. Under the stun's recharge
+    // (combat.LOAD_FIRST_HIT_HOLD) its timer would read LoadTime from S on, held through the stun.
+    let (sparky_lt, sparky_hs) = (card_stat(&s, "ZapMachine").load_time_ms, card_stat(&s, "ZapMachine").hit_speed_ms);
+    for j in 0..=19 {
+        assert_eq!(run.at(start + j, 1).load, 0, "the Sparky's load timer on S + {j}");
+    }
+    for j in 4..=19 {
+        assert_eq!(run.at(start + j, 1).target, Some(run.king), "the Sparky's target on S + {j}");
+    }
+    let w = |j: u32| {
+        let w = run.at(start + j, 1);
+        (w.phase, w.progress, w.load)
+    };
+    assert_eq!(w(20), (AttackPhase::Windup, sparky_lt + 50, sparky_lt), "the Sparky's entry on S + 20");
+    assert_eq!(w(38), (AttackPhase::Windup, sparky_hs - 50, sparky_lt - 18 * 50), "the Sparky's swing on S + 38");
+    assert_eq!(w(39), (AttackPhase::Idle, 0, sparky_lt), "the Sparky's shot on S + 39");
 }

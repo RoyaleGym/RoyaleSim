@@ -1123,6 +1123,24 @@ pub struct AttackStep {
     pub charge_snapped: bool,
 }
 
+/// status.NO_ATTACK_BUFF = client17456_swing_cleared_load_runs: does entity `a` carry a buff whose row sets NO_ATTACK
+/// (status.rs `BuffDef::no_attack`: the Barbarian King's pull's BarbarianKing_Stun_special_no_reset on Sparky and the Evo
+/// Inferno Dragon, client 17.456.261210 on)? While it does, the attack step starts no swing and drops the one under way on
+/// every tick (`attack_step_progress`, `attack_step_windup`): the unit's target stays and its load timer runs as an idle
+/// unit's. No buff of an older table carries the tag, so on those tables this is false (the not_read arm).
+#[inline]
+pub fn no_attack_buffed(ents: &Entities, cards: &CardDb, a: usize) -> bool {
+    // PLANT (tests/barbarian_king.rs) no_attack_buff_unread: the tag is not read; a held Sparky and Evo Inferno Dragon
+    // attack through the pull.
+    #[cfg(clash_plant = "no_attack_buff_unread")]
+    {
+        let _ = (ents, cards, a);
+        false
+    }
+    #[cfg(not(clash_plant = "no_attack_buff_unread"))]
+    ents.buffs_of(&cards.buffs, a).any(|b| b.no_attack)
+}
+
 /// Advance entity a's attack state by one tick, reading only. Dispatches on
 /// calibration combat.ATTACK_CYCLE.
 pub fn attack_step(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, can_act: bool) -> AttackStep {
@@ -1279,6 +1297,14 @@ fn attack_step_progress(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize
         // already reset the cycle in `apply_effects` under knockback.ATTACK_RESET).
         return AttackStep { phase, ms: progress, load_ms: load, fired_at: None, charge_snapped: false };
     }
+    // status.NO_ATTACK_BUFF = client17456_swing_cleared_load_runs (`no_attack_buffed`): under a NO_ATTACK buff the unit
+    // starts no swing and the one under way is dropped, as a swing that leaves its target is (Idle, progress 0; a
+    // LoadFirstHit unit's windup refunded under combat.LOAD_FIRST_HIT_LEAVE), on every tick it lasts; its target stays and
+    // its load timer runs (the decrement above). A reference engine's targeting visit clears the attack under the tag
+    // each step, keeps the reference and runs the load countdown.
+    if no_attack_buffed(ents, cards, a) {
+        return idle(load);
+    }
     let Some(t) = target else { return idle(load) };
     if hs <= 0 {
         return idle(load);
@@ -1373,6 +1399,10 @@ fn attack_step_windup(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, 
     let out = |phase, ms, fired_at| AttackStep { phase, ms, load_ms: 0, fired_at, charge_snapped: false };
     if !can_act {
         return out(phase, ms, None);
+    }
+    // status.NO_ATTACK_BUFF (`no_attack_buffed`): no swing starts, the one under way is dropped.
+    if no_attack_buffed(ents, cards, a) {
+        return out(AttackPhase::Idle, 0, None);
     }
     let tick = calib.tick_ms;
     match phase {

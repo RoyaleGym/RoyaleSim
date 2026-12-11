@@ -13666,6 +13666,10 @@ impl Calib {
         only(&v, &["targeting", "ARC_PULL_FLIGHT_TARGETABILITY", "value"], "airborne")?;
         only(&v, &["spells", "OFFSET_ONE_HIT_AREA", "value"], "client16402_offset_plus_update")?;
         only(&v, &["actions", "RAGE_QUEST_COUNT", "value"], "enemy_play_tick")?;
+        // status.NO_ATTACK_BUFF (client 17.456.261210 on; combat.rs `no_attack_buffed`): a NO_ATTACK row (the King's pull's
+        // special stun on Sparky and the Evo Inferno Dragon) drops the swing on every tick, its target kept and its load
+        // timer running. Its not_read rival is every older table's play (none carries the tag); it is listed, not run.
+        only(&v, &["status", "NO_ATTACK_BUFF", "value"], "client17456_swing_cleared_load_runs")?;
         // THE EVO ARCHER QUEEN'S ONE-ARM KEYS (the Season 90 table; card.rs `SquadCloakDef`; `press_ability_button`,
         // `fire_ability`, `BattleState::try_new`; formation.rs `stagger_ms`): each the reading the rows and the measured
         // analogues argue for, unmeasured until a capture of that content; the other candidates are listed, not run.
@@ -16932,7 +16936,13 @@ fn land_buff(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, h: &crate::s
         return false;
     }
     let (buff, time_ms, pulse_amount, first_pulse_ms, source) = (h.buff, h.time_ms, h.pulse_amount, h.first_pulse_ms, h.source);
+    // status.NO_ATTACK_BUFF: a NO_ATTACK row (status.rs `BuffDef::no_attack`) is a hold only where its own multipliers make
+    // it a full stop; the Barbarian King's BarbarianKing_Stun_special_no_reset (no HitSpeedMultiplier) is none, so it lands
+    // none of `land_stun`'s resets (combat.rs `no_attack_buffed` stops the attack).
     let full_stop = buff_full_stop(&def, c);
+    // PLANT (tests/barbarian_king.rs) no_attack_runs_stun_resets: a NO_ATTACK row lands as a stun, with its resets.
+    #[cfg(clash_plant = "no_attack_runs_stun_resets")]
+    let full_stop = full_stop || def.no_attack;
     // status.BUFF_PULSE_TIMING: the pulse clock starts a whole period out, so an area that
     // refreshes its buff four times a second still pulses once a second. An area that sets the
     // clock itself (HitTickFromSource under status.AREA_BUFF_SOURCE_BINDING = client_source_bound,
@@ -25704,6 +25714,8 @@ impl BattleState {
     ///     S + 1;
     ///   - status.ARC_PULL_PATH = straight_even_steps: on S + k, k = 1 ..= N (N = `pull_ms` / TICK_MS), it stands on
     ///     from + (to - from) k / N, truncated on each axis, so on `to` at k = N, where it takes `land_stun`;
+    ///   - a carried unit of a row the pull spares (card.rs `ArcPullSpared`, client 17.456.261210 on: Sparky and the Evo
+    ///     Inferno Dragon) takes the spared pair's two buffs in their place, on the same ticks (`pull_stun_for`);
     ///   - a carried unit that dies leaves its run, and the run ends after S + N. The King's death ends nothing (the
     ///     table's AbortIfInstigatorDies false: the areas are not his).
     fn pull_pass(&mut self) {
@@ -25732,7 +25744,10 @@ impl BattleState {
                     v.to = self.pull_landing(r.at, v.from, d.ring, j);
                     // PLANT (tests/barbarian_king.rs) arc_pull_unstunned: the pull's start lands no stun.
                     #[cfg(not(clash_plant = "arc_pull_unstunned"))]
-                    self.effects.buffs.push(crate::status::BuffHit::plain(v.id, d.air_stun.buff, d.air_stun.time_ms, 0));
+                    {
+                        let b = self.pull_stun_for(&d, j, false);
+                        self.effects.buffs.push(crate::status::BuffHit::plain(v.id, b.buff, b.time_ms, 0));
+                    }
                 }
             }
             if tick > start && tick <= start + steps {
@@ -25743,7 +25758,8 @@ impl BattleState {
                     self.ents.pos[j] = p;
                     moved = true;
                     if k == n {
-                        self.effects.buffs.push(crate::status::BuffHit::plain(v.id, d.land_stun.buff, d.land_stun.time_ms, 0));
+                        let b = self.pull_stun_for(&d, j, true);
+                        self.effects.buffs.push(crate::status::BuffHit::plain(v.id, b.buff, b.time_ms, 0));
                     }
                 }
             }
@@ -25756,6 +25772,31 @@ impl BattleState {
         self.warps.pulls = keep;
         if moved {
             self.hash.rebuild(&self.ents);
+        }
+    }
+
+    /// THE STUN AN ARC PULL LANDS ON CARRIED UNIT `j` (card.rs `ArcPullDef`), at the pull's start or (`landing`) on its
+    /// landing: the spared pair's (`ArcPullSpared`, client 17.456.261210 on) when the unit's row is one the pull's filters
+    /// name (`has_data`: its card's unit row, CardDef::unit_name, is a named record's), the pull's own otherwise. Read on
+    /// each landing, so a unit is matched on the row it has then.
+    fn pull_stun_for(&self, d: &crate::card::ArcPullDef, j: usize, landing: bool) -> crate::status::BuffApply {
+        let own = if landing { d.land_stun } else { d.air_stun };
+        let Some(sp) = d.spared else { return own };
+        let cards = &self.cfg.cards;
+        let row = &cards.get(self.ents.card[j]).unit_name;
+        // PLANT (tests/barbarian_king.rs) arc_pull_spared_unread: has_data is not read; every carried unit takes the
+        // pull's own stun.
+        #[cfg(not(clash_plant = "arc_pull_spared_unread"))]
+        let named = sp.rows().iter().any(|&k| k != u16::MAX && cards.get(k).unit_name == *row);
+        #[cfg(clash_plant = "arc_pull_spared_unread")]
+        let named = {
+            let _ = row;
+            false
+        };
+        match (named, landing) {
+            (false, _) => own,
+            (true, false) => sp.air_stun,
+            (true, true) => sp.land_stun,
         }
     }
 

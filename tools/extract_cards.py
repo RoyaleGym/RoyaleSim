@@ -5603,8 +5603,9 @@ def champion_arc_pull(t, unit: str) -> dict | None:
         From 17.456.261210 each of the two stuns stands behind an ActionFilter on the pulled unit's row
         (`has_data(ZapMachine) || has_data(InfernoDragon_EV1)`): its false branch is the stun above, its true branch
         the named rows' own (BarbarianKing_Stun_special_no_reset, no HitSpeedMultiplier), written as `special_stun`
-        (the rows, both stuns and their times). Two filters that name different rows, or one stun gated and the
-        other not, give None.
+        (the rows, both stuns, their times and their rows' GameTagsToSet). Anything else in a stun's place (a filter
+        of any other shape, a spawn that is no stun), two filters that name different rows, or one stun gated and the
+        other not stop the extraction (SystemExit), so the button never drops out unseen.
       - The SLASH area (`slash`, a hero area's shape): one hit of its Damage on its filter's enemies within its Radius,
         HitSpeedOffset into its life (its HitSpeed outlasts the life); no TowerDamage, so a crown tower takes it whole.
         Put down to a location, it is no child of the King's: it outlives him (`stay_after_parent_dies`).
@@ -5717,27 +5718,34 @@ def champion_arc_pull(t, unit: str) -> dict | None:
     def gated_stun(sn_: str):
         """17.456.261210: a stun behind an ActionFilter whose Condition names unit rows (`has_data(A) || has_data(B)`):
         its false branch is everyone's stun, its true branch the named rows' (each a plain stun spawn, `stun`). As
-        (everyone's stun, (the rows, theirs)); a plain stun spawn comes back with no gate (None)."""
+        (everyone's stun, (the rows, theirs)); a plain stun spawn comes back with no gate (None). Anything else in a
+        stun's place (a filter of another shape, a spawn that is no stun) stops the extraction (SystemExit): read as no
+        shape, the King would load with no button and nothing would say so."""
         f_ = acts.get(sn_) if isinstance(sn_, str) else None
         if f_ is None or f_["ClassType"] != "ActionFilter":
             got_ = stun(sn_)
-            return None if got_ is None else (got_, None)
+            if got_ is None:
+                raise SystemExit(f"{unit}: the arc pull's stun {sn_!r} is neither a stun spawn nor a has_data filter")
+            return got_, None
         m_ = ARC_PULL_STUN_GATE.fullmatch(str(f_["Condition"] or ""))
         if acts.set_fields.get(sn_) != ARC_PULL_STUN_GATE_KEYS or m_ is None:
-            return None
+            raise SystemExit(f"{unit}: the arc pull's stun filter {sn_} is not has_data(..) || ..: "
+                             f"{sorted(acts.set_fields.get(sn_, set()))} {f_['Condition']!r}")
         rows_ = re.findall(r"has_data\((\w+)\)", m_.group(0))
         if len(set(rows_)) != len(rows_) or any(t["characters"].get(r_) is None for r_ in rows_):
-            return None
+            raise SystemExit(f"{unit}: the arc pull's stun filter {sn_} names a row twice or a row no character "
+                             f"has: {rows_}")
         yes_, no_ = stun(f_["OnTrueAction"]), stun(f_["OnFalseAction"])
-        return None if yes_ is None or no_ is None else (no_, (rows_, yes_))
+        if yes_ is None or no_ is None:
+            raise SystemExit(f"{unit}: a branch of the arc pull's stun filter {sn_} is no stun spawn: "
+                             f"{f_['OnTrueAction']!r} / {f_['OnFalseAction']!r}")
+        return no_, (rows_, yes_)
 
-    air_g, land_g = gated_stun(y["OnPullStartAction"]), gated_stun(y["OnLandingAction"])
-    if air_g is None or land_g is None:
-        return None
-    (air, air_gate), (land, land_gate) = air_g, land_g
+    (air, air_gate), (land, land_gate) = gated_stun(y["OnPullStartAction"]), gated_stun(y["OnLandingAction"])
     # Both stuns gated alike, or neither: one list of rows takes the gated stuns.
     if (air_gate is None) != (land_gate is None) or (air_gate is not None and air_gate[0] != land_gate[0]):
-        return None
+        raise SystemExit(f"{unit}: the arc pull's two stun filters name different rows: "
+                         f"{air_gate and air_gate[0]} / {land_gate and land_gate[0]}")
     # The slash: one hit, HitSpeedOffset into a life its HitSpeed outlasts.
     slash_filter = arc_pull_filter(t, sa_["Filter"])
     if atb.set_fields.get(sn) != ARC_PULL_SLASH_KEYS or slash_filter is None or not whole(sa_["Damage"], 1) \

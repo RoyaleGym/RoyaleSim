@@ -1754,7 +1754,8 @@ pub const TETHER_FIRST_HIT_TICKS: u32 = 19;
 ///     about the point; enemy troops, air and ground, less the hidden, the underground, the dash-immune, the dashing and
 ///     the untargetable; the closest first, `max_targets` at most), and `yank_ms` on each is pulled: `air_stun` lands, and
 ///     over `pull_ms` it is carried to a ring of `ring` about the point, fixed at the pull's start, landing off water,
-///     where `land_stun` lands;
+///     where `land_stun` lands (from client 17.456.261210 a unit of a row `spared` names takes its two buffs instead:
+///     a hold of no attack that is no stun, `ArcPullSpared`);
 ///   - the SLASH area (`slash`, part ARC_PULL_SLASH): one hit of its level-scaled Damage on every enemy within its radius,
 ///     its HitSpeedOffset into its life (spells.OFFSET_ONE_HIT_AREA); it stands where it was put and outlives him.
 ///
@@ -1782,10 +1783,44 @@ pub struct ArcPullDef {
     pub ring: i32,
     pub air_stun: BuffApply,
     pub land_stun: BuffApply,
+    /// The units the pull spares its stun (client 17.456.261210 on; None on every older table): they take
+    /// `ArcPullSpared`'s two buffs in place of `air_stun` and `land_stun`.
+    pub spared: Option<ArcPullSpared>,
     /// His root (NO_MOVE_ALLOW_ATTRACT, read as the Monk's stay: an own buff of no push) and its ActionDuration.
     pub root: BuffApply,
     pub slash: AttachedArea,
     pub rage: RageQuestDef,
+}
+
+/// The most unit rows an arc pull's stun filter may name (`ArcPullSpared::units`); a filter naming more is refused.
+pub const ARC_PULL_SPARED_MAX: usize = 4;
+
+/// THE UNITS AN ARC PULL SPARES ITS STUN (client 17.456.261210: each of the Barbarian King's two pull stuns stands behind
+/// an ActionFilter whose Condition is `has_data(ZapMachine) || has_data(InfernoDragon_EV1)`; tools/extract_cards.py
+/// `champion_arc_pull`'s `special_stun`; state.rs `pull_pass`). A pulled unit whose unit row is one of `units` takes
+/// `air_stun` and `land_stun` here (BarbarianKing_Stun_special_no_reset, 700 and 250 ms) in place of the pull's own:
+/// SpeedMultiplier and SpawnSpeedMultiplier -100 and the tags NO_MOVE, NO_ATTACK and NO_SUMMON, but no
+/// HitSpeedMultiplier. Under the shipped status.FULL_STOP_BUFF_IS_STUN that row is no hold: it lands none of a stun's
+/// resets (`land_stun`), so Sparky keeps its load and the Evo Inferno Dragon its count, and it stops the attack through
+/// its NO_ATTACK (`BuffDef::no_attack`, calibration status.NO_ATTACK_BUFF).
+///
+/// `units[..len]` are CardDb indices, each the first registered record whose unit row is the one named
+/// (`CardDb::from_json_str` resolves them once every record and evolution has loaded, as `ParryStunGate::unless`);
+/// u16::MAX for a row no record puts on the board, which then matches nothing, as has_data does on a row nobody plays.
+/// A victim is matched on its card's unit row (`CardDef::unit_name`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ArcPullSpared {
+    pub units: [u16; ARC_PULL_SPARED_MAX],
+    pub len: u8,
+    pub air_stun: BuffApply,
+    pub land_stun: BuffApply,
+}
+
+impl ArcPullSpared {
+    /// The named rows' records (`units[..len]`).
+    pub fn rows(&self) -> &[u16] {
+        &self.units[..(self.len as usize).min(ARC_PULL_SPARED_MAX)]
+    }
 }
 
 /// THE BARBARIAN KING'S RAGE QUEST (`ArcPullDef::rage`; state.rs `RageRun`, `note_rage_play`): the enemy plays it takes
@@ -3928,6 +3963,12 @@ impl CardDef {
             }
         }
         out
+    }
+
+    /// Does this card's button pull with an `ArcPullSpared` (the Barbarian King's on client 17.456.261210 on)?
+    #[inline]
+    pub fn arc_pull_spares(&self) -> bool {
+        matches!(self.ability.as_ref().map(|a| &a.effect), Some(AbilityEffect::ArcPull(d)) if d.spared.is_some())
     }
 
     /// THE FUSE OF A DEATH BOMB, ms, or None on every other card.
@@ -7424,6 +7465,9 @@ struct RawAbilityEffect {
     air_stun_ms: Option<i32>,
     land_stun: Option<RawBuff>,
     land_stun_ms: Option<i32>,
+    /// `special_stun` (client 17.456.261210 on): the unit rows the pull's two stun filters name, and the stuns they take
+    /// in place of the two above (`ArcPullSpared`).
+    special_stun: Option<RawArcPullSpecial>,
     root_ms: Option<i32>,
     slash: Option<RawHeroArea>,
     rage_quest: Option<RawRageQuest>,
@@ -7443,6 +7487,41 @@ struct RawRageQuest {
     accepted_owners: String,
     buff: RawBuff,
     buff_ms: i32,
+}
+
+/// An `arc_pull`'s `special_stun` (tools/extract_cards.py `champion_arc_pull`, client 17.456.261210 on): the unit rows
+/// its two stun filters name (`has_data`), and the stuns those rows take at the pull's start and on its landing, each
+/// with its time and its row's GameTagsToSet.
+#[derive(Deserialize)]
+struct RawArcPullSpecial {
+    if_data: Vec<String>,
+    air_stun: RawBuff,
+    air_stun_ms: i32,
+    air_stun_tags: Vec<String>,
+    land_stun: RawBuff,
+    land_stun_ms: i32,
+    land_stun_tags: Vec<String>,
+}
+
+/// The GameTagsToSet a stun the arc pull spares a unit with may carry (`RawArcPullSpecial`): NO_ATTACK is read
+/// (`BuffDef::no_attack`); NO_MOVE and NO_SUMMON are read as the row's own -100 SpeedMultiplier and
+/// SpawnSpeedMultiplier, which the loader requires beside them. Any other tag refuses the button.
+const ARC_PULL_SPARED_TAGS: [&str; 3] = ["NO_ATTACK", "NO_MOVE", "NO_SUMMON"];
+
+/// One of the arc pull's sparing stuns (`RawArcPullSpecial`), interned with its tags read: `BuffDef::no_attack` set
+/// where NO_ATTACK is among them; NO_MOVE and NO_SUMMON held to the row's -100 SpeedMultiplier and SpawnSpeedMultiplier.
+fn arc_pull_spared_stun(buffs: &mut BuffTable, rb: &RawBuff, ms: i32, tags: &[String], what: &str) -> Result<BuffApply, String> {
+    let name = rb.name.clone().unwrap_or_default();
+    if let Some(t) = tags.iter().find(|t| !ARC_PULL_SPARED_TAGS.contains(&t.as_str())) {
+        return Err(format!("{what}: the pull's stun {name} sets {t}; not simulated"));
+    }
+    let mut def = rb.convert(what)?;
+    let has = |t: &str| tags.iter().any(|x| x == t);
+    if (has("NO_MOVE") && def.speed_pct != -100) || (has("NO_SUMMON") && def.spawn_speed_pct != -100) {
+        return Err(format!("{what}: the pull's stun {name} sets NO_MOVE or NO_SUMMON on a row that walks or spawns; not simulated"));
+    }
+    def.no_attack = has("NO_ATTACK");
+    buffs.apply_def(def, rb, Some(ms), what)
 }
 
 /// An `ice_cube` find's resolver (tools/extract_cards.py `ice_cube_button`).
@@ -7534,7 +7613,6 @@ pub const UNMODELLED_KEYS: &[(&str, &str)] = &[
     ("hero_forms[].ability.effect.no_attack", "the Hero Elite Archers' decoy does not attack"),
     ("hero_forms[].ability.effect.return", "the Hero Mega Minion's warp back on its target's death; unmeasured"),
     // 17.456.261210 (the 2026-12-10 content).
-    ("cards[].ability.effect.special_stun", "the Barbarian King's pull holds Sparky and the Evo Inferno Dragon with a stun that keeps their charge (no HitSpeedMultiplier); unmodelled: they take the pull's full stun"),
     ("evolutions[].evo_ram.follow_up", "the Evo Battle Ram's charge hits after its first deal DamageSpecialOverride; unmodelled: each deals its charge damage"),
     ("evolutions[].evo_barrage.bombs[].drop_ms", "an Evo Cannon bomb's shot is dropped this far into its area's life (a crosshair until then); its clock, the area's life, is read"),
 ];
@@ -8233,6 +8311,8 @@ impl RawBuff {
             #[cfg(clash_plant = "damages_hidden_unread")]
             damages_hidden: false, // PLANT (tests/earthquake_17456.rs): the flag dropped, the pulse passes a hidden building by.
             ignore_pushback: self.ignore_pushback == Some(true),
+            // NO_ATTACK rides the table beside the buff record, not in it (`RawArcPullSpecial`): set there.
+            no_attack: false,
         };
         // A CHARM (SwitchTeam) is read alone, the shape measured (the Super Elite Archer's SuperEliteArcherCharm: every
         // other effect column blank): beside another effect, on a stacking row or on one its area controls, refused.
@@ -10965,6 +11045,19 @@ fn convert_champion_ability(raw: Option<RawAbility>, kind: CardKind, buffs: &mut
         let air_stun = buffs.apply(air_rb, e.air_stun_ms, &what)?;
         let land_rb = e.land_stun.as_ref().ok_or_else(|| format!("{what}: an arc pull with no landing stun"))?;
         let land_stun = buffs.apply(land_rb, e.land_stun_ms, &what)?;
+        // THE UNITS THE PULL SPARES ITS STUN (`ArcPullSpared`, client 17.456.261210 on): their two stuns, with their
+        // rows' tags read; the rows themselves are resolved once every record has loaded (`CardDb::from_json_str`).
+        let spared = match e.special_stun.as_ref() {
+            None => None,
+            Some(sp) => {
+                if sp.if_data.is_empty() || sp.if_data.len() > ARC_PULL_SPARED_MAX || sp.air_stun_ms <= 0 || sp.land_stun_ms <= 0 {
+                    return Err(format!("{what}: a pull that spares {} rows, or spares with no time, is not simulated", sp.if_data.len()));
+                }
+                let air_stun = arc_pull_spared_stun(buffs, &sp.air_stun, sp.air_stun_ms, &sp.air_stun_tags, &what)?;
+                let land_stun = arc_pull_spared_stun(buffs, &sp.land_stun, sp.land_stun_ms, &sp.land_stun_tags, &what)?;
+                Some(ArcPullSpared { units: [u16::MAX; ARC_PULL_SPARED_MAX], len: sp.if_data.len() as u8, air_stun, land_stun })
+            }
+        };
         let root_ms = pos(e.root_ms, "root")?;
         let root = buffs.push_own(crate::status::BuffDef { no_pushed_by_ally: true, no_pushed_by_enemy: true, ..Default::default() }, &format!("{} root", a.name))?;
         // THE SLASH, an ability area at the point (`ARC_PULL_SLASH`): one hit, its HitSpeed outlasting its life.
@@ -11001,6 +11094,7 @@ fn convert_champion_ability(raw: Option<RawAbility>, kind: CardKind, buffs: &mut
             ring: milli(nonneg(e.ring_milli, "landing ring")?),
             air_stun,
             land_stun,
+            spared,
             root: BuffApply { buff: root, time_ms: root_ms },
             slash,
             rage,
@@ -12491,10 +12585,13 @@ impl CardDb {
         let mut ignore_names: Vec<(u16, Vec<String>)> = Vec::new();
         // Each loaded record's counter stun gate, by the unit row it names, resolved once every record is loaded (below).
         let mut gate_names: Vec<(u16, String)> = Vec::new();
+        // Each loaded record's arc pull's spared unit rows (`ArcPullSpared`), resolved with the gates (below).
+        let mut spared_names: Vec<(u16, Vec<String>)> = Vec::new();
         for raw in file.cards.into_iter().chain(file.towers) {
             let name = raw.name.clone();
             let ignore = raw.ignore_buffs.clone().unwrap_or_default();
             let gate = raw.parry.as_ref().and_then(|p| p.stun_gate.as_ref()).and_then(|g| g.unless_data.clone());
+            let spared = raw.ability.as_ref().and_then(|a| a.effect.special_stun.as_ref()).map(|sp| sp.if_data.clone());
             match convert(raw, &mut buffs, &ctx) {
                 Ok((c, display, units)) => {
                     if !db.rarities.iter().any(|r| r.name == c.rarity) {
@@ -12529,6 +12626,9 @@ impl CardDb {
                     }
                     if let Some(g) = gate.filter(|_| db.cards[idx as usize].parry.is_some_and(|p| p.stun_gate.is_some())) {
                         gate_names.push((idx, g));
+                    }
+                    if let Some(rows) = spared.filter(|_| db.cards[idx as usize].arc_pull_spares()) {
+                        spared_names.push((idx, rows));
                     }
                 }
                 Err(e) => db.rejected.push((name, e)),
@@ -12885,6 +12985,11 @@ impl CardDb {
                     // list alone (`gate_names`); on a spawned unit the gate would stay unresolved, so that unit is refused.
                     if c.parry.is_some_and(|p| p.stun_gate.is_some()) {
                         return Err(format!("units.{unit}: a counter whose stun runs behind a gate, on a spawned unit; not simulated"));
+                    }
+                    // AN ARC PULL THAT SPARES NAMED ROWS (`ArcPullSpared`) has them resolved on a record of the card list
+                    // alone (`spared_names`), so a spawned unit carrying one is refused, as the gated counter is.
+                    if c.arc_pull_spares() {
+                        return Err(format!("units.{unit}: an arc pull that spares named rows, on a spawned unit; not simulated"));
                     }
                     // A SPAWNED UNIT THAT HANGS A BUFF WHOSE CARRIER RELEASES A UNIT WHEN IT DIES would put units on the
                     // board in turn. Other spawn chains load (down to MAX_CHAIN_DEPTH), but a buff's death spawn is
@@ -13413,6 +13518,17 @@ impl CardDb {
             let found = db.by_name.values().copied().filter(|&k| db.cards[k as usize].unit_name == row).min().unwrap_or(u16::MAX);
             if let Some(g) = db.cards[idx as usize].parry.as_mut().and_then(|p| p.stun_gate.as_mut()) {
                 g.unless = found;
+            }
+        }
+        // THE ROWS AN ARC PULL SPARES (`ArcPullSpared::units`; client 17.456.261210 on), resolved as the gates are: each
+        // the first registered record whose unit row it names, the evolutions included (the Evo Inferno Dragon's
+        // InfernoDragon_EV1); u16::MAX for a row no registered record carries.
+        for (idx, rows) in spared_names {
+            let found: Vec<u16> = rows.iter().map(|row| db.by_name.values().copied().filter(|&k| db.cards[k as usize].unit_name == *row).min().unwrap_or(u16::MAX)).collect();
+            if let Some(AbilityEffect::ArcPull(ArcPullDef { spared: Some(sp), .. })) = db.cards[idx as usize].ability.as_mut().map(|a| &mut a.effect) {
+                for (k, f) in found.into_iter().take(ARC_PULL_SPARED_MAX).enumerate() {
+                    sp.units[k] = f;
+                }
             }
         }
         // THE HERO FORMS, after every other record, unit and buff, so no index of a battle without one moves.
