@@ -3,6 +3,36 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.71 (unreleased)
+
+- `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` run seven more arms measured on recorded
+  17.456 battles, nine in all, on both 17.456 tables. Each is a candidate of its ledger key; the shipped values, the
+  16.635 client's, do not move, so the 16.635 default table, the 16.402 one and the 15.535.29 one play exactly as in
+  0.1.70:
+  - `spells.BARRAGE_LANDING_PHASE` = `client172612006_newborn_unseen`: an Evo Cannon's bomb does not reach a unit that
+    appears on the tick it lands;
+  - `spawner.SCHEDULED_UNIT_FIRST_UPDATE` = `client172612006_start_of_tick`: a Graveyard Skeleton's first update, on
+    the tick it appears, meets the other units where they stood at the start of that tick;
+  - `combat.RETARGET_WAIT_WHILE_HELD` = `client172612006_hold_first_at_loss`: a unit stunned on the tick its target
+    dies waits out its post-kill wait one tick longer after the stun;
+  - `actions.SUB_TICK_DELAY_ROUNDING` = `client172612006_made_next_tick`: an object made during a tick counts its
+    delayed actions from the next tick, so a Suspicious Bush's goblins, a Little Prince's guard, an Evo Elite
+    Barbarians spear's trail and a Hero Dark Prince's mount blow come on the ticks client 16.635 gave;
+  - `status.LEVEL_SET_HEAL_ORDER` = `client172612006_rescale_then_heal`: a Hero Mini P.E.K.K.A.'s level-up rescales
+    its hitpoints to the new level first and then heals 30 % of what it was missing at the old level;
+  - `targeting.PROJECTILE_HOLD_SCOPE` = `client172612006_hit_started`: a ranged troop whose target slips just out of
+    its reach right after a shot lets it go and picks again, its attack running on;
+  - `spawner.SPAWNED_FIRST_STEP` = `client172612006_births_unseen`: a unit made during a tick (a Tombstone's
+    Skeletons, an Evo Skeletons copy) is not pushed on its first frame by another unit made on the same tick.
+
+  A battle built from either 17.456 setup plays differently wherever these come up. The four that read the table
+  (the delays, the level-up, the hold and the newborns) act only on the two 17.456 tables, even when forced on another
+  table by `calibration_overrides`.
+- New ledger key `status.LEVEL_SET_HEAL_ORDER`: `heal_then_rescale` (shipped, the engine's order until now) or
+  `client172612006_rescale_then_heal`. It is the order of a hero's level-up rescale and heal; the level-up's phase stays
+  `status.LEVEL_SET_PHASE`'s. A save made by 0.1.70 loads and plays on as it did (the key reads `heal_then_rescale`).
+- The other six arms are new candidates of existing keys, so `calibration_overrides` now accepts them on any table.
+
 ## 0.1.70 (unreleased)
 
 - Both 17.456 card tables carry the client's 2026-12-10 content update (17.456.261210) and move to
