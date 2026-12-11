@@ -13680,6 +13680,12 @@ impl Calib {
         // dropped it, with no update more for the flight area's own start. Its one_update rival is listed, not run; no
         // older table drops a shot through a flight area.
         only(&v, &["spells", "BARRAGE_DROP_LAG", "value"], "none")?;
+        // charge.RAM_FOLLOW_UP_MOMENT (client 17.456.261210 on; card.rs `RamDef::follow_up_special`, `phase_attack`): the
+        // Evo Battle Ram's first landed hit, normal or charged, moves it to its follow-up entry, so its first charged hit
+        // deals the row's DamageSpecial and every later one the entry's override. Its first_swing_start rival (the index
+        // moved as the first swing starts, so even the first charged hit deals the override) is listed, not run; no older
+        // table carries the follow-up.
+        only(&v, &["charge", "RAM_FOLLOW_UP_MOMENT", "value"], "client17456_first_landed_hit")?;
         // THE EVO ARCHER QUEEN'S ONE-ARM KEYS (the Season 90 table; card.rs `SquadCloakDef`; `press_ability_button`,
         // `fire_ability`, `BattleState::try_new`; formation.rs `stagger_ms`): each the reading the rows and the measured
         // analogues argue for, unmeasured until a capture of that content; the other candidates are listed, not run.
@@ -35442,6 +35448,24 @@ impl BattleState {
                 if reflect_on {
                     self.reflect_melee_hit(i, t);
                 }
+                // THE EVO BATTLE RAM'S FOLLOW-UP BUMP (card.rs `RamDef::follow_up_special`, the 17.456.261210 content on;
+                // calibration charge.RAM_FOLLOW_UP_MOMENT = client17456_first_landed_hit): its landed hit, normal or charged,
+                // runs its entry 0's ActionSetAttackSequenceIndex (AdditionalOnNormalAttackAction,
+                // AdditionalOnSpecialAttackAction) to entry 1, which nothing sets back (AttackSequenceMode None). `fire` read
+                // the entry this hit was dealt on above, so the first hit deals the row's figures and every charged hit after
+                // it the entry's DamageSpecialOverride. A ram of an older table carries no follow-up and keeps entry 0.
+                // PLANT (tests/evo_ram_follow_up.rs) ram_follow_up_unread: the index never moves.
+                // PLANT (tests/evo_ram_follow_up.rs) ram_follow_up_special_only: only a charged hit moves it.
+                #[cfg(not(clash_plant = "ram_follow_up_unread"))]
+                {
+                    #[cfg(not(clash_plant = "ram_follow_up_special_only"))]
+                    let moves = true;
+                    #[cfg(clash_plant = "ram_follow_up_special_only")]
+                    let moves = self.ents.charged[i];
+                    if moves && self.cfg.cards.get(self.ents.card[i]).evo.as_ref().and_then(|v| v.ram).is_some_and(|r| r.follow_up_special.is_some()) {
+                        self.ents.attack_seq[i] = 1;
+                    }
+                }
                 // CHARGE (calibration charge.RESET_ON_ATTACK): the LANDED hit -- this
                 // completed windup, not entering range and not a cancelled swing --
                 // consumes the charge (`fire` read `charged` for its damage just above).
@@ -45016,8 +45040,10 @@ impl BattleState {
                     h.vec(e.attach_offset[i]);
                 }
                 // The attack selector's entry for the swing under way, only on a card that carries one (or a snipe, whose
-                // entry 1 is the snipe).
-                if self.cfg.cards.get(e.card[i]).attack_select.is_some() || self.cfg.cards.get(e.card[i]).evo.as_ref().is_some_and(|v| v.snipe.is_some()) {
+                // entry 1 is the snipe, or an Evo Battle Ram's follow-up bump, whose entry 1 is the bump's).
+                if self.cfg.cards.get(e.card[i]).attack_select.is_some()
+                    || self.cfg.cards.get(e.card[i]).evo.as_ref().is_some_and(|v| v.snipe.is_some() || v.ram.is_some_and(|r| r.follow_up_special.is_some()))
+                {
                     h.u32(e.attack_seq[i] as u32);
                 }
                 // The Rune Giant's look, only on a card that carries the enchant, and an enchant a unit carries, only when

@@ -23,14 +23,14 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
     starts `drop_ms` (750) into the area's life and falls over the flight area's `flight_life_ms`, so a bomb lands 44,
     40 or 42 ticks after the cannon's first frame (29, 25 or 27 on the 16.635 table). A bomb whose drop and flight do
     not end with its area refuses the Evo Cannon;
-  - the Evo Battle Ram's `evo_ram` block carries `follow_up` (`damage_special` 112), the damage of every charge hit
-    after its first. It is listed as unmodelled;
+  - the Evo Battle Ram's `evo_ram` block carries `follow_up` (`damage_special` 112), which the engine runs: the ram's
+    first hit, charged or not, moves it to its second attack entry for good, so only its first charged hit deals its
+    DamageSpecial (224, 573 at level 11) and every charged hit after its first hit deals 112 (286 at level 11),
+    level-scaled as DamageSpecial is. A table whose follow-up is 0 or none refuses the Evo Battle Ram;
   - the Hero Ice Wizard's cube carries `lifetime_ms` (3450), its row's LifeTime, beside its kill timer `life_ms`
     (4500), and its freeze's `after` is null (the freeze leaves no slow). The engine runs both clocks: the cube
     (32 hitpoints, 81 at level 11) is killed 4500 ms after its creation and drains over 3450 ms from the end of
     its deploy, so it is gone 90 ticks after its creation (100 before), and the units it froze walk on unslowed.
-- The keys the loader reads without modelling (card.rs `UNMODELLED_KEYS`, listed by the `table_census` example) gain
-  `evolutions[].evo_ram.follow_up`.
 - A save made by 0.1.69 is refused on the 16.635 table as well (a 15.535.29 one still loads): the engine now holds the
   Hero Ice Wizard's after-slow as optional, which changes the card data a save is checked against on every table that
   loads that form, although the 16.635 table's file does not move.
@@ -39,7 +39,7 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   King's hold of Sparky and the Evo Inferno Dragon (73 entries, from 72); an entity row's `buffs` may name it.
   `catalogue_json()` gives the P.E.K.K.A. and the Ram Rider their new level-11 hitpoints (3891 and 1861).
   `unit_types_json()` does not move, and neither list moves on the 16.635 and 15.535.29 tables.
-- Three new ledger keys, each with one arm (its rival listed, and an override to it refused):
+- Four new ledger keys, each with one arm (its rival listed, and an override to it refused):
   - `status.NO_ATTACK_BUFF` (`client17456_swing_cleared_load_runs`; rival `not_read`): what a buff whose row sets
     NO_ATTACK does. No row of the 16.635 or 15.535.29 tables sets it, so neither plays otherwise;
   - `spawner.ICE_CUBE_TWO_CLOCKS` (`client17456_kill_from_creation_drain_from_deploy_end`; rival
@@ -49,7 +49,10 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   - `spells.BARRAGE_DROP_LAG` (`none`; rival `one_update`): an Evo Cannon bomb that drops its shot through a flight
     area lands the drop's whole ticks after its area's start would have dropped it, with no update more for the
     flight area's own start. No bomb of the 16.635 or 15.535.29 tables drops through a flight area, so neither plays
-    otherwise.
+    otherwise;
+  - `charge.RAM_FOLLOW_UP_MOMENT` (`client17456_first_landed_hit`; rival `first_swing_start`): the Evo Battle Ram's
+    first landed hit moves it to its follow-up entry once that hit is dealt, so its first charged hit deals its
+    DamageSpecial. No ram of the 16.635 or 15.535.29 tables carries a follow-up, so neither plays otherwise.
 
 ## 0.1.69 (unreleased)
 

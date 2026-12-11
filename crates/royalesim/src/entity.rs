@@ -397,8 +397,9 @@ pub struct Entities {
     pub attach_offset: Vec<Vec2>,
     /// THE ATTACK SELECTOR (card.rs `AttackSelectDef`; the Three Musketeers): the AttackSequenceList entry chosen for
     /// the swing under way, 0 the row's projectile and 1 its melee entry (state.rs `select_attack`, combat.rs `fire`).
-    /// 0 on every other entity, hashed only for a card that carries a selector. `default` and sized on load like
-    /// `launched_beyond`.
+    /// The Evo Battle Ram of the 17.456.261210 content on keeps 1 from its first landed hit (card.rs
+    /// `RamDef::follow_up_special`). 0 on every other entity, hashed only for a card that carries a selector, a snipe or
+    /// that follow-up. `default` and sized on load like `launched_beyond`.
     #[serde(default)]
     pub attack_seq: Vec<u8>,
     /// THE RUNE GIANT'S LOOK (card.rs `EnchantDef`; state.rs `enchant_pass`, `launch_due_enchants`): where it is (0 not

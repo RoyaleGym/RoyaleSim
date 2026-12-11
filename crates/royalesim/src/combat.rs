@@ -1610,17 +1610,28 @@ pub fn fire(
     // caller (state.rs phase_attack) consumes the charge right after this call.
     let amount = match (ents.charged[a], card.charge) {
         (true, Some(ch)) => {
+            // THE EVO BATTLE RAM'S FOLLOW-UP BUMP (card.rs `RamDef::follow_up_special`, the 17.456.261210 content on): a
+            // charged hit of its entry 1 (`attack_seq` 1, set by its first landed hit: state.rs `phase_attack`) deals the
+            // entry's DamageSpecialOverride in place of the row's DamageSpecial, level-scaled the same way below.
+            // PLANT (tests/evo_ram_follow_up.rs) ram_follow_up_damage_unread: entry 1's charged hit deals DamageSpecial.
+            #[cfg(not(clash_plant = "ram_follow_up_damage_unread"))]
+            let special = match card.evo.as_ref().and_then(|v| v.ram).and_then(|r| r.follow_up_special) {
+                Some(f) if ents.attack_seq[a] == 1 => f,
+                _ => ch.damage_special,
+            };
+            #[cfg(clash_plant = "ram_follow_up_damage_unread")]
+            let special = ch.damage_special;
             #[cfg(clash_plant = "charge_damage_ignores_level")]
             {
                 let _ = calib.charge_special_level_scaling;
-                ch.damage_special // PLANT: the level-1 DamageSpecial at every level.
+                special // PLANT: the level-1 DamageSpecial at every level.
             }
             #[cfg(not(clash_plant = "charge_damage_ignores_level"))]
             match calib.charge_special_level_scaling {
                 // A level-1 stat like every other; the level was validated at spawn
                 // (state.rs spawn_now scaled hitpoints through the same table).
-                ChargeLevelScaling::ScaleSpecialBase => cards.scaled(ents.card[a], ents.level[a], ch.damage_special).expect("level validated at spawn"),
-                ChargeLevelScaling::TwiceScaledDamage => ((ents.damage[a] as i64) * (ch.damage_special as i64) / (card.damage.max(1) as i64)) as i32,
+                ChargeLevelScaling::ScaleSpecialBase => cards.scaled(ents.card[a], ents.level[a], special).expect("level validated at spawn"),
+                ChargeLevelScaling::TwiceScaledDamage => ((ents.damage[a] as i64) * (special as i64) / (card.damage.max(1) as i64)) as i32,
             }
         }
         _ => stage_damage(ents, cards, calib, a),

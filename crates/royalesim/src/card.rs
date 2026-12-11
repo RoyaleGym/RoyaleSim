@@ -3129,9 +3129,30 @@ pub struct ShotSpawnDef {
 /// knockback.ATTACK_PUSHBACK). KeepChargingAfterAttack: a hit leaves it charged, and its own recoil's ladder does not
 /// clear the charge (state.rs `charge_pass`), so it charges on at its target once the recoil is over. Its
 /// OnStartChargingAction is `push`; its DeathSpawnCharacter, Barbarian_EV1, carries a `HitRageDef`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct RamDef {
     pub push: RamPushDef,
+    /// THE FOLLOW-UP BUMP (client 17.456.261210 on, characters/battleram_ev1.toml; tools/extract_cards.py
+    /// `ram_follow_up`): DamageSpecialOverride, level 1. Its row's AttackSequence [0, 1] runs under AttackSequenceMode
+    /// None (nothing moves the index by itself); entry 0 runs, on a normal and on a special (charged) hit alike
+    /// (AdditionalOnNormalAttackAction, AdditionalOnSpecialAttackAction), an ActionSetAttackSequenceIndex to entry 1,
+    /// which sets nothing but this override. So the ram's first landed hit, either kind, moves it to entry 1 for the
+    /// rest of its life (entities `attack_seq` 1, state.rs `phase_attack`), and every charged hit after it deals this in
+    /// place of the row's DamageSpecial, level-scaled the same way (combat.rs `fire`). None on every earlier table.
+    pub follow_up_special: Option<i32>,
+}
+
+impl std::fmt::Debug for RamDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // The snapshot fingerprint hashes this representation: the follow-up is printed only where the table carries
+        // one (the 17.456.261210 content on), so no earlier table's fingerprint moves.
+        let mut d = f.debug_struct("RamDef");
+        d.field("push", &self.push);
+        if let Some(special) = &self.follow_up_special {
+            d.field("follow_up_special", special);
+        }
+        d.finish()
+    }
 }
 
 /// THE RAM'S CHARGE PUSH (actions.toml BattleRam_EV1_PushBack, an ActionDamagingPushBack; state.rs `ram_pass`): from
@@ -6972,6 +6993,15 @@ struct RawRam {
     keep_charging: Option<bool>,
     push: Option<RawRamPush>,
     spawn_rage: Option<RawSpawnRage>,
+    /// 17.456.261210 on (`ram_follow_up`): the follow-up bump. Absent before.
+    #[serde(default)]
+    follow_up: Option<RawRamFollowUp>,
+}
+
+/// `evo_ram.follow_up`: the charged hit's damage once the ram's first hit has moved it to its second attack entry.
+#[derive(Deserialize)]
+struct RawRamFollowUp {
+    damage_special: Option<i32>,
 }
 
 /// `evo_ram.push`: the charge action's numbers.
@@ -7203,6 +7233,11 @@ fn ram_of(r: &RawRam) -> Result<RamDef, String> {
     }
     let p = r.push.as_ref().ok_or("a ram with no push")?;
     let need = |v: Option<i32>, what: &str| v.filter(|x| *x > 0).ok_or_else(|| format!("a ram push with no {what}"));
+    // THE FOLLOW-UP BUMP (17.456.261210 on): its charged hits after the first deal a DamageSpecialOverride above 0.
+    let follow_up_special = match &r.follow_up {
+        None => None,
+        Some(f) => Some(f.damage_special.filter(|d| *d > 0).ok_or_else(|| format!("a ram follow-up bump of {:?}; its charged hits after the first deal a DamageSpecialOverride above 0", f.damage_special))?),
+    };
     Ok(RamDef {
         push: RamPushDef {
             delay_ms: need(p.delay_ms, "ActionDelay")?,
@@ -7211,6 +7246,7 @@ fn ram_of(r: &RawRam) -> Result<RamDef, String> {
             strength: need(p.strength_milli, "PushBackStrength")?,
             damage: need(p.damage, "PushBackDamage")?,
         },
+        follow_up_special,
     })
 }
 
@@ -7650,8 +7686,6 @@ pub const UNMODELLED_KEYS: &[(&str, &str)] = &[
     ("hero_forms[].ability.effect.monster_no_collisions", "the Hero Tombstone's waiting monster collides with nothing"),
     ("hero_forms[].ability.effect.no_attack", "the Hero Elite Archers' decoy does not attack"),
     ("hero_forms[].ability.effect.return", "the Hero Mega Minion's warp back on its target's death; unmeasured"),
-    // 17.456.261210 (the 2026-12-10 content).
-    ("evolutions[].evo_ram.follow_up", "the Evo Battle Ram's charge hits after its first deal DamageSpecialOverride; unmodelled: each deals its charge damage"),
 ];
 
 /// Every (record, path) of `UNMODELLED_KEYS` that `file` carries with a value other than null or false.

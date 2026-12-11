@@ -6,8 +6,8 @@
 //! Knight's damage 72 and dash 144; the Hero Ice Wizard's cube 32 hitpoints, its kill timer 4500 ms, its row's LifeTime
 //! 3450 ms, and no slow when its freeze ends; the Evo Cannon's bombs land at their areas' 2050, 1850 and 1950 ms,
 //! each dropping its shot 750 ms in through a flight area (tests/evo_cannon_drop.rs runs the barrage); the Evo Battle
-//! Ram's follow-up bump listed as unmodelled, and the Barbarian King's gated stuns (tests/barbarian_king.rs (5)) and the
-//! Evo Cannon's drop modelled, so not listed.
+//! Ram's follow-up bump (tests/evo_ram_follow_up.rs), the Barbarian King's gated stuns (tests/barbarian_king.rs (5)) and
+//! the Evo Cannon's drop modelled, so not listed as keys read without a model.
 //! Level 11 is the Common ladder's 256 % (each table's level scaling; the floor of base x 256 / 100). The 16.635
 //! default table keeps the figures before the update.
 //!
@@ -15,8 +15,8 @@
 //!   1. the headline figures at level 1 and level 11 on both 17.456 tables, and the old ones on the 16.635 table;
 //!   2. the Hero Ice Wizard's cube: its kill at 4500 ms, its unit's drain over 3450 ms and 32 hitpoints, its freeze
 //!      leaving nothing; on the 16.635 table 5000 ms both, 104 hitpoints and the after-slow;
-//!   3. the Evo Cannon's nine bombs on their areas' lives, the key the engine reads without modelling, and the King's
-//!      `special_stun` and the Evo Cannon's `drop_ms` off that list.
+//!   3. the Evo Cannon's nine bombs on their areas' lives, and the Evo Battle Ram's `follow_up`, the King's
+//!      `special_stun` and the Evo Cannon's `drop_ms` off the list of keys the engine reads without modelling.
 //!
 //! PLANTS (proven in the batched plant run):
 //!   * `ice_after_slow_required` -- a freeze that leaves nothing is refused, and the 17.456 Hero Ice Wizard with it:
@@ -94,7 +94,7 @@ fn the_17456_hero_ice_wizards_cube_dies_at_4500_drains_over_3450_and_leaves_no_s
     assert!(d.after.is_some_and(|a| a.time_ms == 2000), "16.635: the freeze leaves its slow for 2000 ms: {:?}", d.after);
 }
 
-/// (3) The Evo Cannon's bombs and the keys read without a model.
+/// (3) The Evo Cannon's bombs, and none of the update's keys read without a model.
 #[test]
 fn the_17456_tables_time_the_cannon_bombs_on_their_areas_and_list_the_unmodelled_keys() {
     for t in TABLES_17456 {
@@ -104,7 +104,7 @@ fn the_17456_tables_time_the_cannon_bombs_on_their_areas_and_list_the_unmodelled
         let lives: Vec<i32> = b.bombs.iter().map(|x| x.life_ms).collect();
         assert_eq!(lives, [2050, 1850, 1850, 2050, 2050, 1950, 1850, 1950, 2050], "{t:?}: the bombs' clocks");
         let listed = |rec: &str, key: &str| db.unmodelled.iter().any(|(r, k)| r == rec && k == key);
-        assert!(listed("BattleRam_EV1", "evolutions[].evo_ram.follow_up"), "{t:?}: the ram's follow-up not listed: {:?}", db.unmodelled);
+        assert!(!listed("BattleRam_EV1", "evolutions[].evo_ram.follow_up"), "{t:?}: the ram's follow-up listed: {:?}", db.unmodelled);
         assert!(!db.unmodelled.iter().any(|(_, k)| k.contains("special_stun")), "{t:?}: the King's gated stuns listed: {:?}", db.unmodelled);
         assert!(!db.unmodelled.iter().any(|(_, k)| k.contains("drop_ms")), "{t:?}: the Evo Cannon's drop listed: {:?}", db.unmodelled);
         assert!(b.bombs.iter().all(|x| x.drop.is_some_and(|d| d.drop_ms == 750 && d.drop_ms + d.flight_ms == x.life_ms)), "{t:?}: the drops: {:?}", b.bombs);
