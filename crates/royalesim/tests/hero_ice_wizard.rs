@@ -16,12 +16,17 @@
 //! the dead unit) and the death branch (the hero's death while the press waits puts the cube itself behind the
 //! closest mark).
 //!
+//! THE 17.456 TABLES (content 17.456.261210, read off the rows, not measured; spawner.ICE_CUBE_TWO_CLOCKS): the cube's
+//! row has 32 hitpoints and a LifeTime of 3450 ms under its kill timer's 4500, and its freeze buff no OnRemoveAction.
+//! The cube is killed 90 ticks after its creation and drains over 3450 ms from its deploy's end; its victims walk on
+//! unslowed (`on_the_17456_tables_*`; the 16.635 table's 100 ticks and 40-tick slow beside it).
+//!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! hero_ice_wizard`):
 //!   - hero_form_deploy_area_refused, ice_marks_interned, ice_cube_ignore_buffs_unread ->
 //!     `the_form_and_its_cube_load_on_the_current_clients_table` red;
-//!   - ice_cube_never, ice_bridge_never, ice_ahead_unread, ice_life_unread, ice_freeze_kept, ice_after_slow_never,
-//!     ice_cube_walks, ice_cube_attacks -> `a_press_on_a_marked_knight_freezes_it_behind_the_knight` red;
+//!   - ice_cube_never, ice_bridge_never, ice_ahead_unread, ice_life_unread, ice_freeze_kept, ice_cube_walks,
+//!     ice_cube_attacks -> `a_press_on_a_marked_knight_freezes_it_behind_the_knight` red;
 //!   - ice_find_ignores_marks -> `an_unmarked_enemy_is_not_found_and_the_press_waits` red;
 //!   - ice_valid_position_unread -> `a_far_point_on_water_falls_back_to_the_radius` red;
 //!   - ice_linger_unread -> `the_cube_dies_42_ticks_after_its_last_victim` red;
@@ -42,7 +47,13 @@
 //!   - ice_release_load_runs ->
 //!     `under_client16635_held_next_tick_a_let_go_knight_keeps_its_load_timer_on_the_let_go_tick` red;
 //!   - ice_release_spawner_runs ->
-//!     `under_client16635_held_next_tick_a_let_go_witch_keeps_her_spawn_clock_on_the_let_go_tick` red.
+//!     `under_client16635_held_next_tick_a_let_go_witch_keeps_her_spawn_clock_on_the_let_go_tick` red;
+//!   - ice_cube_one_life_clock, ice_cube_drain_from_kill, ice_after_slow_kept, ice_after_slow_required ->
+//!     `on_the_17456_tables_the_cube_drains_its_81_from_its_deploys_end_and_its_knight_walks_unslowed` red;
+//!   - ice_after_slow_never -> `on_the_16635_table_the_cube_lasts_100_ticks_and_its_knight_walks_slowed_for_40` and
+//!     `under_client16635_held_next_tick_a_let_go_witch_keeps_her_spawn_clock_on_the_let_go_tick` red (not
+//!     `a_press_on_a_marked_knight_freezes_it_behind_the_knight`, whose step check holds without the slow: the Knight's
+//!     first steps turn, so they are shorter than its later ones either way).
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -81,6 +92,20 @@ fn battle() -> BattleState {
 fn battle_with(f: impl FnOnce(&mut BattleConfig)) -> BattleState {
     let mut cfg = BattleConfig::with_cards(db());
     cfg.calib.card_table = CardTable::Client160635007Nov03;
+    battle_from(cfg, f)
+}
+
+/// A battle on `t` under its own client's arms (tests/common `calib_for_table`), set up as `battle()`.
+fn battle_on(t: CardTable) -> BattleState {
+    let db = CardDb::load_table(t).unwrap_or_else(|e| panic!("{t:?} does not load: {e}"));
+    let calib = calib_for_table(&db);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = calib;
+    battle_from(cfg, |_| {})
+}
+
+/// The scene's battle from `cfg` (its cards and calibration), `f` applied to its config first.
+fn battle_from(mut cfg: BattleConfig, f: impl FnOnce(&mut BattleConfig)) -> BattleState {
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
@@ -173,11 +198,12 @@ fn the_form_and_its_cube_load_on_the_current_clients_table() {
 /// THE BUTTON'S TIMELINE on a marked red Knight 4000 ahead of the hero: the press fires and finds in the tick it lands in
 /// (F, after the move); the Knight stands from F + 5 (the bridge), the cube's first frame is F + 5 at the Knight's x and its y + 1500
 /// (its radius 500 + 1000, toward red's king); the freeze takes 46 on F + 7; the cube never moves nor takes a target and
-/// is gone on its creation + 100; the Knight's first step comes on the cube's last frame + 2, slower than its walk
-/// later. The hero is killed on the cube's first frame F + 5, before its next shot: the flight comes whatever it does,
-/// and no shot of its lands after.
-/// Plants: ice_cube_never, ice_bridge_never, ice_ahead_unread, ice_life_unread, ice_freeze_kept, ice_after_slow_never,
-/// ice_cube_walks, ice_cube_attacks.
+/// is gone on its creation + 100; the Knight's first step comes on the cube's last frame + 2, shorter than its walk
+/// later (it turns as it starts, so this holds with or without the after-slow, which
+/// `on_the_16635_table_the_cube_lasts_100_ticks_and_its_knight_walks_slowed_for_40` pins). The hero is killed on the
+/// cube's first frame F + 5, before its next shot: the flight comes whatever it does, and no shot of its lands after.
+/// Plants: ice_cube_never, ice_bridge_never, ice_ahead_unread, ice_life_unread, ice_freeze_kept, ice_cube_walks,
+/// ice_cube_attacks.
 #[test]
 fn a_press_on_a_marked_knight_freezes_it_behind_the_knight() {
     // spawner.ICE_CUBE_HERO_DEATH = client16635_death_window: a hero dead on F or F + 1 puts the cube down on its death
@@ -234,7 +260,7 @@ fn a_press_on_a_marked_knight_freezes_it_behind_the_knight() {
     assert_eq!(at(last + 1), at(last), "still frozen on the tick the cube is gone");
     assert_ne!(at(last + 2), at(last + 1), "the first step on the cube's last frame + 2");
     let step = |t: u32| at(t).dist2(at(t - 1));
-    assert!(step(last + 2) < step(last + 50), "the first steps slowed: {} {}", step(last + 2), step(last + 50));
+    assert!(step(last + 2) < step(last + 50), "the first steps shorter than the later walk: {} {}", step(last + 2), step(last + 50));
 }
 
 /// AN UNMARKED ENEMY IS NOT FOUND: a red Knight 7800 off (out of the hero's reach, so its shot never marks it): the press
@@ -1407,4 +1433,117 @@ fn the_shipped_arm_is_runs() {
     assert_eq!((c.ice_release_load_timer, c.ice_release_spawner), (IceReleaseLoadTimer::Runs, IceReleaseSpawner::Runs));
     assert_eq!(config().calib.ice_release_load_timer, IceReleaseLoadTimer::Runs);
     assert_eq!(config().calib.ice_release_spawner, IceReleaseSpawner::Runs);
+}
+
+/// One frame of `cube_scene`: the cube's (hitpoints, maximum, deploying) while it stands; the Knight's point, its speed
+/// through its buffs and its own speed (subtiles a tick, EntityView `speed_now` and `speed`), and its buffs (the buff
+/// index + 1, the ms left).
+type CubeFrame = (Option<(i32, i32, bool)>, Vec2, i32, i32, Vec<(u16, i32)>);
+
+/// `a_press_on_a_marked_knight_freezes_it_behind_the_knight`'s scene on `t`, under its own client's arms (the hero killed
+/// on the cube's first frame F + 5, so no shot of its lands after): the frames from the cube's first frame c on, c + 165
+/// the last.
+fn cube_scene(t: CardTable) -> Vec<CubeFrame> {
+    let mut s = battle_on(t);
+    let kat = n(AT.0, AT.1 + 4000);
+    let knight = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight");
+    let hero = hero_in(&mut s);
+    first_hit(&mut s, knight, kat, 120);
+    assert!(s.debug_set_pos(knight, kat));
+    let f = s.tick_count();
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    s.tick(); // F
+    let mut rows: Vec<(u32, CubeFrame)> = Vec::new();
+    for _ in 0..170 {
+        if s.tick_count() == f + 5 {
+            assert!(s.debug_set_hp(hero, 0), "{t:?}: the hero killed on the cube's first frame F + 5");
+        }
+        s.tick();
+        let tick = s.tick_count() - 1;
+        let k = s.entity(knight).unwrap_or_else(|| panic!("{t:?}: the Knight lives"));
+        let c = cube(&s).map(|(id, _)| s.entity(id).map(|e| (e.hp, e.max_hp, e.deploying)).expect("the cube"));
+        let buffs: Vec<(u16, i32)> = k.buffs.iter().filter(|b| b.id != 0).map(|b| (b.id, b.ms)).collect();
+        rows.push((tick, (c, k.pos, k.speed_now, k.speed, buffs)));
+    }
+    let c = rows.iter().find(|(_, r)| r.0.is_some()).map(|(tick, _)| *tick).unwrap_or_else(|| panic!("{t:?}: no cube is put down"));
+    assert_eq!(c, f + 5, "{t:?}: the cube's first frame on F + 5");
+    rows.into_iter().filter(|(tick, _)| *tick >= c).map(|(_, r)| r).collect()
+}
+
+/// The cube's (hitpoints, maximum, deploying) on c + i, i from 0 to `frames` - 1, for a cube of `hp` hitpoints at level 11
+/// whose drain runs over `drain_ms` from the end of its 20-tick deploy (lifetime.HP_DECAY: (hp x 100000 / LifeTime) / 20
+/// hundredths a tick from c + 21, each whole hitpoint crossed taken) and which is gone on c + `gone`.
+fn cube_hp(hp: i32, drain_ms: i32, gone: usize, frames: usize) -> Vec<Option<(i32, i32, bool)>> {
+    let rate = (hp * 100_000 / drain_ms) / 20;
+    (0..frames)
+        .map(|i| match i {
+            _ if i >= gone => None,
+            0..=19 => Some((hp, hp, true)),
+            20 => Some((hp, hp, false)),
+            _ => Some((hp - rate * (i as i32 - 20) / 100, hp, false)),
+        })
+        .collect()
+}
+
+/// ON BOTH 17.456 TABLES (content 17.456.261210: the cube's row Hitpoints 32 and LifeTime 3450, its lifetime timer's
+/// ActionKill at 4500 ms, its freeze buff with no OnRemoveAction), `cube_scene` from the cube's first frame c: the cube
+/// holds 81 hitpoints (32 at level 11) through its deploy, c to c + 20; from c + 21 it drains over its row's 3450 ms at
+/// (81 x 100000 / 3450) / 20 = 117 hundredths a tick, 80 on c + 21, 74 on c + 26 and its last hitpoint on c + 89; it is
+/// gone on c + 90, its creation + 4500 ms, where the kill and the drain's end fall together, and never stands after
+/// (100 frames before the update). The Knight stands from c to c + 90 and steps on c + 91, the cube's last frame + 2; from
+/// c + 90 it carries no buff for 40 ticks and walks at its own row Speed, 60 x 18 = 1080 subtiles a tick, where the 16.635
+/// table's after-slow holds it to 756.
+/// Plants: ice_cube_one_life_clock (the kill on the LifeTime: gone on c + 69), ice_cube_drain_from_kill (the drain over
+/// 4500 ms: 90 hundredths a tick), ice_after_slow_kept (a 2000 ms slow on the let-go: 756), ice_after_slow_required (the
+/// form refused).
+#[test]
+fn on_the_17456_tables_the_cube_drains_its_81_from_its_deploys_end_and_its_knight_walks_unslowed() {
+    assert_eq!((81 * 100_000 / 3450) / 20, 117, "lifetime.HP_DECAY's rate on 81 hitpoints over 3450 ms");
+    for t in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+        let rows = cube_scene(t);
+        let got: Vec<_> = rows.iter().map(|r| r.0).collect();
+        assert_eq!(got, cube_hp(81, 3450, 90, rows.len()), "{t:?}: the cube's (hitpoints, maximum, deploying) from c");
+        assert_eq!((got[21], got[26], got[89], got[90]), (Some((80, 81, false)), Some((74, 81, false)), Some((1, 81, false)), None), "{t:?}");
+        let at = |i: usize| rows[i].1;
+        for i in 0..90 {
+            assert_eq!(at(i + 1), at(i), "{t:?}: the Knight stands from c to c + 90 (c + {i})");
+        }
+        assert_ne!(at(91), at(90), "{t:?}: the Knight's first step on c + 91, the cube's last frame + 2");
+        for (i, r) in rows.iter().enumerate().skip(90).take(40) {
+            assert_eq!((r.3, r.2, r.4.as_slice()), (1080, 1080, &[] as &[(u16, i32)]), "{t:?}: the Knight on c + {i}: its own speed, its speed through its buffs, its buffs");
+        }
+    }
+}
+
+/// ON THE 16.635 TABLE (the cube's row Hitpoints 104 and LifeTime 5000, its kill at 5000 ms, its freeze buff's
+/// OnRemoveAction a 2000 ms IceWizardHero_SlowBuff of -30), `cube_scene` from the cube's first frame c: 266 hitpoints (104
+/// at level 11) through its deploy, then (266 x 100000 / 5000) / 20 = 266 hundredths a tick, 56 on c + 99; gone on
+/// c + 100 (its kill; the drain would run to c + 120). The Knight stands from c to c + 100 and steps on c + 101; from
+/// c + 100 it carries the after-slow, 2000 ms less 50 a tick, for 40 ticks, walking at (60 x 70 / 100) x 18 = 756
+/// subtiles a tick, and from c + 140 at 1080 with no buff.
+/// Plant: ice_after_slow_never (1080 from c + 100).
+#[test]
+fn on_the_16635_table_the_cube_lasts_100_ticks_and_its_knight_walks_slowed_for_40() {
+    assert_eq!((266 * 100_000 / 5000) / 20, 266, "lifetime.HP_DECAY's rate on 266 hitpoints over 5000 ms");
+    let db = db();
+    let form = db.form_card(db.index("IceWizard").expect("the Ice Wizard"), FORM_HERO).expect("the hero form");
+    let after = match db.get(form).ability.as_ref().map(|a| &a.effect) {
+        Some(AbilityEffect::IceCube(d)) => d.after.expect("the 16.635 freeze leaves its slow"),
+        _ => panic!("its button is the ice cube"),
+    };
+    assert_eq!(after.time_ms, 2000);
+    let rows = cube_scene(CardTable::Client160635007Nov03);
+    let got: Vec<_> = rows.iter().map(|r| r.0).collect();
+    assert_eq!(got, cube_hp(266, 5000, 100, rows.len()), "16.635: the cube's (hitpoints, maximum, deploying) from c");
+    assert_eq!((got[99], got[100]), (Some((56, 266, false)), None), "16.635");
+    let at = |i: usize| rows[i].1;
+    for i in 0..100 {
+        assert_eq!(at(i + 1), at(i), "16.635: the Knight stands from c to c + 100 (c + {i})");
+    }
+    assert_ne!(at(101), at(100), "16.635: the Knight's first step on c + 101, the cube's last frame + 2");
+    for (i, r) in rows.iter().enumerate().skip(100).take(50) {
+        let want: Vec<(u16, i32)> = if i < 140 { vec![(after.buff + 1, 2000 - 50 * (i as i32 - 100))] } else { Vec::new() };
+        let speed = if i < 140 { 756 } else { 1080 };
+        assert_eq!((r.3, r.2, &r.4), (1080, speed, &want), "16.635: the Knight on c + {i}: its own speed, its speed through its buffs, its buffs");
+    }
 }

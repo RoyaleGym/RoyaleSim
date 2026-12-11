@@ -13670,6 +13670,11 @@ impl Calib {
         // special stun on Sparky and the Evo Inferno Dragon) drops the swing on every tick, its target kept and its load
         // timer running. Its not_read rival is every older table's play (none carries the tag); it is listed, not run.
         only(&v, &["status", "NO_ATTACK_BUFF", "value"], "client17456_swing_cleared_load_runs")?;
+        // spawner.ICE_CUBE_TWO_CLOCKS (client 17.456.261210 on; card.rs `IceCubeDef::life_ms`, the cube unit's `lifetime_ms`):
+        // the Hero Ice Wizard's cube is killed on its interval's clock from its creation and drains over its row's LifeTime
+        // from its deploy's end. Its one_clock_row_lifetime rival (the kill on the LifeTime too) is listed, not run; every
+        // older table gives the two one number.
+        only(&v, &["spawner", "ICE_CUBE_TWO_CLOCKS", "value"], "client17456_kill_from_creation_drain_from_deploy_end")?;
         // THE EVO ARCHER QUEEN'S ONE-ARM KEYS (the Season 90 table; card.rs `SquadCloakDef`; `press_ability_button`,
         // `fire_ability`, `BattleState::try_new`; formation.rs `stagger_ms`): each the reading the rows and the measured
         // analogues argue for, unmeasured until a capture of that content; the other candidates are listed, not run.
@@ -28398,8 +28403,14 @@ impl BattleState {
                 self.warps.ice_freed.push((id, self.tick));
             }
             // The after-slow, where the table gives one (17.456.261210's freeze leaves none: `IceCubeDef::after`).
+            // PLANT (tests/hero_ice_wizard.rs) ice_after_slow_kept: a freeze that leaves nothing still leaves the slow of the
+            // tables before 17.456.261210 (the -30 columns its deploy chill shares, for 2000 ms).
+            #[cfg(not(clash_plant = "ice_after_slow_kept"))]
+            let after = d.after;
+            #[cfg(clash_plant = "ice_after_slow_kept")]
+            let after = d.after.or(Some(crate::status::BuffApply { buff: d.marks[0], time_ms: 2000 }));
             #[cfg(not(clash_plant = "ice_after_slow_never"))]
-            if let Some(after) = d.after {
+            if let Some(after) = after {
                 let h = crate::status::BuffHit::plain(self.ents.id_of(j), after.buff, after.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, j, &h);
             }

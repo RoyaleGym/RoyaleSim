@@ -16144,12 +16144,19 @@ impl CardDb {
                 }
                 u.summon_only = true;
                 unit = Some(u);
+                // ITS KILL: the interval's ActionKill, `life_ms` from its creation, a clock of its own beside the drain's
+                // (spawner.ICE_CUBE_TWO_CLOCKS). PLANT (tests/hero_ice_wizard.rs) ice_cube_one_life_clock: the kill runs on the
+                // row's LifeTime too, the one clock of the tables before 17.456.261210.
+                #[cfg(not(clash_plant = "ice_cube_one_life_clock"))]
+                let kill_ms = cube.life_ms;
+                #[cfg(clash_plant = "ice_cube_one_life_clock")]
+                let kill_ms = cube.lifetime_ms.unwrap_or(cube.life_ms);
                 AbilityEffect::IceCube(IceCubeDef {
                     marks: mark_ids,
                     ahead: e.ahead_milli.filter(|x| *x > 0).ok_or_else(|| format!("{what}: an ice cube with no ahead distance"))?,
                     bridge: area(bridge, bridge_apply, false)?,
                     unit: u16::MAX,
-                    life_ms: cube.life_ms,
+                    life_ms: kill_ms,
                     linger_ms: cube.linger_ms,
                     freeze: area(freeze, BuffApply { buff: freeze_buff, time_ms: freeze.buff_time_ms }, true)?,
                     freeze_buff,

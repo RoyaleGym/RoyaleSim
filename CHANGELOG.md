@@ -24,7 +24,9 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   - the Evo Battle Ram's `evo_ram` block carries `follow_up` (`damage_special` 112), the damage of every charge hit
     after its first. It is listed as unmodelled;
   - the Hero Ice Wizard's cube carries `lifetime_ms` (3450), its row's LifeTime, beside its kill timer `life_ms`
-    (4500), and its freeze's `after` is null (the freeze leaves no slow).
+    (4500), and its freeze's `after` is null (the freeze leaves no slow). The engine runs both clocks: the cube
+    (32 hitpoints, 81 at level 11) is killed 4500 ms after its creation and drains over 3450 ms from the end of
+    its deploy, so it is gone 90 ticks after its creation (100 before), and the units it froze walk on unslowed.
 - The keys the loader reads without modelling (card.rs `UNMODELLED_KEYS`, listed by the `table_census` example) gain
   `evolutions[].evo_ram.follow_up` and `evolutions[].evo_barrage.bombs[].drop_ms`.
 - A save made by 0.1.69 is refused on the 16.635 table as well (a 15.535.29 one still loads): the engine now holds the
@@ -35,9 +37,13 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   King's hold of Sparky and the Evo Inferno Dragon (73 entries, from 72); an entity row's `buffs` may name it.
   `catalogue_json()` gives the P.E.K.K.A. and the Ram Rider their new level-11 hitpoints (3891 and 1861).
   `unit_types_json()` does not move, and neither list moves on the 16.635 and 15.535.29 tables.
-- One new ledger key, `status.NO_ATTACK_BUFF`, with one arm (`client17456_swing_cleared_load_runs`; its rival
-  `not_read` is listed, and an override to it is refused): what a buff whose row sets NO_ATTACK does. No row of the
-  16.635 or 15.535.29 tables sets it, so neither plays otherwise.
+- Two new ledger keys, each with one arm (its rival listed, and an override to it refused):
+  - `status.NO_ATTACK_BUFF` (`client17456_swing_cleared_load_runs`; rival `not_read`): what a buff whose row sets
+    NO_ATTACK does. No row of the 16.635 or 15.535.29 tables sets it, so neither plays otherwise;
+  - `spawner.ICE_CUBE_TWO_CLOCKS` (`client17456_kill_from_creation_drain_from_deploy_end`; rival
+    `one_clock_row_lifetime`): the Hero Ice Wizard's cube is killed on its interval's clock from its creation and
+    drains over its row's LifeTime from its deploy's end. The older tables give the two one number, so they play
+    alike under either.
 
 ## 0.1.69 (unreleased)
 

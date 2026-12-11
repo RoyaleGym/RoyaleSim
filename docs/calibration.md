@@ -70,7 +70,7 @@ equally well checked.
 
 A re-read on 2026-09-22 went through 24 entries against the corpus, of the 148 the ledger held
 that day. The ledger has grown since. Counted against it today, the re-read
-went through 24 of the 764 entries. It moved no status and no value. What it turned up was in
+went through 24 of the 765 entries. It moved no status and no value. What it turned up was in
 the evidence the statuses rest on: 42 places where a cited number, recording name or piece of
 arithmetic does not hold. Take that as a reason to re-derive, not as 42 established defects.
 Only a handful of the 42 have since been recomputed by hand, and one of those did not survive
@@ -83,17 +83,17 @@ pinned by 34 members over 17 clean groups, the two seats' back-edge bounds are a
 rather than half a row, side 1's river bound is one native unit looser than the rotation rather
 than tighter, and side 0's range is pinned by nothing at all, which the entry now says.
 
-740 entries have not been re-read. So, concretely (every count on this page comes from
+741 entries have not been re-read. So, concretely (every count on this page comes from
 `python tools/ledger_census.py`, and `tests/test_ledger_census.py` fails when the page and the
 ledger disagree, because these figures went stale twice in one afternoon before that gate existed):
 
 - **The status on a key is worth trusting.** No status moved in the re-read.
 - **The shape of an entry is worth trusting where a judgement was made, but it is not
-  universal, so check rather than assume.** All 764 carry a status. That 764 counts TOP-LEVEL
+  universal, so check rather than assume.** All 765 carry a status. That 765 counts TOP-LEVEL
   entries; one further entry, `pathfinding.PATHFINDING_COSTS.application`, is nested inside
-  another and carries its own `measured` status, so counting every status in the file gives 765
-  and 630 measured. The tools agree on 764 by convention, and the convention undercounts by one. 705 name the rivals the
-  value was chosen against and 511 state what would move it, and 490 do both. The gap is mostly
+  another and carries its own `measured` status, so counting every status in the file gives 766
+  and 630 measured. The tools agree on 765 by convention, and the convention undercounts by one. 706 name the rivals the
+  value was chosen against and 512 state what would move it, and 491 do both. The gap is mostly
   the 30 `datamined` keys, where the number was read out of a shipped table and no choice was
   made, so a candidate list would be a category error; those carry a vintage and an engine
   contract instead, which is the right shape for them. But the gap is not only those. 26 of
@@ -164,7 +164,7 @@ Everything below is at `guess`, `hypothesis`, `community` or `datamined`-but-unv
 engine runs on a placeholder for these, so the behaviour it produces is not evidence about the
 real game. Each row names what a recording would have to show. The ledger is the authority; this
 table is a reading guide over it, and a key's own `status` and `promotion_rules` win where the two
-disagree. Of the 764 top-level keys with a status, 629 are `measured`; one more entry, nested inside another, is measured too (765 in all).
+disagree. Of the 765 top-level keys with a status, 629 are `measured`; one more entry, nested inside another, is measured too (766 in all).
 
 | Key | Value today | Status | Settled by |
 |---|---|---|---|
@@ -189,6 +189,7 @@ disagree. Of the 764 top-level keys with a status, 629 are `measured`; one more 
 | `parry.READY_AT` | `spawn` | guess, LOW | a melee hit on a Ronin within its first 20 ticks, while it deploys |
 | The Barbarian King's nine keys (client 17.456): `combat.ARC_PULL_TRIGGER`, `status.ARC_PULL_CLOCK`, `status.ARC_PULL_PATH`, `status.ARC_PULL_LANDING`, `status.ARC_PULL_BUILDINGS`, `targeting.ARC_PULL_FLIGHT_TARGETABILITY`, `spells.OFFSET_ONE_HIT_AREA`, `actions.RAGE_QUEST_COUNT`, and from the 17.456.261210 content `status.NO_ATTACK_BUFF` | the readings the 17.456 rows and the measured champions argue for; each is one arm, its rivals listed. `NO_ATTACK_BUFF` is `client17456_swing_cleared_load_runs`: the special stun his pull gives Sparky and the Evo Inferno Dragon (no HitSpeedMultiplier, NO_ATTACK among its tags) is no stun, so they keep their load and their count, and their swing is dropped each tick while it lasts, their target kept and their load timer running, as a reference engine reads the tag | hypothesis, LOW | a 17.456 capture of a press and of a rage quest, and of a pull taking a Sparky or an Evo Inferno Dragon; each key's `promotion_rules` names the frame |
 | The Evo Archer Queen's five keys (the 17.456 client's Season 90 table alone): `combat.SQUAD_CLOAK_TRIGGER`, `formation.MEMBER_DELAY_LIST`, `status.SQUAD_MEMBER_CAST`, `targeting.CLOAK_AREA_DAMAGE`, `match.EVO_CHAMPION_SLOT` | `early_trigger` (her group on P + 0, the three cloaks on P + 4), `deploy_stagger` (her Rangers leave their deploys 100 and 200 ms after her), `press_path` (each Ranger's button a free press, its cloak 4 ticks after its own cast's first frame), `lands` (the rows argue for `row_flag`; kept as the engine's one rule for every buff-invisible carrier), `one_more_special` (beside an evolved champion one more evolution, hero or champion); each is one arm, its rivals listed | hypothesis, LOW | a capture of the Season 90 content's Evo Archer Queen played and pressed, an area on a cloaked Ranger, and the client's deck builder; each key's `promotion_rules` names the frame |
+| `spawner.ICE_CUBE_TWO_CLOCKS` (the 17.456.261210 content on) | `client17456_kill_from_creation_drain_from_deploy_end`: the Hero Ice Wizard's cube is killed 4500 ms after its creation (its interval's ActionKill) and drains its 32 hitpoints over its row's 3450 ms LifeTime from the end of its deploy; both take it 90 ticks after its creation on the engine's clock, and its freeze leaves no slow. Its rival `one_clock_row_lifetime` (the kill on the LifeTime too) is listed | hypothesis, LOW | a 17.456.261210 capture of a cube left alone: its hitpoints on each tick and the tick it is gone, and its victims' first steps |
 
 The keys that carry the measured 2026 movement and pathfinding model are at `measured`, most of
 them at HIGH; each entry's `confidence` names the ones that are not. They are `time.TICK_MS`,

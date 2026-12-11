@@ -21,6 +21,7 @@
 //!   * `ice_after_slow_required` -- a freeze that leaves nothing is refused, and the 17.456 Hero Ice Wizard with it:
 //!     (2) goes red.
 //!   * `ice_cube_drain_from_kill` -- the cube drains over its kill's 4500 ms, not its row's 3450: (2) goes red.
+//!   * `ice_cube_one_life_clock` -- the cube is killed on its row's 3450 ms, not its timer's 4500: (2) goes red.
 #![allow(unexpected_cfgs)]
 
 use royalesim::card::{AbilityEffect, CardDb, FORM_EVOLUTION, FORM_HERO};
@@ -66,7 +67,7 @@ fn the_17456_tables_load_the_20261210_figures() {
     assert_eq!((c("SkeletonKing").damage, c("GoldenKnight").damage, c("LittlePrince").damage), (80, 66, 41), "16.635");
 }
 
-/// (2) Plants: ice_after_slow_required, ice_cube_drain_from_kill.
+/// (2) Plants: ice_after_slow_required, ice_cube_drain_from_kill, ice_cube_one_life_clock.
 #[test]
 fn the_17456_hero_ice_wizards_cube_dies_at_4500_drains_over_3450_and_leaves_no_slow() {
     let cube_of = |db: &CardDb, what: &str| {
