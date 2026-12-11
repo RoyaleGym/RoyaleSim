@@ -155,8 +155,9 @@ fn the_form_and_its_cube_load_on_the_current_clients_table() {
     assert!(base_chill.is_some(), "the base card chills");
     assert!(!d.marks.contains(&base_chill.expect("checked")), "the marks are rows of their own: {:?} {:?}", d.marks, base_chill);
     assert_ne!(d.marks[0], d.marks[1]);
-    assert_ne!(d.after.buff, d.marks[0]);
-    assert_ne!(d.after.buff, d.marks[1]);
+    let after = d.after.expect("the 16.635 freeze leaves its slow");
+    assert_ne!(after.buff, d.marks[0]);
+    assert_ne!(after.buff, d.marks[1]);
     assert_eq!((d.freeze.hit.damage, d.freeze.hit.tower_damage), (18, Some(15)));
     assert_eq!(d.ahead, 1000);
     // the pre-patch table: 35
@@ -1296,7 +1297,7 @@ fn after_spawn_step() -> i32 {
         Some(AbilityEffect::IceCube(d)) => *d,
         _ => panic!("its button is the ice cube"),
     };
-    let pct = royalesim::status::compose(std::iter::once(&db.buffs[d.after.buff as usize]), royalesim::status::Sel::SpawnSpeed, 100);
+    let pct = royalesim::status::compose(std::iter::once(&db.buffs[d.after.expect("the 16.635 freeze leaves its slow").buff as usize]), royalesim::status::Sel::SpawnSpeed, 100);
     royalesim::state::Calib::shipped().tick_ms * pct / 100
 }
 

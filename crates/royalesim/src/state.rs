@@ -28355,9 +28355,10 @@ impl BattleState {
                 let id = self.ents.id_of(j);
                 self.warps.ice_freed.push((id, self.tick));
             }
+            // The after-slow, where the table gives one (17.456.261210's freeze leaves none: `IceCubeDef::after`).
             #[cfg(not(clash_plant = "ice_after_slow_never"))]
-            {
-                let h = crate::status::BuffHit::plain(self.ents.id_of(j), d.after.buff, d.after.time_ms, 0);
+            if let Some(after) = d.after {
+                let h = crate::status::BuffHit::plain(self.ents.id_of(j), after.buff, after.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, j, &h);
             }
         }

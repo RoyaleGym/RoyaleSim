@@ -3091,6 +3091,13 @@ def norm_buff(t: dict[str, Table], name: str | None) -> dict | None:
     return norm_buff_row(t, name, b)
 
 
+def buff_tags(t: dict[str, Table], name: str | None) -> list[str]:
+    """A buff row's GameTagsToSet as a sorted list (empty for none), for a block that carries them beside a buff record
+    (`norm_buff_row` keeps only the tags the engine runs as flags)."""
+    b = t["character_buffs"].get(name)
+    return sorted({x.strip() for x in str((b or {}).get("GameTagsToSet") or "").split(",") if x.strip()})
+
+
 def norm_inline_buff(t: dict[str, Table], data: dict) -> dict:
     """A buff written inline where an action spawns it (the Void's three tiers: an ActionSpawn whose
     SpawnData is a table, not a buff's name), normalised as a 15.535 character_buffs row: every
@@ -5482,6 +5489,10 @@ ARC_PULL_YANK_KEYS = {
     "AvoidBlockedTilesOnLanding", "OnPullStartAction", "OnLandingAction", "AbortIfInstigatorDies",
 }
 ARC_PULL_STUN_KEYS = {"ClassType", "SpawnType", "SpawnData", "SpawnTime", "AbortIfInstigatorDies", "StatsTags"}
+# 17.456.261210: a pull stun behind an ActionFilter on the pulled unit's row (`gated_stun`): has_data of one or more rows
+# joined by ||, its two branches plain stun spawns.
+ARC_PULL_STUN_GATE = re.compile(r"^has_data\(\w+\)(?: \|\| has_data\(\w+\))*$")
+ARC_PULL_STUN_GATE_KEYS = {"ClassType", "Condition", "OnTrueAction", "OnFalseAction"}
 ARC_PULL_LOCK = re.compile(r"^(\w+) \+ (\d+)$")
 ARC_PULL_STRATEGY = ["RESOLVER_STRATEGY_CLOSEST_TARGET"]
 # The pull's and the slash's target filters: enemy characters less these categories, passing over these tags.
@@ -5578,6 +5589,11 @@ def champion_arc_pull(t, unit: str) -> dict | None:
         arc of `pull_ms` (a VARIABLE's DefaultValue) to the area's point, fixed at the start (DestinationMode Frozen),
         landing on a ring of `ring_milli` about it (LandingSpread Ring) off water and blocked tiles; the pull's start
         hangs `air_stun` for `air_stun_ms`, its landing `land_stun` for `land_stun_ms`. The arc's peak only shows.
+        From 17.456.261210 each of the two stuns stands behind an ActionFilter on the pulled unit's row
+        (`has_data(ZapMachine) || has_data(InfernoDragon_EV1)`): its false branch is the stun above, its true branch
+        the named rows' own (BarbarianKing_Stun_special_no_reset, no HitSpeedMultiplier), written as `special_stun`
+        (the rows, both stuns and their times). Two filters that name different rows, or one stun gated and the
+        other not, give None.
       - The SLASH area (`slash`, a hero area's shape): one hit of its Damage on its filter's enemies within its Radius,
         HitSpeedOffset into its life (its HitSpeed outlasts the life); no TowerDamage, so a crown tower takes it whole.
         Put down to a location, it is no child of the King's: it outlives him (`stay_after_parent_dies`).
@@ -5687,8 +5703,29 @@ def champion_arc_pull(t, unit: str) -> dict | None:
         b_ = norm_buff(t, s_["SpawnData"])
         return None if b_ is None else (b_, s_["SpawnTime"])
 
-    air, land = stun(y["OnPullStartAction"]), stun(y["OnLandingAction"])
-    if air is None or land is None:
+    def gated_stun(sn_: str):
+        """17.456.261210: a stun behind an ActionFilter whose Condition names unit rows (`has_data(A) || has_data(B)`):
+        its false branch is everyone's stun, its true branch the named rows' (each a plain stun spawn, `stun`). As
+        (everyone's stun, (the rows, theirs)); a plain stun spawn comes back with no gate (None)."""
+        f_ = acts.get(sn_) if isinstance(sn_, str) else None
+        if f_ is None or f_["ClassType"] != "ActionFilter":
+            got_ = stun(sn_)
+            return None if got_ is None else (got_, None)
+        m_ = ARC_PULL_STUN_GATE.fullmatch(str(f_["Condition"] or ""))
+        if acts.set_fields.get(sn_) != ARC_PULL_STUN_GATE_KEYS or m_ is None:
+            return None
+        rows_ = re.findall(r"has_data\((\w+)\)", m_.group(0))
+        if len(set(rows_)) != len(rows_) or any(t["characters"].get(r_) is None for r_ in rows_):
+            return None
+        yes_, no_ = stun(f_["OnTrueAction"]), stun(f_["OnFalseAction"])
+        return None if yes_ is None or no_ is None else (no_, (rows_, yes_))
+
+    air_g, land_g = gated_stun(y["OnPullStartAction"]), gated_stun(y["OnLandingAction"])
+    if air_g is None or land_g is None:
+        return None
+    (air, air_gate), (land, land_gate) = air_g, land_g
+    # Both stuns gated alike, or neither: one list of rows takes the gated stuns.
+    if (air_gate is None) != (land_gate is None) or (air_gate is not None and air_gate[0] != land_gate[0]):
         return None
     # The slash: one hit, HitSpeedOffset into a life its HitSpeed outlasts.
     slash_filter = arc_pull_filter(t, sa_["Filter"])
@@ -5735,6 +5772,18 @@ def champion_arc_pull(t, unit: str) -> dict | None:
             "air_stun_ms": air[1],
             "land_stun": land[0],
             "land_stun_ms": land[1],
+            # 17.456.261210: the rows the pull's two stun filters name (has_data) take these stuns in place of the two
+            # above (written only where the filters stand, so every older table is unchanged).
+            # The buff rows' GameTagsToSet, which the buff records do not carry, ride along as `tags`.
+            **({"special_stun": {
+                "if_data": air_gate[0],
+                "air_stun": air_gate[1][0],
+                "air_stun_ms": air_gate[1][1],
+                "air_stun_tags": buff_tags(t, air_gate[1][0]["name"]),
+                "land_stun": land_gate[1][0],
+                "land_stun_ms": land_gate[1][1],
+                "land_stun_tags": buff_tags(t, land_gate[1][0]["name"]),
+            }} if air_gate is not None else {}),
             "root_ms": root["ActionDuration"],
             "slash": {
                 "name": sn,
@@ -6485,7 +6534,13 @@ RAM_PUSH_PINNED = {
     "PushFilter": "normal_pushback_ground_characters_not_same",
 }
 RAM_PUSH_READ = ("ActionDelay", "PushBackRadius", "PushRadiusDirectionalOffset", "PushBackStrength", "PushBackDamage")
-RAM_PUSH_COSMETIC = {"OnPushEffect", "OnPushEffectMinInterval"}
+# StatsTags (17.456.261210: PushBackDamage's stat name) is display.
+RAM_PUSH_COSMETIC = {"OnPushEffect", "OnPushEffectMinInterval", "StatsTags"}
+# 17.456.261210: THE EVO BATTLE RAM'S FOLLOW-UP (`ram_follow_up`): the keys of its two AttackSequenceList entries and of
+# the ActionSetAttackSequenceIndex the first one runs.
+RAM_FOLLOW_ENTRY0_KEYS = {"AdditionalOnNormalAttackAction", "AdditionalOnSpecialAttackAction"}
+RAM_FOLLOW_ENTRY1_KEYS = {"DamageSpecialOverride", "StatsTags"}
+RAM_FOLLOW_INDEX_KEYS = {"ClassType", "AttackIndex"}
 # THE EVO INFERNO DRAGON'S STAGES (characters/inferno_dragon_ev1.toml): the unit's three variables, and the rows its
 # graph runs, each read against the strings this reader implements (`stages_block`).
 STAGE_COUNT = "InfernoDragon_EV1_AttackCount"
@@ -6551,10 +6606,59 @@ def group_subactions(t: dict, group: str | None, what: str) -> list[tuple[str, i
     return list(zip(subs, delays, strict=True))
 
 
+# 17.456.261210: THE BARRAGE AREA'S DROP (`barrage_drop`): the keys its start group and its two spawns may set, and the
+# display columns the crosshair area sets (it shows and does nothing: no OnStartingAction, no hit, no buff).
+BARRAGE_DROP_GROUP_KEYS = {"ClassType", "SubActions", "SubActionsDelay", "AbortIfInstigatorDies"}
+BARRAGE_DROP_SPAWN_KEYS = {"ClassType", "SpawnType", "SpawnData", "ParentGOAsSource", "AbortIfInstigatorDies"}
+BARRAGE_DROP_AREA_KEYS = {"Rarity", "LifeDuration", "Radius", "OnStartingAction"}
+BARRAGE_CROSSHAIR_KEYS = {"Rarity", "LifeDuration", "Radius", "FileName", "ExportName"}
+
+
+def barrage_drop(t: dict, unit: str, aeo: str, area) -> dict:
+    """17.456.261210: an Evo Cannon barrage area whose OnStartingAction is an ActionGroup, read whole or the build
+    stops: at 0 an ActionSpawn of its crosshair (an area of display columns alone, BARRAGE_CROSSHAIR_KEYS), and
+    `drop_ms` on an ActionSpawn (ParentGOAsSource) of its FLIGHT area, whose own OnStartingAction drops the shot (the
+    ActionCannonProjectileSpawn the barrage area itself ran before). The flight area lives `flight_life_ms`, and the
+    drop and the flight end with the barrage area: drop_ms + flight_life_ms is its LifeDuration, so the bomb's clock
+    (`life_ms`, the barrage area's LifeDuration) is still the flight's end."""
+    acts, atb = t["actions"], t["area_effect_objects"]
+
+    def need(ok, what: str) -> None:
+        if not ok:
+            raise SystemExit(f"{unit}: barrage area {aeo}: {what}")
+
+    g = area["OnStartingAction"]
+    need(atb.set_fields.get(aeo) == BARRAGE_DROP_AREA_KEYS, f"sets {sorted(atb.set_fields.get(aeo, set()))}")
+    need(acts.set_fields.get(g, set()) <= BARRAGE_DROP_GROUP_KEYS and acts.get(g)["AbortIfInstigatorDies"] in
+         (None, False), f"its start group {g} sets {sorted(acts.set_fields.get(g, set()))}")
+    steps = group_subactions(t, g, f"{unit} barrage area {aeo}")
+    need(len(steps) == 2 and steps[0][1] == 0, f"its start group runs {steps}")
+    for s, _ in steps:
+        sa = acts.get(s)
+        need(sa is not None and sa["ClassType"] == "ActionSpawn" and sa["SpawnType"] == "AreaEffectType"
+             and acts.set_fields.get(s, set()) <= BARRAGE_DROP_SPAWN_KEYS
+             and sa["AbortIfInstigatorDies"] in (None, False), f"its step {s}")
+    (shown, _), (flight_spawn, drop_ms) = steps
+    cross = acts.get(shown)["SpawnData"]
+    need(atb.get(cross) is not None and atb.set_fields.get(cross, set()) <= BARRAGE_CROSSHAIR_KEYS,
+         f"its crosshair {cross} sets {sorted(atb.set_fields.get(cross, set()) - BARRAGE_CROSSHAIR_KEYS)}")
+    fs = acts.get(flight_spawn)
+    flight = fs["SpawnData"]
+    fa = atb.get(flight)
+    need(fs["ParentGOAsSource"] is True and fa is not None and atb.set_fields.get(flight) == BARRAGE_DROP_AREA_KEYS
+         and isinstance(fa["LifeDuration"], int) and fa["LifeDuration"] > 0 and fa["Radius"] == area["Radius"],
+         f"its flight area {flight}")
+    need(isinstance(drop_ms, int) and drop_ms > 0 and drop_ms + fa["LifeDuration"] == area["LifeDuration"],
+         f"its drop ({drop_ms} ms) and its flight ({fa['LifeDuration']} ms) do not end with it ({area['LifeDuration']} ms)")
+    return {"drop_ms": drop_ms, "flight_area": flight, "flight_life_ms": fa["LifeDuration"]}
+
+
 def barrage_block(t: dict, unit: str) -> dict:
     """Cannon_EV1's barrage: OnStartingAction -> an ActionGroup -> one ActionCannonBarrage, whose three lists name
     the bombs (offsets in the table's half-tile unit, and the area object whose LifeDuration times the bomb), and the
-    projectile each bomb drops (its radius, push and filters) with the one-hit buff it carries (its damage)."""
+    projectile each bomb drops (its radius, push and filters) with the one-hit buff it carries (its damage). From
+    17.456.261210 a bomb's area drops its shot through a flight area of its own (`barrage_drop`): the bomb then also
+    carries `drop_ms`, `flight_area` and `flight_life_ms` (written only where that shape stands)."""
     acts = t["actions"]
     _, row = unit_record(t, unit)
     subs = group_subactions(t, row["OnStartingAction"], f"{unit} barrage")
@@ -6575,13 +6679,16 @@ def barrage_block(t: dict, unit: str) -> dict:
         area = t["area_effect_objects"].get(aeo)
         if area is None or area["LifeDuration"] is None:
             raise SystemExit(f"{unit}: barrage area {aeo} has no LifeDuration")
-        spawn = acts.get(area["OnStartingAction"])
+        start = area["OnStartingAction"]
+        drop = barrage_drop(t, unit, aeo, area) if (acts.get(start) or {}).get("ClassType") == "ActionGroup" else None
+        spawn = acts.get(t["area_effect_objects"].get(drop["flight_area"])["OnStartingAction"] if drop else start)
         if spawn is None or spawn["ClassType"] != "ActionCannonProjectileSpawn":
-            raise SystemExit(f"{unit}: barrage area {aeo} drops no ActionCannonProjectileSpawn")
+            raise SystemExit(f"{unit}: barrage area {drop['flight_area'] if drop else aeo} drops no "
+                             "ActionCannonProjectileSpawn")
         if shot not in (None, spawn["BombProjectile"]):
             raise SystemExit(f"{unit}: barrage bombs drop different projectiles")
         shot = spawn["BombProjectile"]
-        bombs.append({"h": h, "v": v, "life_ms": area["LifeDuration"], "area": aeo})
+        bombs.append({"h": h, "v": v, "life_ms": area["LifeDuration"], "area": aeo, **(drop or {})})
     p = t["projectiles"].get(shot)
     b = t["character_buffs"].get(p["TargetBuff"]) if p is not None else None
     if p is None or b is None:
@@ -6948,12 +7055,49 @@ def spear_block(t: Tables, card: dict) -> dict:
     return out
 
 
+def ram_follow_up(t: Tables, unit: str) -> dict | None:
+    """17.456.261210: THE EVO BATTLE RAM'S FOLLOW-UP BUMP, read whole or the build stops; None for a row with no
+    AttackSequenceList (every older table). AttackSequence [0, 1] under AttackSequenceMode None (the sequence does not
+    advance by itself) over two AttackSequenceList entries: entry 0 runs, on its normal and on its special (charge)
+    attack, one ActionSetAttackSequenceIndex to entry 1 (AdditionalOnNormalAttackAction,
+    AdditionalOnSpecialAttackAction); entry 1 sets nothing but DamageSpecialOverride (and its stat name). So the ram's
+    first hit, either kind, moves it to entry 1 for good, and every later charge hit deals DamageSpecialOverride
+    (`damage_special`, level 1) in place of its row's DamageSpecial."""
+    key, row = unit_record(t, unit)
+    arrays = t[key].arrays.get(unit, {})
+    seq = arrays.get("AttackSequenceList")
+    if seq is None and row["AttackSequenceMode"] is None and arrays.get("AttackSequence") is None:
+        return None
+
+    def need(ok, what: str) -> None:
+        if not ok:
+            raise SystemExit(f"{unit}: its AttackSequenceList ({what}); a ram block reads only the follow-up bump")
+
+    need(row["AttackSequenceMode"] == "None" and arrays.get("AttackSequence") == [0, 1],
+         f"AttackSequenceMode {row['AttackSequenceMode']!r}, AttackSequence {arrays.get('AttackSequence')}")
+    need(isinstance(seq, list) and len(seq) == 2 and all(isinstance(e, dict) for e in seq), f"{seq}")
+    e0, e1 = seq
+    need(set(e0) == RAM_FOLLOW_ENTRY0_KEYS and len({e0[k] for k in RAM_FOLLOW_ENTRY0_KEYS}) == 1,
+         f"entry 0 sets {sorted(e0)}")
+    acts = t["actions"]
+    go = e0["AdditionalOnNormalAttackAction"]
+    a = acts.get(go) if isinstance(go, str) else None
+    need(a is not None and a["ClassType"] == "ActionSetAttackSequenceIndex"
+         and acts.set_fields.get(go) == RAM_FOLLOW_INDEX_KEYS and a["AttackIndex"] == 1, f"entry 0 runs {go!r}")
+    dmg = e1.get("DamageSpecialOverride")
+    need(set(e1) <= RAM_FOLLOW_ENTRY1_KEYS and isinstance(dmg, int) and not isinstance(dmg, bool) and dmg > 0,
+         f"entry 1 sets {sorted(e1)}")
+    return {"damage_special": dmg}
+
+
 def ram_block(t: Tables, card: dict) -> dict:
     """BattleRam_EV1's charge (characters_evo.toml [BattleRam_EV1]), read whole or the build stops:
       - KeepChargingAfterAttack: a hit neither kills it (its row's Kamikaze is false) nor ends its charge;
       - OnStartChargingAction: an ActionDamagingPushBack, `RAM_PUSH_PINNED`, whose numbers are the `push` block;
       - its DeathSpawnCharacter, Barbarian_EV1: after every BuffAfterHitsCount-th hit it lands its BuffAfterHits for
-        BuffAfterHitsTime (single entries), the `spawn_rage` block."""
+        BuffAfterHitsTime (single entries), the `spawn_rage` block;
+      - 17.456.261210: its AttackSequenceList's follow-up bump (`ram_follow_up`), the `follow_up` block, written only
+        where the row carries one."""
     unit = card["summon_character"]
     _, row = unit_record(t, unit)
     if row["KeepChargingAfterAttack"] is not True or row["Kamikaze"] is not False or card.get("charge") is None:
@@ -6991,7 +7135,9 @@ def ram_block(t: Tables, card: dict) -> dict:
     buff = norm_buff(t, names[0])
     if buff is None or buff.get("death_spawn") is not None:
         raise SystemExit(f"{spawn}: its BuffAfterHits {names[0]} is no buff, or spawns (a duplication, not a rage)")
+    follow = ram_follow_up(t, unit)
     return {
+        **({"follow_up": follow} if follow is not None else {}),
         "keep_charging": True,
         "push": {
             "delay_ms": a["ActionDelay"],
@@ -12669,9 +12815,11 @@ def ice_cube_button(h: Tables, form: str, unit: str, urow, units: dict, card: di
         hits; at its start `freeze` lands on its point: `freeze.damage` (`freeze.tower_damage` a crown tower) and the
         freeze buff on every enemy in its radius, held while the area lives (ControlledByParent), the area living
         while the cube does (LinkToInstigatorLife). Each freeze that ends leaves `freeze.after` for its time (the
-        buff's OnRemoveAction). From `check_first_ms`, every `check_every_ms`, a check looks for an enemy anywhere
-        still frozen by it; with none, the cube dies `linger_ms` on. The cube dies `life_ms` after its start at the
-        latest (its row's LifeTime and an interval's ActionKill, the same).
+        buff's OnRemoveAction; null from 17.456.261210, whose freeze buff has none). From `check_first_ms`, every
+        `check_every_ms`, a check looks for an enemy anywhere still frozen by it; with none, the cube dies `linger_ms`
+        on. The cube dies `life_ms` after its start at the latest (an interval's ActionKill; to 17.456.261209 its row's
+        LifeTime is the same number). From 17.456.261210 the LifeTime is shorter (3450 under 4500) and is written as
+        `cube.lifetime_ms`, the row's drain.
     The display (the pending effect, the button state, the AbilityPlayed key they read, the floating ice: the hero's
     attached SpawnCharacter, its hide and its 4 s reappear timer, the start that hides it) is read and not run; the
     floating ice is written as `display_attached` and the hero's spawner block is cleared. The hero's, the cube's and
@@ -12953,9 +13101,11 @@ def ice_cube_button(h: Tables, form: str, unit: str, urow, units: dict, card: di
          f"its cube's tags {sorted(tags)}")
     display(crow["OnDeathAction"])
     cs = crow["OnStartingAction"]
-    need(isinstance(cs, dict) and set(cs) == {"ClassType", "SubActions", "ContextMode"}
+    # 17.456.261210: the start group spells its delays out, every one 0 (SubActionsDelay [0, 0, 0, 0]): read as before.
+    need(isinstance(cs, dict) and set(cs) - {"SubActionsDelay"} == {"ClassType", "SubActions", "ContextMode"}
          and cs["ClassType"] == "ActionGroup" and cs["ContextMode"] == "Create"
-         and isinstance(cs["SubActions"], list), "its cube's start")
+         and isinstance(cs["SubActions"], list)
+         and cs.get("SubActionsDelay", [0] * len(cs["SubActions"])) == [0] * len(cs["SubActions"]), "its cube's start")
     cby: dict[str, list[str]] = {}
     for x in cs["SubActions"]:
         need(acts.get(x) is not None, f"its cube's start names {x}")
@@ -12963,10 +13113,16 @@ def ice_cube_button(h: Tables, form: str, unit: str, urow, units: dict, card: di
     need({k: len(v) for k, v in cby.items()} == {"ActionSpawn": 1, "ActionPlayEffect": 1, "ActionWaitToActivate": 1,
                                                   "ActionInterval": 1}, f"its cube's start runs {sorted(cby)}")
     take(cby["ActionPlayEffect"][0], "ActionPlayEffect", ICE_DISPLAY_EFFECT_KEYS)
+    # The interval's StatsTags (17.456.261210: Interval named 'freeze_duration') is display.
     life = take(cby["ActionInterval"][0], "ActionInterval", {"ClassType", "Interval", "StartCounterAt",
-                                                             "ActionToExecute"})
+                                                             "ActionToExecute", "StatsTags"})
     take(life["ActionToExecute"], "ActionKill", {"ClassType"})
-    need(life["Interval"] == life["StartCounterAt"] == crow["LifeTime"], "its cube's life (interval and LifeTime)")
+    # THE CUBE'S TWO CLOCKS: the interval's ActionKill (`life_ms`, from its start) and its row's LifeTime (the drain).
+    # To 17.456.261209 the two are one number; from 17.456.261210 the LifeTime (3450) is under the interval (4500), and
+    # the LifeTime rides as `lifetime_ms` (written only where the two differ, so every older table is unchanged).
+    need(isinstance(life["Interval"], int) and life["Interval"] == life["StartCounterAt"]
+         and isinstance(crow["LifeTime"], int) and 0 < crow["LifeTime"] <= life["Interval"],
+         "its cube's life (interval and LifeTime)")
     lw = take(cby["ActionWaitToActivate"][0], "ActionWaitToActivate", {"ClassType", "Condition", "OnActivateAction"})
     lg = lw["OnActivateAction"]
     need(isinstance(lg, dict) and set(lg) == {"ClassType", "SubActions", "SubActionsDelay"}
@@ -12981,17 +13137,21 @@ def ice_cube_button(h: Tables, form: str, unit: str, urow, units: dict, card: di
     need(fs["SpawnType"] == "AreaEffectType" and fs["ShareContext"] is True, "its cube's freeze spawn")
     fz = area(fs["SpawnData"], "freeze")
     frow = at.get(fs["SpawnData"])
-    need(frow["OnLifeTimeEndAction"] is None and frow["BuffTime"] >= frow["LifeDuration"] >= crow["LifeTime"],
+    need(frow["OnLifeTimeEndAction"] is None and frow["BuffTime"] >= frow["LifeDuration"] >= life["Interval"],
          "its freeze outlives its cube (the cube's life ends it)")
     fb, fbrow = buff(frow["Buff"], "freeze's buff")
     need(fbrow["ControlledByParent"] is True and fb["speed_multiplier_raw"] == -100
          and fb["hit_speed_multiplier_raw"] == -100, "its freeze's buff")
-    after = take(fbrow["OnRemoveAction"], "ActionSpawn", {"ClassType", "SpawnType", "SpawnData", "SpawnTime"})
-    need(after["SpawnType"] == "BuffType" and isinstance(after["SpawnTime"], int), "its freeze's after-buff")
-    ab_row, abr = buff(after["SpawnData"], "after-buff")
-    need(abr["OnRemoveAction"] is None and abr["ControlledByParent"] is not True, "its after-buff")
-    fz.update({"buff": fb, "after": {"buff": ab_row, "time_ms": after["SpawnTime"]},
-               "damage_level_scaling": True})
+    # THE AFTER-SLOW: the freeze buff's OnRemoveAction, a buff for its SpawnTime. 17.456.261210 drops it (the freeze
+    # buff has no OnRemoveAction, IceWizardHero_spawn_slow_buff is gone): `after` is then null.
+    after_rec = None
+    if fbrow["OnRemoveAction"] is not None:
+        after = take(fbrow["OnRemoveAction"], "ActionSpawn", {"ClassType", "SpawnType", "SpawnData", "SpawnTime"})
+        need(after["SpawnType"] == "BuffType" and isinstance(after["SpawnTime"], int), "its freeze's after-buff")
+        ab_row, abr = buff(after["SpawnData"], "after-buff")
+        need(abr["OnRemoveAction"] is None and abr["ControlledByParent"] is not True, "its after-buff")
+        after_rec = {"buff": ab_row, "time_ms": after["SpawnTime"]}
+    fz.update({"buff": fb, "after": after_rec, "damage_level_scaling": True})
     # The freeze's check: every check_every_ms from check_first_ms, an enemy anywhere still frozen; with none, the key.
     cstart = leaves(fs["ActionToRunOnSpawned"], "freeze's start", "Inherit")
     need(all(d == 0 for _, d in cstart) and sorted(acts.get(x)["ClassType"] for x, _ in cstart)
@@ -13063,9 +13223,10 @@ def ice_cube_button(h: Tables, form: str, unit: str, urow, units: dict, card: di
             "on_kill": True,
             "on_death": True,
             "bridge": b,
-            "cube": {"unit": cube, "use_deploy": True, "life_ms": crow["LifeTime"], "linger_ms": linger,
+            "cube": {"unit": cube, "use_deploy": True, "life_ms": life["Interval"], "linger_ms": linger,
                      "check_first_ms": ck["StartCounterAt"], "check_every_ms": ck["Interval"],
-                     "no_move": True, "no_attack": True},
+                     "no_move": True, "no_attack": True,
+                     **({"lifetime_ms": crow["LifeTime"]} if crow["LifeTime"] != life["Interval"] else {})},
             "freeze": fz,
             "display_attached": float_name,
         },
@@ -13664,6 +13825,21 @@ def main() -> int:
         # An evolution's units: every unit its record names (its own, its building, its drops, ...).
         evo_text = json.dumps(doc.get("evolutions", []))
         evo_units = {n for n in by_name(doc.get("units", [])) if f'"{n}"' in evo_text}
+        # The areas a block reads whole, as the block that reads them: the arc pull's two areas (the areas its button
+        # puts down, `champion_arc_pull`), each Evo Cannon barrage bomb's area (`barrage_block`).
+        block_areas: dict[str, str] = {}
+        for c in doc.get("cards", []):
+            if ((c.get("ability") or {}).get("effect") or {}).get("kind") == "arc_pull":
+                urow = t["characters"].get(c.get("summon_character"))
+                ab = t.abilities.get(urow["Ability"]) if urow is not None else None
+                on = (ab or {}).get("OnActivationAction")
+                for x in (_reachable_actions(t["actions"], on) if isinstance(on, str) else ()):
+                    sx = t["actions"].get(x)
+                    if sx["ClassType"] == "ActionSpawnToLocation" and sx["SpawnType"] == "AreaEffectType":
+                        block_areas[sx["SpawnData"]] = "the arc pull (its card's ability)"
+        for ev in doc.get("evolutions", []):
+            for bomb in (ev.get("evo_barrage") or {}).get("bombs", []):
+                block_areas[bomb["area"]] = f"the barrage ({ev['name']}'s evo_barrage)"
         for sec in ("cards", "units", "area_effect_objects", "projectiles"):
             old, new = by_name(ref.get(sec, [])), by_name(doc.get(sec, []))
             for n in sorted(set(old) & set(new)):
@@ -13684,6 +13860,8 @@ def main() -> int:
                          for x in _reachable_actions(acts, r)}
                 if readers or (sec == "units" and n in evo_units):
                     dropped.append((f"{sec}.{n}", f"GAINED {more}: read by {readers or ['its evolution block']}"))
+                elif sec == "area_effect_objects" and n in block_areas:
+                    dropped.append((f"{sec}.{n}", f"GAINED {more}: read by {block_areas[n]}"))
                 elif more and set(more) <= shown:
                     dropped.append((f"{sec}.{n}", f"GAINED {more}: display only"))
                 else:

@@ -1585,7 +1585,9 @@ pub const ICE_FREEZE: u8 = 1;
 /// freeze, no damage), and at the bridge's end `unit` (the cube: it stands, holds no target, never attacks) is put down
 /// there. On the cube's first update `freeze` is made on it: one hit of damage and `freeze_buff`, held while the cube
 /// lives. When the cube dies each freeze ends and leaves `after`. With no enemy left frozen the cube dies `linger_ms`
-/// on, and `life_ms` after its creation at the latest. `on_kill`: a kill by the hero while the press waits puts the
+/// on, and `life_ms` after its creation at the latest (the cube's unit drains over its row's LifeTime, the same number
+/// to content 17.456.261209 and 3450 under the 4500 of the kill from 17.456.261210). `after` is None where the freeze
+/// buff leaves nothing (17.456.261210: its OnRemoveAction is gone). `on_kill`: a kill by the hero while the press waits puts the
 /// bridge behind the killed unit. `on_death`: the hero's death while the press waits puts the cube itself behind the
 /// closest mark.
 ///
@@ -1609,7 +1611,8 @@ pub struct IceCubeDef {
     pub freeze: AttachedArea,
     /// The freeze's own buff index (its victims are told apart by it).
     pub freeze_buff: u16,
-    pub after: BuffApply,
+    /// The slow each freeze leaves when it ends (the freeze buff's OnRemoveAction), or None where the table gives none.
+    pub after: Option<BuffApply>,
     pub on_kill: bool,
     pub on_death: bool,
     /// The cube's row Speed, native a tick (its walk is zeroed: NO_MOVE_ALLOW_ATTRACT): a pull's base under
@@ -7476,6 +7479,8 @@ struct RawIceCube {
     unit: String,
     use_deploy: bool,
     life_ms: i32,
+    /// The cube row's LifeTime where it differs from `life_ms` (17.456.261210: 3450 under the kill's 4500): its drain.
+    lifetime_ms: Option<i32>,
     linger_ms: i32,
     check_first_ms: i32,
     check_every_ms: i32,
@@ -7527,6 +7532,10 @@ pub const UNMODELLED_KEYS: &[(&str, &str)] = &[
     ("hero_forms[].ability.effect.monster_no_collisions", "the Hero Tombstone's waiting monster collides with nothing"),
     ("hero_forms[].ability.effect.no_attack", "the Hero Elite Archers' decoy does not attack"),
     ("hero_forms[].ability.effect.return", "the Hero Mega Minion's warp back on its target's death; unmeasured"),
+    // 17.456.261210 (the 2026-12-10 content).
+    ("cards[].ability.effect.special_stun", "the Barbarian King's pull holds Sparky and the Evo Inferno Dragon with a stun that keeps their charge (no HitSpeedMultiplier); unmodelled: they take the pull's full stun"),
+    ("evolutions[].evo_ram.follow_up", "the Evo Battle Ram's charge hits after its first deal DamageSpecialOverride; unmodelled: each deals its charge damage"),
+    ("evolutions[].evo_barrage.bombs[].drop_ms", "an Evo Cannon bomb's shot is dropped this far into its area's life (a crosshair until then); its clock, the area's life, is read"),
 ];
 
 /// Every (record, path) of `UNMODELLED_KEYS` that `file` carries with a value other than null or false.
@@ -15957,8 +15966,15 @@ impl CardDb {
                     return Err(format!("{what}: a freeze that is not held by its cube"));
                 }
                 let freeze_buff = buffs.push_own(freeze.buff.convert(&format!("{what} freeze"))?, freeze.buff.name.as_deref().unwrap_or("ice freeze"))?;
-                let after = freeze.after.as_ref().ok_or_else(|| format!("{what}: a freeze that leaves nothing"))?;
-                let after = buffs.apply(&after.buff, Some(after.time_ms), &format!("{what} after-slow"))?;
+                // THE AFTER-SLOW: the freeze buff's OnRemoveAction. 17.456.261210's freeze buff has none, so its freeze
+                // leaves nothing. PLANT (tests/content_261210.rs) ice_after_slow_required: a freeze that leaves nothing is
+                // refused, and the 261210 form with it.
+                #[cfg(clash_plant = "ice_after_slow_required")]
+                freeze.after.as_ref().ok_or_else(|| format!("{what}: a freeze that leaves nothing"))?;
+                let after = match freeze.after.as_ref() {
+                    Some(a) => Some(buffs.apply(&a.buff, Some(a.time_ms), &format!("{what} after-slow"))?),
+                    None => None,
+                };
                 let name = cube.unit.clone();
                 let mut uv = extra.tables.units.get(&name).cloned().ok_or_else(|| format!("{what}: no units record {name}"))?;
                 let obj = uv.as_object_mut().ok_or_else(|| format!("{what}: units.{name} is not an object"))?;
@@ -15996,7 +16012,19 @@ impl CardDb {
                 }
                 #[cfg(clash_plant = "ice_cube_ignore_buffs_unread")]
                 let _ = &ignore;
-                u.lifetime_ms = Some(cube.life_ms);
+                // ITS DRAIN: the row's LifeTime (`lifetime_ms` where it differs from the kill's `life_ms`, 17.456.261210).
+                // PLANT (tests/content_261210.rs) ice_cube_drain_from_kill: the cube drains over the kill's clock.
+                if cube.lifetime_ms.is_some_and(|l| l <= 0 || l > cube.life_ms) {
+                    return Err(format!("{what}: a cube whose LifeTime {:?} is not within its kill's {} ms", cube.lifetime_ms, cube.life_ms));
+                }
+                #[cfg(not(clash_plant = "ice_cube_drain_from_kill"))]
+                {
+                    u.lifetime_ms = Some(cube.lifetime_ms.unwrap_or(cube.life_ms));
+                }
+                #[cfg(clash_plant = "ice_cube_drain_from_kill")]
+                {
+                    u.lifetime_ms = Some(cube.life_ms);
+                }
                 u.summon_only = true;
                 unit = Some(u);
                 AbilityEffect::IceCube(IceCubeDef {
