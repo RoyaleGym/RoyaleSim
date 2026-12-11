@@ -33,6 +33,9 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
     its deploy, so it is gone 90 ticks after its creation (100 before), and the units it froze walk on unslowed.
 - A save made by 0.1.69 on the 16.635 default table, the 16.402 one (`client160402017`) or the 15.535.29 one still
   loads: the card data a save is checked against does not move on any of them.
+- A battle recorded on the client's 17.456.261209 content (before 2026-12-10) was played on numbers neither 17.456
+  table carries now: replay it on RoyaleSim 0.1.69. `tools/make_replay_fixture.py` makes a fixture on either 17.456
+  table only from a capture stamped 17.456.261210, and refuses an older one with that reason.
 - On both 17.456 tables `buff_kinds_json()` names the slow entry the Hero Ice Wizard's after-slow shared without
   `IceWizardHero_SlowBuff`, which nothing lands now, and gains `BarbarianKing_Stun_special_no_reset`, the Barbarian
   King's hold of Sparky and the Evo Inferno Dragon (73 entries, from 72); an entity row's `buffs` may name it.

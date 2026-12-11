@@ -1075,6 +1075,14 @@ CONTENTS_20261103 = {(16, 635, 1), (16, 635, 8)}
 #: The tables of the 160402017 client (16.402), which no 16.635 capture fits: its install-time one, since RoyaleSim
 #: 0.1.65 removed the updated ones (REMOVED_TABLES).
 TABLES_16402 = ("160402017",)
+#: THE 17.456 CLIENT'S TABLES (build 172612006), and the one content both carry: the 2026-12-10 update's 17.456.261210
+#: (RoyaleSim 0.1.70). Each follows the client's newest content in place, so an older stamp is a capture played on
+#: other numbers (the P.E.K.K.A.'s hitpoints, the Bowler's speed and more moved on 2026-12-10).
+TABLES_17456 = ("172612006", "172612006-20261207")
+CONTENTS_17456 = {(17, 456, 261210)}
+#: The 17.456 contents before CONTENTS_17456, and the last release whose 17.456 tables carried each: the 2026-12-03
+#: update's 17.456.261209 (to 2026-12-10). The install pack's 17.456.261204 and the 2026-12-01 17.456.261206 fit none.
+CONTENTS_17456_REPLACED = {(17, 456, 261209): "0.1.69"}
 
 
 def content_refusal(table: str, content: str | None) -> str | None:
@@ -1083,7 +1091,11 @@ def content_refusal(table: str, content: str | None) -> str | None:
     the game the capture was played on: a stamp is per capture, since a device takes a content update when its game
     starts, so no date decides it. The 15.535.29 table takes any capture (the 16.402 corpus is measured on it); the
     16.402 install-time table takes only a capture with no stamp, a 16.402 stamp from the 2026-10-06 update on fitting
-    no table here since RoyaleSim 0.1.65 (REMOVED_TABLES)."""
+    no table here since RoyaleSim 0.1.65 (REMOVED_TABLES); the 16.635 table takes its own stamps (CONTENTS_20261103);
+    both 17.456 tables take only the content they carry (CONTENTS_17456), and a capture on an earlier 17.456 content
+    is sent to the last release that carried it (CONTENTS_17456_REPLACED)."""
+    if table in TABLES_17456:
+        return content_refusal_17456(content)
     if table not in (*TABLES_16402, "160635007-20261103"):
         return None
     if content is None:
@@ -1110,6 +1122,29 @@ def content_refusal(table: str, content: str | None) -> str | None:
                 "RoyaleSim 0.1.65 removed: no table here fits it")
     return (f"the capture's content {content} is not the 16.402 install-time table's, which takes only a capture with "
             "no content stamp")
+
+
+def content_refusal_17456(content: str | None) -> str | None:
+    """`content_refusal` on either 17.456 table (TABLES_17456): None for a stamp in CONTENTS_17456, else why not."""
+    known = ", ".join(".".join(map(str, c)) for c in sorted(CONTENTS_17456))
+    if content is None:
+        return ("the capture has no content stamp, which every 17.456 capture carries: it was recorded on the 16.402 "
+                "client before its 2026-10-06 update, so make it with --table 160402017")
+    try:
+        v = tuple(int(x) for x in content.split("."))
+    except ValueError:
+        return f"the capture's content stamp {content!r} is not a version"
+    if v in CONTENTS_17456:
+        return None
+    if v in CONTENTS_17456_REPLACED:
+        return (f"the capture was recorded on {content}, before the 17.456 tables moved to {known} (2026-12-10): "
+                f"replay it on RoyaleSim {CONTENTS_17456_REPLACED[v]}")
+    if v in CONTENTS_20261103:
+        return f"the capture's content {content} is the 16.635 client's: make it with --table 160635007-20261103"
+    if v[:2] == (17, 456):
+        return (f"the capture's content {content} is not one the 17.456 tables are known to fit ({known}): an earlier "
+                "content is played on other numbers, a later content update needs its own")
+    return f"the capture's content {content} is not the 17.456 client's, whose tables take only {known}"
 
 
 FORMAT = "replay-fixture-1"

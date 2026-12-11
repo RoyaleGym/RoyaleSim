@@ -2346,6 +2346,29 @@ def test_a_capture_is_made_on_the_table_of_its_own_content(m):
     assert m.content_refusal("15.535.29", None) is None
 
 
+def test_a_17456_capture_is_made_only_on_the_content_its_tables_carry(m):
+    """Both 17.456 tables carry the client's 2026-12-10 content (17.456.261210) and take only a capture stamped with it.
+    One recorded on the 2026-12-03 content (17.456.261209) was played on other numbers (the P.E.K.K.A.'s hitpoints, the
+    Bowler's speed) and is sent to RoyaleSim 0.1.69, whose tables carried it; the install pack's and the 2026-12-01
+    stamps, a later 17.456 stamp, an unstamped capture and another client's fit neither table."""
+    assert set(m.TABLES_17456) == {t for t in m.TABLES if t.startswith("172612006")}
+    for table in m.TABLES_17456:
+        assert m.content_refusal(table, "17.456.261210") is None, table
+        assert m.content_refusal(table, "17.456.261209") == (
+            "the capture was recorded on 17.456.261209, before the 17.456 tables moved to 17.456.261210 (2026-12-10): "
+            "replay it on RoyaleSim 0.1.69"), table
+        for stamp in ("17.456.261204", "17.456.261206", "17.456.261211"):
+            why = m.content_refusal(table, stamp)
+            assert "not one the 17.456 tables are known to fit (17.456.261210)" in why, (table, stamp, why)
+        assert "every 17.456 capture carries" in m.content_refusal(table, None)
+        assert "--table 160635007-20261103" in m.content_refusal(table, "16.635.8")
+        assert "not the 17.456 client's" in m.content_refusal(table, "16.402.22")
+        assert "is not a version" in m.content_refusal(table, "x.y")
+    # a 17.456 stamp fits no older table
+    assert "known to fit" in m.content_refusal("160635007-20261103", "17.456.261210")
+    assert "only a capture with no content stamp" in m.content_refusal("160402017", "17.456.261210")
+
+
 def test_a_forms_units_are_the_cards_objects(m):
     """classify_unit takes an evolution's or a hero form's objects for the card's (Live 2026-10-09: the Evo Bats'
     Bat_EV1, 48 base, 122 at level 11, was an unknown_object against the plain Bat's 81)."""
