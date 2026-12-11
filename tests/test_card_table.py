@@ -248,6 +248,47 @@ def test_a_save_its_own_table_refuses_too_names_no_override():
     assert "calibration_overrides" not in msg, "no override, which would only be refused again"
 
 
+#: THE CARD DATA A SAVE IS CHECKED AGAINST (state.rs `cards_fingerprint`, a save's "cards_fingerprint"), on each table
+#: whose data RoyaleSim 0.1.70 did not move: the value a RoyaleSim 0.1.69 save on it carries. A table that loads the
+#: Hero Ice Wizard's form (16.635, 16.402) prints its after-slow bare, as 0.1.69 did, although it became optional.
+SAVE_FINGERPRINTS_0_1_69 = {
+    "client160635007_20261103": 1487168419724964973,
+    "client160402017": 14557117196513522412,
+    "client15535": 7960721106485986216,
+}
+#: The two 17.456 tables' values in RoyaleSim 0.1.69, on content 17.456.261209; 0.1.70 carries 17.456.261210.
+SAVE_FINGERPRINTS_0_1_69_MOVED = {
+    "client172612006": 14838828054821998396,
+    "client172612006_20261207": 15184974362855613590,
+}
+
+
+def fingerprint(table: str | None) -> int:
+    b = battle(table)
+    b.reset(0, [[0] * 8, [1] * 8], 0, 200, [10_000, 10_000], None, [])
+    return json.loads(b.save())["cards_fingerprint"]
+
+
+@pytest.mark.parametrize("table", [*SAVE_FINGERPRINTS_0_1_69, None])
+def test_a_0_1_69_save_still_loads_where_the_table_did_not_move(table):
+    """A save made by RoyaleSim 0.1.69 on the 16.635 default table, the 16.402 one or the 15.535.29 one carries the card
+    data this release checks it against (CHANGELOG 0.1.70); only the 17.456 tables', whose content moved, differ."""
+    assert fingerprint(table) == SAVE_FINGERPRINTS_0_1_69[table or "client160635007_20261103"]
+
+
+@pytest.mark.parametrize("table", sorted(SAVE_FINGERPRINTS_0_1_69_MOVED))
+def test_a_0_1_69_save_on_a_17456_table_is_refused(table):
+    over = {"client172612006": "17.456", "client172612006_20261207": "17.456-20261207"}[table]
+    b = royalesim.Battle(["Ghost", "Knight"], SLOTS, calibration_overrides=royalesim.client_arms(over))
+    b.reset(0, [[0] * 8, [1] * 8], 0, 200, [10_000, 10_000], None, [])
+    blob = json.loads(b.save())
+    assert blob["cards_fingerprint"] != SAVE_FINGERPRINTS_0_1_69_MOVED[table]
+    blob["cards_fingerprint"] = SAVE_FINGERPRINTS_0_1_69_MOVED[table]
+    with pytest.raises(ValueError, match="different card data"):
+        royalesim.Battle(["Ghost", "Knight"], SLOTS, calibration_overrides=royalesim.client_arms(over)).load(
+            json.dumps(blob).encode())
+
+
 def test_a_table_the_key_does_not_list_is_refused():
     with pytest.raises(ValueError, match=r"client9999|CARD_TABLE"):
         battle("client9999")

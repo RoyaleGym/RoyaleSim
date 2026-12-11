@@ -195,6 +195,31 @@ fn the_form_and_its_cube_load_on_the_current_clients_table() {
     assert_eq!(o.freeze.hit.damage, 35);
 }
 
+/// THE SAVE FINGERPRINT (state.rs `cards_fingerprint` hashes the Debug of the table's cards): the cube prints its
+/// after-slow bare where the table gives one (16.635, 16.402), as it did before the slow became optional, so a save
+/// made on those tables by RoyaleSim 0.1.69 still loads (tests/test_card_table.py pins their fingerprints at 0.1.69's),
+/// and prints no after-slow where the table gives none (the 17.456 tables, content 17.456.261210).
+#[test]
+fn the_cubes_debug_prints_a_given_after_slow_bare_and_a_missing_one_not_at_all() {
+    for t in [CardTable::Client160635007Nov03, CardTable::Client160402017Install, CardTable::Client172612006, CardTable::Client172612006Dec07] {
+        let db = CardDb::load_table(t).unwrap_or_else(|e| panic!("{t:?} does not load: {e}"));
+        let form = db.form_card(db.index("IceWizard").expect("the Ice Wizard"), FORM_HERO).expect("the form loads");
+        let d = match db.get(form).ability.as_ref().map(|a| &a.effect) {
+            Some(AbilityEffect::IceCube(d)) => *d,
+            _ => panic!("its button"),
+        };
+        let text = format!("{d:?}");
+        let tail = format!(", on_kill: {}, on_death: {}, pull_speed: {} }}", d.on_kill, d.on_death, d.pull_speed);
+        assert!(text.starts_with("IceCubeDef { marks: [") && text.ends_with(&tail), "{t:?}: {text}");
+        let given = matches!(t, CardTable::Client160635007Nov03 | CardTable::Client160402017Install);
+        assert_eq!(d.after.is_some(), given, "{t:?}");
+        match d.after {
+            Some(a) => assert!(text.contains(&format!(", freeze_buff: {}, after: {a:?}{tail}", d.freeze_buff)), "{t:?}: {text}"),
+            None => assert!(text.contains(&format!(", freeze_buff: {}{tail}", d.freeze_buff)), "{t:?}: {text}"),
+        }
+    }
+}
+
 /// THE BUTTON'S TIMELINE on a marked red Knight 4000 ahead of the hero: the press fires and finds in the tick it lands in
 /// (F, after the move); the Knight stands from F + 5 (the bridge), the cube's first frame is F + 5 at the Knight's x and its y + 1500
 /// (its radius 500 + 1000, toward red's king); the freeze takes 46 on F + 7; the cube never moves nor takes a target and

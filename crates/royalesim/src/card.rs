@@ -1599,7 +1599,7 @@ pub const ICE_FREEZE: u8 = 1;
 /// stand from F + 5, the cube's first frame; the freeze's damage (18 level-scaled; a crown tower 15 level-scaled) on
 /// F + 7; the cube deploys 20 ticks, drains from its deploy's end, is gone 100 ticks after its creation; frozen units
 /// walk again 2 ticks after the cube's last frame, slowed 30 % for 40 ticks. Unmeasured: the kill and the death paths.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct IceCubeDef {
     /// Own buff indices (never merged by value): the deploy chill, the shot slow.
     pub marks: [u16; 2],
@@ -1619,6 +1619,28 @@ pub struct IceCubeDef {
     /// The cube's row Speed, native a tick (its walk is zeroed: NO_MOVE_ALLOW_ATTRACT): a pull's base under
     /// status.ICE_CUBE_ATTRACT = client16635_row_speed.
     pub pull_speed: i32,
+}
+
+impl std::fmt::Debug for IceCubeDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // The snapshot fingerprint hashes this representation: the after-slow is printed bare where the table gives
+        // one, as it was before it became optional (the 17.456.261210 content), and left out where it gives none, so
+        // the fingerprint of no table whose data did not move (16.635, 16.402) moves.
+        let mut d = f.debug_struct("IceCubeDef");
+        d.field("marks", &self.marks)
+            .field("ahead", &self.ahead)
+            .field("bridge", &self.bridge)
+            .field("unit", &self.unit)
+            .field("life_ms", &self.life_ms)
+            .field("linger_ms", &self.linger_ms)
+            .field("freeze", &self.freeze)
+            .field("freeze_buff", &self.freeze_buff);
+        if let Some(after) = &self.after {
+            d.field("after", after);
+        }
+        d.field("on_kill", &self.on_kill).field("on_death", &self.on_death).field("pull_speed", &self.pull_speed);
+        d.finish()
+    }
 }
 
 /// THE ICE CUBE'S CLOCK (`IceCubeDef`), the table values the live timings were measured on; the loader refuses others:

@@ -31,9 +31,8 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
     (4500), and its freeze's `after` is null (the freeze leaves no slow). The engine runs both clocks: the cube
     (32 hitpoints, 81 at level 11) is killed 4500 ms after its creation and drains over 3450 ms from the end of
     its deploy, so it is gone 90 ticks after its creation (100 before), and the units it froze walk on unslowed.
-- A save made by 0.1.69 is refused on the 16.635 table as well (a 15.535.29 one still loads): the engine now holds the
-  Hero Ice Wizard's after-slow as optional, which changes the card data a save is checked against on every table that
-  loads that form, although the 16.635 table's file does not move.
+- A save made by 0.1.69 on the 16.635 default table, the 16.402 one (`client160402017`) or the 15.535.29 one still
+  loads: the card data a save is checked against does not move on any of them.
 - On both 17.456 tables `buff_kinds_json()` names the slow entry the Hero Ice Wizard's after-slow shared without
   `IceWizardHero_SlowBuff`, which nothing lands now, and gains `BarbarianKing_Stun_special_no_reset`, the Barbarian
   King's hold of Sparky and the Evo Inferno Dragon (73 entries, from 72); an entity row's `buffs` may name it.
