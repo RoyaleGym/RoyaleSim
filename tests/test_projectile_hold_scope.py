@@ -263,4 +263,6 @@ def test_a_troop_in_its_attack_holds_a_leaving_target(arm):
 def test_the_shipped_value_is_the_new_arm():
     entry = json.loads(LEDGER.read_text(encoding="utf-8"))["targeting"]["PROJECTILE_HOLD_SCOPE"]
     assert entry["value"] == NEW_ARM
-    assert entry["candidates"] == [OLD_ARM, NEW_ARM]
+    assert entry["candidates"][:2] == [OLD_ARM, NEW_ARM]
+    # parity r117's client 17.456 candidate (crates/royalesim/tests/projectile_hold_hit_started.rs)
+    assert entry["candidates"][2:] == ["client172612006_hit_started"]

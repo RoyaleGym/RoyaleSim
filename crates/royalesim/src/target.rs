@@ -1447,17 +1447,51 @@ pub fn enemy_in_wake_range(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) ->
 /// target on 118 of 120 ticks inside the hold with a nearer enemy in sight (Musketeers and Minions against a leaving
 /// Hog Rider and a nearer Cannon, most of them; 1 took the Cannon after a launch beyond reach, 1 Ram Rider dropped to
 /// no target).
+///
+/// Under client172612006_hit_started (on the 17.456 table, `Calib::troop_hold_needs_hit_started`) a troop in its attack
+/// holds only once its hit has started (`troop_cycle_start`): on its cycle's first tick it keeps its target within its
+/// keep reach and past it rescans. On the older tables the arm plays as client_troop_in_attack.
 #[inline]
 fn holds_past_reach(ctx: &TargetCtx, a: usize) -> bool {
     #[cfg(not(clash_plant = "projectile_hold_while_walking"))]
-    let scoped = ctx.calib.projectile_hold_scope == crate::state::ProjectileHoldScope::ClientTroopInAttack;
+    let scoped = matches!(
+        ctx.calib.projectile_hold_scope,
+        crate::state::ProjectileHoldScope::ClientTroopInAttack | crate::state::ProjectileHoldScope::Client172612006HitStarted
+    );
     #[cfg(clash_plant = "projectile_hold_while_walking")]
     let scoped = {
         let _ = ctx.calib.projectile_hold_scope;
         false // PLANT (regression): client_troop_in_attack still holds a walking troop's target past its keep reach.
     };
     let e = ctx.ents;
-    !scoped || e.kind[a] != EntityKind::Troop || ctx.calib.attack_holds(e.attack_phase[a])
+    !scoped || e.kind[a] != EntityKind::Troop || (ctx.calib.attack_holds(e.attack_phase[a]) && !troop_cycle_start(ctx, a))
+}
+
+/// targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started (`Calib::troop_hold_needs_hit_started`, the 17.456 table
+/// only): has projectile troop `a`'s attack cycle not passed its first tick (attack progress mod HitSpeed at most one tick
+/// at this Target phase: the launch's next tick, 0, and the one after, 50)? Its hit has not started, so it holds nothing
+/// past its keep reach (`holds_past_reach`): the client's hit-started test (LOGIC_PRESERVE_TARGET_IF_HIT_STARTED), which
+/// targeting.TOWER_HOLD_HIT_STARTED reads for the crown towers, on the troop's own attack timer. An idle timer (progress
+/// 0) reads 0, as an idle King's does. Always false under every other arm and table.
+///
+/// Measured on client 17.456 (parity r117, the per-tick unit records of 42 recorded 17.456 battles): a projectile
+/// attacker in its attack whose target stood past its keep reach (Range + both radii, + 25 for a troop) and within + 500
+/// on the start-of-tick positions let it go 31 of 31 at progress mod HitSpeed 0 or 50 when another enemy stood nearer by
+/// centre in its sight (13: 3 Minions, 4 Firecrackers, a Firespirit Hut, a Wizard, a Witch, a Cannon and 2 Little
+/// Princes) or the target stood past its sight (18), and re-took it 18 of 19 when it was the only enemy in sight; later in
+/// the cycle it kept the target 421 of 423 (the 2 others Little Princes, whose attack sequence the base HitSpeed does not
+/// read). One of them: a Minion launched at a Minion Giant (progress 2,400, HitSpeed 1,200) with it inside its reach; the
+/// Minion Giant flew on to 3,776, keep reach 3,775, and on the next tick the client took a Knight 2,793 off, standing, its
+/// progress running on (2,450); the engine held the Minion Giant, zeroed the swing and stepped 76 toward it. The reference
+/// engine's hold reads the same test for every projectile attacker. PLANT (regression) troop_hold_ignores_hit_started:
+/// the new arm's troop still holds at every cycle position.
+#[inline]
+fn troop_cycle_start(ctx: &TargetCtx, a: usize) -> bool {
+    if !ctx.calib.troop_hold_needs_hit_started() {
+        return false;
+    }
+    let hs = ctx.cards.get(ctx.ents.card[a]).hit_speed_ms;
+    hs > 0 && ctx.ents.attack_ms[a].rem_euclid(hs) <= ctx.calib.tick_ms
 }
 
 /// targeting.WALKING_KEEP_REACH: the attacker radius `decide`'s keep tests add for holder `a`. own_radius (the engine's):

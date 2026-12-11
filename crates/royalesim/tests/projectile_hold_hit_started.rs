@@ -1,0 +1,193 @@
+//! targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started: on the 17.456 table a projectile troop in its attack
+//! holds its target past its keep reach only once its hit has started (target.rs `holds_past_reach` /
+//! `troop_cycle_start`, state.rs `Calib::troop_hold_needs_hit_started`).
+//!
+//! THE LAW, measured on client 17.456 (parity r117, the per-tick unit records of 42 recorded 17.456 battles): a
+//! projectile attacker in its attack whose target stood past its keep reach (Range + both radii, + 25 for a troop) and
+//! within + 500 on the start-of-tick positions let it go 31 of 31 at a cycle position (attack progress mod HitSpeed) of 0
+//! or 50 when another enemy stood nearer in its sight (13) or the target stood past its sight (18), and kept it 421 of
+//! 423 later in the cycle. The client's own case: a Minion launched at a Minion Giant inside its reach (progress 2,400,
+//! HitSpeed 1,200); the Minion Giant flew on to 3,776, the keep reach 3,775; on the next tick the client took a Knight
+//! 2,793 off, standing, its progress running on to 2,450. The engine (client_troop_in_attack) held the Minion Giant,
+//! zeroed the swing and stepped toward it. The reference engine reads the same hit-started test for every projectile
+//! attacker; targeting.TOWER_HOLD_HIT_STARTED reads it for the crown towers.
+//!
+//! THE SCENE (the 17.456 table under its client's arms, levels 16): Blue's Minion held on (9000, 9000), a red Knight A
+//! held 3,000 above it (reach 2,500 + 500 + 500 = 3,500) and a red Knight B held at (16000, 9000), 7,000 off, out of the
+//! Minion's sight (5,500 + 500 + 500), until the Minion launches at A (its phase Cooldown, its progress a whole
+//! HitSpeed); `extra` more ticks so held; then A is put 3,526 above the Minion (keep reach 3,525: 1 past it, inside the
+//! hold of 4,000) and B 2,000 to its right (inside its reach, nearer than A), and one tick runs, the Minion free. WHAT IS
+//! PINNED (the Minion after that tick):
+//!   1. under the candidate, on the launch's next tick (cycle position 0) the Minion takes B, stands, and its progress
+//!      runs on by one tick (the client's 2,400 to 2,450); under client_troop_in_attack (the vacuity check) it holds A,
+//!      zeroes its swing and steps toward A;
+//!   2. one tick later in the cycle (50) the candidate takes B, client_troop_in_attack holds A;
+//!   3. two ticks later (100) both hold A;
+//!   4. on the 16.635 table the candidate plays as client_troop_in_attack (it holds A at 0);
+//!   5. the arm reads by its ledger name, the shipped value is client_troop_in_attack, and the test turns only on the
+//!      17.456 table.
+//!
+//! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
+//! projectile_hold_hit_started`):
+//!   * `troop_hold_ignores_hit_started` -- the candidate's troop still holds at every cycle position: (1), (2) and (5) go
+//!     red, (3) and (4) stay green.
+#![allow(unexpected_cfgs)]
+mod common;
+
+use common::*;
+use royalesim::card::CardDb;
+use royalesim::entity::AttackPhase;
+use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
+use royalesim::state::{BattleConfig, BattleState, CardTable, ProjectileHoldScope};
+use royalesim::{EntityId, Team};
+
+const SHIPPED: ProjectileHoldScope = ProjectileHoldScope::ClientTroopInAttack;
+const CANDIDATE: ProjectileHoldScope = ProjectileHoldScope::Client172612006HitStarted;
+const T17: CardTable = CardTable::Client172612006;
+const T16: CardTable = CardTable::Client160635007Nov03;
+
+const MINION_AT: (i32, i32) = (9000, 9000);
+const A_INSIDE: (i32, i32) = (9000, 12000);
+/// The keep reach on a Knight: Range 2,500 + LOGIC_RANGE_EXTENSION_TO_KEEP_TARGET 25 + radii 500 and 500 = 3,525.
+const A_PAST: (i32, i32) = (9000, 9000 + 3526);
+const B_AWAY: (i32, i32) = (16000, 9000);
+const B_NEAR: (i32, i32) = (11000, 9000);
+const HIT_SPEED: i32 = 1200;
+
+fn n(p: (i32, i32)) -> Vec2 {
+    Vec2::new(p.0 * K, p.1 * K)
+}
+
+/// `table` under its own client's arms, targeting.PROJECTILE_HOLD_SCOPE = `arm`, levels 16.
+fn config_for(table: CardTable, arm: ProjectileHoldScope) -> BattleConfig {
+    let db = CardDb::load_table(table).expect("the table");
+    let calib = calib_for_table(&db);
+    let mut c = BattleConfig::with_cards(db);
+    c.calib = calib;
+    assert_eq!(c.calib.card_table, table, "cards.CARD_TABLE names the table");
+    c.calib.projectile_hold_scope = arm;
+    c.card_level = [16, 16];
+    c.tower_level = [16, 16];
+    c
+}
+
+/// What the Minion did on the measured tick.
+#[derive(Debug)]
+struct After {
+    /// it targets Knight A (held) or Knight B (taken)
+    held_a: bool,
+    took_b: bool,
+    /// it stood where it stood at the tick's start
+    stood: bool,
+    /// its attack progress before and after the tick
+    progress: (i32, i32),
+}
+
+/// The scene under `arm` on `table`: the Minion launches at A, `extra` ticks pass, A is put 1 past the keep reach and B
+/// inside the reach, nearer; the Minion after one free tick.
+fn after_launch(table: CardTable, arm: ProjectileHoldScope, extra: u32) -> After {
+    let mut s = BattleState::new(0, config_for(table, arm));
+    past_deploy_lockout(&mut s);
+    let minion = s.scenario_spawn_now(Team::Blue, "Minions", n(MINION_AT), None).expect("the Minion");
+    let a = s.scenario_spawn_now(Team::Red, "Knight", n(A_INSIDE), None).expect("Knight A");
+    let b = s.scenario_spawn_now(Team::Red, "Knight", n(B_AWAY), None).expect("Knight B");
+    let max = s.entity(a).expect("Knight A").max_hp;
+    let hold = |s: &mut BattleState, minion_at: Option<Vec2>, a_at: Vec2, b_at: Vec2| {
+        if let Some(m) = minion_at {
+            assert!(s.debug_set_pos(minion, m));
+        }
+        for (k, at) in [(a, a_at), (b, b_at)] {
+            assert!(s.debug_set_pos(k, at));
+            assert!(s.debug_set_hp(k, max));
+        }
+    };
+    let target = |s: &BattleState| s.entity(minion).expect("the Minion").target;
+    let mut launched = false;
+    for _ in 0..200 {
+        hold(&mut s, Some(n(MINION_AT)), n(A_INSIDE), n(B_AWAY));
+        s.tick();
+        let e = s.entity(minion).expect("the Minion");
+        if e.target == Some(a) && e.attack_phase == AttackPhase::Cooldown {
+            assert!(
+                e.attack_ms > 0 && e.attack_ms % HIT_SPEED == 0,
+                "{arm:?}: the scene drifted: the launch tick's progress {} is not a whole HitSpeed",
+                e.attack_ms
+            );
+            launched = true;
+            break;
+        }
+    }
+    assert!(launched, "{arm:?}: the scene drifted: the Minion never launched at Knight A");
+    for _ in 0..extra {
+        hold(&mut s, Some(n(MINION_AT)), n(A_INSIDE), n(B_AWAY));
+        s.tick();
+        assert_eq!(target(&s), Some(a), "{arm:?}: the scene drifted: the Minion let Knight A go inside its reach");
+    }
+    hold(&mut s, Some(n(MINION_AT)), n(A_PAST), n(B_NEAR));
+    let before = s.entity(minion).expect("the Minion").attack_ms;
+    assert_eq!(before % HIT_SPEED, extra as i32 * 50, "{arm:?}: the scene drifted: the cycle position at the Target phase");
+    s.tick();
+    let e = s.entity(minion).expect("the Minion");
+    let t: Option<EntityId> = e.target;
+    After { held_a: t == Some(a), took_b: t == Some(b), stood: e.pos == n(MINION_AT), progress: (before, e.attack_ms) }
+}
+
+/// (1) Plant: troop_hold_ignores_hit_started.
+#[test]
+fn on_the_launchs_next_tick_the_candidate_takes_the_nearer_knight_and_its_swing_runs_on() {
+    let r = after_launch(T17, CANDIDATE, 0);
+    assert!(r.took_b, "client172612006_hit_started: the Minion held Knight A 1 past its keep reach at cycle position 0: {r:?}");
+    assert!(r.stood, "client172612006_hit_started: the Minion moved on its switch: {r:?}");
+    assert_eq!(r.progress.1, r.progress.0 + 50, "client172612006_hit_started: the swing did not run on (the client's 2,400 to 2,450)");
+    // Vacuity: the shipped arm holds A there, as the engine did in the client's case.
+    let old = after_launch(T17, SHIPPED, 0);
+    assert!(old.held_a, "client_troop_in_attack: the Minion let Knight A go at cycle position 0 (vacuous otherwise): {old:?}");
+    assert!(!old.stood && old.progress.1 == 0, "client_troop_in_attack: the hold no longer zeroes the swing and steps: {old:?}");
+}
+
+/// (2) Plant: troop_hold_ignores_hit_started.
+#[test]
+fn one_tick_into_the_cycle_the_candidate_still_lets_go() {
+    let r = after_launch(T17, CANDIDATE, 1);
+    assert!(r.took_b && r.stood, "client172612006_hit_started: the Minion held Knight A at cycle position 50: {r:?}");
+    let old = after_launch(T17, SHIPPED, 1);
+    assert!(old.held_a, "client_troop_in_attack: the Minion let Knight A go at cycle position 50: {old:?}");
+}
+
+/// (3)
+#[test]
+fn two_ticks_into_the_cycle_both_arms_hold() {
+    for arm in [CANDIDATE, SHIPPED] {
+        let r = after_launch(T17, arm, 2);
+        assert!(r.held_a, "{arm:?}: the Minion let Knight A go at cycle position 100: {r:?}");
+    }
+}
+
+/// (4)
+#[test]
+fn on_the_16635_table_the_candidate_plays_as_client_troop_in_attack() {
+    let r = after_launch(T16, CANDIDATE, 0);
+    assert!(r.held_a, "client172612006_hit_started on the 16.635 table: the Minion let Knight A go: {r:?}");
+}
+
+/// (5) Plant: troop_hold_ignores_hit_started.
+#[test]
+fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
+    assert_eq!(ProjectileHoldScope::from_calibration_name("client172612006_hit_started"), Some(CANDIDATE));
+    assert_eq!(royalesim::state::Calib::shipped().projectile_hold_scope, SHIPPED, "the shipped value is client_troop_in_attack");
+    let o: std::collections::BTreeMap<String, String> =
+        [("targeting.PROJECTILE_HOLD_SCOPE".to_string(), "\"client172612006_hit_started\"".to_string())].into_iter().collect();
+    let (c, _) = royalesim::state::Calib::shipped_with_overrides(&o).expect("the candidate is in the ledger");
+    assert_eq!(c.projectile_hold_scope, CANDIDATE);
+    assert!(!c.troop_hold_needs_hit_started(), "on the shipped table (16.635) the test is off");
+    for older in [CardTable::Client15535, CardTable::Client160402017Install, T16] {
+        let mut o = c.clone();
+        o.card_table = older;
+        assert!(!o.troop_hold_needs_hit_started(), "{older:?}: the test reads only on the 17.456 table");
+    }
+    let mut c17 = c.clone();
+    c17.card_table = T17;
+    assert!(c17.troop_hold_needs_hit_started(), "on the 17.456 table the test reads");
+    c17.projectile_hold_scope = SHIPPED;
+    assert!(!c17.troop_hold_needs_hit_started(), "client_troop_in_attack holds at every cycle position on the 17.456 table");
+}

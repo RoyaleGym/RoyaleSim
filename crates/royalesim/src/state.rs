@@ -2483,6 +2483,24 @@ impl Calib {
         };
         on
     }
+
+    /// Does a projectile troop in its attack hold its target past its keep reach only once its hit has started
+    /// (targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started on the 17.456 table, cards.CARD_TABLE =
+    /// client172612006)? Then, while its cycle has not passed its first tick (attack progress mod HitSpeed at most one
+    /// tick), it keeps its target only within its keep reach and past it rescans (target.rs `holds_past_reach`), as
+    /// targeting.TOWER_HOLD_HIT_STARTED lets a crown tower. Otherwise it holds to + 500 at every cycle position. On the
+    /// older tables the arm plays as client_troop_in_attack.
+    #[inline]
+    pub fn troop_hold_needs_hit_started(&self) -> bool {
+        #[cfg(not(clash_plant = "troop_hold_ignores_hit_started"))]
+        let on = self.projectile_hold_scope == ProjectileHoldScope::Client172612006HitStarted && self.card_table == CardTable::Client172612006;
+        #[cfg(clash_plant = "troop_hold_ignores_hit_started")]
+        let on = {
+            let _ = self.projectile_hold_scope;
+            false // PLANT: the new arm's troop holds to + 500 at every cycle position, as client_troop_in_attack.
+        };
+        on
+    }
 }
 
 /// The three per-level percents of one tower stat (combat.TOWER_HITPOINT_LADDER).
@@ -5821,6 +5839,16 @@ calib_enum!(
         /// 225.3 past its reach takes a wave member on its 8th frame, 5,304.3 from it); in its attack it kept the
         /// target on 13 of 14 (the 14th had launched at it from beyond its reach).
         ClientTroopInAttack = "client_troop_in_attack",
+        /// Client 17.456 (parity r117, 42 recorded 17.456 battles): as client_troop_in_attack, and on the 17.456 table
+        /// (`Calib::troop_hold_needs_hit_started`) a troop in its attack holds past its keep reach only once its hit has
+        /// started: while its cycle has not passed its first tick (attack progress mod HitSpeed at most one tick, the
+        /// launch's next Target phase and the one after) it keeps its target only within Range + both radii +
+        /// LOGIC_RANGE_EXTENSION_TO_KEEP_TARGET and past that rescans, its swing running on. Every projectile attacker's
+        /// hold past its keep reach with a nearer enemy in sight or the target past its sight: let go 31 of 31 at
+        /// progress mod HitSpeed 0 or 50 (a Minion whose Minion Giant stood 3,776 off on its launch's next tick, keep
+        /// reach 3,775, took a Knight 2,793 off), kept 421 of 423 later in the cycle. On the older tables it plays as
+        /// client_troop_in_attack.
+        Client172612006HitStarted = "client172612006_hit_started",
     }
 );
 
