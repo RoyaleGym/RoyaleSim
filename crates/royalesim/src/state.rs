@@ -2465,6 +2465,24 @@ impl Calib {
         let lag = false; // PLANT: the new arm counts a made object's delays from the tick it is made, as floor_from_creation.
         u32::from(lag)
     }
+
+    /// Does a hero's level set (state.rs `level_up`, the Hero Mini PEKKA's) rescale its hitpoints first and then add the
+    /// heal it sized on its old level (status.LEVEL_SET_PHASE = client172612006_rescale_then_heal on the 17.456 table,
+    /// cards.CARD_TABLE = client172612006)? Otherwise it heals first and rescales the healed hitpoints, as clients
+    /// 15.535.29 and 16.635 read. The 17.456 table's heal action carries its amount as a base value (BaseValue with
+    /// HealData, no level scaling) where 16.635's carried a plain Value; the client sizes it on the hitpoints before the
+    /// level set and lands it after the rescale. On the older tables the arm plays as status_phase.
+    #[inline]
+    pub fn level_set_rescales_first(&self) -> bool {
+        #[cfg(not(clash_plant = "level_set_heal_before_rescale"))]
+        let on = self.level_set_phase == LevelSetPhase::Client172612006RescaleThenHeal && self.card_table == CardTable::Client172612006;
+        #[cfg(clash_plant = "level_set_heal_before_rescale")]
+        let on = {
+            let _ = self.level_set_phase;
+            false // PLANT: the new arm heals first and rescales the healed hitpoints, as status_phase does.
+        };
+        on
+    }
 }
 
 /// The three per-level percents of one tower stat (combat.TOWER_HITPOINT_LADDER).
@@ -4457,6 +4475,12 @@ calib_enum!(
         /// the level set waits for the tick's hits and runs at the head of its Reap (`late_level_sets`), its heal and
         /// rescale on what the hits left. A hero those hits killed takes none.
         Client16635AfterHits = "client16635_after_hits",
+        /// Client 17.456 (parity r116, 42 recorded 17.456 battles: 6 of 6 Hero Mini PEKKA level sets, +1 to +3 levels,
+        /// each exact and each apart from the old order's): as status_phase, the level set runs in the Status phase; on the
+        /// 17.456 table (`Calib::level_set_rescales_first`) the hitpoints are rescaled first, floor(H x M' / M), and the
+        /// heal sized on the old level, floor(30 % of M - H), is added after. 617 of 2220 became 1158 of 2443 (678 + 480;
+        /// the old order 1207). On the older tables it plays as status_phase.
+        Client172612006RescaleThenHeal = "client172612006_rescale_then_heal",
     }
 );
 calib_enum!(
@@ -29866,6 +29890,10 @@ impl BattleState {
     /// before). Four readings give that 1358 (this one; the max hitpoints' ratio rounded, then the heal; the same
     /// truncated, then the heal rounded; the heal first on the old level, then the ratio): Oracle's scenes at other
     /// hitpoints are queued.
+    ///
+    /// Under status.LEVEL_SET_PHASE = client172612006_rescale_then_heal on the 17.456 table
+    /// (`Calib::level_set_rescales_first`) the order turns: the hitpoints are rescaled first and the heal, sized on the
+    /// old level, is added after.
     fn level_up(&mut self, i: usize, gain: i32, heal_pct: i32) {
         let (card, from) = (self.ents.card[i], self.ents.level[i]);
         let cards = self.cfg.cards.clone();
@@ -29884,8 +29912,14 @@ impl BattleState {
         // to 12 and 13): 1188, 986, 784, 1107, 1172 and 1063 became 1369, 1214, 1058, 1306, 1357 and 1400; scaling first
         // and healing the new missing share gives 1370, 1214, 1059, 1308, 1358 and 1401.
         let (old_max, hp) = (self.ents.max_hp[i], self.ents.hp[i]);
+        // status.LEVEL_SET_PHASE = client172612006_rescale_then_heal (`Calib::level_set_rescales_first`): the heal is sized
+        // here, on the old level, and added after the rescale. Measured on client 17.456 (parity r116, 6 of 6 level sets
+        // in 42 recorded battles): 166, 1448, 1244, 617, 943 and 1401 of 2220 became 816 of 2687, 1824 of 2443, 1797 of
+        // 2687, 1158 of 2443, 1524 of 2687 and 2112 of 2959; the heal first gives 946, 1847, 1859, 1207, 1604 and 2193.
+        let rescale_first = self.cfg.calib.level_set_rescales_first();
+        let heal = (old_max - hp).max(0) * heal_pct / 100;
         #[cfg(not(clash_plant = "level_set_heals_after"))]
-        let healed = hp + (old_max - hp).max(0) * heal_pct / 100;
+        let healed = if rescale_first { hp } else { hp + heal };
         #[cfg(clash_plant = "level_set_heals_after")]
         let healed = hp; // PLANT: no heal before the level (the old reading heals after it, below).
         self.ents.level[i] = to;
@@ -29893,6 +29927,9 @@ impl BattleState {
         self.ents.damage[i] = cards.scaled(card, to, c.damage).expect("the level checked above");
         let hp = ((healed as i64) * (self.ents.max_hp[i] as i64) / (old_max.max(1) as i64)) as i32;
         self.ents.hp[i] = hp.min(self.ents.max_hp[i]);
+        if rescale_first {
+            self.ents.hp[i] = (self.ents.hp[i] + heal).min(self.ents.max_hp[i]);
+        }
         #[cfg(clash_plant = "level_set_heals_after")]
         {
             self.ents.hp[i] += (self.ents.max_hp[i] - self.ents.hp[i]) * heal_pct / 100;
