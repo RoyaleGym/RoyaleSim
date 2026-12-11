@@ -38,12 +38,15 @@
 //!   4. the mount's blow: under the candidate a tick later than under floor_from_creation, on the tick the 16.635 table
 //!      gives under both;
 //!   5. the Graveyard (a cast) puts its Skeletons down on the same ticks under both arms;
-//!   6. the arm reads by its ledger name and the shipped value is unchanged.
+//!   6. the arm reads by its ledger name and the shipped value is unchanged;
+//!   7. every table the ledger lists for cards.CARD_TABLE takes the lag under the candidate if and only if it is a
+//!      table of the 17.456 client (build 172612006; `CardTable::is_client_17456`), so a later content table of that
+//!      client that the predicate leaves out goes red here.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! made_action_clock`):
 //!   * `made_clock_from_made_tick` -- the candidate counts a made object's delays from the tick it is made, as
-//!     floor_from_creation: (1) to (4) and (6) go red, (5) stays green.
+//!     floor_from_creation: (1) to (4), (6) and (7) go red, (5) stays green.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -320,4 +323,33 @@ fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
     let mut c17 = c.clone();
     c17.card_table = T17;
     assert_eq!(c17.made_clock_lag(), 1, "on the 17.456 table it adds a tick");
+}
+
+// ---------------------------------------------------------------------------
+// (7) every table of the 17.456 client
+
+#[test]
+fn every_table_of_the_17456_client_takes_the_lag() {
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/calibration.json")).expect("the ledger");
+    let v: serde_json::Value = serde_json::from_str(&text).expect("the ledger is JSON");
+    let names: Vec<&str> = v["cards"]["CARD_TABLE"]["candidates"]
+        .as_array()
+        .expect("cards.CARD_TABLE lists its tables")
+        .iter()
+        .map(|n| n.as_str().expect("a table name"))
+        .collect();
+    let mut c = royalesim::state::Calib::shipped();
+    c.sub_tick_delay_rounding = CANDIDATE;
+    let mut of_17456 = 0;
+    for name in names {
+        let table = CardTable::from_calibration_name(name).unwrap_or_else(|| panic!("{name}: the ledger's table loads"));
+        // The 17.456 client's tables are build 172612006's: its first table and any later content table of it.
+        let want = name.starts_with("client172612006");
+        assert_eq!(table.is_client_17456(), want, "{name}: CardTable::is_client_17456");
+        c.card_table = table;
+        assert_eq!(c.made_clock_lag(), u32::from(want), "{name}: the candidate's lag");
+        of_17456 += usize::from(want);
+    }
+    // Vacuity: the ledger lists at least the 17.456 client's first table.
+    assert!(of_17456 >= 1, "no table of the 17.456 client in cards.CARD_TABLE's candidates");
 }

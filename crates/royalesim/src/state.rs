@@ -2451,31 +2451,31 @@ impl Calib {
 
     /// The ticks an object made during the tick (a death's scheduled area, the Little Prince's guard area, a thrown
     /// spear, a dismount's mount) adds to each of its delayed actions (actions.SUB_TICK_DELAY_ROUNDING): 1 under
-    /// client172612006_made_next_tick on the 17.456 table (cards.CARD_TABLE = client172612006), else 0. That client
-    /// starts such an object's clock on the tick after it is made (its first frame shows its whole LifeDuration), and
-    /// its table's delays are 50 ms shorter than 16.635's, so its actions keep the 16.635 ticks. An object a play casts
-    /// (the Graveyard, the Evo Zap) is not one: it steps on its cast tick and keeps floor(ms / TICK_MS). Read by
-    /// state.rs `phase_reap` (a death's scheduled area), `guard_release`, `guard_bind`, `dismount_pass` and combat.rs
-    /// `step_projectiles` (the spear's trail).
+    /// client172612006_made_next_tick on a table of the 17.456 client (`CardTable::is_client_17456`), else 0. That
+    /// client starts such an object's clock on the tick after it is made (its first frame shows its whole
+    /// LifeDuration), and its table's delays are 50 ms shorter than 16.635's, so its actions keep the 16.635 ticks. An
+    /// object a play casts (the Graveyard, the Evo Zap) is not one: it steps on its cast tick and keeps
+    /// floor(ms / TICK_MS). Read by state.rs `phase_reap` (a death's scheduled area), `guard_release`, `guard_bind`,
+    /// `dismount_pass` and combat.rs `step_projectiles` (the spear's trail).
     #[inline]
     pub fn made_clock_lag(&self) -> u32 {
         #[cfg(not(clash_plant = "made_clock_from_made_tick"))]
-        let lag = self.sub_tick_delay_rounding == SubTickDelayRounding::Client172612006MadeNextTick && self.card_table == CardTable::Client172612006;
+        let lag = self.sub_tick_delay_rounding == SubTickDelayRounding::Client172612006MadeNextTick && self.card_table.is_client_17456();
         #[cfg(clash_plant = "made_clock_from_made_tick")]
         let lag = false; // PLANT: the new arm counts a made object's delays from the tick it is made, as floor_from_creation.
         u32::from(lag)
     }
 
-    /// Does a hero's level set (state.rs `level_up`, the Hero Mini PEKKA's) rescale its hitpoints first and then add the
-    /// heal it sized on its old level (status.LEVEL_SET_PHASE = client172612006_rescale_then_heal on the 17.456 table,
-    /// cards.CARD_TABLE = client172612006)? Otherwise it heals first and rescales the healed hitpoints, as clients
-    /// 15.535.29 and 16.635 read. The 17.456 table's heal action carries its amount as a base value (BaseValue with
-    /// HealData, no level scaling) where 16.635's carried a plain Value; the client sizes it on the hitpoints before the
-    /// level set and lands it after the rescale. On the older tables the arm plays as status_phase.
+    /// Does a hero's level set (state.rs `level_up`, the Hero Mini PEKKA's) rescale its hitpoints first and then add
+    /// the heal it sized on its old level (status.LEVEL_SET_PHASE = client172612006_rescale_then_heal on a table of the
+    /// 17.456 client, `CardTable::is_client_17456`)? Otherwise it heals first and rescales the healed hitpoints, as
+    /// clients 15.535.29 and 16.635 read. The 17.456 table's heal action carries its amount as a base value (BaseValue
+    /// with HealData, no level scaling) where 16.635's carried a plain Value; the client sizes it on the hitpoints
+    /// before the level set and lands it after the rescale. On the older tables the arm plays as status_phase.
     #[inline]
     pub fn level_set_rescales_first(&self) -> bool {
         #[cfg(not(clash_plant = "level_set_heal_before_rescale"))]
-        let on = self.level_set_phase == LevelSetPhase::Client172612006RescaleThenHeal && self.card_table == CardTable::Client172612006;
+        let on = self.level_set_phase == LevelSetPhase::Client172612006RescaleThenHeal && self.card_table.is_client_17456();
         #[cfg(clash_plant = "level_set_heal_before_rescale")]
         let on = {
             let _ = self.level_set_phase;
@@ -2491,18 +2491,18 @@ impl Calib {
         matches!(self.spawned_first_step, SpawnedFirstStep::SameTick | SpawnedFirstStep::Client172612006BirthsUnseen)
     }
 
-    /// Does the creation-tick update of a released unit (a death spawn, a scheduled area's, a spell's or a Skeleton King's
-    /// released unit, the Hero Dark Prince's mount), a periodic emission and an Evo Skeletons copy leave out the units
-    /// made during the tick after its walk began (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen on the
-    /// 17.456 table, cards.CARD_TABLE = client172612006)? Then `BattleState::first_update` hides them from its target
-    /// pass and from both scans of its move step, and the tick's copies step apart: the reference engine registers a
-    /// unit made inside a pass with its visit at once over the tick's index as its pre-pass built it, which holds none
-    /// of the tick's newborns. Otherwise the update meets every unit on the board. On the older tables the arm plays as
-    /// client16402_same_tick.
+    /// Does the creation-tick update of a released unit (a death spawn, a scheduled area's, a spell's or a Skeleton
+    /// King's released unit, the Hero Dark Prince's mount), a periodic emission and an Evo Skeletons copy leave out the
+    /// units made during the tick after its walk began (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen on
+    /// the 17.456 client's tables, `CardTable::is_client_17456`)? Then `BattleState::first_update` hides them from its
+    /// target pass and from both scans of its move step, and the tick's copies step apart: the reference engine
+    /// registers a unit made inside a pass with its visit at once over the tick's index as its pre-pass built it, which
+    /// holds none of the tick's newborns. Otherwise the update meets every unit on the board. On the older tables the
+    /// arm plays as client16402_same_tick.
     #[inline]
     pub fn first_update_hides_births(&self) -> bool {
         #[cfg(not(clash_plant = "first_update_sees_births"))]
-        let on = self.spawned_first_step == SpawnedFirstStep::Client172612006BirthsUnseen && self.card_table == CardTable::Client172612006;
+        let on = self.spawned_first_step == SpawnedFirstStep::Client172612006BirthsUnseen && self.card_table.is_client_17456();
         #[cfg(clash_plant = "first_update_sees_births")]
         let on = {
             let _ = self.spawned_first_step;
@@ -2512,15 +2512,15 @@ impl Calib {
     }
 
     /// Does a projectile troop in its attack hold its target past its keep reach only once its hit has started
-    /// (targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started on the 17.456 table, cards.CARD_TABLE =
-    /// client172612006)? Then, while its cycle has not passed its first tick (attack progress mod HitSpeed at most one
-    /// tick), it keeps its target only within its keep reach and past it rescans (target.rs `holds_past_reach`), as
-    /// targeting.TOWER_HOLD_HIT_STARTED lets a crown tower. Otherwise it holds to + 500 at every cycle position. On the
-    /// older tables the arm plays as client_troop_in_attack.
+    /// (targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started on a table of the 17.456 client,
+    /// `CardTable::is_client_17456`)? Then, while its cycle has not passed its first tick (attack progress mod HitSpeed
+    /// at most one tick), it keeps its target only within its keep reach and past it rescans (target.rs
+    /// `holds_past_reach`), as targeting.TOWER_HOLD_HIT_STARTED lets a crown tower. Otherwise it holds to + 500 at
+    /// every cycle position. On the older tables the arm plays as client_troop_in_attack.
     #[inline]
     pub fn troop_hold_needs_hit_started(&self) -> bool {
         #[cfg(not(clash_plant = "troop_hold_ignores_hit_started"))]
-        let on = self.projectile_hold_scope == ProjectileHoldScope::Client172612006HitStarted && self.card_table == CardTable::Client172612006;
+        let on = self.projectile_hold_scope == ProjectileHoldScope::Client172612006HitStarted && self.card_table.is_client_17456();
         #[cfg(clash_plant = "troop_hold_ignores_hit_started")]
         let on = {
             let _ = self.projectile_hold_scope;
@@ -6742,6 +6742,22 @@ impl CardTable {
             CardTable::Client172612006Dec07 => "client172612006_20261207",
         }
     }
+
+    /// Is this a table of the 17.456 client (build 172612006)? The arms measured on that client's battles and gated on
+    /// its table (`Calib::made_clock_lag`, `level_set_rescales_first`, `first_update_hides_births`,
+    /// `troop_hold_needs_hit_started`) act on every table of that client and on no other: a content push of the client
+    /// carries the same rows: the 17.456 table (cards-172612006) and the Season 90 table (cards-172612006-20261207),
+    /// both on content 17.456.261210. The match names every table and has no catch-all, so a table added to
+    /// `CardTable` must be placed here before the crate builds.
+    pub fn is_client_17456(self) -> bool {
+        match self {
+            CardTable::Client172612006 => true,
+            // PLANT client17456_season90_table_left_out: the Season 90 table is left out, so the table-gated arms do
+            // nothing on it (the bush's goblins, the guard and the spear's trail a tick early, the old heal order).
+            CardTable::Client172612006Dec07 => cfg!(not(clash_plant = "client17456_season90_table_left_out")),
+            CardTable::Client15535 | CardTable::Client160402017Install | CardTable::Client160635007Nov03 => false,
+        }
+    }
 }
 
 /// THE CARD DATA A BATTLE RUNS (calibration cards.CLIENT16402_VALUES): `cards` itself under the
@@ -9791,14 +9807,15 @@ calib_enum!(
         FloorFromCreation = "floor_from_creation",
         /// ceil(ms / TICK_MS).
         CeilToTick = "ceil_to_tick",
-        /// floor(ms / TICK_MS) for an object a play casts; on the 17.456 table (cards.CARD_TABLE = client172612006) an
-        /// object made during the tick counts its delayed actions from the tick after it is made, one tick more
-        /// (`Calib::made_clock_lag`): a death's scheduled area (the Suspicious Bush's), the Little Prince's guard, the
-        /// Evo Elite Barbarians' spear trail and the Hero Dark Prince's mount blow. Measured on client 17.456 (parity
-        /// r115, 42 recorded battles): the bush's goblins at 575 and 625 ms on the death tick + 12 and + 13 (18 of 18
-        /// deaths), the guard at 800 ms on the press's first frame + 17 (43 of 43), the spear's trail at 150 and 310 ms
-        /// on its steps 4 and 7 (5 of 5); a cast's Graveyard and Evo Zap act on floor(ms / TICK_MS) as before. The 17.456
-        /// export shortened each of those delays by 50 ms, so the client keeps the 16.635 ticks.
+        /// floor(ms / TICK_MS) for an object a play casts; on a table of the 17.456 client
+        /// (`CardTable::is_client_17456`) an object made during the tick counts its delayed actions from the tick after
+        /// it is made, one tick more (`Calib::made_clock_lag`): a death's scheduled area (the Suspicious Bush's), the
+        /// Little Prince's guard, the Evo Elite Barbarians' spear trail and the Hero Dark Prince's mount blow. Measured
+        /// on client 17.456 (parity r115, 42 recorded battles): the bush's goblins at 575 and 625 ms on the death
+        /// tick + 12 and + 13 (18 of 18 deaths), the guard at 800 ms on the press's first frame + 17 (43 of 43), the
+        /// spear's trail at 150 and 310 ms on its steps 4 and 7 (5 of 5); a cast's Graveyard and Evo Zap act on
+        /// floor(ms / TICK_MS) as before. The 17.456 export shortened each of those delays by 50 ms, so the client
+        /// keeps the 16.635 ticks.
         Client172612006MadeNextTick = "client172612006_made_next_tick",
     }
 );
