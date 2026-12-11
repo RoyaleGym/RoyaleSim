@@ -3327,14 +3327,40 @@ pub struct SpearDef {
 }
 
 /// One bomb of the barrage: its point and when it lands.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct BarrageBomb {
     /// x, SUBTILES, absolute (not mirrored for side 1).
     pub x: i32,
     /// How far ahead of the cannon, SUBTILES, toward the enemy.
     pub ahead: i32,
-    /// The area object's LifeDuration, ms: the bomb's clock.
+    /// The area object's LifeDuration, ms: the bomb's clock where its area drops the shot itself (`drop` None).
     pub life_ms: i32,
+    /// THE DROP (client 17.456.261210 on, cannon_ev1.toml; tools/extract_cards.py `barrage_drop`): the bomb's area
+    /// shows its crosshair and drops its shot `drop_ms` into its life through a flight area of its own, which lives
+    /// `flight_ms` and whose start drops the shot (the ActionCannonProjectileSpawn the area itself ran before).
+    /// None on every earlier table, whose bomb area drops its shot as it starts.
+    pub drop: Option<BarrageDrop>,
+}
+
+/// A barrage bomb's drop through a flight area (`BarrageBomb::drop`): the ActionGroup delay of the flight area's
+/// spawn, and that area's LifeDuration, ms. The loader holds `drop_ms + flight_ms` to the bomb area's LifeDuration.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct BarrageDrop {
+    pub drop_ms: i32,
+    pub flight_ms: i32,
+}
+
+impl std::fmt::Debug for BarrageBomb {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // The snapshot fingerprint hashes this representation: the drop is printed only where the table carries one
+        // (the 17.456.261210 content on), so no earlier table's fingerprint moves.
+        let mut d = f.debug_struct("BarrageBomb");
+        d.field("x", &self.x).field("ahead", &self.ahead).field("life_ms", &self.life_ms);
+        if let Some(drop) = &self.drop {
+            d.field("drop", drop);
+        }
+        d.finish()
+    }
 }
 
 /// THE EVO CANNON'S BARRAGE (cannon_ev1.toml: ActionCannonBarrage and its bombs). Every bomb is an ordinary spell
@@ -7042,6 +7068,11 @@ struct RawBarrageBomb {
     h: i32,
     v: i32,
     life_ms: i32,
+    /// 17.456.261210 on (`barrage_drop`): the flight area's spawn delay and its LifeDuration. Absent before.
+    #[serde(default)]
+    drop_ms: Option<i32>,
+    #[serde(default)]
+    flight_life_ms: Option<i32>,
 }
 
 #[derive(Deserialize)]
@@ -7149,7 +7180,14 @@ fn barrage_of(b: &RawBarrage, buffs: &mut BuffTable) -> Result<BarrageDef, Strin
             if x.life_ms <= 0 {
                 return Err(format!("a barrage bomb with LifeDuration {}", x.life_ms));
             }
-            Ok(BarrageBomb { x: milli(x.h * BARRAGE_OFFSET_UNIT), ahead: milli(x.v * BARRAGE_OFFSET_UNIT), life_ms: x.life_ms })
+            // THE DROP (17.456.261210 on): a flight area spawned `drop_ms` into the bomb area's life drops the shot and
+            // lives the rest of it, so the two end together; a drop of any other shape is refused.
+            let drop = match (x.drop_ms, x.flight_life_ms) {
+                (None, None) => None,
+                (Some(d), Some(fl)) if d > 0 && fl > 0 && d + fl == x.life_ms => Some(BarrageDrop { drop_ms: d, flight_ms: fl }),
+                (d, fl) => return Err(format!("a barrage bomb dropping at {d:?} ms through a flight of {fl:?} ms in an area of {} ms; its drop and its flight end with its area", x.life_ms)),
+            };
+            Ok(BarrageBomb { x: milli(x.h * BARRAGE_OFFSET_UNIT), ahead: milli(x.v * BARRAGE_OFFSET_UNIT), life_ms: x.life_ms, drop })
         })
         .collect::<Result<Vec<_>, String>>()?;
     Ok(BarrageDef {
@@ -7614,7 +7652,6 @@ pub const UNMODELLED_KEYS: &[(&str, &str)] = &[
     ("hero_forms[].ability.effect.return", "the Hero Mega Minion's warp back on its target's death; unmeasured"),
     // 17.456.261210 (the 2026-12-10 content).
     ("evolutions[].evo_ram.follow_up", "the Evo Battle Ram's charge hits after its first deal DamageSpecialOverride; unmodelled: each deals its charge damage"),
-    ("evolutions[].evo_barrage.bombs[].drop_ms", "an Evo Cannon bomb's shot is dropped this far into its area's life (a crosshair until then); its clock, the area's life, is read"),
 ];
 
 /// Every (record, path) of `UNMODELLED_KEYS` that `file` carries with a value other than null or false.

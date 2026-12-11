@@ -13675,6 +13675,11 @@ impl Calib {
         // from its deploy's end. Its one_clock_row_lifetime rival (the kill on the LifeTime too) is listed, not run; every
         // older table gives the two one number.
         only(&v, &["spawner", "ICE_CUBE_TWO_CLOCKS", "value"], "client17456_kill_from_creation_drain_from_deploy_end")?;
+        // spells.BARRAGE_DROP_LAG (client 17.456.261210 on; card.rs `BarrageDrop`, `barrage_spells`): an Evo Cannon bomb
+        // that drops its shot through a flight area lands the drop's whole ticks after the bomb area's start would have
+        // dropped it, with no update more for the flight area's own start. Its one_update rival is listed, not run; no
+        // older table drops a shot through a flight area.
+        only(&v, &["spells", "BARRAGE_DROP_LAG", "value"], "none")?;
         // THE EVO ARCHER QUEEN'S ONE-ARM KEYS (the Season 90 table; card.rs `SquadCloakDef`; `press_ability_button`,
         // `fire_ability`, `BattleState::try_new`; formation.rs `stagger_ms`): each the reading the rows and the measured
         // analogues argue for, unmeasured until a capture of that content; the other candidates are listed, not run.
@@ -48739,15 +48744,31 @@ fn fingerprint_debug<T: std::fmt::Debug>(v: &T) -> u64 {
 /// x (not mirrored for side 1) and y = the cannon's y plus the bomb's offset toward the enemy (minus for side 1),
 /// landing LifeDuration / TICK_MS + `BARRAGE_LAND_EXTRA_TICKS` ticks after the cannon's first frame. Measured on client
 /// 15.535.29 (3 runs, both sides). Its damage is the one-hit buff's, level-scaled (281 at level 11, measured).
+///
+/// A BOMB THAT DROPS ITS SHOT THROUGH A FLIGHT AREA (card.rs `BarrageDrop`, the 17.456.261210 content on): its shot
+/// starts the drop's whole ticks later than its area's own start would drop it, and falls over its flight area's
+/// whole ticks, so it lands drop_ms / TICK_MS + flight_ms / TICK_MS + `BARRAGE_LAND_EXTRA_TICKS` ticks after the
+/// cannon's first frame (spells.BARRAGE_DROP_LAG = none: the flight area's start runs the drop's ticks after the bomb
+/// area's start, not one update more). 44, 40 and 42 ticks for the 2050, 1850 and 1950 ms areas (750 + 1300, 1100 and
+/// 1200), 15 more than the 29, 25 and 27 of the areas that dropped their shots as they started. Not measured.
 pub fn barrage_spells(cards: &CardDb, calib: &Calib, b: &crate::card::BarrageDef, team: Team, card: u16, level: i32, at: Vec2) -> Vec<Spell> {
     let Some(SpellShape::Projectile { hit: Some(h), .. }) = Some(&b.shot.shape) else { return Vec::new() };
     let damage = cards.scaled(card, level, h.damage).expect("the cannon's level is validated at the play");
     let fwd = spell::forward_dy(team);
+    let tick = calib.tick_ms.max(1);
     b.bombs
         .iter()
         .map(|k| {
             let pos = Vec2::new(k.x, at.y + fwd * k.ahead);
-            let ticks = k.life_ms / calib.tick_ms.max(1) + BARRAGE_LAND_EXTRA_TICKS;
+            let ticks = match k.drop {
+                // PLANT (tests/evo_cannon_drop.rs) barrage_drop_delay_unread: the drop's delay is not read, so the shot
+                // falls over its flight area from the barrage on, as an area that drops its shot as it starts.
+                #[cfg(not(clash_plant = "barrage_drop_delay_unread"))]
+                Some(d) => d.drop_ms / tick + d.flight_ms / tick + BARRAGE_LAND_EXTRA_TICKS,
+                #[cfg(clash_plant = "barrage_drop_delay_unread")]
+                Some(d) => d.flight_ms / tick + BARRAGE_LAND_EXTRA_TICKS,
+                None => k.life_ms / tick + BARRAGE_LAND_EXTRA_TICKS,
+            };
             Spell { team, card, level, damage, pulse: 0, motion: spell::SpellMotion::Flight { pos, aim: pos, frac: Vec2::default(), delay_ms: ticks * calib.tick_ms }, depth: 0, flown: 0, uid: 0 }
         })
         .collect()
