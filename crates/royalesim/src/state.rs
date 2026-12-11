@@ -2363,6 +2363,10 @@ pub struct Calib {
     /// 20; the default is the old arm, `StatusPhase`, what a battle saved before it ran.
     #[serde(default = "level_set_phase_default")]
     pub level_set_phase: LevelSetPhase,
+    /// status.LEVEL_SET_HEAL_ORDER (the order of the heal and the rescale in the hero's level set, `level_up`). Added
+    /// after SNAPSHOT_FORMAT 20; the default is the old arm, `HealThenRescale`, what a battle saved before it ran.
+    #[serde(default = "level_set_heal_order_default")]
+    pub level_set_heal_order: LevelSetHealOrder,
     /// spells.CAPTURE_TARGETABILITY (an Evo Giant Snowball's joined captive as a target). Added after SNAPSHOT_FORMAT 20;
     /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub capture_targetability: CaptureTargetability,
@@ -2467,20 +2471,27 @@ impl Calib {
     }
 
     /// Does a hero's level set (state.rs `level_up`, the Hero Mini PEKKA's) rescale its hitpoints first and then add
-    /// the heal it sized on its old level (status.LEVEL_SET_PHASE = client172612006_rescale_then_heal on a table of the
-    /// 17.456 client, `CardTable::is_client_17456`)? Otherwise it heals first and rescales the healed hitpoints, as
-    /// clients 15.535.29 and 16.635 read. The 17.456 table's heal action carries its amount as a base value (BaseValue
-    /// with HealData, no level scaling) where 16.635's carried a plain Value; the client sizes it on the hitpoints
-    /// before the level set and lands it after the rescale. On the older tables the arm plays as status_phase.
+    /// the heal it sized on its old level (status.LEVEL_SET_HEAL_ORDER = client172612006_rescale_then_heal on a table
+    /// of the 17.456 client, `CardTable::is_client_17456`)? Otherwise it heals first and rescales the healed hitpoints,
+    /// as clients 15.535.29 and 16.635 read. The order holds in either phase status.LEVEL_SET_PHASE picks: in the
+    /// Status phase on the hitpoints the last tick left, or after the tick's hits on what they left. The 17.456 table's
+    /// heal action carries its amount as a base value (BaseValue with HealData, no level scaling) where 16.635's
+    /// carried a plain Value; the client sizes it on the hitpoints before the level set and lands it after the rescale.
+    /// On the older tables the arm plays as heal_then_rescale.
     #[inline]
     pub fn level_set_rescales_first(&self) -> bool {
-        #[cfg(not(clash_plant = "level_set_heal_before_rescale"))]
-        let on = self.level_set_phase == LevelSetPhase::Client172612006RescaleThenHeal && self.card_table.is_client_17456();
+        #[cfg(not(any(clash_plant = "level_set_heal_before_rescale", clash_plant = "level_set_order_tied_to_phase")))]
+        let on = self.level_set_heal_order == LevelSetHealOrder::Client172612006RescaleThenHeal && self.card_table.is_client_17456();
         #[cfg(clash_plant = "level_set_heal_before_rescale")]
         let on = {
-            let _ = self.level_set_phase;
-            false // PLANT: the new arm heals first and rescales the healed hitpoints, as status_phase does.
+            let _ = self.level_set_heal_order;
+            false // PLANT: the new arm heals first and rescales the healed hitpoints, as heal_then_rescale does.
         };
+        // PLANT: the order turns only in the Status phase, as when it was a status.LEVEL_SET_PHASE arm.
+        #[cfg(clash_plant = "level_set_order_tied_to_phase")]
+        let on = self.level_set_heal_order == LevelSetHealOrder::Client172612006RescaleThenHeal
+            && self.card_table.is_client_17456()
+            && self.level_set_phase == LevelSetPhase::StatusPhase;
         on
     }
 
@@ -3455,6 +3466,10 @@ fn delayed_play_hand_default() -> DelayedPlayHand {
 
 fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
+}
+
+fn level_set_heal_order_default() -> LevelSetHealOrder {
+    LevelSetHealOrder::HealThenRescale
 }
 
 
@@ -4520,11 +4535,22 @@ calib_enum!(
         /// the level set waits for the tick's hits and runs at the head of its Reap (`late_level_sets`), its heal and
         /// rescale on what the hits left. A hero those hits killed takes none.
         Client16635AfterHits = "client16635_after_hits",
+    }
+);
+calib_enum!(
+    /// status.LEVEL_SET_HEAL_ORDER -- the order of the heal and the rescale in a hero's level set (state.rs `level_up`,
+    /// the Hero Mini PEKKA's), in whichever phase status.LEVEL_SET_PHASE runs it
+    LevelSetHealOrder {
+        /// The engine's, and clients 15.535.29's and 16.635's: the heal first, `heal_pct` of what the hero misses at
+        /// its old level, then the healed hitpoints kept in proportion to the new max,
+        /// floor((H + floor((M - H) x 30 / 100)) x M' / M).
+        HealThenRescale = "heal_then_rescale",
         /// Client 17.456 (parity r116, 42 recorded 17.456 battles: 6 of 6 Hero Mini PEKKA level sets, +1 to +3 levels,
-        /// each exact and each apart from the old order's): as status_phase, the level set runs in the Status phase; on the
-        /// 17.456 table (`Calib::level_set_rescales_first`) the hitpoints are rescaled first, floor(H x M' / M), and the
-        /// heal sized on the old level, floor(30 % of M - H), is added after. 617 of 2220 became 1158 of 2443 (678 + 480;
-        /// the old order 1207). On the older tables it plays as status_phase.
+        /// each exact and each apart from the old order's): on a table of the 17.456 client
+        /// (`Calib::level_set_rescales_first`) the hitpoints are rescaled first, floor(H x M' / M), and the heal sized
+        /// on the old level, floor((M - H) x 30 / 100), is added after. 617 of 2220 became 1158 of 2443 (678 + 480; the
+        /// old order 1207). On the older tables it plays as heal_then_rescale. The phase stays
+        /// status.LEVEL_SET_PHASE's.
         Client172612006RescaleThenHeal = "client172612006_rescale_then_heal",
     }
 );
@@ -13698,6 +13724,7 @@ impl Calib {
             ghost_pair_hidden: pick(&v, &["targeting", "GHOST_PAIR_HIDDEN", "value"], GhostPairHidden::from_calibration_name)?,
             capture_targetability: pick(&v, &["spells", "CAPTURE_TARGETABILITY", "value"], CaptureTargetability::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
+            level_set_heal_order: pick(&v, &["status", "LEVEL_SET_HEAL_ORDER", "value"], LevelSetHealOrder::from_calibration_name)?,
             fireworks_schedule: pick(&v, &["spells", "FIREWORKS_SCHEDULE", "value"], FireworksSchedule::from_calibration_name)?,
             crown_pulse_share: pick(&v, &["status", "CROWN_PULSE_SHARE", "value"], CrownPulseShare::from_calibration_name)?,
             kill_heal_size_level: pick(&v, &["combat", "KILL_HEAL_SIZE_LEVEL", "value"], KillHealSizeLevel::from_calibration_name)?,
@@ -30011,9 +30038,9 @@ impl BattleState {
     /// truncated, then the heal rounded; the heal first on the old level, then the ratio): Oracle's scenes at other
     /// hitpoints are queued.
     ///
-    /// Under status.LEVEL_SET_PHASE = client172612006_rescale_then_heal on the 17.456 table
+    /// Under status.LEVEL_SET_HEAL_ORDER = client172612006_rescale_then_heal on a table of the 17.456 client
     /// (`Calib::level_set_rescales_first`) the order turns: the hitpoints are rescaled first and the heal, sized on the
-    /// old level, is added after.
+    /// old level, is added after. The phase (status.LEVEL_SET_PHASE) picks only which hitpoints it reads.
     fn level_up(&mut self, i: usize, gain: i32, heal_pct: i32) {
         let (card, from) = (self.ents.card[i], self.ents.level[i]);
         let cards = self.cfg.cards.clone();
@@ -30032,10 +30059,11 @@ impl BattleState {
         // to 12 and 13): 1188, 986, 784, 1107, 1172 and 1063 became 1369, 1214, 1058, 1306, 1357 and 1400; scaling first
         // and healing the new missing share gives 1370, 1214, 1059, 1308, 1358 and 1401.
         let (old_max, hp) = (self.ents.max_hp[i], self.ents.hp[i]);
-        // status.LEVEL_SET_PHASE = client172612006_rescale_then_heal (`Calib::level_set_rescales_first`): the heal is sized
-        // here, on the old level, and added after the rescale. Measured on client 17.456 (parity r116, 6 of 6 level sets
-        // in 42 recorded battles): 166, 1448, 1244, 617, 943 and 1401 of 2220 became 816 of 2687, 1824 of 2443, 1797 of
-        // 2687, 1158 of 2443, 1524 of 2687 and 2112 of 2959; the heal first gives 946, 1847, 1859, 1207, 1604 and 2193.
+        // status.LEVEL_SET_HEAL_ORDER = client172612006_rescale_then_heal (`Calib::level_set_rescales_first`): the heal
+        // is sized here, on the old level, and added after the rescale. Measured on client 17.456 (parity r116, 6 of 6
+        // level sets in 42 recorded battles): 166, 1448, 1244, 617, 943 and 1401 of 2220 became 816 of 2687, 1824 of
+        // 2443, 1797 of 2687, 1158 of 2443, 1524 of 2687 and 2112 of 2959; the heal first gives 946, 1847, 1859, 1207,
+        // 1604 and 2193.
         let rescale_first = self.cfg.calib.level_set_rescales_first();
         let heal = (old_max - hp).max(0) * heal_pct / 100;
         #[cfg(not(clash_plant = "level_set_heals_after"))]
@@ -48940,6 +48968,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, parity bk (the Barbarian King, client 17.456): WarpBoard gained pulls and rages (serde default empty,
 ///    skipped when empty, written only by a Barbarian King's button and rage quest, hashed only when not empty), and the
 ///    ledger's arc-pull keys are one-arm keys with no Calib field, so a blob saved before them loads and hashes as it did.
+/// 20, unchanged, parity r116 (status.LEVEL_SET_HEAL_ORDER): Calib gained level_set_heal_order (serde default the old
+///    arm, heal_then_rescale), no new state, so a blob saved before it deserializes and hashes as it did. migrate_v3
+///    runs a migrated battle at the old arm.
 /// 20, unchanged, a splash shot's own layers and pushback (card.rs `ShotSplashDef`): Projectile gained push (serde default
 ///    None, skipped when None, set only on a shot whose row pushes, the Goblin Rocket Silo's rocket, hashed only when set),
 ///    so a blob saved before it deserializes and hashes as it did. CardDef gained shot_splash (the post-format-3 tail; Some
@@ -50074,6 +50105,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("delayed_play_hand".into(), serde_json::to_value(DelayedPlayHand::CyclesAtRun).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
+    // status.LEVEL_SET_HEAL_ORDER: a format-3 battle ran its old arm.
+    sh.insert("level_set_heal_order".into(), serde_json::to_value(LevelSetHealOrder::HealThenRescale).map_err(|e| e.to_string())?);
     // combat.COLLISION_HITS: a format-3 battle ran its old arm.
     sh.insert("collision_hits".into(), serde_json::to_value(CollisionHits::EveryUnitInReach).map_err(|e| e.to_string())?);
     // placement.TAP_REFUSAL: a format-3 battle ran its old arm.
