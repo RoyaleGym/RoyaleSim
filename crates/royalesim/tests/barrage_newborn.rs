@@ -13,14 +13,16 @@
 //! victims are the units the impact found, before the landing tick's new units are there.
 //!
 //! THE SCENE: the 17.456 table under its own arms, the cannon at level 16 and the troops at 15 (the set's levels), points
-//! as placed. A Blue Evo Cannon is played on I on (9000, 9500): its 1100 ms bomb of the far row stands on (9000, 18000)
-//! and lands on the tick call I + 25 (the frame I + 26). A Red Firecracker played on I + 10 on (7500, 19500), 2,121 from
-//! the bomb, stands in deploy state through the landing (the control). A second Red Firecracker, the newborn, is played
-//! on I + 25 on (10500, 19500), 2,121 on the other side, so that it appears in that very tick call's Spawn phase, the
-//! bomb's landing tick: the set's own geometry, (1500, 1500) off the bomb.
+//! as placed. A Blue Evo Cannon is played on I on (9000, 9500): its fast bomb of the far row stands on (9000, 18000).
+//! On the table's 17.456.261210 content that bomb drops through its flight area (750 ms in, then 1100 ms; RoyaleSim
+//! 0.1.70, tests/evo_cannon_drop.rs) and lands on the tick call I + 40 (the frame I + 41); on the recorded battles'
+//! earlier content it landed on I + 25 (the frame I + 26). A Red Firecracker played on I + 25 on (7500, 19500), 2,121
+//! from the bomb, stands in deploy state through the landing (the control). A second Red Firecracker, the newborn, is
+//! played on I + 40 on (10500, 19500), 2,121 on the other side, so that it appears in that very tick call's Spawn phase,
+//! the bomb's landing tick: the set's own geometry, (1500, 1500) off the bomb.
 //!
 //! WHAT IS PINNED (the bomb's 102 at the level-16 ladder is 417; a level-15 Firecracker has 442):
-//!   1. under client172612006_newborn_unseen the newborn keeps its 442 and its point through I + 31, and the control
+//!   1. under client172612006_newborn_unseen the newborn keeps its 442 and its point through I + 46, and the control
 //!      loses 417 on the landing call: the set's Firecracker;
 //!   2. under client16635_before_attack (the shipped arm) both lose 417 on the landing call and the newborn is pushed off
 //!      its point;
@@ -47,8 +49,11 @@ const NEWBORN: (i32, i32) = (10500, 19500);
 /// A level-15 Firecracker's hitpoints, and the barrage bomb's damage at level 16 (102 x 409 %).
 const FULL: i32 = 442;
 const BOMB: i32 = 417;
-/// The tick call (counted from the cannon's play) the 1100 ms bomb lands in: the frame I + 26.
-const LANDING: u32 = 25;
+/// The tick call (counted from the cannon's play) the far row's fast bomb lands in on the 17.456.261210 table: the frame
+/// I + 41 (its 750 ms drop and 1100 ms flight; tests/evo_cannon_drop.rs).
+const LANDING: u32 = 40;
+/// The tick call the control is played in: 15 calls before the landing, so it is still deploying when the bomb lands.
+const CONTROL_PLAY: u32 = LANDING - 15;
 
 fn n(x: i32, y: i32) -> Vec2 {
     Vec2::new(x * K, y * K)
@@ -58,7 +63,7 @@ struct Seen {
     /// The control's and the newborn's hitpoints before and after the landing call.
     control: (i32, i32),
     newborn: (i32, i32),
-    /// The newborn's hitpoints and point after the call I + 31, or None if it died.
+    /// The newborn's hitpoints and point after the call I + 46, or None if it died.
     after: Option<(i32, Vec2)>,
     /// The newborn appeared in the landing call (its Spawn phase ran in it).
     born_on_landing: bool,
@@ -83,7 +88,7 @@ fn scene(arm: BarrageLandingPhase) -> Seen {
     past_deploy_lockout(&mut s);
     let play = s.tick_count();
     s.spawn_unit(Team::Blue, "Cannon_EV1", n(CANNON.0, CANNON.1), None).expect("the Evo Cannon");
-    while s.tick_count() < play + 10 {
+    while s.tick_count() < play + CONTROL_PLAY {
         s.tick();
     }
     s.spawn_unit(Team::Red, "Firecracker", n(CONTROL.0, CONTROL.1), None).expect("the control");

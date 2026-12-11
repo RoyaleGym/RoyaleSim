@@ -393,14 +393,28 @@ def test_every_evolution_of_the_table_loads(over, file_name, embedded, count):
     b.reset(9, [deck, deck], 0, 100, [10000, 10000], None, [], forms=[[1, 0, 0, 0, 0, 0, 0, 0], []])
 
 
+#: The nine arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69: the first two; 0.1.71: the
+#: other seven); tests/test_client_arms.py pins them one by one.
+MEASURED_17456 = {k: json.dumps(v) for k, v in {
+    "combat.LOST_TARGET_SHOT": "client172612006_kept_point",
+    "combat.STRAIGHT_SHOT_RANGE_END": "client172612006_spark_aim_tested",
+    "spells.BARRAGE_LANDING_PHASE": "client172612006_newborn_unseen",
+    "spawner.SCHEDULED_UNIT_FIRST_UPDATE": "client172612006_start_of_tick",
+    "combat.RETARGET_WAIT_WHILE_HELD": "client172612006_hold_first_at_loss",
+    "actions.SUB_TICK_DELAY_ROUNDING": "client172612006_made_next_tick",
+    "status.LEVEL_SET_HEAL_ORDER": "client172612006_rescale_then_heal",
+    "targeting.PROJECTILE_HOLD_SCOPE": "client172612006_hit_started",
+    "spawner.SPAWNED_FIRST_STEP": "client172612006_births_unseen",
+}.items()}
+
+
 def test_the_17456_client_runs_its_table_under_per_pulse():
     """THE 17.456 CLIENT (client_arms("17.456"): its table, client172612006, and status.BUFF_PULSE_AMOUNT = per_pulse,
     which its per-hit buffs need): the card ids of the 16.635 table with the Barbarian King appended; a battle resets
     under its arms and is refused on its table under the shipped pulse arm."""
     over = royalesim.client_arms("17.456")
     assert over == {KEY: json.dumps("client172612006"), "status.BUFF_PULSE_AMOUNT": json.dumps("per_pulse"),
-            "combat.LOST_TARGET_SHOT": json.dumps("client172612006_kept_point"),
-            "combat.STRAIGHT_SHOT_RANGE_END": json.dumps("client172612006_spark_aim_tested")}
+                    **MEASURED_17456}
 
     def names(o: dict) -> list[str]:
         b = royalesim.Battle(None, SLOTS, calibration_overrides=o)
@@ -425,8 +439,7 @@ def test_the_17456_20261207_client_runs_its_table_under_per_pulse():
     arms, and in another table's Battle is refused naming that remedy."""
     over = royalesim.client_arms("17.456-20261207")
     assert over == {KEY: json.dumps("client172612006_20261207"), "status.BUFF_PULSE_AMOUNT": json.dumps("per_pulse"),
-            "combat.LOST_TARGET_SHOT": json.dumps("client172612006_kept_point"),
-            "combat.STRAIGHT_SHOT_RANGE_END": json.dumps("client172612006_spark_aim_tested")}
+                    **MEASURED_17456}
 
     def names(o: dict) -> list[str]:
         b = royalesim.Battle(None, SLOTS, calibration_overrides=o)

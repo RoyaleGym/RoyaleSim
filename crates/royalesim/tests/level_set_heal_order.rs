@@ -36,14 +36,19 @@
 //!      no other, and it turns under either phase;
 //!   5. on the 17.456 table under the candidate, a Knight's blow on the level set's tick: status_phase rescales and
 //!      heals on H and takes the blow off the result, client16635_after_hits takes the blow first and rescales and heals
-//!      on what it left (the candidate's order in both phases, apart from the old order's).
+//!      on what it left (the candidate's order in both phases, apart from the old order's);
+//!   6. the Season 90 table (cards-172612006-20261207, the same client's rows): each of the six level sets leaves the
+//!      client's level, max and hitpoints under the candidate and the old order's under heal_then_rescale, as on the
+//!      17.456 table.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! level_set_heal_order`):
 //!   * `level_set_heal_before_rescale` -- the candidate heals first and rescales the healed hitpoints, as
-//!     heal_then_rescale: (1), (4) and (5) go red, (2) and (3) stay green.
+//!     heal_then_rescale: (1), (4), (5) and (6) go red, (2) and (3) stay green.
 //!   * `level_set_order_tied_to_phase` -- the order turns only in the Status phase, as when it was a
-//!     status.LEVEL_SET_PHASE arm: (4) and (5) go red, (1), (2) and (3) stay green.
+//!     status.LEVEL_SET_PHASE arm: (4) and (5) go red, (1), (2), (3) and (6) stay green.
+//!   * `client17456_season90_table_left_out` -- `CardTable::is_client_17456` leaves the Season 90 table out: (4) and (6)
+//!     go red, (1), (2), (3) and (5) stay green.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -57,6 +62,7 @@ use royalesim::{EntityId, Team};
 const SHIPPED: LevelSetHealOrder = LevelSetHealOrder::HealThenRescale;
 const CANDIDATE: LevelSetHealOrder = LevelSetHealOrder::Client172612006RescaleThenHeal;
 const T17: CardTable = CardTable::Client172612006;
+const T90: CardTable = CardTable::Client172612006Dec07;
 const T16: CardTable = CardTable::Client160635007Nov03;
 
 const DECK: [&str; 8] = ["MiniPekka", "Knight", "Archer", "Giant", "Musketeer", "HogRider", "Fireball", "Zap"];
@@ -262,8 +268,8 @@ fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
         }
         of_17456 += usize::from(want);
     }
-    // Vacuity: the ledger lists at least the 17.456 client's first table.
-    assert!(of_17456 >= 1, "no table of the 17.456 client in cards.CARD_TABLE's candidates");
+    // Vacuity: the ledger lists both tables of the 17.456 client, its first one and the Season 90 one.
+    assert_eq!(of_17456, 2, "the 17.456 client's two tables in cards.CARD_TABLE's candidates");
 }
 
 /// (5) Plants: level_set_heal_before_rescale, level_set_order_tied_to_phase.
@@ -289,4 +295,17 @@ fn the_order_holds_in_either_phase_on_a_blow_on_the_level_tick() {
         assert_ne!(late.after.0, heal_then_rescale(h - x, m0, m1), "the orders agree after the blow ({wait})");
     }
     assert!(on_tick > 0, "no wait put the Knight's blow on the level set's tick");
+}
+
+/// (6) Plants: level_set_heal_before_rescale, client17456_season90_table_left_out.
+#[test]
+fn on_the_season_90_table_the_six_level_sets_leave_the_clients_hitpoints() {
+    assert_eq!(T90.calibration_name(), "client172612006_20261207");
+    for ((h, wait, level, max, hp), old) in CLIENT.into_iter().zip(OLD_ORDER) {
+        let [before, after] = level_set(T90, CANDIDATE, wait, h);
+        assert_eq!(before, (16, 2220, h), "Season 90, {h}: still level 16 with its hitpoints on P + 3");
+        assert_eq!(after, (level, max, hp), "Season 90, {h}: rescaled to {max}, then 30 % of what it missed at 2220");
+        let [_, shipped] = level_set(T90, SHIPPED, wait, h);
+        assert_eq!(shipped, (level, max, old), "Season 90, {h}: heal_then_rescale keeps the old order");
+    }
 }

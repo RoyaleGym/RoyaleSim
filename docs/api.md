@@ -195,11 +195,28 @@ ValueError naming `EVO_CHAMPION_SLOT_TRANSFORM_ENABLED`.
 RoyaleSim 0.1.62: `client_arms("15.535.29")` and `client_arms("16.402")` raise ValueError, and so does an override
 that names a removed value whose engine branch is gone (the error names the value that remains).
 `client_arms("16.635")` is `{}`. `client_arms("17.456")` selects the 17.456 client's table, the pulse arm its
-per-hit buffs need and the two arms measured on that client's battles: `combat.LOST_TARGET_SHOT =
-"client172612006_kept_point"` (a Firecracker's swing that lost its target keeps going when another unit takes the
-target's slot, and shoots and recoils from the point the target held) and `combat.STRAIGHT_SHOT_RANGE_END =
-"client172612006_spark_aim_tested"` (her spark tests the step that reaches its aim point). Its other mechanics are the
-ledger's. `client_arms("17.456-20261207")` does the same with the table of that client's Season 90 content (2026-12-07).
+per-hit buffs need and the nine arms measured on that client's battles:
+
+- `combat.LOST_TARGET_SHOT = "client172612006_kept_point"`: a Firecracker's swing that lost its target keeps going
+  when another unit takes the target's slot, and shoots and recoils from the point the target held;
+- `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"`: her spark tests the step that reaches its aim
+  point;
+- `spells.BARRAGE_LANDING_PHASE = "client172612006_newborn_unseen"`: an Evo Cannon's bomb does not reach a unit that
+  appears on the tick it lands;
+- `spawner.SCHEDULED_UNIT_FIRST_UPDATE = "client172612006_start_of_tick"`: a Graveyard Skeleton's first update meets
+  the other units where they stood at the start of its tick;
+- `combat.RETARGET_WAIT_WHILE_HELD = "client172612006_hold_first_at_loss"`: a unit stunned on the tick its target dies
+  waits one tick longer after the stun;
+- `actions.SUB_TICK_DELAY_ROUNDING = "client172612006_made_next_tick"`: an object made during a tick counts its delayed
+  actions from the next tick;
+- `status.LEVEL_SET_HEAL_ORDER = "client172612006_rescale_then_heal"`: a Hero Mini P.E.K.K.A.'s level-up rescales its
+  hitpoints first, then heals;
+- `targeting.PROJECTILE_HOLD_SCOPE = "client172612006_hit_started"`: a ranged troop holds a target just past its reach
+  only once its hit has started;
+- `spawner.SPAWNED_FIRST_STEP = "client172612006_births_unseen"`: a unit made during a tick is not pushed on its first
+  frame by another unit made on the same tick.
+
+The first two came in RoyaleSim 0.1.69, the other seven in 0.1.71. Its other mechanics are the ledger's. `client_arms("17.456-20261207")` does the same with the table of that client's Season 90 content (2026-12-07).
 The name is exact: `"17.456.<build>"` still means the `"17.456"` setup.
 
 ## Module-level helpers
@@ -208,7 +225,7 @@ The name is exact: `"17.456.<build>"` still means the `"17.456"` setup.
 |---|---|
 | `royalesim.data_dir()` | The folder with the engine's data files: calibration, arena and card table. |
 | `royalesim.card_table_source()` | Where the default card table comes from: `"embedded"` for an installed wheel, or `"file:<path>"` in a source checkout. |
-| `royalesim.client_arms(client)` | The `calibration_overrides` that run one client's setup: `"16.635"` (`{}`), `"17.456"` (its card table, `per_pulse` and the two arms measured on that client), `"17.456-20261207"` (the table of its Season 90 content (2026-12-07), `per_pulse` and the same two arms). |
+| `royalesim.client_arms(client)` | The `calibration_overrides` that run one client's setup: `"16.635"` (`{}`), `"17.456"` (its card table, `per_pulse` and the nine arms measured on that client), `"17.456-20261207"` (the table of its Season 90 content (2026-12-07), `per_pulse` and the same nine arms). |
 | `Battle.provenance()` | The commit the engine was built from, and whether that tree was clean. |
 | `DEPLOY_REASONS` | Names for the reason codes a command returns. |
 | `ENTITY_FIELDS` | Names for the values in each unit's row of `state_json()`, in order. |

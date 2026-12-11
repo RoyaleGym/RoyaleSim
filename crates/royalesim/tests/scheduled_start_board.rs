@@ -48,11 +48,16 @@
 //!      on its slot (the dying Knight on its start point); under client_creation_tick it is pushed off the dying Knight's
 //!      moved point;
 //!   6. a unit made after the walk began: under the candidate the Tombstone's new Skeleton is not on the board and the
-//!      Graveyard's Skeleton stands on its slot; under client_creation_tick the emission pushes it on its first frame;
+//!      Graveyard's Skeleton stands on its slot; under client_creation_tick the emission pushes it on its first frame.
+//!      The scene selects spawner.SPAWNED_FIRST_STEP = client16402_same_tick (the shipped value): the 17.456 arms carry
+//!      client172612006_births_unseen since RoyaleSim 0.1.71, which leaves the tick's late units out of a released unit's
+//!      first update under either value of this key, so only the shipped value tells this key's two arms apart;
 //!   7. a dying parent: under the candidate the Skeleton's first frame (point and avoidance offset) with the Elixir Golem
 //!      dying after c steps is client_creation_tick's with it dying after c - 1, whose walk ends where the candidate's
 //!      began, for every c; client_creation_tick's frame changes with c (the Golem's moved point comes into the
-//!      Skeleton's avoidance scan), so the test tells the two points apart.
+//!      Skeleton's avoidance scan), so the test tells the two points apart;
+//!   8. under the 17.456 arms as they are (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen), scene (6) leaves
+//!      the Graveyard's Skeleton on its slot under client_creation_tick too: the births arm hides the emission.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! scheduled_start_board`):
@@ -62,13 +67,17 @@
 //!   * `scheduled_start_board_late_units_seen` -- a unit made after the walk began stays on the board where it stands:
 //!     (6) goes red.
 //!   * `scheduled_start_board_parent_moved` -- the dying parents stay where the tick's walk left them: (7) goes red.
+//!   * `first_update_sees_births` (tests/first_update_births_unseen.rs) -- the births arm meets the tick's newborns: (8)
+//!     goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::card::CardDb;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CardTable, FirstStepDyingContact, ScheduledUnitFirstUpdate, TapSnap};
+use royalesim::state::{
+    BattleConfig, BattleState, CardTable, FirstStepDyingContact, ScheduledUnitFirstUpdate, SpawnedFirstStep, TapSnap,
+};
 use royalesim::{EntityId, Team};
 
 const NEW: ScheduledUnitFirstUpdate = ScheduledUnitFirstUpdate::Client172612006StartOfTick;
@@ -98,17 +107,27 @@ fn dist(a: (i32, i32), b: (i32, i32)) -> i64 {
 }
 
 fn state(arm: ScheduledUnitFirstUpdate) -> BattleState {
-    build(arm, None)
+    build(arm, None, None)
 }
 
-/// The 17.456 table under its own arms, `arm` selected; `contact`: spawner.FIRST_STEP_DYING_CONTACT, else the table's own.
-fn build(arm: ScheduledUnitFirstUpdate, contact: Option<FirstStepDyingContact>) -> BattleState {
+/// `state` with spawner.SPAWNED_FIRST_STEP = client16402_same_tick (the shipped value) for scene (6), where the 17.456
+/// arms' client172612006_births_unseen would hide the emission under either arm of this key.
+fn state_births_seen(arm: ScheduledUnitFirstUpdate) -> BattleState {
+    build(arm, None, Some(SpawnedFirstStep::SameTick))
+}
+
+/// The 17.456 table under its own arms, `arm` selected; `contact`: spawner.FIRST_STEP_DYING_CONTACT, else the table's own;
+/// `births`: spawner.SPAWNED_FIRST_STEP, else the table's own.
+fn build(arm: ScheduledUnitFirstUpdate, contact: Option<FirstStepDyingContact>, births: Option<SpawnedFirstStep>) -> BattleState {
     let db = CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table");
     let calib = calib_for_table(&db);
     let mut cfg = BattleConfig::with_cards(db);
     cfg.calib = calib;
     if let Some(c) = contact {
         cfg.calib.first_step_dying_contact = c;
+    }
+    if let Some(b) = births {
+        cfg.calib.spawned_first_step = b;
     }
     // The Graveyard goes down on its raw point (placement.TAP_SNAP's old arm, none).
     cfg.calib.placement_tap_snap = TapSnap::None;
@@ -176,7 +195,7 @@ fn scene(arm: ScheduledUnitFirstUpdate, dies: bool) -> Seen {
     let (born, slot) = bare(arm);
     assert_eq!(slot, (CAST.0 - 3500, CAST.1), "the scene drifted: the first slot");
     let walk = knight_walk(born);
-    let s0 = if dies { build(arm, Some(FirstStepDyingContact::Pushed)) } else { state(arm) };
+    let s0 = if dies { build(arm, Some(FirstStepDyingContact::Pushed), None) } else { state(arm) };
     let r = contact(&s0);
     assert_eq!(r, 1000, "the scene drifted: the Knight's and the Skeleton's radii");
     let step = (1..walk.len()).find(|&c| dist(walk[c], slot) < r).expect("the scene drifted: the Knight never reaches the slot");
@@ -323,7 +342,7 @@ fn a_walker_dying_on_the_creation_tick_meets_the_skeleton_where_it_began() {
 /// The Tombstone alone: (the tick call after its placement its first Skeleton is on the board in, that Skeleton's first
 /// frame).
 fn bare_emission() -> (u32, (i32, i32)) {
-    let mut s = state(SHIPPED);
+    let mut s = state_births_seen(SHIPPED);
     s.scenario_spawn_now(Team::Blue, "Tombstone", n(TOMB), None).expect("the Tombstone");
     for k in 1..400u32 {
         s.tick();
@@ -336,12 +355,13 @@ fn bare_emission() -> (u32, (i32, i32)) {
 
 /// Scene (6): the Graveyard cast and the Tombstone put down so that the Tombstone's first Skeleton and the Graveyard's
 /// first are made on one tick call. (The slot, the emission's first frame, the Graveyard Skeleton's first frame.)
-fn emission_scene(arm: ScheduledUnitFirstUpdate) -> ((i32, i32), (i32, i32), (i32, i32)) {
+/// `births_seen`: spawner.SPAWNED_FIRST_STEP = client16402_same_tick, else the 17.456 arms' own (births_unseen).
+fn emission_scene(arm: ScheduledUnitFirstUpdate, births_seen: bool) -> ((i32, i32), (i32, i32), (i32, i32)) {
     let (born, slot) = bare(arm);
     let (emitted, point) = bare_emission();
     let total = born.max(emitted);
     let (cast_at, tomb_at) = (total + 1 - born, total + 1 - emitted);
-    let mut s = state(arm);
+    let mut s = if births_seen { state_births_seen(arm) } else { state(arm) };
     for k in 1..=total {
         if k == cast_at {
             s.spawn_unit(Team::Blue, "Graveyard", n(CAST), None).expect("cast the Graveyard");
@@ -363,12 +383,25 @@ fn emission_scene(arm: ScheduledUnitFirstUpdate) -> ((i32, i32), (i32, i32), (i3
 #[test]
 fn a_unit_made_after_the_walk_began_is_not_on_the_start_board() {
     let s = state(NEW);
-    let (slot, point, first) = emission_scene(NEW);
+    let (slot, point, first) = emission_scene(NEW, true);
     assert!(dist(point, slot) < contact_of(&s, EMITTED, SKELETON), "the scene drifted: the emission {point:?} is out of contact with the slot");
     assert!(dist(TOMB, slot) >= contact_of(&s, "Tombstone", SKELETON), "the scene drifted: the Tombstone itself is in contact with the slot");
     assert_eq!(first, slot, "client172612006_start_of_tick: the emission made after the walk began is not on the board");
-    let (_, _, shipped) = emission_scene(SHIPPED);
+    let (_, _, shipped) = emission_scene(SHIPPED, true);
     check_pushed_away(shipped, slot, point, "the emission");
+}
+
+/// (8): under the 17.456 arms as they are, spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen hides the emission
+/// from the Graveyard Skeleton's first update under either arm of this key.
+/// Plant: first_update_sees_births.
+#[test]
+fn under_the_17456_arms_the_births_arm_hides_the_emission_under_client_creation_tick_too() {
+    assert_eq!(state(SHIPPED).config().calib.spawned_first_step, SpawnedFirstStep::Client172612006BirthsUnseen, "the 17.456 arms");
+    for arm in [SHIPPED, NEW] {
+        let (slot, point, first) = emission_scene(arm, false);
+        assert_ne!(point, slot, "the scene drifted: the emission stands on the slot");
+        assert_eq!(first, slot, "{arm:?} under client172612006_births_unseen: the emission is not met");
+    }
 }
 
 /// Scene (7): the Graveyard cast, and a Red Elixir Golem put down so that it has taken `steps` calls when the Skeleton's

@@ -5,27 +5,62 @@
 //!   2. the older clients (15.535, 16.402, any build of either) are refused, the error naming the release that removed
 //!      their mechanics and the client the engine models;
 //!   3. any other name is refused, the error naming the known client;
-//!   4. "17.456" and any 17.456 build select that client's table, the pulse arm its per-hit buffs need and the two arms
+//!   4. "17.456" and any 17.456 build select that client's table, the pulse arm its per-hit buffs need and the nine arms
 //!      measured on that client;
 //!   5. "17.456-20261207", exactly, selects the table of that client's Season 90 content (2026-12-07), per_pulse and the
-//!      same two arms, ahead of the "17.456" branch, which keeps its own table for "17.456" and every "17.456.<digits>"
+//!      same nine arms, ahead of the "17.456" branch, which keeps its own table for "17.456" and every "17.456.<digits>"
 //!      build; every error that lists the known clients names it;
-//!   6. THE ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.69): a battle built from either 17.456 client's overrides runs
-//!      combat.LOST_TARGET_SHOT = client172612006_kept_point and combat.STRAIGHT_SHOT_RANGE_END =
-//!      client172612006_spark_aim_tested, and the shipped ledger (the 16.635 client's, "16.635"'s empty overrides) keeps
-//!      client16402_point_first_attack_fires and client16402_aim_point_tested.
+//!   6. THE ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.69 and 0.1.71): a battle built from either 17.456 client's
+//!      overrides runs every one of the nine (combat.LOST_TARGET_SHOT = client172612006_kept_point,
+//!      combat.STRAIGHT_SHOT_RANGE_END = client172612006_spark_aim_tested, spells.BARRAGE_LANDING_PHASE =
+//!      client172612006_newborn_unseen, spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick,
+//!      combat.RETARGET_WAIT_WHILE_HELD = client172612006_hold_first_at_loss, actions.SUB_TICK_DELAY_ROUNDING =
+//!      client172612006_made_next_tick, status.LEVEL_SET_HEAL_ORDER = client172612006_rescale_then_heal,
+//!      targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started, spawner.SPAWNED_FIRST_STEP =
+//!      client172612006_births_unseen), status.LEVEL_SET_PHASE stays the ledger's, and the shipped ledger (the 16.635
+//!      client's, "16.635"'s empty overrides) keeps the shipped value of every one of the nine keys;
+//!   7. the four arms that read the table act under both 17.456 setups and under neither the 16.635 setup nor the 16.635
+//!      table with the arms forced on: a made object's lag of one tick (Calib::made_clock_lag), the level set's order
+//!      (level_set_rescales_first), the hold's cycle test (troop_hold_needs_hit_started) and the hidden births
+//!      (first_update_hides_births).
 //!
-//! PLANTS: client17456_measured_arms_dropped (client_arms.rs `client_overrides`: the 17.456 overrides leave the two
-//! measured keys out) turns 4, 5 and 6 red.
+//! PLANTS: client17456_measured_arms_dropped (client_arms.rs `client_overrides`: the 17.456 overrides leave the nine
+//! measured keys out) turns 4, 5, 6 and 7 red; client17456_season90_table_left_out (state.rs
+//! `CardTable::is_client_17456` leaves the Season 90 table out) turns 7 red.
 
 use royalesim::client_arms::{client_overrides, CLIENT, CLIENT_17456, CLIENT_17456_20261207};
 use royalesim::removed_arms::ARMS_REMOVED_IN;
-use royalesim::state::{Calib, LostTargetShot, StraightShotRangeEnd};
+use royalesim::state::{
+    BarrageLandingPhase, Calib, CardTable, LevelSetHealOrder, LevelSetPhase, LostTargetShot, ProjectileHoldScope,
+    RetargetWaitWhileHeld, ScheduledUnitFirstUpdate, SpawnedFirstStep, StraightShotRangeEnd, SubTickDelayRounding,
+};
 
-/// The two keys measured on client 17.456 and the arms its overrides select.
-const MEASURED: [(&str, &str); 2] = [
+/// The nine keys measured on client 17.456 and the arms its overrides select, written out here (not read from
+/// client_arms.rs) so a change to the list is a change to this test.
+const MEASURED: [(&str, &str); 9] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
+    ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
+    ("spawner.SCHEDULED_UNIT_FIRST_UPDATE", "\"client172612006_start_of_tick\""),
+    ("combat.RETARGET_WAIT_WHILE_HELD", "\"client172612006_hold_first_at_loss\""),
+    ("actions.SUB_TICK_DELAY_ROUNDING", "\"client172612006_made_next_tick\""),
+    ("status.LEVEL_SET_HEAL_ORDER", "\"client172612006_rescale_then_heal\""),
+    ("targeting.PROJECTILE_HOLD_SCOPE", "\"client172612006_hit_started\""),
+    ("spawner.SPAWNED_FIRST_STEP", "\"client172612006_births_unseen\""),
+];
+
+/// A 17.456 setup's table and pulse arm, then the nine measured arms.
+fn setup(table: &'static str) -> Vec<(&'static str, &'static str)> {
+    let mut want = vec![("cards.CARD_TABLE", table), ("status.BUFF_PULSE_AMOUNT", "\"per_pulse\"")];
+    want.extend(MEASURED);
+    want
+}
+
+/// The three 17.456 setups (the client, one of its builds, the Season 90 content) and the table each must select.
+const SETUPS_17456: [(&str, CardTable); 3] = [
+    ("17.456", CardTable::Client172612006),
+    ("17.456.261206", CardTable::Client172612006),
+    ("17.456-20261207", CardTable::Client172612006Dec07),
 ];
 
 /// (1)
@@ -42,7 +77,8 @@ fn the_17456_client_selects_its_table_and_per_pulse() {
     assert_eq!(CLIENT_17456, "17.456");
     for name in ["17.456", "17.456.261206"] {
         let o = client_overrides(name).expect(name);
-        let want = [("cards.CARD_TABLE", "\"client172612006\""), ("status.BUFF_PULSE_AMOUNT", "\"per_pulse\""), MEASURED[0], MEASURED[1]];
+        let want = setup("\"client172612006\"");
+        assert_eq!(o.len(), 11, "{name}: the table, per_pulse and nine measured arms: {o:?}");
         assert_eq!(o.len(), want.len(), "{name}: {o:?}");
         for (k, v) in want {
             assert_eq!(o.get(k).map(String::as_str), Some(v), "{name}: {k}");
@@ -59,7 +95,8 @@ fn the_17456_client_selects_its_table_and_per_pulse() {
 fn the_17456_20261207_client_selects_its_own_table_and_per_pulse() {
     assert_eq!(CLIENT_17456_20261207, "17.456-20261207");
     let o = client_overrides("17.456-20261207").expect("17.456-20261207");
-    let want = [("cards.CARD_TABLE", "\"client172612006_20261207\""), ("status.BUFF_PULSE_AMOUNT", "\"per_pulse\""), MEASURED[0], MEASURED[1]];
+    let want = setup("\"client172612006_20261207\"");
+    assert_eq!(o.len(), 11, "the table, per_pulse and nine measured arms: {o:?}");
     assert_eq!(o.len(), want.len(), "{o:?}");
     for (k, v) in want {
         assert_eq!(o.get(k).map(String::as_str), Some(v), "{k}");
@@ -68,7 +105,7 @@ fn the_17456_20261207_client_selects_its_own_table_and_per_pulse() {
     for name in ["17.456", "17.456.261206", "17.456.20261207"] {
         let o = client_overrides(name).expect(name);
         assert_eq!(o.get("cards.CARD_TABLE").map(String::as_str), Some("\"client172612006\""), "{name}");
-        assert_eq!(o.len(), 4, "{name}: {o:?}");
+        assert_eq!(o.len(), 11, "{name}: {o:?}");
     }
     // the name is exact
     for bad in ["17.456-20261207.1", "17.456-2026120", "17.456-", "17.456-20261208", " 17.456-20261207"] {
@@ -103,15 +140,64 @@ fn an_unknown_client_is_refused_naming_the_known_one() {
 /// (6)
 #[test]
 fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_keeps_its_own() {
-    for name in ["17.456", "17.456.261206", "17.456-20261207"] {
+    for (name, table) in SETUPS_17456 {
         let o = client_overrides(name).expect(name);
         let calib = Calib::shipped_with_overrides(&o).unwrap_or_else(|e| panic!("{name}: {e}")).0;
+        assert_eq!(calib.card_table, table, "{name}");
         assert_eq!(calib.lost_target_shot, LostTargetShot::Client172612006KeptPoint, "{name}");
         assert_eq!(calib.straight_shot_range_end, StraightShotRangeEnd::Client172612006SparkAimTested, "{name}");
+        assert_eq!(calib.barrage_landing_phase, BarrageLandingPhase::Client172612006NewbornUnseen, "{name}");
+        assert_eq!(calib.scheduled_unit_first_update, ScheduledUnitFirstUpdate::Client172612006StartOfTick, "{name}");
+        assert_eq!(calib.retarget_wait_while_held, RetargetWaitWhileHeld::Client172612006HoldFirstAtLoss, "{name}");
+        assert_eq!(calib.sub_tick_delay_rounding, SubTickDelayRounding::Client172612006MadeNextTick, "{name}");
+        assert_eq!(calib.level_set_heal_order, LevelSetHealOrder::Client172612006RescaleThenHeal, "{name}");
+        assert_eq!(calib.projectile_hold_scope, ProjectileHoldScope::Client172612006HitStarted, "{name}");
+        assert_eq!(calib.spawned_first_step, SpawnedFirstStep::Client172612006BirthsUnseen, "{name}");
+        // The level set's phase is not one of the nine: it stays the ledger's.
+        assert_eq!(calib.level_set_phase, Calib::shipped().level_set_phase, "{name}: status.LEVEL_SET_PHASE");
     }
     let ledger = client_overrides("16.635").expect("16.635");
     for calib in [Calib::shipped(), Calib::shipped_with_overrides(&ledger).expect("16.635").0] {
+        assert_eq!(calib.card_table, CardTable::Client160635007Nov03);
         assert_eq!(calib.lost_target_shot, LostTargetShot::Client16402PointFirstAttackFires);
         assert_eq!(calib.straight_shot_range_end, StraightShotRangeEnd::Client16402AimPointTested);
+        assert_eq!(calib.barrage_landing_phase, BarrageLandingPhase::Client16635BeforeAttack);
+        assert_eq!(calib.scheduled_unit_first_update, ScheduledUnitFirstUpdate::ClientCreationTick);
+        assert_eq!(calib.retarget_wait_while_held, RetargetWaitWhileHeld::Client16402FirstHeldCounts);
+        assert_eq!(calib.sub_tick_delay_rounding, SubTickDelayRounding::FloorFromCreation);
+        assert_eq!(calib.level_set_heal_order, LevelSetHealOrder::HealThenRescale);
+        assert_eq!(calib.level_set_phase, LevelSetPhase::StatusPhase);
+        assert_eq!(calib.projectile_hold_scope, ProjectileHoldScope::ClientTroopInAttack);
+        assert_eq!(calib.spawned_first_step, SpawnedFirstStep::SameTick);
     }
+}
+
+/// (7) Plants: client17456_measured_arms_dropped, client17456_season90_table_left_out.
+#[test]
+fn the_table_gated_arms_act_under_both_17456_setups_and_not_on_the_16635_table() {
+    for (name, table) in SETUPS_17456 {
+        let calib = Calib::shipped_with_overrides(&client_overrides(name).expect(name)).expect(name).0;
+        assert_eq!(calib.card_table, table, "{name}");
+        assert!(table.is_client_17456(), "{name}: {table:?} is a table of the 17.456 client");
+        assert_eq!(calib.made_clock_lag(), 1, "{name}: a made object's delays count from the next tick");
+        assert!(calib.level_set_rescales_first(), "{name}: the level set rescales first, then heals");
+        assert!(calib.troop_hold_needs_hit_started(), "{name}: a troop's hold past its keep reach needs its hit started");
+        assert!(calib.first_update_hides_births(), "{name}: a newborn's first update leaves the tick's births out");
+    }
+    // The 16.635 setup: the shipped arms, and nothing turns.
+    let c16 = Calib::shipped_with_overrides(&client_overrides("16.635").expect("16.635")).expect("16.635").0;
+    assert_eq!(c16.made_clock_lag(), 0);
+    assert!(!c16.level_set_rescales_first());
+    assert!(!c16.troop_hold_needs_hit_started());
+    assert!(!c16.first_update_hides_births());
+    // The nine arms forced on the 16.635 table: the four table-gated ones still do not turn there.
+    let mut forced = client_overrides("17.456").expect("17.456");
+    forced.insert("cards.CARD_TABLE".to_string(), "\"client160635007_20261103\"".to_string());
+    let c = Calib::shipped_with_overrides(&forced).expect("the nine arms on the 16.635 table").0;
+    assert_eq!(c.card_table, CardTable::Client160635007Nov03);
+    assert_eq!(c.sub_tick_delay_rounding, SubTickDelayRounding::Client172612006MadeNextTick, "the arms are on");
+    assert_eq!(c.made_clock_lag(), 0, "the 16.635 table: no lag");
+    assert!(!c.level_set_rescales_first(), "the 16.635 table: the old order");
+    assert!(!c.troop_hold_needs_hit_started(), "the 16.635 table: the hold as client_troop_in_attack");
+    assert!(!c.first_update_hides_births(), "the 16.635 table: the births met");
 }

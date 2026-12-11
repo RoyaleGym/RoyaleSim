@@ -4,11 +4,10 @@ WHAT THIS PINS. The engine models client 16.635: `royalesim.client_arms("16.635"
 The older clients' own mechanics were removed in RoyaleSim 0.1.62, so asking for "15.535.29" or "16.402" is a
 ValueError naming that release, and an unknown client is a ValueError naming the known one. "17.456-20261207" (exactly)
 selects the table of the 17.456 client's Season 90 content (2026-12-07) with per_pulse; "17.456" keeps its own table.
-Both 17.456 setups also run the two arms measured on that client's battles (RoyaleSim 0.1.69):
-combat.LOST_TARGET_SHOT = client172612006_kept_point and combat.STRAIGHT_SHOT_RANGE_END =
-client172612006_spark_aim_tested; "16.635" stays {}, the ledger's own arms.
+Both 17.456 setups also run the nine arms measured on that client's battles (two from RoyaleSim 0.1.69, seven from
+0.1.71; MEASURED below), and a battle builds under each; "16.635" stays {}, the ledger's own arms.
 
-PLANTS. client17456_measured_arms_dropped (client_arms.rs `client_overrides`) turns the two 17.456 cases red.
+PLANTS. client17456_measured_arms_dropped (client_arms.rs `client_overrides`) turns the 17.456 cases red.
 """
 
 from __future__ import annotations
@@ -37,7 +36,14 @@ def test_an_unknown_client_is_refused():
 
 #: The arms measured on client 17.456, which both of its setups run.
 MEASURED = {"combat.LOST_TARGET_SHOT": '"client172612006_kept_point"',
-            "combat.STRAIGHT_SHOT_RANGE_END": '"client172612006_spark_aim_tested"'}
+            "combat.STRAIGHT_SHOT_RANGE_END": '"client172612006_spark_aim_tested"',
+            "spells.BARRAGE_LANDING_PHASE": '"client172612006_newborn_unseen"',
+            "spawner.SCHEDULED_UNIT_FIRST_UPDATE": '"client172612006_start_of_tick"',
+            "combat.RETARGET_WAIT_WHILE_HELD": '"client172612006_hold_first_at_loss"',
+            "actions.SUB_TICK_DELAY_ROUNDING": '"client172612006_made_next_tick"',
+            "status.LEVEL_SET_HEAL_ORDER": '"client172612006_rescale_then_heal"',
+            "targeting.PROJECTILE_HOLD_SCOPE": '"client172612006_hit_started"',
+            "spawner.SPAWNED_FIRST_STEP": '"client172612006_births_unseen"'}
 
 
 @pytest.mark.parametrize("name", ["17.456", "17.456.261206"])
@@ -55,3 +61,19 @@ def test_the_17456_20261207_client_selects_its_own_table_and_per_pulse():
 def test_an_unknown_client_names_the_20261207_key(bad):
     with pytest.raises(ValueError, match=r'known clients.*"17\.456-20261207"'):
         royalesim.client_arms(bad)
+
+
+@pytest.mark.parametrize(("name", "table"), [("17.456", "cards-172612006.5"),
+                                             ("17.456-20261207", "cards-172612006-20261207.3")])
+def test_a_battle_builds_and_plays_under_each_17456_setup_with_its_nine_arms(name, table):
+    over = royalesim.client_arms(name)
+    assert len(MEASURED) == 9
+    assert all(over[k] == v for k, v in MEASURED.items())
+    b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over)
+    assert b.card_table() == table
+    b.reset(1, [list(range(8)), list(range(8))], 0, 0, None, None, [])
+    b.step([], 40)
+    blob, h = b.save(), b.state_hash()
+    again = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over)
+    again.load(blob)
+    assert again.state_hash() == h, "a save made under the nine arms restores under them"

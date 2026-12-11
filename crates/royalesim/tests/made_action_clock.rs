@@ -41,12 +41,18 @@
 //!   6. the arm reads by its ledger name and the shipped value is unchanged;
 //!   7. every table the ledger lists for cards.CARD_TABLE takes the lag under the candidate if and only if it is a
 //!      table of the 17.456 client (build 172612006; `CardTable::is_client_17456`), so a later content table of that
-//!      client that the predicate leaves out goes red here.
+//!      client that the predicate leaves out goes red here; the ledger lists exactly two such tables, the 17.456 one and
+//!      the Season 90 one;
+//!   8. the Season 90 table (cards-172612006-20261207, the same client's rows): the bush's goblins on D + 12 and D + 13
+//!      and the guard on P + 18 under the candidate, D + 11 / D + 12 and P + 17 under floor_from_creation, as on the
+//!      17.456 table.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! made_action_clock`):
 //!   * `made_clock_from_made_tick` -- the candidate counts a made object's delays from the tick it is made, as
-//!     floor_from_creation: (1) to (4), (6) and (7) go red, (5) stays green.
+//!     floor_from_creation: (1) to (4), (6), (7) and (8) go red, (5) stays green.
+//!   * `client17456_season90_table_left_out` -- `CardTable::is_client_17456` leaves the Season 90 table out: (7) and (8)
+//!     go red, (1) to (6) stay green.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -60,6 +66,7 @@ use royalesim::{EntityId, Team};
 const SHIPPED: SubTickDelayRounding = SubTickDelayRounding::FloorFromCreation;
 const CANDIDATE: SubTickDelayRounding = SubTickDelayRounding::Client172612006MadeNextTick;
 const T17: CardTable = CardTable::Client172612006;
+const T90: CardTable = CardTable::Client172612006Dec07;
 const T16: CardTable = CardTable::Client160635007Nov03;
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -350,6 +357,23 @@ fn every_table_of_the_17456_client_takes_the_lag() {
         assert_eq!(c.made_clock_lag(), u32::from(want), "{name}: the candidate's lag");
         of_17456 += usize::from(want);
     }
-    // Vacuity: the ledger lists at least the 17.456 client's first table.
-    assert!(of_17456 >= 1, "no table of the 17.456 client in cards.CARD_TABLE's candidates");
+    // Vacuity: the ledger lists both tables of the 17.456 client, its first one and the Season 90 one.
+    assert_eq!(of_17456, 2, "the 17.456 client's two tables in cards.CARD_TABLE's candidates");
+}
+
+// ---------------------------------------------------------------------------
+// (8) the Season 90 table
+
+/// Plants: made_clock_from_made_tick, client17456_season90_table_left_out.
+#[test]
+fn on_the_season_90_table_the_bush_and_the_guard_keep_the_16635_ticks_under_the_candidate() {
+    assert_eq!(T90.calibration_name(), "client172612006_20261207");
+    let (d, born, g) = bush(T90, CANDIDATE);
+    assert_eq!(born, d + 1, "the Season 90 table: the death area's clock starts on the tick after the death");
+    assert_eq!(g, vec![(12, 1), (13, -1)], "the Season 90 table: goblin B on D + 12, goblin A on D + 13");
+    let (d, born, g) = bush(T90, SHIPPED);
+    assert_eq!(born, d, "the Season 90 table, floor_from_creation: born on the death tick");
+    assert_eq!(g, vec![(11, 1), (12, -1)], "the Season 90 table, floor_from_creation: a tick early");
+    assert_eq!(guard(T90, CANDIDATE), 18, "the Season 90 guard (800 ms) on P + 18");
+    assert_eq!(guard(T90, SHIPPED), 17, "the Season 90 guard under floor_from_creation on P + 17");
 }

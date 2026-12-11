@@ -151,7 +151,15 @@ battles. Both 17.456 setups (`"17.456"` and `"17.456-20261207"`) run `combat.LOS
 client172612006_kept_point` and `combat.STRAIGHT_SHOT_RANGE_END = client172612006_spark_aim_tested`
 since RoyaleSim 0.1.69. The pair was scored together on six recorded 17.456 battles: unit-ticks
 within 250 native units of the recording went from 0.9523 to 0.9541 and hit points exact from 0.9690
-to 0.9721, with the first divergence later in two battles and earlier in none. Both keys still ship
+to 0.9721, with the first divergence later in two battles and earlier in none. Since RoyaleSim 0.1.71
+they also run seven more arms measured on that client (`client_arms.rs` `CLIENT_17456_MEASURED`):
+`spells.BARRAGE_LANDING_PHASE`, `spawner.SCHEDULED_UNIT_FIRST_UPDATE`, `combat.RETARGET_WAIT_WHILE_HELD`,
+`actions.SUB_TICK_DELAY_ROUNDING`, `status.LEVEL_SET_HEAL_ORDER`, `targeting.PROJECTILE_HOLD_SCOPE` and
+`spawner.SPAWNED_FIRST_STEP`, each at its `client172612006_*` candidate. With all nine on, the six
+battles read 0.9709 within 250 and 0.9821 hit points exact, the first divergence later in three and
+earlier in none; on 42 recorded 17.456 battles the last four of them took the pool from 0.9159 / 0.9552
+(the first five arms) to 0.9363 / 0.9665, no first divergence earlier. The four that read the table
+act only on the two 17.456 tables (`CardTable::is_client_17456`). Every one of these keys still ships
 the 16.635 client's value, so no 16.635 battle moves, and each entry's `meaning` records the 17.456
 arm.
 

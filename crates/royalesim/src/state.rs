@@ -48968,9 +48968,6 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, parity bk (the Barbarian King, client 17.456): WarpBoard gained pulls and rages (serde default empty,
 ///    skipped when empty, written only by a Barbarian King's button and rage quest, hashed only when not empty), and the
 ///    ledger's arc-pull keys are one-arm keys with no Calib field, so a blob saved before them loads and hashes as it did.
-/// 20, unchanged, parity r116 (status.LEVEL_SET_HEAL_ORDER): Calib gained level_set_heal_order (serde default the old
-///    arm, heal_then_rescale), no new state, so a blob saved before it deserializes and hashes as it did. migrate_v3
-///    runs a migrated battle at the old arm.
 /// 20, unchanged, a splash shot's own layers and pushback (card.rs `ShotSplashDef`): Projectile gained push (serde default
 ///    None, skipped when None, set only on a shot whose row pushes, the Goblin Rocket Silo's rocket, hashed only when set),
 ///    so a blob saved before it deserializes and hashes as it did. CardDef gained shot_splash (the post-format-3 tail; Some
@@ -49009,6 +49006,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    Minion's held mark names, an id WarpBoard::marks already saves and hashes), so a blob saved before it deserializes
 ///    and hashes as it did. WarpDef gained pick_buildings and pick_counts_shield, so the card fingerprint moves, as it
 ///    already did in this release. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, status.LEVEL_SET_HEAL_ORDER (RoyaleSim 0.1.71): Calib gained level_set_heal_order (serde default the old
+///    arm, heal_then_rescale), no new state, so a blob saved before it deserializes and hashes as it did. migrate_v3
+///    runs a migrated battle at the old arm.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
