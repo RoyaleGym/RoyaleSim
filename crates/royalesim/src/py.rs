@@ -597,6 +597,8 @@ pub struct Battle {
     state: Option<BattleState>,
     /// Every delayed command that ran or was dropped during the last `step` (`step_commands_run`).
     step_commands: Vec<(u32, i64, String, i64, u8)>,
+    /// Every press given back during the last `step` (`step_refunds`).
+    step_refunds: Vec<(u32, i64, i64, i32)>,
     /// What `progress_json` names, built once from the card table (`read_names`).
     reads: Arc<ReadNames>,
 }
@@ -1198,6 +1200,11 @@ fn command_row(tick: u32, r: &crate::state::CommandRun, id_of_idx: &[i32]) -> (u
         crate::state::CommandKind::Ability { button } => ("ability", (HAND_SIZE + button) as i64),
     };
     (tick, r.command.team as i64, kind.to_string(), what, reason_of(&r.result.clone().map(|_| ())))
+}
+
+/// One `step_refunds` row: (tick, team, card_id, cost), the card the catalogue id of the hero's record (-1 for none).
+fn refund_row(tick: u32, r: &crate::state::Refund, id_of_idx: &[i32]) -> (u32, i64, i64, i32) {
+    (tick, r.team as i64, id_of_idx.get(r.card as usize).copied().unwrap_or(-1) as i64, r.cost)
 }
 
 /// THE FORM OF A SPELL OBJECT'S RECORD, coded as a deck's forms are (`spells_in_flight`'s form, a spell row's last
@@ -2300,7 +2307,7 @@ impl Battle {
         let id_of_idx = ids_of_indices(&db, &catalogue);
         let (unit_types, unit_type_of_idx) = unit_types_of(&db);
         let reads = Arc::new(read_names(&db, &text, table).map_err(BuildError::Runtime)?);
-        Ok(Battle { cards: Arc::new(db), catalogue, id_of_idx, unit_types, unit_type_of_idx, slot_of_k, path_search, ground_y_clamp, ground_deploy_point, death_spawn_pushback, tap_snap, level, tower_level, calib, table_fnv1a64, calib_overrides, command_delay_ticks: [0, 0], state: None, step_commands: Vec::new(), reads })
+        Ok(Battle { cards: Arc::new(db), catalogue, id_of_idx, unit_types, unit_type_of_idx, slot_of_k, path_search, ground_y_clamp, ground_deploy_point, death_spawn_pushback, tap_snap, level, tower_level, calib, table_fnv1a64, calib_overrides, command_delay_ticks: [0, 0], state: None, step_commands: Vec::new(), step_refunds: Vec::new(), reads })
     }
 
     /// `catalogue_json`'s body, with no Python type in it (`build` says why).
@@ -3021,6 +3028,7 @@ impl Battle {
         }
         self.state = Some(s);
         self.step_commands.clear();
+        self.step_refunds.clear();
         Ok(())
     }
 
@@ -3137,6 +3145,7 @@ impl Battle {
         let s = self.s_mut()?;
         let out = apply_commands(s, &commands, &id_of_idx).map_err(PyRuntimeError::new_err)?;
         let mut ran: Vec<(u32, i64, String, i64, u8)> = Vec::new();
+        let mut back: Vec<(u32, i64, i64, i32)> = Vec::new();
         py.allow_threads(|| {
             for _ in 0..ticks {
                 if s.is_done() {
@@ -3145,9 +3154,11 @@ impl Battle {
                 let t = s.tick_count();
                 s.tick();
                 ran.extend(s.commands_run().iter().map(|r| command_row(t, r, &id_of_idx)));
+                back.extend(s.refunds_run().iter().map(|r| refund_row(t, r, &id_of_idx)));
             }
         });
         self.step_commands = ran;
+        self.step_refunds = back;
         Ok(out)
     }
 
@@ -3159,6 +3170,19 @@ impl Battle {
     /// first step, and after a step with no delay.
     fn step_commands_run(&self) -> Vec<(u32, i64, String, i64, u8)> {
         self.step_commands.clone()
+    }
+
+    /// EVERY PRESS GIVEN BACK DURING THE LAST `step`, over all its ticks, in the order they were credited: (tick, team,
+    /// card_id, cost). A hero or champion that dies after its button was pressed and before the press's effect takes
+    /// place gets the press's elixir back (state.rs `fire_scheduled`), on the tick after its death: `cost` whole elixir,
+    /// the button's price, credited at the top of `tick`'s Status phase, so AFTER that tick's regeneration (the Upkeep
+    /// phase) and BEFORE its collector payouts (`mana_pass`, in the Move phase), capped at the bar's maximum like any
+    /// gain (the cap is the bar's business: `cost` is what the press paid). `tick` numbers ticks as `step_commands_run`
+    /// does; `card_id` is the catalogue id of the card whose button it was (a hero form's base card), -1 for a press a
+    /// save made before RoyaleSim 0.1.71 no longer names. Empty before the first step, and after a step that gave
+    /// nothing back.
+    fn step_refunds(&self) -> Vec<(u32, i64, i64, i32)> {
+        self.step_refunds.clone()
     }
 
     /// protocol.py `BattleState` as JSON bytes (EntityState rows are arrays), with the
@@ -3237,6 +3261,7 @@ impl Battle {
         }
         self.state = Some(s);
         self.step_commands.clear();
+        self.step_refunds.clear();
         Ok(())
     }
 

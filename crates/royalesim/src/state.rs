@@ -14197,6 +14197,17 @@ pub enum CommandOutcome {
     Pressed(EntityId),
 }
 
+/// A PRESS GIVEN BACK this tick (`BattleState::refunds_run`): its hero died after the press and before the effect, so
+/// `team` got `cost` whole elixir back at the top of this tick's Status phase (`fire_scheduled`), capped at the bar's
+/// maximum. `card` is the record of the hero whose button it was (u16::MAX when a snapshot saved before RoyaleSim
+/// 0.1.71 no longer says).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Refund {
+    pub team: Team,
+    pub card: u16,
+    pub cost: i32,
+}
+
 // ---------------------------------------------------------------------------
 // public result types
 
@@ -15807,6 +15818,13 @@ pub enum ScheduledAction {
         /// and hashed only when set; `default` false.
         #[serde(default)]
         waited: bool,
+        /// THE CARD WHOSE BUTTON WAS PRESSED: the hero's record at the press, for the report of a refund
+        /// (`BattleState::refunds_run`), since by then the hero's slot may hold another unit. Written by a press with a
+        /// cost to give back, None on a squad member's entry (cost 0). A report only: nothing plays by it and it is never
+        /// hashed. Absent (None) in a snapshot saved before it (RoyaleSim 0.1.71) and not written when None, so such an
+        /// entry saves and hashes as before; its refund then names the hero's record while the slot still holds it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        card: Option<u16>,
     },
     /// A button's own buff on its unit, due after the trigger (card.rs `SquadCloakDef::buff_delay_ms`, the Evo Archer
     /// Queen's cloak, 200 ms after her group's run): `buff` for `time_ms` on `target`, landed when due at the top of the
@@ -17038,6 +17056,8 @@ pub struct BattleState {
     read_tags: ReadTags,
     /// What the commands run at the top of the last tick came to (`commands_run`); not state (a report of the tick).
     commands_run: Vec<CommandRun>,
+    /// The presses given back in the last tick (`refunds_run`); not state (a report of the tick).
+    refunds_run: Vec<Refund>,
     /// True while `run_due_commands` runs one: the ordinary deploy and press take it at once, and the waiting ones'
     /// rules (`CardPending`, `pending_cost`) do not apply to it.
     running_command: bool,
@@ -17638,6 +17658,7 @@ impl BattleState {
             commands: Vec::new(),
             read_tags: ReadTags::default(),
             commands_run: Vec::new(),
+            refunds_run: Vec::new(),
             running_command: false,
             mana_unit,
             mana_rate,
@@ -21948,6 +21969,8 @@ impl BattleState {
         }
         // status.ATTRACT_VICTIM_ONSET: no attract pre-pass has run in this tick yet (`Scratch::attract_seen`).
         self.scratch.attract_seen = false;
+        // The last tick's report of presses given back (`refunds_run`).
+        self.refunds_run.clear();
         // What was put down since the last tick (a scenario's unit, shot or cast) is tagged before anything moves.
         self.tag_for_readers(false);
         self.run_due_commands();
@@ -22979,6 +23002,11 @@ impl BattleState {
     /// Musketeer pressed 2 ticks before a Rocket killed her got her 3 back on the tick after her death and no turret;
     /// a press on her first frame, while she deployed, put the turret down 4 ticks after her first free tick, and so
     /// did a press under a Freeze after the Freeze ended.
+    ///
+    /// WHERE A REFUND FALLS IN THE TICK'S ELIXIR: it is credited here, at the top of the Status phase, so AFTER the
+    /// tick's regeneration (`phase_upkeep`, the Upkeep phase) and BEFORE the tick's collector payouts (`mana_pass`, in
+    /// the Move phase), each gain capped at the bar's maximum. Each refund with a cost is reported for the tick
+    /// (`refunds_run`).
     fn fire_scheduled(&mut self) {
         self.scratch.switched_reset.clear();
         self.scratch.became_building.clear();
@@ -22987,7 +23015,9 @@ impl BattleState {
         }
         let dt = self.cfg.calib.tick_ms;
         let mut due: Vec<ScheduledAction> = Vec::new();
-        let mut refunds: Vec<(Team, i32)> = Vec::new();
+        // (team, cost, the card whose button it was: `ScheduledAction::Ability::card`, else the hero's record while its
+        // slot still holds it, else u16::MAX)
+        let mut refunds: Vec<(Team, i32, u16)> = Vec::new();
         let mut starts: Vec<(EntityId, bool)> = Vec::new();
         let after_move = self.cfg.calib.waited_press_cast == WaitedPressCast::AfterMove;
         // The waiting presses' heroes whose dash ends in this tick's move (`dash_ends_now`): free this tick.
@@ -23013,9 +23043,10 @@ impl BattleState {
         };
         let (ents, cards) = (&self.ents, &self.cfg.cards);
         self.scheduled.retain_mut(|s| {
-            if let ScheduledAction::Ability { hero, team, cost, started, waited } = &mut s.action {
+            if let ScheduledAction::Ability { hero, team, cost, started, waited, card } = &mut s.action {
                 if !ents.is_alive(*hero) {
-                    refunds.push((*team, *cost));
+                    let card = card.unwrap_or_else(|| if ents.holds(*hero) { ents.card[hero.index as usize] } else { u16::MAX });
+                    refunds.push((*team, *cost, card));
                     return false;
                 }
                 if !*started {
@@ -23083,10 +23114,18 @@ impl BattleState {
                 }
             }
         }
-        for (team, cost) in refunds {
+        for (team, cost, card) in refunds {
             let cap = (self.cfg.calib.max_mana as i64) * self.mana_unit;
             let p = &mut self.players[team as usize];
             p.mana = (p.mana + cost as i64 * self.mana_unit).min(cap);
+            // THE REPORT (`refunds_run`): a refund with a cost, as the press's price (what the cap lets through is the
+            // bar's business). PLANT (tests/step_refunds.rs) refunds_unreported: the elixir comes back and nothing says so.
+            #[cfg(not(clash_plant = "refunds_unreported"))]
+            if cost > 0 {
+                self.refunds_run.push(Refund { team, card, cost });
+            }
+            #[cfg(clash_plant = "refunds_unreported")]
+            let _ = card;
         }
     }
 
@@ -43085,7 +43124,7 @@ impl BattleState {
         if matches!(a.effect, crate::card::AbilityEffect::SquadCloak(_)) {
             ms -= EARLY_TRIGGER_TICKS * self.cfg.calib.tick_ms;
         }
-        self.scheduled.push(Scheduled { ms, action: ScheduledAction::Ability { hero: id, team, cost: a.cost, started: false, waited: false } });
+        self.scheduled.push(Scheduled { ms, action: ScheduledAction::Ability { hero: id, team, cost: a.cost, started: false, waited: false, card: Some(hero_card) } });
         Ok(id)
     }
 
@@ -43424,9 +43463,9 @@ impl BattleState {
                         let wait = whole_ticks_ms(sq.run_delay_ms, dt) + trigger;
                         if free {
                             self.start_ability(m);
-                            self.scheduled.push(Scheduled { ms: trigger, action: ScheduledAction::Ability { hero: m, team, cost: 0, started: true, waited: false } });
+                            self.scheduled.push(Scheduled { ms: trigger, action: ScheduledAction::Ability { hero: m, team, cost: 0, started: true, waited: false, card: None } });
                         } else {
-                            self.scheduled.push(Scheduled { ms: wait, action: ScheduledAction::Ability { hero: m, team, cost: 0, started: false, waited: false } });
+                            self.scheduled.push(Scheduled { ms: wait, action: ScheduledAction::Ability { hero: m, team, cost: 0, started: false, waited: false, card: None } });
                         }
                     }
                 }
@@ -43956,6 +43995,13 @@ impl BattleState {
     /// overtime's end dropped on it (`tiebreak_clear`), refused GameOver.
     pub fn commands_run(&self) -> &[CommandRun] {
         &self.commands_run
+    }
+
+    /// The presses given back in the last tick (`Refund`), in the order they were credited: a hero dead after its press
+    /// and before the effect gets the press's cost back at the top of that tick's Status phase, after the tick's
+    /// regeneration and before its collector payouts (`fire_scheduled`). Empty on a tick that gave nothing back.
+    pub fn refunds_run(&self) -> &[Refund] {
+        &self.refunds_run
     }
 
     /// PURE query: exactly the verdict `deploy` would give this play right now,
@@ -47292,7 +47338,8 @@ impl BattleState {
                         h.i32(amount);
                         h.i32(crown_pct);
                     }
-                    ScheduledAction::Ability { hero, team, cost, started, waited } => {
+                    // `card` is a report's (`refunds_run`): nothing plays by it, so it is not hashed.
+                    ScheduledAction::Ability { hero, team, cost, started, waited, card: _ } => {
                         h.u32(0x4142_4c54);
                         h.id(hero);
                         h.u32(team as u32);
@@ -49009,6 +49056,11 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, status.LEVEL_SET_HEAL_ORDER (RoyaleSim 0.1.71): Calib gained level_set_heal_order (serde default the old
 ///    arm, heal_then_rescale), no new state, so a blob saved before it deserializes and hashes as it did. migrate_v3
 ///    runs a migrated battle at the old arm.
+/// 20, unchanged, the refunds' report (`BattleState::refunds_run`, RoyaleSim 0.1.71): ScheduledAction::Ability gained
+///    card (serde default None, skipped when None, never hashed: nothing plays by it), the card whose button a press
+///    with a cost was, so a blob saved before it deserializes and hashes as it did; a press saved without it reports the
+///    hero's record while the hero's slot still holds it. A press saved with it names a row of the card data, else the
+///    blob is refused as inconsistent.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -50611,7 +50663,8 @@ impl BattleState {
                 }
                 // A delayed hit or buff names an entity of the table, and a buff a row of this card data's table.
                 ScheduledAction::Damage { target, .. } => (target.index as usize) >= n,
-                ScheduledAction::Ability { hero, .. } => (hero.index as usize) >= n,
+                // A press names an entity of the table, and the card whose button it was (when it says) a row of this card data.
+                ScheduledAction::Ability { hero, card, .. } => (hero.index as usize) >= n || card.is_some_and(|c| (c as usize) >= cards.cards.len()),
                 // A gate names a record of this card data, or none (u16::MAX).
                 ScheduledAction::Buff { target, buff, gate, .. } => {
                     (target.index as usize) >= n || (buff as usize) >= cards.buffs.len() || gate.is_some_and(|g| g.unless != u16::MAX && (g.unless as usize) >= cards.cards.len())
@@ -50688,6 +50741,7 @@ impl BattleState {
             commands: snap.commands,
             read_tags: snap.read_tags,
             commands_run: Vec::new(),
+            refunds_run: Vec::new(),
             running_command: false,
             mana_unit: snap.mana_unit,
             mana_rate: snap.mana_rate,

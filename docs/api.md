@@ -168,7 +168,14 @@ or older with no table chosen ran the 15.535.29 table, so it loads in a Battle b
 older release whose card data has changed since), the error gives that table's reason and names no override.
 
 **Play delay.** `set_command_delay_ticks(blue, red)` makes a play land that many ticks after it is sent, like the
-real client. `pending_commands()` lists what is waiting.
+real client. `pending_commands()` lists what is waiting, and `step_commands_run()` lists what ran during the last
+`step`, each `(tick, team, kind, what, reason)`.
+
+**Refunds.** A hero or champion that dies after its button is pressed, and before the press takes effect, gets the
+press's elixir back on the tick after its death. `step_refunds()` lists the refunds of the last `step` as
+`(tick, team, card_id, cost)`. `tick` is numbered the same way `step_commands_run()` numbers a delayed command,
+`card_id` is the card whose button it was, and `cost` is what the press paid. Within its tick a refund comes after the
+tick's elixir regeneration and before an Elixir Collector's payout, and it is capped at the bar's maximum like any gain.
 
 **Card table.** A Battle runs the current client's card table (16.635, from its game update of 2026-11-03) unless you
 pass `calibration_overrides={"cards.CARD_TABLE": '"client15535"'}`, which runs the 15.535.29 client's table instead, the

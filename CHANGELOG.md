@@ -36,6 +36,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   (0.1.61) gave the running battle, `[blue, red]` in the shape the keywords take: `["ChefTower", None]` and
   `[13, None]`, or `[None, None]` for a battle reset without them. A battle restored by `load` reads what was saved.
   Both raise RuntimeError before `reset`.
+- `Battle.step_refunds()` lists every press the last `step` gave back, as `(tick, team, card_id, cost)`: a hero or
+  champion that died after its button was pressed and before the press took effect, credited `cost` elixir on `tick`,
+  numbered as `step_commands_run()` numbers a command. Within the tick the refund comes after the elixir regeneration
+  and before an Elixir Collector's payout, and it is capped at the bar's maximum. A save made by 0.1.71 with such a
+  press pending records the card whose button it was; a save made by 0.1.70 loads and plays on as it did.
 
 ## 0.1.70 (unreleased)
 
