@@ -196,7 +196,8 @@ The crate itself has no Python dependency and builds alone.
   `IgnoreBuff` list tells apart (it names one and not the other) are never merged.
   `state_json(extra=True)` appends `ENTITY_EXTRA_FIELDS` to every entity row (state.rs
   `BattleState::entity_extras`, a read): a spawner's clock and wave, the dash state and the ticks to
-  the dash or the Mega Knight's blow, the buff speed percents and the river leap. It also gives
+  the dash or the Mega Knight's blow, the buff speed percents, the river leap and the spawn clock's
+  buff percent (appended last in 0.1.71: the list only grows at its end). It also gives
   each player its draw queue (`queue`), each ability button's carrier (`ability_uids`) and what
   each hand slot would play (`hand_plays`). Opt-in, so a reader that pins `ENTITY_FIELDS`' length
   is untouched.

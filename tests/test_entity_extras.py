@@ -2,8 +2,10 @@
 
 Without `extra` the rows are byte for byte the ENTITY_FIELDS rows, so a reader that pins their length keeps working.
 The Rust test `extra_entity_columns_read_what_the_battle_then_does` reads the spawner clock, the dash count and the
-jump against the battle; this one reads the buff percents: a raged Knight walks and swings faster than 100, and a
-frozen crown tower's attack clock reads 0.
+jump against the battle; this one reads the buff percents: a raged Knight walks and swings faster than 100 and its
+spawn clock percent reads the Rage row's 130, and a frozen crown tower's attack and spawn percents read 0. The columns
+are append-only: spawn_speed_pct (RoyaleSim 0.1.71) came after jumping, and no column before it moved
+(crates/royalesim/tests/entity_extras_spawn_speed.rs reads it against the clocks).
 """
 
 import json
@@ -29,7 +31,10 @@ def battle() -> "royalesim.Battle":
 def test_the_extra_columns_are_named_and_opt_in():
     assert list(royalesim.ENTITY_EXTRA_FIELDS) == [
         "spawn_ms", "spawn_wave_left", "dash_state", "dash_ticks", "speed_pct", "hit_speed_pct", "jumping",
+        "spawn_speed_pct",
     ]
+    # Append-only: the columns of RoyaleSim 0.1.70 keep their places, the new one is last.
+    assert [X[n] - len(royalesim.ENTITY_FIELDS) for n in ("hit_speed_pct", "jumping", "spawn_speed_pct")] == [5, 6, 7]
     b = battle()
     b.step([], 30)
     assert b.state_json() == b.state_json(extra=False)
@@ -66,9 +71,11 @@ def test_rage_and_freeze_read_in_the_percents():
             if r in knights and "Rage" in names:
                 assert r[X["speed_pct"]] > 100, r
                 assert r[X["hit_speed_pct"]] > 100, r
+                assert r[X["spawn_speed_pct"]] == 130, r  # the Rage row's SpawnSpeedMultiplier
                 raged = True
             if r[F["tower_slot"]] >= 0 and r[F["team"]] == 1 and "Freeze" in names:
                 assert r[X["hit_speed_pct"]] == 0, r
+                assert r[X["spawn_speed_pct"]] == 0, r  # the Freeze row's -100
                 frozen = True
         if raged and frozen:
             break

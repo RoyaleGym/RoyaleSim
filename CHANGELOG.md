@@ -41,6 +41,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   numbered as `step_commands_run()` numbers a command. Within the tick the refund comes after the elixir regeneration
   and before an Elixir Collector's payout, and it is capped at the bar's maximum. A save made by 0.1.71 with such a
   press pending records the card whose button it was; a save made by 0.1.70 loads and plays on as it did.
+- `ENTITY_EXTRA_FIELDS` gains `spawn_speed_pct`, appended after `jumping`, so `state_json(extra=True)` rows have eight
+  extra columns where they had seven. The seven before it keep their places and meanings. It is the percent the unit's
+  buffs make the step of its spawner's clock or its elixir payout clock (130 under a Rage, 70 under an Ice Wizard's
+  slow, 0 under a Freeze, 100 with none, and 100 whatever the buffs when the calibration has that clock ignore them).
+  Code that checks the extra columns by position needs the new last one.
 
 ## 0.1.70 (unreleased)
 

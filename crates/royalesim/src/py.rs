@@ -395,8 +395,9 @@ pub const ENTITY_FIELDS: [&str; 28] = [
 /// THE EXTRA ENTITY COLUMNS (added 2026-11-11), in order, which `Battle.state_json(extra=True)` appends to every entity
 /// row after ENTITY_FIELDS (state.rs `BattleState::entity_extras` says what each holds). OPT-IN, so a reader that
 /// pins ENTITY_FIELDS' length keeps reading the rows it knows: without `extra` the rows are byte-for-byte as before.
-/// Each column's "nothing" is 0 (100 for the two percents), never -1.
-pub const ENTITY_EXTRA_FIELDS: [&str; 7] = ["spawn_ms", "spawn_wave_left", "dash_state", "dash_ticks", "speed_pct", "hit_speed_pct", "jumping"];
+/// Each column's "nothing" is 0 (100 for the three percents), never -1. APPEND-ONLY: a new column goes at the end and
+/// no column moves or changes its meaning (spawn_speed_pct, RoyaleSim 0.1.71, after jumping).
+pub const ENTITY_EXTRA_FIELDS: [&str; 8] = ["spawn_ms", "spawn_wave_left", "dash_state", "dash_ticks", "speed_pct", "hit_speed_pct", "jumping", "spawn_speed_pct"];
 
 /// THE STATUS BITS of an entity row's `status_flags` (ENTITY_FIELDS), in bit order: name k is bit k (value 1 << k).
 /// A reader asks this list for a bit by name; a bit missing from it is one this engine does not report, never one it
@@ -3833,7 +3834,7 @@ mod tests {
     ///   tick after it reads 1; through the dash it falls by one a tick to his blow, which lands (the red Knight's hp
     ///   drops) on the tick after it reads 1;
     /// - a Tombstone's `spawn_ms` falls by TICK_MS a tick between its waves and is loaded again when a wave goes out;
-    /// - a unit with no buff reads 100 and 100; a Hog Rider reads `jumping` on his leap over the river, not before.
+    /// - a unit with no buff reads 100, 100 and 100; a Hog Rider reads `jumping` on his leap over the river, not before.
     ///
     /// Plant dash_ticks_to_blow_off_by_one turns it red.
     #[test]
@@ -3881,7 +3882,11 @@ mod tests {
                     let buffs = ENTITY_FIELDS.iter().position(|f| *f == "buffs").unwrap();
                     if a[buffs].as_array().is_some_and(|l| l.is_empty()) {
                         let pct = |k: &str| b[ENTITY_FIELDS.len() + ENTITY_EXTRA_FIELDS.iter().position(|f| *f == k).unwrap()].as_i64();
-                        assert_eq!((pct("speed_pct"), pct("hit_speed_pct")), (Some(100), Some(100)), "an unbuffed unit's percents");
+                        assert_eq!(
+                            (pct("speed_pct"), pct("hit_speed_pct"), pct("spawn_speed_pct")),
+                            (Some(100), Some(100), Some(100)),
+                            "an unbuffed unit's percents"
+                        );
                     }
                     rows_checked += 1;
                 }

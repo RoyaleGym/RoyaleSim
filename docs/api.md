@@ -141,6 +141,12 @@ Without it the rows are exactly as before. They are:
 - `speed_pct` and `hit_speed_pct`: how its buffs change the unit's walking speed and attack speed, in percent (100
   with no buff, 0 frozen). A charge is not a buff and is in `charge`.
 - `jumping`: 1 while the unit leaps over the river.
+- `spawn_speed_pct`: how its buffs change the step of its spawner's clock or its elixir payout clock, in percent: 130
+  under a Rage, 70 under an Ice Wizard's slow, 0 under a Freeze, 100 with no buff. It is 100 whatever the buffs when the
+  calibration has that clock ignore them.
+
+New columns only ever go on the end. `spawn_speed_pct` (RoyaleSim 0.1.71) comes after `jumping`, and no column before
+it moved or changed its meaning.
 
 **Progress.** `progress_json()` returns JSON text with the progress of what is under way: `projectiles`, `spells` and
 `entities`, each in `state_json()`'s order for that key, so row k of one is row k of the other, and `areas`. Every shot

@@ -45166,7 +45166,16 @@ impl BattleState {
     ///   no buff: movement.BUFF_SPEED_COMPOSITION's and combat.HIT_SPEED_BUFF's compositions (`buffed_speed`,
     ///   combat.rs `attack_step_progress`) of 100. A charge is not a buff: `charge` and status bit 8 carry it.
     /// - jumping: 1 while the unit leaps the river (entity.rs `jumping`), 0 otherwise.
-    pub fn entity_extras(&self, id: EntityId) -> Option<[i64; 7]> {
+    /// - spawn_speed_pct (RoyaleSim 0.1.71, appended after jumping): the percent the unit's buffs make the step of its
+    ///   spawn and payout clocks, 100 with no buff, as hit_speed_pct is for its attack clock: the composition (status.rs
+    ///   `compose`) of its buffs' SpawnSpeed columns on 100, the share of TICK_MS a producer's payout clock
+    ///   (`production_step`) and a spawner's (`spawner_pass`, `life_state_pass`) take a tick: 130 under a Rage, 70
+    ///   under an Ice Wizard's slow, 0 under a -100 row. 100 whatever its buffs where the ledger's arm for the unit's
+    ///   own clock reads none: economy.PRODUCTION_SPAWN_SPEED = tick_ms on a producer, spawner.SPAWN_SPAWNER_SPAWN_SPEED
+    ///   = tick_ms on a Spawn* spawner, spawner.ACTION_SPAWNER_SPAWN_SPEED = not_applied on an interval spawner or a
+    ///   Goblin Hut's controller. The buffs alone, as hit_speed_pct: a stun that pauses a clock outright
+    ///   (economy.STUN_PAUSES_PRODUCTION, spawner.STUN_PAUSES_SPAWNER) shows in the row's stun.
+    pub fn entity_extras(&self, id: EntityId) -> Option<[i64; 8]> {
         if !self.ents.is_alive(id) {
             return None;
         }
@@ -45204,7 +45213,38 @@ impl BattleState {
             HitSpeedBuff::ProgressScaled => e.buffed(table, i, Sel::HitSpeed, 100),
             HitSpeedBuff::None => 100,
         };
-        Some([spawn_ms, wave_left, e.dash_state[i] as i64, dash_ticks, i64::from(speed_pct), i64::from(hit_speed_pct), i64::from(e.jumping[i])])
+        // The arm that runs the unit's own clock: a producer's payout clock, else its spawner's (by the block's columns),
+        // else a Goblin Hut's controller; a unit with none of them reads its buffs as a buffed clock would.
+        let c = &self.cfg.calib;
+        let card = self.cfg.cards.get(e.card[i]);
+        let unbuffed = if card.mana.is_some_and(|m| m.collect.is_some()) {
+            c.production_spawn_speed == ProductionSpawnSpeed::TickMs
+        } else if let Some(sp) = self.spawner_of(i) {
+            match sp.source {
+                SpawnerSource::Columns => c.spawn_spawner_spawn_speed == SpawnSpawnerSpawnSpeed::TickMs,
+                SpawnerSource::ActionInterval => c.action_spawner_spawn_speed == ActionSpawnSpeed::NotApplied,
+            }
+        } else {
+            card.life_state.is_some() && c.action_spawner_spawn_speed == ActionSpawnSpeed::NotApplied
+        };
+        // PLANT (tests/entity_extras_spawn_speed.rs) spawn_speed_pct_unbuffed: the column reads 100 whatever the buffs.
+        #[cfg(not(clash_plant = "spawn_speed_pct_unbuffed"))]
+        let spawn_speed_pct = if unbuffed { 100 } else { e.buffed(table, i, Sel::SpawnSpeed, 100) };
+        #[cfg(clash_plant = "spawn_speed_pct_unbuffed")]
+        let spawn_speed_pct = {
+            let _ = unbuffed;
+            100
+        };
+        Some([
+            spawn_ms,
+            wave_left,
+            e.dash_state[i] as i64,
+            dash_ticks,
+            i64::from(speed_pct),
+            i64::from(hit_speed_pct),
+            i64::from(e.jumping[i]),
+            i64::from(spawn_speed_pct),
+        ])
     }
     pub fn live_count(&self) -> usize {
         self.ents.live_count()
