@@ -15,14 +15,15 @@
 //! THE SCENE: the 17.456 table under its own arms, the cannon at level 16 and the troops at 15 (the set's levels), points
 //! as placed. A Blue Evo Cannon is played on I on (9000, 9500): its fast bomb of the far row stands on (9000, 18000).
 //! On the table's 17.456.261210 content that bomb drops through its flight area (750 ms in, then 1100 ms; RoyaleSim
-//! 0.1.70, tests/evo_cannon_drop.rs) and lands on the tick call I + 40 (the frame I + 41); on the recorded battles'
-//! earlier content it landed on I + 25 (the frame I + 26). A Red Firecracker played on I + 25 on (7500, 19500), 2,121
-//! from the bomb, stands in deploy state through the landing (the control). A second Red Firecracker, the newborn, is
-//! played on I + 40 on (10500, 19500), 2,121 on the other side, so that it appears in that very tick call's Spawn phase,
-//! the bomb's landing tick: the set's own geometry, (1500, 1500) off the bomb.
+//! 0.1.70, tests/evo_cannon_drop.rs) and, under the client's arms (spells.BARRAGE_DROP_LAG = one_update, RoyaleSim
+//! 0.1.71), one update later for that area's own start, so it lands on the tick call I + 41 (the frame I + 42); on the
+//! recorded battles' earlier content it landed on I + 25 (the frame I + 26). A Red Firecracker played on I + 26 on
+//! (7500, 19500), 2,121 from the bomb, stands in deploy state through the landing (the control). A second Red
+//! Firecracker, the newborn, is played on I + 41 on (10500, 19500), 2,121 on the other side, so that it appears in that
+//! very tick call's Spawn phase, the bomb's landing tick: the set's own geometry, (1500, 1500) off the bomb.
 //!
 //! WHAT IS PINNED (the bomb's 102 at the level-16 ladder is 417; a level-15 Firecracker has 442):
-//!   1. under client172612006_newborn_unseen the newborn keeps its 442 and its point through I + 46, and the control
+//!   1. under client172612006_newborn_unseen the newborn keeps its 442 and its point through I + 47, and the control
 //!      loses 417 on the landing call: the set's Firecracker;
 //!   2. under client16635_before_attack (the shipped arm) both lose 417 on the landing call and the newborn is pushed off
 //!      its point;
@@ -33,6 +34,8 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! barrage_newborn`):
 //!   * `barrage_newborn_seen` -- the new arm's bomb still reaches the newborn: (1) goes red, (2) and (3) stay green.
+//!   * `barrage_drop_lag_ignored` (state.rs `barrage_spells`) -- the bomb lands a call early, on I + 40, before the
+//!     newborn is played: (1) and (2) go red (the control has lost its 417 before the landing call), (3) stays green.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -49,9 +52,10 @@ const NEWBORN: (i32, i32) = (10500, 19500);
 /// A level-15 Firecracker's hitpoints, and the barrage bomb's damage at level 16 (102 x 409 %).
 const FULL: i32 = 442;
 const BOMB: i32 = 417;
-/// The tick call (counted from the cannon's play) the far row's fast bomb lands in on the 17.456.261210 table: the frame
-/// I + 41 (its 750 ms drop and 1100 ms flight; tests/evo_cannon_drop.rs).
-const LANDING: u32 = 40;
+/// The tick call (counted from the cannon's play) the far row's fast bomb lands in on the 17.456.261210 table under the
+/// client's arms: the frame I + 42 (its 750 ms drop, its 1100 ms flight and one update for the flight area's start,
+/// spells.BARRAGE_DROP_LAG = one_update; tests/evo_cannon_drop.rs).
+const LANDING: u32 = 41;
 /// The tick call the control is played in: 15 calls before the landing, so it is still deploying when the bomb lands.
 const CONTROL_PLAY: u32 = LANDING - 15;
 
@@ -63,7 +67,7 @@ struct Seen {
     /// The control's and the newborn's hitpoints before and after the landing call.
     control: (i32, i32),
     newborn: (i32, i32),
-    /// The newborn's hitpoints and point after the call I + 46, or None if it died.
+    /// The newborn's hitpoints and point after the call I + 47, or None if it died.
     after: Option<(i32, Vec2)>,
     /// The newborn appeared in the landing call (its Spawn phase ran in it).
     born_on_landing: bool,

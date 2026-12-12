@@ -92,12 +92,12 @@ ledger disagree, because these figures went stale twice in one afternoon before 
   universal, so check rather than assume.** All 768 carry a status. That 768 counts TOP-LEVEL
   entries; one further entry, `pathfinding.PATHFINDING_COSTS.application`, is nested inside
   another and carries its own `measured` status, so counting every status in the file gives 769
-  and 631 measured. The tools agree on 768 by convention, and the convention undercounts by one. 709 name the rivals the
+  and 632 measured. The tools agree on 768 by convention, and the convention undercounts by one. 709 name the rivals the
   value was chosen against and 515 state what would move it, and 494 do both. The gap is mostly
   the 30 `datamined` keys, where the number was read out of a shipped table and no choice was
   made, so a candidate list would be a category error; those carry a vintage and an engine
   contract instead, which is the right shape for them. But the gap is not only those. 26 of
-  the 630 `measured` entries name no rival at all, and 13 of those state no promotion criterion
+  the 631 `measured` entries name no rival at all, and 13 of those state no promotion criterion
   either. This file's rule is that evidence is discrimination and never origin. A measured key
   with no candidate list has therefore recorded nothing that it was discriminated against. Some
   are harmless (`time.TICK_MS` has no plausible rival). `pathfinding.PATH_GOAL_RULE` and
@@ -159,9 +159,14 @@ they also run seven more arms measured on that client (`client_arms.rs` `CLIENT_
 battles read 0.9709 within 250 and 0.9821 hit points exact, the first divergence later in three and
 earlier in none; on 42 recorded 17.456 battles the last four of them took the pool from 0.9159 / 0.9552
 (the first five arms) to 0.9363 / 0.9665, no first divergence earlier. The four that read the table
-act only on the two 17.456 tables (`CardTable::is_client_17456`). Every one of these keys still ships
-the 16.635 client's value, so no 16.635 battle moves, and each entry's `meaning` records the 17.456
-arm.
+act only on the two 17.456 tables (`CardTable::is_client_17456`). A tenth arm came later in 0.1.71:
+`spells.BARRAGE_DROP_LAG = one_update`, an Evo Cannon bomb that drops its shot through a flight area
+lands one tick later, 45, 41 and 43 ticks after the cannon's first frame. In recorded 17.456.261210
+battles the 38 Evo Cannons whose bombs struck a unit all struck one tick after the shipped `none`'s
+tick, and a scripted barrage's fast and JULIO bombs struck on the cannon's first frame + 41 and + 43.
+Only the 17.456.261210 content has such a bomb, so the older tables play alike under either arm.
+Every one of these keys still ships the 16.635 client's value, so no 16.635 battle moves, and each
+entry's `meaning` records the 17.456 arm.
 
 `tools/oracle_diff.py` diffs the engine against a trace tick by tick;
 `crates/royalesim/tests/oracle2026.rs` gates the recorded first paths.
@@ -172,7 +177,7 @@ Everything below is at `guess`, `hypothesis`, `community` or `datamined`-but-unv
 engine runs on a placeholder for these, so the behaviour it produces is not evidence about the
 real game. Each row names what a recording would have to show. The ledger is the authority; this
 table is a reading guide over it, and a key's own `status` and `promotion_rules` win where the two
-disagree. Of the 768 top-level keys with a status, 630 are `measured`; one more entry, nested inside another, is measured too (769 in all).
+disagree. Of the 768 top-level keys with a status, 631 are `measured`; one more entry, nested inside another, is measured too (769 in all).
 
 | Key | Value today | Status | Settled by |
 |---|---|---|---|
@@ -198,7 +203,6 @@ disagree. Of the 768 top-level keys with a status, 630 are `measured`; one more 
 | The Barbarian King's nine keys (client 17.456): `combat.ARC_PULL_TRIGGER`, `status.ARC_PULL_CLOCK`, `status.ARC_PULL_PATH`, `status.ARC_PULL_LANDING`, `status.ARC_PULL_BUILDINGS`, `targeting.ARC_PULL_FLIGHT_TARGETABILITY`, `spells.OFFSET_ONE_HIT_AREA`, `actions.RAGE_QUEST_COUNT`, and from the 17.456.261210 content `status.NO_ATTACK_BUFF` | the readings the 17.456 rows and the measured champions argue for; each is one arm, its rivals listed. `NO_ATTACK_BUFF` is `client17456_swing_cleared_load_runs`: the special stun his pull gives Sparky and the Evo Inferno Dragon (no HitSpeedMultiplier, NO_ATTACK among its tags) is no stun, so they keep their load and their count, and their swing is dropped each tick while it lasts, their target kept and their load timer running, as a reference engine reads the tag | hypothesis, LOW | a 17.456 capture of a press and of a rage quest, and of a pull taking a Sparky or an Evo Inferno Dragon; each key's `promotion_rules` names the frame |
 | The Evo Archer Queen's five keys (the 17.456 client's Season 90 table alone): `combat.SQUAD_CLOAK_TRIGGER`, `formation.MEMBER_DELAY_LIST`, `status.SQUAD_MEMBER_CAST`, `targeting.CLOAK_AREA_DAMAGE`, `match.EVO_CHAMPION_SLOT` | `early_trigger` (her group on P + 0, the three cloaks on P + 4), `deploy_stagger` (her Rangers leave their deploys 100 and 200 ms after her), `press_path` (each Ranger's button a free press, its cloak 4 ticks after its own cast's first frame), `lands` (the rows argue for `row_flag`; kept as the engine's one rule for every buff-invisible carrier), `one_more_special` (beside an evolved champion one more evolution, hero or champion); each is one arm, its rivals listed | hypothesis, LOW | a capture of the Season 90 content's Evo Archer Queen played and pressed, an area on a cloaked Ranger, and the client's deck builder; each key's `promotion_rules` names the frame |
 | `spawner.ICE_CUBE_TWO_CLOCKS` (the 17.456.261210 content on) | `client17456_kill_from_creation_drain_from_deploy_end`: the Hero Ice Wizard's cube is killed 4500 ms after its creation (its interval's ActionKill) and drains its 32 hitpoints over its row's 3450 ms LifeTime from the end of its deploy; both take it 90 ticks after its creation on the engine's clock, and its freeze leaves no slow. Its rival `one_clock_row_lifetime` (the kill on the LifeTime too) is listed | hypothesis, LOW | a 17.456.261210 capture of a cube left alone: its hitpoints on each tick and the tick it is gone, and its victims' first steps |
-| `spells.BARRAGE_DROP_LAG` (the 17.456.261210 content on) | `none`: an Evo Cannon bomb whose area now drops its shot 750 ms into its life through a flight area of its own (1300, 1100 or 1200 ms) lands the drop's 15 ticks plus the flight's whole ticks plus 3 after the cannon's first frame, 44, 40 and 42 ticks for its 2050, 1850 and 1950 ms areas, 15 later than before, as the reference engine's action scheduler runs the drop. Its rival `one_update` (the flight area's start one update later) is listed | hypothesis, LOW | a 17.456.261210 capture of an Evo Cannon's barrage: the cannon's first frame and the tick each bomb's damage lands |
 | `charge.RAM_FOLLOW_UP_MOMENT` (the 17.456.261210 content on) | `client17456_first_landed_hit`: the Evo Battle Ram's first landed hit, charged or not, moves it to its second attack entry once that hit is dealt, and nothing moves it back, so its first charged hit deals its DamageSpecial (224, 573 at level 11) and every charged hit after its first hit the entry's DamageSpecialOverride (112, 286 at level 11), as its rows read. Its rival `first_swing_start` (the entry moved as the first swing starts, so even the first charged hit deals 112) is listed | hypothesis, LOW | a 17.456.261210 capture of an Evo Battle Ram bumping a crown tower twice or more: the tower's hitpoints on each bump |
 
 The keys that carry the measured 2026 movement and pathfinding model are at `measured`, most of

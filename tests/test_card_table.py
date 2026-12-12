@@ -393,8 +393,8 @@ def test_every_evolution_of_the_table_loads(over, file_name, embedded, count):
     b.reset(9, [deck, deck], 0, 100, [10000, 10000], None, [], forms=[[1, 0, 0, 0, 0, 0, 0, 0], []])
 
 
-#: The nine arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69: the first two; 0.1.71: the
-#: other seven); tests/test_client_arms.py pins them one by one.
+#: The ten arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69: the first two; 0.1.71: the
+#: other eight); tests/test_client_arms.py pins them one by one.
 MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "combat.LOST_TARGET_SHOT": "client172612006_kept_point",
     "combat.STRAIGHT_SHOT_RANGE_END": "client172612006_spark_aim_tested",
@@ -405,6 +405,7 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "status.LEVEL_SET_HEAL_ORDER": "client172612006_rescale_then_heal",
     "targeting.PROJECTILE_HOLD_SCOPE": "client172612006_hit_started",
     "spawner.SPAWNED_FIRST_STEP": "client172612006_births_unseen",
+    "spells.BARRAGE_DROP_LAG": "one_update",
 }.items()}
 
 

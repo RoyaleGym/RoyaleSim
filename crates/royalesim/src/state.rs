@@ -2367,6 +2367,11 @@ pub struct Calib {
     /// after SNAPSHOT_FORMAT 20; the default is the old arm, `HealThenRescale`, what a battle saved before it ran.
     #[serde(default = "level_set_heal_order_default")]
     pub level_set_heal_order: LevelSetHealOrder,
+    /// spells.BARRAGE_DROP_LAG (the updates an Evo Cannon bomb that drops its shot through a flight area adds for that
+    /// area's own start, `barrage_spells`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `None`, what a
+    /// battle saved before it ran (the key was one-arm, read with `only`, in 0.1.70).
+    #[serde(default = "barrage_drop_lag_default")]
+    pub barrage_drop_lag: BarrageDropLag,
     /// spells.CAPTURE_TARGETABILITY (an Evo Giant Snowball's joined captive as a target). Added after SNAPSHOT_FORMAT 20;
     /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub capture_targetability: CaptureTargetability,
@@ -3470,6 +3475,10 @@ fn level_set_phase_default() -> LevelSetPhase {
 
 fn level_set_heal_order_default() -> LevelSetHealOrder {
     LevelSetHealOrder::HealThenRescale
+}
+
+fn barrage_drop_lag_default() -> BarrageDropLag {
+    BarrageDropLag::None
 }
 
 
@@ -5358,6 +5367,23 @@ calib_enum!(
         /// t2852 (its tap + 21, as every exact troop deploy of the set) stood 2,121 from one, inside its reach, and kept all
         /// its 442 hitpoints and its point, where every other unit in reach took the bomb's 417 in both engines.
         Client172612006NewbornUnseen = "client172612006_newborn_unseen",
+    }
+);
+calib_enum!(
+    /// spells.BARRAGE_DROP_LAG -- whether an Evo Cannon bomb that drops its shot through a flight area of its own (card.rs
+    /// `BarrageDrop`, the 17.456.261210 content on) lands one update later for that flight area's own start (state.rs
+    /// `barrage_spells`). No bomb of an older table drops through a flight area, so those tables play alike under either.
+    BarrageDropLag {
+        /// The shipped value, the rows' reading with the reference engine's action scheduler: the flight area's start runs
+        /// the drop's whole ticks after the bomb area's start, so a dropped bomb lands drop_ms / TICK_MS + flight_ms /
+        /// TICK_MS + `BARRAGE_LAND_EXTRA_TICKS` ticks after the cannon's first frame: 44, 40 and 42 for the slow, fast and
+        /// JULIO areas (750 + 1300, 1100 and 1200 ms).
+        None = "none",
+        /// Client 17.456 (recorded 17.456.261210 battles: the 38 Evo Cannons whose bombs struck a unit, in 26 battles, all
+        /// struck one tick after `none`'s tick with the same damage and push; a scripted barrage's fast and JULIO bombs on
+        /// the cannon's first frame + 41 and + 43): the flight area is made during a tick and starts on the next update, so
+        /// a dropped bomb lands one tick later, 45, 41 and 43 ticks after the cannon's first frame.
+        OneUpdate = "one_update",
     }
 );
 calib_enum!(
@@ -13725,6 +13751,7 @@ impl Calib {
             capture_targetability: pick(&v, &["spells", "CAPTURE_TARGETABILITY", "value"], CaptureTargetability::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
             level_set_heal_order: pick(&v, &["status", "LEVEL_SET_HEAL_ORDER", "value"], LevelSetHealOrder::from_calibration_name)?,
+            barrage_drop_lag: pick(&v, &["spells", "BARRAGE_DROP_LAG", "value"], BarrageDropLag::from_calibration_name)?,
             fireworks_schedule: pick(&v, &["spells", "FIREWORKS_SCHEDULE", "value"], FireworksSchedule::from_calibration_name)?,
             crown_pulse_share: pick(&v, &["status", "CROWN_PULSE_SHARE", "value"], CrownPulseShare::from_calibration_name)?,
             kill_heal_size_level: pick(&v, &["combat", "KILL_HEAL_SIZE_LEVEL", "value"], KillHealSizeLevel::from_calibration_name)?,
@@ -13858,11 +13885,6 @@ impl Calib {
         // from its deploy's end. Its one_clock_row_lifetime rival (the kill on the LifeTime too) is listed, not run; every
         // older table gives the two one number.
         only(&v, &["spawner", "ICE_CUBE_TWO_CLOCKS", "value"], "client17456_kill_from_creation_drain_from_deploy_end")?;
-        // spells.BARRAGE_DROP_LAG (client 17.456.261210 on; card.rs `BarrageDrop`, `barrage_spells`): an Evo Cannon bomb
-        // that drops its shot through a flight area lands the drop's whole ticks after the bomb area's start would have
-        // dropped it, with no update more for the flight area's own start. Its one_update rival is listed, not run; no
-        // older table drops a shot through a flight area.
-        only(&v, &["spells", "BARRAGE_DROP_LAG", "value"], "none")?;
         // charge.RAM_FOLLOW_UP_MOMENT (client 17.456.261210 on; card.rs `RamDef::follow_up_special`, `phase_attack`): the
         // Evo Battle Ram's first landed hit, normal or charged, moves it to its follow-up entry, so its first charged hit
         // deals the row's DamageSpecial and every later one the entry's override. Its first_swing_start rival (the index
@@ -49101,6 +49123,10 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    with a cost was, so a blob saved before it deserializes and hashes as it did; a press saved without it reports the
 ///    hero's record while the hero's slot still holds it. A press saved with it names a row of the card data, else the
 ///    blob is refused as inconsistent.
+/// 20, unchanged, spells.BARRAGE_DROP_LAG (RoyaleSim 0.1.71): Calib gained barrage_drop_lag (serde default the old arm,
+///    none, the one arm 0.1.70 ran), no new state (a bomb's delay is fixed when its barrage is made), so a blob saved
+///    before it deserializes and hashes as it did and its bombs land as they would have. migrate_v3 runs a migrated
+///    battle at the old arm.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -49369,14 +49395,26 @@ fn fingerprint_debug<T: std::fmt::Debug>(v: &T) -> u64 {
 /// A BOMB THAT DROPS ITS SHOT THROUGH A FLIGHT AREA (card.rs `BarrageDrop`, the 17.456.261210 content on): its shot
 /// starts the drop's whole ticks later than its area's own start would drop it, and falls over its flight area's
 /// whole ticks, so it lands drop_ms / TICK_MS + flight_ms / TICK_MS + `BARRAGE_LAND_EXTRA_TICKS` ticks after the
-/// cannon's first frame (spells.BARRAGE_DROP_LAG = none: the flight area's start runs the drop's ticks after the bomb
-/// area's start, not one update more). 44, 40 and 42 ticks for the 2050, 1850 and 1950 ms areas (750 + 1300, 1100 and
-/// 1200), 15 more than the 29, 25 and 27 of the areas that dropped their shots as they started. Not measured.
+/// cannon's first frame, plus the updates spells.BARRAGE_DROP_LAG adds for the flight area's own start: under `none`
+/// (shipped) none, 44, 40 and 42 ticks for the 2050, 1850 and 1950 ms areas (750 + 1300, 1100 and 1200), 15 more than the
+/// 29, 25 and 27 of the areas that dropped their shots as they started; under `one_update` (the 17.456 client's,
+/// `client_arms`) one, 45, 41 and 43. Measured on recorded 17.456.261210 battles: the 38 Evo Cannons whose bombs struck a
+/// unit all struck one tick after `none`'s tick, the same 417 and the same push, and a scripted barrage's fast and JULIO
+/// bombs struck on the cannon's first frame + 41 and + 43. A bomb with no drop reads neither arm.
 pub fn barrage_spells(cards: &CardDb, calib: &Calib, b: &crate::card::BarrageDef, team: Team, card: u16, level: i32, at: Vec2) -> Vec<Spell> {
     let Some(SpellShape::Projectile { hit: Some(h), .. }) = Some(&b.shot.shape) else { return Vec::new() };
     let damage = cards.scaled(card, level, h.damage).expect("the cannon's level is validated at the play");
     let fwd = spell::forward_dy(team);
     let tick = calib.tick_ms.max(1);
+    // spells.BARRAGE_DROP_LAG: the updates a dropped bomb adds for its flight area's own start. PLANT
+    // (tests/evo_cannon_drop.rs, tests/barrage_newborn.rs) barrage_drop_lag_ignored: one_update lands as none does.
+    let drop_lag = match calib.barrage_drop_lag {
+        BarrageDropLag::None => 0,
+        #[cfg(not(clash_plant = "barrage_drop_lag_ignored"))]
+        BarrageDropLag::OneUpdate => 1,
+        #[cfg(clash_plant = "barrage_drop_lag_ignored")]
+        BarrageDropLag::OneUpdate => 0,
+    };
     b.bombs
         .iter()
         .map(|k| {
@@ -49385,9 +49423,9 @@ pub fn barrage_spells(cards: &CardDb, calib: &Calib, b: &crate::card::BarrageDef
                 // PLANT (tests/evo_cannon_drop.rs) barrage_drop_delay_unread: the drop's delay is not read, so the shot
                 // falls over its flight area from the barrage on, as an area that drops its shot as it starts.
                 #[cfg(not(clash_plant = "barrage_drop_delay_unread"))]
-                Some(d) => d.drop_ms / tick + d.flight_ms / tick + BARRAGE_LAND_EXTRA_TICKS,
+                Some(d) => d.drop_ms / tick + d.flight_ms / tick + BARRAGE_LAND_EXTRA_TICKS + drop_lag,
                 #[cfg(clash_plant = "barrage_drop_delay_unread")]
-                Some(d) => d.flight_ms / tick + BARRAGE_LAND_EXTRA_TICKS,
+                Some(d) => d.flight_ms / tick + BARRAGE_LAND_EXTRA_TICKS + drop_lag,
                 None => k.life_ms / tick + BARRAGE_LAND_EXTRA_TICKS,
             };
             Spell { team, card, level, damage, pulse: 0, motion: spell::SpellMotion::Flight { pos, aim: pos, frac: Vec2::default(), delay_ms: ticks * calib.tick_ms }, depth: 0, flown: 0, uid: 0 }
@@ -50199,6 +50237,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_HEAL_ORDER: a format-3 battle ran its old arm.
     sh.insert("level_set_heal_order".into(), serde_json::to_value(LevelSetHealOrder::HealThenRescale).map_err(|e| e.to_string())?);
+    // spells.BARRAGE_DROP_LAG: a format-3 battle ran its old arm (and its table has no dropped bomb).
+    sh.insert("barrage_drop_lag".into(), serde_json::to_value(BarrageDropLag::None).map_err(|e| e.to_string())?);
     // combat.COLLISION_HITS: a format-3 battle ran its old arm.
     sh.insert("collision_hits".into(), serde_json::to_value(CollisionHits::EveryUnitInReach).map_err(|e| e.to_string())?);
     // placement.TAP_REFUSAL: a format-3 battle ran its old arm.
