@@ -15,7 +15,7 @@
 //! THE SCENE: the 17.456 table under its own arms, the cannon at level 16 and the troops at 15 (the set's levels), points
 //! as placed. A Blue Evo Cannon is played on I on (9000, 9500): its fast bomb of the far row stands on (9000, 18000).
 //! On the table's 17.456.261210 content that bomb drops through its flight area (750 ms in, then 1100 ms; RoyaleSim
-//! 0.1.70, tests/evo_cannon_drop.rs) and, under the client's arms (spells.BARRAGE_DROP_LAG = one_update, RoyaleSim
+//! 0.1.70, tests/evo_cannon_drop.rs) and, under spells.BARRAGE_DROP_LAG = one_update (shipped since RoyaleSim
 //! 0.1.71), one update later for that area's own start, so it lands on the tick call I + 41 (the frame I + 42); on the
 //! recorded battles' earlier content it landed on I + 25 (the frame I + 26). A Red Firecracker played on I + 26 on
 //! (7500, 19500), 2,121 from the bomb, stands in deploy state through the landing (the control). A second Red
@@ -53,7 +53,7 @@ const NEWBORN: (i32, i32) = (10500, 19500);
 const FULL: i32 = 442;
 const BOMB: i32 = 417;
 /// The tick call (counted from the cannon's play) the far row's fast bomb lands in on the 17.456.261210 table under the
-/// client's arms: the frame I + 42 (its 750 ms drop, its 1100 ms flight and one update for the flight area's start,
+/// shipped lag: the frame I + 42 (its 750 ms drop, its 1100 ms flight and one update for the flight area's start,
 /// spells.BARRAGE_DROP_LAG = one_update; tests/evo_cannon_drop.rs).
 const LANDING: u32 = 41;
 /// The tick call the control is played in: 15 calls before the landing, so it is still deploying when the bomb lands.

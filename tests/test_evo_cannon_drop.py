@@ -7,9 +7,10 @@ _fast, _JULIO) lives 2050, 1850 or 1950 ms (1300, 1100 and 1200 before) and star
 1200 ms and whose start drops the shot (ActionCannonProjectileSpawn). The engine lands a dropped bomb the drop's 15
 ticks plus the flight's ticks plus 3 after the cannon's first frame, and under spells.BARRAGE_DROP_LAG = one_update one
 tick more for the flight area's own start; an undropped one lands its area's ticks plus 3. The bombs' points and the
-damage buff (102 at level 1, 261 at level 11) do not move. The 17.456 client's arms (royalesim.client_arms) run
-one_update: in recorded 17.456.261210 battles the 38 Evo Cannons whose bombs struck a unit, in 26 battles, all struck
-one tick after none's tick, and a scripted barrage's fast and JULIO bombs struck on f + 41 and f + 43.
+damage buff (102 at level 1, 261 at level 11) do not move. The ledger ships one_update since RoyaleSim 0.1.71 (none
+through 0.1.70), and the client's arms (royalesim.client_arms) leave the key to it: in recorded 17.456.261210 battles
+the 38 Evo Cannons whose bombs struck a unit, in 26 battles, all struck one tick after none's tick, and a scripted
+barrage's fast and JULIO bombs struck on f + 41 and f + 43.
 
 WHAT THIS FILE PINS, blue's evolved Cannon (level 11) played at (9000, 9500) with five red Golems (level 11) standing
 in their deploys under the far row's bombs (a slow, a fast and a JULIO bomb among them), from the cannon's first frame f
@@ -19,18 +20,24 @@ in their deploys under the far row's bombs (a slow, a fast and a JULIO bomb amon
      Golem losing 261 once, on its bomb's frame;
   2. on both 17.456 tables under the same arms with spells.BARRAGE_DROP_LAG = none, on f + 44, f + 40 and f + 42;
   3. on the 16.635 table on f + 29, f + 25 and f + 27, as before the update, under either arm, the battle's state hash
-     the same on every frame.
+     the same on every frame;
+  4. on both 17.456 tables a battle that names only the table and per_pulse, none of the client's arms, as in 1: the
+     compiled-in ledger ships one_update;
+  5. the ledger's evidence for one_update gives the pooled scoring run's two scores, within 250 and hit points exact.
 
-PLANTS. barrage_drop_lag_ignored (state.rs `barrage_spells`) turns 1 red.
+PLANTS. barrage_drop_lag_ignored (state.rs `barrage_spells`) turns 1 and 4 red.
 """
 
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
 royalesim = pytest.importorskip("royalesim")
+
+ROOT = Path(__file__).resolve().parent.parent
 
 SUB = royalesim.SUBTILE_PER_MILLITILE
 F = {name: i for i, name in enumerate(royalesim.ENTITY_FIELDS)}
@@ -45,12 +52,22 @@ DROPPED = {"slow": 750 // 50 + 1300 // 50 + 3, "fast": 750 // 50 + 1100 // 50 + 
 ONE_UPDATE = {a: t + 1 for a, t in DROPPED.items()}
 UNDROPPED = {"slow": 1300 // 50 + 3, "fast": 1100 // 50 + 3, "JULIO": 1200 // 50 + 3}
 LAG = "spells.BARRAGE_DROP_LAG"
+#: A battle that names only a 17.456 table: the table and the pulse arm its per-hit buffs need, none of the client's
+#: arms.
+TABLE_ONLY = {
+    "17.456": {"cards.CARD_TABLE": '"client172612006"', "status.BUFF_PULSE_AMOUNT": '"per_pulse"'},
+    "17.456-20261207": {"cards.CARD_TABLE": '"client172612006_20261207"', "status.BUFF_PULSE_AMOUNT": '"per_pulse"'},
+}
 
 
-def barrage(client: str | None, lag: str | None = None):
+def barrage(client: str | None, lag: str | None = None, table_only: bool = False):
     """(each bomb's (x, y, frames after f it is gone) sorted, each far Golem's (x, [(frames after f, hp lost)]), the
-    state hash on every frame), under the client's arms and spells.BARRAGE_DROP_LAG = `lag` when given."""
-    over = {} if client is None else royalesim.client_arms(client)
+    state hash on every frame), under the client's arms (or, `table_only`, its table and per_pulse alone) and
+    spells.BARRAGE_DROP_LAG = `lag` when given."""
+    if table_only:
+        over = dict(TABLE_ONLY[client])
+    else:
+        over = {} if client is None else royalesim.client_arms(client)
     if lag is not None:
         over = {**over, LAG: json.dumps(lag)}
     b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over or None)
@@ -114,7 +131,7 @@ def want(clocks: dict) -> list[tuple[int, int, int]]:
 @pytest.mark.parametrize("client", ["17.456", "17.456-20261207"])
 def test_under_the_17456_arms_the_bombs_land_45_41_and_43_frames_after_the_cannons_first(client):
     assert (ONE_UPDATE["slow"], ONE_UPDATE["fast"], ONE_UPDATE["JULIO"]) == (45, 41, 43)
-    assert json.loads(royalesim.client_arms(client)[LAG]) == "one_update"
+    assert LAG not in royalesim.client_arms(client), "the ledger's own value runs"
     gone, lost, _ = barrage(client)
     assert gone == want(ONE_UPDATE), f"{client}: the bombs (x, y, frames after f they are gone)"
     assert lost == {x: [(ONE_UPDATE[a], 261)] for x, a in FAR}, f"{client}: the far row's Golems"
@@ -134,3 +151,25 @@ def test_the_16635_bombs_land_29_25_and_27_frames_after_the_cannons_first_under_
     assert gone == want(UNDROPPED), "16.635: the bombs (x, y, frames after f they are gone)"
     assert lost == {x: [(UNDROPPED[a], 261)] for x, a in FAR}, "16.635: the far row's Golems"
     assert barrage(None, "one_update") == (gone, lost, hashes), "16.635: one_update plays the battle exactly as none"
+
+
+@pytest.mark.parametrize("client", ["17.456", "17.456-20261207"])
+def test_naming_only_a_17456_table_the_shipped_ledger_lands_the_bombs_45_41_and_43_frames_after_the_cannons_first(
+    client,
+):
+    gone, lost, _ = barrage(client, table_only=True)
+    assert gone == want(ONE_UPDATE), f"{client}, table only: the bombs (x, y, frames after f they are gone)"
+    assert lost == {x: [(ONE_UPDATE[a], 261)] for x, a in FAR}, f"{client}, table only: the far row's Golems"
+    ledger = json.loads(royalesim.EMBEDDED_CALIBRATION_JSON)
+    assert ledger["spells"]["BARRAGE_DROP_LAG"]["value"] == "one_update", "the compiled-in ledger ships one_update"
+
+
+def test_the_ledger_gives_both_pooled_scores_of_the_54_scored_battles():
+    """The ledger's evidence for one_update states what the pooled scoring run gave on both of its scores, within 250
+    and hit points exact, and the unit-ticks it lost, beside the seven battles it moved up."""
+    ledger = json.loads((ROOT / "data" / "calibration.json").read_text(encoding="utf-8"))
+    confidence = ledger["spells"]["BARRAGE_DROP_LAG"]["confidence"]
+    assert "within 250 from 0.9179 to 0.9173" in confidence, confidence
+    assert "hit points exact from 0.9580 to 0.9554" in confidence, confidence
+    assert "875 more unit-ticks" in confidence, confidence
+    assert "from 0.9376 to 0.9523 within 250" in confidence, confidence

@@ -13,9 +13,9 @@ pub const CARD_VALUES_KEY: &str = "cards.CLIENT16402_VALUES";
 /// The client the engine models.
 pub const CLIENT: &str = "16.635";
 
-/// THE 17.456 CLIENT (build 172612006): its table, the pulse arm its per-hit buffs need, and the ten arms measured on
+/// THE 17.456 CLIENT (build 172612006): its table, the pulse arm its per-hit buffs need, and the nine arms measured on
 /// that client's battles (`CLIENT_17456_MEASURED`). Its other mechanics are the ledger's (the keys the 17.456 data
-/// reworks act only where that data's shapes appear).
+/// reworks act only where that data's shapes appear, and ship that client's reading where it was measured).
 pub const CLIENT_17456: &str = "17.456";
 pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     ("cards.CARD_TABLE", "\"client172612006\""),
@@ -29,13 +29,11 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[6],
     CLIENT_17456_MEASURED[7],
     CLIENT_17456_MEASURED[8],
-    CLIENT_17456_MEASURED[9],
 ];
 
 /// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. The ledger's shipped values, the 16.635 client's,
-/// do not move: each arm is a candidate of its key, the four that read the table act only on a table of the 17.456
-/// client (state.rs `CardTable::is_client_17456`), and the bomb's lag acts only on a bomb that drops its shot through a
-/// flight area, which the 17.456.261210 content of both 17.456 tables alone carries (card.rs `BarrageDrop`).
+/// do not move: each arm is a candidate of its key, and the four that read the table act only on a table of the 17.456
+/// client (state.rs `CardTable::is_client_17456`).
 ///   - RoyaleSim 0.1.69, scored together by override on six recorded 17.456 battles (within 250 0.9523 -> 0.9541, hp
 ///     exact 0.9690 -> 0.9721, two battles' first divergence later and none earlier): a Firecracker's swing outlives the
 ///     reuse of its lost target's slot and shoots and recoils from the point the target held
@@ -54,12 +52,13 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     projectile troop holds past its keep reach only once its hit has started (targeting.PROJECTILE_HOLD_SCOPE =
 ///     client172612006_hit_started); and a newborn's first update does not meet the tick's other newborns
 ///     (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen).
-///   - RoyaleSim 0.1.71, the tenth, measured on recorded 17.456.261210 battles (the 38 Evo Cannons whose bombs struck a
-///     unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and push; a scripted
-///     barrage's fast and JULIO bombs struck on the cannon's first frame + 41 and + 43): an Evo Cannon bomb that drops its
-///     shot through a flight area lands one update later, for that area's own start, 45, 41 and 43 ticks after the
-///     cannon's first frame (spells.BARRAGE_DROP_LAG = one_update).
-pub const CLIENT_17456_MEASURED: [(&str, &str); 10] = [
+///
+/// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
+/// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
+/// push). Only a bomb that drops its shot through a flight area reads it, which the 17.456.261210 content of both
+/// 17.456 tables alone carries (card.rs `BarrageDrop`), so the ledger ships the client's one_update since RoyaleSim
+/// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it.
+pub const CLIENT_17456_MEASURED: [(&str, &str); 9] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -69,7 +68,6 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 10] = [
     ("status.LEVEL_SET_HEAL_ORDER", "\"client172612006_rescale_then_heal\""),
     ("targeting.PROJECTILE_HOLD_SCOPE", "\"client172612006_hit_started\""),
     ("spawner.SPAWNED_FIRST_STEP", "\"client172612006_births_unseen\""),
-    ("spells.BARRAGE_DROP_LAG", "\"one_update\""),
 ];
 
 /// THE 17.456 CLIENT IN SEASON 90 (build 172612006, from the 2026-12-07 switch, content 17.456.261210): that season's
@@ -88,7 +86,6 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[6],
     CLIENT_17456_MEASURED[7],
     CLIENT_17456_MEASURED[8],
-    CLIENT_17456_MEASURED[9],
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's
@@ -98,7 +95,7 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
 ///     (cards.CARD_TABLE = client172612006_20261207), per_pulse and the client's measured arms,
 ///     `CLIENT_17456_20261207_ARMS`. Matched before "17.456", exactly.
 ///   - "17.456" or "17.456.<build>": its table (cards.CARD_TABLE = client172612006), the pulse arm its per-hit buffs
-///     need (status.BUFF_PULSE_AMOUNT = per_pulse) and the client's ten measured arms (`CLIENT_17456_MEASURED`),
+///     need (status.BUFF_PULSE_AMOUNT = per_pulse) and the client's nine measured arms (`CLIENT_17456_MEASURED`),
 ///     `CLIENT_17456_ARMS`.
 ///   - "15.535" or "16.402" (or a build of either): refused; their own mechanics were removed in
 ///     `removed_arms::ARMS_REMOVED_IN`. The error says "the known clients are ..." as any unknown client's does
@@ -114,7 +111,7 @@ pub fn client_overrides(client: &str) -> Result<BTreeMap<String, String>, String
                 .is_some_and(|b| !b.is_empty() && b.bytes().all(|c| c.is_ascii_digit()))
     };
     // A client's arms, `section.KEY` -> JSON value. PLANT client17456_measured_arms_dropped: the 17.456 tables run the
-    // ledger's arms for the ten keys measured on that client, as before 0.1.69.
+    // ledger's arms for the nine keys measured on that client, as before 0.1.69.
     let arms = |list: &[(&str, &str)]| -> BTreeMap<String, String> {
         list.iter()
             .filter(|(k, _)| {

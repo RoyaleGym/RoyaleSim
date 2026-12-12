@@ -5,8 +5,8 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 
 ## 0.1.71 (unreleased)
 
-- `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` run eight more arms measured on recorded
-  17.456 battles, ten in all, on both 17.456 tables. Each is a candidate of its ledger key; the shipped values, the
+- `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` run seven more arms measured on recorded
+  17.456 battles, nine in all, on both 17.456 tables. Each is a candidate of its ledger key; the shipped values, the
   16.635 client's, do not move, so the 16.635 default table, the 16.402 one and the 15.535.29 one play exactly as in
   0.1.70:
   - `spells.BARRAGE_LANDING_PHASE` = `client172612006_newborn_unseen`: an Evo Cannon's bomb does not reach a unit that
@@ -23,20 +23,21 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   - `targeting.PROJECTILE_HOLD_SCOPE` = `client172612006_hit_started`: a ranged troop whose target slips just out of
     its reach right after a shot lets it go and picks again, its attack running on;
   - `spawner.SPAWNED_FIRST_STEP` = `client172612006_births_unseen`: a unit made during a tick (a Tombstone's
-    Skeletons, an Evo Skeletons copy) is not pushed on its first frame by another unit made on the same tick;
-  - `spells.BARRAGE_DROP_LAG` = `one_update`: an Evo Cannon bomb that drops its shot through a flight area lands one
-    tick later, 45, 41 and 43 ticks after the cannon's first frame for its slow, fast and JULIO areas (44, 40 and 42
-    under the shipped `none`), as recorded 17.456.261210 battles show.
+    Skeletons, an Evo Skeletons copy) is not pushed on its first frame by another unit made on the same tick.
 
   A battle built from either 17.456 setup plays differently wherever these come up. The four that read the table
   (the delays, the level-up, the hold and the newborns) act only on the two 17.456 tables, even when forced on another
-  table by `calibration_overrides`, and only those two tables' Evo Cannon drops its bombs through a flight area.
+  table by `calibration_overrides`.
 - New ledger key `status.LEVEL_SET_HEAL_ORDER`: `heal_then_rescale` (shipped, the engine's order until now) or
   `client172612006_rescale_then_heal`. It is the order of a hero's level-up rescale and heal; the level-up's phase stays
   `status.LEVEL_SET_PHASE`'s. A save made by 0.1.70 loads and plays on as it did (the key reads `heal_then_rescale`).
 - The other six arms are new candidates of existing keys, so `calibration_overrides` now accepts them on any table.
-- `spells.BARRAGE_DROP_LAG` now runs both its arms: `calibration_overrides` accepts `one_update` (0.1.70 refused it).
-  A save made by 0.1.70 loads and plays on as it did (the key reads `none`).
+- `spells.BARRAGE_DROP_LAG` ships `one_update` (0.1.70 ran `none`, its one arm): on both 17.456 tables an Evo Cannon
+  bomb that drops its shot through a flight area lands one tick later, 45, 41 and 43 ticks after the cannon's first
+  frame for its slow, fast and JULIO areas (44, 40 and 42 under `none`), as recorded 17.456.261210 battles show,
+  whatever client arms a battle runs; `client_arms` does not list the key. Only those two tables' 17.456.261210
+  content has such a bomb, so every other table plays exactly as in 0.1.70. `calibration_overrides` accepts `none`
+  for the old landing. A save made by 0.1.70 loads and plays on as it did (the key reads `none`).
 - `Battle.tower_troops()` and `Battle.king_levels()` read back what `reset`'s `tower_troops` and `king_levels` keywords
   (0.1.61) gave the running battle, `[blue, red]` in the shape the keywords take: `["ChefTower", None]` and
   `[13, None]`, or `[None, None]` for a battle reset without them. A battle restored by `load` reads what was saved.

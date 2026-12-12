@@ -5374,15 +5374,17 @@ calib_enum!(
     /// `BarrageDrop`, the 17.456.261210 content on) lands one update later for that flight area's own start (state.rs
     /// `barrage_spells`). No bomb of an older table drops through a flight area, so those tables play alike under either.
     BarrageDropLag {
-        /// The shipped value, the rows' reading with the reference engine's action scheduler: the flight area's start runs
-        /// the drop's whole ticks after the bomb area's start, so a dropped bomb lands drop_ms / TICK_MS + flight_ms /
-        /// TICK_MS + `BARRAGE_LAND_EXTRA_TICKS` ticks after the cannon's first frame: 44, 40 and 42 for the slow, fast and
-        /// JULIO areas (750 + 1300, 1100 and 1200 ms).
+        /// The rows' reading with the reference engine's action scheduler, shipped through RoyaleSim 0.1.70 (what a
+        /// battle saved before the key had two arms runs): the flight area's start runs the drop's whole ticks after
+        /// the bomb area's start, so a dropped bomb lands drop_ms / TICK_MS + flight_ms / TICK_MS +
+        /// `BARRAGE_LAND_EXTRA_TICKS` ticks after the cannon's first frame: 44, 40 and 42 for the slow, fast and JULIO
+        /// areas (750 + 1300, 1100 and 1200 ms).
         None = "none",
-        /// Client 17.456 (recorded 17.456.261210 battles: the 38 Evo Cannons whose bombs struck a unit, in 26 battles, all
-        /// struck one tick after `none`'s tick with the same damage and push; a scripted barrage's fast and JULIO bombs on
-        /// the cannon's first frame + 41 and + 43): the flight area is made during a tick and starts on the next update, so
-        /// a dropped bomb lands one tick later, 45, 41 and 43 ticks after the cannon's first frame.
+        /// The shipped value since RoyaleSim 0.1.71, client 17.456's (recorded 17.456.261210 battles: the 38 Evo
+        /// Cannons whose bombs struck a unit, in 26 battles, all struck one tick after `none`'s tick with the same
+        /// damage and push; a scripted barrage's fast and JULIO bombs on the cannon's first frame + 41 and + 43): the
+        /// flight area is made during a tick and starts on the next update, so a dropped bomb lands one tick later, 45,
+        /// 41 and 43 ticks after the cannon's first frame.
         OneUpdate = "one_update",
     }
 );
@@ -49393,14 +49395,15 @@ fn fingerprint_debug<T: std::fmt::Debug>(v: &T) -> u64 {
 /// 15.535.29 (3 runs, both sides). Its damage is the one-hit buff's, level-scaled (281 at level 11, measured).
 ///
 /// A BOMB THAT DROPS ITS SHOT THROUGH A FLIGHT AREA (card.rs `BarrageDrop`, the 17.456.261210 content on): its shot
-/// starts the drop's whole ticks later than its area's own start would drop it, and falls over its flight area's
-/// whole ticks, so it lands drop_ms / TICK_MS + flight_ms / TICK_MS + `BARRAGE_LAND_EXTRA_TICKS` ticks after the
-/// cannon's first frame, plus the updates spells.BARRAGE_DROP_LAG adds for the flight area's own start: under `none`
-/// (shipped) none, 44, 40 and 42 ticks for the 2050, 1850 and 1950 ms areas (750 + 1300, 1100 and 1200), 15 more than the
-/// 29, 25 and 27 of the areas that dropped their shots as they started; under `one_update` (the 17.456 client's,
-/// `client_arms`) one, 45, 41 and 43. Measured on recorded 17.456.261210 battles: the 38 Evo Cannons whose bombs struck a
-/// unit all struck one tick after `none`'s tick, the same 417 and the same push, and a scripted barrage's fast and JULIO
-/// bombs struck on the cannon's first frame + 41 and + 43. A bomb with no drop reads neither arm.
+/// starts the drop's whole ticks later than its area's own start would drop it, and falls over its flight area's whole
+/// ticks, so it lands drop_ms / TICK_MS + flight_ms / TICK_MS + `BARRAGE_LAND_EXTRA_TICKS` ticks after the cannon's
+/// first frame, plus the updates spells.BARRAGE_DROP_LAG adds for the flight area's own start: under `one_update` (the
+/// 17.456 client's, shipped since 0.1.71) one, 45, 41 and 43 ticks for the 2050, 1850 and 1950 ms areas (750 + 1300,
+/// 1100 and 1200), 16 more than the 29, 25 and 27 of the areas that dropped their shots as they started; under `none`
+/// (the rows' reading, shipped through 0.1.70) none, 44, 40 and 42. Measured on recorded 17.456.261210 battles: the 38
+/// Evo Cannons whose bombs struck a unit all struck one tick after `none`'s tick, the same 417 and the same push, and a
+/// scripted barrage's fast and JULIO bombs struck on the cannon's first frame + 41 and + 43. A bomb with no drop reads
+/// neither arm.
 pub fn barrage_spells(cards: &CardDb, calib: &Calib, b: &crate::card::BarrageDef, team: Team, card: u16, level: i32, at: Vec2) -> Vec<Spell> {
     let Some(SpellShape::Projectile { hit: Some(h), .. }) = Some(&b.shot.shape) else { return Vec::new() };
     let damage = cards.scaled(card, level, h.damage).expect("the cannon's level is validated at the play");

@@ -1,5 +1,6 @@
 //! THE EVO CANNON'S BOMBS DROP THROUGH A FLIGHT AREA ON THE 17.456.261210 TABLES (card.rs `BarrageDrop`, state.rs
-//! `barrage_spells`; calibration spells.BARRAGE_DROP_LAG: `none` shipped, `one_update` the 17.456 client's, measured).
+//! `barrage_spells`; calibration spells.BARRAGE_DROP_LAG: `one_update`, the 17.456 client's, measured, shipped since
+//! RoyaleSim 0.1.71; `none` the rows' reading, shipped through 0.1.70).
 //!
 //! THE ROWS (characters/cannon_ev1.toml of the client's 2026-12-10 content): each bomb's area (Cannon_EV1_barrage_aeo_slow,
 //! _fast, _JULIO) lives 2050, 1850 or 1950 ms (1300, 1100 and 1200 before) and starts an ActionGroup (SubActionsDelay
@@ -12,7 +13,8 @@
 //!
 //! THE CLIENT (recorded 17.456.261210 battles): the 38 Evo Cannons whose bombs struck a unit, in 26 battles, all struck
 //! one tick after `none`'s tick, the same damage and the same push; a scripted barrage's fast and JULIO bombs struck on
-//! the cannon's first frame + 41 and + 43. So the 17.456 client's arms (`client_arms`) run `one_update`.
+//! the cannon's first frame + 41 and + 43. So the ledger ships `one_update` (only that content has a bomb that reads
+//! it), and the client's arms (`client_arms`) leave the key to it.
 //!
 //! WHAT IS PINNED, a blue Evo Cannon put down at (9000, 9500) on the play's tick I, both sides at level 11, five red
 //! Golems standing (deploying) under its far row's bombs, a slow, a fast and a JULIO bomb among them; the cannon's first
@@ -26,14 +28,17 @@
 //!   3. on the 16.635, 16.402 and 15.535.29 tables no bomb drops, and the battle plays byte-identically under either
 //!      arm (the state hash after every tick, the bombs and the Golems' losses): the bombs land on f + 29, 25 and 27 as
 //!      before the update, each Golem losing 261 (16.635) or 281 (16.402, 15.535.29) once, on its bomb's tick;
-//!   4. a table whose bomb's drop and flight do not end with its area refuses the Evo Cannon.
+//!   4. a table whose bomb's drop and flight do not end with its area refuses the Evo Cannon;
+//!   5. on both 17.456 tables a battle that names only the table and the pulse arm its per-hit buffs need
+//!      (cards.CARD_TABLE, status.BUFF_PULSE_AMOUNT = per_pulse), with none of the client's arms, lands them as (1):
+//!      the shipped ledger runs one_update.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! evo_cannon_drop`):
 //!   * `barrage_drop_delay_unread` -- the drop's delay is not read: the shot falls over its flight area from the barrage
 //!     on, so the 17.456 bombs land 15 ticks early: (1) and (2) go red, (3) stays green.
-//!   * `barrage_drop_lag_ignored` -- `one_update` lands a dropped bomb as `none` does: (1) goes red, (2) and (3) stay
-//!     green.
+//!   * `barrage_drop_lag_ignored` -- `one_update` lands a dropped bomb as `none` does: (1) and (5) go red, (2) and (3)
+//!     stay green.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -41,8 +46,9 @@ use common::*;
 use royalesim::card::{BarrageDrop, CardDb, CardSource, FORM_EVOLUTION};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::spell::SpellMotion;
-use royalesim::state::{BarrageDropLag, BattleConfig, BattleState, CardTable, TapSnap};
+use royalesim::state::{BarrageDropLag, BattleConfig, BattleState, Calib, CardTable, TapSnap};
 use royalesim::Team;
+use std::collections::BTreeMap;
 
 const TABLES_17456: [CardTable; 2] = [CardTable::Client172612006, CardTable::Client172612006Dec07];
 /// The tables whose bombs drop as their areas start, and the bomb's damage at level 11 on each.
@@ -94,14 +100,47 @@ struct Barrage {
     hashes: Vec<u64>,
 }
 
-/// The scene on `t`: the 17.456 tables under their own client's arms, the older ones under the shipped ledger
-/// (`BattleConfig::with_cards`); spells.BARRAGE_DROP_LAG = `lag` when given, else the setup's own.
+/// How the scene's calibration is chosen.
+#[derive(Clone, Copy, Debug)]
+enum Setup {
+    /// The 17.456 tables under their own client's arms (`client_arms`), the older ones under the shipped ledger
+    /// (`BattleConfig::with_cards`).
+    ClientArms,
+    /// The shipped ledger with only a 17.456 table and the pulse arm its per-hit buffs need named, no client arms:
+    /// what a battle that names only the table runs.
+    TableOnly,
+}
+
+/// The shipped ledger under cards.CARD_TABLE = the 17.456 table `t` and status.BUFF_PULSE_AMOUNT = per_pulse alone.
+fn table_only(t: CardTable) -> Calib {
+    let name = match t {
+        CardTable::Client172612006 => "client172612006",
+        CardTable::Client172612006Dec07 => "client172612006_20261207",
+        other => panic!("{other:?} is not a 17.456 table"),
+    };
+    let o = BTreeMap::from([
+        ("cards.CARD_TABLE".to_string(), format!("\"{name}\"")),
+        ("status.BUFF_PULSE_AMOUNT".to_string(), "\"per_pulse\"".to_string()),
+    ]);
+    let calib = Calib::shipped_with_overrides(&o).unwrap_or_else(|e| panic!("{t:?}: {e}")).0;
+    assert_eq!(calib.card_table, t, "the overrides name the table");
+    calib
+}
+
+/// The scene on `t` under the client's arms (`Setup::ClientArms`).
 fn barrage(t: CardTable, lag: Option<BarrageDropLag>) -> Barrage {
+    scene(t, Setup::ClientArms, lag)
+}
+
+/// The scene on `t` under `setup`; spells.BARRAGE_DROP_LAG = `lag` when given, else the setup's own.
+fn scene(t: CardTable, setup: Setup, lag: Option<BarrageDropLag>) -> Barrage {
     let db = table(t);
     let mut cfg = BattleConfig::with_cards(db);
     assert_eq!(cfg.calib.card_table, t, "the config names its table");
-    if t.is_client_17456() {
-        cfg.calib = calib_for_table(&cfg.cards);
+    match setup {
+        Setup::ClientArms if t.is_client_17456() => cfg.calib = calib_for_table(&cfg.cards),
+        Setup::ClientArms => {}
+        Setup::TableOnly => cfg.calib = table_only(t),
     }
     if let Some(lag) = lag {
         cfg.calib.barrage_drop_lag = lag;
@@ -195,7 +234,7 @@ fn under_the_17456_arms_the_bombs_land_45_41_and_43_ticks_after_the_cannons_firs
     assert_eq!((lands("slow", one), lands("fast", one), lands("JULIO", one)), (46, 42, 44), "f + 45, 41 and 43");
     for t in TABLES_17456 {
         assert_drops(t);
-        assert_eq!(calib_for_table(&table(t)).barrage_drop_lag, BarrageDropLag::OneUpdate, "{t:?}: the 17.456 client's arms run one_update");
+        assert_eq!(calib_for_table(&table(t)).barrage_drop_lag, BarrageDropLag::OneUpdate, "{t:?}: the 17.456 setups run one_update");
         let b = barrage(t, None);
         assert_eq!(b.gone, want_bombs(one), "{t:?}: the bombs (x, y, the tick after the play they land)");
         assert_eq!(b.lost, want_lost(one, 261), "{t:?}: the far row's Golems, a slow, a fast and a JULIO bomb's");
@@ -249,4 +288,19 @@ fn a_drop_that_does_not_end_with_its_area_refuses_the_evo_cannon() {
     }
     let db = CardDb::from_json_str(&text, CardSource::DerivedJson).expect("the table loads");
     assert!(db.rejected_evolutions.iter().all(|(name, _)| name != "Cannon_EV1"), "the table as written: {:?}", db.rejected_evolutions);
+}
+
+/// (5) A battle that names only a 17.456 table (and the pulse arm its per-hit buffs need), with none of the client's
+/// arms, runs the shipped spells.BARRAGE_DROP_LAG = one_update: its nine bombs land on f + 45, 41 and 43, each Golem
+/// losing 261 once, on its bomb's tick, as under the client's arms. Plant: barrage_drop_lag_ignored.
+#[test]
+fn naming_only_a_17456_table_the_shipped_ledger_lands_the_bombs_45_41_and_43_ticks_after_the_cannons_first_frame() {
+    let one = Fall::Through(BarrageDropLag::OneUpdate);
+    for t in TABLES_17456 {
+        let b = scene(t, Setup::TableOnly, None);
+        assert_eq!(b.gone, want_bombs(one), "{t:?}: the bombs (x, y, the tick after the play they land)");
+        assert_eq!(b.lost, want_lost(one, 261), "{t:?}: the far row's Golems, a slow, a fast and a JULIO bomb's");
+        assert_eq!(table_only(t).barrage_drop_lag, BarrageDropLag::OneUpdate, "{t:?}: the table alone runs one_update");
+    }
+    assert_eq!(Calib::shipped().barrage_drop_lag, BarrageDropLag::OneUpdate, "the ledger ships one_update");
 }

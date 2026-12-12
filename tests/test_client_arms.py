@@ -4,13 +4,16 @@ WHAT THIS PINS. The engine models client 16.635: `royalesim.client_arms("16.635"
 The older clients' own mechanics were removed in RoyaleSim 0.1.62, so asking for "15.535.29" or "16.402" is a
 ValueError naming that release, and an unknown client is a ValueError naming the known one. "17.456-20261207" (exactly)
 selects the table of the 17.456 client's Season 90 content (2026-12-07) with per_pulse; "17.456" keeps its own table.
-Both 17.456 setups also run the ten arms measured on that client's battles (two from RoyaleSim 0.1.69, eight from
+Both 17.456 setups also run the nine arms measured on that client's battles (two from RoyaleSim 0.1.69, seven from
 0.1.71; MEASURED below), and a battle builds under each; "16.635" stays {}, the ledger's own arms.
+spells.BARRAGE_DROP_LAG, measured on the same client, is no arm: the ledger ships its one_update since 0.1.71.
 
 PLANTS. client17456_measured_arms_dropped (client_arms.rs `client_overrides`) turns the 17.456 cases red.
 """
 
 from __future__ import annotations
+
+import json
 
 import pytest
 
@@ -43,8 +46,7 @@ MEASURED = {"combat.LOST_TARGET_SHOT": '"client172612006_kept_point"',
             "actions.SUB_TICK_DELAY_ROUNDING": '"client172612006_made_next_tick"',
             "status.LEVEL_SET_HEAL_ORDER": '"client172612006_rescale_then_heal"',
             "targeting.PROJECTILE_HOLD_SCOPE": '"client172612006_hit_started"',
-            "spawner.SPAWNED_FIRST_STEP": '"client172612006_births_unseen"',
-            "spells.BARRAGE_DROP_LAG": '"one_update"'}
+            "spawner.SPAWNED_FIRST_STEP": '"client172612006_births_unseen"'}
 
 
 @pytest.mark.parametrize("name", ["17.456", "17.456.261206"])
@@ -66,9 +68,9 @@ def test_an_unknown_client_names_the_20261207_key(bad):
 
 @pytest.mark.parametrize(("name", "table"), [("17.456", "cards-172612006.5"),
                                              ("17.456-20261207", "cards-172612006-20261207.3")])
-def test_a_battle_builds_and_plays_under_each_17456_setup_with_its_ten_arms(name, table):
+def test_a_battle_builds_and_plays_under_each_17456_setup_with_its_nine_arms(name, table):
     over = royalesim.client_arms(name)
-    assert len(MEASURED) == 10
+    assert len(MEASURED) == 9
     assert all(over[k] == v for k, v in MEASURED.items())
     b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over)
     assert b.card_table() == table
@@ -77,4 +79,13 @@ def test_a_battle_builds_and_plays_under_each_17456_setup_with_its_ten_arms(name
     blob, h = b.save(), b.state_hash()
     again = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over)
     again.load(blob)
-    assert again.state_hash() == h, "a save made under the ten arms restores under them"
+    assert again.state_hash() == h, "a save made under the nine arms restores under them"
+
+
+@pytest.mark.parametrize("name", ["16.635", "17.456", "17.456-20261207"])
+def test_the_bomb_lag_is_the_ledgers_in_every_setup(name):
+    """spells.BARRAGE_DROP_LAG: no client's overrides name it, and the compiled-in ledger ships the 17.456 client's
+    one_update (RoyaleSim 0.1.71), which only that client's 17.456.261210 content reads."""
+    assert "spells.BARRAGE_DROP_LAG" not in royalesim.client_arms(name)
+    ledger = json.loads(royalesim.EMBEDDED_CALIBRATION_JSON)
+    assert ledger["spells"]["BARRAGE_DROP_LAG"]["value"] == "one_update"

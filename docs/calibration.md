@@ -159,14 +159,15 @@ they also run seven more arms measured on that client (`client_arms.rs` `CLIENT_
 battles read 0.9709 within 250 and 0.9821 hit points exact, the first divergence later in three and
 earlier in none; on 42 recorded 17.456 battles the last four of them took the pool from 0.9159 / 0.9552
 (the first five arms) to 0.9363 / 0.9665, no first divergence earlier. The four that read the table
-act only on the two 17.456 tables (`CardTable::is_client_17456`). A tenth arm came later in 0.1.71:
-`spells.BARRAGE_DROP_LAG = one_update`, an Evo Cannon bomb that drops its shot through a flight area
-lands one tick later, 45, 41 and 43 ticks after the cannon's first frame. In recorded 17.456.261210
-battles the 38 Evo Cannons whose bombs struck a unit all struck one tick after the shipped `none`'s
-tick, and a scripted barrage's fast and JULIO bombs struck on the cannon's first frame + 41 and + 43.
-Only the 17.456.261210 content has such a bomb, so the older tables play alike under either arm.
-Every one of these keys still ships the 16.635 client's value, so no 16.635 battle moves, and each
-entry's `meaning` records the 17.456 arm.
+act only on the two 17.456 tables (`CardTable::is_client_17456`). Every one of these nine keys still
+ships the 16.635 client's value, so no 16.635 battle moves, and each entry's `meaning` records the
+17.456 arm. A key that acts only on the 17.456.261210 content ships its 17.456 reading instead, and
+the client arms leave it out: since RoyaleSim 0.1.71 `spells.BARRAGE_DROP_LAG` ships `one_update`, so
+an Evo Cannon bomb that drops its shot through a flight area lands one tick later than under `none`
+(shipped through 0.1.70), 45, 41 and 43 ticks after the cannon's first frame. In recorded
+17.456.261210 battles the 38 Evo Cannons whose bombs struck a unit all struck one tick after
+`none`'s tick, and a scripted barrage's fast and JULIO bombs struck on the cannon's first frame + 41
+and + 43. Only that content has such a bomb, so the older tables play alike under either arm.
 
 `tools/oracle_diff.py` diffs the engine against a trace tick by tick;
 `crates/royalesim/tests/oracle2026.rs` gates the recorded first paths.
