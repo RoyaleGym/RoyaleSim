@@ -12,7 +12,10 @@ WHY THIS EXISTS
     battle so it stays inside a normal test run.  The RUST path is exercised by
     ``test_baseline_is_green_on_the_rust_engine``, which SKIPS (loudly, via
     pytest.skip) when the extension is absent -- the tool itself never
-    substitutes one engine for the other.
+    substitutes one engine for the other.  It FAILS when the installed
+    RoyaleGym refuses the extension's columns (RoyaleGym's own
+    ``check_field_order``): that pair is what a user who installs both gets,
+    and skipping it would report green having run no battle on either.
 """
 
 from __future__ import annotations
@@ -142,7 +145,30 @@ def test_usage_errors_exit_2(tmp_path: Path) -> None:
         assert r.returncode == 2, (argv, r.returncode, r.stdout, r.stderr)
 
 
+def gym_refuses_this_engine() -> str | None:
+    """RoyaleGym's own column check (``royalegym.rust_engine.check_field_order``) run on the extension it imports: the
+    refusal's text when this RoyaleGym cannot decode the engine's rows, else None (no extension, or a RoyaleGym
+    without the check)."""
+    try:
+        from royalegym import rust_engine as gym
+    except ImportError:
+        return None
+    core, check = getattr(gym, "_core", None), getattr(gym, "check_field_order", None)
+    if core is None or check is None:
+        return None
+    try:
+        check(core)
+    except RuntimeError as exc:
+        return str(exc)
+    return None
+
+
 def test_baseline_is_green_on_the_rust_engine(tmp_path: Path) -> None:
+    # A RoyaleGym that refuses this engine's columns is a FAILURE, not a missing component: make_engine would turn the
+    # refusal into a Skip, and the run would go green having played no battle on the engine.
+    refused = gym_refuses_this_engine()
+    if refused is not None:
+        pytest.fail(f"the installed RoyaleGym refuses this engine's columns, so no battle runs through it: {refused}")
     try:
         W.make_engine("rust")
     except W.Skip as exc:

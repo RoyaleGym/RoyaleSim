@@ -51,7 +51,9 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   extra columns where they had seven. The seven before it keep their places and meanings. It is the percent the unit's
   buffs make the step of its spawner's clock or its elixir payout clock (130 under a Rage, 70 under an Ice Wizard's
   slow, 0 under a Freeze, 100 with none, and 100 whatever the buffs when the calibration has that clock ignore them).
-  Code that checks the extra columns by position needs the new last one.
+  RoyaleGym 0.1.30 to 0.1.36 check every column the engine names when a `RustEngine` is built, with the extra columns
+  on or off, and refuse an engine with a column they do not know: they refuse 0.1.71. A RoyaleGym release that lists
+  `spawn_speed_pct` is needed with this engine.
 - The card table loader keeps the engine's own buff rows (a hero's hold, a decoy's stay, the Hero Mega Minion's strike,
   the Evo Cannon's bomb mark, the Hero Ice Wizard's marks) apart from every row of the card data both ways: no row read
   later with the same columns shares one's index. It refuses a record whose engine-made row would carry the name of one

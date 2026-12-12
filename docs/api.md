@@ -146,7 +146,9 @@ Without it the rows are exactly as before. They are:
   calibration has that clock ignore them.
 
 New columns only ever go on the end. `spawn_speed_pct` (RoyaleSim 0.1.71) comes after `jumping`, and no column before
-it moved or changed its meaning.
+it moved or changed its meaning. RoyaleGym 0.1.30 to 0.1.36 check every column the engine names when a `RustEngine` is
+built, with the extra columns on or off, so they refuse RoyaleSim 0.1.71; a RoyaleGym release that lists
+`spawn_speed_pct` runs on it.
 
 **Progress.** `progress_json()` returns JSON text with the progress of what is under way: `projectiles`, `spells` and
 `entities`, each in `state_json()`'s order for that key, so row k of one is row k of the other, and `areas`. Every shot
