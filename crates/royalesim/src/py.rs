@@ -2615,6 +2615,27 @@ impl Battle {
         self.tower_lvl()
     }
 
+    /// THE CROWN TOWER TROOPS of the battle running, [blue, red]: each side's flank towers' record name, None for the
+    /// princess towers (PrincessTower), in the shape `reset`'s `tower_troops` takes, as it set them or a save restored
+    /// them. [None, None] for a battle reset without them. RuntimeError before `reset`.
+    fn tower_troops(&self) -> PyResult<[Option<String>; 2]> {
+        // PLANT (tests/test_tower_getters.py) tower_getters_blank: the getters read nothing the battle was given.
+        #[cfg(clash_plant = "tower_getters_blank")]
+        return self.s().map(|_| [None, None]);
+        #[allow(unreachable_code)]
+        Ok(self.s()?.config().tower_troops.clone())
+    }
+
+    /// THE KINGS' OWN LEVELS of the battle running, [blue, red]: each side's king level, None where the king plays at
+    /// its side's tower level, in the shape `reset`'s `king_levels` takes, as it set them or a save restored them.
+    /// [None, None] for a battle reset without them. RuntimeError before `reset`.
+    fn king_levels(&self) -> PyResult<[Option<i32>; 2]> {
+        #[cfg(clash_plant = "tower_getters_blank")]
+        return self.s().map(|_| [None, None]);
+        #[allow(unreachable_code)]
+        Ok(self.s()?.config().king_level)
+    }
+
     /// WHICH SOURCE THIS EXTENSION WAS BUILT FROM: `(commit, tree)`, where `tree`
     /// is "clean", "dirty" or "unknown". Stamped by build.rs at compile time.
     ///
@@ -2758,7 +2779,8 @@ impl Battle {
     /// not on the board (a crown tower destroyed), a target of the firer's own side. In list order, as a state row
     /// lists them.
     /// `tower_troops`: optional blue and red flank tower record names (None for PrincessTower).
-    /// `king_levels`: optional per-side king levels when different from the flank towers.
+    /// `king_levels`: optional per-side king levels when different from the flank towers. `tower_troops()` and
+    /// `king_levels()` read both back.
     #[pyo3(signature = (seed, decks, shuffle, start_tick, elixir_milli, tower_hp, spawns, forms = None, levels = None, tower_levels = None, king_wake_ms = None, evo_counts = None, unit_spawns = None, spells_in_flight = None, last_played = None, unit_deploy_ticks = None, projectiles_in_flight = None, *, tower_troops = None, king_levels = None))]
     #[allow(clippy::too_many_arguments)]
     fn reset(

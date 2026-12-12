@@ -32,6 +32,10 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   `client172612006_rescale_then_heal`. It is the order of a hero's level-up rescale and heal; the level-up's phase stays
   `status.LEVEL_SET_PHASE`'s. A save made by 0.1.70 loads and plays on as it did (the key reads `heal_then_rescale`).
 - The other six arms are new candidates of existing keys, so `calibration_overrides` now accepts them on any table.
+- `Battle.tower_troops()` and `Battle.king_levels()` read back what `reset`'s `tower_troops` and `king_levels` keywords
+  (0.1.61) gave the running battle, `[blue, red]` in the shape the keywords take: `["ChefTower", None]` and
+  `[13, None]`, or `[None, None]` for a battle reset without them. A battle restored by `load` reads what was saved.
+  Both raise RuntimeError before `reset`.
 
 ## 0.1.70 (unreleased)
 

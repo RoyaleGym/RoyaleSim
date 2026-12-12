@@ -53,6 +53,8 @@ own, pass `levels=[blue, red]` to `reset`, each a list with one level per deck c
 `tower_levels=[blue, red]`. The keyword-only `tower_troops=["ChefTower", None]` equips different tower troops.
 Each side accepts `None` for the Princess, or `"ChefTower"`, `"Cannoneer"` or `"DaggerDuchess"`. The keyword-only
 `king_levels=[13, None]` sets the blue king's own level and uses the red side's tower level for its king.
+`tower_troops()` and `king_levels()` read back what the running battle was given, `[blue, red]` in the same shape, with
+`None` where a side has none. A battle restored by `load` reads what was saved.
 
 **Mirror.** A Mirror's copy is one level above the Mirror on the shipped tables, with no cap (the table's
 `MIRROR_CAP_TO_MAX_LEVEL` is false): a level-17 deck's Mirror puts its copy down at 18. The calibration key
