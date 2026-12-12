@@ -57,7 +57,8 @@
 //!      began, for every c; client_creation_tick's frame changes with c (the Golem's moved point comes into the
 //!      Skeleton's avoidance scan), so the test tells the two points apart;
 //!   8. under the 17.456 arms as they are (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen), scene (6) leaves
-//!      the Graveyard's Skeleton on its slot under client_creation_tick too: the births arm hides the emission.
+//!      the Graveyard's Skeleton on its slot under client_creation_tick too: the births arm hides the emission. Under
+//!      the candidate the start board leaves it out, as in (6).
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! scheduled_start_board`):
@@ -65,10 +66,10 @@
 //!     go red, (2), (3) and (4) stay green.
 //!   * `scheduled_start_board_dying_moved` -- the dying bodies stay where the tick's walk left them: (5) goes red.
 //!   * `scheduled_start_board_late_units_seen` -- a unit made after the walk began stays on the board where it stands:
-//!     (6) goes red.
+//!     (6) and (8) go red ((8) in its run under the candidate).
 //!   * `scheduled_start_board_parent_moved` -- the dying parents stay where the tick's walk left them: (7) goes red.
 //!   * `first_update_sees_births` (tests/first_update_births_unseen.rs) -- the births arm meets the tick's newborns: (8)
-//!     goes red.
+//!     goes red (in its run under client_creation_tick).
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -392,8 +393,10 @@ fn a_unit_made_after_the_walk_began_is_not_on_the_start_board() {
 }
 
 /// (8): under the 17.456 arms as they are, spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen hides the emission
-/// from the Graveyard Skeleton's first update under either arm of this key.
-/// Plant: first_update_sees_births.
+/// from the Graveyard Skeleton's first update under client_creation_tick, and under the candidate the start board leaves
+/// it out, as a unit made after the walk began.
+/// Plants: first_update_sees_births (the client_creation_tick run), scheduled_start_board_late_units_seen (the
+/// candidate's run).
 #[test]
 fn under_the_17456_arms_the_births_arm_hides_the_emission_under_client_creation_tick_too() {
     assert_eq!(state(SHIPPED).config().calib.spawned_first_step, SpawnedFirstStep::Client172612006BirthsUnseen, "the 17.456 arms");
