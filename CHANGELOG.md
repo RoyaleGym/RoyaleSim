@@ -3,7 +3,7 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
-## 0.1.71 (unreleased)
+## 0.1.71 (2026-12-12)
 
 - `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` run seven more arms measured on recorded
   17.456 battles, nine in all, on both 17.456 tables. Each is a candidate of its ledger key; the shipped values, the
