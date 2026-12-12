@@ -7205,8 +7205,12 @@ fn barrage_of(b: &RawBarrage, buffs: &mut BuffTable) -> Result<BarrageDef, Strin
     let time_ms = b.buff_time_ms.filter(|t| *t > 0).ok_or("a barrage buff with no BuffTime")?;
     // THE BUFF LANDS AS A MARK: it carries none of its row's columns here (its damage is the impact's), and a unit
     // that carries it is not hit by another bomb of the barrage (spell.rs `impact`). Its own row in the table, after
-    // every buff a card of the `cards` list interned.
-    let mark = buffs.push_own(BuffDef::default(), b.buff.as_deref().unwrap_or(""))?;
+    // every buff a card of the `cards` list interned. It stands for the card table's row the bomb hangs, under that
+    // row's name (`BuffTable::push_mark`), so the unit carries the row the client hangs, for its BuffTime.
+    let mark = match b.buff.as_deref().filter(|n| !n.is_empty()) {
+        Some(row) => buffs.push_mark(row)?,
+        None => buffs.push_own(BuffDef::default(), "")?,
+    };
     let hit = SpellHit {
         damage,
         crown_pct: 100,
@@ -8511,6 +8515,52 @@ pub(crate) struct BuffTable {
     /// IgnoreTargetsWithBuff (`CardDef::deprioritize_buff`) is interned by value with no such guard, so a row with
     /// BolaSnare's columns under another name would share its index and be ranked last too. No table carries one.
     sigs: Vec<Vec<u16>>,
+    /// THE ROWS OF THEIR OWN (`push_own`, `push_row`, `push_mark`), by index: each told apart by its index, so no row
+    /// `intern` reads ever merges into one, and none into another. None on every interned index.
+    own: Vec<Option<OwnBuff>>,
+    /// The name of every buff row the card table writes out (`buff_rows_in`): where a `buffs` name
+    /// is looked up. An engine-made row (`push_own`) may not carry one of them.
+    table_rows: std::collections::BTreeSet<String>,
+}
+
+/// WHAT A ROW OF ITS OWN STANDS FOR (`BuffTable::own`, `CardDb::own_buffs`): a row the loader keeps apart from every
+/// other, never merged by value, so a mechanic can tell it apart by its index.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OwnBuff {
+    /// Engine-made (`push_own`): columns the engine sets for a mechanic of its own (a hero's hold, a decoy's stay, the
+    /// Hero Mega Minion's strike), under a name no buff row of the card table carries.
+    Engine,
+    /// One of the card table's rows, its own columns (`push_row`): the Hero Ice Wizard's marks and freeze, rows of
+    /// their own so a buff of the same columns is no mark.
+    Row,
+    /// A MARK standing for one of the card table's rows, with none of its columns (`push_mark`): the Evo Cannon's bomb
+    /// buff, whose one hit the bomb's impact deals (`barrage_of`); the unit carries the row for its BuffTime, as the
+    /// client hangs it.
+    Mark,
+}
+
+/// Every BUFF ROW NAME a cards.json document writes out: the `name` of every object that carries a
+/// `spawn_speed_multiplier_raw` key (tools/extract_cards.py writes every buff row whole, wherever it stands: the
+/// table's own `buffs` map, a projectile's target buff, an area's buff, a unit's), which is where a `buffs` name's
+/// columns are looked up.
+fn buff_rows_in(doc: &serde_json::Value) -> std::collections::BTreeSet<String> {
+    fn walk(v: &serde_json::Value, out: &mut std::collections::BTreeSet<String>) {
+        match v {
+            serde_json::Value::Object(m) => {
+                if m.contains_key("spawn_speed_multiplier_raw") {
+                    if let Some(n) = m.get("name").and_then(serde_json::Value::as_str).filter(|n| !n.is_empty()) {
+                        out.insert(n.to_string());
+                    }
+                }
+                m.values().for_each(|x| walk(x, out));
+            }
+            serde_json::Value::Array(a) => a.iter().for_each(|x| walk(x, out)),
+            _ => {}
+        }
+    }
+    let mut out = std::collections::BTreeSet::new();
+    walk(doc, &mut out);
+    out
 }
 
 /// Every IgnoreBuff list of a cards.json document (any record's `ignore_buffs`, wherever it stands: a card, a tower, a
@@ -8569,9 +8619,15 @@ impl BuffTable {
         (self.defs, names)
     }
 
-    /// A table whose interning keeps apart the rows `ignore_lists` tell apart (`sigs`).
-    fn with_ignore_lists(ignore_lists: Vec<Vec<String>>) -> BuffTable {
-        BuffTable { ignore_lists, ..BuffTable::default() }
+    /// A table whose interning keeps apart the rows `ignore_lists` tell apart (`sigs`), and whose engine-made rows keep
+    /// off the names of `table_rows` (`push_own`).
+    fn with_ignore_lists(ignore_lists: Vec<Vec<String>>, table_rows: std::collections::BTreeSet<String>) -> BuffTable {
+        BuffTable { ignore_lists, table_rows, ..BuffTable::default() }
+    }
+
+    /// Every row of its own (`own`), by index, with what it stands for.
+    fn own_rows(&self) -> Vec<(u16, OwnBuff)> {
+        self.own.iter().enumerate().filter_map(|(k, o)| o.map(|o| (k as u16, o))).collect()
     }
 
     /// Row `name`'s IgnoreBuff signature: the positions of the lists that name it, ascending (empty for a row no list
@@ -8593,12 +8649,19 @@ impl BuffTable {
         let same_lists = |k: usize| self.sigs[k] == sig;
         #[cfg(clash_plant = "ignored_buff_merges_by_value")]
         let same_lists = |_: usize| true;
+        // A ROW OF ITS OWN (`own`) takes no other: a row of the card data whose columns match one never merges into it,
+        // so the mechanic that tells it apart by its index never meets another row there. PLANT (tests/own_buff_rows.rs)
+        // own_row_merges_by_value: a later row merges into a row of its own again.
+        #[cfg(not(clash_plant = "own_row_merges_by_value"))]
+        let free = |k: usize| self.own[k].is_none();
+        #[cfg(clash_plant = "own_row_merges_by_value")]
+        let free = |_: usize| true;
         #[cfg(not(clash_plant = "buff_interns_without_death_unit"))]
-        let found = (0..self.defs.len()).find(|&k| death_unit_masked(&self.defs[k]) == key && self.death_names[k].as_deref() == death && same_lists(k));
+        let found = (0..self.defs.len()).find(|&k| free(k) && death_unit_masked(&self.defs[k]) == key && self.death_names[k].as_deref() == death && same_lists(k));
         #[cfg(clash_plant = "buff_interns_without_death_unit")]
         let found = {
             let _ = death; // PLANT (regression): two rows whose death units differ merge into one index.
-            (0..self.defs.len()).find(|&k| death_unit_masked(&self.defs[k]) == key && same_lists(k))
+            (0..self.defs.len()).find(|&k| free(k) && death_unit_masked(&self.defs[k]) == key && same_lists(k))
         };
         if let Some(i) = found {
             if !name.is_empty() && !self.names[i].iter().any(|n| n == name) {
@@ -8613,12 +8676,44 @@ impl BuffTable {
         self.names.push(if name.is_empty() { Vec::new() } else { vec![name.to_string()] });
         self.death_names.push(death.map(str::to_string));
         self.sigs.push(sig);
+        self.own.push(None);
         Ok((self.defs.len() - 1) as u16)
     }
 
-    /// A row of its own, never merged with another by value (`intern` would merge an effect-free row with any other
-    /// such row, and a later one into it): the barrage's mark, which is told apart by its index.
+    /// AN ENGINE-MADE ROW OF ITS OWN (`OwnBuff::Engine`): `def`, columns the engine sets for a mechanic of its own, never
+    /// merged with another by value either way (`intern` would merge an effect-free row with any other such row, and a
+    /// later one into it), so the mechanic tells it apart by its index. Its NAME MAY NOT BE A BUFF ROW'S of the card table
+    /// (`table_rows`): a look-up of the name in the table would give that row's columns for this one, which carries others,
+    /// and nothing would say so. Such a name is refused, and with it the record that hangs the row.
     fn push_own(&mut self, def: BuffDef, name: &str) -> Result<u16, String> {
+        // PLANT (tests/own_buff_rows.rs) own_name_shadow_unchecked: an engine-made row takes a table row's name.
+        #[cfg(not(clash_plant = "own_name_shadow_unchecked"))]
+        if self.table_rows.contains(name) {
+            return Err(format!("an engine-made buff row named {name}, the name of the card table's own row {name}: a look-up of the name in the table would give that row's values for it"));
+        }
+        self.push_unmerged(def, name, OwnBuff::Engine)
+    }
+
+    /// ONE OF THE CARD TABLE'S ROWS AS A ROW OF ITS OWN (`OwnBuff::Row`): `raw`'s own columns (`RawBuff::convert`) under
+    /// its own name, never merged by value, so a buff of the same columns under another name is not it (the Hero Ice
+    /// Wizard's marks). A look-up of its name in the table gives its own values.
+    fn push_row(&mut self, raw: &RawBuff, what: &str) -> Result<u16, String> {
+        let def = raw.convert(what)?;
+        self.push_unmerged(def, raw.name.as_deref().unwrap_or(""), OwnBuff::Row)
+    }
+
+    /// A MARK OF ITS OWN STANDING FOR THE CARD TABLE'S ROW `row` (`OwnBuff::Mark`): none of the row's columns, its effect
+    /// dealt elsewhere by the engine (the Evo Cannon's bomb buff, whose one hit is the bomb's impact), never merged by
+    /// value, under the row's own name, so the unit carries the row the client hangs, for its BuffTime. `row` must be a
+    /// buff row of the card table: a name of the engine's own is an engine-made row (`push_own`).
+    fn push_mark(&mut self, row: &str) -> Result<u16, String> {
+        if !self.table_rows.contains(row) {
+            return Err(format!("a mark standing for buff row {row:?}, which the card table does not carry"));
+        }
+        self.push_unmerged(BuffDef::default(), row, OwnBuff::Mark)
+    }
+
+    fn push_unmerged(&mut self, def: BuffDef, name: &str, kind: OwnBuff) -> Result<u16, String> {
         if self.defs.len() >= u16::MAX as usize {
             return Err("more distinct buffs than the table can index".into());
         }
@@ -8627,6 +8722,7 @@ impl BuffTable {
         self.names.push(if name.is_empty() { Vec::new() } else { vec![name.to_string()] });
         self.death_names.push(None);
         self.sigs.push(sig);
+        self.own.push(Some(kind));
         Ok((self.defs.len() - 1) as u16)
     }
 
@@ -9170,6 +9266,9 @@ pub struct CardDb {
     /// fingerprint: a name changes nothing the engine does, so it must not stale a
     /// snapshot.
     pub buff_names: Vec<String>,
+    /// THE ROWS OF THEIR OWN among `buffs` (`OwnBuff`), by index, ascending: each told apart by its index, never merged
+    /// with another row by value, its `buff_names` entry its one name. Not part of the card fingerprint (`buffs` is).
+    pub own_buffs: Vec<(u16, OwnBuff)>,
     by_name: BTreeMap<String, u16>,
     pub source: CardSource,
     /// Cards present in the input the engine cannot simulate, with why.
@@ -12609,9 +12708,10 @@ impl CardDb {
         // The keys no model reads, from the file as written (`UNMODELLED_KEYS`): the Raw structs ignore what they do not
         // declare, so this pass is what keeps a dropped key in view.
         // And every IgnoreBuff list it carries, which the buff table keeps apart while it interns (`BuffTable::sigs`).
-        let (unmodelled, ignore_lists) = {
+        // And the name of every buff row it writes out, which no engine-made row may carry (`BuffTable::table_rows`).
+        let (unmodelled, ignore_lists, table_rows) = {
             let doc: serde_json::Value = serde_json::from_str(s).map_err(|e| format!("cards.json: {e}"))?;
-            (unmodelled_in(&doc), ignore_lists_in(&doc))
+            (unmodelled_in(&doc), ignore_lists_in(&doc), buff_rows_in(&doc))
         };
         let hero_forms = std::mem::take(&mut file.hero_forms);
         // PLANT hero_forms_in_first_pass (tests/hero_forms.rs): the forms load as ordinary rows of `cards`, ahead of
@@ -12641,13 +12741,14 @@ impl CardDb {
                 })
                 .collect::<Result<Vec<_>, String>>()?
         };
-        let mut buffs = BuffTable::with_ignore_lists(ignore_lists);
+        let mut buffs = BuffTable::with_ignore_lists(ignore_lists, table_rows);
         let globals = CardGlobals::from_map(&file.globals)?;
         let mut db = CardDb {
             chef_cooking: None,
             cards: Vec::new(),
             buffs: Vec::new(),
             buff_names: Vec::new(),
+            own_buffs: Vec::new(),
             by_name: BTreeMap::new(),
             source,
             rejected: Vec::new(),
@@ -13630,6 +13731,7 @@ impl CardDb {
         // PLANT (regression) tower_troops_unloaded: no troop loads, and a side that names one is refused.
         #[cfg(not(clash_plant = "tower_troops_unloaded"))]
         db.load_tower_troops(s, &mut buffs, &ctx);
+        db.own_buffs = buffs.own_rows();
         let (defs, names) = buffs.into_parts();
         db.buffs = defs;
         db.buff_names = names;
@@ -16134,9 +16236,9 @@ impl CardDb {
                 // PLANT ice_marks_interned (tests/hero_ice_wizard.rs): the marks keep the indices they interned to.
                 #[cfg(not(clash_plant = "ice_marks_interned"))]
                 {
-                    chill_apply.buff = buffs.push_own(chill_row.convert(&format!("{what} mark {}", marks[0]))?, &marks[0])?;
+                    chill_apply.buff = buffs.push_row(chill_row, &format!("{what} mark {}", marks[0]))?;
                     let shot = c.attack_buff.as_mut().ok_or_else(|| format!("{what}: its shot hangs no buff"))?;
-                    shot.buff = buffs.push_own(slow_row.convert(&format!("{what} mark {}", marks[1]))?, &marks[1])?;
+                    shot.buff = buffs.push_row(slow_row, &format!("{what} mark {}", marks[1]))?;
                 }
                 let mark_ids = [chill_apply.buff, c.attack_buff.map(|b| b.buff).ok_or_else(|| format!("{what}: its shot hangs no buff"))?];
                 let area = |r: &RawIceArea, buff: BuffApply, controls: bool| -> Result<AttachedArea, String> {
@@ -16175,7 +16277,11 @@ impl CardDb {
                 if freeze.buff.controlled_by_parent != Some(true) || freeze.buff_time_ms < cube.life_ms || freeze.life_ms < cube.life_ms {
                     return Err(format!("{what}: a freeze that is not held by its cube"));
                 }
-                let freeze_buff = buffs.push_own(freeze.buff.convert(&format!("{what} freeze"))?, freeze.buff.name.as_deref().unwrap_or("ice freeze"))?;
+                // The freeze's row as a row of its own; one with no name takes an engine-made one.
+                let freeze_buff = match freeze.buff.name.as_deref().filter(|n| !n.is_empty()) {
+                    Some(_) => buffs.push_row(&freeze.buff, &format!("{what} freeze"))?,
+                    None => buffs.push_own(freeze.buff.convert(&format!("{what} freeze"))?, "ice freeze")?,
+                };
                 // THE AFTER-SLOW: the freeze buff's OnRemoveAction. 17.456.261210's freeze buff has none, so its freeze
                 // leaves nothing. PLANT (tests/content_261210.rs) ice_after_slow_required: a freeze that leaves nothing is
                 // refused, and the 261210 form with it.
@@ -17757,6 +17863,29 @@ const FALLBACK_CARDS_JSON: &str = r#"{ "version": "fallback", "cards": [
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// THE ROWS OF THEIR OWN (`BuffTable::push_own`, `push_mark`, `intern`; tests/own_buff_rows.rs reads them on the
+    /// five tables): a row of the card data interned after a row of its own with its very columns takes an index of its
+    /// own (two rows of the card data still merge); an engine-made row may not carry a table row's name, and a mark must
+    /// carry one. Plants own_row_merges_by_value and own_name_shadow_unchecked turn it red.
+    #[test]
+    fn a_row_of_its_own_takes_no_later_row() {
+        let mut t = BuffTable::default();
+        let def = crate::status::BuffDef { invisible: true, ..Default::default() };
+        let strike = t.push_own(def, "hero strike").unwrap();
+        let ghost = t.intern(def, "ghost", None).unwrap();
+        assert_ne!(ghost, strike, "a later row of the same columns merged into the row of its own");
+        assert_eq!(t.intern(def, "decoy", None).unwrap(), ghost, "two rows of the card data merge as before");
+        assert_eq!(t.own_rows(), vec![(strike, OwnBuff::Engine)]);
+        let (_, names) = t.into_parts();
+        assert_eq!((names[strike as usize].as_str(), names[ghost as usize].as_str()), ("hero strike", "ghost|decoy"));
+        let mut t = BuffTable::with_ignore_lists(Vec::new(), ["Rage".to_string()].into_iter().collect());
+        let err = t.push_own(crate::status::BuffDef::default(), "Rage").expect_err("an engine-made row named Rage");
+        assert!(err.contains("engine-made buff row named Rage"), "{err}");
+        assert_eq!(t.push_mark("Rage"), Ok(0));
+        assert!(t.push_mark("NoSuchRow").is_err(), "a mark naming no row of the table");
+        assert_eq!(t.own_rows(), vec![(0, OwnBuff::Mark)]);
+    }
 
     #[test]
     fn a_striking_areas_clock_reads_each_tables_form() {
