@@ -36,7 +36,7 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! evo_cannon_drop`):
 //!   * `barrage_drop_delay_unread` -- the drop's delay is not read: the shot falls over its flight area from the barrage
-//!     on, so the 17.456 bombs land 15 ticks early: (1) and (2) go red, (3) stays green.
+//!     on, so the 17.456 bombs land 15 ticks early: (1), (2) and (5) go red, (3) stays green.
 //!   * `barrage_drop_lag_ignored` -- `one_update` lands a dropped bomb as `none` does: (1) and (5) go red, (2) and (3)
 //!     stay green.
 #![allow(unexpected_cfgs)]
@@ -292,7 +292,7 @@ fn a_drop_that_does_not_end_with_its_area_refuses_the_evo_cannon() {
 
 /// (5) A battle that names only a 17.456 table (and the pulse arm its per-hit buffs need), with none of the client's
 /// arms, runs the shipped spells.BARRAGE_DROP_LAG = one_update: its nine bombs land on f + 45, 41 and 43, each Golem
-/// losing 261 once, on its bomb's tick, as under the client's arms. Plant: barrage_drop_lag_ignored.
+/// losing 261 once, on its bomb's tick, as under the client's arms. Plants: barrage_drop_delay_unread, barrage_drop_lag_ignored.
 #[test]
 fn naming_only_a_17456_table_the_shipped_ledger_lands_the_bombs_45_41_and_43_ticks_after_the_cannons_first_frame() {
     let one = Fall::Through(BarrageDropLag::OneUpdate);

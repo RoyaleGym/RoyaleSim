@@ -60,7 +60,7 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   of the card table's buff rows, since anything that looks a buff name up in the table would take that row's values for
   it. No shipped table has either case, so every table's buffs, `buff_kinds_json()` and card fingerprint are unchanged.
 
-## 0.1.70 (unreleased)
+## 0.1.70 (2026-12-11)
 
 - Both 17.456 card tables carry the client's 2026-12-10 content update (17.456.261210) and move to
   `"cards-172612006.5"` (`client_arms("17.456")`) and `"cards-172612006-20261207.3"` (the Season 90 table,
@@ -113,7 +113,7 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
     first landed hit moves it to its follow-up entry once that hit is dealt, so its first charged hit deals its
     DamageSpecial. No ram of the 16.635 or 15.535.29 tables carries a follow-up, so neither plays otherwise.
 
-## 0.1.69 (unreleased)
+## 0.1.69 (2026-12-10)
 
 - One new setting, `economy.PRODUCTION_SPAWN_SPEED` (default `"buffed"`, also `"tick_ms"`): whether an elixir
   producer's payout timer runs at its composed SpawnSpeed, as a periodic spawner's clock does, so a Rage on an Elixir
