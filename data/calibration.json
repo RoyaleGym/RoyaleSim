@@ -4068,6 +4068,17 @@
       "promotion_rules": "client16635_after_attack SHIPS for clients 16.402 and 16.635 since parity r100 (2026-11-25). Before: Score on il-mg-16635 and Live (the Hero Bowler battles).",
       "engine": "state.rs siege_pass (`end`) and siege_after_attack, the siege's rate in fire_ability, selected by Calib::siege_end_tick; tests/hero_bowler.rs."
     },
+    "SIEGE_ENTRY_PICK": {
+      "value": "at_swing_start",
+      "status": "measured",
+      "candidates": ["at_swing_start", "client172612006_again_on_new_target"],
+      "confidence": "MEDIUM for client172612006_again_on_new_target on client 17.456 (2026-12-16): ONE recorded siege, and the reference engine's code, which says the same.",
+      "provenance": "client172612006_again_on_new_target: MEASURED once on a recording of client 17.456. A siege swing began on a Knight 2.4 tiles away, inside the near range; the Knight died four ticks in, the princess tower 11,704 away became the target on the next tick with the swing running on, and the shell left from the far entry's start: 29 ticks of flight, (11704 - 150) / 400 rounded up, where the near entry's start gives 25. The reference engine runs a unit's OnStartingAttackAction, which picks the entry, on an attack's first step, on each step that completes a hit, and when a unit part way through an attack takes a new target already in reach.",
+      "meaning": "When the Hero Bowler's siege picks its near or far entry. at_swing_start: at each swing's start. client172612006_again_on_new_target: also when a swing under way passes to a new target in reach.",
+      "open": "One case. A pick at the shot itself fits it as well. The same action on another unit (the Little Prince's grace and level) is not run again on a new target: no recording read shows one.",
+      "promotion_rules": "Stays a client arm of 17.456 (client_arms.rs CLIENT_17456_HEROES). A second siege whose target changes mid-swing from a near to a far one or back, on any client.",
+      "engine": "state.rs phase_target_with (`siege_repicks`), siege_entry, selected by Calib::siege_entry_pick; tests/hero_bowler.rs."
+    },
     "CHAIN_HOP_REACH": {
       "value": "inclusive",
       "status": "measured",

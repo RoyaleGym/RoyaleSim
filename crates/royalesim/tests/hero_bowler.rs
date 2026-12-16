@@ -11,7 +11,12 @@
 //! hero_bowler`): siege_never, siege_never_ends, siege_always_far, early_trigger_late, siege_reset_unheld
 //! (`its_first_shell_comes_on_the_press_plus_60_under_client15535_two_tick_hold` red), siege_end_on_buff_end
 //! (`under_client16635_after_attack_the_hero_walks_a_tick_after_its_siege_buff` red), siege_crown_from_hero_row
-//! (`its_siege_shells_take_half_their_damage_off_a_crown_tower` red).
+//! (`its_siege_shells_take_half_their_damage_off_a_crown_tower` red), siege_entry_kept
+//! (`a_swing_begun_on_a_near_knight_shoots_the_tower_from_the_far_entry` red).
+//!
+//! combat.SIEGE_ENTRY_PICK = client172612006_again_on_new_target (client 17.456, one recorded siege): a swing begun on a
+//! Knight in the near range whose Knight dies passes to the princess tower 11,704 off and shoots from the far entry, 29 ticks
+//! of flight; at_swing_start keeps the near entry, 25 ticks.
 //!
 //! combat.SIEGE_RESET_HOLD = client15535_two_tick_hold (client 15.535.29, 2 of 2 sieges): held two ticks after the
 //! siege's target reset, the hero swings on P + 53 and makes its first shell on P + 60; the engine's on P + 58.
@@ -25,7 +30,7 @@ mod common;
 use common::*;
 use royalesim::card::FORM_HERO;
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, SiegeEndTick, SiegeResetHold};
+use royalesim::state::{BattleConfig, BattleState, SiegeEndTick, SiegeEntryPick, SiegeResetHold};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -200,6 +205,66 @@ fn its_first_shell_comes_on_the_press_plus_60_under_client15535_two_tick_hold() 
     // NOT VACUOUS: the next-tick swing makes it two ticks early (the engine's P + 58).
     assert_eq!(first_shell(SiegeResetHold::NextTick), 58, "next_tick");
     assert_eq!(first_shell(SiegeResetHold::Client15535TwoTickHold), 60, "client15535_two_tick_hold");
+}
+
+/// The recorded siege laid again under combat.SIEGE_ENTRY_PICK = `arm`: the hero on (10500, 14500), a red Knight held 2,420
+/// off, the red princess tower on (14500, 25500). Its first shell made, the next swing under way, the Knight dies four ticks
+/// in. Returns the next shell's first distance from the hero and the ticks it flies before the tower loses hitpoints.
+fn shell_after_the_knight(arm: SiegeEntryPick) -> (i64, u32) {
+    let (mut s, hero, reds) = start_cfg_at(|c| c.calib.siege_entry_pick = arm, (10500, 14500), &[("Knight", (12000, 12600))]);
+    let tower = s
+        .entities()
+        .find(|e| e.team == Team::Red && e.kind == royalesim::entity::EntityKind::PrincessTower && e.pos == n(14500, 25500))
+        .map(|e| e.id)
+        .expect("the red right princess tower");
+    // His siege shells, 400 a tick (a boulder thrown before the press rolls on slower).
+    let conv = s.config().calib.projectile_speed_to_subtiles_per_tick;
+    let mine = |s: &BattleState| s.projectiles().iter().filter(|q| q.firer == Some(hero) && q.speed == 400 * conv).map(|q| q.pos).collect::<Vec<_>>();
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    // The first siege shell: the swing on the Knight, shot from the near entry.
+    let mut first = None;
+    for _ in 0..90 {
+        hold(&mut s, &reds);
+        s.tick();
+        if let Some(p) = mine(&s).last() {
+            first = Some(dist(*p, n(10500, 14500)));
+            break;
+        }
+    }
+    assert!((first.expect("the scene drifted: no shell at the Knight") - 2000).abs() <= 2, "the Knight is shot from the near entry: {first:?}");
+    for _ in 0..4 {
+        hold(&mut s, &reds);
+        s.tick();
+    }
+    assert!(s.debug_set_hp(reds[0].0, 0));
+    s.tick();
+    assert!(s.entity(reds[0].0).is_none(), "the Knight dies");
+    s.tick();
+    assert_eq!(s.entity(hero).and_then(|e| e.target), Some(tower), "the tower taken on the next tick");
+    let mut made = None;
+    for _ in 0..80 {
+        let (known, hp) = (mine(&s).len(), s.entity(tower).expect("the tower").hp);
+        s.tick();
+        let now = s.tick_count();
+        match made {
+            None if mine(&s).len() > known => made = Some((now, dist(*mine(&s).last().expect("a shell"), n(10500, 14500)))),
+            Some((t, from)) if s.entity(tower).expect("the tower").hp < hp => return (from, now - t),
+            _ => {}
+        }
+    }
+    panic!("{arm:?}: the scene drifted: no shell reached the tower ({made:?})");
+}
+
+/// combat.SIEGE_ENTRY_PICK. Plant: siege_entry_kept.
+#[test]
+fn a_swing_begun_on_a_near_knight_shoots_the_tower_from_the_far_entry() {
+    let (from, flight) = shell_after_the_knight(SiegeEntryPick::Client172612006AgainOnNewTarget);
+    assert!((from - 150).abs() <= 2, "the far entry's start: {from}");
+    assert_eq!(flight, 29, "(11704 - 150) / 400, rounded up");
+    let (from, flight) = shell_after_the_knight(SiegeEntryPick::AtSwingStart);
+    assert!((from - 2000).abs() <= 2, "at_swing_start keeps the near entry: {from}");
+    assert_eq!(flight, 25, "(11704 - 2000) / 400, rounded up");
+    assert_eq!(royalesim::state::Calib::shipped().siege_entry_pick, SiegeEntryPick::AtSwingStart, "the shipped arm");
 }
 
 /// What `siege_end` read: the siege's first tick `on` (its trigger, the press + 4), the first later tick the hero's own row

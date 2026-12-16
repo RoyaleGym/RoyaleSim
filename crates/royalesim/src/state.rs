@@ -2344,6 +2344,10 @@ pub struct Calib {
     /// spawner.SPAWN_SPEED_READ (the tick a spawner's clock reads its buffs on, `spawner_pass`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub spawn_speed_read: SpawnSpeedRead,
+    /// combat.SIEGE_ENTRY_PICK (the Hero Bowler's siege entry on a new target, `siege_entry`). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "siege_entry_pick_default")]
+    pub siege_entry_pick: SiegeEntryPick,
     /// combat.SIEGE_END_TICK (the siege's end tick, `siege_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old
     /// arm, `BuffEnd`, what a battle saved before it ran.
     pub siege_end_tick: SiegeEndTick,
@@ -3596,6 +3600,10 @@ fn squad_member_cast_default() -> SquadMemberCast {
     SquadMemberCast::PressPath
 }
 
+fn siege_entry_pick_default() -> SiegeEntryPick {
+    SiegeEntryPick::AtSwingStart
+}
+
 fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
 }
@@ -4754,6 +4762,16 @@ calib_enum!(
         /// Client 17.456 (51 of 51 pressed Rangers): the run's tick is an ordinary one for her; she casts from her first free
         /// tick after it and is cloaked 4 ticks on from there.
         Client172612006NextTick = "client172612006_next_tick",
+    }
+);
+calib_enum!(
+    /// combat.SIEGE_ENTRY_PICK -- when the Hero Bowler's siege picks its near or far entry (state.rs `siege_entry`)
+    SiegeEntryPick {
+        /// The engine's: at each swing's start.
+        AtSwingStart = "at_swing_start",
+        /// Client 17.456 (one recorded siege; the reference engine's rule): again when a swing under way passes to a new
+        /// target in reach.
+        Client172612006AgainOnNewTarget = "client172612006_again_on_new_target",
     }
 );
 calib_enum!(
@@ -14211,6 +14229,7 @@ impl Calib {
             direct_non_homing_shot: pick(&v, &["combat", "DIRECT_NON_HOMING_SHOT", "value"], DirectNonHomingShot::from_calibration_name)?,
             chain_hop_reach: pick(&v, &["combat", "CHAIN_HOP_REACH", "value"], ChainHopReach::from_calibration_name)?,
             siege_end_tick: pick(&v, &["combat", "SIEGE_END_TICK", "value"], SiegeEndTick::from_calibration_name)?,
+            siege_entry_pick: pick(&v, &["combat", "SIEGE_ENTRY_PICK", "value"], SiegeEntryPick::from_calibration_name)?,
             spawn_speed_read: pick(&v, &["spawner", "SPAWN_SPEED_READ", "value"], SpawnSpeedRead::from_calibration_name)?,
             ice_release_spawner: pick(&v, &["spawner", "ICE_RELEASE_SPAWNER", "value"], IceReleaseSpawner::from_calibration_name)?,
             ice_release_load_timer: pick(&v, &["status", "ICE_RELEASE_LOAD_TIMER", "value"], IceReleaseLoadTimer::from_calibration_name)?,
@@ -25248,6 +25267,18 @@ impl BattleState {
         let fresh_hides = self.reroll_fresh_hides();
         // spells.REROLL_HOLD_END (its new arms): the stood-up Barbarians in their stand-up deploy (`reroll_standing_up`).
         let standing_up = self.reroll_standing_up();
+        // combat.SIEGE_ENTRY_PICK = client172612006_again_on_new_target: the sieging Hero Bowlers whose swing under way passes
+        // to a new target in reach on this phase; each picks its entry again for it, after the decisions (`siege_entry`).
+        // Measured on client 17.456, once: a siege swing begun on a Knight 2.4 tiles off (the near entry), the Knight dead
+        // four ticks in and the princess tower taken on the next, shot at the tower from the far entry's start: 29 ticks of
+        // flight, where the near entry's take 25. The reference engine runs a unit's starting-attack action again when a new
+        // target in reach is taken mid-swing. PLANT (tests/hero_bowler.rs) siege_entry_kept: the new arm keeps the entry the
+        // swing began with.
+        #[cfg(not(clash_plant = "siege_entry_kept"))]
+        let siege_repicks = self.cfg.calib.siege_entry_pick == SiegeEntryPick::Client172612006AgainOnNewTarget;
+        #[cfg(clash_plant = "siege_entry_kept")]
+        let siege_repicks = false;
+        let mut sieges_repicked: Vec<usize> = Vec::new();
         for &(i, d) in &decisions {
             let e = &mut self.ents;
             // A thrower waiting for its pingpong throw takes no decision: it keeps its target while
@@ -25747,6 +25778,15 @@ impl BattleState {
             // The launch beyond reach has had its re-evaluation (target.rs `decide`).
             e.launched_beyond[i] = false;
             e.target[i] = d.target;
+            if siege_repicks && changed && e.attack_phase[i] != AttackPhase::Idle && e.attack_ms[i] > 0 && cards.siege_of(e.card[i]).is_some() {
+                let in_reach = d.target.filter(|t| e.is_alive(*t)).is_some_and(|t| {
+                    let ti = t.index as usize;
+                    target::in_attack_range(calib, e.pos[i], cards.get(e.card[i]).range, e.radius[i], e.pos[ti], e.radius[ti])
+                });
+                if in_reach {
+                    sieges_repicked.push(i);
+                }
+            }
             // targeting.CHASE_DROP_RANGE = client_sight_minus_1000: remember the troop the chase drop let go of, which the
             // later scans admit only within the chase-drop limit (target.rs `scan`), and forget it once the unit has
             // taken it again. Never written under the old arm, where no decision carries one.
@@ -25769,6 +25809,9 @@ impl BattleState {
         }
         self.scratch.decisions = decisions;
         self.scratch.nb = nb;
+        for i in sieges_repicked {
+            self.siege_entry(i);
+        }
     }
 
     fn build_obstacles(&mut self) {
@@ -28366,16 +28409,7 @@ impl BattleState {
     ///   - the Little Prince's grace is set, and at a level's count its buff lands for good, the level below's coming off
     ///     (card.rs `RampDef`).
     fn swing_started(&mut self, i: usize) {
-        if let Some(sg) = self.cfg.cards.siege_of(self.ents.card[i]) {
-            let e = &self.ents;
-            let near = e.target[i].filter(|t| e.is_alive(*t)).is_some_and(|t| {
-                let ti = t.index as usize;
-                target::in_attack_range(&self.cfg.calib, e.pos[i], sg.near_range, e.radius[i], e.pos[ti], e.radius[ti])
-            });
-            #[cfg(clash_plant = "siege_always_far")]
-            let near = near && false; // PLANT: every siege shot from the far entry's start.
-            self.ents.attack_seq[i] = if near { 2 } else { 1 };
-        }
+        self.siege_entry(i);
         let Some(ramp) = self.cfg.cards.get(self.ents.card[i]).ramp.clone() else { return };
         let id = self.ents.id_of(i);
         let Some(k) = self.warps.ramps.iter().position(|r| r.id == id) else { return };
@@ -28387,6 +28421,22 @@ impl BattleState {
             let h = crate::status::BuffHit::plain(id, lv.buff.buff, lv.buff.time_ms, 0);
             land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
         }
+    }
+
+    /// THE SIEGE'S ENTRY for the target a Hero Bowler in its siege form holds now (card.rs `SiegeDef`): its near one, 2, for
+    /// a target within its near range, its far one, 1, for any other. At each swing's start (`swing_started`), and under
+    /// combat.SIEGE_ENTRY_PICK = client172612006_again_on_new_target when a swing under way passes to a new target in reach
+    /// (`phase_target_with`). Nothing on any other unit.
+    fn siege_entry(&mut self, i: usize) {
+        let Some(sg) = self.cfg.cards.siege_of(self.ents.card[i]) else { return };
+        let e = &self.ents;
+        let near = e.target[i].filter(|t| e.is_alive(*t)).is_some_and(|t| {
+            let ti = t.index as usize;
+            target::in_attack_range(&self.cfg.calib, e.pos[i], sg.near_range, e.radius[i], e.pos[ti], e.radius[ti])
+        });
+        #[cfg(clash_plant = "siege_always_far")]
+        let near = near && false; // PLANT: every siege shot from the far entry's start.
+        self.ents.attack_seq[i] = if near { 2 } else { 1 };
     }
 
     /// THE LITTLE PRINCE'S SHOT (his OnAttackAction): his count one up (to 99) and his grace set.
@@ -51292,6 +51342,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("arc_pull_contact".into(), serde_json::to_value(arc_pull_contact_default()).map_err(|e| e.to_string())?);
     sh.insert("keep_target_cast_search".into(), serde_json::to_value(keep_target_cast_search_default()).map_err(|e| e.to_string())?);
     sh.insert("squad_member_cast".into(), serde_json::to_value(squad_member_cast_default()).map_err(|e| e.to_string())?);
+    sh.insert("siege_entry_pick".into(), serde_json::to_value(siege_entry_pick_default()).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
     // status.HIT_STUN_PRESS_START, combat.SPIN_GUARD_START, spawner.LIFE_STATE_AIM_ON_HOLD: a format-3 battle ran their old arms.

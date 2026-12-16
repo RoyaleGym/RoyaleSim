@@ -84,8 +84,9 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 9] = [
 ///   - a hero whose button sets KeepCurrentTarget takes no target through its cast (targeting.KEEP_TARGET_CAST_SEARCH);
 ///   - an Evo Archer Queen's first Ranger stands on the outer side for both sides, and her Rangers' casts start a tick after
 ///     hers (formation.EXPLICIT_OFFSETS_FRAME, status.SQUAD_MEMBER_CAST);
-///   - a Hero Ice Golem's slow lives to its area's last update (spells.ATTACHED_AREA_TIMING).
-pub const CLIENT_17456_HEROES: [(&str, &str); 7] = [
+///   - a Hero Ice Golem's slow lives to its area's last update (spells.ATTACHED_AREA_TIMING);
+///   - a Hero Bowler's siege picks its entry again on a new target (combat.SIEGE_ENTRY_PICK).
+pub const CLIENT_17456_HEROES: [(&str, &str); 8] = [
     ("status.ARC_PULL_CLOCK", "\"client172612006_first_step_on_start\""),
     ("status.ARC_PULL_LANDING", "\"client172612006_even_ring_by_claim\""),
     ("collision.ARC_PULL_CONTACT", "\"client172612006_out_through_landing_plus_1\""),
@@ -93,6 +94,7 @@ pub const CLIENT_17456_HEROES: [(&str, &str); 7] = [
     ("formation.EXPLICIT_OFFSETS_FRAME", "\"client172612006_left_lane_x_mirror_both_seats\""),
     ("status.SQUAD_MEMBER_CAST", "\"client172612006_next_tick\""),
     ("spells.ATTACHED_AREA_TIMING", "\"client172612006_every_tick_too\""),
+    ("combat.SIEGE_ENTRY_PICK", "\"client172612006_again_on_new_target\""),
 ];
 
 /// THE 17.456 CLIENT IN SEASON 90 (build 172612006, from the 2026-12-07 switch, content 17.456.261210): that season's
