@@ -126,11 +126,14 @@ the charm ends. So while a charm holds a crown tower, its row and the other side
 same `team` and `tower_slot`. Key crown towers by `uid`, not by `team` and `tower_slot`, or read each side's tower
 hit points from its player row's `tower_hp`, which keeps every tower with the side it belongs to.
 
-**More per player.** `state_json(extra=True)` adds three player fields. `queue` lists the draw queue in order.
+**More per player.** `state_json(extra=True)` adds five player fields. `queue` lists the draw queue in order.
 `ability_uids` gives the live carrier's UID for each ability button, or null when there is no carrier.
 `hand_plays` gives `[record_name, form]` for each hand slot: the record the slot would play, such as
 `"Knight_EV1"` for an evolved Knight, not the catalogue card's name. An empty slot, a Mirror with no target or a
-copy beyond the loaded level ladder gives null.
+copy beyond the loaded level ladder gives null. `refill_ms` is the milliseconds until the next empty hand slot fills (0
+when it fills at once). `ability_windows` gives each ability button, beside its row in `abilities`, the two values
+`ABILITY_WINDOW_FIELDS` names: the ticks until a press is taken again, and the ticks for which one still is, each 0 where
+no clock sets it.
 
 **More per unit.** `state_json(extra=True)` adds the columns `ENTITY_EXTRA_FIELDS` names to the end of every unit row.
 Without it the rows are exactly as before. They are:
@@ -145,10 +148,96 @@ Without it the rows are exactly as before. They are:
   under a Rage, 70 under an Ice Wizard's slow, 0 under a Freeze, 100 with no buff. It is 100 whatever the buffs when the
   calibration has that clock ignore them.
 
-New columns only ever go on the end. `spawn_speed_pct` (RoyaleSim 0.1.71) comes after `jumping`, and no column before
-it moved or changed its meaning. RoyaleGym 0.1.30 to 0.1.36 check every column the engine names when a `RustEngine` is
-built, with the extra columns on or off, so they refuse RoyaleSim 0.1.71; a RoyaleGym release that lists
-`spawn_speed_pct` runs on it.
+
+RoyaleSim 0.1.73 adds the columns below after `spawn_speed_pct`, and gives projectile, spell and frame rows extras of their
+own. New columns only ever go on the end, no column moves or changes its meaning, and no code is renumbered.
+
+Three rules hold for all of them. "Nothing" is 0 for a count, a clock, a code or a flag, 100 for a percent, -1 for a uid, an
+index or a point (0 is a real one), null for a name and `[]` for a list. Ticks count the tick the event happens on, so 1 is
+the next tick. Milliseconds are the game's own clocks, 50 a tick, and a clock stands still while a stun, a freeze or a
+deploy stops it. Positions are in the same units and the same frame as the plain rows, for both sides.
+
+| Column | What it is |
+|---|---|
+| `life_ms` | until a building, a Skeleton Barrel at its target, an ice cube or a decoy is gone by its own clock; hits shorten it |
+| `attack_ms`, `attack_load_ms` | the game's two attack counters; a hit falls each time `attack_ms` passes a multiple of `hit_speed_ms` |
+| `hit_speed_ms`, `load_time_ms` | the unit's attack cycle and load time as they stand now, without its buffs |
+| `attack_step_ms` | what `attack_ms` gains on a tick it runs: 50, through its buffs (0 frozen) |
+| `hit_ticks` | ticks until the swing under way hits; 0 with none under way |
+| `buff_rows` | one `BUFF_ROW_FIELDS` list per entry of `buffs`: the buff's own name, never joined with another's, its milliseconds left (0 for a buff with no clock), and for a buff that pulses the milliseconds to its next pulse and the hitpoints that pulse takes (gives, when negative) |
+| `next_unit_ms` | until it next puts a unit or a wave down, its deploy included, for every unit that spawns (a Goblin Hut and an Evo Witch too) |
+| `spawner_state` | `SPAWNER_STATES`, a Goblin Hut's: its clock runs to a first look, it sleeps until an enemy comes, or it is awake |
+| `payout_ms` | until an Elixir Collector pays |
+| `cast_ticks` | ticks a hero or champion still stands in its own cast |
+| `effect_ticks` | ticks until a pressed ability takes effect |
+| `ability_phase`, `ability_phase_ticks`, `ability_left` | `ABILITY_PHASES`: what the ability is doing from its effect on, the ticks until that ends where a clock ends it, and what it still has to do (dashes, blows, copies) |
+| `stage`, `stage_left` | an Inferno's damage stage (1 to 3, an Evo Inferno Dragon's 1 to 4) and what is left to the next: ms of attack, or hits for the Evo Inferno Dragon |
+| `hide_state`, `hide_ms` | `HIDE_STATES` and that state's clock (a Tesla, an Evo Goblin Drill's digs) |
+| `enchant_uid`, `enchant_count`, `enchant_next`, `enchant_ms` | a Rune Giant's enchant: the giant, the attacks made under it, how many attacks off the next bonus is (1 is the next attack), and the time left once the giant is gone |
+| `snipes_left` | an Evo Musketeer's aimed shots |
+| `grounded_ms` | how long a flier the Vines or a net caught is still held down, counted from the catch |
+| `souls` | a Skeleton King's souls |
+| `charges`, `recharge_ms` | a Dagger Duchess's daggers and her rest until the next |
+| `quest_count`, `quest_ms` | a Hero Mini P.E.K.K.A.'s filled bars and the time to the next; the plays a Barbarian King has counted |
+| `held_by_uid`, `held_state`, `held_ticks` | who holds it (an Evo Goblin Cage, a Fisherman, a Barbarian King), `HELD_STATES`, and the ticks until that state ends where a clock ends it. In an Evo Giant Snowball's ball the holder is -1 |
+| `speed` | its step a tick as it stands now, in the units of `x` |
+| `deploy_total_ms` | the whole deploy time it came out with, while it deploys |
+| `land_ticks`, `land_x`, `land_y` | when and where a leap, a dash, a throw, a pull or a falling Royal Hog lands; -1 where nothing fixes the point |
+| `taunted_by_uid`, `taunt_ticks` | the Hero Knight whose taunt holds it, and for how long |
+| `parry_ms` | until a Ronin's counter is ready |
+| `special_ms`, `special_count` | the unit's own second clock (an Evo Hunter's net, a Goblin Machine's rocket, an Evo Electro Giant's pulse, a Royal Chef's pancake...), and how many attacks off its special one is (an Evo Mega Knight's uppercut, an Evo Princess's freezing volley, a Monk's third blow) |
+| `untargetable_ticks` | ticks until an enemy may target a unit a death or an action has just made |
+| `z`, `vz` | how high it stands, 1000 a tile and 0 on the ground, and what that gains over the next tick |
+
+**More per projectile, per spell, and areas.** With `extra=True` a projectile row goes on with `PROJECTILE_EXTRA_FIELDS`: its
+`uid`, its firer's (`firer_uid`, kept once the firer is gone) and the shot it was made from (`parent_uid`), its `level` and
+`kind` (`PROJECTILE_KINDS`), what it deals to the unit it flies at (`damage`), to a troop or a building (`unit_damage`) and to
+a crown tower (`crown_damage`), a straight shot's `reach`, its `speed`, `ticks_flown`, `ticks_left` until it lands, the
+`hops_left` of a chain, the buff it hangs (`buff_row`, `buff_ms`), `z` and `vz`. `exact` is 1 when `ticks_left` is fixed; for a
+shot that follows a troop it is 0, and the ticks are to where the troop stands now.
+
+A spell row goes on with `SPELL_EXTRA_FIELDS`: its `uid`, the unit it rides on (`owner_uid`), `left_ticks` until it is gone,
+`effect_ticks` until it next does something, its `radius` (a roll's box: `half_w`, `half_h`), what one hit of it takes
+(`damage`, `crown_damage`) or one pulse of its buff (`pulse`), the strikes, units or arrows it still has (`hits_left`), its buff,
+`arrows` (one `ARROW_FIELDS` list for every arrow in the air), `z` and `vz`.
+
+The frame gains `tiebreak` (`TIEBREAK_STATES`) and `areas`, a list of `AREA_FIELDS` rows of two sorts. One is what the engine
+runs without a spell object: an Evo Tesla's ring, a Goblinstein's tether, a Skeleton King's circle, a Goblin Machine's mark and
+so on (`AREA_KINDS`). The other is what is coming down and has no body yet: a Hero Balloon's trooper, an Evo Furnace's spirits,
+a Little Prince's guard. Those say where they land (`aim_x`, `aim_y`), in how many ticks (`left_ticks`), and what stands there
+then (`becomes`, an index into `unit_types_json()`, and `count`).
+
+**Base units.** `unit_bases_json()` is a list as long as `unit_types_json()`'s: entry k names the unit that type k is a version
+of, or itself. An evolution's and a hero form's unit name the plain card's, and every plain Skeleton reads `"Skeleton"`. What a
+hero puts beside itself (a turret, a mount, a flag) is a unit of its own.
+
+**Heights.** The battle is played on the ground plane, and no rule reads a height. `z` is worked out from what is under way, by
+the game's own arcs. It is not exact everywhere. A shot's is one step of its arc off now and then (within a twentieth of a
+tile in 19 readings of 20). A unit's is 0 on the tick it lands, where the game keeps its last height one tick more. A
+flier a net lets go is back at its height at once, where the game takes four ticks. A shot a Monk sent back is taken to leave
+the ground. A unit a Barbarian King pulls keeps its own height, since how it rises is not known. A bomb or a blow that stands
+where it lands reads 0.
+
+**What an opponent could not see.** The export gives both sides everything. If your reader plays one side, leave out these
+values of the other: its hand, queue, next card, elixir, waiting plays, evolution counts, buttons and their windows; where a
+Miner or a Goblin Drill under ground will come up (`dest_x`, `dest_y`); the row of a hidden building; and the counters nobody
+sees on the board (`souls`, `quest_count`, `charges`, `special_ms`, `special_count`, `next_unit_ms` and their like), `effect_ticks`,
+and the `queued`, `scheduled` and `split` areas.
+
+**Columns to read in place of older ones.** Four plain values are kept as they are, and an extra column has the right one:
+
+- `charge` of an Evo Inferno Dragon follows the plain dragon's ramp: read `stage` and `stage_left`;
+- the ability bits of `status_flags` miss some runs (a Hero Electro Wizard's surge, Goblinstein's tether, a Little Prince's
+  guard, a Barbarian King's pull, a pressed flag or tomb, a standing ice cube): read `ability_phase`;
+- `stun_ticks` and the milliseconds in `buffs` show a very large number for a buff with no clock (a cage's captive): read
+  `held_state` and `buff_rows`;
+- `stun_ticks` counts a hero's own cast as a stun: `cast_ticks` is the part of it that is.
+
+The `z` of `progress_json()` follows the arc from the shot's own start alone; the `z` above also counts the height of the
+firer and of the target.
+
+RoyaleGym 0.1.30 and later check every column the engine names when a `RustEngine` is built, with the extra columns on or
+off, so a RoyaleGym release runs on a RoyaleSim release only if it lists that release's columns.
 
 **Progress.** `progress_json()` returns JSON text with the progress of what is under way: `projectiles`, `spells` and
 `entities`, each in `state_json()`'s order for that key, so row k of one is row k of the other, and `areas`. Every shot
@@ -169,7 +258,10 @@ The height follows an arc law measured for three firers only (the Princess Tower
 for other shots it is an estimate. `cycle_queue(team)` lists a side's cycle queue as card ids, front
 first. Neither changes the battle or its hash.
 
-**Saving.** `save()` returns bytes, and `load(blob)` restores them into a Battle with the same cards. A save made on
+**Saving.** `save()` returns bytes, and `load(blob)` restores them into a Battle with the same cards. The loaded battle goes
+on as the saved one would have, its extra rows included. A save made before RoyaleSim 0.1.73 does not say which row a buff came
+from, so after loading one `buff_rows` gives a buff that was on at the save its joined name, as `buffs` does, until it is
+applied again. A save made on
 another card table raises ValueError naming both tables and the override that loads it. A save made by RoyaleSim 0.1.64
 or older with no table chosen ran the 15.535.29 table, so it loads in a Battle built with
 `calibration_overrides={"cards.CARD_TABLE": '"client15535"'}`. When the save's own table refuses it too (a save from an

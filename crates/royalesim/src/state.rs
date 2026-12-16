@@ -75,6 +75,8 @@ use serde_json::Value;
 use std::collections::VecDeque;
 use std::sync::{Arc, OnceLock};
 
+pub mod extras;
+
 const CALIBRATION_JSON: &str = include_str!("../../../data/calibration.json");
 const GLOBALS_CSV: &str = include_str!("../../../data/raw/retroroyale-2018/csv_logic/globals.csv");
 
@@ -15487,6 +15489,18 @@ pub struct NetRun {
     pub throw_at: Option<u32>,
 }
 
+/// THE GOBLIN MACHINE'S ROCKET (`rocket_pass`, whose doc says where each figure comes from), native millitiles and ms: its
+/// load starts ROCKET_START_TICKS after the machine is made and it looks for a target once it has passed ROCKET_LOAD_MS;
+/// the mark stands ROCKET_DELAY_MS before the launch, from ROCKET_BEHIND behind the machine at ROCKET_SPEED, for a blow of
+/// ROCKET_RADIUS; the next look comes ROCKET_COOLDOWN_MS after a launch.
+const ROCKET_START_TICKS: u32 = 20;
+const ROCKET_LOAD_MS: i32 = 1500;
+const ROCKET_DELAY_MS: i32 = 1000;
+const ROCKET_COOLDOWN_MS: i32 = 4000;
+const ROCKET_BEHIND: i64 = 1200;
+const ROCKET_SPEED: i32 = 350;
+const ROCKET_RADIUS: i32 = 1500;
+
 /// A GOBLIN MACHINE'S ROCKET CLOCK (combat.GOBLIN_MACHINE_ROCKET = client16402_indicator_attack, `rocket_pass`): the machine,
 /// its load and cooldown (ms; the cooldown -1 until its first fire or a search that found nothing), and its indication: up,
 /// its timer (ms), the marked point and the rocket's landing tick.
@@ -16571,6 +16585,9 @@ pub enum ScheduledAction {
         time_ms: i32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         gate: Option<crate::card::ParryStunGate>,
+        /// The row the buff comes from (status.rs `BuffSlot::row`), for readers alone: not hashed, not written at 0.
+        #[serde(default, skip_serializing_if = "row_unsaid")]
+        row: u32,
     },
     /// A hero's button taking effect (card.rs `AbilityEffect`), one tick plus TriggerDelay after the press, the clock
     /// running only while the hero is free (`fire_scheduled`, `fire_ability`). When the hero is gone first, the entry
@@ -16604,7 +16621,19 @@ pub enum ScheduledAction {
     /// Queen's cloak, 200 ms after her group's run): `buff` for `time_ms` on `target`, landed when due at the top of the
     /// Status phase as a self buff lands (`land_buff`), so that tick's Target phase sees it. Dropped when the unit is gone
     /// by then. A variant of its own, saved and hashed only where one stands: no battle without it changes.
-    OwnBuff { target: EntityId, buff: u16, time_ms: i32 },
+    /// `row`: as `Buff`'s.
+    OwnBuff {
+        target: EntityId,
+        buff: u16,
+        time_ms: i32,
+        #[serde(default, skip_serializing_if = "row_unsaid")]
+        row: u32,
+    },
+}
+
+/// No row to write (`ScheduledAction::Buff::row`).
+fn row_unsaid(v: &u32) -> bool {
+    *v == 0
 }
 
 /// The one death spawn's ring, as `BattleState::death_spawn_points` needs it: the
@@ -17982,6 +18011,9 @@ fn land_buff(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, h: &crate::s
         (None, PulseTiming::OnApplication) => 0,
     };
     let id = buff + 1;
+    // the row's own name, for readers alone (`BuffSlot::row`): a refresh takes the latest application's
+    // PLANT (tests/export_extras.rs) buff_row_unsaid: the slot keeps no row, so a shared index reads its joined name.
+    let row = if cfg!(clash_plant = "buff_row_unsaid") { 0 } else { cards.said_row(buff, h.row) };
     match e.buff_slots(i).iter().position(|s| s.id == id) {
         Some(k) => {
             let slots = e.buff_slots_mut(i);
@@ -18005,6 +18037,7 @@ fn land_buff(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, h: &crate::s
             slots[k].reach_hidden = h.reach_hidden;
             // The latest application's building pulse (status.BUILDING_DAMAGE_PER_HIT), like its pulse amount.
             slots[k].building_amount = h.building_amount;
+            slots[k].row = row;
         }
         None => {
             let free = e.buff_slots(i).iter().position(|s| s.is_empty());
@@ -18022,7 +18055,7 @@ fn land_buff(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, h: &crate::s
             #[cfg(clash_plant = "buff_group_growth_disabled")]
             let k = free;
             if let Some(k) = k {
-                e.buff_slots_mut(i)[k] = BuffSlot { id, ms: time_ms, pulse_ms, pulse_amount, source, src_level: h.src_level, crown_amount: h.crown_amount, reach_hidden: h.reach_hidden, building_amount: h.building_amount };
+                e.buff_slots_mut(i)[k] = BuffSlot { id, ms: time_ms, pulse_ms, pulse_amount, source, src_level: h.src_level, crown_amount: h.crown_amount, reach_hidden: h.reach_hidden, building_amount: h.building_amount, row };
             }
         }
     }
@@ -18663,7 +18696,7 @@ impl BattleState {
                     let lvl = cards.unit_level(card, t.passive, None, level)?;
                     self.spawn_source = self.ents.source[i];
                     let m = self.spawn_now(team, t.passive, lvl, pos, EntityKind::Troop)?;
-                    let h = crate::status::BuffHit::plain(m, t.hide.buff, t.hide.time_ms, 0);
+                    let h = crate::status::BuffHit::plain(m, t.hide, t.hide.time_ms, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, m.index as usize, &h);
                     self.warps.tombs.push(TombRun { team, form: card, tomb: id, monster: m, made: self.tick, pressed: None, tomb_gone: None, reset: false, at: pos });
                 }
@@ -18673,7 +18706,7 @@ impl BattleState {
         if let Some(crate::card::AbilityEffect::FlagSpawns(f)) = c.ability.as_ref().map(|a| &a.effect).filter(|_| holds) {
             let form = self.cfg.cards.hero_forms.iter().map(|(_, f)| *f).find(|&k| self.cfg.cards.flag_of(k) == Some(card)).unwrap_or(card);
             self.warps.flags.push(FlagRun { id, form, made: self.tick, trigger: None });
-            let h = crate::status::BuffHit::plain(id, f.hide.buff, f.hide.time_ms, 0);
+            let h = crate::status::BuffHit::plain(id, f.hide, f.hide.time_ms, 0);
             land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
             // THE FLAG'S BIRTH STEP: one lifetime-drain step on its creation, the remainder carried, as a tunneller's
             // building's (`morph_birth`). Measured on client 15.535.29 (sp-form-Goblins-hero-s0 and its nopress twin):
@@ -19283,7 +19316,7 @@ impl BattleState {
                 ArmyRole::Soldier
             };
             if spectral {
-                let h = crate::status::BuffHit::plain(id, a.spectral_buff.buff, a.spectral_buff.time_ms, 0);
+                let h = crate::status::BuffHit::plain(id, a.spectral_buff, a.spectral_buff.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
             }
             self.evo.armies.push(ArmyMember { id, group: g, role });
@@ -19434,7 +19467,7 @@ impl BattleState {
                     let _ = (card, level);
                     0 // PLANT: a buff after hits never pulses.
                 };
-                let mut h = crate::status::BuffHit::plain(id, r.apply.buff, r.apply.time_ms, pulse);
+                let mut h = crate::status::BuffHit::plain(id, r.apply, r.apply.time_ms, pulse);
                 #[cfg(not(clash_plant = "hit_heal_a_period_out"))]
                 if pulse != 0 {
                     // status.AFTER_HITS_HEAL_PULSE = client16402_a_period_out: a whole HitFrequency out, the buff a tick
@@ -19540,7 +19573,7 @@ impl BattleState {
                     p.hits_air = fv.freeze.hits_air;
                     p.hits_ground = fv.freeze.hits_ground;
                     p.crown_pct = fv.freeze.crown_pct;
-                    p.buff = fv.buff;
+                    p.buff = fv.buff.map(|b| cards.said(b));
                     p.pulse = 0;
                     p.release = Some((card, level));
                     // for readers: her freezing entry's row (attack sequence entry 1), not her plain volley's
@@ -20039,7 +20072,7 @@ impl BattleState {
                     let b = if e.team[v] == w.team { None } else { Some(def.enemy) }; // PLANT (regression): allies untouched.
                     if let Some(b) = b {
                         let vid = e.id_of(v);
-                        self.effects.buffs.push(crate::status::BuffHit::plain(vid, b.buff, b.time_ms, 0));
+                        self.effects.buffs.push(crate::status::BuffHit::plain(vid, b, b.time_ms, 0));
                     }
                 }
                 w.next_ms += def.hit_speed_ms.max(tick);
@@ -20326,7 +20359,7 @@ impl BattleState {
             }
             // THE HOLD ON THE COPY: its slot and the hold timer, as the original took them in this tick's Resolve.
             let c = self.cfg.calib.clone();
-            land_buff(&mut self.ents, &self.cfg.cards, &c, j, &crate::status::BuffHit::plain(id, hold.buff, hold.time_ms, 0));
+            land_buff(&mut self.ents, &self.cfg.cards, &c, j, &crate::status::BuffHit::plain(id, hold, hold.time_ms, 0));
             self.ents.stun_ms[j] = self.ents.stun_ms[j].max(hold.time_ms);
             // spells.CLONE_HOLD_DEPLOY = client15535_covers_deploy: an original still deploying holds the pair for its
             // deploy left when that is longer than the hold, both of them (the hold timer, as the hold's own).
@@ -20349,7 +20382,7 @@ impl BattleState {
                 self.ents.stun_ms[j] = self.ents.stun_ms[j].max(left);
                 // the hold's slot too, which keeps the pair out of the contact law (the move pass's `clone_held`)
                 for (u, uid) in [(i, o.src), (j, id)] {
-                    land_buff(&mut self.ents, &self.cfg.cards, &c, u, &crate::status::BuffHit::plain(uid, hold.buff, left, 0));
+                    land_buff(&mut self.ents, &self.cfg.cards, &c, u, &crate::status::BuffHit::plain(uid, hold, left, 0));
                     if late {
                         self.ents.walk_from[u] = self.tick + 2 + (left / dt) as u32;
                     }
@@ -23117,6 +23150,12 @@ impl BattleState {
         let shape = spell::shape_of(def).and_then(|d| spell::shape_at(&d.shape, s.depth));
         // the tick an update happens on, counted from the next one (1): a clock at `at` (a tick number) is due then
         let from_now = |at: u32| -> u32 { at.max(self.tick) - self.tick + 1 };
+        // a standing area's next hit (spell.rs `step_spells`: an update hits while its clock is at 0 or below and its life
+        // above `floor`, then takes a tick off both); None when its life ends first
+        let next_hit = |next_ms: i32, life_ms: i32, floor: i32| -> Option<u32> {
+            let n = if next_ms <= 0 { 1 } else { ticks(next_ms) + 1 };
+            (life_ms - (n as i32 - 1) * tick as i32 > floor).then_some(n)
+        };
         let mut t = SpellTiming::default();
         match (&s.motion, shape) {
             (spell::SpellMotion::Flight { pos, aim, frac, delay_ms }, Some(SpellShape::Projectile { speed, spawn, .. })) => {
@@ -23125,12 +23164,15 @@ impl BattleState {
                 t.left = Some(left);
                 t.flight_total = Some(u32::from(s.flown) + steps);
                 t.drop = spawn.as_ref().map(|_| left);
+                let container = def.death_bomb_fuse_ms().is_some() && def.death_spawn.is_some();
+                t.effect = Some(if container && *delay_ms > 0 && c.death_bomb_spawn_timing == DeathBombSpawnTiming::UnitsAtFuseEnd { ticks(*delay_ms) } else { left });
             }
             (spell::SpellMotion::Airborne { pos, aim, frac, roll_len, .. }, Some(SpellShape::Rolling { airborne_speed, speed, spawn, .. })) => {
                 let air = steps_to(ProjectileStep::FractionCarry, *pos, *aim, airborne_speed * mult, *frac, s.team);
                 let left = air + ((*roll_len).max(0) as u32).div_ceil((speed * mult).max(1) as u32);
                 t.left = Some(left);
                 t.drop = spawn.as_ref().map(|_| left);
+                t.effect = Some(air);
             }
             (spell::SpellMotion::Rolling { travelled, len, .. }, Some(SpellShape::Rolling { speed, spawn, .. })) => {
                 let left = ((len - travelled).max(0) as u32).div_ceil((speed * mult).max(1) as u32);
@@ -23142,13 +23184,18 @@ impl BattleState {
                 // as spell.rs `step_spells` ends it: on the update that takes its life to `pulsing_area_end` or below
                 let end = spell::pulsing_area_end(c, &self.cfg.cards, hit, *hit_speed_ms);
                 t.left = Some(((p.life_ms - end).max(0) as u32).div_ceil(tick).max(1));
+                t.effect = next_hit(p.next_ms, p.life_ms, spell::area_life_floor(c, &self.cfg.cards, hit, *hit_speed_ms));
             }
             // the Earthquake's hidden-target area (card.rs `HiddenSplitDef`), ended by `step_spells` as a pulsing area is
             (spell::SpellMotion::Pulsing(p), Some(SpellShape::HiddenSplit(h))) => {
                 let end = spell::pulsing_area_end(c, &self.cfg.cards, &h.hit, h.every_ms);
                 t.left = Some(((p.life_ms - end).max(0) as u32).div_ceil(tick).max(1));
+                t.effect = next_hit(p.next_ms, p.life_ms, spell::area_life_floor(c, &self.cfg.cards, &h.hit, h.every_ms));
             }
-            (spell::SpellMotion::Pulsing(p), _) => t.left = Some(ticks(p.life_ms).max(1)),
+            (spell::SpellMotion::Pulsing(p), _) => {
+                t.left = Some(ticks(p.life_ms).max(1));
+                t.effect = next_hit(p.next_ms, p.life_ms, 0);
+            }
             (spell::SpellMotion::Attached { part, life_ms, next_ms, .. }, _) => {
                 // as spell.rs `step_spells` ends a riding area: at once for a one-hit area, else on the update its life
                 // runs out, or the one after for a pulling area that lags (`attract_lags`); its parent's death is unknown
@@ -23156,9 +23203,11 @@ impl BattleState {
                 let one_hit = a.is_some_and(|a| a.hit_speed_ms == 0) && *next_ms <= 0;
                 let lags = a.is_some_and(|a| spell::pull_lags(c, &self.cfg.cards, &a.hit)) && *life_ms > 0;
                 t.left = Some(if one_hit { 1 } else { ticks(*life_ms).max(1) + u32::from(lags) });
+                t.effect = next_hit(*next_ms, *life_ms, 0);
             }
             (spell::SpellMotion::Fuse { ms, .. }, shape) => {
                 t.left = Some(ticks(*ms));
+                t.effect = t.left;
                 if let Some(SpellShape::Fuse { then, .. }) = shape {
                     if matches!(**then, SpellShape::Summon { .. }) {
                         t.drop = t.left;
@@ -23201,6 +23250,7 @@ impl BattleState {
                 if d.pick == crate::card::StrikePick::AreaCentre && crate_drops {
                     t.drop = first.map(|f| f + 1);
                 }
+                t.effect = t.drop.or(first);
             }
             (spell::SpellMotion::Scheduled { born, fired, .. }, Some(SpellShape::ScheduledArea { life_ms, schedule })) => {
                 // as spell.rs `step_spells` dates them: an entry is due on the update its delay's ticks (one more for an
@@ -23223,11 +23273,13 @@ impl BattleState {
                 }
                 t.left = Some(from_now(born + spell::delay_ticks(c, *life_ms).max(1) - 1));
                 t.drop = next.map(from_now);
+                t.effect = t.drop;
             }
             (spell::SpellMotion::Volley { delay_ms, arrows, .. }, Some(SpellShape::Projectile { speed, .. })) => {
                 let steps = arrows.iter().map(|a| steps_to(c.projectile_step, a.pos, a.aim, speed * mult, a.frac, s.team)).max().unwrap_or(0);
                 t.left = Some(ticks(*delay_ms) + steps);
                 t.flight_total = Some(u32::from(s.flown) + steps);
+                t.effect = arrows.iter().map(|a| steps_to(c.projectile_step, a.pos, a.aim, speed * mult, a.frac, s.team)).min().map(|n| ticks(*delay_ms) + n);
             }
             _ => {}
         }
@@ -23988,7 +24040,7 @@ impl BattleState {
                         self.dmg.hits.push(Hit { target, amount, ignores_hide: false, own: false, shot: false });
                     }
                 }
-                ScheduledAction::Buff { target, buff, time_ms, gate } => {
+                ScheduledAction::Buff { target, buff, time_ms, gate, row } => {
                     // A counter's gated stun (client 17.456 on) lands only when its gate holds now, at its landing.
                     #[cfg(clash_plant = "scheduled_stun_gate_unread")]
                     let gate: Option<crate::card::ParryStunGate> = {
@@ -23996,7 +24048,7 @@ impl BattleState {
                         None // PLANT (tests/ronin_parry_17456.rs): the gate is not read when the entry fires.
                     };
                     if self.ents.is_alive(target) && self.parry_stun_gate_holds(gate, target) {
-                        self.effects.buffs.push(crate::status::BuffHit::plain(target, buff, time_ms, 0));
+                        self.effects.buffs.push(crate::status::BuffHit::plain(target, crate::status::BuffKey { buff, row }, time_ms, 0));
                     }
                 }
                 ScheduledAction::Ability { hero, .. } => {
@@ -24004,9 +24056,9 @@ impl BattleState {
                         self.fire_ability(hero);
                     }
                 }
-                ScheduledAction::OwnBuff { target, buff, time_ms } => {
+                ScheduledAction::OwnBuff { target, buff, time_ms, row } => {
                     if self.ents.is_alive(target) {
-                        let h = crate::status::BuffHit::plain(target, buff, time_ms, 0);
+                        let h = crate::status::BuffHit::plain(target, crate::status::BuffKey { buff, row }, time_ms, 0);
                         land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, target.index as usize, &h);
                     }
                 }
@@ -26761,7 +26813,7 @@ impl BattleState {
             let area = spell::attached_area(&cards, &self.cfg.calib, team, card, level, id, pos, crate::card::EVO_ATTACK_AREA).expect("the area loads with its card");
             self.spells.push(area);
             if let Some(b) = aa.self_buff {
-                let h = crate::status::BuffHit::plain(id, b.buff, b.time_ms, 0);
+                let h = crate::status::BuffHit::plain(id, b, b.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
             }
         }
@@ -26794,7 +26846,7 @@ impl BattleState {
                 #[cfg(clash_plant = "ghost_counted_on_landing")]
                 let next = false;
                 let ms = if next { b.time_ms + self.cfg.calib.tick_ms } else { b.time_ms };
-                let h = crate::status::BuffHit::plain(id, b.buff, ms, 0);
+                let h = crate::status::BuffHit::plain(id, b, ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
             }
             #[cfg(clash_plant = "ghost_never")]
@@ -26981,7 +27033,7 @@ impl BattleState {
                         return true;
                     }
                     self.ents.target[ti] = None;
-                    let h = crate::status::BuffHit::plain(t, d.stun.buff, d.stun.time_ms, 0);
+                    let h = crate::status::BuffHit::plain(t, d.stun, d.stun.time_ms, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, ti, &h);
                     // Held through the ladder's last step, its step back (the pick's hold law: N ticks of stun_ms set
                     // here hold it N - 1 ticks).
@@ -27353,7 +27405,7 @@ impl BattleState {
                     #[cfg(not(clash_plant = "arc_pull_unstunned"))]
                     {
                         let b = self.pull_stun_for(&d, j, false);
-                        self.effects.buffs.push(crate::status::BuffHit::plain(v.id, b.buff, b.time_ms, 0));
+                        self.effects.buffs.push(crate::status::BuffHit::plain(v.id, b, b.time_ms, 0));
                     }
                 }
             }
@@ -27376,7 +27428,7 @@ impl BattleState {
                             self.ents.route_goal[j] = None;
                         }
                         let b = self.pull_stun_for(&d, j, true);
-                        self.effects.buffs.push(crate::status::BuffHit::plain(v.id, b.buff, b.time_ms, 0));
+                        self.effects.buffs.push(crate::status::BuffHit::plain(v.id, b, b.time_ms, 0));
                     }
                 }
             }
@@ -27880,15 +27932,9 @@ impl BattleState {
     /// ends on the first tick after the landing. Measured on client 16.402 (parity r86, live14): 34 of 35 matched rockets on
     /// the tick. PLANT (regression) goblin_rocket_unbuilt: the new arm fires nothing.
     fn rocket_pass(&mut self) {
-        const LOAD_MS: i32 = 1500;
-        const DELAY_MS: i32 = 1000;
-        const COOLDOWN_MS: i32 = 4000;
         const RANGE: i32 = 5000;
         const MIN_RANGE: i32 = 2500;
-        const BEHIND: i64 = 1200;
-        const SPEED: i32 = 350;
         const DAMAGE: i32 = 119;
-        const RADIUS: i32 = 1500;
         let k = crate::fixed::SUBTILE_PER_MILLITILE;
         let (tick, dt) = (self.tick, self.cfg.calib.tick_ms.max(1));
         let mut runs = std::mem::take(&mut self.evo.rockets);
@@ -27902,13 +27948,13 @@ impl BattleState {
         let mut fired = Vec::new();
         for r in runs.iter_mut() {
             let i = r.id.index as usize;
-            if tick >= self.ents.spawn_tick[i] + 20 {
+            if tick >= self.ents.spawn_tick[i] + ROCKET_START_TICKS {
                 r.load_ms += dt;
             }
-            if r.load_ms <= LOAD_MS {
+            if r.load_ms <= ROCKET_LOAD_MS {
                 continue;
             }
-            if !r.up && (r.cd_ms < 0 || r.cd_ms >= COOLDOWN_MS) {
+            if !r.up && (r.cd_ms < 0 || r.cd_ms >= ROCKET_COOLDOWN_MS) {
                 let (team, p, ri) = (self.ents.team[i], self.ents.pos[i], i64::from(self.ents.radius[i]));
                 let mut best: Option<(i64, usize)> = None;
                 for j in 0..self.ents.pos.len() {
@@ -27935,21 +27981,15 @@ impl BattleState {
                 }
             }
             if r.up {
-                if r.lands.is_some_and(|l| tick <= l) || r.timer_ms < DELAY_MS {
-                } else if r.timer_ms >= DELAY_MS + dt || r.lands.is_some() {
+                if r.lands.is_some_and(|l| tick <= l) || r.timer_ms < ROCKET_DELAY_MS {
+                } else if r.timer_ms >= ROCKET_DELAY_MS + dt || r.lands.is_some() {
                     r.up = false;
                     r.lands = None;
                 } else {
-                    let (p, f) = (self.ents.pos[i], self.ents.facing[i]);
-                    let fl = crate::fixed::isqrt(i64::from(f.x) * i64::from(f.x) + i64::from(f.y) * i64::from(f.y)).max(1);
-                    let back = i64::from(k) * BEHIND;
-                    let start = Vec2::new(p.x - (i64::from(f.x) * back / fl) as i32, p.y - (i64::from(f.y) * back / fl) as i32);
-                    let (dx, dy) = (i64::from(r.aim.x - start.x), i64::from(r.aim.y - start.y));
-                    let speed = (SPEED * self.cfg.calib.projectile_speed_to_subtiles_per_tick).max(1);
-                    let d = crate::fixed::isqrt(dx * dx + dy * dy);
-                    r.lands = Some(tick + ((d + i64::from(speed) - 1) / i64::from(speed)) as u32);
+                    let (start, flight) = self.rocket_flight(i, r.aim);
+                    r.lands = Some(tick + flight);
                     r.cd_ms = 0;
-                    fired.push((i, start, r.aim, speed));
+                    fired.push((i, start, r.aim, self.rocket_speed()));
                 }
             }
             if r.up {
@@ -27973,7 +28013,7 @@ impl BattleState {
                 speed,
                 damage,
                 crown_pct: 50,
-                splash: RADIUS * k,
+                splash: ROCKET_RADIUS * k,
                 hits_air: true,
                 hits_ground: true,
                 frac: Vec2::default(),
@@ -28010,6 +28050,23 @@ impl BattleState {
         }
     }
 
+    /// The speed of a Goblin Machine's rocket, subtiles a tick.
+    fn rocket_speed(&self) -> i32 {
+        (ROCKET_SPEED * self.cfg.calib.projectile_speed_to_subtiles_per_tick).max(1)
+    }
+
+    /// Where Goblin Machine `i`'s rocket would leave now (ROCKET_BEHIND behind it, against its facing) and the ticks it
+    /// would fly to `aim`.
+    fn rocket_flight(&self, i: usize, aim: Vec2) -> (Vec2, u32) {
+        let (p, f) = (self.ents.pos[i], self.ents.facing[i]);
+        let fl = crate::fixed::isqrt(i64::from(f.x) * i64::from(f.x) + i64::from(f.y) * i64::from(f.y)).max(1);
+        let back = i64::from(crate::fixed::SUBTILE_PER_MILLITILE) * ROCKET_BEHIND;
+        let start = Vec2::new(p.x - (i64::from(f.x) * back / fl) as i32, p.y - (i64::from(f.y) * back / fl) as i32);
+        let (dx, dy) = (i64::from(aim.x - start.x), i64::from(aim.y - start.y));
+        let speed = i64::from(self.rocket_speed());
+        (start, ((crate::fixed::isqrt(dx * dx + dy * dy) + speed - 1) / speed) as u32)
+    }
+
     /// THE DESCENT OF A NETTED FLIER (combat.NET_GROUND_ONSET), ms after the landing before the readers of its layer take it
     /// as a ground unit: under client16635_after_transition the net's own TransitionDuration and `NET_GROUND_RUN_UPDATES`
     /// more ticks (`GroundDef::onset_ms`), under landing_tick 0. A net whose row carries no transition (the 15.535.29
@@ -28041,7 +28098,7 @@ impl BattleState {
         let len = crate::fixed::isqrt(dx * dx + dy * dy).max(1);
         let pos = Vec2::new(src.x + (dx * reach / len) as i32, src.y + (dy * reach / len) as i32);
         #[cfg(not(clash_plant = "net_snare_dropped"))]
-        let buff = Some(nd.snare);
+        let buff = Some(self.cfg.cards.said(nd.snare));
         #[cfg(clash_plant = "net_snare_dropped")]
         let buff = None; // PLANT: the net holds nothing.
         // combat.NET_GROUND_ONSET: the descent a flier runs before the window takes hold.
@@ -28221,7 +28278,7 @@ impl BattleState {
                 self.evo.kill_flights.push((by, self.tick + (k.flight_ms / dt) as u32 + 1, pulse, over));
                 continue;
             }
-            let h = crate::status::BuffHit::plain(by, b.buff, b.time_ms, pulse);
+            let h = crate::status::BuffHit::plain(by, b, b.time_ms, pulse);
             land_buff(&mut self.ents, &cards, &self.cfg.calib, i, &h);
         }
         self.scratch.kills = kills;
@@ -28767,7 +28824,7 @@ impl BattleState {
             #[cfg(clash_plant = "warp_return_unhidden")]
             let both = false;
             if early && r.moves == 1 && (!r.back || both) {
-                let h = crate::status::BuffHit::plain(r.id, w.strike.buff, w.strike.time_ms, 0);
+                let h = crate::status::BuffHit::plain(r.id, w.strike, w.strike.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, r.id.index as usize, &h);
             }
         }
@@ -28810,7 +28867,7 @@ impl BattleState {
                 self.warps.backs.push(WarpBack { id, home, target: t, on_death: ret.on_target_death, due: tick + 1 + (ret.delay_ms / tick_ms) as u32 + 1 + late });
             }
             self.ents.target[i] = Some(t);
-            let h = crate::status::BuffHit::plain(id, w.strike.buff, w.strike.time_ms, 0);
+            let h = crate::status::BuffHit::plain(id, w.strike, w.strike.time_ms, 0);
             land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
             self.warps.strikes.retain(|s| s.id != id);
             self.warps.strikes.push(StrikeRun { id, until: tick + (w.strike.time_ms / tick_ms) as u32, crown_from: None });
@@ -28840,7 +28897,7 @@ impl BattleState {
         #[cfg(not(clash_plant = "ramp_never"))]
         if let Some(lv) = ramp.levels.iter().find(|l| l.at == count) {
             self.ramp_clear(i, &ramp);
-            let h = crate::status::BuffHit::plain(id, lv.buff.buff, lv.buff.time_ms, 0);
+            let h = crate::status::BuffHit::plain(id, lv.buff, lv.buff.time_ms, 0);
             land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
         }
     }
@@ -29717,7 +29774,7 @@ impl BattleState {
                 r.ended = Some(self.tick);
                 r.hold_until = self.tick + (sg.no_attack_ms / tick_ms) as u32;
                 if sg.root.time_ms > 0 && in_reach(self) {
-                    let h = crate::status::BuffHit::plain(r.id, sg.root.buff, sg.root.time_ms, 0);
+                    let h = crate::status::BuffHit::plain(r.id, sg.root, sg.root.time_ms, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                     r.rooted = true;
                 }
@@ -29773,7 +29830,7 @@ impl BattleState {
             // client16402_trigger_plus_1 its cloak lands here, on the trigger + 1.
             if let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::WarpBack(w), .. }) = self.cfg.cards.get(r.card).ability {
                 if self.tick == r.made + 1 && self.warp_cloak_late() && self.ents.is_alive(r.id) {
-                    let h = crate::status::BuffHit::plain(r.id, w.buff.buff, w.buff.time_ms, 0);
+                    let h = crate::status::BuffHit::plain(r.id, w.buff, w.buff.time_ms, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, r.id.index as usize, &h);
                 }
                 if self.tick <= r.made + (w.warp_delay_ms / tick_ms) as u32 {
@@ -29785,7 +29842,7 @@ impl BattleState {
             let at = |ms: i32| r.made + (ms / tick_ms) as u32;
             let (alive, i) = (self.ents.is_alive(r.id), r.id.index as usize);
             if alive && self.tick == at(d.buff_delay_ms) {
-                let h = crate::status::BuffHit::plain(r.id, d.buff.buff, d.buff.time_ms, 0);
+                let h = crate::status::BuffHit::plain(r.id, d.buff, d.buff.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
             }
             if alive && self.tick == at(d.power_ms) && self.ents.attack_seq[i] == 1 {
@@ -30170,10 +30227,10 @@ impl BattleState {
             #[cfg(not(clash_plant = "ice_after_slow_kept"))]
             let after = d.after;
             #[cfg(clash_plant = "ice_after_slow_kept")]
-            let after = d.after.or(Some(crate::status::BuffApply { buff: d.marks[0], time_ms: 2000 }));
+            let after = d.after.or(Some(crate::status::BuffApply { buff: d.marks[0], time_ms: 2000, row: 0 }));
             #[cfg(not(clash_plant = "ice_after_slow_never"))]
             if let Some(after) = after {
-                let h = crate::status::BuffHit::plain(self.ents.id_of(j), after.buff, after.time_ms, 0);
+                let h = crate::status::BuffHit::plain(self.ents.id_of(j), after, after.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, j, &h);
             }
         }
@@ -30749,7 +30806,7 @@ impl BattleState {
                 if amount > 0 {
                     self.dmg.hits.push(Hit { target: id, amount, ignores_hide: false, own: false, shot: false });
                 }
-                let h = crate::status::BuffHit::plain(id, d.stop.buff, d.stop.time_ms, 0);
+                let h = crate::status::BuffHit::plain(id, d.stop, d.stop.time_ms, 0);
                 // status.RING_STOP_LANDING = client16635_stun: a full-stop row's stop is an area's stun as well.
                 let full_stop = land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, j, &h);
                 if full_stop && ring_stuns {
@@ -31736,7 +31793,7 @@ impl BattleState {
             };
             if !r.pending && self.tick >= r.fired + (pending_delay_ms / tick_ms) as u32 {
                 r.pending = true;
-                let h = crate::status::BuffHit::plain(r.id, pending_buff.buff, pending_buff.time_ms, 0);
+                let h = crate::status::BuffHit::plain(r.id, pending_buff, pending_buff.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
             }
             if r.began.is_none() {
@@ -31765,7 +31822,7 @@ impl BattleState {
                 // PLANT (regression) spin_unguarded: the guard buff never lands; every hit on her is whole.
                 let guard = (!guarded && cfg!(not(clash_plant = "spin_unguarded"))).then_some(guard_buff);
                 for b in guard.into_iter().chain(found.map(|_| chain_buff)) {
-                    let h = crate::status::BuffHit::plain(r.id, b.buff, b.time_ms, 0);
+                    let h = crate::status::BuffHit::plain(r.id, b, b.time_ms, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 }
                 self.ents.attack_phase[i] = AttackPhase::Idle;
@@ -31785,7 +31842,7 @@ impl BattleState {
                 if let Some(t) = self.spin_pick(i, radius, &r.reached, self.tick) {
                     r.chaining = true;
                     r.target = Some(t);
-                    let h = crate::status::BuffHit::plain(r.id, chain_buff.buff, chain_buff.time_ms, 0);
+                    let h = crate::status::BuffHit::plain(r.id, chain_buff, chain_buff.time_ms, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 }
             }
@@ -31854,7 +31911,7 @@ impl BattleState {
                 if self.spin_guard_on_pick() && r.picked.is_none() {
                     r.picked = self.spin_pick(i, radius, &[], self.tick + 1);
                     if r.picked.is_some() && cfg!(not(clash_plant = "spin_unguarded")) {
-                        let h = crate::status::BuffHit::plain(r.id, guard_buff.buff, guard_buff.time_ms, 0);
+                        let h = crate::status::BuffHit::plain(r.id, guard_buff, guard_buff.time_ms, 0);
                         land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                     }
                 }
@@ -37645,10 +37702,10 @@ impl BattleState {
                 let stun_ms = sub_action_delay_ms(&c, group, p.stun_at as usize);
                 if stun_ms <= dt {
                     if self.parry_stun_gate_holds(p.stun_gate, pick.attacker) {
-                        self.effects.buffs.push(crate::status::BuffHit::plain(pick.attacker, p.stun.buff, p.stun.time_ms, 0));
+                        self.effects.buffs.push(crate::status::BuffHit::plain(pick.attacker, p.stun, p.stun.time_ms, 0));
                     }
                 } else {
-                    self.scheduled.push(Scheduled { ms: stun_ms - dt, action: ScheduledAction::Buff { target: pick.attacker, buff: p.stun.buff, time_ms: p.stun.time_ms, gate: p.stun_gate } });
+                    self.scheduled.push(Scheduled { ms: stun_ms - dt, action: ScheduledAction::Buff { target: pick.attacker, buff: p.stun.buff, time_ms: p.stun.time_ms, gate: p.stun_gate, row: self.cfg.cards.said_row(p.stun.buff, p.stun.row) } });
                 }
                 // The reflect: DamageScalar percent of the countered hit, not scaled by level.
                 #[cfg(not(clash_plant = "parry_reflect_level_scaled"))]
@@ -37778,7 +37835,7 @@ impl BattleState {
         let amount = self.cfg.cards.scaled(e.card[v], e.level[v], base).expect("level validated at spawn");
         self.dmg.hits.push(Hit { target: firer, amount, ignores_hide: false, own: false, shot: false });
         if let Some(b) = r.buff {
-            if land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, a, &crate::status::BuffHit::plain(victim, b.buff, b.time_ms, 0)) {
+            if land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, a, &crate::status::BuffHit::plain(victim, b, b.time_ms, 0)) {
                 // status.HIT_STUN_SPAN = client16402_full_span_landed_reflect: the reflect a landed shot draws holds a tick
                 // longer too (parity r75, live13: crown towers resumed on the zap + 11 in 40 of 41 clean holds, the engine's
                 // on + 10 in 41 of 42). PLANT (regression) landed_reflect_stun_from_landing: the new arm still holds BuffTime.
@@ -37838,7 +37895,7 @@ impl BattleState {
             self.dmg.hits.push(Hit { target: me, amount, ignores_hide: false, own: false, shot: false });
             let Some(b) = r.buff else { continue };
             #[cfg(not(clash_plant = "reflect_stun_buffered"))]
-            if land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, a, &crate::status::BuffHit::plain(me, b.buff, b.time_ms, 0)) {
+            if land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, a, &crate::status::BuffHit::plain(me, b, b.time_ms, 0)) {
                 // status.HIT_STUN_SPAN = client16402_full_span_from_next_tick: a reflect's stun holds a tick longer (the Electro
                 // Giant's: towers resumed on the zap + 11 in 11 of 11, the engine's on + 10).
                 #[cfg(not(clash_plant = "hit_stun_from_landing"))]
@@ -37853,7 +37910,7 @@ impl BattleState {
             }
             // PLANT (regression): the stun through the effect buffer, landed in Resolve.
             #[cfg(clash_plant = "reflect_stun_buffered")]
-            self.effects.buffs.push(crate::status::BuffHit::plain(me, b.buff, b.time_ms, 0));
+            self.effects.buffs.push(crate::status::BuffHit::plain(me, b, b.time_ms, 0));
         }
     }
 
@@ -40174,7 +40231,7 @@ impl BattleState {
                 r.start = Some(self.ents.pos[i]);
                 // spells.REROLL_HIDE_WINDOW = client16402_log_tick_to_land_plus_2: hidden from here, after the heal.
                 if self.reroll_hides_late() {
-                    let h = crate::status::BuffHit::plain(r.id, rr.hide.buff, rr.hide.time_ms, 0);
+                    let h = crate::status::BuffHit::plain(r.id, rr.hide, rr.hide.time_ms, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 }
                 // spells.REROLL_LOG_FIRST_HIT = client16635_log_tick: the log is put down now, before this tick's spell pass,
@@ -40653,7 +40710,7 @@ impl BattleState {
                 Some(crate::card::AbilityEffect::ArcPull(d)) => Some((j, d.rage)),
                 // PLANT (tests/barbarian_king.rs) rage_quest_unguarded: every unit is counted, as though it held a quest.
                 #[cfg(clash_plant = "rage_quest_unguarded")]
-                _ if e.kind[j] == EntityKind::Troop => Some((j, crate::card::RageQuestDef { required: i32::MAX, buff: crate::status::BuffApply { buff: 0, time_ms: 1 } })),
+                _ if e.kind[j] == EntityKind::Troop => Some((j, crate::card::RageQuestDef { required: i32::MAX, buff: crate::status::BuffApply { buff: 0, time_ms: 1, row: 0 } })),
                 _ => None,
             })
             .collect();
@@ -40672,7 +40729,7 @@ impl BattleState {
             self.warps.rages[k].count += 1;
             if self.warps.rages[k].count >= q.required {
                 self.warps.rages[k].done = true;
-                let h = crate::status::BuffHit::plain(id, q.buff.buff, q.buff.time_ms, 0);
+                let h = crate::status::BuffHit::plain(id, q.buff, q.buff.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, j, &h);
             }
         }
@@ -40771,7 +40828,7 @@ impl BattleState {
             taken.push(id);
             r.ghost = Some(id);
             r.last_in = tick;
-            let h = crate::status::BuffHit::plain(id, rg.buff.buff, rg.buff.time_ms, 0);
+            let h = crate::status::BuffHit::plain(id, rg.buff, rg.buff.time_ms, 0);
             land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, j, &h);
             true
         });
@@ -42008,7 +42065,7 @@ impl BattleState {
             // Its Invisible buff, for good (card.rs `ArmyDef::spectral_buff`): nothing targets it from its first frame.
             #[cfg(not(clash_plant = "spectral_visible"))]
             if let Some(a) = self.cfg.cards.get(card).evo.as_ref().and_then(|v| v.army) {
-                let h = crate::status::BuffHit::plain(id, a.spectral_buff.buff, a.spectral_buff.time_ms, 0);
+                let h = crate::status::BuffHit::plain(id, a.spectral_buff, a.spectral_buff.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, j, &h);
             }
             self.evo.armies.push(ArmyMember { id, group, role: ArmyRole::Spectral });
@@ -44985,9 +45042,9 @@ impl BattleState {
                 let after_hits = false;
                 if after_hits {
                     let ms = (buff.time_ms - self.cfg.calib.tick_ms).max(0);
-                    self.effects.buffs.push(crate::status::BuffHit::plain(hero, buff.buff, ms, 0));
+                    self.effects.buffs.push(crate::status::BuffHit::plain(hero, buff, ms, 0));
                 } else {
-                    let h = crate::status::BuffHit::plain(hero, buff.buff, buff.time_ms, 0);
+                    let h = crate::status::BuffHit::plain(hero, buff, buff.time_ms, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 }
                 // AND NO ONE PUSHES HIM while it is active (`stay`, his ability's NO_MOVE_ALLOW_ATTRACT). Measured on
@@ -45018,7 +45075,7 @@ impl BattleState {
             }
             // A CHAMPION'S BUFF ON HERSELF (the Archer Queen's cape): it lands now, as any buff lands (`land_buff`).
             crate::card::AbilityEffect::SelfBuff { buff } => {
-                let h = crate::status::BuffHit::plain(hero, buff.buff, buff.time_ms, 0);
+                let h = crate::status::BuffHit::plain(hero, buff, buff.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 let _ = (team, level, pos);
             }
@@ -45086,7 +45143,7 @@ impl BattleState {
                     }
                 }
                 let ms = whole_ticks_ms(sq.buff_delay_ms, dt);
-                self.scheduled.push(Scheduled { ms, action: ScheduledAction::OwnBuff { target: hero, buff: sq.buff.buff, time_ms: sq.buff.time_ms } });
+                self.scheduled.push(Scheduled { ms, action: ScheduledAction::OwnBuff { target: hero, buff: sq.buff.buff, time_ms: sq.buff.time_ms, row: self.cfg.cards.said_row(sq.buff.buff, sq.buff.row) } });
                 let _ = (level, pos);
             }
             // THE LIFT (the Hero Wizard's; `LiftRun`, `lift_pass`): in the air from the trigger (a ground-only attacker drops it
@@ -45095,7 +45152,7 @@ impl BattleState {
             // Measured on client 15.535.29 (sp-form-Wizard-hero-s0, press P = t215): the Knight took a tower on P + 5 (the
             // trigger, TriggerDelay 200); the cast held the Wizard P .. P + 17; its first shot was seen on P + 19.
             crate::card::AbilityEffect::GroundToAir { buff, instant_range, .. } => {
-                let h = crate::status::BuffHit::plain(hero, buff.buff, buff.time_ms, 0);
+                let h = crate::status::BuffHit::plain(hero, buff, buff.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 #[cfg(not(clash_plant = "lift_never"))]
                 {
@@ -45199,7 +45256,7 @@ impl BattleState {
                     let rate_ms = sg.rate.time_ms + if self.siege_after_attack() { self.cfg.calib.tick_ms } else { 0 };
                     let rate = crate::status::BuffApply { time_ms: rate_ms, ..sg.rate };
                     for b in [sg.buff, rate] {
-                        let h = crate::status::BuffHit::plain(hero, b.buff, b.time_ms, 0);
+                        let h = crate::status::BuffHit::plain(hero, b, b.time_ms, 0);
                         land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                     }
                     let hold = whole_ticks_ms(sg.no_attack_ms, self.cfg.calib.tick_ms);
@@ -45220,7 +45277,7 @@ impl BattleState {
                     // The rate is the entry's, which can outlive the buff by a tick (`surge_swing_runs_on`).
                     let rate_ms = sg.rate.time_ms + if self.surge_swing_runs_on(&sg) { self.cfg.calib.tick_ms } else { 0 };
                     for (b, ms) in [(sg.buff, sg.buff.time_ms), (sg.rate, rate_ms)] {
-                        let h = crate::status::BuffHit::plain(hero, b.buff, ms, 0);
+                        let h = crate::status::BuffHit::plain(hero, b, ms, 0);
                         land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                     }
                     self.ents.attack_seq[i] = 1;
@@ -45237,7 +45294,7 @@ impl BattleState {
                     // spells.REROLL_HIDE_WINDOW = client16402_log_tick_to_land_plus_2: hidden from its log's tick instead
                     // (`reroll_pass`).
                     if !self.reroll_hides_late() {
-                        let h = crate::status::BuffHit::plain(hero, rr.hide.buff, rr.hide.time_ms, 0);
+                        let h = crate::status::BuffHit::plain(hero, rr.hide, rr.hide.time_ms, 0);
                         land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                     }
                     self.warps.rerolls.retain(|r| r.id != hero);
@@ -45282,7 +45339,7 @@ impl BattleState {
                     #[cfg(clash_plant = "press_hold_table_time")]
                     let longer = false;
                     let extra = if longer { crate::card::GUARD_PRESS_HOLD_EXTRA_TICKS * self.cfg.calib.tick_ms } else { 0 };
-                    let h = crate::status::BuffHit::plain(hero, g.hold.buff, g.hold.time_ms + extra, 0);
+                    let h = crate::status::BuffHit::plain(hero, g.hold, g.hold.time_ms + extra, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                     self.warps.guards.push(GuardRun { team, card, level, made: self.tick, from: pos, guard: None, born: 0, arrived: None, hit: Vec::new(), ghost: None, knock_last: None });
                 }
@@ -45302,7 +45359,7 @@ impl BattleState {
                 {
                     // status.WARP_BACK_CLOAK = client16402_trigger_plus_1: the cloak lands on the next tick (`magic_pass`).
                     if !self.warp_cloak_late() {
-                        let h = crate::status::BuffHit::plain(hero, w.buff.buff, w.buff.time_ms, 0);
+                        let h = crate::status::BuffHit::plain(hero, w.buff, w.buff.time_ms, 0);
                         land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                     }
                     self.warps.magic.retain(|r| r.id != hero);
@@ -45368,7 +45425,7 @@ impl BattleState {
                             *slot = BuffSlot::default();
                         }
                     }
-                    let h = crate::status::BuffHit::plain(hero, t.hold.buff, t.hold.time_ms, 0);
+                    let h = crate::status::BuffHit::plain(hero, t.hold, t.hold.time_ms, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                     if let Some(r) = self.warps.tombs.iter_mut().find(|r| r.monster == hero) {
                         r.pressed = Some(self.tick);
@@ -45424,7 +45481,7 @@ impl BattleState {
             // (ABILITY_AREA_FIRST_UPDATE_TICKS, its one hit on spells.OFFSET_ONE_HIT_AREA's clock), the pull's claim and arcs
             // on the pull area's clock (`pull_pass`).
             crate::card::AbilityEffect::ArcPull(d) => {
-                let h = crate::status::BuffHit::plain(hero, d.root.buff, d.root.time_ms, 0);
+                let h = crate::status::BuffHit::plain(hero, d.root, d.root.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 let at = self.arc_pull_point(team, pos, d.dy);
                 let mut sp = spell::attached_area(&self.cfg.cards, &self.cfg.calib, team, card, level, hero, at, crate::card::ARC_PULL_SLASH).expect("the ability's areas load with their card");
@@ -45464,7 +45521,7 @@ impl BattleState {
                 for st in steps {
                     match st.action {
                         crate::card::AbilityAction::OwnBuff(b) => {
-                            let h = crate::status::BuffHit::plain(hero, b.buff, b.time_ms, 0);
+                            let h = crate::status::BuffHit::plain(hero, b, b.time_ms, 0);
                             land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                         }
                         crate::card::AbilityAction::FormWhileBuff { .. } => {}
@@ -49048,7 +49105,7 @@ impl BattleState {
                             h.u32(0x5741_4954);
                         }
                     }
-                    ScheduledAction::Buff { target, buff, time_ms, gate } => {
+                    ScheduledAction::Buff { target, buff, time_ms, gate, row: _ } => {
                         h.u32(0x4255_4646);
                         h.id(target);
                         h.u32(buff as u32);
@@ -49060,7 +49117,7 @@ impl BattleState {
                             h.u32(g.unless as u32);
                         }
                     }
-                    ScheduledAction::OwnBuff { target, buff, time_ms } => {
+                    ScheduledAction::OwnBuff { target, buff, time_ms, row: _ } => {
                         h.u32(0x4f42_5546);
                         h.id(target);
                         h.u32(buff as u32);
@@ -51030,6 +51087,10 @@ pub struct SpellTiming {
     /// arrival, a scheduled area (the Graveyard) at its next entry, a centre-aimed strike area (the Royal Delivery) at the
     /// strike that makes its crate (the crate's own flight follows), a fuse that ends in a summon.
     pub drop: Option<u32>,
+    /// Until it next does something: a flight lands (a container lets its units go where its fuse ends), an area applies
+    /// its hit, a strike falls (or the crate it makes lands), a scheduled area's next entry comes, a fuse ends. None when
+    /// nothing more comes before it ends.
+    pub effect: Option<u32>,
 }
 
 /// THE STEPS `combat::projectile_advance` takes from `pos` to `aim` at `speed` a step under `law` (at least 1: a

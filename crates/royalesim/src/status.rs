@@ -237,6 +237,10 @@ fn is_zero(v: &i32) -> bool {
     *v == 0
 }
 
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
+
 fn is_false(v: &bool) -> bool {
     !*v
 }
@@ -487,6 +491,59 @@ pub fn compose<'a>(buffs: impl Iterator<Item = &'a BuffDef>, sel: Sel, value: i3
     out
 }
 
+/// A BUFF ROW'S NAME AS A NUMBER (FNV-1a 32 of its bytes, never 0; 0 for no name): what an application and a slot carry of the
+/// row they come from, beside the index the mechanics run on, which several rows of identical columns share (card.rs
+/// `BuffTable::intern`). `CardDb::buff_row_name` reads it back among the names of that index. For readers alone (py.rs
+/// `buff_rows`): no rule reads it and the state hash leaves it out. A number and not a place in a list, so a save holds
+/// it whatever order a later build reads the rows in.
+pub fn row_tag(name: &str) -> u32 {
+    if name.is_empty() {
+        return 0;
+    }
+    let mut h: u32 = 0x811c_9dc5;
+    for b in name.bytes() {
+        h = (h ^ u32::from(b)).wrapping_mul(0x0100_0193);
+    }
+    h.max(1)
+}
+
+/// A BUFF INDEX AND THE ROW IT IS HUNG AS (`row_tag`): what `BuffHit::plain` takes. From a bare index (0: no name said) or
+/// from a `BuffApply`. Two keys of one index are equal whatever their rows, and it prints as its index alone, so a card
+/// record that holds one compares and prints as it did when it held the index (the card fingerprint hashes the print).
+#[derive(Clone, Copy, Default)]
+pub struct BuffKey {
+    /// Index into `CardDb::buffs`.
+    pub buff: u16,
+    pub row: u32,
+}
+
+impl PartialEq for BuffKey {
+    fn eq(&self, o: &BuffKey) -> bool {
+        self.buff == o.buff
+    }
+}
+impl Eq for BuffKey {}
+impl std::fmt::Debug for BuffKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.buff)
+    }
+}
+impl From<u16> for BuffKey {
+    fn from(buff: u16) -> BuffKey {
+        BuffKey { buff, row: 0 }
+    }
+}
+impl From<&BuffApply> for BuffKey {
+    fn from(b: &BuffApply) -> BuffKey {
+        BuffKey::from(*b)
+    }
+}
+impl From<BuffApply> for BuffKey {
+    fn from(b: BuffApply) -> BuffKey {
+        BuffKey { buff: b.buff, row: b.row }
+    }
+}
+
 /// One buff a unit is carrying. Fixed-size and Copy: `Entities` keeps entity `i`'s
 /// group of them (`buff_lens[i]`, starting at MAX_BUFFS_PER_ENTITY) in one flat
 /// `buffs` column, its offset in `buff_offs`.
@@ -535,6 +592,12 @@ pub struct BuffSlot {
     /// so a snapshot saved before it loads and one without it saves as before.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub building_amount: i32,
+    /// THE ROW THIS APPLICATION CAME FROM (`row_tag`), for readers alone (py.rs `buff_rows`): set only where the index
+    /// stands for several rows (`CardDb::said_row`), 0 elsewhere. A refresh takes the latest application's. No rule reads
+    /// it and it is NOT in the state hash. `default` and not written at 0: a snapshot saved before RoyaleSim 0.1.73 holds
+    /// none, so its buffs read the joined name until they are applied again.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub row: u32,
 }
 
 impl BuffSlot {
@@ -555,13 +618,29 @@ pub const MAX_BUFFS_PER_ENTITY: usize = 4;
 
 /// A buff an attack, a projectile or an area effect hangs on its victim: which row,
 /// and for how long. `Copy`, and part of `CardDef`'s Debug, so the card fingerprint
-/// moves when a card's buff moves.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+/// moves when a card's buff moves. Its Debug and its equality leave `row` out: the name changes nothing the engine does,
+/// so it must not stale a save nor tell two records apart.
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct BuffApply {
     /// Index into `CardDb::buffs`.
     pub buff: u16,
     /// BuffTime, ms.
     pub time_ms: i32,
+    /// The row's name (`row_tag`), for readers alone. `default` and not written at 0.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub row: u32,
+}
+
+impl PartialEq for BuffApply {
+    fn eq(&self, o: &BuffApply) -> bool {
+        self.buff == o.buff && self.time_ms == o.time_ms
+    }
+}
+impl Eq for BuffApply {}
+impl std::fmt::Debug for BuffApply {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BuffApply").field("buff", &self.buff).field("time_ms", &self.time_ms).finish()
+    }
 }
 
 /// One buff application this tick, buffered like a stun and drained in Resolve.
@@ -614,14 +693,18 @@ pub struct BuffHit {
     /// The scaled building pulse (`BuffSlot::building_amount`); 0 for the percent route. `default` and not written at 0.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub building_amount: i32,
+    /// The row it comes from (`BuffSlot::row`), for readers alone. `default` and not written at 0.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub row: u32,
 }
 
 impl BuffHit {
     /// A plain application: `buff` for `time_ms` with `pulse_amount` a pulse, bound to nothing, carrying no
     /// source level, no crown-tower or building pulse and no before-damage flag. What every hit that is not an area's,
     /// a curse's or the Mother Witch's hangs.
-    pub fn plain(target: crate::EntityId, buff: u16, time_ms: i32, pulse_amount: i32) -> BuffHit {
-        BuffHit { target, buff, time_ms, pulse_amount, first_pulse_ms: None, source: None, src_level: 0, before_damage: false, crown_amount: 0, reach_hidden: false, by_hit: false, reach_rider: false, hit_span: false, building_amount: 0 }
+    pub fn plain(target: crate::EntityId, buff: impl Into<BuffKey>, time_ms: i32, pulse_amount: i32) -> BuffHit {
+        let BuffKey { buff, row } = buff.into();
+        BuffHit { row, target, buff, time_ms, pulse_amount, first_pulse_ms: None, source: None, src_level: 0, before_damage: false, crown_amount: 0, reach_hidden: false, by_hit: false, reach_rider: false, hit_span: false, building_amount: 0 }
     }
 }
 

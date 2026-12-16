@@ -1,0 +1,1315 @@
+//! THE OPT-IN EXPORT'S COLUMNS DO WHAT THEY SAY (state/extras.rs; py.rs `state_json(extra=True)`): each value is read and
+//! then held against what the battle goes on to do, on the 16.635 table and on the 17.456 one where its card needs it.
+//!
+//! THE CHECKS, and the plant (`clash_plant`) that turns each one red:
+//!   1. the rows: the plain rows are the first values of the extra ones, every row kind is as long as its name lists, every
+//!      code has a name, and reading moves nothing (the state hash and the save);
+//!   2. life_ms: a Cannon, a Tombstone, an Evo Goblin Drill through its digs, a Skeleton Barrel's drain and a hit between are
+//!      gone on the tick they say -- life_remainder_unread;
+//!   3. the attack clocks: attack_ms grows by attack_step_ms and the hit falls on the tick hit_ticks names, at a plain rate,
+//!      raged, slowed, on a Ram Rider's rider and on a Dagger Duchess -- hit_ticks_plain_rate;
+//!   4. buff_rows: a Zap, a Freeze and an Ice Spirit's freeze, one index of the table, read their own row; a buff with no
+//!      clock reads 0; a Poison's pulse falls when pulse_ms says and takes what it says -- buff_row_unsaid,
+//!      no_clock_buff_shown, pulse_clock_unread;
+//!   5. save and load: a loaded battle gives the same extra rows on that tick and on every one after it; a save without the
+//!      rows (one made before 0.1.73) loads and reads the joined name until the buff is applied again -- buff_row_unsaid;
+//!   6. next_unit_ms, spawner_state, payout_ms: a Goblin Hut, a Tombstone, an Evo Witch, an Elixir Collector, each from its
+//!      deploy -- hut_clock_unread, payout_unread;
+//!   7. the ability columns: a Hero Musketeer's cast and turret, a Golden Knight's chain, a Hero Valkyrie's spin, a Skeleton
+//!      King's circle -- ability_run_unread, cast_unread;
+//!   8. stage, stage_left: an Inferno Tower's and an Evo Inferno Dragon's next hit deals its stage's damage --
+//!      stage_by_ramp;
+//!   9. hide_state, hide_ms: a Tesla goes under when it says -- hide_clock_unread;
+//!  10. the enchant: the bonus comes on the attack enchant_next names, and the enchant ends when enchant_ms says --
+//!      enchant_next_off;
+//!  11. the counters: an Evo Musketeer's snipes, a Skeleton King's souls, a Dagger Duchess's daggers and their recharge, a
+//!      Hero Mini P.E.K.K.A.'s bar -- counters_unread;
+//!  12. who holds a unit: an Evo Goblin Cage's captive, a Fisherman's catch, the units of an Evo Giant Snowball's ball --
+//!      holder_unread;
+//!  13. land_ticks, land_x, land_y: a Hog Rider's leap and a Bandit's dash -- landing_unread;
+//!  14. a taunt, a Ronin's counter, an Evo Mega Knight's uppercut, a newborn -- special_unread;
+//!  15. a shot lands on the tick ticks_left says for the damage it says, on a troop and on a crown tower --
+//!      shot_damage_no_tower_share, shot_ticks_short;
+//!  16. the spell objects: each does its next thing on effect_ticks and is gone on left_ticks; every arrow of the Arrows
+//!      lands on its own -- spell_effect_unread, arrows_unlisted;
+//!  17. what is coming down has a countdown, and what it becomes stands there then -- area_unlisted;
+//!  18. refill_ms and ability_windows -- refill_unread;
+//!  19. the base of every unit type -- bases_by_forms_alone;
+//!  20. z and vz: a flier at its height, a leap and a dash by the recorded heights of theirs, a thrown unit, a flier the Vines
+//!      hold down, a Fireball and its arc; z always goes where vz said -- heights_of_rows_alone.
+#![allow(unexpected_cfgs)]
+mod common;
+
+use common::*;
+use royalesim::card::{CardDb, FORM_EVOLUTION, FORM_HERO};
+use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
+use royalesim::state::extras::*;
+use royalesim::state::{BattleConfig, BattleState, CardTable, HAND_SIZE};
+use royalesim::{EntityId, Team};
+
+const T635: CardTable = CardTable::Client160635007Nov03;
+const T456: CardTable = CardTable::Client172612006Dec07;
+const FILL: [&str; 9] = ["Knight", "Archer", "Giant", "Musketeer", "MiniPekka", "HogRider", "Fireball", "Zap", "Minions"];
+
+fn n(x: i32, y: i32) -> Vec2 {
+    Vec2::new(x * K, y * K)
+}
+
+/// A battle on `table` under its client's arms: blue's deck starts with `card` (as `form`), both sides at level 11, past the
+/// deploy lockout, full elixir, crown towers that no scene here can fell; `edit` changes the setup.
+fn scene_with(table: CardTable, cards: &[(&str, u8)], edit: impl FnOnce(&mut BattleConfig)) -> BattleState {
+    let db = CardDb::load_table(table).expect("the table loads");
+    let calib = calib_for_table(&db);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = calib;
+    let mut deck: Vec<String> = cards.iter().map(|c| c.0.to_string()).collect();
+    deck.extend(FILL.iter().filter(|c| !cards.iter().any(|x| x.0 == **c)).take(8 - cards.len()).map(|c| c.to_string()));
+    let mut forms: Vec<u8> = cards.iter().map(|c| c.1).collect();
+    forms.resize(8, 0);
+    cfg.decks = [deck.clone(), deck];
+    cfg.forms = [forms.clone(), forms];
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    edit(&mut cfg);
+    let mut s = BattleState::try_new(7, cfg).unwrap_or_else(|e| panic!("{table:?}: the deck does not load: {e}"));
+    let lockout = s.config().calib.deploy_lockout_ticks as u32;
+    s.scenario_set_tick(lockout);
+    for t in [Team::Blue, Team::Red] {
+        s.scenario_set_elixir_milli(t, 10_000);
+        for k in 0..3 {
+            s.scenario_set_tower_hp(t, k, 1_000_000).unwrap();
+        }
+    }
+    s
+}
+
+fn scene(table: CardTable, cards: &[(&str, u8)]) -> BattleState {
+    scene_with(table, cards, |_| {})
+}
+
+fn put(s: &mut BattleState, team: Team, unit: &str, x: i32, y: i32) -> EntityId {
+    s.scenario_spawn_now(team, unit, n(x, y), None).unwrap_or_else(|e| panic!("{unit}: {e:?}"))
+}
+
+fn x(s: &BattleState, id: EntityId) -> UnitExtras {
+    s.unit_extras(id).expect("it lives")
+}
+
+fn lives(s: &BattleState, id: EntityId) -> bool {
+    s.entity(id).is_some()
+}
+
+fn hp(s: &BattleState, id: EntityId) -> i64 {
+    s.entity(id).map_or(0, |e| i64::from(e.hp) + i64::from(e.shield))
+}
+
+/// Keep `id` on its point at full hitpoints.
+fn hold(s: &mut BattleState, id: EntityId, x: i32, y: i32) {
+    if let Some(full) = s.entity(id).map(|e| e.max_hp) {
+        assert!(s.debug_set_pos(id, n(x, y)));
+        assert!(s.debug_set_hp(id, full));
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------- 2. life
+
+/// Run until `id` is gone; every reading of life_ms on the way must name that tick.
+fn dies_when_it_says(s: &mut BattleState, id: EntityId, what: &str, cap: u32) -> u32 {
+    let dt = i64::from(s.config().calib.tick_ms);
+    let mut said: Vec<(u32, i64)> = Vec::new();
+    for k in 0..cap {
+        if !lives(s, id) {
+            for (at, v) in said {
+                assert!(v > 0, "{what}: no life left said {at} ticks in, {k} ticks before its end");
+                assert_eq!(i64::from(at) * dt + v, i64::from(k) * dt, "{what}: {at} ticks in it gave itself {v} ms, and was gone after {k}");
+            }
+            return k;
+        }
+        said.push((k, x(s, id).life_ms));
+        s.tick();
+    }
+    panic!("{what}: still there after {cap} ticks");
+}
+
+#[test]
+fn a_unit_is_gone_on_the_tick_its_life_says() {
+    for table in [T635, T456] {
+        for unit in ["Cannon", "Tombstone", "Tesla", "Elixir Collector", "GoblinHut", "FirespiritHut"] {
+            let mut s = scene(table, &[(unit, 0)]);
+            s.spawn_unit(Team::Blue, unit, n(9000, 5000), None).unwrap_or_else(|e| panic!("{unit}: {e:?}"));
+            s.tick();
+            let id = find_live(&s, Team::Blue, unit)[0].id;
+            let k = dies_when_it_says(&mut s, id, &format!("{table:?} {unit}"), 3000);
+            assert!(k > 300, "{table:?} {unit}: gone after {k} ticks");
+        }
+    }
+}
+
+#[test]
+fn an_evo_goblin_drills_digs_are_in_its_life_and_a_hit_shortens_it() {
+    let mut s = scene(T635, &[("GoblinDrill", FORM_EVOLUTION)]);
+    let id = put(&mut s, Team::Blue, "GoblinDrill_EV1", 9000, 8000);
+    let k = dies_when_it_says(&mut s, id, "the Evo Goblin Drill", 2000);
+    assert!(k > 100, "its digs stop its drain ({k} ticks)");
+    // a hit of a tenth of a Cannon's hitpoints takes a tenth of its life, to the drain's step
+    let mut s = scene(T635, &[("Cannon", 0)]);
+    let id = put(&mut s, Team::Blue, "Cannon", 9000, 5000);
+    s.tick();
+    let (a, e) = (x(&s, id).life_ms, s.entity(id).unwrap());
+    let (hp, max) = (e.hp, e.max_hp);
+    assert!(s.debug_set_hp(id, hp - max / 10));
+    let b = x(&s, id).life_ms;
+    assert!((a - b - a / 10).abs() <= 100, "{a} ms before the hit, {b} after");
+    dies_when_it_says(&mut s, id, "the Cannon after a hit", 2000);
+}
+
+#[test]
+fn a_skeleton_barrel_drains_once_it_has_reached_its_target() {
+    let mut s = scene(T635, &[("SkeletonBalloon", 0)]);
+    let id = put(&mut s, Team::Blue, "SkeletonBalloon", 3500, 22000);
+    assert_eq!(x(&s, id).life_ms, 0, "nothing drains it on its way");
+    for _ in 0..400 {
+        if x(&s, id).life_ms > 0 {
+            break;
+        }
+        s.tick();
+    }
+    // out of the towers' hands: nothing but its own drain touches it
+    let dt = i64::from(s.config().calib.tick_ms);
+    let (v, before) = (x(&s, id).life_ms, hp(&s, id));
+    assert!(v > 0 && v <= 1000, "{v} ms from its first hit");
+    s.tick();
+    if lives(&s, id) && before - hp(&s, id) <= before / 9 {
+        assert!(x(&s, id).life_ms <= v - dt, "{v} ms, then {}", x(&s, id).life_ms);
+    }
+}
+
+// --------------------------------------------------------------------------------------------------------- 3. attack clocks
+
+/// Run `ticks` with `foe` held: attack_ms must grow by attack_step_ms, and each hit of `id` must fall on the tick hit_ticks
+/// named at every reading since the one before it. Returns the hits seen and the steps read.
+fn swings(s: &mut BattleState, id: EntityId, foe: EntityId, at: (i32, i32), ticks: u32, what: &str) -> (usize, Vec<i64>) {
+    use royalesim::entity::AttackPhase;
+    let (mut hits, mut steps) = (0, Vec::new());
+    let mut said: Vec<(u32, i64)> = Vec::new();
+    for k in 0..ticks {
+        hold(s, foe, at.0, at.1);
+        let a = x(s, id);
+        let before = s.entity(id).unwrap();
+        let (phase, target) = (before.attack_phase, before.target);
+        assert_eq!((a.attack_ms, a.attack_load_ms), (i64::from(before.attack_ms), i64::from(before.attack_load_ms)), "{what}: the raw counters");
+        if phase != AttackPhase::Idle && target == Some(foe) && a.hit_ticks > 0 {
+            said.push((k, a.hit_ticks));
+        } else {
+            said.clear();
+        }
+        s.tick();
+        let Some(after) = s.entity(id) else { break };
+        let b = x(s, id);
+        if phase != AttackPhase::Idle && after.attack_phase != AttackPhase::Idle && a.attack_ms > 0 {
+            assert_eq!(b.attack_ms - a.attack_ms, a.attack_step_ms, "{what}: tick {k}: attack_ms {} to {}", a.attack_ms, b.attack_ms);
+            if !steps.contains(&a.attack_step_ms) {
+                steps.push(a.attack_step_ms);
+            }
+        }
+        if after.attack_phase == AttackPhase::Cooldown {
+            let now = i64::from(k) + 1;
+            // a rate that changed under way (a buff landing) makes the older readings' rate another
+            let step = a.attack_step_ms;
+            for (at, v) in said.iter().filter(|_| steps.len() == 1 || step > 0).rev().take(3) {
+                assert_eq!(i64::from(*at) + v, now, "{what}: {v} ticks said after {at}, the hit came after {now}");
+            }
+            assert_eq!(b.attack_ms / b.hit_speed_ms.max(1), a.attack_ms / a.hit_speed_ms.max(1) + 1, "{what}: the hit falls where the counter passes a cycle");
+            hits += 1;
+            said.clear();
+        }
+    }
+    (hits, steps)
+}
+
+#[test]
+fn a_swing_hits_on_the_tick_its_clock_says() {
+    for (unit, buff) in [("Knight", None), ("Musketeer", None), ("Musketeer", Some("Rage")), ("MiniPekka", None), ("Archer", None)] {
+        let mut s = scene(T635, &[(unit, 0), ("Rage", 0), ("Giant", 0)]);
+        let foe = put(&mut s, Team::Red, "Giant", 9000, 14000);
+        let id = put(&mut s, Team::Blue, unit, 9000, 12600);
+        let mut all = (0, Vec::new());
+        for round in 0..3 {
+            if let (Some(b), 1) = (buff, round) {
+                s.spawn_unit(Team::Blue, b, n(9000, 12600), None).unwrap();
+            }
+            let (h, st) = swings(&mut s, id, foe, (9000, 14000), 60, &format!("{unit} {buff:?}"));
+            all.0 += h;
+            all.1.extend(st);
+        }
+        assert!(all.0 >= 3, "{unit}: {} hits", all.0);
+        assert!(all.1.contains(&50), "{unit}: a plain tick is 50: {:?}", all.1);
+        assert_eq!(all.1.contains(&65), buff.is_some(), "{unit}: a raged one 65: {:?}", all.1);
+    }
+}
+
+#[test]
+fn a_rider_reads_its_mounts_buffs_and_a_duchess_her_burst() {
+    // the Ram's slow is the rider's clock's (rider.MOUNT_BUFFS_ON_CLOCK), which hit_speed_pct does not show
+    let mut s = scene(T635, &[("RamRider", 0), ("Snowball", 0)]);
+    s.spawn_unit(Team::Blue, "RamRider", n(9000, 9000), None).unwrap();
+    s.tick();
+    for _ in 0..30 {
+        s.tick();
+    }
+    let rider = s.entities().find(|e| e.attached_to.is_some()).expect("the rider").id;
+    assert_eq!(x(&s, rider).attack_step_ms, 50);
+    let mount = s.entity(rider).unwrap().attached_to.unwrap();
+    let p = s.entity(mount).unwrap().pos;
+    s.spawn_unit(Team::Red, "Snowball", p, None).unwrap();
+    let mut slowed = false;
+    for _ in 0..60 {
+        s.tick();
+        if s.entity(mount).is_some_and(|e| e.buffs.iter().any(|b| !b.is_empty())) && lives(&s, rider) {
+            slowed |= x(&s, rider).attack_step_ms < 50 && s.entity_extras(rider).unwrap()[5] == 100;
+        }
+    }
+    assert!(slowed, "the rider's attack clock never slowed with its mount's buff");
+    // a Dagger Duchess: her rate is her burst's while she has daggers
+    let mut s = scene_with(T635, &[("Giant", 0)], |c| c.tower_troops = [Some("DaggerDuchess".into()), None]);
+    let tower = s.tower_ids(Team::Blue)[1].unwrap();
+    let at = s.entity(tower).unwrap().pos;
+    let spot = (at.x / K, at.y / K + 4000);
+    let foe = put(&mut s, Team::Red, "Giant", spot.0, spot.1);
+    let full = x(&s, tower).charges;
+    assert!(full > 1 && x(&s, tower).recharge_ms == 0, "she starts with all her daggers: {full}");
+    let (hits, steps) = swings(&mut s, tower, foe, spot, 260, "the Dagger Duchess");
+    assert!(hits > full as usize && steps.len() > 1, "{hits} hits at rates {steps:?}");
+    assert!(x(&s, tower).charges < full && x(&s, tower).recharge_ms > 0, "her daggers are spent");
+}
+
+// ------------------------------------------------------------------------------------------------------------ 4. buff rows
+
+/// The named buff rows on `id`.
+fn rows(s: &BattleState, id: EntityId) -> Vec<(String, i64)> {
+    x(s, id).buff_rows.into_iter().map(|b| (b.row.unwrap_or_default(), b.ms)).collect()
+}
+
+#[test]
+fn every_application_reads_its_own_row_where_the_table_merges_them() {
+    for (spell, row) in [("Zap", "ZapFreeze"), ("Freeze", "Freeze")] {
+        let mut s = scene(T635, &[(spell, 0), ("Giant", 0)]);
+        let id = put(&mut s, Team::Red, "Giant", 9000, 12000);
+        s.spawn_unit(Team::Blue, spell, n(9000, 12000), None).unwrap();
+        let mut seen = false;
+        for _ in 0..60 {
+            s.tick();
+            let got = rows(&s, id);
+            let plain: Vec<&str> = s.entity(id).unwrap().buffs.iter().filter(|b| b.id > 0).map(|b| s.config().cards.buff_names[b.id as usize - 1].as_str()).collect();
+            assert_eq!(got.len(), plain.len());
+            if let Some(k) = plain.iter().position(|p| p.contains('|') && p.split('|').any(|m| m == row)) {
+                assert_eq!(got[k].0, row, "{spell}: {plain:?}");
+                seen = true;
+            }
+        }
+        assert!(seen, "{spell} hung nothing the table merges");
+    }
+}
+
+#[test]
+fn a_buff_with_no_clock_reads_0_and_an_idle_buff_too() {
+    let mut s = scene(T635, &[("GoblinCage", FORM_EVOLUTION), ("Knight", FORM_EVOLUTION)]);
+    let knight = put(&mut s, Team::Blue, "Knight_EV1", 2000, 4000);
+    s.tick();
+    let idle = rows(&s, knight);
+    assert_eq!(idle, vec![("Knight_Fortify_EV1".to_string(), 0)], "the Evo Knight's own buff, until he attacks");
+    let cage = put(&mut s, Team::Blue, "GoblinCage_EV1_TEMPNAME", 9000, 8000);
+    let caught = put(&mut s, Team::Red, "Giant", 9000, 9500);
+    let mut inside = false;
+    for _ in 0..200 {
+        s.tick();
+        if !lives(&s, caught) || !lives(&s, cage) {
+            break;
+        }
+        let e = s.entity(caught).unwrap();
+        if e.buffs.iter().any(|b| b.ms > i32::MAX / 8) {
+            inside = true;
+            assert!(x(&s, caught).buff_rows.iter().any(|b| b.ms == 0), "{:?}", x(&s, caught).buff_rows);
+            assert!(x(&s, caught).buff_rows.iter().all(|b| b.ms < 1 << 28));
+        }
+    }
+    assert!(inside, "the cage hid no captive");
+}
+
+#[test]
+fn a_pulse_falls_when_it_says_and_takes_what_it_says() {
+    let mut s = scene(T635, &[("Poison", 0), ("Giant", 0)]);
+    let id = put(&mut s, Team::Red, "Giant", 9000, 12000);
+    s.spawn_unit(Team::Blue, "Poison", n(9000, 12000), None).unwrap();
+    let dt = i64::from(s.config().calib.tick_ms);
+    let mut pulses = 0;
+    for _ in 0..200 {
+        assert!(s.debug_set_pos(id, n(9000, 12000)));
+        let a = x(&s, id).buff_rows;
+        let before = hp(&s, id);
+        s.tick();
+        let lost = before - hp(&s, id);
+        let due: i64 = a.iter().filter(|b| b.pulse > 0 && b.pulse_ms <= dt).map(|b| b.pulse).sum();
+        assert_eq!(lost, due, "said {a:?}, lost {lost}");
+        pulses += i64::from(due > 0);
+    }
+    assert!(pulses >= 5, "{pulses} pulses");
+}
+
+// --------------------------------------------------------------------------------------------------------- 5. save and load
+
+/// Every extra value of the frame, as text.
+fn all_extras(s: &BattleState) -> String {
+    let mut o = String::new();
+    let mut ids: Vec<EntityId> = s.entities().map(|e| e.id).collect();
+    ids.sort_by_key(|id| id.index);
+    for id in ids {
+        x(s, id).values(&mut o);
+        o.push('\n');
+    }
+    for k in 0..s.projectiles().len() {
+        s.shot_extras(k, &FlightRow::default()).unwrap().values(&mut o);
+        o.push('\n');
+    }
+    for k in 0..s.spells().len() {
+        s.spell_extras(k, &FlightRow::default()).unwrap().values(&mut o);
+        o.push('\n');
+    }
+    rows_text(&s.area_extras(), &mut o);
+    for t in [Team::Blue, Team::Red] {
+        rows_text(&s.button_windows(t), &mut o);
+        o.push_str(&s.refill_ms(t).to_string());
+    }
+    o
+}
+
+#[test]
+fn a_loaded_battle_gives_the_rows_the_saved_one_gives() {
+    let mut s = scene(T635, &[("Zap", 0), ("Freeze", 0), ("Giant", 0), ("Witch", FORM_EVOLUTION)]);
+    let id = put(&mut s, Team::Red, "Giant", 9000, 12000);
+    put(&mut s, Team::Blue, "Witch_EV1", 9000, 8000);
+    put(&mut s, Team::Blue, "Musketeer", 8000, 8000);
+    s.spawn_unit(Team::Blue, "Freeze", n(9000, 12000), None).unwrap();
+    s.spawn_unit(Team::Red, "Zap", n(9000, 8000), None).unwrap();
+    let mut merged = 0;
+    for k in 0..240 {
+        s.tick();
+        let mut b = BattleState::load(&s.save()).expect("its own save loads");
+        assert_eq!(all_extras(&b), all_extras(&s), "tick {k}: a loaded battle reads otherwise");
+        merged += usize::from(lives(&s, id) && rows(&s, id).iter().any(|r| r.0 == "Freeze"));
+        if k % 40 == 20 {
+            let mut a = s.clone();
+            for j in 0..60 {
+                a.tick();
+                b.tick();
+                assert_eq!(all_extras(&b), all_extras(&a), "tick {k} + {j}: a loaded battle goes on otherwise");
+                assert_eq!(a.state_hash(), b.state_hash());
+            }
+        }
+    }
+    assert!(merged > 10, "the Freeze stood on the Giant for {merged} saves");
+}
+
+/// `v` without any "row" key: what a save made before RoyaleSim 0.1.73 holds.
+fn without_rows(v: &mut serde_json::Value) -> usize {
+    match v {
+        serde_json::Value::Object(o) => usize::from(o.remove("row").is_some()) + o.values_mut().map(without_rows).sum::<usize>(),
+        serde_json::Value::Array(a) => a.iter_mut().map(without_rows).sum(),
+        _ => 0,
+    }
+}
+
+#[test]
+fn an_older_save_loads_and_reads_the_joined_name_until_the_buff_comes_again() {
+    let mut s = scene(T635, &[("Zap", 0), ("Freeze", 0), ("Giant", 0)]);
+    let id = put(&mut s, Team::Red, "Giant", 9000, 12000);
+    s.spawn_unit(Team::Blue, "Freeze", n(9000, 12000), None).unwrap();
+    run_until(&mut s, 60, |s| rows(s, id).iter().any(|r| r.0 == "Freeze"));
+    let mut v: serde_json::Value = serde_json::from_slice(&s.save()).expect("a save is JSON");
+    assert!(without_rows(&mut v) > 0, "the save says the Freeze's row");
+    let mut old = BattleState::load(&serde_json::to_vec(&v).unwrap()).expect("a save with no rows loads");
+    assert_eq!(old.state_hash(), s.state_hash(), "the row is no part of the hash");
+    let joined = rows(&old, id)[0].0.clone();
+    assert!(joined.contains("Freeze|") || joined.contains("|Freeze"), "{joined}");
+    old.spawn_unit(Team::Blue, "Zap", n(9000, 12000), None).unwrap();
+    run_until(&mut old, 60, |s| rows(s, id).iter().any(|r| r.0 == "ZapFreeze"));
+}
+
+// ------------------------------------------------------------------------------------------- 6. what a unit puts down next
+
+/// Run `ticks`: whenever next_unit_ms reads one tick or less, new units of `team` stand after the tick, and between two
+/// readings with no unit it falls by a tick. Returns how many times it came.
+fn puts_down_when_it_says(s: &mut BattleState, id: EntityId, ticks: u32, what: &str) -> usize {
+    let dt = i64::from(s.config().calib.tick_ms);
+    let mut came = 0;
+    for k in 0..ticks {
+        if !lives(s, id) {
+            break;
+        }
+        let a = x(s, id);
+        let old: Vec<EntityId> = s.entities().map(|e| e.id).collect();
+        s.tick();
+        if !lives(s, id) {
+            break;
+        }
+        let b = x(s, id);
+        let made = s.entities().filter(|e| e.spawned_by == Some(id) && !old.contains(&e.id)).count();
+        if a.next_unit_ms > 0 && a.next_unit_ms <= dt {
+            assert!(made > 0 || a.spawner_state > 0, "{what}: tick {k}: {} ms said and nothing came", a.next_unit_ms);
+            came += usize::from(made > 0);
+        } else {
+            assert!(made == 0 || a.spawner_state == 2, "{what}: tick {k}: {made} came with {} ms said", a.next_unit_ms);
+            if a.next_unit_ms > 0 && a.spawner_state == b.spawner_state {
+                assert_eq!(b.next_unit_ms, a.next_unit_ms - dt, "{what}: tick {k}");
+            }
+            came += usize::from(made > 0);
+        }
+    }
+    came
+}
+
+#[test]
+fn a_spawner_puts_its_next_unit_down_when_it_says() {
+    for (card, form, unit) in [("Tombstone", 0, "Tombstone"), ("Witch", 0, "Witch"), ("Witch", FORM_EVOLUTION, "Witch_EV1"), ("FirespiritHut", 0, "FirespiritHut"), ("BarbarianHut", 0, "BarbarianHut"), ("DarkWitch", 0, "DarkWitch")] {
+        let mut s = scene(T635, &[(card, form)]);
+        s.spawn_unit(Team::Blue, unit, n(9000, 5000), None).unwrap_or_else(|e| panic!("{unit}: {e:?}"));
+        s.tick();
+        let id = find_live(&s, Team::Blue, unit)[0].id;
+        assert!(x(&s, id).next_unit_ms > 0 && s.entity(id).unwrap().deploy_ms > 0, "{unit}: it says so while it deploys");
+        let came = puts_down_when_it_says(&mut s, id, 500, unit);
+        assert!(came >= 2, "{unit}: {came} times");
+    }
+}
+
+#[test]
+fn a_goblin_hut_says_what_its_clock_is_for() {
+    let mut s = scene(T635, &[("GoblinHut", 0), ("Giant", 0)]);
+    s.spawn_unit(Team::Blue, "GoblinHut", n(9000, 8000), None).unwrap();
+    s.tick();
+    let id = find_live(&s, Team::Blue, "GoblinHut")[0].id;
+    assert_eq!(x(&s, id).spawner_state, 1, "{:?}", SPAWNER_STATES);
+    assert_eq!(s.entity_extras(id).unwrap()[0], 0, "spawn_ms keeps its 0");
+    assert_eq!(puts_down_when_it_says(&mut s, id, 80, "the hut alone"), 0);
+    assert_eq!((x(&s, id).spawner_state, x(&s, id).next_unit_ms), (2, 0), "with nobody in reach it sleeps");
+    let foe = put(&mut s, Team::Red, "Giant", 9000, 12000);
+    let mut came = 0;
+    for _ in 0..40 {
+        hold(&mut s, foe, 9000, 12000);
+        came += puts_down_when_it_says(&mut s, id, 5, "the hut with an enemy");
+    }
+    assert!(came >= 3, "{came} waves");
+    assert_eq!(x(&s, id).spawner_state, 3);
+}
+
+#[test]
+fn an_elixir_collector_pays_when_it_says() {
+    let mut s = scene(T635, &[("Elixir Collector", 0)]);
+    s.spawn_unit(Team::Blue, "Elixir Collector", n(9000, 5000), None).unwrap();
+    s.tick();
+    let id = find_live(&s, Team::Blue, "Elixir Collector")[0].id;
+    let (dt, mut paid) = (i64::from(s.config().calib.tick_ms), 0);
+    for k in 0..700 {
+        s.scenario_set_elixir_milli(Team::Blue, 3000);
+        let a = x(&s, id).payout_ms;
+        assert!(a > 0, "tick {k}");
+        s.tick();
+        let (mana, unit) = s.elixir_raw(Team::Blue);
+        let gained = mana * 1000 / unit - 3000;
+        assert_eq!(gained >= 1000, a <= dt, "tick {k}: {a} ms said, {gained} thousandths gained");
+        paid += i64::from(gained >= 1000);
+    }
+    assert_eq!(paid, 2);
+}
+
+// ----------------------------------------------------------------------------------------------------------- 7. abilities
+
+/// Press blue's button 0.
+fn press(s: &mut BattleState) -> EntityId {
+    s.scenario_set_elixir_milli(Team::Blue, 10_000);
+    s.press_ability_button(Team::Blue, 0).unwrap_or_else(|e| panic!("the press: {e:?}"))
+}
+
+#[test]
+fn a_hero_musketeers_cast_and_turret_come_when_they_say() {
+    let mut s = scene(T635, &[("Musketeer", FORM_HERO)]);
+    let id = put(&mut s, Team::Blue, "Musketeer_hero", 9000, 9000);
+    for _ in 0..30 {
+        s.tick();
+    }
+    assert_eq!((x(&s, id).cast_ticks, x(&s, id).effect_ticks, x(&s, id).ability_phase), (0, 0, 0));
+    press(&mut s);
+    let due = x(&s, id).effect_ticks;
+    assert!(due > 1, "the turret is {due} ticks off");
+    let (mut turret, mut held) = (None, Vec::new());
+    for k in 1..=40i64 {
+        let a = x(&s, id);
+        assert_eq!(a.effect_ticks, (due - k + 1).max(0), "tick {k}");
+        let at = s.entity(id).unwrap().pos;
+        s.tick();
+        if a.cast_ticks > 0 {
+            assert_eq!(s.entity(id).unwrap().pos, at, "tick {k}: she stands in her cast");
+            held.push(a.cast_ticks);
+        }
+        if turret.is_none() && s.entities().any(|e| s.config().cards.get(e.card_idx).unit_name == "MusketeerTurret") {
+            turret = Some(k);
+        }
+    }
+    assert_eq!(turret, Some(due), "the turret's tick");
+    assert!(held.len() > 5 && held.windows(2).all(|w| w[1] == w[0] - 1) && *held.last().unwrap() == 1, "{held:?}");
+}
+
+#[test]
+fn a_golden_knights_chain_counts_its_dashes_down() {
+    let mut s = scene(T635, &[("GoldenKnight", 0), ("Giant", 0)]);
+    let id = put(&mut s, Team::Blue, "GoldenKnight", 9000, 9000);
+    let foes: Vec<EntityId> = [(9000, 12000), (11000, 13500), (9000, 15000)].iter().map(|p| put(&mut s, Team::Red, "Giant", p.0, p.1)).collect();
+    for _ in 0..3 {
+        s.tick();
+    }
+    press(&mut s);
+    let (mut phases, mut left, mut hits) = (Vec::new(), Vec::new(), 0);
+    for _ in 0..80 {
+        let before: i64 = foes.iter().map(|f| hp(&s, *f)).sum();
+        let a = x(&s, id);
+        s.tick();
+        let b = x(&s, id);
+        if a.ability_phase == 3 && b.ability_phase == 4 {
+            hits += 1;
+            assert_eq!(b.ability_left, a.ability_left - 1, "a landed dash is one less to make");
+            assert!(foes.iter().map(|f| hp(&s, *f)).sum::<i64>() < before, "and it hits");
+        }
+        if phases.last() != Some(&b.ability_phase) {
+            phases.push(b.ability_phase);
+            left.push(b.ability_left);
+        }
+    }
+    assert!(hits >= 3, "{hits} dashes: {phases:?} {left:?}");
+    assert_eq!(*phases.last().unwrap(), 0, "and it ends: {phases:?}");
+}
+
+#[test]
+fn a_skeleton_kings_circle_raises_as_many_as_he_holds_souls_and_says_how_many_are_left() {
+    let mut s = scene(T635, &[("SkeletonKing", 0), ("Skeletons", 0)]);
+    let id = put(&mut s, Team::Blue, "SkeletonKing", 9000, 6000);
+    for k in 0..5 {
+        let v = put(&mut s, Team::Red, "Skeletons", 3000 + 500 * k, 20000);
+        s.debug_set_hp(v, 0);
+        s.tick();
+    }
+    for _ in 0..60 {
+        s.tick();
+    }
+    let souls = x(&s, id).souls;
+    assert!(souls >= 5, "{souls} souls of five deaths");
+    let due = {
+        press(&mut s);
+        x(&s, id).effect_ticks
+    };
+    for _ in 0..due {
+        s.tick();
+    }
+    let a = x(&s, id);
+    assert_eq!(a.ability_phase, 4);
+    let area = s.area_extras().into_iter().find(|r| AREA_KINDS[r.kind as usize] == "souls").expect("his circle is listed");
+    assert_eq!((area.count, area.left_ticks), (a.ability_left, a.ability_phase_ticks));
+    let def = s.config().cards.get(s.entity(id).unwrap().card_idx).ability.clone();
+    let Some(royalesim::card::AbilityEffect::SoulSummon(sd)) = def.map(|d| d.effect) else { panic!("his button") };
+    assert_eq!(a.ability_left, i64::from(sd.base) + souls);
+    let mut left = a.ability_left;
+    for k in 0..a.ability_phase_ticks {
+        let old = s.live_count();
+        s.tick();
+        let b = x(&s, id);
+        assert_eq!(left - b.ability_left, s.live_count() as i64 - old as i64, "tick {k}: a copy stands for each one fewer");
+        left = b.ability_left;
+    }
+    assert_eq!((left, x(&s, id).ability_phase), (0, 0), "the last one on the tick it said");
+}
+
+// --------------------------------------------------------------------------------------------------------------- 8. stages
+
+#[test]
+fn an_inferno_hits_for_the_stage_it_says() {
+    for (card, form, unit, y) in [("InfernoTower", 0, "InfernoTower", 13000), ("InfernoDragon", 0, "InfernoDragon", 12500), ("InfernoDragon", FORM_EVOLUTION, "InfernoDragon_EV1", 12500)] {
+        let mut s = scene(T635, &[(card, form), ("Golem", 0)]);
+        let id = put(&mut s, Team::Blue, unit, 9000, 9500);
+        let foe = put(&mut s, Team::Red, "Golem", 9000, y);
+        let e = s.entity(id).unwrap();
+        let (idx, level) = (e.card_idx, e.level);
+        let c = s.config().cards.get(idx).clone();
+        let mut seen = Vec::new();
+        for _ in 0..200 {
+            hold(&mut s, foe, 9000, y);
+            let before = hp(&s, foe);
+            // the stage the hit is dealt at: read after the step that makes it, so the one before plus that step
+            let a = x(&s, id);
+            s.tick();
+            let lost = before - hp(&s, foe);
+            if a.hit_ticks != 1 || lost <= 0 {
+                continue;
+            }
+            let stage = if form == 0 && a.stage_left > 0 && a.stage_left <= a.attack_step_ms { a.stage + 1 } else { a.stage };
+            let base = match (c.evo.as_ref().and_then(|v| v.stages), c.variable_damage) {
+                (Some(st), _) => st.damages[stage as usize - 1],
+                (None, Some(vd)) => [c.damage, vd.damage2, vd.damage3][stage as usize - 1],
+                _ => panic!("{unit} has no stages"),
+            };
+            assert_eq!(lost, i64::from(s.config().cards.scaled(idx, level, base).unwrap()), "{unit}: stage {stage}");
+            if seen.last() != Some(&stage) {
+                seen.push(stage);
+            }
+        }
+        let want: Vec<i64> = if form == 0 { vec![1, 2, 3] } else { vec![1, 2, 3, 4] };
+        assert_eq!(seen, want, "{unit}: the stages it went through");
+    }
+}
+
+// ----------------------------------------------------------------------------------------------------------------- 9. hide
+
+#[test]
+fn a_tesla_goes_under_when_it_says() {
+    let mut s = scene(T635, &[("Tesla", 0), ("Knight", 0)]);
+    let id = put(&mut s, Team::Blue, "Tesla", 9000, 6000);
+    let foe = put(&mut s, Team::Red, "Knight", 9000, 10000);
+    let mut up = false;
+    for _ in 0..60 {
+        hold(&mut s, foe, 9000, 10000);
+        s.tick();
+        up |= x(&s, id).hide_state == 0 && s.entity(id).unwrap().target.is_some();
+    }
+    assert!(up, "it came up for the Knight");
+    s.debug_set_hp(foe, 1);
+    run_until(&mut s, 100, |s| !lives(s, foe));
+    let mut went = false;
+    for _ in 0..60 {
+        let a = x(&s, id);
+        s.tick();
+        let b = x(&s, id);
+        if a.hide_state == 0 && b.hide_state == 1 {
+            assert!(a.hide_ms <= 50, "{} ms said a tick before it went under", a.hide_ms);
+            went = true;
+        } else if a.hide_state == 0 && a.hide_ms > 50 && s.entity(id).unwrap().target.is_none() {
+            assert_eq!(b.hide_ms, a.hide_ms - 50);
+        }
+    }
+    assert!(went && s.entity(id).unwrap().hidden);
+}
+
+// -------------------------------------------------------------------------------------------------------------- 10. enchant
+
+#[test]
+fn an_enchants_bonus_comes_on_the_attack_it_names_and_it_ends_when_it_says() {
+    let mut s = scene(T635, &[("GiantBuffer", 0), ("Knight", 0), ("Golem", 0)]);
+    let giant = put(&mut s, Team::Blue, "GiantBuffer", 9000, 8000);
+    let id = put(&mut s, Team::Blue, "Knight", 9500, 10500);
+    let foe = put(&mut s, Team::Red, "Golem", 9500, 12200);
+    let (mut plain, mut bonus) = (Vec::new(), Vec::new());
+    for _ in 0..400 {
+        hold(&mut s, foe, 9500, 12200);
+        hold(&mut s, giant, 9000, 8000);
+        hold(&mut s, id, 9500, 10800);
+        let before = hp(&s, foe);
+        let a = x(&s, id);
+        s.tick();
+        let (b, lost) = (x(&s, id), before - hp(&s, foe));
+        if a.hit_ticks == 1 && a.enchant_next > 0 && lost > 0 {
+            assert_eq!(b.enchant_count, a.enchant_count + 1);
+            assert_eq!(a.enchant_uid, s.entity(giant).unwrap().uid());
+            if a.enchant_next == 1 { bonus.push(lost) } else { plain.push(lost) }
+        }
+    }
+    assert!(bonus.len() >= 2 && plain.len() >= 4, "{bonus:?} {plain:?}");
+    assert!(bonus.iter().min() > plain.iter().max(), "a bonus hit is the larger: {bonus:?} {plain:?}");
+    // the giant gone, the enchant runs out on the tick it says
+    s.debug_set_hp(giant, 0);
+    s.tick();
+    assert!(!lives(&s, giant));
+    let said = x(&s, id).enchant_ms;
+    assert!(said > 0, "it has a clock now");
+    for _ in 0..said / 50 {
+        assert!(s.entity(id).unwrap().enchant.is_some());
+        hold(&mut s, id, 9500, 10800);
+        s.tick();
+    }
+    assert!(s.entity(id).unwrap().enchant.is_none(), "{said} ms");
+    assert_eq!((x(&s, id).enchant_uid, x(&s, id).enchant_next), (-1, 0));
+}
+
+// ------------------------------------------------------------------------------------------------------------- 11. counters
+
+#[test]
+fn an_evo_musketeers_snipes_and_a_mini_pekkas_bar_count() {
+    let mut s = scene(T635, &[("Musketeer", FORM_EVOLUTION), ("Golem", 0)]);
+    let id = put(&mut s, Team::Blue, "Musketeer_EV1", 9000, 5000);
+    let full = x(&s, id).snipes_left;
+    assert!(full > 0);
+    let foe = put(&mut s, Team::Red, "Golem", 9000, 15500);
+    let mut left = full;
+    for _ in 0..300 {
+        hold(&mut s, foe, 9000, 15500);
+        hold(&mut s, id, 9000, 5000);
+        let shots = s.projectiles().len();
+        s.tick();
+        let now = x(&s, id).snipes_left;
+        if now < left {
+            assert_eq!(now, left - 1);
+            assert!(s.projectiles().len() >= shots, "a snipe left");
+            left = now;
+        }
+    }
+    assert_eq!(left, 0, "all of them fired at a target out of her own reach");
+    let mut s = scene(T635, &[("MiniPekka", FORM_HERO)]);
+    let id = put(&mut s, Team::Blue, "MiniPekka_hero", 9000, 4000);
+    let mut filled = 0;
+    for k in 0..900 {
+        hold(&mut s, id, 9000, 4000);
+        let a = x(&s, id);
+        s.tick();
+        let b = x(&s, id);
+        if a.quest_ms > 0 {
+            assert_eq!(b.quest_count > a.quest_count || b.quest_ms > a.quest_ms, a.quest_ms <= 50, "tick {k}: {} ms", a.quest_ms);
+            filled += i64::from(a.quest_ms <= 50);
+        }
+    }
+    assert!(filled >= 1, "his bar filled {filled} times");
+}
+
+#[test]
+fn a_duchess_takes_a_dagger_back_when_her_recharge_says() {
+    let mut s = scene_with(T635, &[("Giant", 0)], |c| c.tower_troops = [Some("DaggerDuchess".into()), None]);
+    let tower = s.tower_ids(Team::Blue)[1].unwrap();
+    let at = s.entity(tower).unwrap().pos;
+    let spot = (at.x / K, at.y / K + 4000);
+    let foe = put(&mut s, Team::Red, "Giant", spot.0, spot.1);
+    for _ in 0..60 {
+        hold(&mut s, foe, spot.0, spot.1);
+        s.tick();
+    }
+    s.debug_set_hp(foe, 1);
+    run_until(&mut s, 100, |s| !lives(s, foe));
+    let mut back = 0;
+    for _ in 0..200 {
+        let a = x(&s, tower);
+        s.tick();
+        let b = x(&s, tower);
+        if a.recharge_ms > 0 && a.attack_ms == 0 && b.attack_ms == 0 {
+            assert_eq!(b.charges > a.charges, a.recharge_ms <= 50, "{} ms, {} then {}", a.recharge_ms, a.charges, b.charges);
+            back += i64::from(b.charges > a.charges);
+        }
+    }
+    assert!(back >= 1 && x(&s, tower).recharge_ms == 0, "{back} back, and none to come");
+}
+
+// --------------------------------------------------------------------------------------------------------------- 12. holders
+
+#[test]
+fn a_captive_says_who_holds_it_and_how() {
+    // an Evo Goblin Cage: taken, drawn in, inside, let go
+    let mut s = scene(T635, &[("GoblinCage", FORM_EVOLUTION), ("Giant", 0)]);
+    let cage = put(&mut s, Team::Blue, "GoblinCage_EV1_TEMPNAME", 9000, 8000);
+    let id = put(&mut s, Team::Red, "Giant", 9000, 9800);
+    let uid = s.entity(cage).unwrap().uid();
+    let mut states = Vec::new();
+    for k in 0..400 {
+        let a = x(&s, id);
+        if k == 150 {
+            s.debug_set_hp(cage, 0);
+        }
+        s.tick();
+        if !lives(&s, id) {
+            break;
+        }
+        let b = x(&s, id);
+        if a.held_ticks > 0 {
+            assert_eq!(a.held_state != b.held_state, a.held_ticks == 1, "tick {k}: {} for {} ticks, then {}", a.held_state, a.held_ticks, b.held_state);
+        }
+        if (1..=3).contains(&b.held_state) {
+            assert_eq!(b.held_by_uid, uid);
+        }
+        if states.last() != Some(&b.held_state) {
+            states.push(b.held_state);
+        }
+        let full = s.entity(id).unwrap().max_hp;
+        s.debug_set_hp(id, full);
+    }
+    let names: Vec<&str> = states.iter().map(|k| HELD_STATES[*k as usize]).collect();
+    assert_eq!(names, vec!["taken", "drawn", "inside", "let_go", "none"]);
+    // a Fisherman
+    let mut s = scene(T635, &[("Fisherman", 0), ("Giant", 0)]);
+    let by = put(&mut s, Team::Blue, "Fisherman", 9000, 8000);
+    let id = put(&mut s, Team::Red, "Giant", 9000, 13500);
+    let mut drawn = 0;
+    for _ in 0..120 {
+        s.tick();
+        let b = x(&s, id);
+        if s.entity(id).unwrap().hooked_by == Some(by) {
+            assert_eq!((b.held_by_uid, b.held_state), (s.entity(by).unwrap().uid(), 2));
+            drawn += 1;
+        } else {
+            assert_eq!((b.held_by_uid, b.held_state), (-1, 0));
+        }
+    }
+    assert!(drawn > 3, "he drew it for {drawn} ticks");
+    // an Evo Giant Snowball's ball
+    let mut s = scene(T635, &[("Snowball", FORM_EVOLUTION), ("Knight", 0)]);
+    let id = put(&mut s, Team::Red, "Knight", 9000, 13000);
+    s.spawn_unit(Team::Blue, "Snowball_EV1", n(9000, 12500), None).unwrap();
+    let (mut seen, mut ends) = (0, 0);
+    for k in 0..80 {
+        let a = x(&s, id);
+        s.tick();
+        let b = x(&s, id);
+        if a.held_state >= 2 {
+            seen += 1;
+            assert_eq!(a.held_ticks == 1, b.held_state == 0, "tick {k}: {} ticks said", a.held_ticks);
+            ends += i64::from(b.held_state == 0);
+        }
+    }
+    assert!(seen > 5 && ends == 1, "{seen} ticks held, let go {ends} times");
+}
+
+// -------------------------------------------------------------------------------------------------------------- 13. landings
+
+#[test]
+fn a_leap_and_a_dash_land_where_and_when_they_say() {
+    // where a recorded Hog Rider's river hop began (tests/jump16402.rs)
+    let mut s = scene(T635, &[("HogRider", 0)]);
+    let id = put(&mut s, Team::Blue, "HogRider", 9500, 12500);
+    let mut landed = 0;
+    for _ in 0..120 {
+        let a = x(&s, id);
+        s.tick();
+        let (b, e) = (x(&s, id), s.entity(id).unwrap());
+        if a.land_ticks > 1 {
+            assert_eq!((b.land_ticks, b.land_x, b.land_y), (a.land_ticks - 1, a.land_x, a.land_y));
+        } else if a.land_ticks == 1 {
+            assert!(!e.jumping, "it lands");
+            assert!((e.pos.x - a.land_x as i32).abs() <= 200 * K && (e.pos.y - a.land_y as i32).abs() <= 200 * K, "at ({}, {}), not {:?}", a.land_x, a.land_y, e.pos);
+            landed += 1;
+        }
+    }
+    assert_eq!(landed, 1);
+    let mut s = scene(T635, &[("Assassin", 0), ("Giant", 0)]);
+    let id = put(&mut s, Team::Blue, "Assassin", 9000, 7000);
+    let foe = put(&mut s, Team::Red, "Giant", 9000, 12500);
+    let mut dashed = 0;
+    for _ in 0..80 {
+        hold(&mut s, foe, 9000, 12500);
+        let a = x(&s, id);
+        s.tick();
+        let b = x(&s, id);
+        if a.land_ticks > 0 {
+            assert_eq!(b.land_ticks, a.land_ticks - 1, "a dash at a unit that stands");
+            dashed += i64::from(a.land_ticks == 1);
+        }
+    }
+    assert_eq!(dashed, 1);
+}
+
+// --------------------------------------------------------------------------------------------------------------- 14. others
+
+#[test]
+fn a_taunt_a_counter_an_uppercut_and_a_newborn_count_down() {
+    // the Hero Knight's taunt
+    let mut s = scene(T635, &[("Knight", FORM_HERO), ("Giant", 0)]);
+    let hero = put(&mut s, Team::Blue, "Knight_hero", 9000, 9000);
+    let id = put(&mut s, Team::Red, "Giant", 10500, 11500);
+    for _ in 0..3 {
+        s.tick();
+    }
+    press(&mut s);
+    let mut taunted = 0;
+    for _ in 0..200 {
+        let a = x(&s, id);
+        if a.taunt_ticks > 0 {
+            assert_eq!(a.taunted_by_uid, s.entity(hero).unwrap().uid());
+            taunted += 1;
+        }
+        s.tick();
+        let b = x(&s, id);
+        if a.taunt_ticks > 0 {
+            assert_eq!(b.taunt_ticks, a.taunt_ticks - 1);
+            assert_eq!(s.entity(id).unwrap().target, Some(hero));
+        }
+    }
+    assert!(taunted > 10);
+    // an Evo Mega Knight's uppercut comes on the attack special_count says
+    let mut s = scene(T635, &[("MegaKnight", FORM_EVOLUTION), ("Golem", 0)]);
+    let id = put(&mut s, Team::Blue, "MegaKnight_EV1", 9000, 9000);
+    let foe = put(&mut s, Team::Red, "Golem", 9000, 11000);
+    let mut threw = 0;
+    for _ in 0..300 {
+        let full = s.entity(foe).map(|e| e.max_hp).unwrap();
+        s.debug_set_hp(foe, full);
+        let a = x(&s, id);
+        let pushed = s.entity(foe).unwrap().push_active;
+        s.tick();
+        if a.hit_ticks == 1 && s.entity(id).unwrap().attack_phase == royalesim::entity::AttackPhase::Cooldown {
+            let b = x(&s, id);
+            assert_eq!(b.special_count < a.special_count, a.special_count > 1, "{} then {}", a.special_count, b.special_count);
+            for _ in 0..2 {
+                s.tick();
+            }
+            if a.special_count == 1 && !pushed {
+                threw += i64::from(s.entity(foe).unwrap().push_active);
+            }
+        }
+    }
+    assert!(threw >= 1, "{threw} uppercuts");
+    // a Golemite is nobody's target until it says
+    let mut s = scene(T635, &[("Golem", 0)]);
+    let golem = put(&mut s, Team::Red, "Golem", 9000, 12000);
+    let id = put(&mut s, Team::Blue, "Musketeer", 9000, 8000);
+    for _ in 0..30 {
+        hold(&mut s, golem, 9000, 12000);
+        s.tick();
+    }
+    s.debug_set_hp(golem, 0);
+    s.tick();
+    let young = s.entities().find(|e| e.spawned_by.is_none() && e.team == Team::Red && e.kind == royalesim::entity::EntityKind::Troop).expect("a Golemite").id;
+    let said = x(&s, young).untargetable_ticks;
+    assert!(said > 1, "{said}");
+    let mut first = None;
+    for k in 1..=said + 20 {
+        s.tick();
+        let free = x(&s, young).untargetable_ticks == 0;
+        assert_eq!(free, k >= said, "after {k} ticks of {said}");
+        if first.is_none() && s.entity(id).unwrap().target.is_some_and(|t| s.entity(t).is_some_and(|e| e.team == Team::Red && e.kind == royalesim::entity::EntityKind::Troop)) {
+            first = Some(k);
+        }
+    }
+    assert_eq!(first, Some(said), "she takes one on the first tick she may");
+}
+
+// ----------------------------------------------------------------------------------------------------------------- 15. shots
+
+#[test]
+fn a_shot_lands_when_it_says_for_what_it_says() {
+    for (unit, foe, spot) in [("Musketeer", "Golem", (9000, 14000)), ("Wizard", "Golem", (9000, 13500)), ("Musketeer", "tower", (0, 0)), ("ElectroDragon", "Golem", (9000, 12500))] {
+        let mut s = scene(T635, &[(unit, 0), ("Golem", 0)]);
+        let (id, target, at) = if foe == "tower" {
+            let t = s.tower_ids(Team::Red)[1].unwrap();
+            let p = s.entity(t).unwrap().pos;
+            let at = (p.x / K, p.y / K - 6000);
+            (put(&mut s, Team::Blue, unit, at.0, at.1), t, at)
+        } else {
+            let t = put(&mut s, Team::Red, foe, spot.0, spot.1);
+            (put(&mut s, Team::Blue, unit, 9000, 9000), t, (9000, 9000))
+        };
+        let mut said: std::collections::BTreeMap<i64, (i64, i64, i64)> = Default::default();
+        let mut landed = 0;
+        for k in 0..160i64 {
+            hold(&mut s, id, at.0, at.1);
+            if foe != "tower" {
+                hold(&mut s, target, spot.0, spot.1);
+            }
+            let before = hp(&s, target);
+            s.tick();
+            let lost = before - hp(&s, target);
+            let mine: Vec<ShotExtras> = (0..s.projectiles().len()).filter(|j| s.projectiles()[*j].firer == Some(id)).map(|j| s.shot_extras(j, &FlightRow::default()).unwrap()).collect();
+            let due: Vec<(i64, i64, i64)> = said.values().copied().filter(|q| q.0 == k).collect();
+            let gone: Vec<i64> = said.iter().filter(|(u, _)| !mine.iter().any(|m| m.uid == **u)).map(|(u, _)| *u).collect();
+            assert_eq!(gone.len(), due.len(), "{unit} at {foe}: after {k} ticks");
+            if !due.is_empty() {
+                assert_eq!(lost, due.iter().map(|d| d.1).sum::<i64>(), "{unit} at {foe}: the damage said");
+                landed += 1;
+            }
+            for u in gone {
+                said.remove(&u);
+            }
+            for m in mine {
+                assert_eq!(m.firer_uid, s.entity(id).unwrap().uid());
+                assert_eq!(m.exact, i64::from(foe == "tower" || m.kind == 1), "{unit}: {m:?}");
+                let at = k + m.ticks_left;
+                let first = said.entry(m.uid).or_insert((at, m.damage, m.kind));
+                assert_eq!(first.0, at, "{unit} at {foe}: the tick it said first stands: {m:?}");
+            }
+        }
+        assert!(landed >= 2, "{unit} at {foe}: {landed} landings");
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------- 16. spells
+
+/// Cast `spell` at (x, y) and follow each object: effect_ticks and left_ticks fall by one a tick, and the object is gone on
+/// the tick left_ticks names. Returns what it cast did to `foe` on the ticks an effect was said for.
+fn follows(table: CardTable, spell: &str, at: (i32, i32), foe: &str, ticks: u32) -> (usize, usize, i64) {
+    let mut s = scene(table, &[(spell, 0), (foe, 0)]);
+    let id = put(&mut s, Team::Red, foe, at.0, at.1);
+    s.spawn_unit(Team::Blue, spell, n(at.0, at.1), None).unwrap_or_else(|e| panic!("{spell}: {e:?}"));
+    let (mut gone, mut effects, mut lost_then) = (0, 0, 0);
+    for k in 0..ticks {
+        hold(&mut s, id, at.0, at.1);
+        let a: Vec<SpellExtras> = (0..s.spells().len()).map(|j| s.spell_extras(j, &FlightRow::default()).unwrap()).collect();
+        let before = hp(&s, id);
+        s.tick();
+        let b: Vec<SpellExtras> = (0..s.spells().len()).map(|j| s.spell_extras(j, &FlightRow::default()).unwrap()).collect();
+        let lost = before - hp(&s, id);
+        for q in a.iter().filter(|q| q.uid > 0) {
+            match b.iter().find(|w| w.uid == q.uid) {
+                None => {
+                    assert_eq!(q.left_ticks, 1, "{spell}: tick {k}: {q:?} is gone");
+                    gone += 1;
+                }
+                Some(w) => assert_eq!(w.left_ticks, q.left_ticks - 1, "{spell}: tick {k}: {q:?} then {w:?}"),
+            }
+            if q.effect_ticks == 1 {
+                effects += 1;
+                lost_then += lost;
+            }
+        }
+        let said: i64 = a.iter().filter(|q| q.effect_ticks == 1).count() as i64;
+        assert!(lost == 0 || said > 0 || a.iter().all(|q| q.damage == 0), "{spell}: tick {k}: {lost} lost and no effect said: {a:?}");
+    }
+    (gone, effects, lost_then)
+}
+
+#[test]
+fn a_spell_object_does_its_next_thing_when_it_says() {
+    for (table, spell) in [(T635, "Fireball"), (T635, "Zap"), (T635, "Rocket"), (T635, "Lightning"), (T635, "Freeze"), (T635, "Snowball"), (T635, "Arrows"), (T635, "Poison"), (T456, "Fireball"), (T456, "Arrows")] {
+        let (gone, effects, lost) = follows(table, spell, (9000, 12000), "Golem", 260);
+        assert!(gone > 0 && effects > 0, "{table:?} {spell}: {gone} gone, {effects} effects");
+        assert!(lost > 0 || spell == "Poison", "{table:?} {spell}: took nothing on the ticks it named");
+    }
+}
+
+#[test]
+fn every_arrow_lands_on_its_own_tick_and_point() {
+    for table in [T635, T456] {
+        let mut s = scene(table, &[("Arrows", 0)]);
+        s.spawn_unit(Team::Blue, "Arrows", n(9000, 20000), None).unwrap();
+        let mut said: std::collections::BTreeMap<(i64, i64, i64), i64> = Default::default();
+        let (mut landed, mut most) = (0, 0);
+        for k in 0..120i64 {
+            s.tick();
+            let mut now = std::collections::BTreeSet::new();
+            for j in 0..s.spells().len() {
+                let e = s.spell_extras(j, &FlightRow::default()).unwrap();
+                most = most.max(e.arrows.len());
+                assert_eq!(e.hits_left, e.arrows.len() as i64);
+                for a in &e.arrows {
+                    let key = (e.uid, a.aim_x, a.aim_y);
+                    now.insert(key);
+                    assert_eq!(*said.entry(key).or_insert(k + a.ticks_left), k + a.ticks_left, "an arrow's tick stands");
+                }
+            }
+            let gone: Vec<_> = said.iter().filter(|(q, _)| !now.contains(*q)).map(|(q, v)| (*q, *v)).collect();
+            for (q, v) in gone {
+                assert_eq!(v, k, "it lands when it said");
+                said.remove(&q);
+                landed += 1;
+            }
+        }
+        assert!(landed >= 10 && most >= 3, "{table:?}: {landed} arrows, {most} at once");
+    }
+}
+
+// ----------------------------------------------------------------------------------------------------------- 17. coming down
+
+#[test]
+fn what_comes_down_is_listed_with_its_countdown_and_what_it_becomes() {
+    // the Hero Balloon's trooper
+    let mut s = scene(T635, &[("Balloon", FORM_HERO), ("Knight", 0)]);
+    put(&mut s, Team::Blue, "Balloon_hero", 9000, 9000);
+    let foe = put(&mut s, Team::Red, "Knight", 9000, 13000);
+    for _ in 0..3 {
+        s.tick();
+    }
+    press(&mut s);
+    check_arrivals(&mut s, "throw", 60, |s| hold(s, foe, 9000, 13000));
+    // an Evo Furnace's spirits
+    let mut s = scene(T635, &[("FirespiritHut", FORM_EVOLUTION), ("Golem", 0)]);
+    let f = put(&mut s, Team::Blue, "Furnace_EV1", 9000, 9000);
+    let foe = put(&mut s, Team::Red, "Golem", 9000, 13500);
+    check_arrivals(&mut s, "spirit", 200, |s| {
+        hold(s, foe, 9000, 13500);
+        hold(s, f, 9000, 9000);
+    });
+    // a Hero Ice Wizard's cube
+    let mut s = scene(T635, &[("IceWizard", FORM_HERO), ("Golem", 0)]);
+    put(&mut s, Team::Blue, "IceWizard_hero", 9000, 9000);
+    let foe = put(&mut s, Team::Red, "Golem", 9000, 13500);
+    for _ in 0..60 {
+        hold(&mut s, foe, 9000, 13500);
+        s.tick();
+    }
+    press(&mut s);
+    check_arrivals(&mut s, "cube", 60, |s| hold(s, foe, 9000, 13500));
+    // a Little Prince's guard
+    let mut s = scene(T635, &[("LittlePrince", 0)]);
+    put(&mut s, Team::Blue, "LittlePrince", 9000, 9000);
+    for _ in 0..3 {
+        s.tick();
+    }
+    press(&mut s);
+    check_arrivals(&mut s, "guard", 60, |_| {});
+}
+
+/// Run `ticks`: a listed `kind` falls by one a tick, and on its last a new unit of the kind it becomes stands near its aim.
+fn check_arrivals(s: &mut BattleState, kind: &str, ticks: u32, mut each: impl FnMut(&mut BattleState)) {
+    let mut came = 0;
+    for k in 0..ticks {
+        each(s);
+        let a: Vec<AreaExtras> = s.area_extras().into_iter().filter(|r| AREA_KINDS[r.kind as usize] == kind).collect();
+        let old: Vec<EntityId> = s.entities().map(|e| e.id).collect();
+        s.tick();
+        for r in &a {
+            assert!(r.becomes >= 0 && r.count > 0 && r.left_ticks > 0, "{r:?}");
+            if r.left_ticks == 1 {
+                let unit = &s.config().cards.get(r.becomes as u16).unit_name;
+                let near = s.entities().any(|e| !old.contains(&e.id) && s.config().cards.get(e.card_idx).unit_name == *unit && (i64::from(e.pos.x) - r.aim_x).abs() < i64::from(1500 * K) && (i64::from(e.pos.y) - r.aim_y).abs() < i64::from(2500 * K));
+                assert!(near, "{kind}: tick {k}: no {unit} at {r:?}");
+                came += 1;
+            }
+        }
+    }
+    assert!(came > 0, "{kind}: never came");
+}
+
+// ------------------------------------------------------------------------------------------------------- 18. hand and buttons
+
+#[test]
+fn an_empty_slot_fills_when_it_says_and_a_button_opens_when_it_says() {
+    let mut s = scene(T635, &[("MegaMinion", FORM_HERO)]);
+    let slot = (0..HAND_SIZE).find(|k| s.check_deploy(Team::Blue, *k, n(9000, 8000)).is_ok()).expect("a playable card");
+    s.deploy(Team::Blue, slot, n(9000, 8000)).expect("the play");
+    let mut k = 0;
+    while s.hand_card(Team::Blue, slot).is_err() && k < 200 {
+        let said = s.refill_ms(Team::Blue);
+        s.tick();
+        assert_eq!(s.hand_card(Team::Blue, slot).is_ok(), said <= 50, "{said} ms said");
+        k += 1;
+    }
+    assert!(k > 0, "the slot waited");
+    let mut s = scene(T635, &[("MegaMinion", FORM_HERO), ("Giant", 0)]);
+    put(&mut s, Team::Blue, "MegaMinion_hero", 9000, 9000);
+    let foe = put(&mut s, Team::Red, "Giant", 9000, 13000);
+    let mut opened = false;
+    for _ in 0..400 {
+        hold(&mut s, foe, 9000, 13000);
+        s.scenario_set_elixir_milli(Team::Blue, 10_000);
+        let w = s.button_windows(Team::Blue)[0].clone();
+        let free = s.check_ability_button(Team::Blue, 0).is_ok();
+        assert!(!(w.opens_ticks > 0 && free), "{w:?} and the press is taken");
+        if w.opens_ticks == 1 {
+            s.tick();
+            assert_eq!(s.button_windows(Team::Blue)[0].opens_ticks, 0);
+            opened = true;
+        }
+        s.tick();
+    }
+    assert!(opened, "his button never opened");
+}
+
+// ------------------------------------------------------------------------------------------------------------ 19. base units
+
+#[test]
+fn every_unit_type_names_its_base() {
+    for table in [T635, T456, CardTable::Client15535] {
+        let db = CardDb::load_table(table).unwrap();
+        let (text, _) = CardDb::table_text(table).unwrap();
+        let (names, _) = royalesim::py::unit_types_of(&db);
+        let bases = royalesim::py::unit_bases_of(&db, &text, &names).unwrap();
+        assert_eq!(names.len(), bases.len());
+        let of = |n: &str| names.iter().position(|x| x == n).map(|k| bases[k].as_str());
+        for b in &bases {
+            assert!(names.contains(b), "{table:?}: {b} is no unit type");
+            assert_eq!(of(b), Some(b.as_str()), "{table:?}: a base is its own");
+        }
+        for n in ["Skeleton", "Graveyard_rework_Skeleton", "SkeletonKingSkeleton", "SkeletonArmy_EV1_Soldier", "SkeletonArmy_EV1_Spectral", "Skeleton_EV1"] {
+            if let Some(b) = of(n) {
+                assert_eq!(b, "Skeleton", "{table:?}: {n}");
+            }
+        }
+        for (n, b) in [("KnightHero", "Knight"), ("Knight_EV1", "Knight"), ("BowlerHero_Siege", "Bowler"), ("WizardHero_air", "Wizard"), ("MusketeerTurret", "MusketeerTurret"), ("Golem", "Golem"), ("Golemite", "Golemite"), ("KingTower", "KingTower"), ("electro_dragon_ev1", "ElectroDragon")] {
+            if let Some(got) = of(n) {
+                assert_eq!(got, b, "{table:?}: {n}");
+            }
+        }
+    }
+}
+
+// --------------------------------------------------------------------------------------------------------------- 20. heights
+
+/// The heights of `id` over `ticks`, each where the last one's vz said.
+fn heights(s: &mut BattleState, id: EntityId, ticks: u32, what: &str, mut each: impl FnMut(&mut BattleState)) -> Vec<i64> {
+    let mut out = Vec::new();
+    for k in 0..ticks {
+        each(s);
+        let a = x(s, id);
+        s.tick();
+        if !lives(s, id) {
+            break;
+        }
+        let b = x(s, id);
+        assert_eq!(b.z, a.z + a.vz, "{what}: tick {k}: {} and {} a tick, then {}", a.z, a.vz, b.z);
+        out.push(b.z);
+    }
+    out
+}
+
+/// The part of `z` off `own`, with nothing but `own` around it.
+fn off(z: &[i64], own: i64) -> Vec<i64> {
+    let a = z.iter().position(|v| *v != own).unwrap_or(z.len());
+    let b = z.iter().rposition(|v| *v != own).map_or(a, |b| b + 1);
+    z[a..b].to_vec()
+}
+
+#[test]
+fn a_unit_stands_as_high_as_it_says() {
+    let mut s = scene(T635, &[("BabyDragon", 0)]);
+    let id = put(&mut s, Team::Blue, "BabyDragon", 9000, 5000);
+    assert_eq!(heights(&mut s, id, 20, "a flier", |_| {}), vec![3500; 20]);
+    // a Hog Rider over the river: up and down as a recorded one
+    let mut s = scene(T635, &[("HogRider", 0)]);
+    let id = put(&mut s, Team::Blue, "HogRider", 9500, 12500);
+    let z = off(&heights(&mut s, id, 120, "the Hog Rider", |_| {}), 0);
+    assert!(z.len() >= 10 && z[..4] == [500, 1000, 1500, 1750] && z.iter().all(|v| *v > 0), "{z:?}");
+    assert!((2500..=4000).contains(z.iter().max().unwrap()), "{z:?}");
+    // a Mega Knight's dash: every recorded one is the same
+    let mut s = scene(T635, &[("MegaKnight", 0), ("Giant", 0)]);
+    let id = put(&mut s, Team::Blue, "MegaKnight", 9000, 7000);
+    let foe = put(&mut s, Team::Red, "Giant", 9000, 12500);
+    let z = heights(&mut s, id, 60, "the Mega Knight", |s| hold(s, foe, 9000, 12500));
+    assert_eq!(off(&z, 0), vec![500, 1000, 1500, 2000, 2250, 2500, 2750, 3000, 2750, 2500, 2250, 2000, 1500, 1000, 500]);
+    // his evolution's uppercut
+    let mut s = scene(T635, &[("MegaKnight", FORM_EVOLUTION), ("Golem", 0)]);
+    put(&mut s, Team::Blue, "MegaKnight_EV1", 9000, 9000);
+    let foe = put(&mut s, Team::Red, "Golem", 9000, 11000);
+    let z = heights(&mut s, foe, 300, "the Golem", |s| {
+        let full = s.entity(foe).map_or(1, |e| e.max_hp);
+        s.debug_set_hp(foe, full);
+    });
+    let up = z.iter().position(|v| *v > 0).expect("he throws it");
+    assert_eq!(z[up..up + 18], [1687, 3178, 4474, 5575, 6480, 7190, 7705, 8024, 8148, 8060, 7776, 7297, 6623, 5753, 4688, 3428, 1972, 321]);
+    // the Vines hold a flier on the ground
+    let mut s = scene(T635, &[("Vines", 0), ("BabyDragon", 0)]);
+    let id = put(&mut s, Team::Red, "BabyDragon", 9000, 12000);
+    s.spawn_unit(Team::Blue, "Vines", n(9000, 12000), None).unwrap();
+    let z = heights(&mut s, id, 120, "the caught Baby Dragon", |_| {});
+    assert_eq!(off(&z, 3500), vec![0; 40], "40 ticks, as every recorded catch");
+}
+
+#[test]
+fn a_fireball_flies_the_arc_it_says() {
+    let mut s = scene(T635, &[("Fireball", 0)]);
+    s.spawn_unit(Team::Blue, "Fireball", n(9000, 23000), None).unwrap();
+    let f = FlightRow { gravity: 50, ..FlightRow::default() };
+    let mut z: Vec<i64> = Vec::new();
+    for _ in 0..80 {
+        let said = (!s.spells().is_empty()).then(|| s.spell_extras(0, &f).unwrap()).map(|e| (e.z + e.vz, e.left_ticks));
+        s.tick();
+        match (said, s.spells().is_empty()) {
+            (Some((next, _)), false) => assert_eq!(s.spell_extras(0, &f).unwrap().z, next),
+            (Some((next, left)), true) => assert_eq!((next, left), (0, 1), "it comes down on its point"),
+            _ => {}
+        }
+        if !s.spells().is_empty() {
+            z.push(s.spell_extras(0, &f).unwrap().z);
+        }
+    }
+    // straight up the arena, 600 a tick over 20000: 33 whole ticks, g 50
+    assert!(z.len() > 25 && z[0] >= 4200, "{z:?}");
+    let t = z.iter().enumerate().max_by_key(|q| q.1).unwrap().0;
+    assert!((z.len() / 3..z.len() * 2 / 3).contains(&t), "its top is in the middle: {z:?}");
+}

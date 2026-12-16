@@ -3,6 +3,26 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.73 (unreleased)
+
+- `state_json(extra=True)` says far more. `docs/api.md` describes every value; without `extra` the rows are byte for byte
+  what they were, and no battle plays differently:
+  - every unit row goes on with 47 more columns after `spawn_speed_pct` (`ENTITY_EXTRA_FIELDS`): its life, both attack
+    counters and the ticks to its next hit, each buff's own row name, its spawn and payout clocks, the phase of its ability,
+    an Inferno's stage, hiding, enchants, counters, who holds it, where it lands and how high it stands;
+  - projectile rows go on with `PROJECTILE_EXTRA_FIELDS` and spell rows with `SPELL_EXTRA_FIELDS`: damage, time left, the
+    buff they hang, height, and every arrow of a volley;
+  - the frame gains `areas` (what runs without a spell object, and what is coming down) and `tiebreak`, a player
+    `refill_ms` and `ability_windows`;
+  - new module lists name every value and every code: `BUFF_ROW_FIELDS`, `ARROW_FIELDS`, `AREA_FIELDS`,
+    `ABILITY_WINDOW_FIELDS`, `ABILITY_PHASES`, `HELD_STATES`, `SPAWNER_STATES`, `HIDE_STATES`, `DASH_STATES`,
+    `PROJECTILE_KINDS`, `AREA_KINDS` and `TIEBREAK_STATES`.
+
+  A RoyaleGym release that does not list the new columns refuses this release when it builds a `RustEngine`.
+- New `Battle.unit_bases_json()`: for each name of `unit_types_json()`, the unit it is a version of.
+- A save now keeps which of the card table's rows each buff came from. The save format does not change: an older save loads,
+  and reports a buff that was on at the save by its joined name until it is applied again.
+
 ## 0.1.72 (unreleased)
 
 - The ledger ships two arms measured on the 16.635 client's battles, so a battle on the 16.635 default table plays

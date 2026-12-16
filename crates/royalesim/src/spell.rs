@@ -1437,7 +1437,7 @@ fn impact(ctx: &SpellCtx, team: Team, card: u16, level: i32, centre: Vec2, hit: 
             crown_amount: crown_pulse(ctx, card, level, b),
             building_amount: building_pulse(ctx, card, level, b),
             reach_hidden: area_reaches_hidden(ctx, b),
-            ..BuffHit::plain(id, b.buff, time_ms, pulse)
+            ..BuffHit::plain(id, b, time_ms, pulse)
         }
     };
     // spells.CROWN_TOWER_SPELL_REACH = client_square_1000_strict reaches a tower's corner, 1415 from its centre.
@@ -1994,7 +1994,7 @@ fn deliver(ctx: &SpellCtx, card: u16, level: i32, target: EntityId, b: BuffApply
         crown_amount: crown_pulse(ctx, card, level, b),
         building_amount: building_pulse(ctx, card, level, b),
         reach_hidden,
-        ..BuffHit::plain(target, b.buff, b.time_ms, pulse)
+        ..BuffHit::plain(target, b, b.time_ms, pulse)
     });
 }
 
@@ -2433,7 +2433,7 @@ fn capture_roll(
             for (k, (_, id)) in live.into_iter().enumerate() {
                 let off = if n >= 2 && k < 2 { if k == 0 { RELEASE_SPREAD } else { -RELEASE_SPREAD } } else { 0 };
                 out.carried.push((id, Vec2::new(pos.x, pos.y + fwd * off * K)));
-                fx.buffs.push(BuffHit::plain(id, d.release.buff, d.release.time_ms, 0));
+                fx.buffs.push(BuffHit::plain(id, d.release, d.release.time_ms, 0));
             }
         }
         return false;
@@ -2908,13 +2908,13 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                         .collect();
                     passed.sort_by_key(|&v| e.team_seq[v]);
                     for v in passed {
-                        fx.buffs.push(BuffHit::plain(e.id_of(v), b.buff, b.time_ms, 0));
+                        fx.buffs.push(BuffHit::plain(e.id_of(v), b, b.time_ms, 0));
                     }
                 }
                 for v in picked {
                     let id = e.id_of(v);
                     out.clones.push(CloneOrder { src: id, level: s.level, card: s.card });
-                    fx.buffs.push(BuffHit::plain(id, hold.buff, hold.time_ms, 0));
+                    fx.buffs.push(BuffHit::plain(id, hold, hold.time_ms, 0));
                 }
                 // PLANT (clone_area_lingers): the area acts on every update, so a unit that walks in later is copied, and an
                 // original again.
