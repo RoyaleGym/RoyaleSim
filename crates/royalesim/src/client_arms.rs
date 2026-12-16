@@ -13,7 +13,7 @@ pub const CARD_VALUES_KEY: &str = "cards.CLIENT16402_VALUES";
 /// The client the engine models.
 pub const CLIENT: &str = "16.635";
 
-/// THE 17.456 CLIENT (build 172612006): its table, the pulse arm its per-hit buffs need, and the nine arms measured on
+/// THE 17.456 CLIENT (build 172612006): its table, the pulse arm its per-hit buffs need, and the arms measured on
 /// that client's battles (`CLIENT_17456_MEASURED`); `client_overrides` adds the heroes' (`CLIENT_17456_HEROES`). Its other
 /// mechanics are the ledger's (the keys the 17.456 data reworks act only where that data's shapes appear, and ship that
 /// client's reading where it was measured).
@@ -30,9 +30,25 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[6],
     CLIENT_17456_MEASURED[7],
     CLIENT_17456_MEASURED[8],
+    CLIENT_17456_MEASURED[9],
+    CLIENT_17456_MEASURED[10],
+    CLIENT_17456_MEASURED[11],
+    CLIENT_17456_MEASURED[12],
+    CLIENT_17456_MEASURED[13],
+    CLIENT_17456_MEASURED[14],
+    CLIENT_17456_MEASURED[15],
+    CLIENT_17456_MEASURED[16],
+    CLIENT_17456_MEASURED[17],
+    CLIENT_17456_MEASURED[18],
+    CLIENT_17456_MEASURED[19],
+    CLIENT_17456_MEASURED[20],
+    CLIENT_17456_MEASURED[21],
+    CLIENT_17456_MEASURED[22],
+    CLIENT_17456_MEASURED[23],
+    CLIENT_17456_MEASURED[24],
 ];
 
-/// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and the four
+/// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and those
 /// that read the table act only on a table of the 17.456 client (state.rs `CardTable::is_client_17456`). The ledger's
 /// shipped values, the 16.635 client's, are the other arms, except combat.STRAIGHT_SHOT_RANGE_END's: since RoyaleSim
 /// 0.1.72 the ledger ships client172612006_spark_aim_tested itself, scored on the 16.635 client's battles too. That entry
@@ -52,9 +68,30 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     delayed actions from the next tick (actions.SUB_TICK_DELAY_ROUNDING = client172612006_made_next_tick); a hero's
 ///     level set rescales its hitpoints first and heals after (status.LEVEL_SET_HEAL_ORDER =
 ///     client172612006_rescale_then_heal; the level set's phase is one of `CLIENT_17456_HEROES`); a
-///     projectile troop holds past its keep reach only once its hit has started (targeting.PROJECTILE_HOLD_SCOPE =
+///     projectile troop holds past its keep reach only once its hit has started (targeting.PROJECTILE_HOLD_SCOPE, then
 ///     client172612006_hit_started); and a newborn's first update does not meet the tick's other newborns
 ///     (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen).
+///   - RoyaleSim 0.1.72, the sixteen keys after them, and the hold with buildings in it (targeting.PROJECTILE_HOLD_SCOPE =
+///     client172612006_hit_started_buildings_too), from recorded 17.456 battles and scenes: an Evo Goblin Cage's captive
+///     moves by contact while held and is dragged by its distance from the cage's pull centre (combat.CAGE_CAPTIVE_DRAG =
+///     client172612006_pull_centre; that centre is not mirrored by side); a dasher's stand counts on through a knockback
+///     (combat.DASH_STAND_KNOCK = client172612006_count_runs); an Evo Giant Snowball's roll strikes the tick after it finds
+///     (spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes); a Goblin Hut aims at no enemy an attacker could
+///     not take (spawner.LIFE_STATE_AIM_FILTER = client172612006_acquirable); a unit in its attack lays its death ring by
+///     the heading the attack gave it (spawner.DEATH_RING_DIRECTION = client172612006_start_of_tick); what a kamikaze's hit
+///     leaves still sees it (targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen); a unit's splash reaches a
+///     building by its square (combat.TROOP_SPLASH_BUILDING_REACH = client172612006_square_strict); a hit leaves no swing
+///     under way (combat.HIT_STARTED_FLAG = client172612006_cleared_by_hit); a troop passes over a building far behind it
+///     (targeting.SIGHT_CLIP_BEHIND = client172612006_buildings_too); an Evo Goblin Drill's building is let go once the
+///     shots flying at it reach its hide line (hide.DRILL_PENDING_LINE = client172612006_pending_damage_too); a line's centre
+///     keeps off the outermost tile columns its row names (formation.LINE_SIDE_MARGIN = client172612006_row_margin); a unit a
+///     boulder kills as it comes out pushes its neighbours from the point the knock takes it to
+///     (knockback.CREATION_KNOCK_BODY = client172612006_knocked_point); the Goblin Curse's inner circle acts once more at its
+///     end (spells.AREA_SPAWNED_AREA_START = client172612006_life_from_next_tick); a unit that drops its route's next node on
+///     the tick it plans keeps the plan's direction (pathfinding.REPLAN_DROP_SEGMENT = client172612006_frozen_at_plan); the
+///     dead of its own birth tick push a newborn (spawner.FIRST_STEP_DYING_CONTACT = client172612006_reap_dead_push); and a
+///     stunned Goblin Hut loses its aim and takes the nearest as the stun ends (spawner.LIFE_STATE_AIM_ON_HOLD =
+///     client172612006_lost).
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -63,7 +100,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it. Nor is
 /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: the ledger ships the 16.635 client's client16635_can_place_on_buildings
 /// since RoyaleSim 0.1.72, which acts on both 17.456 tables too, as recorded 17.456 battles show.
-pub const CLIENT_17456_MEASURED: [(&str, &str); 9] = [
+pub const CLIENT_17456_MEASURED: [(&str, &str); 25] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -71,8 +108,24 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 9] = [
     ("combat.RETARGET_WAIT_WHILE_HELD", "\"client172612006_hold_first_at_loss\""),
     ("actions.SUB_TICK_DELAY_ROUNDING", "\"client172612006_made_next_tick\""),
     ("status.LEVEL_SET_HEAL_ORDER", "\"client172612006_rescale_then_heal\""),
-    ("targeting.PROJECTILE_HOLD_SCOPE", "\"client172612006_hit_started\""),
+    ("targeting.PROJECTILE_HOLD_SCOPE", "\"client172612006_hit_started_buildings_too\""),
     ("spawner.SPAWNED_FIRST_STEP", "\"client172612006_births_unseen\""),
+    ("combat.CAGE_CAPTIVE_DRAG", "\"client172612006_pull_centre\""),
+    ("combat.DASH_STAND_KNOCK", "\"client172612006_count_runs\""),
+    ("spells.CAPTURE_ROLL_STRIKES", "\"client172612006_buffs_then_strikes\""),
+    ("spawner.LIFE_STATE_AIM_FILTER", "\"client172612006_acquirable\""),
+    ("spawner.DEATH_RING_DIRECTION", "\"client172612006_start_of_tick\""),
+    ("targeting.NEWBORN_FIRST_TARGET", "\"client172612006_kamikaze_seen\""),
+    ("combat.TROOP_SPLASH_BUILDING_REACH", "\"client172612006_square_strict\""),
+    ("combat.HIT_STARTED_FLAG", "\"client172612006_cleared_by_hit\""),
+    ("targeting.SIGHT_CLIP_BEHIND", "\"client172612006_buildings_too\""),
+    ("hide.DRILL_PENDING_LINE", "\"client172612006_pending_damage_too\""),
+    ("formation.LINE_SIDE_MARGIN", "\"client172612006_row_margin\""),
+    ("knockback.CREATION_KNOCK_BODY", "\"client172612006_knocked_point\""),
+    ("spells.AREA_SPAWNED_AREA_START", "\"client172612006_life_from_next_tick\""),
+    ("pathfinding.REPLAN_DROP_SEGMENT", "\"client172612006_frozen_at_plan\""),
+    ("spawner.FIRST_STEP_DYING_CONTACT", "\"client172612006_reap_dead_push\""),
+    ("spawner.LIFE_STATE_AIM_ON_HOLD", "\"client172612006_lost\""),
 ];
 
 /// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
@@ -90,8 +143,10 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 9] = [
 ///   - a Hero Berserker's rage scales no hit on its last tick (status.DAMAGE_MULTIPLIER_LAST_TICK);
 ///   - the end of a Hero Electro Wizard's surge keeps the swing in flight (combat.SURGE_END_WITHOUT_RECOVERY);
 ///   - a Hero Mega Minion's warp, out and back, carries his ordinary step, and his return starts a tick later
-///     (combat.WARP_WALK_STEP, combat.WARP_RETURN_FREE, combat.WARP_RETURN_START).
-pub const CLIENT_17456_HEROES: [(&str, &str); 14] = [
+///     (combat.WARP_WALK_STEP, combat.WARP_RETURN_FREE, combat.WARP_RETURN_START);
+///   - a hero pressed on the very tick a shot stuns him casts all the same (status.HIT_STUN_PRESS_START);
+///   - a Hero Valkyrie's guard is on from the tick she finds her target, a tick before she spins (combat.SPIN_GUARD_START).
+pub const CLIENT_17456_HEROES: [(&str, &str); 16] = [
     ("status.ARC_PULL_CLOCK", "\"client172612006_first_step_on_start\""),
     ("status.ARC_PULL_LANDING", "\"client172612006_even_ring_by_claim\""),
     ("collision.ARC_PULL_CONTACT", "\"client172612006_out_through_landing_plus_1\""),
@@ -106,6 +161,8 @@ pub const CLIENT_17456_HEROES: [(&str, &str); 14] = [
     ("combat.WARP_WALK_STEP", "\"client172612006_ordinary_walk\""),
     ("combat.WARP_RETURN_FREE", "\"client172612006_ordinary_walk\""),
     ("combat.WARP_RETURN_START", "\"client172612006_tick_later\""),
+    ("status.HIT_STUN_PRESS_START", "\"client172612006_before_the_hold\""),
+    ("combat.SPIN_GUARD_START", "\"client172612006_on_pick\""),
 ];
 
 /// THE 17.456 CLIENT IN SEASON 90 (build 172612006, from the 2026-12-07 switch, content 17.456.261210): that season's
@@ -124,6 +181,22 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[6],
     CLIENT_17456_MEASURED[7],
     CLIENT_17456_MEASURED[8],
+    CLIENT_17456_MEASURED[9],
+    CLIENT_17456_MEASURED[10],
+    CLIENT_17456_MEASURED[11],
+    CLIENT_17456_MEASURED[12],
+    CLIENT_17456_MEASURED[13],
+    CLIENT_17456_MEASURED[14],
+    CLIENT_17456_MEASURED[15],
+    CLIENT_17456_MEASURED[16],
+    CLIENT_17456_MEASURED[17],
+    CLIENT_17456_MEASURED[18],
+    CLIENT_17456_MEASURED[19],
+    CLIENT_17456_MEASURED[20],
+    CLIENT_17456_MEASURED[21],
+    CLIENT_17456_MEASURED[22],
+    CLIENT_17456_MEASURED[23],
+    CLIENT_17456_MEASURED[24],
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's

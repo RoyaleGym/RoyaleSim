@@ -11,15 +11,23 @@
 //! kills it. The newborn's target after that tick:
 //!   client15535_tick_survivors: the Giant; scan_at_emission: not the Giant (the dying Knight).
 //!
+//! client172612006_kamikaze_seen (the 17.456 tables; state.rs `phase_reap`, `materialise_released`): what a kamikaze's hit
+//! leaves still sees it. The recorded case, client 17.456: a Battle Ram on (4811, 11927) broke a Goblin Hut on (6500, 10500)
+//! and died of the hit; the hut's Spear Goblin stood on the hut's point on its first frame, in its attack (progress 1,150,
+//! load timer 1,100), facing (-195, 165); its progress stood for 5 frames, read 0 on the 6th, and it stepped on the 7th.
+//!
 //! PLANT (regression): newborn_takes_tick_deaths -> `a_newborn_passes_over_an_enemy_the_ticks_landing_shot_kills_under_client15535_tick_survivors` red.
 //!   RUSTFLAGS='--cfg clash_plant="newborn_takes_tick_deaths"' CARGO_TARGET_DIR=target/plant cargo test --profile gate
 //!   --test newborn_first_target
+//! PLANT (regression): newborn_misses_kamikaze ->
+//!   `a_huts_goblin_enters_its_attack_at_the_ram_that_broke_it_under_client172612006_kamikaze_seen` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, Calib, NewbornFirstTarget};
+use royalesim::card::CardDb;
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, NewbornFirstTarget};
 use royalesim::{EntityId, Team};
 
 fn at(p: (i32, i32)) -> Vec2 {
@@ -117,4 +125,59 @@ fn a_newborn_passes_over_an_enemy_the_ticks_landing_shot_kills_under_client15535
 #[test]
 fn the_shipped_arm_scans_at_emission() {
     assert_eq!(Calib::shipped().newborn_first_target, NewbornFirstTarget::Client15535TickSurvivors);
+}
+
+/// One frame of the hut's Spear Goblin: its point, its facing (native), its attack progress and its load timer.
+type Frame = ((i32, i32), (i32, i32), i32, i32);
+
+/// A red Battle Ram held on (4811, 11927) at a blue Goblin Hut on (6500, 10500) of 1 hitpoint, on `table` under its client's
+/// arms with targeting.NEWBORN_FIRST_TARGET = `arm`: the hut's Spear Goblin on its first 7 frames.
+fn broken_hut(table: CardTable, arm: NewbornFirstTarget) -> Vec<Frame> {
+    let db = CardDb::load_table(table).expect("the table");
+    let calib = calib_for_table(&db);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = calib;
+    cfg.calib.newborn_first_target = arm;
+    let mut s = BattleState::new(0, cfg);
+    past_deploy_lockout(&mut s);
+    for k in [1, 2] {
+        s.scenario_set_tower_hp(Team::Blue, k, 0).expect("a princess tower down");
+    }
+    let hut = s.scenario_spawn_now(Team::Blue, "GoblinHut", at((6500, 10500)), None).expect("the hut");
+    let ram = s.scenario_spawn_now(Team::Red, "BattleRam", at((4811, 11927)), None).expect("the Ram");
+    for _ in 0..60 {
+        let top = s.entity(ram).expect("the Ram").max_hp;
+        assert!(s.debug_set_hp(hut, 20) && s.debug_set_hp(ram, top) && s.debug_set_pos(ram, at((4811, 11927))));
+        let before: Vec<EntityId> = s.entities().map(|e| e.id).collect();
+        s.tick();
+        if s.entity(ram).is_none() {
+            assert!(s.entity(hut).is_none(), "the scene drifted: the hut outlived the Ram's hit");
+            let goblin = s.entities().find(|e| e.team == Team::Blue && !before.contains(&e.id)).map(|e| e.id).expect("the hut's Spear Goblin");
+            let mut out = Vec::new();
+            for _ in 0..7 {
+                let e = s.entity(goblin).expect("the goblin lives");
+                out.push(((e.pos.x / K, e.pos.y / K), (e.facing.x, e.facing.y), e.attack_ms, e.attack_load_ms));
+                s.tick();
+            }
+            return out;
+        }
+    }
+    panic!("the scene drifted: the Ram never broke the hut");
+}
+
+/// Plant: newborn_misses_kamikaze.
+#[test]
+fn a_huts_goblin_enters_its_attack_at_the_ram_that_broke_it_under_client172612006_kamikaze_seen() {
+    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+        let f = broken_hut(table, NewbornFirstTarget::Client172612006KamikazeSeen);
+        assert_eq!(f[0], ((6500, 10500), (-195, 165), 1150, 1100), "{table:?}: its first frame: {f:?}");
+        assert!(f[..6].iter().all(|x| x.0 == (6500, 10500)) && f[6].0 != (6500, 10500), "{table:?}: it steps on its 7th frame: {f:?}");
+        assert_eq!(f.iter().map(|x| x.2).collect::<Vec<_>>(), [1150, 1150, 1150, 1150, 1150, 0, 0], "{table:?}: its progress: {f:?}");
+        // NOT VACUOUS: client15535_tick_survivors finds the Ram gone, and the goblin walks off at once.
+        let old = broken_hut(table, NewbornFirstTarget::Client15535TickSurvivors);
+        assert!(old[0].0 != (6500, 10500) && old[0].2 == 0, "client15535_tick_survivors: {old:?}");
+    }
+    let t16 = CardTable::Client160635007Nov03;
+    assert_eq!(broken_hut(t16, NewbornFirstTarget::Client172612006KamikazeSeen), broken_hut(t16, NewbornFirstTarget::Client15535TickSurvivors), "the 16.635 table");
+    assert_eq!(NewbornFirstTarget::from_calibration_name("client172612006_kamikaze_seen"), Some(NewbornFirstTarget::Client172612006KamikazeSeen));
 }

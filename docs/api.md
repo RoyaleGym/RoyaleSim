@@ -228,10 +228,39 @@ per-hit buffs need and the arms measured on that client's battles:
   actions from the next tick;
 - `status.LEVEL_SET_HEAL_ORDER = "client172612006_rescale_then_heal"`: a Hero Mini P.E.K.K.A.'s level-up rescales its
   hitpoints first, then heals;
-- `targeting.PROJECTILE_HOLD_SCOPE = "client172612006_hit_started"`: a ranged troop holds a target just past its reach
-  only once its hit has started;
+- `targeting.PROJECTILE_HOLD_SCOPE = "client172612006_hit_started_buildings_too"`: a ranged troop, and a building that
+  shoots, hold a target just past their reach only once their hit has started (before 0.1.72
+  `"client172612006_hit_started"`, troops alone);
 - `spawner.SPAWNED_FIRST_STEP = "client172612006_births_unseen"`: a unit made during a tick is not pushed on its first
   frame by another unit made on the same tick;
+- `combat.CAGE_CAPTIVE_DRAG = "client172612006_pull_centre"`: an Evo Goblin Cage's captive is moved by contact while it
+  is held, and dragged by its distance from a point 1,000 down the arena from the cage, for both sides;
+- `combat.DASH_STAND_KNOCK = "client172612006_count_runs"`: a dasher's wind-up counts on through a knockback;
+- `spells.CAPTURE_ROLL_STRIKES = "client172612006_buffs_then_strikes"`: an Evo Giant Snowball's roll strikes the tick
+  after it reaches an enemy;
+- `spawner.LIFE_STATE_AIM_FILTER = "client172612006_acquirable"`: a Goblin Hut counts no enemy that nothing could target;
+- `spawner.DEATH_RING_DIRECTION = "client172612006_start_of_tick"`: a unit that dies in its attack lays its death spawn
+  along the heading of that attack, whatever pushed it on the tick;
+- `targeting.NEWBORN_FIRST_TARGET = "client172612006_kamikaze_seen"`: what a Battle Ram's hit leaves of a building still
+  sees the Ram on its first frame;
+- `combat.TROOP_SPLASH_BUILDING_REACH = "client172612006_square_strict"`: a unit's splash reaches a building by its square;
+- `combat.HIT_STARTED_FLAG = "client172612006_cleared_by_hit"`: a hit leaves no swing under way, however far its step ran
+  past it;
+- `targeting.SIGHT_CLIP_BEHIND = "client172612006_buildings_too"`: a troop's scan passes over a building far behind it;
+- `hide.DRILL_PENDING_LINE = "client172612006_pending_damage_too"`: an Evo Goblin Drill's building is nobody's target once
+  the shots flying at it would send it under;
+- `formation.LINE_SIDE_MARGIN = "client172612006_row_margin"`: the centre of a Royal Hogs line keeps off the two
+  outermost tile columns;
+- `knockback.CREATION_KNOCK_BODY = "client172612006_knocked_point"`: a unit a Hero Bowler's boulder kills as it comes out
+  pushes its neighbours from the point the knock takes it to;
+- `spells.AREA_SPAWNED_AREA_START = "client172612006_life_from_next_tick"`: the Goblin Curse's inner circle acts once more
+  at its end;
+- `pathfinding.REPLAN_DROP_SEGMENT = "client172612006_frozen_at_plan"`: a unit that plans a route and passes its first
+  node on the same tick keeps the route's first direction;
+- `spawner.FIRST_STEP_DYING_CONTACT = "client172612006_reap_dead_push"`: a unit is pushed on its first frame by the units
+  that died as it was made;
+- `spawner.LIFE_STATE_AIM_ON_HOLD = "client172612006_lost"`: a stunned Goblin Hut loses the enemy its waves aim at and
+  takes the nearest as the stun ends;
 - the Barbarian King's pull: `status.ARC_PULL_CLOCK = "client172612006_first_step_on_start"`,
   `status.ARC_PULL_LANDING = "client172612006_even_ring_by_claim"` and
   `collision.ARC_PULL_CONTACT = "client172612006_out_through_landing_plus_1"`;
@@ -248,9 +277,12 @@ per-hit buffs need and the arms measured on that client's battles:
 - `combat.SURGE_END_WITHOUT_RECOVERY = "client172612006_swing_kept"`: a Hero Electro Wizard's swing runs on when his
   surge ends;
 - a Hero Mega Minion's warp: `combat.WARP_WALK_STEP` and `combat.WARP_RETURN_FREE =
-  "client172612006_ordinary_walk"`, and `combat.WARP_RETURN_START = "client172612006_tick_later"`.
+  "client172612006_ordinary_walk"`, and `combat.WARP_RETURN_START = "client172612006_tick_later"`;
+- `status.HIT_STUN_PRESS_START = "client172612006_before_the_hold"`: a hero pressed on the very tick a shot stuns it
+  casts all the same; a spell's stun still holds it at once;
+- `combat.SPIN_GUARD_START = "client172612006_on_pick"`: a Hero Valkyrie's guard is on a tick before she spins.
 
-The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71 and the heroes' in 0.1.72. Its other mechanics are the
+The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71 and the rest in 0.1.72. Its other mechanics are the
 ledger's. Since 0.1.72
 the ledger ships `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` itself, so the 16.635 table runs
 that arm too; the list still names it. `client_arms("17.456-20261207")` does the same with the table of that client's

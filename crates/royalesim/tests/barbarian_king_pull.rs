@@ -11,7 +11,7 @@
 //!   - the claimed enemies stand evenly on the ring of 800 about the point in the order of their distance, the i-th of n at
 //!     360 i / n degrees, 0 at +x and turning toward +y for both sides; a lone one stands on the point. A building or a crown
 //!     tower in reach is claimed, counts in n, and does not move;
-//!   - a ring point in the river goes to the centre of the nearest dry cell;
+//!   - a ring point in the river goes to the centre of the nearest dry cell, a flier's as a ground unit's;
 //!   - a carried unit meets nobody through P + 22, and contact moves it from P + 23.
 //!
 //! THE SCENES are recorded pulls laid again: each unit is put on its recorded point at the end of P + 6 and of P + 7, then let
@@ -25,13 +25,16 @@
 //!   3. the claim's order is the one the units ended P + 6 in, though two of them change places on P + 7;
 //!   4. the air stun on P + 8 and the landing stun on P + 21, and the path each held emptied there;
 //!   5. a battle saved in the arc and on its landing plays on as the original;
-//!   6. the arms read by their ledger names and ship at the older readings.
+//!   6. the arms read by their ledger names and ship at the older readings;
+//!   7. a Mega Minion and a Baby Dragon whose points lie over the river are set down on its banks, beside a Knight's on land;
+//!   8. seven enemies stand at 360 i / 7 in whole degrees.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test barbarian_king_pull`):
 //!   * `arc_pull_first_step_late` -- the older clock: (1) to (4) go red.
 //!   * `arc_pull_ring_toward_start` -- each lands on its own side of the ring: (1), (2) and (3) go red.
 //!   * `arc_pull_buildings_uncounted` -- the X-Bow and the tower take no place: (2) goes red.
 //!   * `arc_pull_river_keeps_offset` -- the river's two points keep their own offset in the cell: (1) goes red.
+//!   * `arc_pull_flier_over_water` -- a flier's point is left over the river: (7) goes red.
 //!   * `arc_pull_route_kept` -- a landed unit walks on along the path it had before the pull: (4b) goes red.
 //!   * `arc_pull_carry_unturned` -- a carried unit keeps the facing it had before the pull: (1) goes red on P + 27.
 //!   * `arc_pull_contact_on_landing` -- contact moves the carried on P + 22: (1) goes red.
@@ -276,4 +279,35 @@ fn the_arms_read_by_their_ledger_names_and_ship_at_the_older_readings() {
         (c.arc_pull_clock, c.arc_pull_landing, c.arc_pull_contact),
         (ArcPullClock::ClaimFirstUpdateFirstStepAfterStart, ArcPullLanding::RingTowardStart, ArcPullContact::AsStunned)
     );
+}
+
+/// (7) Plants: arc_pull_flier_over_water, arc_pull_river_keeps_offset, arc_pull_ring_toward_start. A recorded pull on the point
+/// (9730, 15551): the points at 0 and 120 degrees, (10530, 15551) and (9330, 16243), are over the river, the one at 240 on land.
+#[test]
+fn a_fliers_point_over_the_river_moves_to_its_bank_as_a_ground_units_does() {
+    let units: [Enemy; 3] = [("MegaMinion", (8602, 17356), (8636, 17308)), ("BabyDragon", (11466, 18324), (11449, 18236)), ("Knight", (6443, 17481), (6385, 17470))];
+    let mut p = pull(Team::Blue, (9730, 13551), &units);
+    p.to(8);
+    assert_eq!(p.points(), [(8787, 17126), (11292, 18166), (6595, 17284)], "P + 8: the first step");
+    p.to(21);
+    assert_eq!(p.points(), [(10750, 14750), (9250, 17250), (9330, 14859)], "P + 21: the landing");
+}
+
+/// (8) Plant: arc_pull_ring_toward_start. A recorded pull of seven on the point (9668, 13668), put down in the recording's order.
+#[test]
+fn seven_stand_at_whole_degrees() {
+    let units: [Enemy; 7] = [
+        ("Barbarians", (10965, 17416), (11024, 17409)),
+        ("Barbarians", (9599, 17421), (9658, 17413)),
+        ("Barbarians", (9919, 18418), (9965, 18381)),
+        ("Barbarians", (11365, 18489), (11410, 18451)),
+        ("Barbarians", (11961, 17515), (12063, 17481)),
+        ("Berserker", (7373, 18373), (7310, 18310)),
+        ("Knight", (8457, 18457), (8415, 18415)),
+    ];
+    let mut p = pull(Team::Blue, (9668, 11668), &units);
+    p.to(21);
+    // 51, 0, 154, 257, 102, 308 and 205 degrees: the claim's order is the distances', the closest (the second) first.
+    let want = [(10171, 14289), (10468, 13668), (8950, 14018), (9489, 12889), (9502, 14450), (10160, 13038), (8943, 13330)];
+    assert_eq!(p.points(), want, "P + 21: the landing");
 }

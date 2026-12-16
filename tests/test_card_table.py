@@ -393,8 +393,8 @@ def test_every_evolution_of_the_table_loads(over, file_name, embedded, count):
     b.reset(9, [deck, deck], 0, 100, [10000, 10000], None, [], forms=[[1, 0, 0, 0, 0, 0, 0, 0], []])
 
 
-#: The arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69: the first two; 0.1.71: the next
-#: seven; 0.1.72: the heroes'); tests/test_client_arms.py pins them one by one.
+#: The arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69, 0.1.71 and 0.1.72);
+#: tests/test_client_arms.py pins them one by one.
 MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "combat.LOST_TARGET_SHOT": "client172612006_kept_point",
     "combat.STRAIGHT_SHOT_RANGE_END": "client172612006_spark_aim_tested",
@@ -403,8 +403,18 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "combat.RETARGET_WAIT_WHILE_HELD": "client172612006_hold_first_at_loss",
     "actions.SUB_TICK_DELAY_ROUNDING": "client172612006_made_next_tick",
     "status.LEVEL_SET_HEAL_ORDER": "client172612006_rescale_then_heal",
-    "targeting.PROJECTILE_HOLD_SCOPE": "client172612006_hit_started",
+    "targeting.PROJECTILE_HOLD_SCOPE": "client172612006_hit_started_buildings_too",
     "spawner.SPAWNED_FIRST_STEP": "client172612006_births_unseen",
+    "combat.CAGE_CAPTIVE_DRAG": "client172612006_pull_centre",
+    "combat.DASH_STAND_KNOCK": "client172612006_count_runs",
+    "spells.CAPTURE_ROLL_STRIKES": "client172612006_buffs_then_strikes",
+    "spawner.LIFE_STATE_AIM_FILTER": "client172612006_acquirable",
+    "spawner.DEATH_RING_DIRECTION": "client172612006_start_of_tick",
+    "targeting.NEWBORN_FIRST_TARGET": "client172612006_kamikaze_seen",
+    "combat.TROOP_SPLASH_BUILDING_REACH": "client172612006_square_strict",
+    "combat.HIT_STARTED_FLAG": "client172612006_cleared_by_hit",
+    "targeting.SIGHT_CLIP_BEHIND": "client172612006_buildings_too",
+    "hide.DRILL_PENDING_LINE": "client172612006_pending_damage_too",
     "status.ARC_PULL_CLOCK": "client172612006_first_step_on_start",
     "status.ARC_PULL_LANDING": "client172612006_even_ring_by_claim",
     "collision.ARC_PULL_CONTACT": "client172612006_out_through_landing_plus_1",
@@ -419,6 +429,14 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "combat.WARP_WALK_STEP": "client172612006_ordinary_walk",
     "combat.WARP_RETURN_FREE": "client172612006_ordinary_walk",
     "combat.WARP_RETURN_START": "client172612006_tick_later",
+    "formation.LINE_SIDE_MARGIN": "client172612006_row_margin",
+    "knockback.CREATION_KNOCK_BODY": "client172612006_knocked_point",
+    "spells.AREA_SPAWNED_AREA_START": "client172612006_life_from_next_tick",
+    "pathfinding.REPLAN_DROP_SEGMENT": "client172612006_frozen_at_plan",
+    "spawner.FIRST_STEP_DYING_CONTACT": "client172612006_reap_dead_push",
+    "spawner.LIFE_STATE_AIM_ON_HOLD": "client172612006_lost",
+    "status.HIT_STUN_PRESS_START": "client172612006_before_the_hold",
+    "combat.SPIN_GUARD_START": "client172612006_on_pick",
 }.items()}
 
 

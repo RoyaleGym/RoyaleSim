@@ -1087,6 +1087,24 @@ fn behind_on_rescan(ctx: &TargetCtx, a: usize, c: usize, dropped: Option<EntityI
     }
 }
 
+/// targeting.SIGHT_CLIP_BEHIND = client172612006_buildings_too: does troop `a`'s scan pass over building `c` because `c` stands
+/// BEHIND it, toward its own side, by more than its sight of it plus both radii less CHASE_DROP_SHORT_OF_SIGHT along y on the
+/// start-of-tick positions? `behind_on_rescan` is the same rule for a troop. Measured on client 17.456: a side-1 Knight
+/// passed over an Evo Goblin Drill's building 5,543 behind it (the clip 5,500) for its tower, where a side-0 Valkyrie turned
+/// back for one 5,374 behind; a building past the clip was taken on 0 of 65 ticks, one as far ahead on 166. The reference
+/// engine clips every candidate but a crown tower, for every unit but a building.
+#[inline]
+fn building_clipped_behind(ctx: &TargetCtx, a: usize, c: usize) -> bool {
+    let e = ctx.ents;
+    if !ctx.calib.sight_clips_buildings() || e.kind[a] != EntityKind::Troop || e.kind[c] != EntityKind::Building {
+        return false;
+    }
+    let dy = e.pos[c].y as i64 - e.pos[a].y as i64;
+    let back = if e.team[a] == Team::Blue { -dy } else { dy };
+    let clip = sight_toward(ctx, a, c) as i64 + e.radius[a] as i64 + e.radius[c] as i64 - (CHASE_DROP_SHORT_OF_SIGHT as i64) * (crate::fixed::SUBTILE_PER_MILLITILE as i64);
+    back > clip.max(0)
+}
+
 /// targeting.CHASE_DROP_MEASURE: the measure of offset `d` (c - a) the chase-drop limit is compared with: max(|dx|,
 /// |dy|) under max_abs, |dy| under client15535_lane_dy.
 #[inline]
@@ -1366,6 +1384,10 @@ fn scan_with(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>, dropped: Option<
         } {
             continue;
         }
+        // targeting.SIGHT_CLIP_BEHIND = client172612006_buildings_too (`building_clipped_behind`).
+        if building_clipped_behind(ctx, a, c) {
+            continue;
+        }
         // targeting.MINIMUM_RANGE = client16402_edge_distance: never TAKE a target inside the minimum range.
         if inside_minimum_range(ctx, a, c) {
             continue;
@@ -1451,12 +1473,15 @@ pub fn enemy_in_wake_range(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) ->
 /// Under client172612006_hit_started (on the 17.456 table, `Calib::troop_hold_needs_hit_started`) a troop in its attack
 /// holds only once its hit has started (`troop_cycle_start`): on its cycle's first tick it keeps its target within its
 /// keep reach and past it rescans. On the older tables the arm plays as client_troop_in_attack.
+/// client172612006_hit_started_buildings_too reads the same for a building that shoots (not a crown tower).
 #[inline]
 fn holds_past_reach(ctx: &TargetCtx, a: usize) -> bool {
     #[cfg(not(clash_plant = "projectile_hold_while_walking"))]
     let scoped = matches!(
         ctx.calib.projectile_hold_scope,
-        crate::state::ProjectileHoldScope::ClientTroopInAttack | crate::state::ProjectileHoldScope::Client172612006HitStarted
+        crate::state::ProjectileHoldScope::ClientTroopInAttack
+            | crate::state::ProjectileHoldScope::Client172612006HitStarted
+            | crate::state::ProjectileHoldScope::Client172612006HitStartedBuildingsToo
     );
     #[cfg(clash_plant = "projectile_hold_while_walking")]
     let scoped = {
@@ -1464,7 +1489,12 @@ fn holds_past_reach(ctx: &TargetCtx, a: usize) -> bool {
         false // PLANT (regression): client_troop_in_attack still holds a walking troop's target past its keep reach.
     };
     let e = ctx.ents;
-    !scoped || e.kind[a] != EntityKind::Troop || (ctx.calib.attack_holds(e.attack_phase[a]) && !troop_cycle_start(ctx, a))
+    // targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started_buildings_too: a building that shoots too. Measured on
+    // client 17.456: idle with its target past its keep reach (an X-Bow's tower 13,342 off, reach 13,100) it took an enemy
+    // that came into its reach 7 of 7 times (two X-Bows, a Mortar), and at progress mod HitSpeed 0 or 50 it let go 4 of 4;
+    // later in its cycle it kept 2 of 2. The reference engine reads the same test for every attacker with a projectile.
+    let building = e.kind[a] == EntityKind::Building && ctx.calib.building_hold_needs_hit_started();
+    !scoped || !(e.kind[a] == EntityKind::Troop || building) || (ctx.calib.attack_holds(e.attack_phase[a]) && !troop_cycle_start(ctx, a))
 }
 
 /// targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started (`Calib::troop_hold_needs_hit_started`, the 17.456 table

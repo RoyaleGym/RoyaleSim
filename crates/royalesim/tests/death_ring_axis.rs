@@ -33,6 +33,12 @@
 //! spawner.DEATH_RING_DIRECTION = client15535_facing (client 15.535.29, 13 of 13, one Evo Battle Ram sliding along the
 //! bridge's edge at t1147 of sp-form-BattleRam-evo-s0): it lies at the degree of the walker's heading after its death
 //! tick, which a walk pushed off its line steps away from.
+//! spawner.DEATH_RING_DIRECTION = client172612006_start_of_tick (client 17.456, 25 of 25 Battle Rams dead of their own hit,
+//! the two pushed on that tick parting it from client15535_facing): a unit in its attack lays it along the heading the
+//! attack turned it to, from the points both stood on before the move. The recorded case: a Ram on (4844, 11927) at a Goblin
+//! Hut on (6500, 10500), pushed to (4811, 11927) as it hit, its Barbarians facing (193, -167), the pushed point's (195, -165).
+//! Plant `death_ring_from_moved_point`: `a_ram_pushed_on_its_hit_keeps_its_attacks_heading_under_client172612006_start_of_tick`
+//! goes red.
 // THE c4 FLIP (parity r66): this file's scenes were written on the engine before it, so they run its old arms
 // (common::config_pre_flip); each flipped key's own tests read both arms.
 mod common;
@@ -41,7 +47,8 @@ use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::formation::{octant_degree, rounded_degree, sin1024};
 use royalesim::move16402::normalize_to;
-use royalesim::state::{BattleState, DeathRingAxis, DeathRingDirection, DeathSpawnLayout, SpawnedFirstStep};
+use royalesim::card::CardDb;
+use royalesim::state::{BattleConfig, BattleState, CardTable, DeathRingAxis, DeathRingDirection, DeathSpawnLayout, SpawnedFirstStep};
 use royalesim::{EntityId, Team};
 
 /// Where the red right princess tower stands, native.
@@ -279,4 +286,57 @@ fn a_death_ring_lies_at_its_heading_octant_degree_under_client16402_heading_octa
         assert_eq!(sorted(&kids), ring(death, a, r, shift), "client16402_heading_octant128 from {start:?}: the ring is not at the heading {heading:?}'s octant degree {a}");
     }
     assert!(apart > 0, "precondition: no start point's heading rounds apart from its octant degree");
+}
+
+/// A red Battle Ram held on (4844, 11927) at a blue Goblin Hut on (6500, 10500), a red Giant held against its right side, on
+/// `table` under its client's arms with spawner.DEATH_RING_DIRECTION = `dir`: its Barbarians' headings on their first frame,
+/// and their midpoint.
+fn pushed_hit(table: CardTable, dir: DeathRingDirection) -> ((i32, i32), Vec<(i32, i32)>) {
+    let db = CardDb::load_table(table).expect("the table");
+    let calib = calib_for_table(&db);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = calib;
+    cfg.calib.death_ring_direction = dir;
+    let mut s = BattleState::new(0, cfg);
+    past_deploy_lockout(&mut s);
+    for k in [1, 2] {
+        s.scenario_set_tower_hp(Team::Blue, k, 0).expect("a princess tower down");
+    }
+    let at = |x: i32, y: i32| Vec2::new(x * K, y * K);
+    let hut = s.scenario_spawn_now(Team::Blue, "GoblinHut", at(6500, 10500), None).expect("the hut");
+    let (ram_at, giant_at) = (at(4844, 11927), at(6000, 12400));
+    let ram = s.scenario_spawn_now(Team::Red, "BattleRam", ram_at, None).expect("the Ram");
+    let giant = s.scenario_spawn_now(Team::Red, "Giant", giant_at, None).expect("the Giant");
+    for _ in 0..60 {
+        for (id, p) in [(hut, None), (giant, Some(giant_at)), (ram, Some(ram_at))] {
+            let top = s.entity(id).expect("held alive").max_hp;
+            assert!(s.debug_set_hp(id, top));
+            if let Some(p) = p {
+                assert!(s.debug_set_pos(id, p));
+            }
+        }
+        s.tick();
+        if s.entity(ram).is_none() {
+            let kids: Vec<(Vec2, Vec2)> = s.entities().filter(|e| e.card == "Barbarian").map(|e| (e.pos, e.facing)).collect();
+            assert_eq!(kids.len(), 2, "the scene drifted: {kids:?}");
+            let mid = ((kids[0].0.x + kids[1].0.x) / 2 / K, (kids[0].0.y + kids[1].0.y) / 2 / K);
+            return (mid, kids.iter().map(|k| (k.1.x, k.1.y)).collect());
+        }
+    }
+    panic!("the scene drifted: the Ram never hit the hut");
+}
+
+/// Plant: death_ring_from_moved_point.
+#[test]
+fn a_ram_pushed_on_its_hit_keeps_its_attacks_heading_under_client172612006_start_of_tick() {
+    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+        let (mid, new) = pushed_hit(table, DeathRingDirection::Client172612006StartOfTick);
+        assert_eq!(new, [(193, -167); 2], "{table:?}: the direction from where it stood as the tick began");
+        // NOT VACUOUS: pushed on that tick, it dies on another point, and client15535_facing reads the direction from there.
+        assert!(mid.0 < 4844, "the scene drifted: the Giant pushed the Ram nowhere ({mid:?})");
+        let (_, old) = pushed_hit(table, DeathRingDirection::Client15535Facing);
+        assert!(old.iter().all(|f| *f != (193, -167)), "client15535_facing: {old:?}");
+    }
+    let t16 = CardTable::Client160635007Nov03;
+    assert_eq!(pushed_hit(t16, DeathRingDirection::Client172612006StartOfTick), pushed_hit(t16, DeathRingDirection::Client15535Facing), "the 16.635 table");
 }

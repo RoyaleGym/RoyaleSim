@@ -521,9 +521,10 @@ pub fn enchant_bonus(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize) -
         let _ = calib.enchant_bonus_level;
         Some(ents.level[a]) // PLANT: the bonus scaled at the carrier's level.
     };
-    // A level-1 figure on the Rune Giant's ladder at `level`; a level the ladder does not hold (the carrier's, under
-    // carrier_level) keeps the level-1 figure, as an attack buff's pulse does.
+    // A level-1 figure on the Rune Giant's ladder at `level`; a level the Rune Giant is not played at (the carrier's, under
+    // carrier_level) keeps the level-1 figure.
     let scale = |base: i32| match level {
+        Some(l) if calib.enchant_bonus_level == EnchantBonusLevel::Carrier && cards.level_multiplier(s.card, l).is_err() => base,
         Some(l) => cards.scaled(s.card, l, base).unwrap_or(base),
         None => base,
     };
@@ -1040,7 +1041,7 @@ pub fn splash_passing(
     scratch: &mut Vec<u32>,
     pass: Option<(u32, bool, Option<EntityId>)>,
 ) {
-    splash_passing_sq(ents, hash, team, center, radius, hits_air, hits_ground, amount, crown_pct, rounding, out, scratch, pass, None);
+    splash_passing_sq(ents, hash, team, center, radius, hits_air, hits_ground, amount, crown_pct, rounding, out, scratch, pass, None, false);
 }
 
 /// `splash_passing`, a crown tower reached by its square when `crown_square` is set, its half-side spells.CROWN_SQUARE_HALF_SIDE's
@@ -1049,6 +1050,12 @@ pub fn splash_passing(
 /// `in_crown_square`). Measured on client 16.635 (parity r95, the oracle's il-mg-16635 set: an Ice Wizard's splash 2617 from a
 /// princess tower's centre and 1293 from its square took it and slowed it, 4 battles; 5 first divergences). PLANT (regression)
 /// troop_splash_crown_disc: the new arm still reaches it by the disc.
+///
+/// `building_square` (combat.TROOP_SPLASH_BUILDING_REACH = client172612006_square_strict, `Calib::splash_building_square`): an
+/// ordinary building is reached by its square too, half-side its collision radius, strictly. Measured on client 17.456: a
+/// Hero Ice Wizard's shot landing 2,768 from a Goblin Hut's centre (past 1500 + 1000) and 1,396 from its square took its 143
+/// off it, a Skeleton Dragon's 2,223 from a Cannon's and 1,450 from its square its 241, and a Wizard's 1,595 from a Cannon's
+/// square nothing.
 #[allow(clippy::too_many_arguments)]
 pub fn splash_passing_sq(
     ents: &Entities,
@@ -1065,6 +1072,7 @@ pub fn splash_passing_sq(
     scratch: &mut Vec<u32>,
     pass: Option<(u32, bool, Option<EntityId>)>,
     crown_square: Option<crate::state::CrownSquareHalfSide>,
+    building_square: bool,
 ) {
     #[cfg(clash_plant = "troop_splash_crown_disc")]
     let crown_square: Option<crate::state::CrownSquareHalfSide> = {
@@ -1076,6 +1084,7 @@ pub fn splash_passing_sq(
         Some(r) => hash.max_radius().max(crate::spell::crown_square_corner(r, hash.max_radius())),
         None => hash.max_radius(),
     };
+    let broad = if building_square { broad.max(hash.max_radius() * 1415 / 1000 + 1) } else { broad };
     hash.neighbours_within(ents, center, radius + broad, scratch);
     let mut kept = 0usize;
     for i in 0..scratch.len() {
@@ -1097,6 +1106,8 @@ pub fn splash_passing_sq(
         }
         let reached = if let (Some(r), true) = (crown_square, ents.kind[v].is_crown_tower()) {
             crate::spell::in_crown_square_half(center, ents.pos[v], crate::spell::crown_square_half(r, ents, v), radius)
+        } else if building_square && ents.kind[v] == EntityKind::Building {
+            crate::spell::in_square(center, ents.pos[v], ents.radius[v], radius)
         } else {
             in_range_edge(center, ents.pos[v], radius, ents.radius[v])
         };
@@ -1338,7 +1349,13 @@ fn attack_step_progress(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize
     // the cycle restarts has remainder exactly 50 (Knight 1250 % 1200, Prince
     // 1450 % 1400, Musketeer 1050 % 1000), which is "not started" and lets the
     // range gate cancel (combat.ATTACK_CYCLE's boundary note).
-    let hit_started = progress % hs > calib.tick_ms;
+    // combat.HIT_STARTED_FLAG = client172612006_cleared_by_hit: nor is one under way on the step after a hit (`phase`
+    // Cooldown, which the hit's own step leaves), however far that step ran past it. At 50 a step a hit leaves at most 50,
+    // so both readings agree; a raged Berserker's 150 a step can leave 100. Measured on client 17.456: 8 of 8 raged
+    // Berserkers whose target had stepped out of reach as such a hit landed stopped and walked after it (one hit at progress
+    // 4,900 of 600 a swing, its target then 2,056 off against a reach of 2,000: progress 0 on the next tick), and 18 of 18
+    // past reach later in the swing ran on. The reference engine writes the flag after each step and clears it at the hit.
+    let hit_started = progress % hs > calib.tick_ms && !(calib.hit_clears_started() && phase == AttackPhase::Cooldown);
     if !(in_range || hit_started) {
         return idle(load);
     }
@@ -2166,7 +2183,7 @@ pub fn fire(
         if !void {
             let from = dmg.hits.len();
             let crown_square = (calib.troop_splash_crown_reach == crate::state::TroopSplashCrownReach::Client16635CrownSquareStrict).then_some(calib.crown_square_half_side);
-            splash_passing_sq(ents, hash, ents.team[a], centre, splash_r, card.attacks_air, card.attacks_ground, amount, pct, calib.crown_rounding, dmg, scratch, Some((tick, true, Some(target))), crown_square);
+            splash_passing_sq(ents, hash, ents.team[a], centre, splash_r, card.attacks_air, card.attacks_ground, amount, pct, calib.crown_rounding, dmg, scratch, Some((tick, true, Some(target))), crown_square, calib.splash_building_square());
             add_splash_bonus(ents, calib, &mut dmg.hits[from..], direct, target);
             apply_attack_buff(ents, calib, direct_buff, atk_pulse, (ents.level[a], card.attack_buff_first), target, scratch, fx);
         }
@@ -3324,7 +3341,7 @@ pub fn step_projectiles(
         if p.splash > 0 && !caught_splash {
             let from = dmg.hits.len();
             let crown_square = (calib.troop_splash_crown_reach == crate::state::TroopSplashCrownReach::Client16635CrownSquareStrict).then_some(calib.crown_square_half_side);
-            splash_passing_sq(ents, hash, p.team, p.aim, p.splash, p.hits_air, p.hits_ground, p.damage, p.crown_pct, rounding, dmg, scratch, Some((tick, true, Some(p.target))), crown_square);
+            splash_passing_sq(ents, hash, p.team, p.aim, p.splash, p.hits_air, p.hits_ground, p.damage, p.crown_pct, rounding, dmg, scratch, Some((tick, true, Some(p.target))), crown_square, calib.splash_building_square());
             // AN EVO BOMBER'S LATER LANDING spares every unit the throw's earlier landings hit (card.rs `BounceDef`).
             #[cfg(not(clash_plant = "bounce_rehits"))]
             if let Some(b) = p.bounce.as_ref().filter(|b| !b.hit.is_empty()) {

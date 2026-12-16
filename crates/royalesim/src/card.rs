@@ -16843,8 +16843,8 @@ impl CardDb {
     /// every shipped index equals the owner's rarity RelativeLevel and every spawned
     /// unit is Common, so `level - own + ix + theirs == level`. OPEN: carry the
     /// column (tools/extract_cards.py `spawner.level_index`) and pass it here as the
-    /// Goblin Barrel path does. Err if that level does not exist for the unit's rarity:
-    /// never clamped.
+    /// Goblin Barrel path does. Err if that level is not on the unit's own ladder
+    /// (`ladder_multiplier`): never clamped.
     pub fn unit_level(&self, owner: u16, unit: u16, level_index: Option<i32>, level: i32) -> Result<i32, String> {
         if unit == u16::MAX {
             return Err(format!("{}: spawned unit unresolved (the card was rejected after its push)", self.get(owner).name));
@@ -16859,7 +16859,12 @@ impl CardDb {
                 level - own + ix + theirs
             }
         };
-        self.level_multiplier(unit, out)?;
+        // On the unit's own ladder (`scaled`): `level` may be an entity's current one, below the range the unit's card is
+        // played at. A play's levels are held to the cards' ranges down the whole chain by `check_levels`.
+        #[cfg(not(clash_plant = "entity_level_card_range"))]
+        self.ladder_multiplier(unit, out).map_err(|e| self.level_multiplier(unit, out).err().unwrap_or(e))?;
+        #[cfg(clash_plant = "entity_level_card_range")]
+        self.level_multiplier(unit, out)?; // PLANT (regression): a de-leveled champion's unit is refused, and the battle aborts.
         Ok(out)
     }
 
@@ -17555,10 +17560,18 @@ impl CardDb {
         Ok(Self::scale(base, m))
     }
 
-    /// A level-1 stat at a unified level. Truncating integer division -- see
-    /// module doc.
+    /// A level-1 stat at a unified level, on the record's own ladder (`ladder_multiplier`). Truncating integer division
+    /// -- see module doc.
+    ///
+    /// NOT BOUNDED BY THE LEVELS THE CARD IS PLAYED AT. An entity's CURRENT level can stand below them: an Evo Electro
+    /// Giant's pulse takes a level-11 champion to 10 and on down (`DelevelPulseDef`), and what he then hits, casts, spawns
+    /// and leaves is read here at that level. A level is held to the card's range where it is taken, by a deck entry, a
+    /// play or a setup spawn (`check_levels`, `check_play_level`, `level_multiplier`).
     pub fn scaled(&self, idx: u16, level: i32, base: i32) -> Result<i32, String> {
-        let m = self.level_multiplier(idx, level)?;
+        #[cfg(not(clash_plant = "entity_level_card_range"))]
+        let m = self.ladder_multiplier(idx, level)?;
+        #[cfg(clash_plant = "entity_level_card_range")]
+        let m = self.level_multiplier(idx, level)?; // PLANT (regression): a de-leveled champion's hit aborts the battle.
         #[cfg(clash_plant = "pow11_level")]
         {
             // PLANT: the folklore 1.1^(L-1) scaling, in integers.
@@ -17572,8 +17585,8 @@ impl CardDb {
         Ok(Self::scale(base, m))
     }
 
-    /// `scaled` on the record's own ladder (`ladder_multiplier`): a stat at a unified level the record's ladder has,
-    /// whether or not the CARD is played there.
+    /// `scaled`, under the name the de-level reads it by: a stat at a unified level the record's ladder has, whether or
+    /// not the CARD is played there.
     pub fn ladder_scaled(&self, idx: u16, level: i32, base: i32) -> Result<i32, String> {
         Ok(Self::scale(base, self.ladder_multiplier(idx, level)?))
     }

@@ -1059,6 +1059,10 @@ pub struct Calib {
     /// is the old arm, `Kept`, what a battle saved before it ran.
     #[serde(default = "life_state_aim_on_hold_default")]
     pub life_state_aim_on_hold: LifeStateAimOnHold,
+    /// spawner.LIFE_STATE_AIM_FILTER (`life_waker_edge`): which enemies wake a Goblin Hut and are its waves' aim. Added
+    /// after SNAPSHOT_FORMAT 20; the default is the old arm, `EveryEnemy`, what a battle saved before it ran.
+    #[serde(default = "life_state_aim_filter_default")]
+    pub life_state_aim_filter: LifeStateAimFilter,
     /// spawner.ABILITY_UNIT_FIRST_UPDATE (`phase_spawn`): whether the unit a hero's button puts down takes an update on
     /// the tick it is created. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm, what a battle saved before
     /// it ran.
@@ -1566,6 +1570,10 @@ pub struct Calib {
     /// 20; the `default` is the old arm, `DropTick`.
     #[serde(default = "chase_rescan_pass_over_default")]
     pub chase_rescan_pass_over: ChaseRescanPassOver,
+    /// targeting.SIGHT_CLIP_BEHIND (target.rs `scan_with`): whether a troop's scan also passes over a building far behind
+    /// it. Added after SNAPSHOT_FORMAT 20; the default is the old arm, `TroopsOnly`, what a battle saved before it ran.
+    #[serde(default = "sight_clip_behind_default")]
+    pub sight_clip_behind: SightClipBehind,
     /// combat.DIRECT_HIT_BUFF_COUNTDOWN (combat.rs, an instant hit's buff): whether the buff an instant hit lands (no
     /// projectile carries it) is counted down on its landing tick. Added after SNAPSHOT_FORMAT 20; the `default` is the old
     /// arm, `ResolveLanding`.
@@ -1960,6 +1968,10 @@ pub struct Calib {
     pub attack_range_rule: AttackRangeRule,
     /// combat.ATTACK_CYCLE: the measured progress counter or the old windup.
     pub attack_cycle: AttackCycle,
+    /// combat.HIT_STARTED_FLAG (combat.rs `attack_step_progress`): whether a swing whose last step landed its hit is under
+    /// way. Added after SNAPSHOT_FORMAT 20; the default is the old arm, `ProgressAlone`, what a battle saved before it ran.
+    #[serde(default = "hit_started_flag_default")]
+    pub hit_started_flag: HitStartedFlag,
     /// charge.CHARGED_HIT_TIMING: the charged snap.
     pub charged_hit_timing: ChargedHitTiming,
     /// combat.PROJECTILE_LAUNCH: where a projectile is born and when it first steps.
@@ -2168,6 +2180,10 @@ pub struct Calib {
     /// combat.TROOP_SPLASH_CROWN_REACH (a unit's splash on a crown tower, combat.rs `splash_passing_sq`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub troop_splash_crown_reach: TroopSplashCrownReach,
+    /// combat.TROOP_SPLASH_BUILDING_REACH (a unit's splash on an ordinary building, combat.rs `splash_passing_sq`). Added
+    /// after SNAPSHOT_FORMAT 20; the default is the old arm, `Disc`, what a battle saved before it ran.
+    #[serde(default = "troop_splash_building_reach_default")]
+    pub troop_splash_building_reach: TroopSplashBuildingReach,
     /// placement.BUILDING_TERRITORY (a building's territory, `deploy_rule`, `building_placement`). Added after SNAPSHOT_FORMAT 20;
     /// the default is the old arm, `OwnHalf`, what a battle saved before it ran.
     #[serde(default = "building_territory_default")]
@@ -2200,6 +2216,11 @@ pub struct Calib {
     /// hide.DRILL_LINE_TEST (an Evo Goblin Drill's line test, `drill_pass`, Scratch::drill_line_hp). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub drill_line_test: DrillLineTest,
+    /// hide.DRILL_PENDING_LINE (whether an Evo Goblin Drill's building tests its line on the shots flying at it too,
+    /// `drill_pass`, Scratch::drill_pending). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
+    /// `HitpointsAlone`, what a battle saved before it ran.
+    #[serde(default = "drill_pending_line_default")]
+    pub drill_pending_line: DrillPendingLine,
     /// hide.DRILL_DIG_POINT (an Evo Goblin Drill's dig point, `drill_pass`, DrillRun::from). Added after SNAPSHOT_FORMAT
     /// 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub drill_dig_point: DrillDigPoint,
@@ -2656,12 +2677,102 @@ impl Calib {
     #[inline]
     pub fn troop_hold_needs_hit_started(&self) -> bool {
         #[cfg(not(clash_plant = "troop_hold_ignores_hit_started"))]
-        let on = self.projectile_hold_scope == ProjectileHoldScope::Client172612006HitStarted && self.card_table.is_client_17456();
+        let on = matches!(
+            self.projectile_hold_scope,
+            ProjectileHoldScope::Client172612006HitStarted | ProjectileHoldScope::Client172612006HitStartedBuildingsToo
+        ) && self.card_table.is_client_17456();
         #[cfg(clash_plant = "troop_hold_ignores_hit_started")]
         let on = {
             let _ = self.projectile_hold_scope;
             false // PLANT: the new arm's troop holds to + 500 at every cycle position, as client_troop_in_attack.
         };
+        on
+    }
+
+    /// Does a building that shoots hold its target past its keep reach only while it is in its attack with its hit started
+    /// (targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started_buildings_too on a table of the 17.456 client)? Idle,
+    /// or on its cycle's first tick, it then rescans past its keep reach (target.rs `holds_past_reach`). Otherwise, and on
+    /// the older tables, a building holds to + 500 on every tick. The crown towers keep targeting.TOWER_HOLD_HIT_STARTED.
+    #[inline]
+    pub fn building_hold_needs_hit_started(&self) -> bool {
+        #[cfg(not(clash_plant = "building_holds_idle"))]
+        let on = self.projectile_hold_scope == ProjectileHoldScope::Client172612006HitStartedBuildingsToo && self.card_table.is_client_17456();
+        #[cfg(clash_plant = "building_holds_idle")]
+        let on = false; // PLANT (regression): the new arm's building still holds to + 500 on every tick.
+        on
+    }
+
+    /// Does a Goblin Hut's pass leave out an enemy no attacker could take (spawner.LIFE_STATE_AIM_FILTER =
+    /// client172612006_acquirable on a table of the 17.456 client; `life_waker_edge`)?
+    #[inline]
+    pub fn life_aim_acquirable_only(&self) -> bool {
+        self.life_state_aim_filter == LifeStateAimFilter::Client172612006Acquirable && self.card_table.is_client_17456()
+    }
+
+    /// Does a unit's splash reach an ordinary building by its square (combat.TROOP_SPLASH_BUILDING_REACH =
+    /// client172612006_square_strict on a table of the 17.456 client; combat.rs `splash_passing_sq`)?
+    #[inline]
+    pub fn splash_building_square(&self) -> bool {
+        #[cfg(not(clash_plant = "troop_splash_building_disc"))]
+        let on = self.troop_splash_building_reach == TroopSplashBuildingReach::Client172612006SquareStrict && self.card_table.is_client_17456();
+        #[cfg(clash_plant = "troop_splash_building_disc")]
+        let on = false; // PLANT (regression): the new arm still reaches a building by the disc.
+        on
+    }
+
+    /// Does an Evo Goblin Drill's building test its line on the shots flying at it too (hide.DRILL_PENDING_LINE =
+    /// client172612006_pending_damage_too on a table of the 17.456 client; `drill_pass`)?
+    #[inline]
+    pub fn drill_reads_pending(&self) -> bool {
+        #[cfg(not(clash_plant = "drill_pending_unread"))]
+        let on = self.drill_pending_line == DrillPendingLine::Client172612006PendingDamageToo && self.card_table.is_client_17456();
+        #[cfg(clash_plant = "drill_pending_unread")]
+        let on = false; // PLANT (regression): the new arm's building is held until its hitpoints reach the line.
+        on
+    }
+
+    /// Does a troop's scan pass over an ordinary building far behind it (targeting.SIGHT_CLIP_BEHIND =
+    /// client172612006_buildings_too on a table of the 17.456 client; target.rs `scan_with`)?
+    #[inline]
+    pub fn sight_clips_buildings(&self) -> bool {
+        #[cfg(not(clash_plant = "sight_clip_takes_buildings"))]
+        let on = self.sight_clip_behind == SightClipBehind::Client172612006BuildingsToo && self.card_table.is_client_17456();
+        #[cfg(clash_plant = "sight_clip_takes_buildings")]
+        let on = false; // PLANT (regression): the new arm's troop still turns back for a building past the clip.
+        on
+    }
+
+    /// Does the hit that ends a swing leave none under way, however far its step ran past it (combat.HIT_STARTED_FLAG =
+    /// client172612006_cleared_by_hit on a table of the 17.456 client; combat.rs `attack_step_progress`)?
+    #[inline]
+    pub fn hit_clears_started(&self) -> bool {
+        #[cfg(not(clash_plant = "hit_overshoot_starts_swing"))]
+        let on = self.hit_started_flag == HitStartedFlag::Client172612006ClearedByHit && self.card_table.is_client_17456();
+        #[cfg(clash_plant = "hit_overshoot_starts_swing")]
+        let on = false; // PLANT (regression): the new arm still reads a raged hit's overshoot as a swing under way.
+        on
+    }
+
+    /// Does a unit in its attack lay its death ring along the heading its last attack tick turned it to
+    /// (spawner.DEATH_RING_DIRECTION = client172612006_start_of_tick on a table of the 17.456 client; `phase_reap`)?
+    #[inline]
+    pub fn ring_keeps_attack_heading(&self) -> bool {
+        #[cfg(not(clash_plant = "death_ring_from_moved_point"))]
+        let on = self.death_ring_direction == DeathRingDirection::Client172612006StartOfTick && self.card_table.is_client_17456();
+        #[cfg(clash_plant = "death_ring_from_moved_point")]
+        let on = false; // PLANT (regression): the new arm still reads the direction from the point the move left it on.
+        on
+    }
+
+    /// Do the units left by a death a kamikaze's own hit caused see that kamikaze in their creation-tick target pass
+    /// (targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen on a table of the 17.456 client; `phase_reap`,
+    /// `materialise_released`)?
+    #[inline]
+    pub fn newborn_sees_kamikaze(&self) -> bool {
+        #[cfg(not(clash_plant = "newborn_misses_kamikaze"))]
+        let on = self.newborn_first_target == NewbornFirstTarget::Client172612006KamikazeSeen && self.card_table.is_client_17456();
+        #[cfg(clash_plant = "newborn_misses_kamikaze")]
+        let on = false; // PLANT (regression): the new arm's newborn finds the kamikaze gone.
         on
     }
 }
@@ -3736,6 +3847,26 @@ fn life_state_aim_on_hold_default() -> LifeStateAimOnHold {
 
 fn life_state_aim_repick_default() -> LifeStateAimRepick {
     LifeStateAimRepick::OnWave
+}
+
+fn life_state_aim_filter_default() -> LifeStateAimFilter {
+    LifeStateAimFilter::EveryEnemy
+}
+
+fn troop_splash_building_reach_default() -> TroopSplashBuildingReach {
+    TroopSplashBuildingReach::Disc
+}
+
+fn drill_pending_line_default() -> DrillPendingLine {
+    DrillPendingLine::HitpointsAlone
+}
+
+fn sight_clip_behind_default() -> SightClipBehind {
+    SightClipBehind::TroopsOnly
+}
+
+fn hit_started_flag_default() -> HitStartedFlag {
+    HitStartedFlag::ProgressAlone
 }
 
 fn mana_triple_after_overtime_s_default() -> i32 {
@@ -4894,9 +5025,9 @@ calib_enum!(
     /// combat.DASH_STAND_KNOCK -- what a knockback does to a dasher's stand before its dash (state.rs `phase_path16402_for`'s
     /// pushback tick and dash block, Entities::dash_paused).
     DashStandKnock {
-        /// The engine before parity r120: the push ends the stand, and a new one counts from 0 after the knock.
+        /// The engine's: the push ends the stand, and a new one counts from 0 after the knock.
         StandEnds = "stand_ends",
-        /// Client 17.456 (parity r120, 7 of 7 knocked stands: two Boss Bandits, two Bandits, three Mega Knights): the stand's ms count runs on
+        /// Client 17.456 (7 of 7 knocked stands: two Boss Bandits, two Bandits, three Mega Knights): the stand's ms count runs on
         /// through the knock; the dash leaves on the first tick after it that the count has reached DashCooldown, and a count
         /// reached during the knock has spent the Bandits' still first tick there. Runs on combat.DASH_STAND_CLOCK =
         /// client16635_hit_speed_scaled's count and combat.DASH_STAND_STUN_HOLD's pause.
@@ -4907,10 +5038,10 @@ calib_enum!(
     /// combat.CAGE_CAPTIVE_DRAG -- how an Evo Goblin Cage moves the troop it holds, from the grab to the put on its point
     /// (state.rs `cage_pass`).
     CageCaptiveDrag {
-        /// The engine before parity r119: pinned where it was grabbed, then CAPTURE_DRAG_PER_10000's shares of the grab
+        /// The engine's: pinned where it was grabbed, then CAPTURE_DRAG_PER_10000's shares of the grab
         /// distance plus CAGE_DRAG_EXTRA along the line from there. No contact moves it.
         PinnedFittedShares = "pinned_fitted_shares",
-        /// Client 17.456 (parity r119): the hold sets no point, so contact moves the captive; each drag step is an eased
+        /// Client 17.456: the hold sets no point, so contact moves the captive; each drag step is an eased
         /// share of its distance from the cage's pull centre at the capture, from where it stands toward the cage's point.
         Client172612006PullCentre = "client172612006_pull_centre",
     }
@@ -5707,6 +5838,17 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// hide.DRILL_PENDING_LINE -- whether an Evo Goblin Drill's building also tests its next hide line on its hitpoints less
+    /// the damage of the shots flying at it (state.rs `drill_pass`, Scratch::drill_pending).
+    DrillPendingLine {
+        /// The engine's: it tests its hitpoints alone.
+        HitpointsAlone = "hitpoints_alone",
+        /// Client 17.456, on its tables alone (`Calib::drill_reads_pending`): while those hitpoints would reach the line it
+        /// stays up and nobody may take or keep it as a target, from the second tick after the launch.
+        Client172612006PendingDamageToo = "client172612006_pending_damage_too",
+    }
+);
+calib_enum!(
     /// combat.PINGPONG_CLOCK -- how a pingpong throw's clock runs (combat.rs `step_straight`'s pingpong branch,
     /// `Straight::rate_ms`; the thrower is held while it is out, `throwers_out`).
     PingpongClock {
@@ -6327,6 +6469,11 @@ calib_enum!(
         /// reach 3,775, took a Knight 2,793 off), kept 421 of 423 later in the cycle. On the older tables it plays as
         /// client_troop_in_attack.
         Client172612006HitStarted = "client172612006_hit_started",
+        /// client172612006_hit_started, with buildings: on the 17.456 table (`Calib::building_hold_needs_hit_started`) a
+        /// building that shoots holds past its keep reach only while it is in its attack with its hit started. Idle, or on
+        /// its cycle's first tick, it rescans, so an X-Bow whose tower stands past its reach takes the first enemy that
+        /// comes into it.
+        Client172612006HitStartedBuildingsToo = "client172612006_hit_started_buildings_too",
     }
 );
 
@@ -9127,6 +9274,16 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// targeting.SIGHT_CLIP_BEHIND -- see target.rs `scan_with`: what a troop's scan passes over behind it, toward its own side,
+    /// past SightRange + both radii - 1000 along y.
+    SightClipBehind {
+        /// The engine's: troops alone (targeting.CHASE_RESCAN_PASS_OVER); a building in sight is taken wherever it stands.
+        TroopsOnly = "troops_only",
+        /// Client 17.456, on its tables alone (`Calib::sight_clips_buildings`): an ordinary building too.
+        Client172612006BuildingsToo = "client172612006_buildings_too",
+    }
+);
+calib_enum!(
     /// spawner.FIRST_STEP_DYING_CONTACT -- see `phase_path16402_for`: under spawner.FIRST_STEP_DYING_BODIES =
     /// client16402_seen a unit's creation-tick first update meets the units dying on its tick (the doomed in the pass,
     /// the Reap's dead that released nothing); this says whether they push it. Read only under that arm.
@@ -9511,6 +9668,10 @@ calib_enum!(
         /// recorded tick 114.1 and its target 116 (`Client15535WalkStep` lost 232 hp there); the 12 other walking deaths
         /// stepped along their heading, each ring within 1 degree of its death tick's step.
         Client15535Facing = "client15535_facing",
+        /// Client 17.456, on its tables alone (`Calib::ring_keeps_attack_heading`): as client15535_facing, and a unit in its attack
+        /// on its death tick lays it along the heading that tick's attack turned it to, from the points both stood on before
+        /// the tick's move, not from where the move's push left it. The ring's centre stays its point after the move.
+        Client172612006StartOfTick = "client172612006_start_of_tick",
     }
 );
 calib_enum!(
@@ -9835,6 +9996,10 @@ calib_enum!(
         /// differs on the landing shot (sp-form-Tombstone-hero-nopress-s0 t242: a tower shot killed the nearest on the
         /// emission's tick, the client's newborn took the Knight).
         Client15535TickSurvivors = "client15535_tick_survivors",
+        /// client15535_tick_survivors, and on a table of client 17.456 (`Calib::newborn_sees_kamikaze`) the units left by a
+        /// death a kamikaze's own hit caused (a Goblin Hut a Battle Ram broke) still see that kamikaze in their creation-tick
+        /// target pass: it dies of its hit after what it struck.
+        Client172612006KamikazeSeen = "client172612006_kamikaze_seen",
     }
 );
 calib_enum!(
@@ -10590,6 +10755,18 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// spawner.LIFE_STATE_AIM_FILTER -- which enemies a Goblin Hut's pass counts (`life_waker_edge`): they wake it, and one of
+    /// them is its waves' aim.
+    LifeStateAimFilter {
+        /// The engine's: every enemy troop and building in reach but one under ground, a rider and a crown tower.
+        EveryEnemy = "every_enemy",
+        /// Client 17.456, on its tables alone (`Calib::life_aim_acquirable_only`): not one no attacker could take, a unit
+        /// still inside targeting.SPAWNED_UNIT_ACQUIRE_DELAY (a death's newborn before its 8th frame) or an invisible one
+        /// (target.rs `invisible_at`).
+        Client172612006Acquirable = "client172612006_acquirable",
+    }
+);
+calib_enum!(
     /// spawner.ABILITY_UNIT_FIRST_UPDATE -- whether the unit a hero's button puts down (`fire_ability`,
     /// AbilityEffect::SpawnAhead: the Hero Musketeer's turret) takes an update on the tick it is created (`phase_spawn`,
     /// the unit's PendingSpawn carrying `action_made`). A unit a play or a scenario puts down is not this key's, nor is
@@ -11042,6 +11219,18 @@ calib_enum!(
         /// other victim by the disc. 5 first divergences: an Ice Wizard's splash 2617 from a princess tower's centre (past
         /// 1500 + 1000), 1293 from its square, took it and slowed it in the client.
         Client16635CrownSquareStrict = "client16635_crown_square_strict",
+    }
+);
+calib_enum!(
+    /// combat.TROOP_SPLASH_BUILDING_REACH -- how a unit's shot or strike splash (combat.rs `splash_passing_sq`) reaches an
+    /// ordinary building.
+    TroopSplashBuildingReach {
+        /// The engine's: by the disc, the centre distance at most the splash's radius plus the building's.
+        Disc = "disc",
+        /// Client 17.456, on its tables alone (`Calib::splash_building_square`): by the square of half-side its collision radius,
+        /// the distance from the splash's centre to it strictly below the splash's radius, as spells.BUILDING_SPELL_REACH
+        /// reaches it. A troop keeps the disc.
+        Client172612006SquareStrict = "client172612006_square_strict",
     }
 );
 calib_enum!(
@@ -12701,7 +12890,7 @@ calib_enum!(
         /// Client 16.402: after the capture it strikes every enemy that comes within its reach, each once, up to the
         /// release; the capture stays R + 2's.
         Client16402RollingStrikes = "client16402_rolling_strikes",
-        /// Client 17.456 (parity r121): on every tick from its first step the ball tests its reach from the point it stands on
+        /// Client 17.456: on every tick from its first step the ball tests its reach from the point it stands on
         /// BEFORE that tick's step (and once more on its end point) and hangs the hit's buff, once, on each enemy it finds;
         /// the damage lands on the next tick, wherever the victim or the ball is then. Who is captured is unchanged.
         Client172612006BuffsThenStrikes = "client172612006_buffs_then_strikes",
@@ -13290,6 +13479,17 @@ calib_enum!(
         /// The earlier engine: a LoadTime windup, the hit, then HitSpeed - LoadTime
         /// of cooldown. Refuted on every live first hit; kept runnable.
         WindupLoadTime = "windup_load_time",
+    }
+);
+calib_enum!(
+    /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
+    /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
+    HitStartedFlag {
+        /// The engine's: while its progress mod HitSpeed is past one tick, whatever its last step did.
+        ProgressAlone = "progress_alone",
+        /// Client 17.456, on its tables alone (`Calib::hit_clears_started`): not on the step after one that landed its hit, however
+        /// far that step ran past the hit.
+        Client172612006ClearedByHit = "client172612006_cleared_by_hit",
     }
 );
 calib_enum!(
@@ -13902,6 +14102,7 @@ impl Calib {
             life_state_first_look_aim: pick(&v, &["spawner", "LIFE_STATE_FIRST_LOOK_AIM", "value"], LifeStateFirstLookAim::from_calibration_name)?,
             life_state_aim_on_hold: pick(&v, &["spawner", "LIFE_STATE_AIM_ON_HOLD", "value"], LifeStateAimOnHold::from_calibration_name)?,
             life_state_aim_repick: pick(&v, &["spawner", "LIFE_STATE_AIM_REPICK", "value"], LifeStateAimRepick::from_calibration_name)?,
+            life_state_aim_filter: pick(&v, &["spawner", "LIFE_STATE_AIM_FILTER", "value"], LifeStateAimFilter::from_calibration_name)?,
             ability_unit_first_update: pick(&v, &["spawner", "ABILITY_UNIT_FIRST_UPDATE", "value"], AbilityUnitFirstUpdate::from_calibration_name)?,
             waited_press_cast: pick(&v, &["status", "WAITED_PRESS_CAST", "value"], WaitedPressCast::from_calibration_name)?,
             dash_chain_cooldown_ms: dash_chain_cooldown(&v)?,
@@ -14037,6 +14238,7 @@ impl Calib {
             first_step_dying_contact: pick(&v, &["spawner", "FIRST_STEP_DYING_CONTACT", "value"], FirstStepDyingContact::from_calibration_name)?,
             chain_landed_body: pick(&v, &["movement", "CHAIN_LANDED_BODY", "value"], ChainLandedBody::from_calibration_name)?,
             chase_rescan_pass_over: pick(&v, &["targeting", "CHASE_RESCAN_PASS_OVER", "value"], ChaseRescanPassOver::from_calibration_name)?,
+            sight_clip_behind: pick(&v, &["targeting", "SIGHT_CLIP_BEHIND", "value"], SightClipBehind::from_calibration_name)?,
             direct_hit_buff_countdown: pick(&v, &["combat", "DIRECT_HIT_BUFF_COUNTDOWN", "value"], DirectHitBuffCountdown::from_calibration_name)?,
             soul_point_base: pick(&v, &["spawner", "SOUL_POINT_BASE", "value"], SoulPointBase::from_calibration_name)?,
             walking_keep_reach: pick(&v, &["targeting", "WALKING_KEEP_REACH", "value"], WalkingKeepReach::from_calibration_name)?,
@@ -14191,6 +14393,7 @@ impl Calib {
             lane_id_based_deploy_sequence: globals_bool("LOGIC_LANE_ID_BASED_DEPLOY_SEQUENCE")?,
             attack_range_rule: pick(&v, &["targeting", "ATTACK_RANGE_RULE", "value"], AttackRangeRule::from_calibration_name)?,
             attack_cycle: pick(&v, &["combat", "ATTACK_CYCLE", "value"], AttackCycle::from_calibration_name)?,
+            hit_started_flag: pick(&v, &["combat", "HIT_STARTED_FLAG", "value"], HitStartedFlag::from_calibration_name)?,
             charged_hit_timing: pick(&v, &["charge", "CHARGED_HIT_TIMING", "value"], ChargedHitTiming::from_calibration_name)?,
             projectile_launch: pick(&v, &["combat", "PROJECTILE_LAUNCH", "value"], ProjectileLaunch::from_calibration_name)?,
             launch_past_target: pick(&v, &["combat", "LAUNCH_PAST_TARGET", "value"], LaunchPastTarget::from_calibration_name)?,
@@ -14246,6 +14449,7 @@ impl Calib {
             ice_release_attack: pick(&v, &["status", "ICE_RELEASE_ATTACK", "value"], IceReleaseAttack::from_calibration_name)?,
             tunnel_shot: pick(&v, &["hide", "TUNNEL_SHOT", "value"], TunnelShot::from_calibration_name)?,
             troop_splash_crown_reach: pick(&v, &["combat", "TROOP_SPLASH_CROWN_REACH", "value"], TroopSplashCrownReach::from_calibration_name)?,
+            troop_splash_building_reach: pick(&v, &["combat", "TROOP_SPLASH_BUILDING_REACH", "value"], TroopSplashBuildingReach::from_calibration_name)?,
             building_territory: pick(&v, &["placement", "BUILDING_TERRITORY", "value"], BuildingTerritory::from_calibration_name)?,
             grounded_flier_body: pick(&v, &["movement", "GROUNDED_FLIER_BODY", "value"], GroundedFlierBody::from_calibration_name)?,
             ice_cube_replan: pick(&v, &["pathfinding", "ICE_CUBE_REPLAN", "value"], IceCubeReplan::from_calibration_name)?,
@@ -14341,6 +14545,7 @@ impl Calib {
             evo_witch_wave_spawn_speed: pick(&v, &["spawner", "EVO_WITCH_WAVE_SPAWN_SPEED", "value"], EvoWitchWaveSpawnSpeed::from_calibration_name)?,
             drill_dig_point: pick(&v, &["hide", "DRILL_DIG_POINT", "value"], DrillDigPoint::from_calibration_name)?,
             drill_line_test: pick(&v, &["hide", "DRILL_LINE_TEST", "value"], DrillLineTest::from_calibration_name)?,
+            drill_pending_line: pick(&v, &["hide", "DRILL_PENDING_LINE", "value"], DrillPendingLine::from_calibration_name)?,
             pingpong_clock: pick(&v, &["combat", "PINGPONG_CLOCK", "value"], PingpongClock::from_calibration_name)?,
             cube_loss_wait: pick(&v, &["combat", "CUBE_LOSS_WAIT", "value"], CubeLossWait::from_calibration_name)?,
             mount_buffs_on_clock: pick(&v, &["rider", "MOUNT_BUFFS_ON_CLOCK", "value"], MountBuffsOnClock::from_calibration_name)?,
@@ -16952,6 +17157,16 @@ struct Scratch {
     /// spawner.DEATH_SPAWN_BIRTH_TARGET = client16635_birth_scan: per slide ring a dying troop laid this tick (`phase_reap`), (its
     /// team, the member card, the death point), whose members `materialise_released` has scan from that point. Emptied there.
     birth_scans: Vec<(Team, u16, Vec2)>,
+    /// targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen: this tick's kamikaze hits (`phase_attack_for`): the
+    /// kamikaze, what it struck, and its hitpoints as it struck. Emptied by the same tick's Reap: not saved, not hashed.
+    kamikaze_hits: Vec<(EntityId, EntityId, i32)>,
+    /// The same arm: each unit a death caused by such a hit releases this tick (its team, card and point), with the kamikaze
+    /// its creation-tick target pass still sees and that kamikaze's hitpoints before its own kill (`phase_reap`). Emptied by
+    /// `materialise_released`.
+    kamikaze_births: Vec<(Team, u16, Vec2, EntityId, i32)>,
+    /// The same arm: the dead kamikazes those units see, whose despawn waits for the end of `materialise_released`. At 0
+    /// hitpoints and hidden from every walk (`first_update`), so nothing else meets them.
+    kamikaze_held: Vec<EntityId>,
     /// transform.BECAME_BUILDING_TARGET = client16635_next_tick: the units that turned into a building row this tick (the
     /// transformation in `health_triggers`), which a buildings-only attacker's decision passes over (target.rs `can_target`).
     /// Emptied with `switched_reset`.
@@ -16959,6 +17174,10 @@ struct Scratch {
     /// hide.DRILL_LINE_TEST = client16635_after_drain_before_hits: each Evo Goblin Drill building's hitpoints at the end of the
     /// Status phase of the tick noted (after its LifeTime drain, before the tick's hits), read by `drill_pass`.
     drill_line_hp: Vec<(EntityId, i32, u32)>,
+    /// hide.DRILL_PENDING_LINE = client172612006_pending_damage_too: each Evo Goblin Drill building's damage in flight at the
+    /// same moment (combat.rs `shots_in_flight_at`, the homing shots of the ticks before), read by `drill_pass` on the tick
+    /// noted. Empty under hitpoints_alone.
+    drill_pending: Vec<(EntityId, i64, u32)>,
     /// spells.BARRAGE_LANDING_PHASE = client16635_before_attack: the units an Evo Cannon bomb's damage strikes down on the tick
     /// noted (`land_barrage_before_attack`), held out of that tick's attack pass.
     barrage_down: Vec<(EntityId, u32)>,
@@ -18741,6 +18960,9 @@ impl BattleState {
         // place in `released` (`phase_projectile`).
         let marks = std::mem::take(&mut self.scratch.start_board_marks);
         self.scratch.start_board.clear();
+        // targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen: the members that see the kamikaze whose hit made them.
+        let kamikaze_births = std::mem::take(&mut self.scratch.kamikaze_births);
+        let mut sees: Vec<(usize, EntityId, i32)> = Vec::new();
         for (k, p) in std::mem::take(&mut self.released).into_iter().enumerate() {
             let kind = match self.cfg.cards.get(p.card).kind {
                 CardKind::Building => EntityKind::Building,
@@ -18772,7 +18994,10 @@ impl BattleState {
                     self.on_deployed(id.index as usize);
                 }
             }
-            if p.first_update {
+            let seen = kamikaze_births.iter().find(|b| b.0 == p.team && b.1 == p.card && b.2 == p.pos).map(|b| (b.3, b.4));
+            if let (true, Some((r, hp))) = (p.first_update, seen) {
+                sees.push((id.index as usize, r, hp));
+            } else if p.first_update {
                 fresh.push(id.index as usize);
                 if marks.contains(&(self.tick, k)) {
                     self.scratch.start_board.push(id.index as usize);
@@ -18847,6 +19072,27 @@ impl BattleState {
                 if !press.contains(&j) {
                     self.ents.pos[j] = p;
                 }
+            }
+            self.hash.rebuild(&self.ents);
+        }
+        // targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen: each such member's update with its kamikaze standing
+        // where the tick left it, then the kamikaze goes. Measured on client 17.456 (one event): the Spear Goblin a Goblin Hut's
+        // death left as a Battle Ram broke it faced the Ram, (-195, 165) from (6500, 10500) to (4811, 11927), in its attack
+        // (progress 1,150) on its first frame, and lost it with the tick. The reference engine drains the tick's hits in order,
+        // a death running inside its hit and the kamikaze's own kill queued behind it.
+        if !sees.is_empty() {
+            self.hash.rebuild(&self.ents);
+            for (i, r, hp) in sees {
+                let ri = r.index as usize;
+                let dead = std::mem::replace(&mut self.ents.hp[ri], hp);
+                self.first_update(&[i], apart, &blockers, &dying, hide);
+                self.ents.hp[ri] = dead;
+            }
+        }
+        let held = std::mem::take(&mut self.scratch.kamikaze_held);
+        if !held.is_empty() {
+            for r in held {
+                self.ents.despawn(r);
             }
             self.hash.rebuild(&self.ents);
         }
@@ -20748,7 +20994,9 @@ impl BattleState {
     /// THE EVO GOBLIN DRILLS' HIDES (card.rs `DrillDef`), at the end of Resolve, on this tick's hitpoints: a building due
     /// its hide's Goblins puts them down (RelativeX in spawner.RELATIVE_SPAWN_OFFSET's frame, owned by it); one whose hide
     /// is over comes up; one not under whose hitpoints' floored percent is at or below its next line goes under (Hidden)
-    /// and its Goblins are due `spawn_ms` on. A building gone ends its run.
+    /// and its Goblins are due `spawn_ms` on. Under hide.DRILL_PENDING_LINE = client172612006_pending_damage_too one still
+    /// above its line that the shots flying at it would take there is nobody's target from the next tick. A building gone
+    /// ends its run.
     fn drill_pass(&mut self) {
         let cards = self.cfg.cards.clone();
         let (tick, dt) = (self.tick, self.cfg.calib.tick_ms.max(1));
@@ -20838,6 +21086,18 @@ impl BattleState {
                     r.wave_at = tick + (d.spawn_ms / dt).max(1) as u32;
                     r.next += 1;
                     self.ents.hide[i] = HideState::Hidden;
+                } else {
+                    // hide.DRILL_PENDING_LINE = client172612006_pending_damage_too: above its line, but its hitpoints less the
+                    // shots flying at it reach it: it stays up and is nobody's target from the next tick (a holder lets go),
+                    // as a death's newborn is not (entity.rs `acquire_delayed`), while a shot still would take it there and for
+                    // ACQUIRE_DELAY_TICKS from the last such tick. Measured on client 17.456, L the tick of the launch: 4 of 4
+                    // hides a shot brought on had their holders let go on L + 2 (1,448 of 2,098 hitpoints less a tower's 173:
+                    // 60 %, its line 66), the shot landing on L + 4 and the building under on L + 5. The reference engine
+                    // makes it untargetable on the same test.
+                    let pending = self.scratch.drill_pending.iter().find(|(id, _, t)| *id == r.id && *t == tick).map_or(0, |(_, p, _)| *p);
+                    if pending > 0 && (i64::from(line_hp) - pending) * 100 / i64::from(self.ents.max_hp[i].max(1)) <= i64::from(line) {
+                        self.ents.acquirable_from[i] = self.ents.acquirable_from[i].max(tick + target::ACQUIRE_DELAY_TICKS);
+                    }
                 }
             }
         }
@@ -21181,6 +21441,23 @@ impl BattleState {
         // and is never a wave's aim: its mount stands on the same point and does.
         if target::rider_untouchable(&self.cfg.calib, e, v) {
             return None;
+        }
+        // spawner.LIFE_STATE_AIM_FILTER = client172612006_acquirable: nor does an enemy no attacker could take, a death's newborn
+        // before its 8th frame or an invisible one. Measured on client 17.456: the hut passed over a dead Battle Ram's two
+        // Barbarians, a tick old at edges 1,042 and 2,237, for a Bandit at 5,838, and a dead Lava Hound's pups for a Mega
+        // Minion farther off; and it made no wave while the only enemy in its reach was a cloaked Ghost, three cloaked Evo
+        // Archer Queens or a warping Hero Mega Minion.
+        if self.cfg.calib.life_aim_acquirable_only() {
+            // PLANT (regression) life_aim_takes_newborn: the new arm's hut still aims at a unit nobody may take yet.
+            #[cfg(not(clash_plant = "life_aim_takes_newborn"))]
+            if e.acquire_delayed(v, self.tick) {
+                return None;
+            }
+            // PLANT (regression) life_aim_takes_invisible: the new arm's hut still wakes for an invisible enemy.
+            #[cfg(not(clash_plant = "life_aim_takes_invisible"))]
+            if target::invisible_at(&self.cfg.calib, &self.cfg.cards, e, self.tick, v) {
+                return None;
+            }
         }
         let card = self.cfg.cards.get(e.card[i]);
         let troop_bound = ((card.range + e.radius[i]) / K) as i64;
@@ -21793,7 +22070,7 @@ impl BattleState {
             // birth tick; sp-form-Tombstone-hero-nopress-s0 t242).
             // PLANT (regression) newborn_takes_tick_deaths: the new arm's newborn scans the board as found.
             #[cfg(not(clash_plant = "newborn_takes_tick_deaths"))]
-            let survivors = self.cfg.calib.newborn_first_target == NewbornFirstTarget::Client15535TickSurvivors;
+            let survivors = self.cfg.calib.newborn_first_target != NewbornFirstTarget::ScanAtEmission;
             #[cfg(clash_plant = "newborn_takes_tick_deaths")]
             let survivors = false;
             if survivors {
@@ -21907,10 +22184,10 @@ impl BattleState {
                     h.rebuild(&self.ents);
                     h
                 });
-                // the reach of step_projectiles' splash landing: its rounding, its crown square and its landing scan
+                // the reach of step_projectiles' splash landing: its rounding, its squares and its landing scan
                 let crown_square = (c.troop_splash_crown_reach == TroopSplashCrownReach::Client16635CrownSquareStrict).then_some(c.crown_square_half_side);
                 let (mut dmg, mut hit) = (DamageBuffer::default(), Vec::new());
-                combat::splash_passing_sq(&self.ents, hash, p.team, aim, p.splash, p.hits_air, p.hits_ground, p.damage, p.crown_pct, c.crown_rounding, &mut dmg, &mut hit, Some((self.tick, true, Some(p.target))), crown_square);
+                combat::splash_passing_sq(&self.ents, hash, p.team, aim, p.splash, p.hits_air, p.hits_ground, p.damage, p.crown_pct, c.crown_rounding, &mut dmg, &mut hit, Some((self.tick, true, Some(p.target))), crown_square, c.splash_building_square());
                 out.extend(hit.into_iter().map(|v| (v as usize, b.buff)));
             } else if alive {
                 out.push((ti, b.buff));
@@ -22240,6 +22517,10 @@ impl BattleState {
         for &(j, hp) in &tick_deaths {
             self.ents.hp[j] = hp;
         }
+        // targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen: the dead kamikazes held back for a newborn's target
+        // pass are met by no walk, as they were not when the Reap had taken them.
+        let held: Vec<usize> = self.scratch.kamikaze_held.iter().map(|r| r.index as usize).collect();
+        let births: Vec<usize> = births.into_iter().chain(held.iter().copied()).collect();
         let batches: Vec<(Vec<usize>, Vec<usize>)> = if apart {
             fresh.iter().map(|&i| (vec![i], fresh.iter().copied().filter(|&j| j != i).collect())).collect()
         } else {
@@ -22251,7 +22532,7 @@ impl BattleState {
             // (`start_board_dying`, `start_board_blockers`).
             if movers.iter().any(|i| start.contains(i)) {
                 let (moved, late) = self.start_board_lay(&movers);
-                let unseen: Vec<usize> = unseen.iter().copied().chain(late.into_iter().filter(|j| !unseen.contains(j))).collect();
+                let unseen: Vec<usize> = unseen.iter().copied().chain(late.into_iter().filter(|j| !unseen.contains(j))).chain(held.iter().copied()).collect();
                 let dying = self.start_board_dying(dying);
                 let blockers = self.start_board_blockers(blockers);
                 self.phase_path16402_for(Some(&movers), &unseen, &blockers, &dying);
@@ -24193,6 +24474,20 @@ impl BattleState {
                     // the drain above is still a buffered own hit (Resolve applies it): take it off here
                     let drained: i32 = self.dmg.hits.iter().filter(|h| h.own && h.target == r.id).map(|h| h.amount).sum();
                     self.scratch.drill_line_hp.push((r.id, self.ents.hp[r.id.index as usize] - drained, now));
+                }
+            }
+        }
+        // hide.DRILL_PENDING_LINE = client172612006_pending_damage_too: the shots flying at each drill now, those this tick
+        // launches left out.
+        self.scratch.drill_pending.clear();
+        if !self.evo.drills.is_empty() && self.cfg.calib.drill_reads_pending() {
+            let c = &self.cfg.calib;
+            let (pending, _) =
+                combat::shots_in_flight_at(&self.ents, &self.projectiles, c.crown_rounding, c.tick_ms, c.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus());
+            let now = self.tick;
+            for r in &self.evo.drills {
+                if self.ents.is_alive(r.id) {
+                    self.scratch.drill_pending.push((r.id, pending[r.id.index as usize], now));
                 }
             }
         }
@@ -26877,10 +27172,10 @@ impl BattleState {
     /// WHERE A PULL PUTS DOWN THE `k`-TH OF THE `n` ENEMIES IT CLAIMED (status.ARC_PULL_LANDING =
     /// client172612006_even_ring_by_claim): the point itself for a lone one, else the point of the ring of `ring` at
     /// 360 k / n whole degrees about it, 0 at +x and turning toward +y for both sides, each offset ring x sine / 1024
-    /// truncated toward zero in native units (formation.rs `sin1024`), kept on the arena; a ground unit's point on water goes
-    /// to the centre of the nearest dry cell (arena.rs `nearest_dry_centre`). Measured on client 17.456: 41 of 41 carried
-    /// units of 21 pulls, n 1 to 5, two of them off the river. Unmeasured: an n that does not divide 360 (the angle's
-    /// truncation), two enemies at one distance (the earliest made first), a flier's point over the river (left there).
+    /// truncated toward zero in native units (formation.rs `sin1024`), kept on the arena; a point on water goes to the centre
+    /// of the nearest dry cell (arena.rs `nearest_dry_centre`), a flier's too. Measured on client 17.456: 53 of 53 carried
+    /// units of 24 pulls, n 1 to 7 (7 does not divide 360: its degrees are truncated), four of them off the river, two of
+    /// those fliers. Unmeasured: two enemies at one distance (the earliest made first).
     fn pull_ring_point(&self, at: Vec2, ring: i32, k: i32, n: i32, j: usize) -> Vec2 {
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let a = &self.cfg.arena;
@@ -26892,6 +27187,8 @@ impl BattleState {
             at.add(Vec2::new(leg(crate::formation::sin1024(deg + 90)), leg(crate::formation::sin1024(deg))))
         };
         let p = Vec2::new(p.x.clamp(0, a.width), p.y.clamp(0, a.height));
+        // PLANT (tests/barbarian_king_pull.rs) arc_pull_flier_over_water: a flier's point is left over the river.
+        #[cfg(clash_plant = "arc_pull_flier_over_water")]
         if self.ents.flying[j] {
             return p;
         }
@@ -27873,7 +28170,7 @@ impl BattleState {
             // A victim's stat at the block's level: its card's on its own ladder, else (combat.KILL_HEAL_SIZE_LEVEL =
             // client16635_common_ladder) the row's on the Common ladder, else the value the victim came in with.
             let stat = |base: i32, fallback: i32| {
-                let own = cards.scaled(vc, k.level, base).ok();
+                let own = cards.level_multiplier(vc, k.level).and_then(|_| cards.scaled(vc, k.level, base)).ok();
                 let own = if own.is_none() && self.kill_size_common_ladder() { cards.rarity_scaled("Common", k.level, base).ok() } else { own };
                 own.filter(|h| *h > 0).unwrap_or(fallback)
             };
@@ -30639,7 +30936,7 @@ impl BattleState {
         let (card, from) = (self.ents.card[i], self.ents.level[i]);
         let cards = self.cfg.cards.clone();
         let to = from + 1;
-        let (Ok(m0), Ok(m1)) = (cards.level_multiplier(card, from), cards.level_multiplier(card, to)) else { return };
+        let (Ok(m0), Ok(m1)) = (cards.ladder_multiplier(card, from), cards.ladder_multiplier(card, to)) else { return };
         let c = cards.get(card);
         let on = |base: i32, level: i32| cards.scaled(card, level, base).expect("the level checked above");
         let by_ladder = |v: i32| ((v as i64) * (m1 as i64) / (m0.max(1) as i64)) as i32;
@@ -31084,10 +31381,10 @@ impl BattleState {
         let (card, from) = (self.ents.card[i], self.ents.level[i]);
         let cards = self.cfg.cards.clone();
         let mut to = from + gain;
-        while to > from && cards.level_multiplier(card, to).is_err() {
+        while to > from && cards.ladder_multiplier(card, to).is_err() {
             to -= 1;
         }
-        let (Ok(m0), Ok(m1)) = (cards.level_multiplier(card, from), cards.level_multiplier(card, to)) else { return };
+        let (Ok(m0), Ok(m1)) = (cards.ladder_multiplier(card, from), cards.ladder_multiplier(card, to)) else { return };
         if to == from {
             return;
         }
@@ -37190,6 +37487,10 @@ impl BattleState {
                     let me = self.ents.id_of(i);
                     let all = self.ents.hp[i].max(0) + self.ents.shield[i].max(0);
                     self.dmg.hits.push(Hit { target: me, amount: all, ignores_hide: false, own: true, shot: false });
+                    // targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen: what it struck, for this tick's Reap.
+                    if self.cfg.calib.newborn_sees_kamikaze() {
+                        self.scratch.kamikaze_hits.push((me, t, all));
+                    }
                     // A death on a kill only (the Evo Wall Breakers'): its kamikaze leaves no runner and no blow.
                     if self.cfg.cards.get(self.ents.card[i]).evo.as_ref().is_some_and(|v| v.death_on_kill_only) {
                         self.scratch.kamikazed.push(me);
@@ -40657,6 +40958,15 @@ impl BattleState {
             }
             // The tick's kamikazes whose death comes on a kill only (`Scratch::kamikazed`): no death spawn.
             let kamikazed = std::mem::take(&mut self.scratch.kamikazed);
+            // targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen: the kamikazes that struck something this tick and
+            // died of it alone: their hitpoints before their own kill are what the tick's other hits left (`hp` is that less
+            // all they had). One another hit took to 0 is passed over, as any unit dead by then.
+            let strikes: Vec<(EntityId, EntityId, i32)> = std::mem::take(&mut self.scratch.kamikaze_hits)
+                .into_iter()
+                .filter(|(r, _, _)| deaths.contains(r))
+                .map(|(r, t, all)| (r, t, all.saturating_add(self.ents.hp[r.index as usize])))
+                .filter(|(_, _, hp)| *hp > 0)
+                .collect();
             // DEATH SPAWN (card.rs `DeathSpawnDef`): every death that reaches this queue --
             // hp <= 0 from any hit, the lifetime expiry hit included -- leaves its units
             // as released units (spawner.RELEASE_TIMING: on the death frame and inert on it, or
@@ -40796,7 +41106,7 @@ impl BattleState {
                 // walked on (`ents.facing`, 256 native units per axis, scaled here to subtiles), not its step: a walk sliding
                 // along an edge steps off its heading. One whose walk did not step keeps its target's.
                 // PLANT (regression) death_ring_facing_unread: the new arm lays a walker's ring along its step.
-                let walked = self.cfg.calib.death_ring_direction == DeathRingDirection::Client15535Facing
+                let walked = matches!(self.cfg.calib.death_ring_direction, DeathRingDirection::Client15535Facing | DeathRingDirection::Client172612006StartOfTick)
                     && self.scratch.walk_step.get(i).is_some_and(|&l| l > 0);
                 #[cfg(not(clash_plant = "death_ring_facing_unread"))]
                 let walk_heading = if walked {
@@ -40808,8 +41118,23 @@ impl BattleState {
                 };
                 #[cfg(clash_plant = "death_ring_facing_unread")]
                 let walk_heading = if walked { self.scratch.pre.get(i).map(|p| self.ents.pos[i].sub(*p)).filter(|d| *d != Vec2::default()) } else { None };
+                // spawner.DEATH_RING_DIRECTION = client172612006_start_of_tick: a unit in its attack on its death tick lays its
+                // ring along the heading that tick's attack turned it to (`ents.facing`, movement.ATTACK_FACING: from the points
+                // both stood on as the tick began), not from the point the move's push left it on. Measured on client 17.456: 25
+                // of 25 Battle Rams dead of their own hit; the two pushed on that tick part the readings: from (4844, 11927) at a
+                // Goblin Hut on (6500, 10500), pushed to (4811, 11927), the Barbarians faced (193, -167), not (195, -165).
+                let attack_heading = if self.cfg.calib.ring_keeps_attack_heading() && walk_heading.is_none() && self.ents.attack_phase[i] != AttackPhase::Idle {
+                    Some(self.ents.facing[i]).filter(|f| *f != Vec2::default())
+                } else {
+                    None
+                };
                 let facing = match (walk_step.or(walk_heading), self.ents.target[i].filter(|t| self.ents.is_alive(*t))) {
                     (Some(d), _) => d,
+                    (None, _) if attack_heading.is_some() => {
+                        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+                        let f = self.ents.facing[i];
+                        Vec2::new(f.x * K, f.y * K)
+                    }
                     (None, Some(t)) => {
                         let d = self.ents.pos[t.index as usize].sub(self.ents.pos[i]);
                         if d == Vec2::default() { self.ents.facing[i] } else { d }
@@ -40818,7 +41143,9 @@ impl BattleState {
                 };
                 // That direction normalized to 256 native units per axis, truncated: the heading a facing ring's members start
                 // with (`member_facing` below). None for a zero direction.
-                let heading256 = if facing != Vec2::default() {
+                let heading256 = if attack_heading.is_some() {
+                    attack_heading // normalized already, by the attack
+                } else if facing != Vec2::default() {
                     use crate::fixed::SUBTILE_PER_MILLITILE as K;
                     let mut v = (facing.x / K, facing.y / K);
                     if crate::move16402::normalize_to(&mut v, 256) != 0 { Some(Vec2::new(v.0, v.1)) } else { None }
@@ -40995,6 +41322,7 @@ impl BattleState {
                 let counted = self.cfg.calib.death_slide_stop == DeathSlideStop::MoveCount;
                 #[cfg(clash_plant = "death_slide_count_ignored")]
                 let counted = false; // PLANT (regression): the new arm slides on until the member reaches its end point.
+                let striker = strikes.iter().find(|(_, t, _)| t == id).map(|&(r, _, hp)| (r, hp));
                 for (k, p) in points.into_iter().enumerate() {
                     let slide_end = ends.get(k).copied().unwrap_or_default();
                     let slide_ticks = match ends.get(k) {
@@ -41017,6 +41345,9 @@ impl BattleState {
                         }
                         _ => (ds.unit, level),
                     };
+                    if let (Some((r, hp)), true) = (striker, first_update) {
+                        self.scratch.kamikaze_births.push((team, card, p, r, hp));
+                    }
                     spawned.push((team, self.ents.team_seq[i], k as u32, PendingSpawn { team, card, level, pos: p, deploy_ms, owner: None, stagger_ms: 0, slide_centre, slide_radius, slide_ticks, slide_end, acquire_delay: true, first_update, facing: member_facing, summon_x: None, morph_birth: false, cloned: copy_spawns, action_made: false, ring_rank: 0, source: self.ents.producer(i) }));
                 }
             }
@@ -41053,7 +41384,7 @@ impl BattleState {
                         BuffDeathSpawnLevel::SourceLevel => slot.src_level,
                         BuffDeathSpawnLevel::VictimLevel => self.ents.level[i],
                     };
-                    if self.cfg.cards.level_multiplier(ds.unit, level).is_err() {
+                    if self.cfg.cards.ladder_multiplier(ds.unit, level).is_err() {
                         continue;
                     }
                     let unit = self.cfg.cards.get(ds.unit);
@@ -41524,7 +41855,13 @@ impl BattleState {
             // THE EVO SKELETON ARMY (`army_deaths`): the Spectrals this tick's dead soldiers leave, and the Spectrals a dead
             // General takes with it, decided before the dead go.
             let (deaths, spectrals) = if self.evo.armies.is_empty() { (deaths, Vec::new()) } else { self.army_deaths(deaths) };
+            // targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen: a kamikaze some newborn still sees goes after the
+            // newborns' first update (`materialise_released`).
+            self.scratch.kamikaze_held = self.scratch.kamikaze_births.iter().map(|b| b.3).collect();
             for id in deaths {
+                if self.scratch.kamikaze_held.contains(&id) {
+                    continue;
+                }
                 self.ents.despawn(id);
             }
             all_spectrals.extend(spectrals);
@@ -49159,6 +49496,11 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, spawner.LIFE_STATE_AIM_REPICK: Calib gained life_state_aim_repick (serde default the old arm,
 ///    on_wave), no new state (the new arm writes the saved and hashed life_target on other ticks), so a blob saved
 ///    before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, five keys of client 17.456 (RoyaleSim 0.1.72: spawner.LIFE_STATE_AIM_FILTER, combat.TROOP_SPLASH_BUILDING_
+///    REACH, hide.DRILL_PENDING_LINE, targeting.SIGHT_CLIP_BEHIND, combat.HIT_STARTED_FLAG): Calib gained one field for each
+///    (serde default the old arm), no new state (hide.DRILL_PENDING_LINE's new arm writes the saved and hashed acquirable_from
+///    on a drill's building), so a blob saved before them deserializes and hashes as it did. migrate_v3 runs a migrated battle
+///    at the old arms.
 /// 20, unchanged, spawner.ABILITY_UNIT_FIRST_UPDATE: Calib gained ability_unit_first_update (serde default the old
 ///    arm, creation_tick) and PendingSpawn gained action_made (serde default false), no new state (the new arm puts one
 ///    tick more on the saved deploy timer; the flag is pushed and read inside one tick, and hashed only when set), so a
@@ -50414,7 +50756,7 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    Minion's held mark names, an id WarpBoard::marks already saves and hashes), so a blob saved before it deserializes
 ///    and hashes as it did. WarpDef gained pick_buildings and pick_counts_shield, so the card fingerprint moves, as it
 ///    already did in this release. migrate_v3 runs a migrated battle at the old arm.
-/// 20, unchanged, spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes (parity r121): SpellMotion::CaptureRoll
+/// 20, unchanged, spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes: SpellMotion::CaptureRoll
 ///    gained pending (serde default empty, skipped and unhashed when empty, written only under the new arm).
 /// 20, unchanged, spawner.FIRST_STEP_DYING_CONTACT = client172612006_reap_dead_push (parity r127): a new arm, no new field and
 ///    no new state.
@@ -50436,7 +50778,7 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, combat.DASH_STAND_KNOCK (parity r120): Calib gained dash_stand_knock (serde default the old arm,
 ///    stand_ends); the new arm uses Entities::dash_paused and dash_stand_ms as they are. migrate_v3 runs a migrated battle
 ///    at the old arm.
-/// 20, unchanged, combat.CAGE_CAPTIVE_DRAG (parity r119): Calib gained cage_captive_drag (serde default the old arm,
+/// 20, unchanged, combat.CAGE_CAPTIVE_DRAG: Calib gained cage_captive_drag (serde default the old arm,
 ///    pinned_fitted_shares); under the new arm `CageRun::d0` holds the distance from the pull centre. migrate_v3 runs a
 ///    migrated battle at the old arm.
 /// 20, unchanged, the heroes' keys measured on client 17.456 (RoyaleSim 0.1.72): Calib gained arc_pull_clock,
@@ -51162,6 +51504,13 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("life_state_first_look_aim".into(), serde_json::to_value(LifeStateFirstLookAim::PostMove).map_err(|e| e.to_string())?);
     // spawner.LIFE_STATE_AIM_REPICK: the same.
     sh.insert("life_state_aim_repick".into(), serde_json::to_value(LifeStateAimRepick::OnWave).map_err(|e| e.to_string())?);
+    // spawner.LIFE_STATE_AIM_FILTER, combat.TROOP_SPLASH_BUILDING_REACH, hide.DRILL_PENDING_LINE, targeting.SIGHT_CLIP_BEHIND
+    // and combat.HIT_STARTED_FLAG: a format-3 battle ran their old arms.
+    sh.insert("life_state_aim_filter".into(), serde_json::to_value(LifeStateAimFilter::EveryEnemy).map_err(|e| e.to_string())?);
+    sh.insert("troop_splash_building_reach".into(), serde_json::to_value(TroopSplashBuildingReach::Disc).map_err(|e| e.to_string())?);
+    sh.insert("drill_pending_line".into(), serde_json::to_value(DrillPendingLine::HitpointsAlone).map_err(|e| e.to_string())?);
+    sh.insert("sight_clip_behind".into(), serde_json::to_value(SightClipBehind::TroopsOnly).map_err(|e| e.to_string())?);
+    sh.insert("hit_started_flag".into(), serde_json::to_value(HitStartedFlag::ProgressAlone).map_err(|e| e.to_string())?);
     // spawner.ABILITY_UNIT_FIRST_UPDATE: a format-3 battle held no hero; it keeps the old arm whatever the ledger ships.
     sh.insert("ability_unit_first_update".into(), serde_json::to_value(AbilityUnitFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // status.WAITED_PRESS_CAST: the same.

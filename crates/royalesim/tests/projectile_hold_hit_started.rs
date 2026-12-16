@@ -27,10 +27,21 @@
 //!   5. the arm reads by its ledger name, the shipped value is client_troop_in_attack, and the test turns only on the
 //!      17.456 table.
 //!
+//! client172612006_hit_started_buildings_too (state.rs `Calib::building_hold_needs_hit_started`): the same for a building that
+//! shoots, idle or on its cycle's first tick. The recorded case, client 17.456: an X-Bow on (11500, 12500), idle, its target a
+//! princess tower 13,342 off (reach 13,100, hold 13,600); a Goblin Hut put down on (9500, 23500), 11,180 off, was its target on
+//! the same tick and lost its first hitpoints to it 14 ticks later, where the engine held the tower for the X-Bow's whole
+//! life. WHAT IS PINNED:
+//!   6. under the new arm that X-Bow takes the Goblin Hut on the first tick it stands there; under client172612006_hit_started
+//!      it holds the tower through 60 ticks; with no Hut the new arm's X-Bow keeps taking the tower;
+//!   7. in mid-cycle it keeps a Knight that steps past its keep reach with another inside it;
+//!   8. the arm keeps the troops' half (1), and on the 16.635 table plays as client_troop_in_attack.
+//!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! projectile_hold_hit_started`):
 //!   * `troop_hold_ignores_hit_started` -- the candidate's troop still holds at every cycle position: (1), (2) and (5) go
 //!     red, (3) and (4) stay green.
+//!   * `building_holds_idle` -- the new arm's building still holds to + 500 on every tick: (6) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -190,4 +201,99 @@ fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
     assert!(c17.troop_hold_needs_hit_started(), "on the 17.456 table the test reads");
     c17.projectile_hold_scope = SHIPPED;
     assert!(!c17.troop_hold_needs_hit_started(), "client_troop_in_attack holds at every cycle position on the 17.456 table");
+}
+
+const BUILDINGS: ProjectileHoldScope = ProjectileHoldScope::Client172612006HitStartedBuildingsToo;
+
+/// A blue X-Bow on (11500, 12500), blue's princess towers down, the red right princess tower 13,342 off its target: what it
+/// targets on each of the `ticks` after a red Goblin Hut is put down on (9500, 23500) (or not): the tower, the hut, or neither.
+fn xbow_targets(table: CardTable, arm: ProjectileHoldScope, hut: bool, ticks: u32) -> Vec<char> {
+    let mut s = BattleState::new(0, config_for(table, arm));
+    past_deploy_lockout(&mut s);
+    for k in [1, 2] {
+        s.scenario_set_tower_hp(Team::Blue, k, 0).expect("a princess tower down");
+    }
+    let bow = s.scenario_spawn_now(Team::Blue, "Xbow", n((11500, 12500)), None).expect("the X-Bow");
+    let tower = s.entities().find(|e| e.team == Team::Red && e.pos == n((14500, 25500))).expect("the red right princess tower").id;
+    for _ in 0..40 {
+        s.tick();
+    }
+    let e = s.entity(bow).expect("the X-Bow");
+    assert_eq!((e.target, e.attack_phase), (Some(tower), AttackPhase::Idle), "{arm:?}: the scene drifted: the X-Bow does not idle at the tower");
+    let hut = hut.then(|| s.scenario_spawn_now(Team::Red, "GoblinHut", n((9500, 23500)), None).expect("the Goblin Hut"));
+    (0..ticks)
+        .map(|_| {
+            s.tick();
+            match s.entity(bow).expect("the X-Bow").target {
+                t if t == Some(tower) => 't',
+                t if t.is_some() && t == hut => 'h',
+                _ => '-',
+            }
+        })
+        .collect()
+}
+
+/// (6) Plant: building_holds_idle.
+#[test]
+fn an_idle_x_bow_lets_its_far_tower_go_for_an_enemy_in_its_reach() {
+    for table in [T17, CardTable::Client172612006Dec07] {
+        let new = xbow_targets(table, BUILDINGS, true, 60);
+        assert!(new.iter().all(|t| *t == 'h'), "{table:?}: {new:?}");
+        let old = xbow_targets(table, CANDIDATE, true, 60);
+        assert!(old.iter().all(|t| *t == 't'), "client172612006_hit_started: {old:?}");
+        let alone = xbow_targets(table, BUILDINGS, false, 60);
+        assert!(alone.iter().all(|t| *t == 't'), "with nothing else in reach the rescan takes the tower again: {alone:?}");
+    }
+}
+
+/// A blue Cannon with Knight A held inside its reach until a shot leaves, `extra` more ticks, then A 1 past its keep reach and
+/// B nearer: does the Cannon keep A on the next tick?
+fn cannon_keeps(arm: ProjectileHoldScope, extra: u32) -> bool {
+    let mut s = BattleState::new(0, config_for(T17, arm));
+    past_deploy_lockout(&mut s);
+    let at = (9000, 6500);
+    let cannon = s.scenario_spawn_now(Team::Blue, "Cannon", n(at), None).expect("the Cannon");
+    let a = s.scenario_spawn_now(Team::Red, "Knight", n((9000, 10500)), None).expect("Knight A");
+    let b = s.scenario_spawn_now(Team::Red, "Knight", n((17000, 6500)), None).expect("Knight B");
+    let keep = 5500 + 600 + 500 + 25;
+    let hold = |s: &mut BattleState, a_at: (i32, i32), b_at: (i32, i32)| {
+        for (id, p) in [(a, a_at), (b, b_at)] {
+            let top = s.entity(id).expect("held alive").max_hp;
+            assert!(s.debug_set_hp(id, top) && s.debug_set_pos(id, n(p)));
+        }
+        let top = s.entity(cannon).expect("the Cannon").max_hp;
+        assert!(s.debug_set_hp(cannon, top));
+    };
+    for _ in 0..100 {
+        hold(&mut s, (9000, 10500), (17000, 6500));
+        s.tick();
+        let e = s.entity(cannon).expect("the Cannon");
+        if e.target == Some(a) && e.attack_phase == AttackPhase::Cooldown {
+            for _ in 0..extra {
+                hold(&mut s, (9000, 10500), (17000, 6500));
+                s.tick();
+            }
+            hold(&mut s, (9000, 6500 + keep + 1), (12000, 6500));
+            s.tick();
+            return s.entity(cannon).expect("the Cannon").target == Some(a);
+        }
+    }
+    panic!("the scene drifted: the Cannon never shot at Knight A");
+}
+
+/// (7) Plant: building_holds_idle.
+#[test]
+fn a_cannon_keeps_a_target_past_its_reach_only_once_its_hit_has_started() {
+    assert_eq!([0, 1, 2, 5].map(|k| cannon_keeps(BUILDINGS, k)), [false, false, true, true], "at progress mod HitSpeed 0, 50, 100, 250");
+    assert_eq!([1, 2, 5].map(|k| cannon_keeps(CANDIDATE, k)), [true; 3], "client172612006_hit_started holds a building's on every tick");
+}
+
+/// (8)
+#[test]
+fn the_buildings_arm_keeps_the_troops_half_and_the_16635_table() {
+    let r = after_launch(T17, BUILDINGS, 0);
+    assert!(r.took_b && r.stood, "{r:?}");
+    assert!(after_launch(T16, BUILDINGS, 0).held_a);
+    assert!(xbow_targets(T16, BUILDINGS, true, 60).iter().all(|t| *t == 't'), "the 16.635 table's X-Bow holds its tower");
+    assert_eq!(ProjectileHoldScope::from_calibration_name("client172612006_hit_started_buildings_too"), Some(BUILDINGS));
 }

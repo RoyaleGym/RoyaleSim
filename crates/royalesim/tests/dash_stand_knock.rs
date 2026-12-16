@@ -1,7 +1,7 @@
 //! combat.DASH_STAND_KNOCK = client172612006_count_runs: a knockback does not end a dasher's stand (state.rs
 //! `phase_path16402_for`, the pushback tick and the dash block).
 //!
-//! THE LAW, measured on client 17.456 (parity r120, 7 of 7 recorded knocked stands: two Boss Bandits, two Bandits, three Mega
+//! THE LAW, measured on client 17.456 (7 of 7 recorded knocked stands: two Boss Bandits, two Bandits, three Mega
 //! Knights): the stand's count runs on through the knock, and the dash leaves on the first tick after it that the count has
 //! reached DashCooldown.
 //!

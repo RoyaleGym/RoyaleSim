@@ -21,6 +21,10 @@
 //!   - drill_dig_stays -> `under_client16635_keeps_tower_distance_the_building_digs_round_the_tower` red.
 //!   - drill_ring_stays -> `under_client16635_princess_ring_the_building_walks_its_towers_ring` red.
 //!   - drill_under_held_kept -> `under_client16635_dropped_its_holders_let_the_dug_building_go_on_the_under_tick_plus_1` red.
+//!   - drill_pending_unread -> `a_shot_that_will_take_it_over_its_line_loses_the_building_its_holders_two_ticks_after_the_launch` red.
+//!
+//! hide.DRILL_PENDING_LINE = client172612006_pending_damage_too (client 17.456, L the launch's tick: 4 of 4 hides a shot brought
+//! on lost the building its holders on L + 2, the shot still in flight and the building up).
 #![allow(unexpected_cfgs)]
 // THE c4 FLIP (parity r66): this file's scenes were written on the engine before it, so they run its old arms
 // (common::config_pre_flip); each flipped key's own tests read both arms.
@@ -511,4 +515,60 @@ fn the_shipped_arm_is_client16635_dropped() {
         royalesim::state::DrillUnderHeld::Client16635Dropped
     );
     assert_eq!(config().calib.drill_under_held, royalesim::state::DrillUnderHeld::Client16635Dropped);
+}
+
+/// On `table` under its client's arms with hide.DRILL_PENDING_LINE = `arm`: the blue building at (9000, 10000) kept at 950 of its
+/// 1,313 hitpoints (72 %; its line 66), a red Musketeer held 4,500 off and a red Knight held beside it. From the tick L of her
+/// first shot at it on: per tick, whether each still holds it, whether the shot is in flight and whether the building is up.
+fn pending_holders(table: royalesim::state::CardTable, arm: royalesim::state::DrillPendingLine) -> Vec<(bool, bool, bool, bool)> {
+    let db = royalesim::card::CardDb::load_table(table).expect("the table");
+    let calib = calib_for_table(&db);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = calib;
+    cfg.calib.drill_pending_line = arm;
+    cfg.decks = [vec!["GoblinDrill".into(), "Knight".into()], vec!["Knight".into()]];
+    cfg.forms = [vec![1, 0], Vec::new()];
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    let d = s.scenario_spawn_now(Team::Blue, "units.GoblinDrill_EV1", n(9000, 10000), None).expect("the drill's building");
+    assert_eq!(s.entity(d).expect("the building").max_hp, 1313);
+    let (m_at, k_at) = (n(9000, 14500), n(9000, 11300));
+    let m = s.scenario_spawn_now(Team::Red, "Musketeer", m_at, None).expect("the Musketeer");
+    let k = s.scenario_spawn_now(Team::Red, "Knight", k_at, None).expect("the Knight");
+    let mut out = Vec::new();
+    for _ in 0..80 {
+        clear_blue_troops(&mut s, &[]);
+        for (id, at) in [(m, m_at), (k, k_at)] {
+            let top = s.entity(id).expect("held alive").max_hp;
+            assert!(s.debug_set_pos(id, at) && s.debug_set_hp(id, top));
+        }
+        assert!(s.debug_set_hp(d, 950));
+        s.tick();
+        let flying = s.projectiles().iter().any(|p| p.firer == Some(m) && p.target == d);
+        if out.is_empty() && !flying {
+            continue;
+        }
+        let holds = |id: EntityId| s.entity(id).and_then(|e| e.target) == Some(d);
+        out.push((holds(m), holds(k), flying, s.entity(d).expect("the building").hide_state == HideState::Up));
+        if out.len() == 3 {
+            return out;
+        }
+    }
+    panic!("the scene drifted: the Musketeer never shot at the building");
+}
+
+/// Plant: drill_pending_unread.
+#[test]
+fn a_shot_that_will_take_it_over_its_line_loses_the_building_its_holders_two_ticks_after_the_launch() {
+    use royalesim::state::{CardTable, DrillPendingLine as P};
+    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+        let new = pending_holders(table, P::Client172612006PendingDamageToo);
+        assert_eq!(new, [(true, true, true, true), (true, true, true, true), (false, false, true, true)], "{table:?}: on L, L + 1 and L + 2");
+        assert_eq!(pending_holders(table, P::HitpointsAlone), [(true, true, true, true); 3], "hitpoints_alone");
+    }
+    assert_eq!(pending_holders(CardTable::Client160635007Nov03, P::Client172612006PendingDamageToo), [(true, true, true, true); 3], "the 16.635 table");
+    assert_eq!(royalesim::state::Calib::shipped().drill_pending_line, P::HitpointsAlone);
+    assert_eq!(P::from_calibration_name("client172612006_pending_damage_too"), Some(P::Client172612006PendingDamageToo));
 }

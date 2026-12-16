@@ -44,9 +44,51 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   the first. Status bit 9 (`grounded`) is set from the third tick after the catch; the window in `clone_states()` still
   counts from the catch and ends where it did. It acts on the 16.635 and 17.456 tables only, and a save made by 0.1.71
   plays on at `catch_tick`.
+- Fixed: a battle no longer aborts the process when an Evo Electro Giant's pulse has taken a unit below the levels its
+  card is played at (a Monk at level 10 landing the third hit of his combo). What such a unit hits, casts, spawns and
+  leaves is read at the level it stands at. A level no card is played at is still refused at a play, a deck and a setup.
+- `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` name sixteen more measured arms on both 17.456
+  tables. The shipped values, the 16.635 client's, do not move, so every other table plays as before:
+  - `combat.CAGE_CAPTIVE_DRAG` = `client172612006_pull_centre`: a troop held by an Evo Goblin Cage can be pushed while it
+    is held, and is dragged in at the game's own pace, slower for the top side's cage than for the bottom side's;
+  - `combat.DASH_STAND_KNOCK` = `client172612006_count_runs`: a knockback no longer restarts a Bandit's, a Boss Bandit's
+    or a Mega Knight's wind-up before the dash;
+  - `spells.CAPTURE_ROLL_STRIKES` = `client172612006_buffs_then_strikes`: enemies an Evo Giant Snowball rolls into take its
+    damage two ticks later;
+  - new key `spawner.LIFE_STATE_AIM_FILTER` (shipped `every_enemy`) = `client172612006_acquirable`: a Goblin Hut neither
+    wakes for nor aims at an enemy nothing could target, a unit a death has just left or an invisible one;
+  - `spawner.DEATH_RING_DIRECTION` = `client172612006_start_of_tick`: a Battle Ram pushed as it hits leaves its Barbarians
+    along the line it attacked on;
+  - `targeting.NEWBORN_FIRST_TARGET` = `client172612006_kamikaze_seen`: the Spear Goblin of a Goblin Hut a Battle Ram broke
+    starts its attack at that Ram;
+  - new key `combat.TROOP_SPLASH_BUILDING_REACH` (shipped `disc`) = `client172612006_square_strict`: a unit's splash reaches
+    a building by its square, so it takes one whose corner is inside;
+  - new key `combat.HIT_STARTED_FLAG` (shipped `progress_alone`) = `client172612006_cleared_by_hit`: a raged Hero Berserker
+    whose target steps out of reach as her hit lands walks after it instead of swinging on;
+  - new key `targeting.SIGHT_CLIP_BEHIND` (shipped `troops_only`) = `client172612006_buildings_too`: a troop does not turn
+    back for a building far behind it;
+  - new key `hide.DRILL_PENDING_LINE` (shipped `hitpoints_alone`) = `client172612006_pending_damage_too`: units let an Evo
+    Goblin Drill go as soon as the shots flying at it would send it under;
+  - `formation.LINE_SIDE_MARGIN` (new key, shipped `half_tile_off`) = `client172612006_row_margin`: Royal Hogs played at a
+    side edge come down with their line's centre off the two outermost tile columns;
+  - `knockback.CREATION_KNOCK_BODY` (new key, shipped `start_point`) = `client172612006_knocked_point`: a unit a Hero
+    Bowler's boulder kills as it comes out pushes the units beside it from the point the knock takes it to;
+  - `spells.AREA_SPAWNED_AREA_START` = `client172612006_life_from_next_tick`: the Goblin Curse's inner circle acts once more
+    at its end;
+  - `pathfinding.REPLAN_DROP_SEGMENT` (new key, shipped `frozen_at_step`) = `client172612006_frozen_at_plan`: a unit that
+    plans a route and passes its first node on the same tick keeps the route's first direction;
+  - `spawner.FIRST_STEP_DYING_CONTACT` = `client172612006_reap_dead_push`: a unit is pushed on its first frame by the units
+    that died as it was made, as under a Royal Delivery;
+  - `spawner.LIFE_STATE_AIM_ON_HOLD` (new key, shipped `kept`) = `client172612006_lost`: a stunned or frozen Goblin Hut loses
+    the enemy its waves aim at and takes the nearest as it thaws.
 
-- `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` run fourteen more arms, the champions' and heroes'
-  play on client 17.456. The ledger ships each key's older value, so the 16.635, 16.402 and 15.535.29 tables play as before:
+  `targeting.PROJECTILE_HOLD_SCOPE`, which both already named, is now `client172612006_hit_started_buildings_too`: an idle
+  X-Bow or Mortar whose target stands just past its reach takes the first enemy that comes into it. The
+  seven from `spawner.LIFE_STATE_AIM_FILTER` to `hide.DRILL_PENDING_LINE` act only on the two 17.456 tables, even when
+  `calibration_overrides` forces them on another one. A save made by 0.1.71 loads and plays on with the arms it was saved
+  with (the new keys read their shipped values).
+- `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` also run sixteen arms for the champions' and
+  heroes' play on client 17.456. The ledger ships each key's older value, so the 16.635, 16.402 and 15.535.29 tables play as before:
   - the Barbarian King's pull (`status.ARC_PULL_CLOCK`, `status.ARC_PULL_LANDING`, `collision.ARC_PULL_CONTACT`, the last
     one new): the units he pulls move a tick earlier, land spaced evenly on a ring 0.8 tiles around its centre, the closest
     on the arena's +x side and the rest round from there, and nobody pushes them until the second tick after they land. A building or
@@ -64,7 +106,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
     (`combat.SURGE_END_WITHOUT_RECOVERY`);
   - a Hero Mega Minion takes a normal step with each tick of his warp, out and back, lands back where his first step left
     him, and starts back a tick later (`combat.WARP_WALK_STEP`, `combat.WARP_RETURN_FREE` and the new
-    `combat.WARP_RETURN_START`).
+    `combat.WARP_RETURN_START`);
+  - new key `status.HIT_STUN_PRESS_START` (shipped `waits_for_the_hold`) = `client172612006_before_the_hold`: a hero whose
+    button is pressed on the very tick a shot stuns it casts all the same; a spell's stun still holds it at once;
+  - new key `combat.SPIN_GUARD_START` (shipped `with_spin`) = `client172612006_on_pick`: a Hero Valkyrie's damage reduction
+    is on a tick before she starts to spin.
 
   A save made by 0.1.71 loads and plays on with the arms it was saved with.
 

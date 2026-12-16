@@ -19,23 +19,34 @@
 //!   3. on_aim_lost: the aim dies between waves while a Cannon A is the nearest; a Cannon B is then moved nearer; the
 //!      next two waves stand on A's candidates. on_wave: the next wave stands on B's;
 //!   4. both keys ship their new arms;
-//!   5. spawner.LIFE_STATE_AIM_ON_HOLD = client172612006_lost: a hut whose aim is a Cannon A is zapped while a Cannon B stands
+//!   8. spawner.LIFE_STATE_AIM_ON_HOLD = client172612006_lost: a hut whose aim is a Cannon A is zapped while a Cannon B stands
 //!      nearer: its next wave stands on B's candidates, though B has been moved back and A is the nearest again by then
 //!      (the pick is made as the stun ends, not at the wave); kept: on A's;
-//!   6. the same key: a hut zapped while it sleeps runs a whole interval out before it can spawn again; kept: it wakes at
+//!   9. the same key: a hut zapped while it sleeps runs a whole interval out before it can spawn again; kept: it wakes at
 //!      once for an enemy set down after the stun.
+//!
+//! spawner.LIFE_STATE_AIM_FILTER = client172612006_acquirable (the 17.456 tables; state.rs `life_waker_edge`), on recorded
+//! scenes of client 17.456 (the ledger has the counts): a hut counts no enemy an attacker could not take.
+//!   5. a hut on (7500, 9500) whose aim, a Battle Ram, dies: its two Barbarians stand nearer than a Bandit on (3823, 12207);
+//!      the client's next waves are the Bandit's, one of them on (6836, 10498); under every_enemy they are a Barbarian's;
+//!   6. a Royal Ghost that has struck nothing, alone in reach, wakes no hut; a Knight walked in farther off does, and the wave
+//!      is his; under every_enemy the first look's wave is the Ghost's;
+//!   7. on the 16.635 table the arm plays as every_enemy, and the ledger ships every_enemy.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test life_state_aim`):
 //!   * `life_first_look_post_move` -- the new arm reads the post-move position too: (1) goes red.
 //!   * `life_repick_on_wave_only` -- the new arm re-picks only when a wave is due: (3) goes red.
-//!   * `life_aim_kept_through_hold` -- the new arm still holds the aim through a stun: (5) and (6) go red.
+//!   * `life_aim_takes_newborn` -- the new arm still aims at a unit nobody may take yet: (5) goes red.
+//!   * `life_aim_takes_invisible` -- the new arm still wakes for an invisible enemy: (6) goes red.
+//!   * `life_aim_kept_through_hold` -- the new arm still holds the aim through a stun: (8) and (9) go red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::formation::sin1024;
-use royalesim::state::{BattleConfig, BattleState, Calib, LifeStateAimOnHold, LifeStateAimRepick, LifeStateFirstLookAim};
+use royalesim::card::CardDb;
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, LifeStateAimFilter, LifeStateAimOnHold, LifeStateAimRepick, LifeStateFirstLookAim};
 use royalesim::{EntityId, Team};
 
 const HUT_AT: (i32, i32) = (9000, 12500);
@@ -195,6 +206,124 @@ fn both_keys_ship_their_new_arms() {
     assert_eq!(config().calib.life_state_aim_repick, LifeStateAimRepick::OnAimLost);
 }
 
+/// `table` under its own client's arms with spawner.LIFE_STATE_AIM_FILTER = `arm`, level 11.
+fn filtered(table: CardTable, arm: LifeStateAimFilter) -> BattleConfig {
+    let db = CardDb::load_table(table).expect("the table");
+    let calib = calib_for_table(&db);
+    let mut c = BattleConfig::with_cards(db);
+    c.calib = calib;
+    c.calib.life_state_aim_filter = arm;
+    c.card_level = [11, 11];
+    c.tower_level = [11, 11];
+    c
+}
+
+/// A wave of the hut: its tick, its point and where the watched enemies stood after that tick.
+struct Wave {
+    k: u32,
+    at: Point,
+    enemies: Vec<Point>,
+}
+
+/// A blue hut on `hut` (blue's princess towers down), the red `enemies` held where `place(k)` puts them before tick k and
+/// topped up, `each(k, s, ids)` run after that: the battle and the hut's waves.
+fn held(cfg: BattleConfig, hut: (i32, i32), enemies: &[&str], ticks: u32, place: impl Fn(u32) -> Vec<(i32, i32)>, mut each: impl FnMut(u32, &mut BattleState, &[EntityId])) -> (BattleState, Vec<Wave>) {
+    let mut s = BattleState::new(0, cfg);
+    past_deploy_lockout(&mut s);
+    for k in [1, 2] {
+        s.scenario_set_tower_hp(Team::Blue, k, 0).expect("a princess tower down");
+    }
+    let ids: Vec<EntityId> = enemies.iter().zip(place(0)).map(|(c, p)| s.scenario_spawn_now(Team::Red, c, at(p), None).unwrap_or_else(|e| panic!("{c}: {e:?}"))).collect();
+    s.spawn_unit(Team::Blue, "GoblinHut", at(hut), None).expect("play the hut");
+    let (mut seen, mut waves): (Vec<EntityId>, Vec<Wave>) = (Vec::new(), Vec::new());
+    for k in 0..ticks {
+        for (id, p) in ids.iter().zip(place(k)) {
+            if let Some(top) = s.entity(*id).map(|e| e.max_hp) {
+                assert!(s.debug_set_hp(*id, top) && s.debug_set_pos(*id, at(p)));
+            }
+        }
+        let own = s.entities().find(|e| e.card == "GoblinHut").map(|e| (e.id, e.max_hp));
+        if let Some((id, top)) = own {
+            assert!(s.debug_set_hp(id, top));
+        }
+        each(k, &mut s, &ids);
+        s.tick();
+        for v in s.entities().filter(|v| v.card == "SpearGoblin_Dummy") {
+            if !seen.contains(&v.id) {
+                seen.push(v.id);
+                let enemies = ids.iter().map(|id| s.entity(*id).map_or((i64::MIN, i64::MIN), |e| native(e.pos))).collect();
+                waves.push(Wave { k, at: native(v.pos), enemies });
+            }
+        }
+    }
+    (s, waves)
+}
+
+const RAM_HUT: (i32, i32) = (7500, 9500);
+const BANDIT: (i32, i32) = (3823, 12207);
+
+/// The hut on (7500, 9500), a Battle Ram held 2,500 above it and a Bandit on (3823, 12207); the Ram killed before tick 40:
+/// the two waves after its death.
+fn after_the_ram(table: CardTable, arm: LifeStateAimFilter) -> (BattleState, Vec<Wave>) {
+    let (s, mut waves) = held(filtered(table, arm), RAM_HUT, &["BattleRam", "Assassin"], 125, |_| vec![(7500, 12000), BANDIT], |k, s, ids| {
+        if k == 40 {
+            assert!(s.debug_set_hp(ids[0], 0), "the scene drifted: the Ram is gone before tick 40");
+        }
+    });
+    let ticks: Vec<u32> = waves.iter().map(|w| w.k).collect();
+    assert!(ticks.len() == 3 && ticks[0] == 20 && ticks[1] > 40, "{arm:?}: the scene drifted: the wave ticks {ticks:?}");
+    waves.remove(0);
+    (s, waves)
+}
+
+/// (5) Plant: life_aim_takes_newborn.
+#[test]
+fn a_hut_passes_over_the_units_its_dead_aim_left_on_the_17456_tables() {
+    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+        let (s, waves) = after_the_ram(table, LifeStateAimFilter::Client172612006Acquirable);
+        let hut = (i64::from(RAM_HUT.0), i64::from(RAM_HUT.1));
+        let client = candidates(&s, hut, (i64::from(BANDIT.0), i64::from(BANDIT.1)));
+        assert!(client.contains(&(6836, 10498)), "the client's wave point for the Bandit: {client:?}");
+        for w in &waves {
+            let want = candidates(&s, hut, w.enemies[1]);
+            assert!(want.contains(&w.at), "{table:?}: the wave of {} on {:?}, not on the Bandit's {want:?}", w.k, w.at);
+        }
+        // NOT VACUOUS: every_enemy takes a Barbarian.
+        let (_, old) = after_the_ram(table, LifeStateAimFilter::EveryEnemy);
+        assert!(old.iter().all(|w| !candidates(&s, hut, w.enemies[1]).contains(&w.at)), "every_enemy: a wave is the Bandit's");
+    }
+}
+
+/// (6) Plant: life_aim_takes_invisible.
+#[test]
+fn an_invisible_enemy_neither_wakes_the_hut_nor_is_its_aim() {
+    let hut = (9000, 12500);
+    let (ghost, near, far) = ((9000, 17600), (11000, 18500), (11000, 29000));
+    let run = |arm| held(filtered(CardTable::Client172612006, arm), hut, &["Ghost", "Knight"], 100, |k| vec![ghost, if k < 70 { far } else { near }], |_, _, _| {});
+    let (s, waves) = run(LifeStateAimFilter::Client172612006Acquirable);
+    let hut_at = (i64::from(hut.0), i64::from(hut.1));
+    let w = waves.first().expect("the Knight woke the hut");
+    // Asleep since its first look, the hut makes its wave on the tick the Knight is in reach, farther off than the Ghost.
+    assert!((70..=71).contains(&w.k), "the first wave came on {}", w.k);
+    let (ghosts, knights) = (candidates(&s, hut_at, w.enemies[0]), candidates(&s, hut_at, w.enemies[1]));
+    assert!(knights.contains(&w.at) && !ghosts.contains(&w.at), "the wave on {:?}, not on the Knight's {knights:?} (the Ghost's {ghosts:?})", w.at);
+    // NOT VACUOUS: every_enemy wakes for the Ghost on its first look.
+    let (_, old) = run(LifeStateAimFilter::EveryEnemy);
+    assert_eq!(old.first().map(|w| w.k), Some(20), "every_enemy: the first look's wave");
+}
+
+/// (7)
+#[test]
+fn on_the_16635_table_the_filter_plays_as_every_enemy() {
+    let t16 = CardTable::Client160635007Nov03;
+    let (_, new) = after_the_ram(t16, LifeStateAimFilter::Client172612006Acquirable);
+    let (_, old) = after_the_ram(t16, LifeStateAimFilter::EveryEnemy);
+    let key = |w: &[Wave]| w.iter().map(|w| (w.k, w.at)).collect::<Vec<_>>();
+    assert_eq!(key(&new), key(&old));
+    assert_eq!(Calib::shipped().life_state_aim_filter, LifeStateAimFilter::EveryEnemy);
+    assert_eq!(LifeStateAimFilter::from_calibration_name("client172612006_acquirable"), Some(LifeStateAimFilter::Client172612006Acquirable));
+}
+
 fn held_hut(arm: LifeStateAimOnHold) -> BattleConfig {
     let mut cfg = with_arms(LifeStateFirstLookAim::PostMove, LifeStateAimRepick::OnAimLost);
     cfg.calib.life_state_aim_on_hold = arm;
@@ -219,7 +348,7 @@ fn zapped_hut(arm: LifeStateAimOnHold) -> (Run, u32) {
     (r, last_held)
 }
 
-/// Plant: life_aim_kept_through_hold.
+/// (8) Plant: life_aim_kept_through_hold.
 #[test]
 fn a_stunned_hut_takes_the_nearest_enemy_as_its_stun_ends() {
     for arm in [LifeStateAimOnHold::Kept, LifeStateAimOnHold::Client172612006Lost] {
@@ -237,7 +366,7 @@ fn a_stunned_hut_takes_the_nearest_enemy_as_its_stun_ends() {
     }
 }
 
-/// Plant: life_aim_kept_through_hold.
+/// (9) Plant: life_aim_kept_through_hold.
 #[test]
 fn a_hut_stunned_asleep_runs_an_interval_out_before_it_wakes() {
     // No enemy until tick 60: the hut sleeps from its first look, is zapped on 30, and a Cannon stands in its reach from 60.

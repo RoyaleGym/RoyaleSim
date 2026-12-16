@@ -2420,7 +2420,7 @@ fn capture_roll(
     let last = ((d.roll_len + step - 1) / step) as u32;
     *age += 1;
     // spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes: last tick's finds take their damage now, on the
-    // release's tick too. Measured on client 17.456 (parity r121): 4 of 4 rolls.
+    // release's tick too. Measured on client 17.456: 4 of 4 rolls.
     let buffs_first = ctx.calib.capture_roll_strikes == crate::state::CaptureRollStrikes::Client172612006BuffsThenStrikes;
     dmg.hits.extend(pending.drain(..).filter(|h| e.is_alive(h.target)));
     if *age > last {
