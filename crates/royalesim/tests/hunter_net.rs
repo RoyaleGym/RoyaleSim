@@ -4,9 +4,17 @@
 //!
 //! THE CLIENT'S ROWS, on all three (characters/hunter_ev1.toml): the net's hit runs `[ACTION.Hunter_EV1_air_to_ground]`, an
 //! ActionAirToGround with TotalDuration 3000 and TransitionDuration 200, so a netted flyer is a ground unit for
-//! spells.AIR_TO_GROUND_WINDOW's reading of those two columns (the Vines' catch law, total_plus_both_transitions:
-//! 3000 + 2 x 200 = 3400 ms). The net's snare row is a full stop for 3000 ms, so the window outlives the snare by 400 ms.
-//! Read off the table, not measured: the recorded flyer held still through the net, which measures the snare.
+//! spells.AIR_TO_GROUND_WINDOW's reading of those two columns, the one a Vines catch's window is read by. Read off the
+//! table, not measured: the recorded flyer held still through the net, which measures the snare.
+//!
+//! WHEN THE WINDOW ENDS (spells.AIR_TO_GROUND_WINDOW = total_less_transition_plus_run, shipped since RoyaleSim 0.1.72;
+//! state.rs `GROUND_RUN_END_UPDATES`): the action climbs back for its TransitionDuration inside its TotalDuration, so the
+//! hold is over TotalDuration less one transition after it began, and the run's three updates later the flier is in the air
+//! again: 3000 - 200 + 3 x 50 = 2950 ms, 59 ticks. The reference engine's run of this net on the 16.635 tables, on a flier
+//! that lives through it: the Knight, which attacks ground only, keeps it to L + 59 and lets it go on L + 60, and its height
+//! is 0 to L + 59 and the first step of the climb on L + 60. The older reading, total_plus_both_transitions (3000 + 2 x 200
+//! = 3400 ms, RoyaleSim 0.1.69 to 0.1.71), let it go on L + 69, nine ticks late, past the snare's own 3000 ms. The two
+//! readings give a Vines catch the same 2100 ms, which is the one end measured on the client (tests/vines.rs (6)).
 //!
 //! WHEN THE WINDOW TAKES HOLD (combat.NET_GROUND_ONSET = client16635_after_transition, shipped since RoyaleSim 0.1.72;
 //! state.rs `net_ground_onset_ms`, entity.rs `ground_onset_ms`, `body_in_air`): the TransitionDuration is the flier's
@@ -16,7 +24,7 @@
 //! Vines catch, the same action with a 50 ms transition, meets ground bodies on the catch + 3 in it and in both recorded
 //! 16.635 battles that show one. The recorded 16.635 battle with a net on a flier: a Minion Giant netted 349 from the Evo
 //! Hunter was pushed by no one and kept by no ground-only attacker on the landing tick and the next (it died on the one
-//! after). The window's end is not this key's: it stays 3400 ms after the landing.
+//! after). The window's end is not this key's.
 //!
 //! THE GUARD ON ITS HIT (calibration combat.NET_HIT_DODGING, a hypothesis: no capture shows it). The 17.456 rows put
 //! `ExecuteIfTrue = '!is_dodging_damage'` on the hit's group, on the ActionSelect that picks the snare, on each of the
@@ -29,33 +37,42 @@
 //! WHAT IS PINNED, each an exact client figure:
 //!   1. the tables that follow the data load the window from their rows (TotalDuration 3000, TransitionDuration 200) and
 //!      the guard; the frozen 15.535.29 table carries no TransitionDuration, so it reads 0 and its window is 3000 ms, its
-//!      own row's TotalDuration alone (400 ms short of what its row names: a stated gap, not a silent drop), and no guard
-//!      (its rows say `!DASHING`); the frozen 16.402 install table carries the guard its rows name and no transition;
-//!   2. a netted Baby Dragon carries `grounded_ms` 3400 on the landing tick L, for exactly 68 ticks (3400 / 50); its descent
+//!      own row's TotalDuration alone (50 ms past what its row's own 200 would give: a stated gap, not a silent drop), and
+//!      no guard (its rows say `!DASHING`); the frozen 16.402 install table carries the guard its rows name and no
+//!      transition;
+//!   2. a netted Baby Dragon carries `grounded_ms` 2950 on the landing tick L, for exactly 59 ticks (2950 / 50); its descent
 //!      reads 300, 250, 200, 150, 100, 50 and 0 on L and the six ticks after it; status bit 9 is set from L + 6 (what the
-//!      next targeting reads) to the window's last tick, L + 67, and on no other tick; its `flying` flag never changes;
-//!   3. a blue Knight, which attacks ground only, first takes the netted Dragon as a target on L + 7 and never after the
-//!      window; a blue Knight held 300 beside the Dragon first moves it on L + 6;
+//!      next targeting reads) to the window's last tick, L + 58, and on no other tick; its `flying` flag never changes;
+//!   3. a blue Knight, which attacks ground only, holds the netted Dragon as his target from L + 7 to L + 59 and on no other
+//!      tick; a blue Knight held 300 beside the Dragon moves it on every tick from L + 6 to L + 59 and not on L + 60, where
+//!      the snare still holds it;
 //!   4. a netted Knight, already on the ground, gets no window at all;
 //!   5. the window is state: a save edited only in the netted flier's window fails the load's hash self-check, and an
 //!      unedited save resumes the battle hash for hash to the window's end;
-//!   6. under spells.AIR_TO_GROUND_WINDOW = total_duration the same net opens 3000 ms, let go 8 ticks sooner;
+//!   6. the older arms of spells.AIR_TO_GROUND_WINDOW, the vacuity check: under total_plus_both_transitions the same net
+//!      opens 3400 ms and the Knight keeps the Dragon to L + 68, under total_duration 3000 ms and L + 60; the ledger ships
+//!      total_less_transition_plus_run;
 //!   7. a net landing on a Golden Knight in its dash chain's flight takes nothing -- no snare on him and no window on the
 //!      Dragon behind him -- while the same scene with him standing takes both, and the 15.535.29 net, which carries no
 //!      guard, snares him in his flight;
 //!   8. under combat.NET_GROUND_ONSET = landing_tick (0.1.69 to 0.1.71, the vacuity check) the same net grounds the Dragon
-//!      on L: no descent, bit 9 from L to L + 67, the Knight on it from L + 1, the body beside it moving it on L + 1; the
+//!      on L: no descent, bit 9 from L to L + 58, the Knight on it from L + 1, the body beside it moving it on L + 1; the
 //!      nets of the two older tables (15.535.29 and the 16.402 install table) carry no TransitionDuration, so under the
-//!      shipped arm they ground their flier on L too; the ledger ships client16635_after_transition.
+//!      shipped arm they ground their flier on L too, for 3000 ms under every arm of the window; the ledger ships
+//!      client16635_after_transition.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! hunter_net`):
 //!   * `net_ground_window_dropped` (combat.rs `step_projectiles`) -> (2), (3), (5), (6) and (8) red, (1) and (4) green.
 //!   * `net_guard_unread` (combat.rs `step_projectiles`) -> (7) red, the rest green.
-//!   * `net_grounds_on_landing` (state.rs `net_ground_onset_ms`) -> (2), (3) and (5) red, (8) green.
-//!   * `net_onset_bare_transition` (state.rs `net_ground_onset_ms`) -> (2), (3) and (5) red, (8) green.
+//!   * `net_grounds_on_landing` (state.rs `net_ground_onset_ms`) -> (2), (3), (5) and (6) red, (8) green.
+//!   * `net_onset_bare_transition` (state.rs `net_ground_onset_ms`) -> (2), (3), (5) and (6) red, (8) green.
 //!   * `net_body_waits_for_layer` (entity.rs `body_in_air`) -> (3)'s body red, the rest green.
 //!   * `hash_skips_ground_onset` (state.rs `hash_state`) -> (5) red, the rest green.
+//!   * `ground_end_both_transitions` (card.rs `GroundDef::window_ms`) -> (2), (3)'s body, (5) and (8) red, (6) green, and
+//!     tests/vines.rs green: no Vines catch tells the two readings apart.
+//!   * `ground_end_bare_hold` (card.rs `GroundDef::window_ms`) -> (2), (3)'s body, (5) and (8) red, and tests/vines.rs (6)
+//!     red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -63,7 +80,7 @@ use common::*;
 use royalesim::card::CardDb;
 use royalesim::entity::EntityKind;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{AirToGroundWindow, BattleConfig, BattleState, CardTable, NetGroundOnset, NET_GROUND_RUN_UPDATES};
+use royalesim::state::{AirToGroundWindow, BattleConfig, BattleState, CardTable, NetGroundOnset, GROUND_RUN_END_UPDATES, NET_GROUND_RUN_UPDATES};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -74,10 +91,13 @@ const AT: (i32, i32) = (4000, 12500);
 /// The net's own two columns, as every table that loads the Hunter names them.
 const TOTAL_MS: i32 = 3000;
 const TRANSITION_MS: i32 = 200;
-/// spells.AIR_TO_GROUND_WINDOW = total_plus_both_transitions over those two.
-const WINDOW_MS: i32 = TOTAL_MS + 2 * TRANSITION_MS;
+/// spells.AIR_TO_GROUND_WINDOW = total_less_transition_plus_run over those two: 3000 - 200 + 3 x 50.
+const WINDOW_MS: i32 = 2950;
+/// total_plus_both_transitions, the reading before RoyaleSim 0.1.72: 3000 + 2 x 200.
+const OLD_WINDOW_MS: i32 = 3400;
 const TICK_MS: i32 = 50;
-/// The window's ticks (68): the last one with any of it left is the landing + WINDOW_TICKS - 1.
+/// The window's ticks (59): the last one with any of it left is the landing + WINDOW_TICKS - 1, and the last one whose
+/// Target and Move phases read it is the landing + WINDOW_TICKS.
 const WINDOW_TICKS: u32 = (WINDOW_MS / TICK_MS) as u32;
 /// The ticks after the landing on which the ground bodies first meet the flier (the transition's 4, the turn to the hold
 /// and the first held update), and on which targeting first takes it.
@@ -167,8 +187,8 @@ fn the_tables_load_the_nets_own_ground_window() {
         assert_eq!(loaded_window(table), (TOTAL_MS, TRANSITION_MS), "{table:?}: the net's ActionAirToGround");
     }
     // The 15.535.29 and 16.402 tables are frozen as shipped: each carries the TotalDuration its row names and no TransitionDuration,
-    // so its window is TotalDuration alone, 400 ms short of what its row names, and its net has no descent. Stated here,
-    // not dropped in silence.
+    // so its window is TotalDuration alone, 50 ms past what its row's own 200 would give, and its net has no descent.
+    // Stated here, not dropped in silence.
     for table in OLDER {
         assert_eq!(loaded_window(table), (TOTAL_MS, 0), "{table:?}: the older table's net");
     }
@@ -275,17 +295,53 @@ fn first_contact(table: CardTable, f: impl FnOnce(&mut BattleConfig)) -> Option<
     panic!("the scene drifted: no net landed");
 }
 
-/// (2) and (3). Plants: net_ground_window_dropped, net_grounds_on_landing, net_onset_bare_transition.
+/// The ticks after a net's landing, from the landing to the last the snare holds (L + 60), on which a ground body beside the
+/// netted Dragon moves it: the `first_contact` scene with the Dragon too put back on its point before every tick, so each
+/// tick's move is that tick's contact alone.
+fn contact_ticks(table: CardTable, f: impl FnOnce(&mut BattleConfig)) -> Vec<u32> {
+    let (mut s, h) = battle_with(table, f);
+    let at = n(AT.0, AT.1 + 4500);
+    let beside = n(AT.0 + 300, AT.1 + 4500);
+    let v = s.scenario_spawn_now(Team::Red, "BabyDragon", at, None).expect("a red Baby Dragon");
+    let kn = s.scenario_spawn_now(Team::Blue, "Knight", beside, None).expect("a blue Knight");
+    let (mut thrown, mut landed, mut on) = (false, None, Vec::new());
+    for k in 0..200u32 {
+        assert!(s.debug_set_pos(h, n(AT.0, AT.1)) && s.debug_set_pos(kn, beside) && s.debug_set_pos(v, at));
+        for id in [v, kn] {
+            let top = s.entity(id).expect("both live").max_hp;
+            assert!(s.debug_set_hp(id, top));
+        }
+        s.tick();
+        if nets(&s, h) > 0 {
+            thrown = true;
+        } else if thrown && landed.is_none() {
+            landed = Some(k);
+        }
+        if let Some(l) = landed {
+            if s.entity(v).expect("the Dragon lives").pos != at {
+                on.push(k - l);
+            }
+            if k == l + (TOTAL_MS / TICK_MS) as u32 {
+                return on;
+            }
+        }
+    }
+    panic!("the scene drifted: no net landed");
+}
+
+/// (2) and (3). Plants: net_ground_window_dropped, net_grounds_on_landing, net_onset_bare_transition,
+/// ground_end_both_transitions, ground_end_bare_hold.
 #[test]
 fn a_netted_dragon_is_a_ground_target_for_its_rows_window() {
     // The two reads of the same run: the constants the engine counts with give the pinned ticks.
     assert_eq!(BODY_AFTER as i32, TRANSITION_MS / TICK_MS + NET_GROUND_RUN_UPDATES);
     assert_eq!(LAYER_AFTER, BODY_AFTER + 1);
+    assert_eq!(WINDOW_MS, TOTAL_MS - TRANSITION_MS + GROUND_RUN_END_UPDATES * TICK_MS);
     for table in TABLES {
         let got = netted(table, "BabyDragon", |_| {});
         let landed = got.landed.expect("a net landed");
-        assert_eq!(got.window[0], (landed, WINDOW_MS), "{table:?}: the net lands on {landed} and opens 3000 + 2 x 200: {:?}", &got.window[..3]);
-        // 3400 ms on a 50 ms tick: positive on the landing tick and the 67 after it, gone on the 68th.
+        assert_eq!(got.window[0], (landed, WINDOW_MS), "{table:?}: the net lands on {landed} and opens 3000 - 200 + 150: {:?}", &got.window[..3]);
+        // 2950 ms on a 50 ms tick: positive on the landing tick and the 58 after it, gone on the 59th.
         let held: Vec<u32> = got.window.iter().filter(|(_, ms)| *ms > 0).map(|(k, _)| *k).collect();
         assert_eq!(held.len(), WINDOW_TICKS as usize, "{table:?}: the window's ticks: {held:?}");
         assert_eq!(held.first().copied(), Some(landed));
@@ -295,13 +351,9 @@ fn a_netted_dragon_is_a_ground_target_for_its_rows_window() {
         assert_eq!(got.descent[..8].to_vec(), descent, "{table:?}: the descent from the landing");
         // A ground unit (bit 9) from the descent's end to the window's last tick, and on no other tick.
         assert_eq!(got.ground, (landed + LAYER_AFTER - 1..landed + WINDOW_TICKS).collect::<Vec<u32>>(), "{table:?}: the ground ticks");
-        // A ground-only attacker first takes it on the Target phase after the descent, and never past the window.
-        assert_eq!(got.knight_on.first().copied(), Some(landed + LAYER_AFTER), "{table:?}: the Knight's first tick on it: {:?}", got.knight_on);
-        assert!(
-            *got.knight_on.last().expect("the last tick on it") <= landed + WINDOW_TICKS,
-            "{table:?}: the Knight kept it past the window: {:?}",
-            got.knight_on
-        );
+        // A ground-only attacker first takes it on the Target phase after the descent, keeps it, and lets it go on the
+        // landing + 60.
+        assert_eq!(got.knight_on, (landed + LAYER_AFTER..=landed + WINDOW_TICKS).collect::<Vec<u32>>(), "{table:?}: the Knight's ticks on it");
         // The net never turns the flight flag off: the ground is `in_air`'s, not the flight's.
         assert!(got.flying.iter().all(|f| *f), "{table:?}: the Dragon stopped flying");
     }
@@ -319,7 +371,21 @@ fn a_ground_body_meets_the_netted_dragon_once_its_descent_has_run() {
     }
 }
 
-/// (8) Plant: net_ground_window_dropped. combat.NET_GROUND_ONSET = landing_tick, the vacuity check: the same net grounds
+/// (3) Plants: net_ground_window_dropped, net_grounds_on_landing, net_onset_bare_transition, net_body_waits_for_layer,
+/// ground_end_both_transitions, ground_end_bare_hold. The bodies part when the hold ends: the Knight beside the Dragon moves it
+/// on every tick to the landing + 59 and not on the one after, the last the snare holds it. The older reading keeps them
+/// in contact there too.
+#[test]
+fn the_ground_bodies_let_the_netted_dragon_go_when_its_hold_ends() {
+    for table in TABLES {
+        assert_eq!(contact_ticks(table, |_| {}), (BODY_AFTER..=WINDOW_TICKS).collect::<Vec<u32>>(), "{table:?}: the ticks a ground body moves the Dragon");
+        let older = contact_ticks(table, |c| c.calib.air_to_ground_window = AirToGroundWindow::TotalPlusBothTransitions);
+        assert_eq!(older, (BODY_AFTER..=60).collect::<Vec<u32>>(), "{table:?}: under total_plus_both_transitions");
+    }
+}
+
+/// (8) Plants: net_ground_window_dropped, ground_end_both_transitions, ground_end_bare_hold. combat.NET_GROUND_ONSET =
+/// landing_tick, the vacuity check: the same net grounds
 /// the Dragon on the landing tick, with no descent, and the Knight takes it on the next tick.
 #[test]
 fn under_landing_tick_the_net_grounds_its_flier_on_the_landing_tick() {
@@ -353,8 +419,9 @@ fn a_netted_knight_on_the_ground_gets_no_window() {
     }
 }
 
-/// The older tables' stated gap: no TransitionDuration in their frozen files, so their nets open 3000 ms, not 3400, and (8)
-/// under the shipped onset have no descent: the flier is a ground unit from the landing tick, as before 0.1.72.
+/// The older tables' stated gap: no TransitionDuration in their frozen files, so their nets open 3000 ms, not 2950, and (8)
+/// under the shipped onset have no descent: the flier is a ground unit from the landing tick for the same ticks as before
+/// 0.1.72, whichever arm reads the window.
 #[test]
 fn the_older_tables_open_their_total_duration_alone_from_the_landing() {
     for table in OLDER {
@@ -364,10 +431,13 @@ fn the_older_tables_open_their_total_duration_alone_from_the_landing() {
         assert!(got.descent.iter().all(|(_, ms)| *ms == 0), "{table:?}: no descent: {:?}", &got.descent[..6]);
         assert_eq!(got.ground, (landed..landed + (TOTAL_MS / TICK_MS) as u32).collect::<Vec<u32>>(), "{table:?}: the ground ticks");
         assert_eq!(first_contact(table, |_| {}), Some(1), "{table:?}: the first tick a ground body moves the Dragon");
+        let older = netted(table, "BabyDragon", |c| c.calib.air_to_ground_window = AirToGroundWindow::TotalPlusBothTransitions);
+        assert_eq!((older.window, older.ground, older.knight_on), (got.window, got.ground, got.knight_on), "{table:?}: the two readings part");
     }
 }
 
-/// (5) Plants: net_ground_window_dropped, net_grounds_on_landing, net_onset_bare_transition, hash_skips_ground_onset.
+/// (5) Plants: net_ground_window_dropped, net_grounds_on_landing, net_onset_bare_transition, hash_skips_ground_onset,
+/// ground_end_both_transitions, ground_end_bare_hold.
 #[test]
 fn the_window_is_state_and_resumes_hash_for_hash() {
     let (mut s, h) = battle(TABLES[0]);
@@ -412,16 +482,36 @@ fn the_window_is_state_and_resumes_hash_for_hash() {
     assert_eq!(loaded.entity(v).map(|e| e.grounded_ms), Some(0));
 }
 
-/// Plant: net_ground_window_dropped. The other arm of spells.AIR_TO_GROUND_WINDOW: TotalDuration alone, 3000 ms.
+/// (6) Plants: net_ground_window_dropped, net_grounds_on_landing, net_onset_bare_transition. The two older arms of
+/// spells.AIR_TO_GROUND_WINDOW: TotalDuration and both transitions, 3400 ms, the Knight letting go nine ticks later than
+/// under the shipped one, and TotalDuration alone, 3000 ms, one tick later.
 #[test]
-fn under_total_duration_the_same_net_opens_3000_ms() {
-    let got = netted(TABLES[0], "BabyDragon", |c| c.calib.air_to_ground_window = AirToGroundWindow::TotalDuration);
-    let landed = got.landed.expect("a net landed");
-    assert_eq!(got.window[0], (landed, TOTAL_MS), "3000 ms, the row's TotalDuration alone: {:?}", &got.window[..3]);
-    let last = got.window.iter().rev().find(|(_, ms)| *ms > 0).map(|(k, _)| *k).expect("the window");
-    assert_eq!(last, landed + (TOTAL_MS / TICK_MS) as u32 - 1, "let go 60 ticks after the landing");
-    // The loaded shape is the row's either way: only the reading of the two columns moves.
-    assert_eq!(loaded_window(TABLES[0]), (TOTAL_MS, TRANSITION_MS));
+fn under_the_older_readings_the_same_net_holds_its_flier_longer() {
+    use AirToGroundWindow as W;
+    for table in TABLES {
+        for (arm, ms, last) in [(W::TotalPlusBothTransitions, OLD_WINDOW_MS, 68), (W::TotalDuration, TOTAL_MS, 60)] {
+            let got = netted(table, "BabyDragon", |c| c.calib.air_to_ground_window = arm);
+            let landed = got.landed.expect("a net landed");
+            assert_eq!(got.window[0], (landed, ms), "{table:?} {arm:?}: {:?}", &got.window[..3]);
+            assert_eq!(got.knight_on, (landed + LAYER_AFTER..=landed + last).collect::<Vec<u32>>(), "{table:?} {arm:?}: the Knight's ticks on it");
+        }
+        // The loaded shape is the row's under every arm: only the reading of the two columns moves.
+        assert_eq!(loaded_window(table), (TOTAL_MS, TRANSITION_MS));
+    }
+}
+
+/// (6) The ledger's value and names.
+#[test]
+fn the_ledger_ships_the_windows_end_the_run_gives() {
+    use AirToGroundWindow as W;
+    assert_eq!(royalesim::state::Calib::shipped().air_to_ground_window, W::TotalLessTransitionPlusRun);
+    for (name, arm) in [
+        ("total_less_transition_plus_run", W::TotalLessTransitionPlusRun),
+        ("total_plus_both_transitions", W::TotalPlusBothTransitions),
+        ("total_duration", W::TotalDuration),
+    ] {
+        assert_eq!(W::from_calibration_name(name), Some(arm));
+    }
 }
 
 // ---------------------------------------------------------------------------

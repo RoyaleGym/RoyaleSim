@@ -2040,7 +2040,7 @@ fn catch(ctx: &SpellCtx, team: Team, card: u16, level: i32, def: &StrikeDef, sel
     }
     deliver(ctx, card, level, id, snare, !sel.filter.skip_hidden, fx);
     if let (true, Some(g)) = (e.flying[v], sel.ground) {
-        fx.grounds.push((id, g.window_ms(ctx.calib.air_to_ground_window), 0));
+        fx.grounds.push((id, g.window_ms(ctx.calib.air_to_ground_window, ctx.calib.tick_ms), 0));
     }
 }
 

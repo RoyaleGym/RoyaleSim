@@ -11,7 +11,8 @@
 //!   - the snare holds the victim from C' + 1 for its 2000 ms and pulses 153 on C' + 20 and C' + 40, 35 a pulse on a
 //!     crown tower (its CrownTowerDamagePerHit, level scaled);
 //!   - a caught flier is a ground unit until C' + 42: a Knight, which attacks ground only, targeted a caught Balloon
-//!     and let it go on C' + 43 (spells.AIR_TO_GROUND_WINDOW = total_plus_both_transitions);
+//!     and let it go on C' + 43 (spells.AIR_TO_GROUND_WINDOW = total_less_transition_plus_run: 2000 - 50 + 3 x 50 =
+//!     2100 ms; the older reading, total_plus_both_transitions, 2000 + 2 x 50, gives the same 2100);
 //!   - an idle Tesla hidden under ground is caught, held and pulsed twice, and stays hidden (its filter does not set
 //!     FilterHidden: spells.TARGET_FILTER_ABSENT_FLAG).
 //!
@@ -22,8 +23,9 @@
 //!   3. each loses its snare's pulse on C' + 20 and C' + 40 (the tower its crown-tower figure);
 //!   4. a Dark Prince's shield counts: it is caught before a Knight with more hp than it has alone;
 //!   5. a unit that appears in reach after the first catch is caught by the third;
-//!   6. a caught Balloon is a ground unit's target from C' + 1 through C' + 42 and not on C' + 43; under
-//!      total_duration it is let go on C' + 41;
+//!   6. a caught Balloon is a ground unit's target from C' + 1 through C' + 42 and not on C' + 43, under the shipped
+//!      reading and under total_plus_both_transitions alike, so this measurement does not tell the two apart (an Evo
+//!      Hunter's net does, tests/hunter_net.rs); under total_duration it is let go on C' + 41;
 //!   7. a hidden Tesla is caught, held and pulsed twice, and stays hidden;
 //!   8. a caught flier's window and a snare that reaches a hidden building are state: a save edited only in either
 //!      fails the load's hash self-check, and an unedited save resumes the battle hash for hash.
@@ -42,6 +44,7 @@
 //!   * `vines_ranked_once` -- no unit that was not on the board at the first catch is caught later: (5) goes red.
 //!   * `crown_per_hit_ignored` (tests/curse.rs's) -- a crown tower takes the percent route: (3) goes red.
 //!   * `grounding_ignored` -- a caught flier stays in the air: (6) goes red, and its status bit 9 never shows.
+//!   * `ground_end_bare_hold` (tests/hunter_net.rs's) -- the run's own updates left out of the window: (6) goes red.
 //!   * `vines_skips_hidden` -- a blank FilterHidden read as set: (1) and (7) go red.
 //!   * `hash_skips_grounded`, `hash_skips_reach_hidden` -- the window, the slot's reach not hashed: (8) goes red.
 //!   * `vines_pulse_unread` -- the 16.402 Vines (a pulsing area whose pulses are the catches) refused: (9) goes red.
@@ -72,7 +75,7 @@ fn centre_distance(a: Vec2, b: Vec2) -> i64 {
 /// The shipped config, asserting the arm this file pins.
 fn shipped() -> BattleConfig {
     let c = config();
-    assert_eq!(c.calib.air_to_ground_window, AirToGroundWindow::TotalPlusBothTransitions, "the shipped spells.AIR_TO_GROUND_WINDOW this file pins");
+    assert_eq!(c.calib.air_to_ground_window, AirToGroundWindow::TotalLessTransitionPlusRun, "the shipped spells.AIR_TO_GROUND_WINDOW this file pins");
     c
 }
 
@@ -287,7 +290,7 @@ fn balloon_targeted(cfg: BattleConfig) -> (Vec<u32>, EntityId, BattleState) {
     (on, balloon, s)
 }
 
-/// Plant: grounding_ignored.
+/// Plants: grounding_ignored, ground_end_bare_hold.
 #[test]
 fn a_caught_balloon_is_a_ground_target_until_c_plus_60() {
     let (on, balloon, s) = balloon_targeted(shipped());
@@ -295,7 +298,11 @@ fn a_caught_balloon_is_a_ground_target_until_c_plus_60() {
     assert!(!on.is_empty(), "the Knight never targeted the caught Balloon");
     assert!(on.iter().all(|&k| k > 18), "the Knight targeted the Balloon before the catch: {on:?}");
     assert_eq!(on.last(), Some(&60), "a Balloon caught on C + 18 is a ground target through C' + 42: {on:?}");
-    // The other arm: TotalDuration alone lets it go two ticks sooner.
+    // The reading shipped before RoyaleSim 0.1.72 gives a catch the same ticks.
+    let mut c = config();
+    c.calib.air_to_ground_window = AirToGroundWindow::TotalPlusBothTransitions;
+    assert_eq!(balloon_targeted(c).0, on, "under total_plus_both_transitions");
+    // TotalDuration alone lets it go two ticks sooner.
     let mut c = config();
     c.calib.air_to_ground_window = AirToGroundWindow::TotalDuration;
     let (on, _, _) = balloon_targeted(c);

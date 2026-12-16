@@ -3,20 +3,21 @@
 
 THE CLIENT ROWS (characters/hunter_ev1.toml, the same on the 16.635 and the 17.456 table): the net's hit runs
 `[ACTION.Hunter_EV1_air_to_ground]`, an ActionAirToGround with TotalDuration 3000 and TransitionDuration 200, so a
-netted flyer is a ground unit for spells.AIR_TO_GROUND_WINDOW = total_plus_both_transitions: 3000 + 2 x 200 = 3400 ms,
-the same law a Vines catch uses. The net's snare row is a full stop for 3000 ms, so the window outlives the snare by
-400 ms.
+netted flyer is a ground unit for spells.AIR_TO_GROUND_WINDOW = total_less_transition_plus_run (shipped since RoyaleSim
+0.1.72): 3000 - 200 + 3 x 50 = 2950 ms, the same law a Vines catch uses. The action climbs back inside its
+TotalDuration, so the Dragon is in the air again before the net's snare row, a full stop for 3000 ms, lets it go. Under
+the older reading, total_plus_both_transitions, the window was 3000 + 2 x 200 = 3400 ms and outlived the snare by 400.
 
 WHAT THIS FILE PINS. An evolved Hunter put down beside a red Baby Dragon inside its net's reach, on the 16.635 table
-and both 17.456 ones: from the tick the net lands the Dragon reports `clone_states`' window for exactly 68 ticks
-(3400 / 50), its `flying` column never changes, and the window is gone on the 68th. The engine before 0.1.69 read
+and both 17.456 ones: from the tick the net lands the Dragon reports `clone_states`' window for exactly 59 ticks
+(2950 / 50), its `flying` column never changes, and the window is gone on the 59th. The engine before 0.1.69 read
 `evo_net.ground_ms` into nothing (a silent drop: card.rs `RawNet` had no field for it), so a netted flyer only ever took
 the snare and stayed a flier for every ground-only attacker.
 
 THE DESCENT (calibration combat.NET_GROUND_ONSET = client16635_after_transition, shipped since RoyaleSim 0.1.72). The
 net puts the Dragon on the ground only once its row's TransitionDuration (200 ms, four ticks) and the run's two updates
 after it have gone by, so status bit 9 (`grounded`), what the next tick's targeting reads, is set from the sixth tick
-after the landing to the window's last (62 ticks). Under the old arm, landing_tick, it is set from the landing (68).
+after the landing to the window's last (53 ticks). Under the old arm, landing_tick, it is set from the landing (59).
 
 THE GUARD ON THE NET'S HIT (calibration combat.NET_HIT_DODGING, a hypothesis). The 17.456 and 16.635 rows guard the
 net's hit with `ExecuteIfTrue = '!is_dodging_damage'`, so a unit in a dash's flight takes neither the snare nor the
@@ -41,21 +42,25 @@ GROUNDED = 1 << BITS["grounded"]
 HUNTER_AT = (4000, 12500)
 DRAGON_AT = (4000, 17000)
 TOTAL_MS, TRANSITION_MS = 3000, 200
-WINDOW_MS = TOTAL_MS + 2 * TRANSITION_MS
 TICK_MS = 50
+#: spells.AIR_TO_GROUND_WINDOW: the shipped reading, 3000 - 200 + 3 x 50, and the one before RoyaleSim 0.1.72.
+WINDOW_MS = 2950
+OLD_WINDOW_MS = 3400
 #: The ticks after the landing on which the state first shows the Dragon grounded: the transition's and the run's two.
 DESCENT = TRANSITION_MS // TICK_MS + 2
 TABLES = [(None, "16.635"), ("17.456", "17.456"), ("17.456-20261207", "17.456-20261207")]
 FILL = ["Knight", "Archer", "Giant", "Musketeer", "Minions", "Fireball", "Valkyrie"]
 
 
-def netted_scene(client: str | None, ticks: int = 260, onset: str | None = None):
+def netted_scene(client: str | None, ticks: int = 260, onset: str | None = None, window: str | None = None):
     """Blue's evolved Hunter held on its point and a red Baby Dragon held in its net's reach: the Dragon's
     (tick, window, status_flags, flying) on each tick from the net's landing on, and the battle. `onset` forces
-    combat.NET_GROUND_ONSET."""
+    combat.NET_GROUND_ONSET, `window` spells.AIR_TO_GROUND_WINDOW."""
     over = {} if client is None else dict(royalesim.client_arms(client))
     if onset is not None:
         over["combat.NET_GROUND_ONSET"] = json.dumps(onset)
+    if window is not None:
+        over["spells.AIR_TO_GROUND_WINDOW"] = json.dumps(window)
     over = over or None
     b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over, level=11)
     ids = {r[0]: i for i, r in enumerate(json.loads(b.catalogue_json()))}
@@ -99,7 +104,7 @@ def netted_scene(client: str | None, ticks: int = 260, onset: str | None = None)
             break
         window = {uid: w for uid, _, w in b.clone_states()}.get(dragon, 0)
         if window > 0 or log:
-            # Every tick from the landing on, the window's end included: the zero is the 68th entry.
+            # Every tick from the landing on, the window's end included: the zero is the 59th entry.
             log.append((k, window, here[dragon]["status_flags"], here[dragon]["flying"]))
         if log and window == 0:
             # His next net comes 105 ticks after the first throw and would open another window.
@@ -133,16 +138,19 @@ def test_under_landing_tick_the_dragon_is_grounded_from_the_landing(client, labe
 
 
 @pytest.mark.parametrize(("client", "label"), TABLES)
-def test_the_window_outlives_the_snare_by_400_ms(client, label):
-    """The net's snare row is 3000 ms and its ground window 3400: the Dragon is still a ground unit after the snare has
-    gone, which is what the two client columns say and what a 3000 ms window would get wrong."""
-    log, _ = netted_scene(client)
+def test_the_window_ends_before_the_snare_does(client, label):
+    """The net's snare row is 3000 ms and its ground window 2950: the Dragon is in the air again one tick before the
+    snare has gone. The older reading, total_plus_both_transitions, the vacuity check, kept it on the ground for 400 ms
+    past the snare."""
     snare = TOTAL_MS // TICK_MS
-    want = (WINDOW_MS - TOTAL_MS) // TICK_MS
-    past = [row[1] for row in log[snare : snare + want]]
-    want_ms = [WINDOW_MS - TICK_MS * (snare + i) for i in range(want)]
-    assert past == want_ms, f"{label}: the window past the snare: {past}"
-    assert log[snare + want][1] == 0, f"{label}: the window on the tick after it: {log[snare + want]}"
+    log, _ = netted_scene(client)
+    end = log[snare - 2 : snare]
+    assert [row[1] for row in end] == [TICK_MS, 0], f"{label}: the window's end: {end}"
+    assert [bool(row[2] & GROUNDED) for row in end] == [True, False], f"{label}: the bit's end: {end}"
+    old, _ = netted_scene(client, window="total_plus_both_transitions")
+    assert old[0][1] == OLD_WINDOW_MS, f"{label}: the older reading on the landing tick: {old[0]}"
+    ground = [i for i, row in enumerate(old) if row[2] & GROUNDED]
+    assert ground == list(range(DESCENT, OLD_WINDOW_MS // TICK_MS)), f"{label}: the older ground ticks: {ground}"
 
 
 # ---------------------------------------------------------------------------
@@ -163,7 +171,8 @@ def test_the_net_block_carries_its_window_and_its_guard(file, label, guarded):
     extractor stopped writing would silently un-ground or un-guard the net -- the exact failure this pins.
 
     The 15.535.29 table is frozen as shipped: it carries no TransitionDuration and no guard, and its net opens its
-    TotalDuration alone (3000 ms, 400 short of what its row names) and snares a dodging unit as it always did."""
+    TotalDuration alone (3000 ms, 50 past what its row's own 200 would give) and snares a dodging unit as it always
+    did."""
     path = DERIVED / file
     if not path.is_file():
         pytest.skip(f"{path} is absent: this table was NOT checked. This is not a pass.")

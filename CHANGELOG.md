@@ -29,10 +29,15 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   0.1.71). An Evo Hunter's net makes the flier it lands on a ground unit only once its row's TransitionDuration has run
   (200 ms on the 16.635 and 17.456 tables) and the hold after it has begun, not on the landing tick: ground units'
   bodies meet the flier from the sixth tick after the landing, ground-only attackers and ground hits from the seventh.
-  Its window still ends 3400 ms after the landing. Status bit 9 (`grounded`) follows: it is set from the sixth tick
-  after the landing. `clone_states()` still lists the netted flier from the landing, with its window counted from there.
-  The 15.535.29 and 16.402 tables' nets carry no TransitionDuration and play as before. A save made by 0.1.71 loads and
-  plays on as it did (the key reads `landing_tick`).
+  Status bit 9 (`grounded`) follows: it is set from the sixth tick after the landing. `clone_states()` still lists the
+  netted flier from the landing, with its window counted from there.
+- New value `total_less_transition_plus_run` for `spells.AIR_TO_GROUND_WINDOW`, shipped (was
+  `total_plus_both_transitions`, still accepted): the flier an Evo Hunter's net holds is back in the air 2950 ms after the
+  landing on the 16.635 and 17.456 tables, not 3400, so ground-only attackers let it go on the 60th tick, not the 69th,
+  and the window `clone_states()` gives starts at 2950. A Vines catch keeps its 2100 ms.
+
+  For both keys, the 15.535.29 and 16.402 tables' nets carry no TransitionDuration and play as before, and a save made by
+  0.1.71 loads and plays on as it did (it names `total_plus_both_transitions`, and the new key reads `landing_tick`).
 
 ## 0.1.71 (2026-12-12)
 

@@ -704,13 +704,30 @@ pub struct GroundDef {
 }
 
 impl GroundDef {
-    /// THE WINDOW the arm's reading gives, ms: TotalDuration plus the transition twice, or TotalDuration alone
-    /// (spells.AIR_TO_GROUND_WINDOW). The one place the two readings of these two columns are turned into a window, so a
-    /// catch and a net cannot drift apart.
-    pub fn window_ms(&self, arm: crate::state::AirToGroundWindow) -> i32 {
+    /// THE WINDOW the arm's reading gives, ms, from the catch or the landing (spells.AIR_TO_GROUND_WINDOW). The shipped
+    /// one: the run climbs back for its TransitionDuration inside its TotalDuration, so its hold ends TotalDuration less
+    /// one transition after it began, plus the run's own updates (`GROUND_RUN_END_UPDATES`, ticks of `tick_ms`). 2100 ms
+    /// for a Vines catch, 2950 for a net. A row that carries no transition (the 15.535.29 and 16.402 tables' net) has no
+    /// run to count out: its TotalDuration alone, under every arm. The one place these two columns are turned into a
+    /// window, so a catch and a net cannot drift apart.
+    pub fn window_ms(&self, arm: crate::state::AirToGroundWindow, tick_ms: i32) -> i32 {
+        use crate::state::AirToGroundWindow as W;
         match arm {
-            crate::state::AirToGroundWindow::TotalPlusBothTransitions => self.total_ms + 2 * self.transition_ms,
-            crate::state::AirToGroundWindow::TotalDuration => self.total_ms,
+            // PLANT (regression) ground_end_both_transitions: the shipped arm keeps the older reading, which no Vines catch
+            // tells from it, so a netted flier is let go nine ticks late.
+            #[cfg(clash_plant = "ground_end_both_transitions")]
+            W::TotalLessTransitionPlusRun => self.total_ms + 2 * self.transition_ms,
+            #[cfg(not(clash_plant = "ground_end_both_transitions"))]
+            W::TotalLessTransitionPlusRun if self.transition_ms > 0 => {
+                // PLANT (regression) ground_end_bare_hold: the run's own updates are left out, so a catch and a net let
+                // their flier go three ticks early.
+                let updates = if cfg!(clash_plant = "ground_end_bare_hold") { 0 } else { crate::state::GROUND_RUN_END_UPDATES };
+                self.total_ms - self.transition_ms + updates * tick_ms
+            }
+            #[cfg(not(clash_plant = "ground_end_both_transitions"))]
+            W::TotalLessTransitionPlusRun => self.total_ms,
+            W::TotalPlusBothTransitions => self.total_ms + 2 * self.transition_ms,
+            W::TotalDuration => self.total_ms,
         }
     }
 }
@@ -14846,7 +14863,7 @@ impl CardDb {
                 snare,
                 // Its hit's ActionAirToGround: TotalDuration is the window's body, so it must be there and positive. A
                 // table frozen before the transition was written (15.535.29, 160402017) reads 0 for it, and the window is
-                // then TotalDuration alone (`GroundDef::window_ms`), 400 ms short of what its row names.
+                // then TotalDuration alone (`GroundDef::window_ms`), 50 ms past what its row's own 200 would give.
                 ground: GroundDef {
                     transition_ms: n.ground_transition_ms.unwrap_or(0).max(0),
                     total_ms: pos(n.ground_ms, "ground TotalDuration")?,

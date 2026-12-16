@@ -1714,8 +1714,9 @@ pub struct Calib {
     #[serde(default = "rider_dismount_point_default")]
     pub rider_dismount_point: RiderDismountPoint,
     /// The Clone, the Vines and the Void: spells.CLONE_LEVEL, CLONE_COPY_BUFFS, CLONE_DEATH_SPAWNS and CLONE_HITPOINTS
-    /// (`materialise_clones`, `phase_reap`), spells.AIR_TO_GROUND_WINDOW (spell.rs `catch`). Added after
-    /// SNAPSHOT_FORMAT 20; no battle saved before them held a copy or a catch, so each default is the shipped arm.
+    /// (`materialise_clones`, `phase_reap`), spells.AIR_TO_GROUND_WINDOW (spell.rs `catch`, `throw_net`). Added after
+    /// SNAPSHOT_FORMAT 20; no battle saved before them held a copy or a catch, so each default is the arm the ledger
+    /// shipped with them (AIR_TO_GROUND_WINDOW's has moved since; a save names the one it ran).
     #[serde(default = "clone_level_default")]
     pub clone_level: CloneLevel,
     #[serde(default = "clone_copy_buffs_default")]
@@ -10024,13 +10025,20 @@ calib_enum!(
     }
 );
 calib_enum!(
-    /// spells.AIR_TO_GROUND_WINDOW -- how long a Vines catch holds a flier to the ground (spell.rs `catch`), from the
-    /// catch's TotalDuration and TransitionDuration.
+    /// spells.AIR_TO_GROUND_WINDOW -- how long a Vines catch (spell.rs `catch`) or an Evo Hunter's net (`throw_net`) holds
+    /// a flier to the ground, from the action's TotalDuration and TransitionDuration (card.rs `GroundDef::window_ms`).
     AirToGroundWindow {
-        /// TotalDuration plus the transition twice (2100 ms). Measured on client 15.535.29 (2 runs): a Knight, which
-        /// attacks ground only, let a caught Balloon go on the 43rd tick after the catch.
+        /// TotalDuration less the transition, plus the run's updates (`GROUND_RUN_END_UPDATES`): 2100 ms for a Vines catch
+        /// (2000 and 50), 2950 for a net (3000 and 200), let go on the 43rd and the 60th tick. The reference engine's run:
+        /// it descends for one transition, holds for TotalDuration less two, and climbs for the last, in the air again from
+        /// the climb. Measured on client 15.535.29 (2 runs) for the Vines alone: a Knight, which attacks ground only, let a
+        /// caught Balloon go on the 43rd tick after the catch.
+        TotalLessTransitionPlusRun = "total_less_transition_plus_run",
+        /// TotalDuration plus the transition twice, the shipped reading of RoyaleSim 0.1.71 and before: the same 2100 ms for
+        /// a Vines catch, the one case measured, so that measurement cannot tell the two apart; 3400 ms for a net, let go
+        /// on the 69th tick, nine after the reference engine's run.
         TotalPlusBothTransitions = "total_plus_both_transitions",
-        /// TotalDuration (2000 ms): let go on the 41st tick.
+        /// TotalDuration: 2000 ms for a Vines catch, let go on the 41st tick, which the measurement refutes.
         TotalDuration = "total_duration",
     }
 );
@@ -10040,6 +10048,11 @@ calib_enum!(
 /// bodies meet it on that second update (entity.rs `body_in_air`). The reference engine's run; the client's own recorded
 /// Vines catches of a flier (a 50 ms transition, 2 of 2) meet ground bodies on the catch + 3 = 1 + 2, as it has them.
 pub const NET_GROUND_RUN_UPDATES: i32 = 2;
+/// THE UPDATES AN AIR-TO-GROUND RUN TAKES PAST ITS ROW'S TotalDuration LESS ITS TransitionDuration before its flier is back in
+/// the air (card.rs `GroundDef::window_ms` under `AirToGroundWindow::TotalLessTransitionPlusRun`): the two the hold began late
+/// by (`NET_GROUND_RUN_UPDATES`), and the one on which the next tick's targeting still reads the ground tag the hold's last
+/// update raised. The bodies part on the same tick: the climb's first update lifts the flier off height 0.
+pub const GROUND_RUN_END_UPDATES: i32 = NET_GROUND_RUN_UPDATES + 1;
 calib_enum!(
     /// combat.NET_GROUND_ONSET -- when an Evo Hunter's net makes the flier it lands on a ground unit (`net_ground_onset_ms`
     /// sets `Projectile::ground_onset_ms`; entity.rs `ground_onset_ms`, `in_air`, `body_in_air`). The window's end is
@@ -22862,9 +22875,10 @@ impl BattleState {
             // THE COUNTER'S COOLDOWN (`parry_pass`) runs on the same clock: set in the Attack phase of the counter
             // tick C, it is 0 again by the Attack phase of C + cooldown / TICK_MS under either alignment.
             self.ents.parry_ms[i] = (self.ents.parry_ms[i] - dt).max(0);
-            // A VINES CATCH'S AIR-TO-GROUND WINDOW (entity.rs `grounded_ms`) on the same clock: set in the Resolve of the
-            // catch tick C', it is positive through the Target phase of C' + window / TICK_MS (C' + 42 for 2100 ms under
-            // ceil_from_next_tick), which is the last tick a ground-only attacker may keep a caught Balloon.
+            // A VINES CATCH'S OR A NET'S AIR-TO-GROUND WINDOW (entity.rs `grounded_ms`) on the same clock: set in the Resolve
+            // of the catch or landing tick C', it is positive through the Target phase of C' + window / TICK_MS (C' + 42 for
+            // a catch's 2100 ms, C' + 59 for a net's 2950, under ceil_from_next_tick), which is the last tick a ground-only
+            // attacker may keep the flier.
             self.ents.grounded_ms[i] = (self.ents.grounded_ms[i] - dt).max(0);
             // A NET'S DESCENT (entity.rs `ground_onset_ms`, combat.NET_GROUND_ONSET) on the same clock: set in the Resolve
             // of the landing tick L, 300 ms for the row's 200, it is 0 again by the Resolve of L + 6, so the flier is a
@@ -27009,7 +27023,7 @@ impl BattleState {
             doom_eta: None,
             push: None,
             // Its hit's ActionAirToGround (`NetDef::ground`), read by `step_projectiles` when it lands on a flier.
-            ground_ms: nd.ground.window_ms(self.cfg.calib.air_to_ground_window),
+            ground_ms: nd.ground.window_ms(self.cfg.calib.air_to_ground_window, self.cfg.calib.tick_ms),
             ground_onset_ms,
             // Its hit's guard (`NetDef::dodging_evades`): a unit in a dash's flight takes neither the snare nor the window.
             net_guard: nd.dodging_evades,
@@ -49273,6 +49287,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    landing_tick), Projectile ground_onset_ms and Entities ground_onset_ms (serde default 0, the latter sized on load),
 ///    each hashed only when positive, and EffectBuffer grounds a descent (the buffer is empty in every save), so a blob
 ///    saved before it deserializes, hashes and plays on as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spells.AIR_TO_GROUND_WINDOW's third arm (RoyaleSim 0.1.72): no new field and no new state. A blob saved
+///    before it names the arm it ran, total_plus_both_transitions, and plays on with it; migrate_v3 pins the same.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -50366,6 +50382,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("spell_as_deploy_no_deploy_cells".into(), serde_json::to_value(SpellAsDeployNoDeployCells::Refuse).map_err(|e| e.to_string())?);
     // combat.STRAIGHT_SHOT_RANGE_END: a format-3 battle keeps the arm the ledger shipped before RoyaleSim 0.1.72.
     sh.insert("straight_shot_range_end".into(), serde_json::to_value(StraightShotRangeEnd::Client16402AimPointTested).map_err(|e| e.to_string())?);
+    // spells.AIR_TO_GROUND_WINDOW: a format-3 battle keeps the arm the ledger shipped before RoyaleSim 0.1.72.
+    sh.insert("air_to_ground_window".into(), serde_json::to_value(AirToGroundWindow::TotalPlusBothTransitions).map_err(|e| e.to_string())?);
     // combat.NET_GROUND_ONSET: a format-3 battle ran its old arm.
     sh.insert("net_ground_onset".into(), serde_json::to_value(NetGroundOnset::LandingTick).map_err(|e| e.to_string())?);
     // status.DEFLECT_TRIGGER_TICK: a format-3 battle ran its old arm.
