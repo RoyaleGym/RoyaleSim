@@ -246,7 +246,22 @@ fn under_client_next_tick_late_descent_the_knight_keeps_it_through_p_plus_4() {
 /// frame after which his swing reads primed (a windup one tick short of his HitSpeed: his trigger's), and the near Knight's death
 /// frame.
 fn primed_run(arm: royalesim::state::LiftCastEndShot, kill: usize, wait: usize, low: bool) -> (Option<usize>, Option<usize>, Option<usize>) {
+    let r = primed_run_with(arm, royalesim::state::KeepTargetCastSearch::Searches, 15, kill, wait, low);
+    (r.0, r.1, r.2)
+}
+
+/// `primed_run` under targeting.KEEP_TARGET_CAST_SEARCH = `search`, the first Knight in his reach from frame `enter` on; and, last,
+/// the first frame after which the Wizard holds that Knight.
+fn primed_run_with(
+    arm: royalesim::state::LiftCastEndShot,
+    search: royalesim::state::KeepTargetCastSearch,
+    enter: usize,
+    kill: usize,
+    wait: usize,
+    low: bool,
+) -> (Option<usize>, Option<usize>, Option<usize>, Option<usize>) {
     let mut cfg: BattleConfig = config();
+    cfg.calib.keep_target_cast_search = search;
     cfg.calib.attract_onset = AttractOnset::Client16402AreaPlus1;
     cfg.calib.lift_cast_end_shot = arm;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
@@ -271,7 +286,7 @@ fn primed_run(arm: royalesim::state::LiftCastEndShot, kill: usize, wait: usize, 
         if s.entity(hero).is_some() {
             assert!(s.debug_set_pos(hero, n(wiz.0, wiz.1)));
         }
-        let kn_at = if d.is_some_and(|d| d >= 15) { reach } else { far };
+        let kn_at = if d.is_some_and(|d| d >= enter) { reach } else { far };
         for (id, p) in [(sk, near), (kn, kn_at)] {
             if let Some(full) = s.entity(id).map(|e| e.max_hp) {
                 assert!(s.debug_set_pos(id, n(p.0, p.1)));
@@ -294,7 +309,7 @@ fn primed_run(arm: royalesim::state::LiftCastEndShot, kill: usize, wait: usize, 
     s.press_ability_button(Team::Blue, 0).expect("the press");
     let top = s.entity(kn).expect("the Knight").max_hp;
     let tick_ms = s.config().calib.tick_ms;
-    let (mut primed, mut death) = (None, None);
+    let (mut primed, mut death, mut held) = (None, None, None);
     for d in 0..90 {
         hold(&mut s, Some(d));
         if d == kill && !low {
@@ -310,11 +325,38 @@ fn primed_run(arm: royalesim::state::LiftCastEndShot, kill: usize, wait: usize, 
         if death.is_none() && s.entity(sk).is_none() {
             death = Some(d);
         }
+        if held.is_none() && s.entity(hero).is_some_and(|h| h.target == Some(kn)) {
+            held = Some(d);
+        }
         if s.entity(kn).is_some_and(|e| e.hp < top) {
-            return (Some(d), primed, death);
+            return (Some(d), primed, death, held);
         }
     }
-    (None, primed, death)
+    (None, primed, death, held)
+}
+
+/// targeting.KEEP_TARGET_CAST_SEARCH = client172612006_no_search (client 17.456; 19 recorded casts on client 16.635 and one on
+/// 17.456 took no target inside them): his target killed in his cast, on the ground before his rise or in the air after it, a
+/// Knight in his reach all the while: he holds nobody until his cast is over (frame 18, its first free one), then takes the Knight
+/// and fires his primed swing at him at once, as he does when his target lives. Plants: lift_cast_searches (he takes the Knight
+/// inside the cast), cast_over_primed_waits (he serves the post-kill wait first, and loads afresh).
+#[test]
+fn his_cast_takes_no_target_and_its_primed_swing_fires_as_it_ends_under_client172612006_no_search() {
+    use royalesim::state::{KeepTargetCastSearch as S, LiftCastEndShot as L};
+    let arm = L::Client16635PrimedShotSurvivesRetarget;
+    let trigger = primed_run_with(arm, S::Client172612006NoSearch, 2, 999, 0, false).1.expect("the scene drifted: the Wizard's swing was never primed");
+    // Where his target lives through the cast the Knight is never hit by the first shot: the frame it lands on is read here.
+    let mut hits = Vec::new();
+    for kill in [trigger, trigger + 2, trigger + 6, trigger + 9] {
+        let (hit, primed, death, held) = primed_run_with(arm, S::Client172612006NoSearch, 2, kill, 0, false);
+        assert_eq!((primed, death), (Some(trigger), Some(kill)), "the scene drifted (kill {kill})");
+        assert_eq!(held, Some(18), "killed on {kill}: he takes the Knight on his cast's first free frame");
+        hits.push(hit.unwrap_or_else(|| panic!("killed on {kill}: he never hit the Knight")));
+        // NOT VACUOUS: under `searches` he takes him inside the cast, after the post-kill wait.
+        let old = primed_run_with(arm, S::Searches, 2, kill, 0, false).3.expect("searches: he takes the Knight");
+        assert!(old < 18 || kill + 6 >= 18, "killed on {kill}: searches took the Knight on {old}");
+    }
+    assert!(hits.iter().all(|h| *h == hits[0]) && hits[0] < 30, "the primed shot leaves on one frame whenever his target died: first hits {hits:?}");
 }
 
 /// status.LIFT_CAST_END_SHOT = client16635_primed_shot_survives_retarget (client 16.635, parity r93, live15n 20261103-183005-A:

@@ -3541,8 +3541,8 @@ pub fn step_projectiles(
             // A NET'S AIR-TO-GROUND WINDOW (`Projectile::ground_ms`, card.rs `NetDef::ground`: the Evo Hunter's net, whose
             // hit runs an ActionAirToGround): a flier it lands on is a ground unit for the window, as one a Vines catch
             // holds is (`EffectBuffer::grounds`, spells.AIR_TO_GROUND_WINDOW), once its descent has run
-            // (`Projectile::ground_onset_ms`, combat.NET_GROUND_ONSET). The window is read off the row, not measured: the
-            // capture held still through the net like a ground unit, which measures the snare, not the window.
+            // (`Projectile::ground_onset_ms`, combat.NET_GROUND_ONSET). Measured on client 17.456: a Lava Hound was a ground
+            // unit from the landing + 6 and back in the air on the landing + 60.
             // PLANT (regression) net_ground_window_dropped: a netted flier stays in the air.
             #[cfg(not(clash_plant = "net_ground_window_dropped"))]
             if p.ground_ms > 0 && ents.flying[ti] && !net_evaded {

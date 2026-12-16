@@ -4879,9 +4879,9 @@ calib_enum!(
     ArcPullLanding {
         /// The engine's: the ring's point toward where its arc starts.
         RingTowardStart = "ring_toward_start",
-        /// Client 17.456 (41 of 41 carried units): the claimed n, closest first, buildings and crown towers among them, stand
+        /// Client 17.456 (53 of 53 carried units): the claimed n, closest first, buildings and crown towers among them, stand
         /// at 360 i / n degrees about the pull's point (arena angles, 0 at +x, turning toward +y); a lone one lands on the
-        /// point; a ground unit's point in the river goes to the centre of the nearest dry cell. The landing empties its path.
+        /// point; a point in the river, a flier's too, goes to the centre of the nearest dry cell. The landing empties its path.
         Client172612006EvenRingByClaim = "client172612006_even_ring_by_claim",
     }
 );
@@ -20250,7 +20250,10 @@ impl BattleState {
         let orders = std::mem::take(&mut self.scratch.clone_orders);
         let dt = self.cfg.calib.tick_ms.max(1);
         for o in orders {
-            if !self.ents.is_alive(o.src) {
+            // A Battle Ram that dies of its own hit this tick may still stand in its slot here, for the newborns its hit left to
+            // see (targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen), at no hitpoints: gone too. PLANT
+            // (tests/newborn_first_target.rs) clone_copies_the_dead_ram: it is copied.
+            if !self.ents.is_alive(o.src) || (cfg!(not(clash_plant = "clone_copies_the_dead_ram")) && self.ents.hp[o.src.index as usize] <= 0) {
                 continue;
             }
             let i = o.src.index as usize;
@@ -25343,6 +25346,15 @@ impl BattleState {
             && self.cfg.cards.get(self.ents.card[i]).ability.as_ref().is_some_and(|a| a.keep_target)
     }
 
+    /// Unit `i` is a Hero Wizard in his cast, in the air on his flying row (`lift_pass` rebinds him in mid-cast), whose button
+    /// sets KeepCurrentTarget: read off the row he pressed on (`LiftRun::ground`), since the flying row has no button.
+    fn lift_cast_holds(&self, i: usize) -> bool {
+        // PLANT (tests/hero_wizard.rs) lift_cast_searches: his flying row is read, so he decides from his rise on.
+        cfg!(not(clash_plant = "lift_cast_searches"))
+            && self.ents.stun_ms[i] > 0
+            && self.lifts.iter().any(|l| l.id == self.ents.id_of(i) && self.cfg.cards.get(l.ground).ability.as_ref().is_some_and(|a| a.keep_target))
+    }
+
     fn casting_heroes(&mut self) -> Vec<(usize, i32)> {
         let mut out = Vec::new();
         for u in self.hero_units.iter_mut().filter(|u| u.casting) {
@@ -25415,6 +25427,13 @@ impl BattleState {
         if only.is_none() && !self.taunts.is_empty() {
             self.taunt_pass();
         }
+        // targeting.KEEP_TARGET_CAST_SEARCH = client172612006_no_search beside status.LIFT_CAST_END_SHOT: the Hero Wizards in a
+        // cast with their swing primed, before this phase ends the casts that are over (`cast_over_primed`, below).
+        let was_primed: Vec<EntityId> = if self.cfg.calib.keep_target_cast_search == KeepTargetCastSearch::Client172612006NoSearch {
+            self.hero_units.iter().filter(|u| u.casting && self.lifts.iter().any(|l| l.id == u.id && l.primed)).map(|u| u.id).collect()
+        } else {
+            Vec::new()
+        };
         let casting = self.casting_heroes();
         // spells.REROLL_HOLD_END (its new arms): the re-rolled Barbarians in their press's cast, past it to their landing,
         // and on the cast's end (`reroll_hold_marks`), read by the decisions and the post-kill wait below.
@@ -25447,7 +25466,7 @@ impl BattleState {
         let no_search = self.cfg.calib.keep_target_cast_search == KeepTargetCastSearch::Client172612006NoSearch;
         #[cfg(clash_plant = "keep_cast_searches")]
         let no_search = false;
-        let keep_casting: Vec<usize> = if no_search { casting.iter().map(|c| c.0).filter(|&i| self.keep_cast_holds(i)).collect() } else { Vec::new() };
+        let keep_casting: Vec<usize> = if no_search { casting.iter().map(|c| c.0).filter(|&i| self.keep_cast_holds(i) || self.lift_cast_holds(i)).collect() } else { Vec::new() };
         // A HERO'S CAST holds her walk and her attack clock, not her target search (`start_ability`): for the
         // decisions below her hold timer reads 0, so target.rs `decide` runs for her as for a free unit, and it is put
         // back before anything else reads it.
@@ -25621,6 +25640,18 @@ impl BattleState {
         };
         #[cfg(clash_plant = "primed_shot_dropped")]
         let cast_primed: Vec<usize> = Vec::new();
+        // ...and under targeting.KEEP_TARGET_CAST_SEARCH = client172612006_no_search, which lets him find a loss inside his cast
+        // only on the first free tick: there too the primed swing survives it, with no post-kill wait, and fires at whom he
+        // takes. As recorded: he fires on the press + 19 whether his target lives through the cast or not. PLANT
+        // (tests/hero_wizard.rs) cast_over_primed_waits: the loss found on the free tick starts the wait and drops the swing.
+        let cast_over_primed: Vec<usize> = if no_search
+            && calib.lift_cast_end_shot == LiftCastEndShot::Client16635PrimedShotSurvivesRetarget
+            && cfg!(not(clash_plant = "cast_over_primed_waits"))
+        {
+            was_primed.iter().filter(|id| self.ents.is_alive(**id)).map(|id| id.index as usize).filter(|i| !casting.iter().any(|c| c.0 == *i)).collect()
+        } else {
+            Vec::new()
+        };
         // spells.REROLL_HIDE_WINDOW = client16635_holders_let_go_next_tick: the Barbarians their re-roll hid on this tick, which
         // their holders keep through this phase (below). Empty under every other arm.
         let fresh_hides = self.reroll_fresh_hides();
@@ -25926,6 +25957,7 @@ impl BattleState {
                         continue;
                     }
                 } else if e.target[i].is_some_and(|t| !e.is_alive(t))
+                    && !cast_over_primed.contains(&i)
                     && match wait_mode {
                         PostKillWait::MeasuredList => wait_units.iter().any(|u| *u == cards.get(e.card[i]).unit_name),
                         // (a) an OverrideAttackFinishTime card, or a hero wearing such a form for its buff
@@ -26099,7 +26131,7 @@ impl BattleState {
             let lost_runs_on = calib.lost_target_swing == LostTargetSwing::Client15535RunsOnInReach && switched_in_reach;
             #[cfg(clash_plant = "lost_target_swing_cancelled")]
             let lost_runs_on = false;
-            let primed_keeps = e.attack_phase[i] == AttackPhase::Windup && cast_primed.contains(&i);
+            let primed_keeps = e.attack_phase[i] == AttackPhase::Windup && (cast_primed.contains(&i) || cast_over_primed.contains(&i));
             if !replaced_a_corpse
                 && !primed_keeps
                 && ((d.cancel_attack && !lost_runs_on)
@@ -28018,12 +28050,13 @@ impl BattleState {
     /// THE DESCENT OF A NETTED FLIER (combat.NET_GROUND_ONSET), ms after the landing before the readers of its layer take it
     /// as a ground unit: under client16635_after_transition the net's own TransitionDuration and `NET_GROUND_RUN_UPDATES`
     /// more ticks (`GroundDef::onset_ms`), under landing_tick 0. A net whose row carries no transition (the 15.535.29
-    /// and 16.402 tables') grounds its flier on the landing tick under either arm, and a ground unit (`flier` false) has no
-    /// descent. The window (`Projectile::ground_ms`) counts from the landing under either arm.
-    fn net_ground_onset_ms(&self, nd: &crate::card::NetDef, flier: bool) -> i32 {
+    /// and 16.402 tables') grounds its flier on the landing tick under either arm. Read off the row alone: whether the net finds
+    /// a flier is asked where it lands (combat.rs `step_projectiles`), since a unit can take off under a net in flight. The
+    /// window (`Projectile::ground_ms`) counts from the landing under either arm.
+    fn net_ground_onset_ms(&self, nd: &crate::card::NetDef) -> i32 {
         // PLANT (regression) net_grounds_on_landing: the new arm grounds the flier on the landing tick, as landing_tick does.
         let after = self.cfg.calib.net_ground_onset == NetGroundOnset::Client16635AfterTransition && cfg!(not(clash_plant = "net_grounds_on_landing"));
-        if flier && after {
+        if after {
             nd.ground.onset_ms(self.cfg.calib.tick_ms)
         } else {
             0
@@ -28050,7 +28083,7 @@ impl BattleState {
         #[cfg(clash_plant = "net_snare_dropped")]
         let buff = None; // PLANT: the net holds nothing.
         // combat.NET_GROUND_ONSET: the descent a flier runs before the window takes hold.
-        let ground_onset_ms = self.net_ground_onset_ms(nd, self.ents.flying[ti]);
+        let ground_onset_ms = self.net_ground_onset_ms(nd);
         self.projectiles.push(Projectile {
             team: self.ents.team[i],
             pos,

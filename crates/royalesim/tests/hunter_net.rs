@@ -295,6 +295,38 @@ fn first_contact(table: CardTable, f: impl FnOnce(&mut BattleConfig)) -> Option<
     panic!("the scene drifted: no net landed");
 }
 
+/// A net carries its row's descent whatever it is thrown at, and the flier is asked for where it lands, since a Hero Wizard can
+/// take off under a net in flight: thrown at a Knight it carries the 300 ms, and the Knight it lands on has neither the window nor
+/// the descent.
+#[test]
+fn a_net_carries_its_descent_and_a_ground_unit_takes_none() {
+    for table in TABLES {
+        let (mut s, h) = battle_with(table, |_| {});
+        let at = n(AT.0, AT.1 + 4500);
+        let v = s.scenario_spawn_now(Team::Red, "Knight", at, None).expect("a red Knight");
+        let (mut carried, mut landed) = (None, false);
+        for _ in 0..200 {
+            assert!(s.debug_set_pos(h, n(AT.0, AT.1)) && s.debug_set_pos(v, at));
+            let top = s.entity(v).expect("the Knight").max_hp;
+            assert!(s.debug_set_hp(v, top));
+            s.tick();
+            match s.projectiles().iter().find(|p| p.firer == Some(h) && p.damage == 0 && p.buff.is_some()) {
+                Some(p) => carried = Some(p.ground_onset_ms),
+                None if carried.is_some() => {
+                    landed = true;
+                    let e = s.entity(v).expect("the Knight lives");
+                    assert!(e.stun_ms > 0 || e.buffs.iter().any(|b| b.id > 0), "{table:?}: the scene drifted: the net did not take hold");
+                    assert_eq!((e.grounded_ms, e.ground_onset_ms), (0, 0), "{table:?}: a ground unit has no window and no descent");
+                    break;
+                }
+                None => {}
+            }
+        }
+        assert!(landed, "{table:?}: the scene drifted: no net landed");
+        assert_eq!(carried, Some(300), "{table:?}: the descent the net carries");
+    }
+}
+
 /// The ticks after a net's landing, from the landing to the last the snare holds (L + 60), on which a ground body beside the
 /// netted Dragon moves it: the `first_contact` scene with the Dragon too put back on its point before every tick, so each
 /// tick's move is that tick's contact alone.

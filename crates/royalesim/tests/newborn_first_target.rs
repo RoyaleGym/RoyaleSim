@@ -133,6 +133,12 @@ type Frame = ((i32, i32), (i32, i32), i32, i32);
 /// A red Battle Ram held on (4811, 11927) at a blue Goblin Hut on (6500, 10500) of 1 hitpoint, on `table` under its client's
 /// arms with targeting.NEWBORN_FIRST_TARGET = `arm`: the hut's Spear Goblin on its first 7 frames.
 fn broken_hut(table: CardTable, arm: NewbornFirstTarget) -> Vec<Frame> {
+    broken_hut_cloned(table, arm, None).0
+}
+
+/// `broken_hut` with a red Clone cast on the Ram before tick `cast`: the goblin's frames, the tick the Ram broke the hut on, and
+/// how many Battle Rams stood after that tick.
+fn broken_hut_cloned(table: CardTable, arm: NewbornFirstTarget, cast: Option<usize>) -> (Vec<Frame>, usize, usize) {
     let db = CardDb::load_table(table).expect("the table");
     let calib = calib_for_table(&db);
     let mut cfg = BattleConfig::with_cards(db);
@@ -145,24 +151,47 @@ fn broken_hut(table: CardTable, arm: NewbornFirstTarget) -> Vec<Frame> {
     }
     let hut = s.scenario_spawn_now(Team::Blue, "GoblinHut", at((6500, 10500)), None).expect("the hut");
     let ram = s.scenario_spawn_now(Team::Red, "BattleRam", at((4811, 11927)), None).expect("the Ram");
-    for _ in 0..60 {
+    for k in 0..60 {
         let top = s.entity(ram).expect("the Ram").max_hp;
+        if cast == Some(k) {
+            s.spawn_unit(Team::Red, "Clone", at((4811, 11927)), None).expect("a red Clone");
+        }
         assert!(s.debug_set_hp(hut, 20) && s.debug_set_hp(ram, top) && s.debug_set_pos(ram, at((4811, 11927))));
         let before: Vec<EntityId> = s.entities().map(|e| e.id).collect();
         s.tick();
         if s.entity(ram).is_none() {
             assert!(s.entity(hut).is_none(), "the scene drifted: the hut outlived the Ram's hit");
             let goblin = s.entities().find(|e| e.team == Team::Blue && !before.contains(&e.id)).map(|e| e.id).expect("the hut's Spear Goblin");
+            let rams = s.entities().filter(|e| e.card == "BattleRam").count();
             let mut out = Vec::new();
             for _ in 0..7 {
                 let e = s.entity(goblin).expect("the goblin lives");
                 out.push(((e.pos.x / K, e.pos.y / K), (e.facing.x, e.facing.y), e.attack_ms, e.attack_load_ms));
                 s.tick();
             }
-            return out;
+            return (out, k, rams);
         }
     }
     panic!("the scene drifted: the Ram never broke the hut");
+}
+
+/// A Clone whose copies are made on the very tick the Ram breaks the hut, and dies of it, makes none of the Ram, which stands in
+/// its slot through that tick for the hut's goblin to see; one a tick earlier does. Plant: clone_copies_the_dead_ram.
+#[test]
+fn a_clone_on_the_tick_the_ram_breaks_the_hut_copies_no_ram() {
+    let table = CardTable::Client172612006;
+    for arm in [NewbornFirstTarget::Client172612006KamikazeSeen, NewbornFirstTarget::Client15535TickSurvivors] {
+        let (_, broke, none) = broken_hut_cloned(table, arm, None);
+        assert_eq!(none, 0, "{arm:?}: no Ram without a Clone");
+        // The last cast whose copy stands after the break is made the tick before it; every later one finds the Ram dead.
+        let after: Vec<usize> = (0..=broke).map(|c| broken_hut_cloned(table, arm, Some(c))).filter(|r| r.1 == broke).map(|r| r.2).collect();
+        let last = after.iter().rposition(|n| *n > 0).unwrap_or_else(|| panic!("vacuous: {arm:?}: no Clone copied the Ram: {after:?}"));
+        assert!(after[last..].len() > 1, "{arm:?}: a Clone on the break's own tick copied the dead Ram: {after:?}");
+        if arm == NewbornFirstTarget::Client15535TickSurvivors {
+            let new: Vec<usize> = (0..=broke).map(|c| broken_hut_cloned(table, NewbornFirstTarget::Client172612006KamikazeSeen, Some(c))).filter(|r| r.1 == broke).map(|r| r.2).collect();
+            assert_eq!(new, after, "both arms leave the same Rams, whatever tick the Clone is cast on");
+        }
+    }
 }
 
 /// Plant: newborn_misses_kamikaze.

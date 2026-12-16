@@ -294,11 +294,11 @@ The name is exact: `"17.456.<build>"` still means the `"17.456"` setup.
 the client's arms, an Evo Cannon bomb that drops its shot through a flight area lands 45, 41 and 43 ticks after the
 cannon's first frame for its slow, fast and JULIO areas (44, 40 and 42 under `"none"`).
 
-Two shipped values act only on the tables of client 16.635 and newer, since 0.1.72: `combat.STRAIGHT_SHOT_RANGE_END`'s
-for a Firecracker's spark, and `placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = "client16635_can_place_on_buildings"`, under
+Three shipped values act only on the tables of client 16.635 and newer, since 0.1.72: `combat.STRAIGHT_SHOT_RANGE_END`'s
+for a Firecracker's spark, `spells.CATCH_GROUND_ONSET`'s for a flier the Vines catch, and `placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = "client16635_can_place_on_buildings"`, under
 which a Log, a Barbarian Barrel or a Royal Delivery may be played on its own side's `NO_DEPLOY` cells. On the 15.535.29
 and 16.402 tables (`cards.CARD_TABLE` = `"client15535"`, `"client160402017"`) each key plays its older value whatever
-the calibration names. RoyaleGym's action mask reads the second key without the table, so a RoyaleGym engine on one of
+the calibration names. RoyaleGym's action mask reads the last of them without the table, so a RoyaleGym engine on one of
 those two tables also needs `"placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS": "refuse"` in its `calibration_overrides`.
 
 ## Module-level helpers

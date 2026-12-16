@@ -21,7 +21,8 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   Both act only on the tables of client 16.635 and newer. On the 15.535.29 table and the 16.402 one each key plays its
   old value, so those tables play exactly as in 0.1.71; that holds even when `calibration_overrides` forces the new arm
   there, which 0.1.71 ran. `calibration_overrides` accepts the old value of either key on any table. A save made by
-  0.1.71 loads and plays on with the arms it was saved with. RoyaleGym's action mask has followed
+  0.1.71 loads and plays on with the arms it was saved with, but for one made on an older table with the new arm forced on,
+  which plays on with the old value. RoyaleGym's action mask has followed
   `placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS` since RoyaleGym 0.1.32, but reads it without the table: a RoyaleGym
   engine on the 15.535.29 or 16.402 table also needs `"placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS": "refuse"` in its
   `calibration_overrides`, or its mask offers taps the engine refuses.
@@ -49,9 +50,9 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   leaves is read at the level it stands at. A level no card is played at is still refused at a play, a deck and a setup.
 - `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` name sixteen more measured arms on both 17.456
   tables. The shipped values, the 16.635 client's, do not move, so every other table plays as before:
-  - `combat.CAGE_CAPTIVE_DRAG` = `client172612006_pull_centre`: a troop held by an Evo Goblin Cage can be pushed while it
+  - new key `combat.CAGE_CAPTIVE_DRAG` (shipped `pinned_fitted_shares`) = `client172612006_pull_centre`: a troop held by an Evo Goblin Cage can be pushed while it
     is held, and is dragged in at the game's own pace, slower for the top side's cage than for the bottom side's;
-  - `combat.DASH_STAND_KNOCK` = `client172612006_count_runs`: a knockback no longer restarts a Bandit's, a Boss Bandit's
+  - new key `combat.DASH_STAND_KNOCK` (shipped `stand_ends`) = `client172612006_count_runs`: a knockback no longer restarts a Bandit's, a Boss Bandit's
     or a Mega Knight's wind-up before the dash;
   - `spells.CAPTURE_ROLL_STRIKES` = `client172612006_buffs_then_strikes`: enemies an Evo Giant Snowball rolls into take its
     damage two ticks later;
@@ -81,6 +82,9 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
     that died as it was made, as under a Royal Delivery;
   - `spawner.LIFE_STATE_AIM_ON_HOLD` (new key, shipped `kept`) = `client172612006_lost`: a stunned or frozen Goblin Hut loses
     the enemy its waves aim at and takes the nearest as it thaws.
+
+  The new key `combat.TIMED_JUMP_KNOCK` (shipped `jump_ends`) has a second value, `client172612006_jump_waits`, for a Mega
+  Knight pushed in mid-jump. No setup runs it yet: it is right for a push in the air and wrong for one that finds him landed.
 
   `targeting.PROJECTILE_HOLD_SCOPE`, which both already named, is now `client172612006_hit_started_buildings_too`: an idle
   X-Bow or Mortar whose target stands just past its reach takes the first enemy that comes into it. The

@@ -158,8 +158,10 @@ they also run seven more arms measured on that client (`client_arms.rs` `CLIENT_
 `spawner.SPAWNED_FIRST_STEP`, each at its `client172612006_*` candidate. With all nine on, the six
 battles read 0.9709 within 250 and 0.9821 hit points exact, the first divergence later in three and
 earlier in none; on 42 recorded 17.456 battles the last four of them took the pool from 0.9159 / 0.9552
-(the first five arms) to 0.9363 / 0.9665, no first divergence earlier. The four that read the table
-act only on the two 17.456 tables (`CardTable::is_client_17456`). Since RoyaleSim 0.1.72 both setups also run the
+(the first five arms) to 0.9363 / 0.9665, no first divergence earlier. The four of them that read the table
+act only on the two 17.456 tables (`CardTable::is_client_17456`), and so do seven of the sixteen that RoyaleSim 0.1.72
+adds to that list (the ones from `spawner.LIFE_STATE_AIM_FILTER` to `hide.DRILL_PENDING_LINE`; `client_arms.rs` says what
+each of the 25 does). Since RoyaleSim 0.1.72 both setups also run the
 arms of the champions and heroes recorded on that client (`client_arms.rs` `CLIENT_17456_HEROES`): the Barbarian
 King's pull (`status.ARC_PULL_CLOCK`, `status.ARC_PULL_LANDING`, `collision.ARC_PULL_CONTACT`), the casts that keep
 their target (`targeting.KEEP_TARGET_CAST_SEARCH`), the Evo Archer Queen's Rangers
@@ -167,7 +169,8 @@ their target (`targeting.KEEP_TARGET_CAST_SEARCH`), the Evo Archer Queen's Range
 (`spells.ATTACHED_AREA_TIMING`), the Hero Bowler's siege (`combat.SIEGE_ENTRY_PICK`), the Hero Mini P.E.K.K.A.'s
 level set (`status.LEVEL_SET_PHASE`), the Hero Berserker's rage (`status.DAMAGE_MULTIPLIER_LAST_TICK`), the Hero
 Electro Wizard's surge (`combat.SURGE_END_WITHOUT_RECOVERY`) and the Hero Mega Minion's warp (`combat.WARP_WALK_STEP`,
-`combat.WARP_RETURN_FREE`, `combat.WARP_RETURN_START`); the ledger ships each key's older value. Every one of the first nine keys but
+`combat.WARP_RETURN_FREE`, `combat.WARP_RETURN_START`), a press on the tick a shot stuns the hero
+(`status.HIT_STUN_PRESS_START`) and the Hero Valkyrie's guard (`combat.SPIN_GUARD_START`); the ledger ships each key's older value. Every one of the first nine keys but
 `combat.STRAIGHT_SHOT_RANGE_END` (see below) still ships the 16.635 client's older value, so those eight
 move no 16.635 battle, and each entry's `meaning` records the 17.456 arm. A key that acts only on the 17.456.261210 content ships its 17.456 reading instead, and
 the client arms leave it out: since RoyaleSim 0.1.71 `spells.BARRAGE_DROP_LAG` ships `one_update`, so
@@ -189,7 +192,8 @@ and the crowns exactly in 0.6338 (0.6141), and the mean crown-tower hit point er
 on the tables of client 16.635 and newer (`CardTable::follows_client_16635`). The 15.535.29 and 16.402
 tables play either arm as the older one, so their battles do not move. The same release ships
 `spells.CATCH_GROUND_ONSET = client16635_after_transition` behind the same gate: ground bodies meet a flier the
-Vines caught three ticks after the catch, not one, as both recorded 16.635 battles with one show.
+Vines caught three ticks after the catch, not one. Of 450 recorded 16.635 battles it moves ten, each to the recording's own
+point on the first tick that moves, the first divergence later in three and earlier in none.
 
 `tools/oracle_diff.py` diffs the engine against a trace tick by tick;
 `crates/royalesim/tests/oracle2026.rs` gates the recorded first paths.
@@ -226,8 +230,6 @@ disagree. Of the 789 top-level keys with a status, 663 are `measured`; one more 
 | Three of the Barbarian King's keys (client 17.456): `targeting.ARC_PULL_FLIGHT_TARGETABILITY`, `actions.RAGE_QUEST_COUNT`, and from the 17.456.261210 content `status.NO_ATTACK_BUFF` | the readings the 17.456 rows and the measured champions argue for; each is one arm, its rivals listed (his pull's other keys are measured on that client). `NO_ATTACK_BUFF` is `client17456_swing_cleared_load_runs`: the special stun his pull gives Sparky and the Evo Inferno Dragon (no HitSpeedMultiplier, NO_ATTACK among its tags) is no stun, so they keep their load and their count, and their swing is dropped each tick while it lasts, their target kept and their load timer running, as a reference engine reads the tag | hypothesis, LOW | a 17.456 capture of a rage quest, of a carried unit held by a ground-only attacker other than the King, and of a pull taking a Sparky or an Evo Inferno Dragon; each key's `promotion_rules` names the frame |
 | `match.EVO_CHAMPION_SLOT` (the 17.456 client's Season 90 table alone; the Evo Archer Queen's other keys are measured) | `one_more_special`: beside an evolved champion one more evolution, hero or champion | hypothesis, LOW | the client's deck builder; the key's `promotion_rules` names it |
 | `spawner.ICE_CUBE_TWO_CLOCKS` (the 17.456.261210 content on) | `client17456_kill_from_creation_drain_from_deploy_end`: the Hero Ice Wizard's cube is killed 4500 ms after its creation (its interval's ActionKill) and drains its 32 hitpoints over its row's 3450 ms LifeTime from the end of its deploy; both take it 90 ticks after its creation on the engine's clock, and its freeze leaves no slow. Its rival `one_clock_row_lifetime` (the kill on the LifeTime too) is listed | hypothesis, LOW | a 17.456.261210 capture of a cube left alone: its hitpoints on each tick and the tick it is gone, and its victims' first steps |
-| `combat.NET_GROUND_ONSET` | `client16635_after_transition`: an Evo Hunter's net makes the flier it lands on a ground unit only once its ActionAirToGround has run its TransitionDuration (200 ms on the 16.635 and 17.456 tables, read off its row) and turned to its hold, so ground bodies meet it from the landing + 6 and targeting takes it from the landing + 7, as the reference engine runs the row. The client's recorded Vines catches of a flier (the same action at 50 ms, 2 of 2) bear that run's timing out. Its rival `landing_tick` (0.1.69 to 0.1.71) is listed | hypothesis, MEDIUM | a recorded battle with a netted flier that lives seven ticks past the landing: the first tick a ground body pushes it and the first a ground-only attacker takes it |
-| `spells.AIR_TO_GROUND_WINDOW`, the net's part | `total_less_transition_plus_run`: a Vines catch or an Evo Hunter's net holds its flier to the ground for its action's TotalDuration less one TransitionDuration, plus three ticks. For the Vines that is the measured 42 ticks, let go on the 43rd (client 15.535.29, 2 runs); for the net it is 59, let go on the 60th, as the reference engine runs the row, and no recording shows it. Its rival `total_plus_both_transitions` (to 0.1.71) gives the Vines the same 42 and the net 68; `total_duration` is refuted on the Vines | measured for the Vines (LOW), not for the net (MEDIUM) | a recorded battle with a netted flier that lives 60 ticks past the landing: the tick a ground-only attacker lets it go |
 | `charge.RAM_FOLLOW_UP_MOMENT` (the 17.456.261210 content on) | `client17456_first_landed_hit`: the Evo Battle Ram's first landed hit, charged or not, moves it to its second attack entry once that hit is dealt, and nothing moves it back, so its first charged hit deals its DamageSpecial (224, 573 at level 11) and every charged hit after its first hit the entry's DamageSpecialOverride (112, 286 at level 11), as its rows read. Its rival `first_swing_start` (the entry moved as the first swing starts, so even the first charged hit deals 112) is listed | hypothesis, LOW | a 17.456.261210 capture of an Evo Battle Ram bumping a crown tower twice or more: the tower's hitpoints on each bump |
 
 The keys that carry the measured 2026 movement and pathfinding model are at `measured`, most of
