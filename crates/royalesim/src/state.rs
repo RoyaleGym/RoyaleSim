@@ -997,6 +997,10 @@ pub struct Calib {
     /// `Held`, what a battle saved before it ran.
     #[serde(default = "warp_return_free_default")]
     pub warp_return_free: WarpReturnFree,
+    /// combat.WARP_RETURN_START (the tick a warped Hero Mega Minion starts back, `warp_pass`). Added after SNAPSHOT_FORMAT
+    /// 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "warp_return_start_default")]
+    pub warp_return_start: WarpReturnStart,
     /// combat.GUARD_CHARGE_BUILDINGS (whether the Little Prince guard's charge hit lands on buildings). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub guard_charge_buildings: GuardChargeBuildings,
     /// combat.DASH_START_CONTACT (a dasher's contact on its dash's first tick). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
@@ -3620,6 +3624,10 @@ fn surge_end_without_recovery_default() -> SurgeEndWithoutRecovery {
     SurgeEndWithoutRecovery::SwingDropped
 }
 
+fn warp_return_start_default() -> WarpReturnStart {
+    WarpReturnStart::Client16402NextTick
+}
+
 fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
 }
@@ -4810,6 +4818,16 @@ calib_enum!(
         /// Client 17.456 (3 of 3 recorded surge ends): it runs on and lands with the damage of entry 0, and the surge's rate
         /// holds through the last tick of its entry, a tick past its buff.
         Client172612006SwingKept = "client172612006_swing_kept",
+    }
+);
+calib_enum!(
+    /// combat.WARP_RETURN_START -- when a warped Hero Mega Minion starts back (state.rs `warp_pass`, `land_warps`)
+    WarpReturnStart {
+        /// The engine's, measured on client 16.402: his first step back on the tick after his target's first frame gone, or 72
+        /// ticks after his landing.
+        Client16402NextTick = "client16402_next_tick",
+        /// Client 17.456 (6 of 6 returns on a death, 1 of 1 on time): each a tick later.
+        Client172612006TickLater = "client172612006_tick_later",
     }
 );
 calib_enum!(
@@ -13098,6 +13116,9 @@ calib_enum!(
         /// Client 16.402 (parity r84, live14): on a return the hero is free: its swing runs and ends as a free unit's, its target
         /// is decided each tick, and each return step out of its attack, the landing included, also carries its walk step.
         Client16402WalksAndRetargets = "client16402_walks_and_retargets",
+        /// Client 17.456 (49 of 49 recorded return ticks): combat.WARP_WALK_STEP's ordinary walk on the way back too; his swing
+        /// is dropped from the leg's second tick, and he lands on his home exactly.
+        Client172612006OrdinaryWalk = "client172612006_ordinary_walk",
     }
 );
 calib_enum!(
@@ -13860,6 +13881,7 @@ impl Calib {
             uppercut_stand_contact: pick(&v, &["combat", "UPPERCUT_STAND_CONTACT", "value"], UppercutStandContact::from_calibration_name)?,
             uppercut_stand_dash: pick(&v, &["combat", "UPPERCUT_STAND_DASH", "value"], UppercutStandDash::from_calibration_name)?,
             warp_return_free: pick(&v, &["combat", "WARP_RETURN_FREE", "value"], WarpReturnFree::from_calibration_name)?,
+            warp_return_start: pick(&v, &["combat", "WARP_RETURN_START", "value"], WarpReturnStart::from_calibration_name)?,
             guard_charge_buildings: pick(&v, &["combat", "GUARD_CHARGE_BUILDINGS", "value"], GuardChargeBuildings::from_calibration_name)?,
             dash_start_contact: pick(&v, &["combat", "DASH_START_CONTACT", "value"], DashStartContact::from_calibration_name)?,
             hook_water_landing: pick(&v, &["combat", "HOOK_WATER_LANDING", "value"], HookWaterLanding::from_calibration_name)?,
@@ -25191,8 +25213,11 @@ impl BattleState {
                     // A KeepCurrentTarget cast decides nothing (`keep_casting`, above).
                     && !keep_casting.contains(&i)
                     // A warp keeps its target (ForceKeepTargetAfterWarp; `WarpRun`) -- but a return under
-                    // combat.WARP_RETURN_FREE = client16402_walks_and_retargets is decided as a walker's.
-                    && !(self.warps.warping(self.ents.id_of(i)) && !(self.warp_return_free() && self.warps.returning(self.ents.id_of(i))))
+                    // combat.WARP_RETURN_FREE = client16402_walks_and_retargets is decided as a walker's, and so is a leg
+                    // walked as client 17.456 walks it (`warp_leg_ordinary`).
+                    && !(self.warps.warping(self.ents.id_of(i))
+                        && !(self.warp_return_free() && self.warps.returning(self.ents.id_of(i)))
+                        && !self.warp_leg_ordinary(self.ents.id_of(i)))
                     // status.ICE_RELEASE_TARGET = client16635_target_next_tick: let go by a dead cube on the tick before, it
                     // makes no decision now and keeps the cube's cleared target (it takes its next one with its attack update).
                     && !(ice_target_next && self.warps.ice_freed.iter().any(|(id, t)| *t + 1 == self.tick && *id == self.ents.id_of(i)))
@@ -28237,6 +28262,42 @@ impl BattleState {
         brakes
     }
 
+    /// Is a warp's leg, `back` or out, walked as client 17.456 walks it: combat.WARP_WALK_STEP = client172612006_ordinary_walk
+    /// out, combat.WARP_RETURN_FREE = client172612006_ordinary_walk back (both under the braking law alone)? On each tick of
+    /// such a leg, from his point p at the tick's start:
+    ///   - he decides his own target as a free unit does (`phase_target_with`), and from the leg's second tick his swing is
+    ///     dropped, its load timer running (`phase_attack_for`); on the first he may swing;
+    ///   - unless he swings he takes his ordinary flier's step first: toward the centre of the goal cell around his own target
+    ///     (path16402.rs `choose_goal_cell`; his own cell once that is in reach), at his speed through every buff, cut to the
+    ///     distance and turned by his avoidance offset, which decays; he scans nobody (the move pass's warp block);
+    ///   - the braking law takes V on the distance from p to the goal, and the warp's step goes from the walked point toward
+    ///     the goal: his home, or the pick's centre after every unit's move of the tick (`warp_legs`, after the pass). He
+    ///     lands on the goal exactly, when V covers that distance or is down to 0.
+    ///
+    /// His home is the point his first step out left him on, not the press's. Measured on client 17.456: 66 of 66 ticks out
+    /// before the landing, over 12 presses, and 49 of 49 back, over 7 returns, to the unit. PLANT
+    /// (tests/hero_mega_minion.rs) warp_ordinary_walk_unread: the new arms warp alone, his target the pick.
+    fn warp_leg_walks(&self, back: bool) -> bool {
+        #[cfg(not(clash_plant = "warp_ordinary_walk_unread"))]
+        let on = if back {
+            self.cfg.calib.warp_return_free == WarpReturnFree::Client172612006OrdinaryWalk
+        } else {
+            self.cfg.calib.warp_walk_step == WarpWalkStep::Client172612006OrdinaryWalk
+        };
+        #[cfg(clash_plant = "warp_ordinary_walk_unread")]
+        let on = {
+            let _ = back;
+            false
+        };
+        on && self.warp_brakes()
+    }
+
+    /// Is hero `id` on a warp leg walked as client 17.456 walks it (`warp_leg_walks`)? A return's arrival frees him; an
+    /// outbound leg's leaves him on the pick for the strike (`land_warps`).
+    fn warp_leg_ordinary(&self, id: EntityId) -> bool {
+        self.warps.runs.iter().any(|r| r.id == id && (r.back || !r.arrived) && self.warp_leg_walks(r.back))
+    }
+
     /// combat.WARP_PICK: the warp's target from hero `i`: under client16402_held_mark its held mark while that stands pickable
     /// (alive, above ground, not mid-leap; a marked building not fully under ground, combat.WARP_PICK_FILTER), else
     /// `warp_pick`; under at_press `warp_pick`.
@@ -28327,17 +28388,24 @@ impl BattleState {
         let brakes = self.warp_brakes();
         // combat.WARP_LAW = client16402_brake_and_return: a waiting hero warps back the tick after its target's first frame
         // gone (with on_target_death), or once its wait runs out; its first step back in this tick's move.
+        // combat.WARP_RETURN_START = client172612006_tick_later (`warp_return_late`): on a death a tick later, the tick that
+        // finds his target gone making the next one due.
         // PLANT (regression) warp_return_never: no hero warps back.
         #[cfg(not(clash_plant = "warp_return_never"))]
         if !self.warps.backs.is_empty() {
             let tick = self.tick;
+            let late = self.warp_return_late();
             let backs = std::mem::take(&mut self.warps.backs);
             let mut keep = Vec::new();
-            for b in backs {
+            for mut b in backs {
                 if !self.ents.is_alive(b.id) {
                     continue;
                 }
-                if (b.on_death && !self.ents.is_alive(b.target)) || tick >= b.due {
+                let gone = b.on_death && !self.ents.is_alive(b.target);
+                if gone && late {
+                    b.due = b.due.min(tick + 1);
+                }
+                if (gone && !late) || tick >= b.due {
                     self.warps.runs.retain(|r| r.id != b.id);
                     self.warps.runs.push(WarpRun { id: b.id, target: b.id, made: tick.saturating_sub(1), step: 0, moves: 0, arrived: false, back: true, origin: Some(b.home) });
                 } else {
@@ -28346,11 +28414,15 @@ impl BattleState {
             }
             self.warps.backs = keep;
         }
+        // On a leg walked as client 17.456 walks it he holds his own target, not the pick (`warp_leg_walks`).
+        let own_target = self.warp_leg_walks(false);
         let mut runs = std::mem::take(&mut self.warps.runs);
         runs.retain(|r| {
             let alive = self.ents.is_alive(r.id) && !r.arrived;
             if alive && !r.back && !self.ents.is_alive(r.target) {
-                self.ents.target[r.id.index as usize] = None;
+                if !own_target {
+                    self.ents.target[r.id.index as usize] = None;
+                }
                 return false;
             }
             alive
@@ -28405,6 +28477,21 @@ impl BattleState {
         self.warps.runs = runs;
     }
 
+    /// combat.WARP_RETURN_START = client172612006_tick_later: a warped Hero Mega Minion's first step back falls a tick later
+    /// than on client 16.402. Measured on client 17.456: on g + 2, g his target's first frame gone, 6 of 6, and 73 ticks
+    /// after his landing with the target alive, 1 of 1. PLANT (tests/hero_mega_minion.rs) warp_return_on_time: the new arm still starts
+    /// back a tick sooner.
+    fn warp_return_late(&self) -> bool {
+        #[cfg(not(clash_plant = "warp_return_on_time"))]
+        let late = self.cfg.calib.warp_return_start == WarpReturnStart::Client172612006TickLater;
+        #[cfg(clash_plant = "warp_return_on_time")]
+        let late = {
+            let _ = self.cfg.calib.warp_return_start;
+            false
+        };
+        late
+    }
+
     /// THE WARPS' ARRIVALS (the move pass's): the run holds through this tick; the hero keeps its target, takes its strike
     /// buff (hidden until it fires) and, with the target within the instant range, its swing is set one tick short of its
     /// HitSpeed, so it fires on the next tick (measured: on its centre on t212, progress 1500 on t213).
@@ -28422,7 +28509,8 @@ impl BattleState {
             // delay_ms + a tick (the first step back the tick after its wait).
             if let (Some(home), Some(ret)) = (origin, w.ret) {
                 self.warps.backs.retain(|b| b.id != id);
-                self.warps.backs.push(WarpBack { id, home, target: t, on_death: ret.on_target_death, due: tick + 1 + (ret.delay_ms / tick_ms) as u32 + 1 });
+                let late = u32::from(self.warp_return_late());
+                self.warps.backs.push(WarpBack { id, home, target: t, on_death: ret.on_target_death, due: tick + 1 + (ret.delay_ms / tick_ms) as u32 + 1 + late });
             }
             self.ents.target[i] = Some(t);
             let h = crate::status::BuffHit::plain(id, w.strike.buff, w.strike.time_ms, 0);
@@ -32899,6 +32987,16 @@ impl BattleState {
         let mut warp_arrivals: Vec<(usize, EntityId)> = Vec::new();
         let mut warp_steps: Vec<(EntityId, i32)> = Vec::new();
         let mut warp_homes: Vec<EntityId> = Vec::new();
+        // The legs walked as client 17.456 walks them (`warp_leg_walks`): per hero, whether this is the leg's first step; the
+        // heroes walked in this pass, whose warp step waits for its end (slot, target, home, V so far, the point at the
+        // tick's start); and the homes their first steps out fix.
+        let mut warp_walks: Vec<Option<bool>> = vec![None; self.ents.capacity()];
+        for r in self.warps.runs.iter().filter(|r| !r.arrived && self.tick > r.made && self.warp_leg_walks(r.back)) {
+            warp_walks[r.id.index as usize] = Some(r.moves <= 1);
+        }
+        type WarpLeg = (usize, EntityId, Option<Vec2>, i32, (i32, i32));
+        let mut warp_legs: Vec<WarpLeg> = Vec::new();
+        let mut warp_origins: Vec<(EntityId, Vec2)> = Vec::new();
         {
             let e = &self.ents;
             // combat.DASH_STAND_CLOCK = client16635_hit_speed_scaled: a stand tick's count, the unit's composed hit-speed tick.
@@ -33789,6 +33887,41 @@ impl BattleState {
                 // tick the step covers the rest, the hero stands on that centre (`land_warps`, after the pass). No scan:
                 // a warping hero is no body.
                 let home = warp_more[i].and_then(|m| m.1);
+                // A LEG WALKED AS CLIENT 17.456 WALKS IT (`warp_leg_walks`): his ordinary flier's step here, the warp's step after
+                // the pass, once every unit has moved.
+                if let (Some(first), Some((t, step))) = (warp_walks[i], warp_at[i].filter(|(t, _)| home.is_some() || e.is_alive(*t))) {
+                    let mut con = move16402::Contact { acc: (0, 0), count: 0, offset: offsets[i], uncapped: false };
+                    move16402::decay_offset(&mut con);
+                    let walks = e.attack_phase[i] == AttackPhase::Idle && !(first && e.retarget_wait[i] > 0);
+                    if let Some(gid) = e.target[i].filter(|t| e.is_alive(*t)).or_else(|| target::default_tower(&ctx, i)).filter(|_| walks) {
+                        let gi = gid.index as usize;
+                        let at = if calib.goal_target_position == GoalTargetPosition::CreationOrder { (bodies[gi].x, bodies[gi].y) } else { (e.pos[gi].x / K, e.pos[gi].y / K) };
+                        let cell = path16402::choose_goal_cell(
+                            &g.terrain,
+                            &g.occ_cur,
+                            actor,
+                            at,
+                            (card.range + target::walking_own_radius(calib, card, e.radius[i])) / K,
+                            path2026::avoid_buildings16402(e.flying[gi]) && !(e.flying[i] && calib.flyer_goal_buildings == FlyerGoalBuildings::NotDemoted),
+                            g.costs.building,
+                            !(e.flying[i] && calib.flyer_goal_water == FlyerGoalWater::NotDemoted),
+                        );
+                        if let Some((gc, gr)) = cell {
+                            let aim = node_centre(arena.half_to_subtile_center(gc, gr));
+                            let m = move16402::move_towards(actor, aim.0, aim.1, self.effective_speed(i) / K, false, &mut con, (0, 0), false, is_water, arena.cols, arena.rows);
+                            bodies[i].x = m.x;
+                            bodies[i].y = m.y;
+                        }
+                    }
+                    offsets[i] = con.offset;
+                    bodies[i].offset = con.offset;
+                    if first && home.is_none() {
+                        warp_origins.push((e.id_of(i), Vec2::new(bodies[i].x * K, bodies[i].y * K)));
+                    }
+                    warp_legs.push((i, t, home, step, actor));
+                    walk_step[i] = 0;
+                    continue;
+                }
                 if let Some((t, step)) = warp_at[i].filter(|(t, _)| home.is_some() || e.is_alive(*t)) {
                     let tp = match home {
                         Some(h) => (h.x / K, h.y / K),
@@ -34998,6 +35131,41 @@ impl BattleState {
                     }
                 }
             }
+            // THE WARP STEPS OF THE LEGS WALKED ABOVE (`warp_legs`), every unit moved: V by the braking law on the distance from
+            // the tick's start to the goal, the step from the walked point; or the landing on the goal.
+            for &(i, t, home, step, actor) in &warp_legs {
+                let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::Warp(w), .. }) = self.cfg.cards.get(e.card[i]).ability.as_ref() else { continue };
+                let goal = match home {
+                    Some(h) => (h.x / K, h.y / K),
+                    None => (bodies[t.index as usize].x, bodies[t.index as usize].y),
+                };
+                let (dx, dy) = (i64::from(goal.0 - actor.0), i64::from(goal.1 - actor.1));
+                let left = isqrt(dx * dx + dy * dy);
+                let (speed, accel) = match (home, w.ret) {
+                    (Some(_), Some(r)) => (r.speed, r.accel.max(1)),
+                    _ => (w.speed, w.accel.max(1)),
+                };
+                let brake = i64::from(step) * i64::from(step + accel) / (2 * i64::from(accel));
+                let v = if left < brake { step - accel } else { (step + accel).min(speed) };
+                warp_steps.push((e.id_of(i), v));
+                let p = if left <= i64::from(v) || v <= 0 {
+                    if home.is_some() {
+                        warp_homes.push(e.id_of(i));
+                    } else {
+                        warp_arrivals.push((i, t));
+                    }
+                    goal
+                } else {
+                    let mut d = (goal.0 - bodies[i].x, goal.1 - bodies[i].y);
+                    move16402::normalize_to(&mut d, v);
+                    (bodies[i].x + d.0, bodies[i].y + d.1)
+                };
+                let mut turn = (p.0 - actor.0, p.1 - actor.1);
+                if move16402::normalize_to(&mut turn, 256) != 0 {
+                    facing[i] = Vec2::new(turn.0, turn.1);
+                }
+                deltas[i] = Vec2::new(p.0 * K, p.1 * K).sub(e.pos[i]);
+            }
         }
         self.ents.route = routes;
         self.ents.route_goal = goals;
@@ -35075,6 +35243,12 @@ impl BattleState {
         for (id, v) in warp_steps {
             if let Some(r) = self.warps.runs.iter_mut().find(|r| r.id == id && !r.arrived) {
                 r.step = v;
+            }
+        }
+        // The home of a leg walked as client 17.456 walks it, where the row has a return: the point its first step left.
+        for (id, p) in warp_origins {
+            if let Some(r) = self.warps.runs.iter_mut().find(|r| r.id == id && r.origin.is_some()) {
+                r.origin = Some(p);
             }
         }
         // A RETURN'S ARRIVAL: on its home; the run holds through this tick and ends on the next Path phase, the hero free.
@@ -36579,13 +36753,16 @@ impl BattleState {
             // A champion whose dash chain runs does not attack (`chain_pass`): the press row walks, the rest dash
             // or stand.
             // A hero whose spin has begun does not attack either (`SpinRun`: the chain's and the blows' NO_ATTACK).
+            // A warp leg walked as client 17.456 walks it (`warp_leg_walks`), past its trigger's tick: the steps taken so far.
+            let warp_leg = self.warps.runs.iter().find(|r| r.id == e.id_of(i) && !r.arrived && now_tick > r.made && self.warp_leg_walks(r.back)).map(|r| r.moves);
             let chaining = self.chains.iter().any(|c| c.id == e.id_of(i))
                 || self.spins.iter().any(|r| r.id == e.id_of(i) && r.began.is_some())
                 // A lift's descent holds the attack (its NO_ATTACK), `lift_pass`.
                 || self.lifts.iter().any(|l| l.id == e.id_of(i) && self.lift_descending(l))
                 // A warp holds it too, until it arrives (`WarpBoard::warp_holds_swing`) -- but not a return under
-                // combat.WARP_RETURN_FREE = client16402_walks_and_retargets.
-                || (self.warps.warp_holds_swing(e.id_of(i)) && !(return_free && self.warps.returning(e.id_of(i))))
+                // combat.WARP_RETURN_FREE = client16402_walks_and_retargets, and not the first tick of a leg walked as client
+                // 17.456 walks it.
+                || (self.warps.warp_holds_swing(e.id_of(i)) && !(return_free && self.warps.returning(e.id_of(i))) && warp_leg != Some(0))
                 // A surge's recovery holds it (its NO_ATTACK, `surge_pass`); he walks.
                 || (cfg!(not(clash_plant = "surge_recovery_unheld")) && self.warps.surge_holds_attack(e.id_of(i), self.tick));
             // enchant.ON_BUFF_PAUSE = client16402_conditional_no_move: a Rune Giant inside his launch's hold.
@@ -36664,6 +36841,15 @@ impl BattleState {
             // both run from the next. The hold branch fired nothing (`can_act` is false), so only the load timer changes.
             let step = if ice_load_next && self.warps.ice_freed.iter().any(|(id, t)| *t + 1 == now_tick && *id == self.ents.id_of(i)) {
                 combat::AttackStep { load_ms: self.ents.attack_load_ms[i], ..step }
+            } else {
+                step
+            };
+            // From the second tick of such a leg his swing is dropped, its load timer running on, and a post-kill wait ends with
+            // the attack it stood in. Measured on client 17.456: the progress 0 from every leg's second tick and the timer 50
+            // less a tick, a fresh swing on the tick after a return's landing.
+            let step = if warp_leg.is_some_and(|moves| moves > 0) {
+                self.ents.retarget_wait[i] = 0;
+                combat::AttackStep { phase: AttackPhase::Idle, ms: 0, load_ms: step.load_ms, fired_at: None, charge_snapped: false }
             } else {
                 step
             };
@@ -44632,7 +44818,10 @@ impl BattleState {
                     self.warps.runs.retain(|r| r.id != hero);
                     self.warps.backs.retain(|b| b.id != hero);
                     self.warps.runs.push(WarpRun { id: hero, target: t, made: self.tick, step: 0, moves: 0, arrived: false, back: false, origin });
-                    self.ents.target[i] = Some(t);
+                    // On a leg walked as client 17.456 walks it he keeps his own target until he lands (`warp_leg_walks`).
+                    if !self.warp_leg_walks(false) {
+                        self.ents.target[i] = Some(t);
+                    }
                 }
                 let _ = (team, level, pos);
             }
@@ -50250,6 +50439,12 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, combat.CAGE_CAPTIVE_DRAG (parity r119): Calib gained cage_captive_drag (serde default the old arm,
 ///    pinned_fitted_shares); under the new arm `CageRun::d0` holds the distance from the pull centre. migrate_v3 runs a
 ///    migrated battle at the old arm.
+/// 20, unchanged, the heroes' keys measured on client 17.456 (RoyaleSim 0.1.72): Calib gained arc_pull_clock,
+///    arc_pull_landing, arc_pull_contact, keep_target_cast_search, squad_member_cast, siege_entry_pick,
+///    damage_multiplier_last_tick, surge_end_without_recovery and warp_return_start (serde defaults the old arms, what 0.1.71
+///    ran), and explicit_offsets_frame, attached_area_timing, warp_walk_step and warp_return_free an arm each. No new state:
+///    the new arms keep a pull a tick longer, fix its landings at the claim and write a warp's home on its first step, in the
+///    fields these runs already save and hash. migrate_v3 runs a migrated battle at the old arms.
 /// 20, unchanged, status.LEVEL_SET_HEAL_ORDER (RoyaleSim 0.1.71): Calib gained level_set_heal_order (serde default the old
 ///    arm, heal_then_rescale), no new state, so a blob saved before it deserializes and hashes as it did. migrate_v3
 ///    runs a migrated battle at the old arm.
@@ -51313,6 +51508,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("uppercut_stand_contact".into(), serde_json::to_value(UppercutStandContact::Pushed).map_err(|e| e.to_string())?);
     // combat.WARP_RETURN_FREE: a format-3 battle ran combat.WARP_RETURN_FREE's old arm.
     sh.insert("warp_return_free".into(), serde_json::to_value(WarpReturnFree::Held).map_err(|e| e.to_string())?);
+    // combat.WARP_RETURN_START: a format-3 battle ran its old arm.
+    sh.insert("warp_return_start".into(), serde_json::to_value(WarpReturnStart::Client16402NextTick).map_err(|e| e.to_string())?);
     // combat.HOOK_DRAG_ROUNDING: a format-3 battle ran combat.HOOK_DRAG_ROUNDING's old arm.
     sh.insert("hook_drag_rounding".into(), serde_json::to_value(HookDragRounding::Subtile).map_err(|e| e.to_string())?);
     // combat.UPPERCUT_STAND_VICTIM: a format-3 battle ran combat.UPPERCUT_STAND_VICTIM's old arm.

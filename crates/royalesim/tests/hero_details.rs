@@ -256,19 +256,20 @@ fn a_mark_whose_enemy_dies_before_the_press_waits_a_second_and_holds_the_button(
         assert_eq!(marks(&s), vec![(hero, c, None)], "{what}: the mark re-chosen on W + 20, from the enemies standing then");
         // The press on W + 22 warps to C.
         s.press_ability_button(Team::Blue, 0).expect("the press");
-        let mut prev = s.entity(hero).expect("the hero").pos;
-        let mut warped = None;
+        // Where he lands: on C's centre, before or after its own step of the tick. (On client 17.456 his own target through
+        // the warp is not the pick's: combat.WARP_WALK_STEP.)
+        let mut warped = false;
         for _ in 0..30 {
-            assert!(s.debug_set_pos(b, b_at) && s.debug_set_pos(c, c_at));
+            // (The blue towers would shoot the Skeleton dead before he is there.)
+            assert!(s.debug_set_pos(b, b_at) && s.debug_set_pos(c, c_at) && s.debug_set_hp(c, 5000));
             s.tick();
-            let h = s.entity(hero).expect("the hero");
-            if dist(h.pos, prev) > 300 {
-                warped = h.target;
+            let (h, c) = (s.entity(hero).expect("the hero").pos, s.entity(c).map(|e| e.pos));
+            if h == c_at || c == Some(h) {
+                warped = true;
                 break;
             }
-            prev = h.pos;
         }
-        assert_eq!(warped, Some(c), "{what}: the warp's target");
+        assert!(warped, "{what}: the warp goes to C");
     }
     // The frozen 15.535 table carries no wait: the mark is re-chosen on W and the press on W + 1 is taken.
     let (mut s, hero, _, b, _) = mark_scene(battle_15535("MegaMinion"));

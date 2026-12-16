@@ -19,7 +19,16 @@
 //!   - warp_no_instant_hit -> the same red (the kill's tick);
 //!   - strike_shot_unread -> `its_strike_shot_takes_156` red;
 //!   - warp_law_unread -> `under_client16402_brake_and_return_the_warp_brakes_before_its_pick` and the return tests red;
-//!   - warp_return_never -> `on_the_160402017_table_it_warps_back_the_tick_after_its_target_dies` red.
+//!   - warp_return_never -> `on_the_160402017_table_it_warps_back_the_tick_after_its_target_dies` red;
+//!   - warp_ordinary_walk_unread -> `on_client_17456_each_warp_tick_takes_his_ordinary_step_first` and
+//!     `on_client_17456_he_lands_back_where_his_first_step_left_him` red;
+//!   - warp_return_on_time -> `on_client_17456_his_return_starts_a_tick_later` red.
+//!
+//! CLIENT 17.456 (combat.WARP_WALK_STEP and combat.WARP_RETURN_FREE = client172612006_ordinary_walk, combat.WARP_RETURN_START =
+//! client172612006_tick_later; 12 recorded presses and 7 returns, 115 of 115 ticks to the unit): each warp tick he takes his
+//! ordinary flier's step toward the goal cell of his own target, then the warp's step from there toward the pick's centre as
+//! the tick's moves left it, unless he swings on the leg's first tick; he warps back to the point his first step left him on,
+//! from his target's first frame gone + 2 or his landing + 73.
 //!
 //! combat.WARP_LAW = client16402_brake_and_return (client 16.402, parity's r63 census: 154 of 154 warp ticks of 10
 //! presses): V from 0, + 400 a tick to 1500 unless the distance left is under V (V + 400) / 800, then - 400; the landing
@@ -539,4 +548,123 @@ fn under_client16402_walks_and_retargets_its_return_carries_its_walk() {
     let (free, g1) = run(WarpReturnFree::Client16402WalksAndRetargets);
     assert_eq!(free[0], home, "the same press point under both arms");
     assert!(!free[g1 + 1..].contains(&home), "client16402_walks_and_retargets: the return still lands on its press point: {free:?}");
+}
+
+/// A hero Mega Minion of `side` held on `at` on the 17.456 table under its client's arms, every princess tower down, an enemy
+/// `card` on `pick` (a building that shoots no flier) his only enemy in sight, and his button pressed: the battle, the hero,
+/// the pick and P, the cast's first frame.
+fn warp_17456(side: Team, at: (i32, i32), card: &str, pick: (i32, i32)) -> (BattleState, EntityId, EntityId, u32) {
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table"));
+    cfg.calib = calib_17456();
+    let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
+    cfg.decks = [deck.clone(), deck];
+    let hero_form = vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0];
+    cfg.forms = if side == Team::Blue { [hero_form, Vec::new()] } else { [Vec::new(), hero_form] };
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::try_new(7, cfg).unwrap_or_else(|e| panic!("the deck does not load: {e}"));
+    past_deploy_lockout(&mut s);
+    let towers: Vec<_> = s.entities().filter(|e| e.kind == royalesim::entity::EntityKind::PrincessTower).map(|e| e.id).collect();
+    for t in towers {
+        assert!(s.debug_set_hp(t, 0));
+    }
+    s.tick();
+    let other = if side == Team::Blue { Team::Red } else { Team::Blue };
+    let target = s.scenario_spawn_now(other, card, n(pick.0, pick.1), None).unwrap_or_else(|e| panic!("{card}: {e:?}"));
+    let hero = s.scenario_spawn_now(side, "MegaMinion_hero", n(at.0, at.1), None).expect("the hero");
+    for _ in 0..40 {
+        let full = s.entity(target).expect("the pick").max_hp;
+        assert!(s.debug_set_pos(hero, n(at.0, at.1)) && s.debug_set_hp(target, full));
+        s.tick();
+    }
+    assert_eq!(s.entity(hero).and_then(|e| e.target), Some(target), "the scene drifted: the pick is not his own target");
+    assert!(s.debug_set_pos(hero, n(at.0, at.1)));
+    s.scenario_set_elixir_milli(side, 10_000);
+    let p = s.tick_count();
+    s.press_ability_button(side, 0).expect("the press");
+    (s, hero, target, p)
+}
+
+/// The hero's points from P + 4 (his trigger's tick, on which he stands) for `frames` ticks, the pick topped up.
+fn warp_points(s: &mut BattleState, hero: EntityId, target: EntityId, p: u32, frames: usize) -> Vec<(i32, i32)> {
+    let mut out = Vec::new();
+    while out.len() < frames {
+        if let Some(full) = s.entity(target).map(|e| e.max_hp) {
+            assert!(s.debug_set_hp(target, full));
+        }
+        s.tick();
+        if s.tick_count() > p + 4 {
+            let at = s.entity(hero).expect("the hero").pos;
+            out.push((at.x / K, at.y / K));
+        }
+    }
+    out
+}
+
+/// Three recorded warps laid again, their picks standing still: each tick his ordinary step, then the warp's. The third's
+/// pick (a building of radius 1000) stands in his reach, so he swings on the first tick and walks from the second. Plant:
+/// warp_ordinary_walk_unread.
+#[test]
+fn on_client_17456_each_warp_tick_takes_his_ordinary_step_first() {
+    type At = (i32, i32);
+    let scenes: [(Team, At, &str, At, &[At]); 3] = [
+        (Team::Blue, (4415, 15571), "Cannon", (5499, 20499), &[(4499, 16020), (4671, 16859), (4942, 18087), (5280, 19601), (5499, 20499)]),
+        (
+            Team::Blue,
+            (13895, 18734),
+            "Cannon",
+            (10786, 23956),
+            &[(13660, 19128), (13220, 19866), (12576, 20947), (11778, 22286), (11210, 23208), (10866, 23834), (10786, 23956)],
+        ),
+        (Team::Red, (14356, 12846), "Elixir Collector", (11500, 11500), &[(13995, 12676), (13217, 12332), (12143, 11788), (11500, 11500)]),
+    ];
+    for (side, at, card, pick, want) in scenes {
+        let (mut s, hero, target, p) = warp_17456(side, at, card, pick);
+        let got = warp_points(&mut s, hero, target, p, want.len() + 1);
+        assert_eq!(got[0], at, "he stands on his trigger's tick");
+        assert_eq!(&got[1..], want, "{side:?} from {at:?} to {pick:?}");
+    }
+}
+
+/// combat.WARP_RETURN_START = client172612006_tick_later: his first step back on his landing + 73 with his target alive, and on
+/// its first frame gone + 2 when it dies. Plant: warp_return_on_time.
+#[test]
+fn on_client_17456_his_return_starts_a_tick_later() {
+    let step = |a: (i32, i32), b: (i32, i32)| isqrt(i64::from(b.0 - a.0).pow(2) + i64::from(b.1 - a.1).pow(2));
+    let (mut s, hero, target, p) = warp_17456(Team::Red, (14356, 12846), "Elixir Collector", (11500, 11500));
+    let pts = warp_points(&mut s, hero, target, p, 100);
+    let landed = pts.iter().position(|q| *q == (11500, 11500)).expect("on the pick");
+    let back = (landed + 1..pts.len()).find(|&k| step(pts[k - 1], pts[k]) > 300).expect("he warps back");
+    assert_eq!(back, landed + 73, "his target alive: {pts:?}");
+    let (mut s, hero, target, p) = warp_17456(Team::Red, (14356, 12846), "Elixir Collector", (11500, 11500));
+    let pts = warp_points(&mut s, hero, target, p, landed + 8);
+    assert_eq!(pts[landed], (11500, 11500));
+    assert!(s.debug_set_hp(target, 0));
+    s.tick();
+    assert!(s.entity(target).is_none(), "the pick's first frame gone");
+    let mut steps = Vec::new();
+    let mut prev = s.entity(hero).expect("the hero").pos;
+    for _ in 0..4 {
+        s.tick();
+        let now = s.entity(hero).expect("the hero").pos;
+        steps.push(step((prev.x / K, prev.y / K), (now.x / K, now.y / K)));
+        prev = now;
+    }
+    assert!(steps[0] < 100 && steps[1] > 300, "his first step back on the first frame gone + 2: {steps:?}");
+}
+
+/// His home is the point his first step out left him on: (4412, 15630) for the first recorded warp above, whose press stood him
+/// on (4415, 15571), and the press's point where he swung on that tick. He lands on it to the unit. Plant:
+/// warp_ordinary_walk_unread.
+#[test]
+fn on_client_17456_he_lands_back_where_his_first_step_left_him() {
+    for (side, at, card, pick, home) in [
+        (Team::Blue, (4415, 15571), "Cannon", (5499, 20499), (4412, 15630)),
+        (Team::Red, (14356, 12846), "Elixir Collector", (11500, 11500), (14356, 12846)),
+    ] {
+        let (mut s, hero, target, p) = warp_17456(side, at, card, pick);
+        let pts = warp_points(&mut s, hero, target, p, 110);
+        let landed = pts.iter().position(|q| *q == pick).expect("on the pick");
+        assert!(pts[landed + 70..].contains(&home), "{side:?}: back on {home:?}: {:?}", &pts[landed + 70..]);
+    }
 }

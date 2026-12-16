@@ -81,20 +81,23 @@ def available(b) -> int:
     return json.loads(b.state_json())["players"][0]["abilities"][0][0]
 
 
-def warp(b) -> tuple[int, dict]:
-    """Press blue's button and follow the hero to its first warp step: (the press's reason, the rows then)."""
+def warp(b) -> tuple[int, dict, str]:
+    """Press blue's button and follow the hero to where his warp lands him, the centre of a red unit (before or after
+    that unit's own step of the tick): (the press's reason, the rows then, the unit's name). His target names the pick
+    on that tick on both tables; on the way there client 17.456 leaves him his own (combat.WARP_WALK_STEP)."""
     out = b.step([(0, 4, 0, 0)], 1)[0]
     if out[1] != REASON["OK"]:
-        return out[1], rows(b)
-    prev = rows(b)["hero"]
-    for _ in range(30):
+        return out[1], rows(b), ""
+    prev = rows(b)
+    for _ in range(50):
         b.step([], 1)
         now = rows(b)
-        h = now["hero"]
-        if (h["x"] - prev["x"]) ** 2 + (h["y"] - prev["y"]) ** 2 > (300 * SUB) ** 2:
-            return out[1], now
-        prev = h
-    raise AssertionError("the hero never warped")
+        h = (now["hero"]["x"], now["hero"]["y"])
+        for name in now:
+            if name != "hero" and h in [(r[name]["x"], r[name]["y"]) for r in (prev, now)]:
+                return out[1], now, name
+        prev = now
+    raise AssertionError("the hero never landed on a red unit")
 
 
 @pytest.mark.parametrize(("client", "what"), TABLES)
@@ -102,16 +105,9 @@ def test_a_cannon_the_only_enemy_but_the_crown_towers_is_the_warps_target(client
     b = battle(client, [("Cannon", *CANNON)])
     b.step([], 40)
     assert available(b) == 1, f"{what}: the button row with a Cannon to warp to"
-    reason, now = warp(b)
-    assert reason == REASON["OK"], f"{what}: the press: {royalesim.DEPLOY_REASONS[reason]}"
-    cannon = now["Cannon"]
-    assert now["hero"]["target_uid"] == cannon["uid"], f"{what}: the warp's target"
-    for _ in range(20):
-        h = rows(b)["hero"]
-        if (h["x"], h["y"]) == (cannon["x"], cannon["y"]):
-            break
-        b.step([], 1)
-    h = rows(b)["hero"]
+    reason, now, on = warp(b)
+    assert (reason, on) == (REASON["OK"], "Cannon"), f"{what}: the press: {royalesim.DEPLOY_REASONS[reason]}"
+    cannon, h = now["Cannon"], now["hero"]
     assert (h["x"], h["y"], h["target_uid"]) == (cannon["x"], cannon["y"], cannon["uid"]), (
         f"{what}: on the Cannon's centre"
     )
@@ -123,7 +119,7 @@ def test_the_old_troops_max_hp_arm_marks_no_building(client, what):
     assert b.calibration_overrides()[KEY] == '"troops_max_hp"', f"{what}: the override is run"
     b.step([], 40)
     assert available(b) == 0, f"{what}: the button row with only a Cannon"
-    reason, _ = warp(b)
+    reason, _, _ = warp(b)
     assert reason == REASON["ABILITY_NOT_READY"], f"{what}: the press: {royalesim.DEPLOY_REASONS[reason]}"
 
 
@@ -135,8 +131,9 @@ def test_the_rank_adds_the_shield(client, what, arm, want):
     figures = {k: (first[k]["max_hp"], first[k]["shield"]) for k in ("DarkPrince", "MiniPekka")}
     assert figures == {"DarkPrince": (1200, 240), "MiniPekka": (1390, 0)}, f"{what}: the level-11 figures"
     b.step([], 40)
-    reason, now = warp(b)
+    reason, now, on = warp(b)
     assert reason == REASON["OK"], f"{what}: the press"
+    assert on == want, f"{what} {arm}: the warp goes to the {want}"
     assert now["hero"]["target_uid"] == now[want]["uid"], f"{what} {arm}: the warp's target is the {want}"
 
 
