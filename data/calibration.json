@@ -6466,6 +6466,17 @@
       "promotion_rules": "The test file passes. Score client16635_after_hits by override on il-mg-16635 (the Hero Mini PEKKA battles). Registered prediction: a6d7a761's Hero Mini PEKKA k11 hp matches from t1184 (986), and that battle's first divergence (t1471) stays or moves later; no battle earlier.",
       "engine": "state.rs `fire_ability` (the LevelUp branch), `level_set_after_hits`, `late_level_sets` (at the head of `phase_reap`), `Scratch::late_levels`, selected by Calib::level_set_phase; tests/level_set_phase.rs."
     },
+    "DAMAGE_MULTIPLIER_LAST_TICK": {
+      "value": "counts",
+      "status": "measured",
+      "candidates": ["counts", "client172612006_off"],
+      "confidence": "HIGH for client172612006_off on client 17.456 (2026-12-16): 2 of 2 recorded hits of a raged Hero Berserker on her rage's last tick, the press + 72, and the 63 clean raged hits before it all scaled.",
+      "provenance": "client172612006_off: MEASURED on recordings of client 17.456, content 17.456.261210 (30 battles with a champion or a hero in every deck and scenes made for one rule each): on the rage's last tick her clock still gained 150 and her hit took 163, her plain damage, where the hits before it, the tick before included, took 267 = 163 x 164 / 100. counts scaled it: 267.",
+      "meaning": "Whether a buff's DamageMultiplier scales its carrier's hits on the buff's last tick (one tick of its time left when the attack runs). counts: it does, as its speed and hit speed do. client172612006_off: it does not; the buff's other columns hold.",
+      "open": "The rage is the only buff the engine runs with a positive DamageMultiplier. Whether its CharacterCrownTowerDamagePercent and its UNKILLABLE tag are off on that tick too: unread, and both hold here. ONE EVENT beside it, not coded: on the same last tick the bear form changes back, and a Hero Berserker whose target stood 29 past her reach in mid-swing dropped the swing there; six others, their targets in reach, ran on.",
+      "promotion_rules": "Stays a client arm of 17.456 (client_arms.rs CLIENT_17456_HEROES). A hit on a rage's last tick on client 16.635 before shipping it there.",
+      "engine": "combat.rs own_damage, selected by Calib::damage_multiplier_last_tick; tests/hero_berserker.rs."
+    },
     "LEVEL_SET_HEAL_ORDER": {
       "value": "heal_then_rescale",
       "status": "measured",

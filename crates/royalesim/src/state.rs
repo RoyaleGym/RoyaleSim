@@ -2401,6 +2401,10 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "squad_member_cast_default")]
     pub squad_member_cast: SquadMemberCast,
+    /// status.DAMAGE_MULTIPLIER_LAST_TICK (combat.rs `own_damage`). Added after SNAPSHOT_FORMAT 20; the default is the old
+    /// arm, what a battle saved before it ran.
+    #[serde(default = "damage_multiplier_last_tick_default")]
+    pub damage_multiplier_last_tick: DamageMultiplierLastTick,
     /// status.LEVEL_SET_PHASE (the tick phase the hero's level set runs in, `fire_ability`). Added after SNAPSHOT_FORMAT
     /// 20; the default is the old arm, `StatusPhase`, what a battle saved before it ran.
     #[serde(default = "level_set_phase_default")]
@@ -3604,6 +3608,10 @@ fn siege_entry_pick_default() -> SiegeEntryPick {
     SiegeEntryPick::AtSwingStart
 }
 
+fn damage_multiplier_last_tick_default() -> DamageMultiplierLastTick {
+    DamageMultiplierLastTick::Counts
+}
+
 fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
 }
@@ -4772,6 +4780,17 @@ calib_enum!(
         /// Client 17.456 (one recorded siege; the reference engine's rule): again when a swing under way passes to a new
         /// target in reach.
         Client172612006AgainOnNewTarget = "client172612006_again_on_new_target",
+    }
+);
+calib_enum!(
+    /// status.DAMAGE_MULTIPLIER_LAST_TICK -- whether a buff's DamageMultiplier still scales its carrier's hits on the buff's
+    /// last tick (combat.rs `own_damage`; the Hero Berserker's rage)
+    DamageMultiplierLastTick {
+        /// The engine's: it does, as the buff's other columns do.
+        Counts = "counts",
+        /// Client 17.456 (2 of 2 recorded hits on a rage's last tick): the hit deals the unit's plain damage, while its swing
+        /// still advances at the rage's rate.
+        Client172612006Off = "client172612006_off",
     }
 );
 calib_enum!(
@@ -14207,6 +14226,7 @@ impl Calib {
             arc_pull_contact: pick(&v, &["collision", "ARC_PULL_CONTACT", "value"], ArcPullContact::from_calibration_name)?,
             keep_target_cast_search: pick(&v, &["targeting", "KEEP_TARGET_CAST_SEARCH", "value"], KeepTargetCastSearch::from_calibration_name)?,
             squad_member_cast: pick(&v, &["status", "SQUAD_MEMBER_CAST", "value"], SquadMemberCast::from_calibration_name)?,
+            damage_multiplier_last_tick: pick(&v, &["status", "DAMAGE_MULTIPLIER_LAST_TICK", "value"], DamageMultiplierLastTick::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
             replan_drop_segment: pick(&v, &["pathfinding", "REPLAN_DROP_SEGMENT", "value"], ReplanDropSegment::from_calibration_name)?,
             creation_knock_body: pick(&v, &["knockback", "CREATION_KNOCK_BODY", "value"], CreationKnockBody::from_calibration_name)?,
@@ -51343,6 +51363,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("keep_target_cast_search".into(), serde_json::to_value(keep_target_cast_search_default()).map_err(|e| e.to_string())?);
     sh.insert("squad_member_cast".into(), serde_json::to_value(squad_member_cast_default()).map_err(|e| e.to_string())?);
     sh.insert("siege_entry_pick".into(), serde_json::to_value(siege_entry_pick_default()).map_err(|e| e.to_string())?);
+    sh.insert("damage_multiplier_last_tick".into(), serde_json::to_value(damage_multiplier_last_tick_default()).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
     // status.HIT_STUN_PRESS_START, combat.SPIN_GUARD_START, spawner.LIFE_STATE_AIM_ON_HOLD: a format-3 battle ran their old arms.

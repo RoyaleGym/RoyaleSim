@@ -902,7 +902,7 @@ fn power_copies(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, ti: us
         Vec2::new(q.x - base.x, q.y - base.y)
     };
     let ahead = off(pw.side.shot.range, 0);
-    let damage = own_damage(ents, cards, a, cards.scaled(ents.card[a], ents.level[a], pw.side.damage).expect("level validated at spawn"));
+    let damage = own_damage(ents, cards, calib, a, cards.scaled(ents.card[a], ents.level[a], pw.side.damage).expect("level validated at spawn"));
     let crown_pct = own_crown_pct(ents, cards, a).unwrap_or(pw.side.crown_pct);
     let (push, push_all) = pw.side.shot.knockback.map_or((0, false), |k| (k.distance, k.all));
     for k in 0..pw.count {
@@ -1660,7 +1660,7 @@ pub fn fire(
         Some(crate::card::AbilityEffect::Surge(sg)) if ents.attack_seq[a] == 1 => cards.scaled(ents.card[a], ents.level[a], sg.damage).expect("level validated at spawn"),
         _ => amount,
     };
-    let amount = own_damage(ents, cards, a, amount);
+    let amount = own_damage(ents, cards, calib, a, amount);
     let pct = own_crown_pct(ents, cards, a).unwrap_or(card.crown_tower_damage_percent);
     // THE EVO ELITE BARBARIANS' SPEAR (card.rs `SpearDef`; state.rs `spear_pass`): an attack of the thrown entry
     // (`attack_seq` 1) throws the spear at the target, a homing shot from the spear's start radius at its own speed and
@@ -1775,7 +1775,7 @@ pub fn fire(
             let (amount, pct, speed) = match power {
                 Some(pw) => {
                     let base = cards.scaled(ents.card[a], ents.level[a], pw.middle.damage).expect("level validated at spawn");
-                    (own_damage(ents, cards, a, base), own_crown_pct(ents, cards, a).unwrap_or(pw.middle.crown_pct), pw.middle.speed)
+                    (own_damage(ents, cards, calib, a, base), own_crown_pct(ents, cards, a).unwrap_or(pw.middle.crown_pct), pw.middle.speed)
                 }
                 None => (amount, pct, p.speed),
             };
@@ -4070,12 +4070,25 @@ pub fn resolve(
 /// raw per cent, 0 = blank): amount x the strongest / 100, truncated as every percentage buff's is (status.rs
 /// `compose`), on the level-scaled figure. Measured on client 15.535.29 (sp-form-Berserker-hero-s0): 102 x 164 / 100 =
 /// 167, 10 hits of 10; on the level-1 figure it would be 166 or 168. Unchanged for a unit that carries none.
-pub fn own_damage(ents: &Entities, cards: &CardDb, a: usize, amount: i32) -> i32 {
+///
+/// status.DAMAGE_MULTIPLIER_LAST_TICK = client172612006_off: a buff on its last tick (one tick of its time left in the Attack
+/// phase) scales nothing any more, its other columns still on. Measured on client 17.456: 2 of 2 hits of a raged Hero
+/// Berserker on her rage's last tick, her clock still gaining 150, dealt her plain 163, where the tick before it and every
+/// other raged hit dealt 267. Her rage is the only buff the engine runs with a positive DamageMultiplier. PLANT
+/// (tests/hero_berserker.rs) damage_multiplier_to_the_end: the new arm still scales that hit.
+pub fn own_damage(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, amount: i32) -> i32 {
+    #[cfg(not(clash_plant = "damage_multiplier_to_the_end"))]
+    let spent = if calib.damage_multiplier_last_tick == crate::state::DamageMultiplierLastTick::Client172612006Off { calib.tick_ms } else { 0 };
+    #[cfg(clash_plant = "damage_multiplier_to_the_end")]
+    let spent = {
+        let _ = calib.damage_multiplier_last_tick;
+        0
+    };
     #[cfg(not(clash_plant = "own_damage_multiplier_ignored"))]
-    let m = ents.buff_slots(a).iter().filter(|s| !s.is_empty()).map(|s| cards.buffs[(s.id - 1) as usize].damage_pct).max().unwrap_or(0);
+    let m = ents.buff_slots(a).iter().filter(|s| !s.is_empty() && s.ms > spent).map(|s| cards.buffs[(s.id - 1) as usize].damage_pct).max().unwrap_or(0);
     #[cfg(clash_plant = "own_damage_multiplier_ignored")]
     let m = {
-        let _ = (ents, cards, a);
+        let _ = (ents, cards, a, spent);
         0 // PLANT (regression): the carrier's DamageMultiplier is not read.
     };
     // A NEGATIVE DamageMultiplier (card.rs `RawBuff::convert_opts`: -100 alone, the Hero Tombstone's stand-still hold)

@@ -23,6 +23,7 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! hero_berserker`):
 //!   - own_damage_multiplier_ignored -> `the_rage_hits_for_167_every_4_frames` red (102 a hit);
+//!   - damage_multiplier_to_the_end -> `on_the_rages_last_tick_a_hit_deals_the_plain_damage` red (167 on it too);
 //!   - unkillable_not_read -> `the_raged_hero_keeps_1_hp_and_dies_after_the_rage` red (it dies to the first blow);
 //!   - form_finish_override_ignored -> `the_bear_takes_its_next_target_on_the_loss_plus_1` red (it waits to L + 6);
 //!   - corpse_switch_keeps_cooldown -> `the_bear_walks_at_a_successor_out_of_its_reach` red (it swings on from where
@@ -34,7 +35,7 @@ mod common;
 use common::*;
 use royalesim::card::FORM_HERO;
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, DeployError};
+use royalesim::state::{BattleConfig, BattleState, DamageMultiplierLastTick, DeployError};
 use royalesim::{EntityId, Team};
 
 const DECK: [&str; 8] = ["Berserker", "Knight", "Archer", "Giant", "Valkyrie", "HogRider", "Fireball", "Zap"];
@@ -52,7 +53,13 @@ fn native(x: i32, y: i32) -> Vec2 {
 /// A battle of DECK against DECK, Blue's Berserker entry its hero form, at the end of the opening lockout, both sides
 /// at 10 elixir, Blue's princess towers down (so no tower reaches the scenes, which stand at y 11500 and above).
 fn battle() -> BattleState {
+    battle_under(royalesim::state::Calib::shipped().damage_multiplier_last_tick)
+}
+
+/// `battle` under status.DAMAGE_MULTIPLIER_LAST_TICK = `arm`.
+fn battle_under(arm: DamageMultiplierLastTick) -> BattleState {
     let mut cfg: BattleConfig = config();
+    cfg.calib.damage_multiplier_last_tick = arm;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
@@ -69,7 +76,11 @@ fn battle() -> BattleState {
 /// The hero put down at `at` and deployed, with red `enemies` (card, offset from the hero) put down and deployed
 /// beside it: the battle and the hero's id.
 fn scene(at: (i32, i32), enemies: &[(&str, (i32, i32))]) -> (BattleState, EntityId) {
-    let mut s = battle();
+    scene_in(battle(), at, enemies)
+}
+
+/// `scene` in the battle `s`.
+fn scene_in(mut s: BattleState, at: (i32, i32), enemies: &[(&str, (i32, i32))]) -> (BattleState, EntityId) {
     s.spawn_unit(Team::Blue, "Berserker_hero", native(at.0, at.1), None).expect("the hero");
     for (card, (dx, dy)) in enemies {
         s.spawn_unit(Team::Red, card, native(at.0 + dx, at.1 + dy), None).unwrap_or_else(|e| panic!("{card}: {e:?}"));
@@ -189,6 +200,48 @@ fn the_rage_hits_for_167_every_4_frames() {
     let entry = (CAST_FRAMES as usize + 1..fr.len()).find(|&k| fr[k].attack_ms > 0).expect("the hero attacks after its cast");
     assert_eq!(fr[entry].attack_ms, 550, "its first attacking frame reads 400 + 150");
     assert_eq!(raged[0].0, entry as u32 + 1, "the first raged hit lands the frame after it: {drops:?}");
+}
+
+/// The raged hero's hits under `arm` on a Knight held out of her reach until frame `from`, then beside her: (frame, hp lost,
+/// her attack clock's step on that frame).
+fn late_hits(arm: DamageMultiplierLastTick, from: u32) -> Vec<(u32, i32, i32)> {
+    let at = (9000, 12500);
+    let (mut s, hid) = scene_in(battle_under(arm), at, &[("Knight", (0, 1500))]);
+    let k1 = find_live(&s, Team::Red, "Knight")[0].id;
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    let mut hits = Vec::new();
+    for k in 0..100u32 {
+        let top = s.entity(k1).expect("the Knight").max_hp;
+        assert!(s.debug_set_hp(k1, top) && s.debug_set_pos(hid, native(at.0, at.1)));
+        assert!(s.debug_set_pos(k1, native(at.0, at.1 + if k < from { 5000 } else { 1500 })));
+        let clock = s.entity(hid).expect("the hero").attack_ms;
+        s.tick();
+        let lost = top - s.entity(k1).expect("the Knight").hp;
+        if lost > 0 {
+            hits.push((k, lost, s.entity(hid).expect("the hero").attack_ms - clock));
+        }
+    }
+    hits
+}
+
+/// status.DAMAGE_MULTIPLIER_LAST_TICK (client 17.456, 2 of 2 recorded hits on the rage's last tick: the plain 163 where 267 was
+/// the raged hit, the clock still gaining 150). The Knight comes into reach on four successive frames, one of which puts a
+/// hit on the last raged frame. Plant: damage_multiplier_to_the_end.
+#[test]
+fn on_the_rages_last_tick_a_hit_deals_the_plain_damage() {
+    let last = |arm: DamageMultiplierLastTick| {
+        let runs: Vec<_> = (40..44).map(|from| late_hits(arm, from)).collect();
+        for r in &runs {
+            assert!(r.iter().filter(|h| h.0 < LAST_RAGED).all(|h| h.1 == 167), "{arm:?}: a raged hit before the last tick: {r:?}");
+            assert!(r.iter().filter(|h| h.0 > LAST_RAGED).all(|h| h.1 == 102), "{arm:?}: a hit after the rage: {r:?}");
+        }
+        let on: Vec<(i32, i32)> = runs.iter().flatten().filter(|h| h.0 == LAST_RAGED).map(|h| (h.1, h.2)).collect();
+        assert_eq!(on.len(), 1, "{arm:?}: one of the four hits on the last raged frame: {runs:?}");
+        on[0]
+    };
+    assert_eq!(last(DamageMultiplierLastTick::Client172612006Off), (102, 150), "the plain damage, the clock at the raged rate");
+    assert_eq!(last(DamageMultiplierLastTick::Counts), (167, 150), "the shipped arm");
+    assert_eq!(royalesim::state::Calib::shipped().damage_multiplier_last_tick, DamageMultiplierLastTick::Counts);
 }
 
 /// The frames on which the watched enemy lost hp, and how much.
