@@ -32,7 +32,8 @@
 //!
 //! PLANTS: client17456_measured_arms_dropped (client_arms.rs `client_overrides`: the 17.456 overrides leave the nine
 //! measured keys out) turns 4, 5, 6 and 7 red; client17456_season90_table_left_out (state.rs
-//! `CardTable::is_client_17456` leaves the Season 90 table out) turns 7 red.
+//! `CardTable::is_client_17456` leaves the Season 90 table out) turns 7 red; spark_aim_untested (state.rs
+//! `Calib::spark_aim_tested`) turns 6 red.
 
 use royalesim::client_arms::{client_overrides, CLIENT, CLIENT_17456, CLIENT_17456_20261207};
 use royalesim::removed_arms::ARMS_REMOVED_IN;

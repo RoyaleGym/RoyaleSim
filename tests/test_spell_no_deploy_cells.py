@@ -7,8 +7,8 @@ battles show the same, 7 of 7 and one Log.
 WHAT THIS FILE PINS, on the engine as installed, with no override of the key:
   * on the 16.635 default table and under both 17.456 setups, check_deploy and step take a Barbarian Barrel, a Log and a
     Royal Delivery there on both seats (the engine before 0.1.72 answered NO_DEPLOY), and answer NO_DEPLOY for the Heal;
-  * on the enemy king's block, NO_DEPLOY cells too, the three are refused for the territory there, OUT_OF_TERRITORY, and
-    under spells.ILLEGAL_SPELL_TAP = client16402_clamp_to_legal_edge a step moves the tap to the legal edge and plays it;
+  * on the enemy king's block, NO_DEPLOY cells too, the three are refused for the territory, OUT_OF_TERRITORY, and under
+    spells.ILLEGAL_SPELL_TAP = client16402_clamp_to_legal_edge a step moves the tap to the legal edge and plays it;
   * on the 15.535.29 and 16.402 tables every one is still NO_DEPLOY, as before 0.1.72;
   * refuse, given by calibration_overrides, is the old refusal on every table.
 

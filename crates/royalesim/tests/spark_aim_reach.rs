@@ -38,6 +38,8 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test spark_aim_reach`):
 //!   * `spark_aim_untested` -- the new arm's spark is still gone untested on the step that reaches its aim: (1) and (4)
 //!     go red, (2), (3) and (5) stay green.
+//!   * `straight_aim_untested` (combat.rs `step_straight`) -- no straight shot tests that step, a spark included: (1) and (4)
+//!     go red, the rest stay green.
 //!   * `older_tables_take_the_16635_arms` (state.rs `CardTable::follows_client_16635`) -- the older tables take the new
 //!     arm: (5) goes red, (1) to (4) stay green.
 #![allow(unexpected_cfgs)]
