@@ -18,18 +18,24 @@
 //!   2. start_of_tick_on_first_wave: a hut that slept and wakes to a walking Knight reads its post-move position;
 //!   3. on_aim_lost: the aim dies between waves while a Cannon A is the nearest; a Cannon B is then moved nearer; the
 //!      next two waves stand on A's candidates. on_wave: the next wave stands on B's;
-//!   4. both keys ship their new arms.
+//!   4. both keys ship their new arms;
+//!   5. spawner.LIFE_STATE_AIM_ON_HOLD = client172612006_lost: a hut whose aim is a Cannon A is zapped while a Cannon B stands
+//!      nearer: its next wave stands on B's candidates, though B has been moved back and A is the nearest again by then
+//!      (the pick is made as the stun ends, not at the wave); kept: on A's;
+//!   6. the same key: a hut zapped while it sleeps runs a whole interval out before it can spawn again; kept: it wakes at
+//!      once for an enemy set down after the stun.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test life_state_aim`):
 //!   * `life_first_look_post_move` -- the new arm reads the post-move position too: (1) goes red.
 //!   * `life_repick_on_wave_only` -- the new arm re-picks only when a wave is due: (3) goes red.
+//!   * `life_aim_kept_through_hold` -- the new arm still holds the aim through a stun: (5) and (6) go red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::formation::sin1024;
-use royalesim::state::{BattleConfig, BattleState, Calib, LifeStateAimRepick, LifeStateFirstLookAim};
+use royalesim::state::{BattleConfig, BattleState, Calib, LifeStateAimOnHold, LifeStateAimRepick, LifeStateFirstLookAim};
 use royalesim::{EntityId, Team};
 
 const HUT_AT: (i32, i32) = (9000, 12500);
@@ -187,4 +193,77 @@ fn both_keys_ship_their_new_arms() {
     assert_eq!(c.life_state_aim_repick, LifeStateAimRepick::OnAimLost, "on_aim_lost ships (a hypothesis, round 9: one hut in one battle)");
     assert_eq!(config().calib.life_state_first_look_aim, LifeStateFirstLookAim::StartOfTickOnFirstWave);
     assert_eq!(config().calib.life_state_aim_repick, LifeStateAimRepick::OnAimLost);
+}
+
+fn held_hut(arm: LifeStateAimOnHold) -> BattleConfig {
+    let mut cfg = with_arms(LifeStateFirstLookAim::PostMove, LifeStateAimRepick::OnAimLost);
+    cfg.calib.life_state_aim_on_hold = arm;
+    cfg
+}
+
+/// The hut's aim is A from its first wave (tick 20). B stands nearer from tick 25 to tick 55; a red Zap is cast on the hut on
+/// tick 28, and its stun is over by tick 50. Returns the run, the last tick the stun held the hut, and B's points.
+fn zapped_hut(arm: LifeStateAimOnHold) -> (Run, u32) {
+    let mut last_held = 0;
+    let r = run(held_hut(arm), &[("Cannon", A_AT), ("Cannon", B_AT)], 110, |k, s, ids| {
+        match k {
+            25 => assert!(s.debug_set_pos(ids[1], at(B_MOVED)), "the scene drifted: B is gone before tick 25"),
+            28 => s.spawn_unit(Team::Red, "Zap", at(HUT_AT), None).map(|_| ()).expect("a red Zap"),
+            55 => assert!(s.debug_set_pos(ids[1], at(B_AT)), "the scene drifted: B is gone before tick 55"),
+            _ => {}
+        }
+        if s.entities().any(|v| v.card == "GoblinHut" && v.stun_ms > 0) {
+            last_held = k;
+        }
+    });
+    (r, last_held)
+}
+
+/// Plant: life_aim_kept_through_hold.
+#[test]
+fn a_stunned_hut_takes_the_nearest_enemy_as_its_stun_ends() {
+    for arm in [LifeStateAimOnHold::Kept, LifeStateAimOnHold::Client172612006Lost] {
+        let (r, last_held) = zapped_hut(arm);
+        assert!((30..54).contains(&last_held), "the scene drifted: the stun's last tick {last_held}");
+        assert_eq!(r.waves[0].0, 20, "the scene drifted: the first wave on {}", r.waves[0].0);
+        let (a, b) = (candidates(&r.s, r.hut, r.after[70][0]), candidates(&r.s, r.hut, r.after[70][1]));
+        assert!(a.iter().all(|p| !b.contains(p)), "vacuous: A and B give a shared point");
+        assert!(a.contains(&r.waves[0].1), "the scene drifted: the first wave on {:?}, not on A's {a:?}", r.waves[0].1);
+        // Ten ticks of stun: the second wave is due ten later than the 63 of a free hut.
+        let w = r.waves[1];
+        assert!(w.0 > 63, "vacuous: the stun did not stand the clock: the second wave on {}", w.0);
+        let want = if arm == LifeStateAimOnHold::Kept { a } else { b };
+        assert!(want.contains(&w.1), "{arm:?}: the wave of {} on {:?}, not on {want:?} (A's {a:?}, B's {b:?})", w.0, w.1);
+    }
+}
+
+/// Plant: life_aim_kept_through_hold.
+#[test]
+fn a_hut_stunned_asleep_runs_an_interval_out_before_it_wakes() {
+    // No enemy until tick 60: the hut sleeps from its first look, is zapped on 30, and a Cannon stands in its reach from 60.
+    let first_wave = |arm| {
+        let mut held = false;
+        let r = run(held_hut(arm), &[], 140, |k, s, _| {
+            match k {
+                30 => s.spawn_unit(Team::Red, "Zap", at(HUT_AT), None).map(|_| ()).expect("a red Zap"),
+                60 => s.scenario_spawn_now(Team::Red, "Cannon", at(A_AT), None).map(|_| ()).expect("a red Cannon"),
+                _ => {}
+            }
+            let now = s.entities().any(|v| v.card == "GoblinHut" && v.stun_ms > 0);
+            held |= now;
+            assert!(!(now && k >= 58), "the scene drifted: still stunned on tick {k}");
+        });
+        assert!(held, "vacuous: the Zap never stunned the hut");
+        r.waves.first().expect("the scene drifted: no wave").0
+    };
+    let (kept, lost) = (first_wave(LifeStateAimOnHold::Kept), first_wave(LifeStateAimOnHold::Client172612006Lost));
+    assert!((60..=61).contains(&kept), "kept: it wakes for the Cannon at once, a wave on {kept}");
+    assert!((75..=100).contains(&lost), "client172612006_lost: the wave when the interval after the stun is out, not on {lost}");
+}
+
+#[test]
+fn the_hold_arms_are_read_by_their_ledger_names() {
+    assert_eq!(LifeStateAimOnHold::from_calibration_name("client172612006_lost"), Some(LifeStateAimOnHold::Client172612006Lost));
+    assert_eq!(LifeStateAimOnHold::from_calibration_name("kept"), Some(LifeStateAimOnHold::Kept));
+    assert_eq!(Calib::shipped().life_state_aim_on_hold, LifeStateAimOnHold::Kept);
 }

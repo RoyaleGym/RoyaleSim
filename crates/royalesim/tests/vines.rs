@@ -15,7 +15,7 @@
 //!     2100 ms; the older reading, total_plus_both_transitions, 2000 + 2 x 50, gives the same 2100);
 //!   - on client 16.635 it is one only once the catch's TransitionDuration (50 ms) has run (spells.CATCH_GROUND_ONSET =
 //!     client16635_after_transition): in the two recorded battles with a caught flier, a Minion Giant caught on t209 and
-//!     on t489, ground bodies first move it on C' + 3 (t212, t492). Targeting a tick later is the reference engine's;
+//!     on t489, ground bodies first move it on C' + 3 (t212, t492), and so does a 17.456 scene, whose Knight took the flier on C' + 4;
 //!   - an idle Tesla hidden under ground is caught, held and pulsed twice, and stays hidden (its filter does not set
 //!     FilterHidden: spells.TARGET_FILTER_ABSENT_FLAG).
 //!

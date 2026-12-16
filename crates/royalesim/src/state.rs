@@ -1051,6 +1051,10 @@ pub struct Calib {
     /// its waves hold. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm, what a battle saved before it ran.
     #[serde(default = "life_state_aim_repick_default")]
     pub life_state_aim_repick: LifeStateAimRepick,
+    /// spawner.LIFE_STATE_AIM_ON_HOLD (a held Goblin Hut's aim, `life_state_pass`). Added after SNAPSHOT_FORMAT 20; the default
+    /// is the old arm, `Kept`, what a battle saved before it ran.
+    #[serde(default = "life_state_aim_on_hold_default")]
+    pub life_state_aim_on_hold: LifeStateAimOnHold,
     /// spawner.ABILITY_UNIT_FIRST_UPDATE (`phase_spawn`): whether the unit a hero's button puts down takes an update on
     /// the tick it is created. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm, what a battle saved before
     /// it ran.
@@ -2286,6 +2290,10 @@ pub struct Calib {
     /// status.ICE_RELEASE_PRESS (a waiting press's start after a cube's let-go, `fire_scheduled`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ice_release_press: IceReleasePress,
+    /// status.HIT_STUN_PRESS_START (a press on the tick after a hit's stun landed, `fire_scheduled`). Added after SNAPSHOT_FORMAT
+    /// 20; the default is the old arm, `WaitsForTheHold`, what a battle saved before it ran.
+    #[serde(default = "hit_stun_press_start_default")]
+    pub hit_stun_press_start: HitStunPressStart,
     /// collision.REROLL_RIDE_BODY (a re-rolled Barbarian's body on its ride, `reroll_bodiless_at`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub reroll_ride_body: RerollRideBody,
@@ -2296,6 +2304,10 @@ pub struct Calib {
     /// combat.SPIN_REACH_STEP (a Hero Valkyrie's tick after her last reach, `spin_pass` and `spin_steps_once`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub spin_reach_step: SpinReachStep,
+    /// combat.SPIN_GUARD_START (the tick a Hero Valkyrie's guard lands, `spin_pass`). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, `WithSpin`, what a battle saved before it ran.
+    #[serde(default = "spin_guard_start_default")]
+    pub spin_guard_start: SpinGuardStart,
     /// spawner.THROWN_UNIT_FIRST_UPDATE (a thrown trooper's first update, `throw_pass`). Added after SNAPSHOT_FORMAT 20;
     /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub thrown_unit_first_update: ThrownUnitFirstUpdate,
@@ -2863,7 +2875,9 @@ fn team_blue() -> Team {
 /// frame both t113: a leap that ends in this tick's move frees it this tick, `leap_ends_now`) and for the dash
 /// (sp-champ-BossBandit-s0: the Boss Bandit pressed mid-dash on t175, the dash's last frame t177, the cast from t178);
 /// any other hold is read the same way, unmeasured.
-fn hero_free(ents: &Entities, cards: &CardDb, i: usize, dash_ends: bool) -> bool {
+/// `hold_unseen`: his one hold is a hit's of the tick before, which his own update has yet to take
+/// (status.HIT_STUN_PRESS_START, `press_before_hold`).
+fn hero_free(ents: &Entities, cards: &CardDb, i: usize, dash_ends: bool, hold_unseen: bool) -> bool {
     #[cfg(not(clash_plant = "press_during_jump"))]
     let leaping = ents.jumping[i] && !leap_ends_now(ents, cards, i);
     #[cfg(clash_plant = "press_during_jump")]
@@ -2875,7 +2889,8 @@ fn hero_free(ents: &Entities, cards: &CardDb, i: usize, dash_ends: bool) -> bool
         let _ = dash_ends;
         false // PLANT: a press starts mid-dash.
     };
-    ents.deploy_ms[i] <= 0 && ents.stun_ms[i] <= 0 && !leaping && !dashing && ents.buffed(&cards.buffs, i, Sel::Speed, 100) != 0
+    let held = ents.stun_ms[i] > 0 || ents.buffed(&cards.buffs, i, Sel::Speed, 100) == 0;
+    ents.deploy_ms[i] <= 0 && (!held || hold_unseen) && !leaping && !dashing
 }
 
 /// DOES UNIT `i`'S LEAP END IN THIS TICK'S MOVE? Its landing test (jump16402.rs `landed`) on the distance its move will
@@ -3636,6 +3651,18 @@ fn life_state_wave_point_default() -> LifeStateWavePoint {
 
 fn life_state_first_look_aim_default() -> LifeStateFirstLookAim {
     LifeStateFirstLookAim::PostMove
+}
+
+fn hit_stun_press_start_default() -> HitStunPressStart {
+    HitStunPressStart::WaitsForTheHold
+}
+
+fn spin_guard_start_default() -> SpinGuardStart {
+    SpinGuardStart::WithSpin
+}
+
+fn life_state_aim_on_hold_default() -> LifeStateAimOnHold {
+    LifeStateAimOnHold::Kept
 }
 
 fn life_state_aim_repick_default() -> LifeStateAimRepick {
@@ -5093,6 +5120,19 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.SPIN_GUARD_START -- the tick a Hero Valkyrie's guard buff lands (state.rs `spin_seek`, `spin_pass`). The spin's
+    /// begin, its walk, its blows and the tick the guard comes off are not this key's.
+    SpinGuardStart {
+        /// The engine's to RoyaleSim 0.1.71: with the spin's begin B, so a hit on B - 1 is whole.
+        WithSpin = "with_spin",
+        /// Client 17.456 (content 17.456.261210, two scenes made for it and one live battle; the press finding its target at
+        /// once and the press waiting for one): the guard lands on the tick she finds her target, once that tick's units have
+        /// moved, and the spin begins on that target on the next. A Bat's hit on B - 1 is cut, 3 of 3; a Minion's on B - 2 is
+        /// whole.
+        Client172612006OnPick = "client172612006_on_pick",
+    }
+);
+calib_enum!(
     /// status.DEFLECT_TRIGGER_TICK -- the tick the Monk's Deflect lands, counted from the cast's first frame P (state.rs
     /// `press_ability_button`), and the tick his deflect window opens (`fire_ability`, `deflect_open`).
     DeflectTriggerTick {
@@ -5135,6 +5175,20 @@ calib_enum!(
         /// target on G + 1 and chained on G + 2): the hero is not free on G, so its press starts on G + 1, its cast hold
         /// after that tick's move.
         Client16635PressNextTick = "client16635_press_next_tick",
+    }
+);
+calib_enum!(
+    /// status.HIT_STUN_PRESS_START -- does a hero's press start on the tick after a hit's stun landed on him (`fire_scheduled`,
+    /// `hero_free`, WarpBoard::hit_held)? A hit's: a projectile's, a chain's or an attack's buff (`BuffHit::by_hit`), on a hero
+    /// nothing held. An area's stun (a Zap's, a Freeze's) holds him at once under either arm.
+    HitStunPressStart {
+        /// The engine's to RoyaleSim 0.1.71: any hold holds a press from the tick it landed, so the press waits for its end.
+        WaitsForTheHold = "waits_for_the_hold",
+        /// Client 17.456 (content 17.456.261210): a hero takes a hit's hold in his own update of the next tick, after that
+        /// tick's presses, so a press made on the hit's own tick starts. A Hero Mini PEKKA pressed on the tick a Zappies' shot
+        /// stunned him cast on the next and took his level 3 ticks later, 2 of 2 (a scene and a recorded battle); pressed a
+        /// tick later he waited, and pressed on a Zap's own tick he waited, 1 of 1 each.
+        Client172612006BeforeTheHold = "client172612006_before_the_hold",
     }
 );
 calib_enum!(
@@ -10208,8 +10262,8 @@ calib_enum!(
         LandingTick = "landing_tick",
         /// A ground unit only once the net's ActionAirToGround has run its TransitionDuration, read off its row (200 ms on
         /// the 16.635 and 17.456 tables), and the run has turned to its hold: the ground bodies meet the flier from the
-        /// landing + 6 and targeting and the hits' air filters take it from the landing + 7 (`NET_GROUND_RUN_UPDATES`). The
-        /// reference engine's run; a Vines catch, the same action at 50 ms, meets ground bodies on its third tick in both
+        /// landing + 6 and targeting and the hits' air filters take it from the landing + 7 (`NET_GROUND_RUN_UPDATES`).
+        /// Measured on client 17.456, a net on a Lava Hound that lived through it, and the reference engine's run; a Vines catch, the same action at 50 ms, meets ground bodies on its third tick in both
         /// recorded 16.635 battles that show one, as that run has it. The recorded 16.635 battle with a net on a flier
         /// agrees as far as it goes: a Minion Giant netted beside the Evo Hunter was pushed by no one and kept by no
         /// ground-only attacker on the landing tick and the next (it died on the one after). A table whose net carries no
@@ -10229,7 +10283,7 @@ calib_enum!(
         /// and turned to its hold (`NET_GROUND_RUN_UPDATES`): ground bodies meet the flier from the catch + 3, and targeting
         /// and the hits' air filters take it from the catch + 4. Both recorded 16.635 battles with a caught flier show the
         /// contact (a Minion Giant caught on t209 and on t489, first moved by ground bodies on t212 and t492; the engine had
-        /// t210 and t490); the first tick of targeting is the reference engine's. On the tables of client 16.635 and newer.
+        /// t210 and t490), and so does a 17.456 scene, whose Knight took the caught flier on the catch + 4. On the tables of client 16.635 and newer.
         Client16635AfterTransition = "client16635_after_transition",
     }
 );
@@ -10346,6 +10400,21 @@ calib_enum!(
         /// its waves hold that aim while it wakes the hut (`life_repick_lost_aim`). Read off the 16.402 corpus: one hut
         /// in one battle, whose next three waves only this arm puts on their client points.
         OnAimLost = "on_aim_lost",
+    }
+);
+calib_enum!(
+    /// spawner.LIFE_STATE_AIM_ON_HOLD -- what a stun or a freeze does to the aim a Goblin Hut's waves hold (`life_state_pass`).
+    /// The wave clock stands through a hold under either arm (spawner.ACTION_SPAWNER_SPAWN_SPEED).
+    LifeStateAimOnHold {
+        /// The engine's to RoyaleSim 0.1.71: the aim is held through it, as at any other time.
+        Kept = "kept",
+        /// Client 17.456 (content 17.456.261210): the hut loses its aim while held and takes the nearest waker on its first
+        /// free pass with one in reach, with no wave for it; the wave comes when the clock is due. A frozen hut's next two
+        /// waves were for the nearer Ice Golem, its aim before the freeze, a Goblin Cage, still in reach (2 of 2 waves), as a
+        /// recorded battle's hut turned to a nearer Knight; a hut stunned while the nearest stayed the same kept it though
+        /// another was nearer when the next wave came (1 of 1), so the pick is not the wave's. A hut held while it sleeps
+        /// runs its interval out before it can wake at once again: the reference engine's, not measured.
+        Client172612006Lost = "client172612006_lost",
     }
 );
 calib_enum!(
@@ -13648,6 +13717,7 @@ impl Calib {
             life_state_first_update: pick(&v, &["spawner", "LIFE_STATE_FIRST_UPDATE", "value"], LifeStateFirstUpdate::from_calibration_name)?,
             life_state_wave_point: pick(&v, &["spawner", "LIFE_STATE_WAVE_POINT", "value"], LifeStateWavePoint::from_calibration_name)?,
             life_state_first_look_aim: pick(&v, &["spawner", "LIFE_STATE_FIRST_LOOK_AIM", "value"], LifeStateFirstLookAim::from_calibration_name)?,
+            life_state_aim_on_hold: pick(&v, &["spawner", "LIFE_STATE_AIM_ON_HOLD", "value"], LifeStateAimOnHold::from_calibration_name)?,
             life_state_aim_repick: pick(&v, &["spawner", "LIFE_STATE_AIM_REPICK", "value"], LifeStateAimRepick::from_calibration_name)?,
             ability_unit_first_update: pick(&v, &["spawner", "ABILITY_UNIT_FIRST_UPDATE", "value"], AbilityUnitFirstUpdate::from_calibration_name)?,
             waited_press_cast: pick(&v, &["status", "WAITED_PRESS_CAST", "value"], WaitedPressCast::from_calibration_name)?,
@@ -14043,9 +14113,11 @@ impl Calib {
             wave_area_model: pick(&v, &["spells", "WAVE_AREA_MODEL", "value"], WaveAreaModel::from_calibration_name)?,
             throw_landing_blow: pick(&v, &["combat", "THROW_LANDING_BLOW", "value"], ThrowLandingBlow::from_calibration_name)?,
             thrown_unit_first_update: pick(&v, &["spawner", "THROWN_UNIT_FIRST_UPDATE", "value"], ThrownUnitFirstUpdate::from_calibration_name)?,
+            spin_guard_start: pick(&v, &["combat", "SPIN_GUARD_START", "value"], SpinGuardStart::from_calibration_name)?,
             spin_reach_step: pick(&v, &["combat", "SPIN_REACH_STEP", "value"], SpinReachStep::from_calibration_name)?,
             deflect_trigger_tick: pick(&v, &["status", "DEFLECT_TRIGGER_TICK", "value"], DeflectTriggerTick::from_calibration_name)?,
             reroll_ride_body: pick(&v, &["collision", "REROLL_RIDE_BODY", "value"], RerollRideBody::from_calibration_name)?,
+            hit_stun_press_start: pick(&v, &["status", "HIT_STUN_PRESS_START", "value"], HitStunPressStart::from_calibration_name)?,
             ice_release_press: pick(&v, &["status", "ICE_RELEASE_PRESS", "value"], IceReleasePress::from_calibration_name)?,
             reroll_log_first_hit: pick(&v, &["spells", "REROLL_LOG_FIRST_HIT", "value"], RerollLogFirstHit::from_calibration_name)?,
             container_slide_end: pick(&v, &["spawner", "CONTAINER_SLIDE_END", "value"], ContainerSlideEnd::from_calibration_name)?,
@@ -15467,6 +15539,11 @@ pub struct WarpBoard {
     /// arm alone; absent in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ice_freed: Vec<(EntityId, u32)>,
+    /// status.HIT_STUN_PRESS_START = client172612006_before_the_hold: each hero a hit's stun reached while nothing held him, and
+    /// the tick it landed (`apply_effects`), free to start a press on the next (`fire_scheduled`); kept through that tick.
+    /// Written under that arm alone; absent in older snapshots, and hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hit_held: Vec<(EntityId, u32)>,
     /// status.ICE_FIND_OWN_MARK = client16635_own_shot: each (Hero Ice Wizard, enemy its shot slowed, the tick the slow's
     /// BuffTime ends) (`ice_mark_own`), read by that hero's find (`ice_pick`). Written under that arm alone; absent in older
     /// snapshots, and hashed only when not empty.
@@ -15915,6 +15992,11 @@ pub struct SpinRun {
     /// set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step_at: Option<u32>,
+    /// combat.SPIN_GUARD_START = client172612006_on_pick: the target she found after the last tick's moves, her guard on from
+    /// then (`spin_pass`); the spin begins on it on the next tick (`spin_seek`), which empties this. None under with_spin; absent
+    /// in older snapshots, hashed only when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picked: Option<EntityId>,
 }
 
 /// ONE ABILITY BUTTON as a side sees it (`BattleState::ability_buttons`).
@@ -20759,8 +20841,24 @@ impl BattleState {
             let repick = self.cfg.calib.life_state_aim_repick == LifeStateAimRepick::OnAimLost;
             #[cfg(clash_plant = "life_repick_on_wave_only")]
             let repick = false; // PLANT (regression): the new arm re-picks only when a wave is due.
+            // spawner.LIFE_STATE_AIM_ON_HOLD = client172612006_lost: a held hut lets its aim go and does nothing else, its clock
+            // standing; a sleeping one starts an interval it has to run out. The delay before the first look is not the
+            // controller's yet.
+            let on_hold = self.life_hold_loses_aim() && matches!(self.ents.life_state[i], SLEEPING | AWAKE);
+            if on_hold && self.ents.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun) {
+                self.ents.life_target[i] = None;
+                if self.ents.life_state[i] == SLEEPING {
+                    self.ents.life_state[i] = AWAKE;
+                    self.ents.life_ms[i] = ls.interval_ms;
+                }
+                continue;
+            }
             if repick {
                 self.life_repick_lost_aim(i);
+            }
+            // ...and an awake hut with no aim takes the nearest one as soon as one is in reach; no wave comes for it.
+            if on_hold && self.ents.life_state[i] == AWAKE && self.ents.life_target[i].is_none() {
+                self.ents.life_target[i] = self.life_nearest_waker(i);
             }
             match self.ents.life_state[i] {
                 DELAY => {
@@ -20918,8 +21016,18 @@ impl BattleState {
         if self.ents.is_alive(t) && self.life_waker_edge(i, t.index as usize).is_some() {
             return;
         }
-        let nearest = self.life_wakers(i).into_iter().min_by_key(|w| (w.0, w.1)).map(|w| w.2);
-        self.ents.life_target[i] = nearest.map(|v| self.ents.id_of(v));
+        self.ents.life_target[i] = self.life_nearest_waker(i);
+    }
+
+    /// The nearest enemy that wakes hut `i`, by edge, a tie to the earliest created (`life_wakers`); None with none in reach.
+    fn life_nearest_waker(&self, i: usize) -> Option<EntityId> {
+        self.life_wakers(i).into_iter().min_by_key(|w| (w.0, w.1)).map(|w| self.ents.id_of(w.2))
+    }
+
+    /// spawner.LIFE_STATE_AIM_ON_HOLD = client172612006_lost in force (`life_state_pass`). PLANT (tests/life_state_aim.rs)
+    /// life_aim_kept_through_hold: the new arm still holds the aim.
+    fn life_hold_loses_aim(&self) -> bool {
+        self.cfg.calib.life_state_aim_on_hold == LifeStateAimOnHold::Client172612006Lost && cfg!(not(clash_plant = "life_aim_kept_through_hold"))
     }
 
     /// ONE WAVE of hut `i`, or None when no enemy is in reach. The aim is the enemy the last wave aimed at while it still
@@ -23312,6 +23420,11 @@ impl BattleState {
     fn fire_scheduled(&mut self) {
         self.scratch.switched_reset.clear();
         self.scratch.became_building.clear();
+        // status.HIT_STUN_PRESS_START = client172612006_before_the_hold: the heroes a hit's stun reached on the tick before.
+        if !self.warps.hit_held.is_empty() {
+            let tick = self.tick;
+            self.warps.hit_held.retain(|(_, t)| *t + 1 == tick);
+        }
         if self.scheduled.is_empty() {
             return;
         }
@@ -23343,7 +23456,7 @@ impl BattleState {
         } else {
             Vec::new()
         };
-        let (ents, cards) = (&self.ents, &self.cfg.cards);
+        let (ents, cards, hit_held) = (&self.ents, &self.cfg.cards, &self.warps.hit_held);
         self.scheduled.retain_mut(|s| {
             if let ScheduledAction::Ability { hero, team, cost, started, waited, card } = &mut s.action {
                 if !ents.is_alive(*hero) {
@@ -23352,7 +23465,8 @@ impl BattleState {
                     return false;
                 }
                 if !*started {
-                    if !hero_free(ents, cards, hero.index as usize, dash_ends.contains(hero)) || let_go.contains(hero) {
+                    let hold_unseen = hit_held.iter().any(|(id, _)| id == hero);
+                    if !hero_free(ents, cards, hero.index as usize, dash_ends.contains(hero), hold_unseen) || let_go.contains(hero) {
                         *waited |= after_move;
                         return true;
                     }
@@ -30726,13 +30840,13 @@ impl BattleState {
     /// ground character so placed, buildings and crown towers too (a building by its centre), but not a hidden building
     /// (target.rs `hidden_from_targeting`), a sleeping King (the filter's INACTIVE tag) or a member still in its formation
     /// stagger or before its acquire time. Under troops (the engine's) the INACTIVE tag is set by no row it takes.
-    fn spin_pick(&self, i: usize, range: i32, reached: &[EntityId]) -> Option<EntityId> {
+    /// `tick`: the tick the pick is for (an acquire time and a cloak are read against it).
+    fn spin_pick(&self, i: usize, range: i32, reached: &[EntityId], tick: u32) -> Option<EntityId> {
         let e = &self.ents;
         let r2 = (range as i64) * (range as i64);
         // combat.SPIN_TARGETS = client16635_ground_characters: any enemy ground character (`spin_takes_any_ground`).
         let any_ground = self.spin_takes_any_ground();
         let calib = &self.cfg.calib;
-        let tick = self.tick;
         (0..e.capacity())
             .filter(|&j| {
                 e.alive[j]
@@ -30748,7 +30862,7 @@ impl BattleState {
                     && !e.jumping[j]
                     && e.hooked_by[j].is_none()
                     && e.tunnel_dest[j].is_none()
-                    && !target::invisible_at(&self.cfg.calib, &self.cfg.cards, e, self.tick, j)
+                    && !target::invisible_at(&self.cfg.calib, &self.cfg.cards, e, tick, j)
                     && !reached.contains(&e.id_of(j))
             })
             .map(|j| (e.pos[j].dist2(e.pos[i]), e.creation_seq[j], j))
@@ -30770,7 +30884,9 @@ impl BattleState {
     /// phase:
     ///   - the pending buff lands `pending_delay_ms` after the button fired, for the spin's life;
     ///   - a spin that waits takes the closest target within the charge's circle (`spin_pick`) and begins: the guard and
-    ///     chain buffs land, her attack cycle stands idle, and her blows count from this tick (`spin_pass`);
+    ///     chain buffs land, her attack cycle stands idle, and her blows count from this tick (`spin_pass`). Under
+    ///     combat.SPIN_GUARD_START = client172612006_on_pick `spin_pass` took the target, and landed the guard, after the last
+    ///     tick's moves;
     ///   - a chain whose target is gone takes the closest one not yet reached, or ends (its buff taken off);
     ///   - under combat.SPIN_CHAIN_END = client16635_waits_again a chain that ran out begins again, while links remain, on
     ///     the closest one in the circle not yet reached (its buff back on; the guard and the blows run on as they were);
@@ -30806,23 +30922,29 @@ impl BattleState {
                 if wait {
                     continue;
                 }
-                let Some(t) = self.spin_pick(i, radius, &[]) else { continue };
+                // combat.SPIN_GUARD_START = client172612006_on_pick: her target is the last tick's and her guard is on
+                // (`spin_pass`). One that has died since leaves her the closest one now; with none she has begun, and her
+                // chain waits as a spent one does.
+                let picked = r.picked.take();
+                let guarded = picked.is_some();
+                let found = picked.filter(|t| self.ents.is_alive(*t) && self.ents.hp[t.index as usize] > 0).or_else(|| self.spin_pick(i, radius, &[], self.tick));
+                if found.is_none() && !guarded {
+                    continue;
+                }
                 r.began = Some(self.tick);
-                r.chaining = true;
-                r.target = Some(t);
+                r.chaining = found.is_some();
+                r.target = found;
                 r.left = count;
-                #[cfg(not(clash_plant = "spin_unguarded"))]
-                let on = [guard_buff, chain_buff];
-                #[cfg(clash_plant = "spin_unguarded")]
-                let on = [chain_buff]; // PLANT (regression): the guard buff never lands; every hit on her is whole.
-                for b in on {
+                // PLANT (regression) spin_unguarded: the guard buff never lands; every hit on her is whole.
+                let guard = (!guarded && cfg!(not(clash_plant = "spin_unguarded"))).then_some(guard_buff);
+                for b in guard.into_iter().chain(found.map(|_| chain_buff)) {
                     let h = crate::status::BuffHit::plain(r.id, b.buff, b.time_ms, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 }
                 self.ents.attack_phase[i] = AttackPhase::Idle;
                 self.ents.attack_ms[i] = 0;
             } else if r.chaining && !r.target.is_some_and(|t| self.ents.is_alive(t)) {
-                r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached) } else { None };
+                r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick) } else { None };
                 if r.target.is_none() {
                     r.chaining = false;
                     self.drop_buff(i, chain_buff.buff);
@@ -30833,7 +30955,7 @@ impl BattleState {
                 // closest one in the circle she has not reached begins it again, its buff back on (the guard and the blows
                 // run on as they were). Measured on client 16.635 (parity r98, the oracle's il-mg-16635 set: 21 re-begins,
                 // 19 on the first tick an unreached enemy's centre stood within 5500; b20e731c t576, a Knight at 5442).
-                if let Some(t) = self.spin_pick(i, radius, &r.reached) {
+                if let Some(t) = self.spin_pick(i, radius, &r.reached, self.tick) {
                     r.chaining = true;
                     r.target = Some(t);
                     let h = crate::status::BuffHit::plain(r.id, chain_buff.buff, chain_buff.time_ms, 0);
@@ -30898,7 +31020,19 @@ impl BattleState {
                 ended.push(r.id);
                 continue;
             };
-            let Some(began) = r.began else { continue };
+            let Some(began) = r.began else {
+                // combat.SPIN_GUARD_START = client172612006_on_pick: she looks for her target once the tick's units have moved,
+                // on the points the next tick starts from, and her guard is on from here: a hit of this very tick is cut. The
+                // spin begins on the next (`spin_seek`), as under with_spin.
+                if self.spin_guard_on_pick() && r.picked.is_none() {
+                    r.picked = self.spin_pick(i, radius, &[], self.tick + 1);
+                    if r.picked.is_some() && cfg!(not(clash_plant = "spin_unguarded")) {
+                        let h = crate::status::BuffHit::plain(r.id, guard_buff.buff, guard_buff.time_ms, 0);
+                        land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
+                    }
+                }
+                continue;
+            };
             if let Some(t) = r.target.filter(|t| r.chaining && self.ents.is_alive(*t)) {
                 let ti = t.index as usize;
                 let range = self.cfg.cards.get(card).range;
@@ -30906,7 +31040,7 @@ impl BattleState {
                     #[cfg(not(clash_plant = "spin_retakes_reached"))]
                     r.reached.push(t);
                     r.left -= 1;
-                    r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached) } else { None };
+                    r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick) } else { None };
                     self.ents.target[i] = r.target;
                     if r.target.is_none() {
                         r.chaining = false;
@@ -31072,6 +31206,12 @@ impl BattleState {
         #[cfg(clash_plant = "spin_chain_ends_for_good")]
         let on = false;
         on
+    }
+
+    /// combat.SPIN_GUARD_START = client172612006_on_pick in force (`spin_pass` finds her target and lands the guard). PLANT
+    /// (tests/spin_guard_start.rs) spin_guard_with_spin: the new arm's guard still lands with the begin.
+    fn spin_guard_on_pick(&self) -> bool {
+        self.cfg.calib.spin_guard_start == SpinGuardStart::Client172612006OnPick && cfg!(not(clash_plant = "spin_guard_with_spin"))
     }
 
     /// combat.SPIN_BLOWS = client16635_before_move in force (`spin_seek` makes the blows, `spin_pass` ends the spin).
@@ -38270,6 +38410,12 @@ impl BattleState {
             }
             let by_hit = track && hit_hold[i] && !area_hold[i] && !stun_area[i];
             land_stun(&mut self.ents, &self.cfg.cards, &c, i, ms, by_hit);
+            // status.HIT_STUN_PRESS_START = client172612006_before_the_hold: a hero nothing held takes a hit's hold in his own
+            // update of the next tick, after its presses (`fire_scheduled`).
+            if by_hit && !pre_held[i] && self.press_before_hold() && self.cfg.cards.get(self.ents.card[i]).ability.is_some() {
+                let (id, tick) = (self.ents.id_of(i), self.tick);
+                self.warps.hit_held.push((id, tick));
+            }
             // combat.LOAD_TIMER_TARGET_LOSS = client16402_hit_hold_lag: a hold a hit's buff alone landed on an unheld unit
             // lets its timer run on the next tick (combat.rs `attack_step_progress`; cleared after that step).
             // PLANT (regression) hit_hold_lag_unread: the new arm's hit-delivered hold stands at once.
@@ -41244,6 +41390,12 @@ impl BattleState {
         on
     }
 
+    /// status.HIT_STUN_PRESS_START = client172612006_before_the_hold in force (`apply_effects` notes the heroes,
+    /// `fire_scheduled` reads them). PLANT (tests/hit_stun_press.rs) hit_stun_press_waits: the new arm notes none.
+    fn press_before_hold(&self) -> bool {
+        self.cfg.calib.hit_stun_press_start == HitStunPressStart::Client172612006BeforeTheHold && cfg!(not(clash_plant = "hit_stun_press_waits"))
+    }
+
     /// status.ICE_RELEASE_PRESS = client16635_press_next_tick (`fire_scheduled`), read only where WarpBoard::ice_freed is
     /// written (status.ICE_RELEASE_TARGET = client16635_target_next_tick). Measured on client 16.635 (parity r99, the
     /// oracle's il-mg-16635 set: 7 of 7 presses waiting through a cube's hold did nothing on the let-go tick and started on
@@ -43917,7 +44069,7 @@ impl BattleState {
                         // cube's let-go of the tick before (status.ICE_RELEASE_PRESS), read the same way.
                         let let_go = self.ice_press_next() && self.warps.ice_freed.iter().any(|(id, t)| *id == m && *t + 1 == self.tick);
                         #[cfg(not(clash_plant = "squad_member_cast_next_tick"))]
-                        let free = hero_free(&self.ents, &self.cfg.cards, i, self.dash_ends_now(i)) && !let_go;
+                        let free = hero_free(&self.ents, &self.cfg.cards, i, self.dash_ends_now(i), self.warps.hit_held.iter().any(|(id, _)| *id == m)) && !let_go;
                         #[cfg(clash_plant = "squad_member_cast_next_tick")]
                         let free = {
                             let _ = (i, let_go);
@@ -44302,7 +44454,7 @@ impl BattleState {
             crate::card::AbilityEffect::SpinChain { .. } => {
                 self.spins.retain(|r| r.id != hero);
                 #[cfg(not(clash_plant = "spin_never"))]
-                self.spins.push(SpinRun { id: hero, fired: self.tick, pending: false, began: None, chaining: false, target: None, reached: Vec::new(), left: 0, blows: 0, step_at: None });
+                self.spins.push(SpinRun { id: hero, fired: self.tick, pending: false, began: None, chaining: false, target: None, reached: Vec::new(), left: 0, blows: 0, step_at: None, picked: None });
                 let _ = (team, level, pos);
             }
             crate::card::AbilityEffect::ActionGroup { steps } => {
@@ -47273,6 +47425,14 @@ impl BattleState {
                     h.u32(*t);
                 }
             }
+            if !self.warps.hit_held.is_empty() {
+                h.u32(0x4849_5448);
+                h.u32(self.warps.hit_held.len() as u32);
+                for (id, t) in &self.warps.hit_held {
+                    h.id(*id);
+                    h.u32(*t);
+                }
+            }
             // The Barbarian Kings' arc pulls and rage quests (client 17.456), only when there are some.
             if !self.warps.pulls.is_empty() {
                 h.u32(0x5055_4c4c);
@@ -47436,6 +47596,11 @@ impl BattleState {
                 if let Some(t) = r.step_at {
                     h.u32(0x5354_4550);
                     h.u32(t);
+                }
+                // combat.SPIN_GUARD_START = client172612006_on_pick: written only under that arm.
+                if let Some(t) = r.picked {
+                    h.u32(0x5350_4b44);
+                    h.id(t);
                 }
             }
         }
@@ -49587,6 +49752,10 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    gained pending (serde default empty, skipped and unhashed when empty, written only under the new arm).
 /// 20, unchanged, spawner.FIRST_STEP_DYING_CONTACT = client172612006_reap_dead_push (parity r127): a new arm, no new field and
 ///    no new state.
+/// 20, unchanged, status.HIT_STUN_PRESS_START, combat.SPIN_GUARD_START and spawner.LIFE_STATE_AIM_ON_HOLD (RoyaleSim 0.1.72): Calib
+///    gained hit_stun_press_start, spin_guard_start and life_state_aim_on_hold (serde defaults the old arms, waits_for_the_hold,
+///    with_spin and kept), WarpBoard gained hit_held and SpinRun picked (serde default empty, skipped when empty, hashed only
+///    when set, written only under the new arms). migrate_v3 runs a migrated battle at the old arms.
 /// 20, unchanged, pathfinding.REPLAN_DROP_SEGMENT (parity r126): Calib gained replan_drop_segment (serde default the old arm,
 ///    frozen_at_step), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spells.AREA_SPAWNED_AREA_START = client172612006_life_from_next_tick (parity r125): a new arm, no new field
@@ -50747,6 +50916,10 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("delayed_play_hand".into(), serde_json::to_value(DelayedPlayHand::CyclesAtRun).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
+    // status.HIT_STUN_PRESS_START, combat.SPIN_GUARD_START, spawner.LIFE_STATE_AIM_ON_HOLD: a format-3 battle ran their old arms.
+    sh.insert("hit_stun_press_start".into(), serde_json::to_value(HitStunPressStart::WaitsForTheHold).map_err(|e| e.to_string())?);
+    sh.insert("spin_guard_start".into(), serde_json::to_value(SpinGuardStart::WithSpin).map_err(|e| e.to_string())?);
+    sh.insert("life_state_aim_on_hold".into(), serde_json::to_value(LifeStateAimOnHold::Kept).map_err(|e| e.to_string())?);
     // pathfinding.REPLAN_DROP_SEGMENT: a format-3 battle ran its old arm.
     sh.insert("replan_drop_segment".into(), serde_json::to_value(ReplanDropSegment::FrozenAtStep).map_err(|e| e.to_string())?);
     // knockback.CREATION_KNOCK_BODY: a format-3 battle ran its old arm.

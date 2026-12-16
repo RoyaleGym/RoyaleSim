@@ -4,13 +4,13 @@
 //!
 //! THE CLIENT'S ROWS, on all three (characters/hunter_ev1.toml): the net's hit runs `[ACTION.Hunter_EV1_air_to_ground]`, an
 //! ActionAirToGround with TotalDuration 3000 and TransitionDuration 200, so a netted flyer is a ground unit for
-//! spells.AIR_TO_GROUND_WINDOW's reading of those two columns, the one a Vines catch's window is read by. Read off the
-//! table, not measured: the recorded flyer held still through the net, which measures the snare.
+//! spells.AIR_TO_GROUND_WINDOW's reading of those two columns, the one a Vines catch's window is read by. The ticks
+//! below are measured on client 17.456 (2026-12-16, a net on a Lava Hound that lives through it).
 //!
 //! WHEN THE WINDOW ENDS (spells.AIR_TO_GROUND_WINDOW = total_less_transition_plus_run, shipped since RoyaleSim 0.1.72;
 //! state.rs `GROUND_RUN_END_UPDATES`): the action climbs back for its TransitionDuration inside its TotalDuration, so the
 //! hold is over TotalDuration less one transition after it began, and the run's three updates later the flier is in the air
-//! again: 3000 - 200 + 3 x 50 = 2950 ms, 59 ticks. The reference engine's run of this net on the 16.635 tables, on a flier
+//! again: 3000 - 200 + 3 x 50 = 2950 ms, 59 ticks. The client (17.456) and the reference engine's run on the 16.635 tables, on a flier
 //! that lives through it: the Knight, which attacks ground only, keeps it to L + 59 and lets it go on L + 60, and its height
 //! is 0 to L + 59 and the first step of the climb on L + 60. The older reading, total_plus_both_transitions (3000 + 2 x 200
 //! = 3400 ms, RoyaleSim 0.1.69 to 0.1.71), let it go on L + 69, nine ticks late, past the snare's own 3000 ms. The two
@@ -20,7 +20,7 @@
 //! state.rs `net_ground_onset_ms`, entity.rs `ground_onset_ms`, `body_in_air`): the TransitionDuration is the flier's
 //! descent, so it is no ground unit on the landing tick L. The descent runs out on L + 4; the run turns to its hold on
 //! L + 5; its first held update, on L + 6, stands the flier at height 0, where the ground bodies meet it, and raises its
-//! ground tag, which targeting reads from L + 7. Those are the reference engine's ticks for this net on these tables; a
+//! ground tag, which targeting reads from L + 7. The client's ticks (17.456) and the reference engine's; a
 //! Vines catch, the same action with a 50 ms transition, meets ground bodies on the catch + 3 in it and in both recorded
 //! 16.635 battles that show one. The recorded 16.635 battle with a net on a flier: a Minion Giant netted 349 from the Evo
 //! Hunter was pushed by no one and kept by no ground-only attacker on the landing tick and the next (it died on the one
