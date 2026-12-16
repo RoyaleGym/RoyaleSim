@@ -142,6 +142,17 @@ fn a_death_spawn_is_not_pushed_off_a_unit_dying_in_its_reap_under_client15535_av
     assert!(dist(avoid[0], seen_at) < dist(hidden[0], seen_at) + 60, "client15535_avoidance_only: pushed off the dying Skeleton");
 }
 
+/// client172612006_reap_dead_push, measured on client 17.456 (parity r127): the Reap's dead push a newborn as under pushed, a
+/// doomed unit only turns it. Plant: reap_dead_push_nowhere.
+#[test]
+fn under_client172612006_reap_dead_push_only_the_reaps_dead_push() {
+    let new = FirstStepDyingContact::Client172612006ReapDeadPush;
+    assert_eq!(death(FirstStepDying::Seen, new), death(FirstStepDying::Seen, FirstStepDyingContact::Pushed), "the death spawn");
+    assert_ne!(death(FirstStepDying::Seen, new), death(FirstStepDying::Seen, FirstStepDyingContact::Client15535AvoidanceOnly), "not vacuous");
+    assert_eq!(emission(FirstStepDying::Seen, new), emission(FirstStepDying::Seen, FirstStepDyingContact::Client15535AvoidanceOnly), "the emission");
+    assert_eq!(FirstStepDyingContact::from_calibration_name("client172612006_reap_dead_push"), Some(new));
+}
+
 #[test]
 fn the_shipped_value_is_client15535_avoidance_only() {
     assert_eq!(Calib::shipped().first_step_dying_contact, FirstStepDyingContact::Client15535AvoidanceOnly);

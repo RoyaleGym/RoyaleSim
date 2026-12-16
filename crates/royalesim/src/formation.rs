@@ -232,14 +232,18 @@ pub const LANE_NONE: u8 = 0;
 /// `second_row` (formation.LINE_KING_BACK_ROW = client16635_second_row_members): the members' king rule starts at
 /// LINE_KING_MEMBER_FLOOR_Y (`king_member_floor`), so a member may stand in the king's columns on the second row; the
 /// centre's king zone is unchanged.
-pub fn line_centre(tap: Vec2, offsets: &[Vec2], ground: Vec2, width: i32, back_open: bool, second_row: bool, may_stand: &dyn Fn(Vec2) -> bool) -> Option<Vec2> {
+///
+/// `side_margin` (formation.LINE_SIDE_MARGIN = client172612006_row_margin, `line_side_margin`): the tile columns the centre
+/// keeps off each side, in place of the half tile its ends may stand off the arena.
+#[allow(clippy::too_many_arguments)]
+pub fn line_centre(tap: Vec2, offsets: &[Vec2], ground: Vec2, width: i32, back_open: bool, second_row: bool, side_margin: Option<i32>, may_stand: &dyn Fn(Vec2) -> bool) -> Option<Vec2> {
     let cell = LINE_CELL;
     let half = offsets.iter().map(|o| o.x.abs()).max().unwrap_or(0);
     let floor = if back_open { LINE_KING_BACK_ROW_Y } else { i32::MIN };
     let member_floor = king_member_floor(floor, second_row);
     let valid = |c: Vec2| {
         let e = c.add(ground);
-        if c.x - half < -cell / 2 || c.x + half > width + cell / 2 || !may_stand(e) {
+        if off_sides(c.x, half, width, side_margin) || !may_stand(e) {
             return false;
         }
         if back_open && c.y < LINE_KING_BACK_ROW_Y && !(LINE_BACK_ROW_OPEN_X.0..LINE_BACK_ROW_OPEN_X.1).contains(&c.x) {
@@ -295,8 +299,9 @@ pub fn line_centre(tap: Vec2, offsets: &[Vec2], ground: Vec2, width: i32, back_o
 /// `back_open` as `line_centre`'s: the king's zone from the second row of tiles, the members' king rule from
 /// LINE_KING_BACK_ROW_Y. `may_stand` as `line_centre`'s, given the ground point in the owner's frame. `second_row` as
 /// `line_centre`'s: the members' king rule from LINE_KING_MEMBER_FLOOR_Y, the centre tile's king zone unchanged.
+/// `side_margin` as `line_centre`'s.
 #[allow(clippy::too_many_arguments)]
-pub fn line_centre_client(tap_abs: Vec2, offsets: &[Vec2], ground: Vec2, width: i32, height: i32, mirror_y: bool, back_open: bool, second_row: bool, may_stand: &dyn Fn(Vec2) -> bool) -> Option<Vec2> {
+pub fn line_centre_client(tap_abs: Vec2, offsets: &[Vec2], ground: Vec2, width: i32, height: i32, mirror_y: bool, back_open: bool, second_row: bool, side_margin: Option<i32>, may_stand: &dyn Fn(Vec2) -> bool) -> Option<Vec2> {
     let cell = LINE_CELL;
     let half = offsets.iter().map(|o| o.x.abs()).max().unwrap_or(0);
     let frame = |c: Vec2| if mirror_y { Vec2::new(c.x, height - c.y) } else { c };
@@ -305,7 +310,7 @@ pub fn line_centre_client(tap_abs: Vec2, offsets: &[Vec2], ground: Vec2, width: 
     let valid = |c_abs: Vec2| {
         let c = frame(c_abs);
         let e = c.add(ground);
-        if c.x - half < -cell / 2 || c.x + half > width + cell / 2 || !may_stand(e) {
+        if off_sides(c.x, half, width, side_margin) || !may_stand(e) {
             return false;
         }
         if back_open && c.y < LINE_KING_BACK_ROW_Y && !(LINE_BACK_ROW_OPEN_X.0..LINE_BACK_ROW_OPEN_X.1).contains(&c.x) {
@@ -349,6 +354,27 @@ pub const LINE_KING_TILE_COLS: (i32, i32) = (7, 11);
 pub const LINE_KING_TILE_ROWS: i32 = 5;
 /// `line_centre_client`: rings 0 to 30.
 pub const LINE_SEARCH_RINGS_CLIENT: i32 = 31;
+
+/// formation.LINE_SIDE_MARGIN = client172612006_row_margin: the side margin of a line SummonWidth wide, the tile columns its
+/// centre keeps off each side edge: DeployWTileMargin of the rows that set the width, the same on clients 16.402 and 16.635
+/// (Royal Recruits 6, Royal Hogs 2, the two 17000 wide event lines 4). None: a width no row has.
+pub fn line_side_margin(summon_width: i32) -> Option<i32> {
+    match summon_width {
+        14000 => Some(6),
+        3500 => Some(2),
+        17000 => Some(4),
+        _ => None,
+    }
+}
+
+/// Is a line's centre `x` too near a side edge? With a margin, in one of its tile columns; without, when an end of the line
+/// (`half` from the centre) stands more than half a tile off the arena.
+fn off_sides(x: i32, half: i32, width: i32, margin: Option<i32>) -> bool {
+    match margin {
+        Some(m) => !(m..width / LINE_CELL - m).contains(&x.div_euclid(LINE_CELL)),
+        None => x - half < -LINE_CELL / 2 || x + half > width + LINE_CELL / 2,
+    }
+}
 
 /// `line_centre`'s tile, native.
 pub const LINE_CELL: i32 = 1000;

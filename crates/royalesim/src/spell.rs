@@ -3121,7 +3121,8 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
             // 0: a 500 ms bottle cast on tick C releases on C + 9, and what it releases first acts on
             // C + 10. death_bomb_flight is the arithmetic a death bomb's delayed flight runs (one tick
             // later).
-            (SpellMotion::Fuse { pos, ms }, SpellShape::Fuse { then, .. }) => {
+            #[cfg_attr(clash_plant = "curse_child_life_from_made_tick", allow(unused_variables, unused_mut))]
+            (SpellMotion::Fuse { pos, ms }, SpellShape::Fuse { then, fuse_ms }) => {
                 #[cfg(not(clash_plant = "fuse_counts_from_next_tick"))]
                 let start = ctx.calib.summon_fuse_start;
                 #[cfg(clash_plant = "fuse_counts_from_next_tick")]
@@ -3141,7 +3142,18 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                     }
                 }
                 // Level validated when the cast was accepted.
-                if let Ok(v) = objects_for(ctx.cards, ctx.calib, None, s.team, s.card, s.level, s.depth + 1, then, *pos, ctx.tick) {
+                if let Ok(mut v) = objects_for(ctx.cards, ctx.calib, None, s.team, s.card, s.level, s.depth + 1, then, *pos, ctx.tick) {
+                    // spells.AREA_SPAWNED_AREA_START = client172612006_life_from_next_tick: an area an area's action made (a zero
+                    // fuse's child) lives a tick longer.
+                    // PLANT (regression) curse_child_life_from_made_tick: the new arm's child lives as on_parent_first_update's.
+                    #[cfg(not(clash_plant = "curse_child_life_from_made_tick"))]
+                    if *fuse_ms == 0 && ctx.calib.area_spawned_area_start == AreaSpawnedAreaStart::Client172612006LifeFromNextTick {
+                        for o in v.iter_mut() {
+                            if let SpellMotion::Pulsing(p) = &mut o.motion {
+                                p.life_ms += tick;
+                            }
+                        }
+                    }
                     out.born.extend(v);
                 }
                 false

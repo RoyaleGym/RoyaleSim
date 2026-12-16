@@ -38,6 +38,7 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test goblin_curse`):
 //!   * `curse_parent_as_disc` -- the parent read as a disc of its own Damage, the circle lost: (2) and (4) go red.
 //!   * `curse_child_with_parent` -- the circle made with its parent, one tick early: (3) goes red.
+//!   * `curse_child_life_from_made_tick` -- the 17.456 circle without its last application: `under_client172612006_...` red.
 //!   * `crown_per_hit_ignored` -- the crown tower takes the percent route (35): (5) goes red.
 //!   * `buff_death_spawn_dropped` -- no unit for a buff's death spawn: (6) goes red.
 //!   * `curse_mark_dropped` -- the impact never hangs its second buff: (6) goes red.
@@ -269,6 +270,37 @@ fn the_circle_applies_from_c_plus_1_to_c_plus_120() {
     }
     assert_eq!(applied, (1..=120).collect::<Vec<u32>>(), "the circle applies on C + 1 to C + 120");
     assert_eq!(slow, (1..=121).collect::<Vec<u32>>(), "slowed from the end of C + 1 to the end of C + 121: the steps C + 2 to C + 122");
+}
+
+/// spells.AREA_SPAWNED_AREA_START = client172612006_life_from_next_tick, measured on client 17.456 (parity r125): one more
+/// application at the end, the first one and the pulses as they were. Plant: curse_child_life_from_made_tick.
+#[test]
+fn under_client172612006_life_from_next_tick_the_circle_applies_once_more() {
+    let run = |arm: AreaSpawnedAreaStart| {
+        let mut cfg = shipped();
+        cfg.calib.area_spawned_area_start = arm;
+        let (mut s, g) = standing_giant(cfg);
+        let (damage_buff, _) = curse_buffs(&s);
+        s.spawn_unit(Team::Blue, "GoblinCurse", s.entity(g).unwrap().pos, None).expect("cast the curse");
+        let (mut applied, mut lost, mut hp) = (Vec::new(), Vec::new(), s.entity(g).unwrap().hp);
+        for t in 0..130u32 {
+            s.tick();
+            let v = s.entity(g).unwrap_or_else(|| panic!("the scene drifted: the Giant died on C + {t}"));
+            if slot(&s, g, damage_buff).is_some_and(|b| b.ms == 100) {
+                applied.push(t);
+            }
+            if v.hp != hp {
+                lost.push((t, hp - v.hp));
+                hp = v.hp;
+            }
+        }
+        (applied, lost)
+    };
+    let (old, new) = (run(AreaSpawnedAreaStart::OnParentFirstUpdate), run(AreaSpawnedAreaStart::Client172612006LifeFromNextTick));
+    assert_eq!(old.0, (1..=120).collect::<Vec<u32>>());
+    assert_eq!(new.0, (1..=121).collect::<Vec<u32>>(), "once more, on C + 121");
+    assert_eq!(new.1, old.1, "the Giant's losses");
+    assert_eq!(AreaSpawnedAreaStart::from_calibration_name("client172612006_life_from_next_tick"), Some(AreaSpawnedAreaStart::Client172612006LifeFromNextTick));
 }
 
 // ---------------------------------------------------------------------------

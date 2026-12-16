@@ -2372,6 +2372,22 @@ pub struct Calib {
     /// 20; the default is the old arm, `StatusPhase`, what a battle saved before it ran.
     #[serde(default = "level_set_phase_default")]
     pub level_set_phase: LevelSetPhase,
+    /// pathfinding.REPLAN_DROP_SEGMENT (the segment of a route planned and shortened by the avoidance scan on one tick). Added
+    /// after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "replan_drop_segment_default")]
+    pub replan_drop_segment: ReplanDropSegment,
+    /// knockback.CREATION_KNOCK_BODY (where the move pass meets the victim of a creation-tick knock, `phase_path16402_for`). Added
+    /// after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "creation_knock_body_default")]
+    pub creation_knock_body: CreationKnockBody,
+    /// formation.LINE_SIDE_MARGIN (how near a side edge a line's centre may stand, formation.rs `off_sides`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "line_side_margin_default")]
+    pub line_side_margin: LineSideMargin,
+    /// combat.TIMED_JUMP_KNOCK (a timed jump a knockback catches in flight, `phase_path16402_for`'s pushback tick). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "timed_jump_knock_default")]
+    pub timed_jump_knock: TimedJumpKnock,
     /// combat.DASH_STAND_KNOCK (a knocked dasher's stand, `phase_path16402_for`'s pushback tick). Added after
     /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "dash_stand_knock_default")]
@@ -3532,6 +3548,18 @@ fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
 }
 
+fn replan_drop_segment_default() -> ReplanDropSegment {
+    ReplanDropSegment::FrozenAtStep
+}
+fn creation_knock_body_default() -> CreationKnockBody {
+    CreationKnockBody::StartPoint
+}
+fn line_side_margin_default() -> LineSideMargin {
+    LineSideMargin::HalfTileOff
+}
+fn timed_jump_knock_default() -> TimedJumpKnock {
+    TimedJumpKnock::JumpEnds
+}
 fn dash_stand_knock_default() -> DashStandKnock {
     DashStandKnock::StandEnds
 }
@@ -4619,6 +4647,51 @@ calib_enum!(
         /// the level set waits for the tick's hits and runs at the head of its Reap (`late_level_sets`), its heal and
         /// rescale on what the hits left. A hero those hits killed takes none.
         Client16635AfterHits = "client16635_after_hits",
+    }
+);
+calib_enum!(
+    /// pathfinding.REPLAN_DROP_SEGMENT -- the frozen segment direction of a unit that plans a route and whose avoidance scan drops
+    /// that route's next node on the same tick (state.rs `phase_path16402_for`, after pathfinding.AVOIDANCE_DROP_SEGMENT).
+    ReplanDropSegment {
+        /// The engine before parity r126: the step freezes it toward the new next node.
+        FrozenAtStep = "frozen_at_step",
+        /// Client 17.456 (parity r126): the plan froze it toward the dropped node, from the start of the tick, and the drop
+        /// keeps it, as it keeps an older one (AVOIDANCE_DROP_SEGMENT = client16402_kept).
+        Client172612006FrozenAtPlan = "client172612006_frozen_at_plan",
+    }
+);
+calib_enum!(
+    /// knockback.CREATION_KNOCK_BODY -- where the units updated after it in the move pass meet a unit a one-way shot's
+    /// creation-tick hit knocked this tick (knockback.CREATION_HIT_KNOCK: a Bowler's boulder; state.rs `phase_path16402_for`).
+    CreationKnockBody {
+        /// The engine before parity r124: where its own update left it; a dying one nowhere (movement.DYING_UNIT_VISIBILITY).
+        StartPoint = "start_point",
+        /// Client 17.456 (parity r124, 3 of 3 neighbours of a Skeleton a boulder killed on its creation tick): on the point its
+        /// ladder's first step takes it to, dying or not. Victims created after the firer only, as measured.
+        Client172612006KnockedPoint = "client172612006_knocked_point",
+    }
+);
+calib_enum!(
+    /// formation.LINE_SIDE_MARGIN -- how near a side edge the centre of a line (the Royal Recruits, the Royal Hogs) may stand
+    /// (formation.rs `line_centre`, `line_centre_client`).
+    LineSideMargin {
+        /// The engine before parity r123: while neither end of the line stands more than half a tile off the arena.
+        HalfTileOff = "half_tile_off",
+        /// Client 17.456 (parity r123, 7 of 7 Royal Hogs taps on the two outermost tile columns): off the card's DeployWTileMargin
+        /// outermost tile columns (Royal Hogs 2, Royal Recruits 6, where both rules are the same).
+        Client172612006RowMargin = "client172612006_row_margin",
+    }
+);
+calib_enum!(
+    /// combat.TIMED_JUMP_KNOCK -- what a knockback does to a timed jump (a dash with DashConstantTime: the Mega Knight's) in
+    /// flight (state.rs `phase_path16402_for`'s pushback tick and dash block).
+    TimedJumpKnock {
+        /// The engine before parity r122: the push ends the jump where it stands, with no blow.
+        JumpEnds = "jump_ends",
+        /// Client 17.456 (parity r122, 5 of 5 knocked jumps): the jump waits. Each pushed tick puts its blow and its end one
+        /// tick later. The push drops its route, so after it the jump flies straight at the dash target while that is out of
+        /// the unit's Range, and stands while it is in it (JUMP_KNOCKED_GOAL).
+        Client172612006JumpWaits = "client172612006_jump_waits",
     }
 );
 calib_enum!(
@@ -7896,6 +7969,10 @@ calib_enum!(
         OnParentFirstUpdate = "on_parent_first_update",
         /// With the parent, so the child acts on the cast tick.
         WithParent = "with_parent",
+        /// Client 17.456 (parity r125): as on_parent_first_update, and the child's life counts from the tick after it is made, as
+        /// any made object's does there (`Calib::made_clock_lag`): the curse circle applies once more, from the cast tick + 1 to
+        /// + 121. 15 of 15 units walking in a circle at its end took their last slowed step a tick later than under it.
+        Client172612006LifeFromNextTick = "client172612006_life_from_next_tick",
     }
 );
 calib_enum!(
@@ -8837,6 +8914,10 @@ calib_enum!(
         /// dying Skeleton), and stands on its turned step from the emission point with no push off Skeleton 12: (14422,
         /// 13044), where the engine's 300 off it put the newborn on (14388, 12898).
         Client15535AvoidanceOnly = "client15535_avoidance_only",
+        /// Client 17.456 (parity r127, 2 of 2 Royal Delivery Recruits beside a unit their crate killed): the units dead in the
+        /// newborn's own Reap push it (`dying`); one a hit before the move pass doomed still only turns it, as under
+        /// client15535_avoidance_only, which was measured on such a unit.
+        Client172612006ReapDeadPush = "client172612006_reap_dead_push",
     }
 );
 calib_enum!(
@@ -13929,6 +14010,10 @@ impl Calib {
             ghost_pair_hidden: pick(&v, &["targeting", "GHOST_PAIR_HIDDEN", "value"], GhostPairHidden::from_calibration_name)?,
             capture_targetability: pick(&v, &["spells", "CAPTURE_TARGETABILITY", "value"], CaptureTargetability::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
+            replan_drop_segment: pick(&v, &["pathfinding", "REPLAN_DROP_SEGMENT", "value"], ReplanDropSegment::from_calibration_name)?,
+            creation_knock_body: pick(&v, &["knockback", "CREATION_KNOCK_BODY", "value"], CreationKnockBody::from_calibration_name)?,
+            line_side_margin: pick(&v, &["formation", "LINE_SIDE_MARGIN", "value"], LineSideMargin::from_calibration_name)?,
+            timed_jump_knock: pick(&v, &["combat", "TIMED_JUMP_KNOCK", "value"], TimedJumpKnock::from_calibration_name)?,
             dash_stand_knock: pick(&v, &["combat", "DASH_STAND_KNOCK", "value"], DashStandKnock::from_calibration_name)?,
             cage_captive_drag: pick(&v, &["combat", "CAGE_CAPTIVE_DRAG", "value"], CageCaptiveDrag::from_calibration_name)?,
             level_set_heal_order: pick(&v, &["status", "LEVEL_SET_HEAL_ORDER", "value"], LevelSetHealOrder::from_calibration_name)?,
@@ -17607,6 +17692,10 @@ fn dash_short_of_goal(p: (i32, i32), goal: (i32, i32), speed: i32) -> bool {
     #[cfg(clash_plant = "dash_target_death_part_step")]
     return false;
 }
+
+/// combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: the `dash_goal` of a timed jump a knockback has thrown off its route,
+/// until its blow: no point of the arena, read by the dash block alone.
+const JUMP_KNOCKED_GOAL: Vec2 = Vec2 { x: i32::MIN, y: i32::MIN };
 
 fn dash_goal_native(actor: (i32, i32), target: Vec2, rr: i64) -> (i32, i32) {
     use crate::fixed::SUBTILE_PER_MILLITILE as K;
@@ -32505,6 +32594,12 @@ impl BattleState {
                 let dying_push = calib.first_step_dying_contact == FirstStepDyingContact::Pushed;
                 #[cfg(clash_plant = "first_step_dying_pushes")]
                 let dying_push = true;
+                // client172612006_reap_dead_push: the Reap's dead push.
+                // PLANT (regression) reap_dead_push_nowhere: the new arm's dead push nothing.
+                #[cfg(not(clash_plant = "reap_dead_push_nowhere"))]
+                let dead_push = dying_push || calib.first_step_dying_contact == FirstStepDyingContact::Client172612006ReapDeadPush;
+                #[cfg(clash_plant = "reap_dead_push_nowhere")]
+                let dead_push = dying_push;
                 for (j, b) in bodies.iter_mut().enumerate() {
                     let dying_here = doomed.get(j).copied().unwrap_or(false);
                     if unseen.contains(&j) || (!sees_dying && dying_here) {
@@ -32516,7 +32611,7 @@ impl BattleState {
                 if sees_dying {
                     let from = bodies.len();
                     bodies.extend_from_slice(dying);
-                    if !dying_push {
+                    if !dead_push {
                         for b in &mut bodies[from..] {
                             b.alive = false;
                         }
@@ -32594,7 +32689,45 @@ impl BattleState {
             // Only the creation-order arm drops a doomed troop at its place in the pass (under whole_tick no troop is
             // doomed, `doomed_mask`).
             let drops_doomed = calib.dying_unit_visibility == DyingUnitVisibility::CreationOrderBeforeVictim;
+            // knockback.CREATION_KNOCK_BODY = client172612006_knocked_point: the victims this tick's creation-tick hits knocked at
+            // once (Scratch::creation_knocked: created after the firer), each with the point its ladder's first step takes it to.
+            // The units updated after it meet its body there, dying or not.
+            // PLANT (regression) creation_knock_body_unmoved: the new arm's body stays where it stood.
+            #[cfg(not(clash_plant = "creation_knock_body_unmoved"))]
+            let knocked_bodies: Vec<(usize, (i32, i32))> = if calib.creation_knock_body == CreationKnockBody::Client172612006KnockedPoint {
+                self.effects
+                    .knocks
+                    .iter()
+                    .filter_map(|k| match *k {
+                        spell::Knock::Push { id, src, strength, now: true, .. } if e.is_alive(id) && self.scratch.creation_knocked.iter().any(|(v, t)| *v == id && *t == self.tick) => {
+                            let v = id.index as usize;
+                            if push_active[v] {
+                                return None;
+                            }
+                            let p = (bodies[v].x, bodies[v].y);
+                            let start = move16402::start_pushback(p, (src.x, src.y), strength, calib.max_pushback_length, None)?;
+                            let (mut rem, mut con) = (start.speed, move16402::Contact::default());
+                            let m = move16402::pushback_step(p, start.target, &mut rem, &mut con, (0, 0), false, |_, _| false, arena.cols, arena.rows);
+                            Some((v, (m.x, m.y)))
+                        }
+                        _ => None,
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            #[cfg(clash_plant = "creation_knock_body_unmoved")]
+            let knocked_bodies: Vec<(usize, (i32, i32))> = Vec::new();
+            let mut updated: Option<(usize, (i32, i32))> = None;
             for i in order {
+                // the knocked victim updated last: the units after it meet it on its knocked point
+                if let Some((v, p)) = updated.take() {
+                    (bodies[v].x, bodies[v].y) = p;
+                }
+                updated = knocked_bodies.iter().find(|k| k.0 == i).copied();
+                if updated.is_some() && drops_doomed && doomed.get(i).copied().unwrap_or(false) {
+                    continue; // dying, it takes no step of its own here, and its knocked body stays to be met
+                }
                 if drops_doomed && doomed.get(i).copied().unwrap_or(false) {
                     // ---- A UNIT DYING THIS TICK (calibration movement.DYING_UNIT_VISIBILITY
                     // = creation_order_before_victim; `doomed_mask`): the movers before it
@@ -32629,7 +32762,18 @@ impl BattleState {
                         // a push ends a dash where it stands (unmeasured: combat.DASH_ATTACK's open list), and a paused stand
                         paused[i] = false;
                     }
-                    if dash_state[i] != DashState::None {
+                    // combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: a timed jump's clocks wait for the push.
+                    // PLANT (regression) timed_jump_knock_ends: the new arm still ends it.
+                    #[cfg(not(clash_plant = "timed_jump_knock_ends"))]
+                    let jump_waits = calib.timed_jump_knock == TimedJumpKnock::Client172612006JumpWaits
+                        && dash_state[i] == DashState::Dashing
+                        && self.cfg.cards.get(e.card[i]).dash.is_some_and(|d| d.constant_time_ms.is_some());
+                    #[cfg(clash_plant = "timed_jump_knock_ends")]
+                    let jump_waits = false;
+                    if jump_waits {
+                        dash_mark[i] += 1;
+                        dash_goal[i] = JUMP_KNOCKED_GOAL;
+                    } else if dash_state[i] != DashState::None {
                         if dash_state[i] == DashState::Dashing {
                             dash_ended.push(i);
                         }
@@ -33427,7 +33571,17 @@ impl BattleState {
                         // DASH_BLOW_TO_END_TICKS after the blow.
                         // Each step is the walk's arithmetic toward the goal, with no snap onto it (move16402.rs
                         // `dash_half_step`): the arrival can rest a native short of the goal.
-                        let goal = (dash_goal[i].x / K, dash_goal[i].y / K);
+                        // combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: after the push, straight at the target while it is out
+                        // of Range, standing while it is in it (or gone: not measured).
+                        let thrown = dash_goal[i] == JUMP_KNOCKED_GOAL;
+                        let goal = if thrown {
+                            match live(dash_target[i]).map(|t| t.index as usize) {
+                                Some(ti) if !target::in_attack_range(calib, e.pos[i], card.range, e.radius[i], e.pos[ti], e.radius[ti]) => (e.pos[ti].x / K, e.pos[ti].y / K),
+                                _ => actor,
+                            }
+                        } else {
+                            (dash_goal[i].x / K, dash_goal[i].y / K)
+                        };
                         let mut p = actor;
                         let mut ended = false;
                         // combat.TIMED_JUMP_BLOW_STOP = client15535_stops_at_blow: a timed jump's blow ends its motion.
@@ -33505,7 +33659,7 @@ impl BattleState {
                                 // later ticks hold there (measured: both jumps stay a native short of the cell centre).
                                 let (q, arrived) = move16402::dash_half_step(p, goal, d.speed);
                                 p = q;
-                                if arrived {
+                                if arrived && !thrown {
                                     dash_goal[i] = Vec2::new(q.0 * K, q.1 * K);
                                 }
                                 let blow = dash_mark[i] + (ct / tk) as u32;
@@ -33981,6 +34135,16 @@ impl BattleState {
                         let keep_segment = false; // PLANT (regression): the drop refreezes the segment under either arm.
                         if !keep_segment {
                             segs[i] = Vec2::default();
+                        }
+                        // pathfinding.REPLAN_DROP_SEGMENT = client172612006_frozen_at_plan: a segment this tick's plan left
+                        // unfrozen was the dropped node's, from the start of the tick.
+                        // PLANT (regression) replan_drop_segment_at_step: the new arm still freezes it at the step.
+                        #[cfg(not(clash_plant = "replan_drop_segment_at_step"))]
+                        if keep_segment && segs[i] == Vec2::default() && calib.replan_drop_segment == ReplanDropSegment::Client172612006FrozenAtPlan {
+                            if let Some(w) = waypoint {
+                                let s = move16402::segment_dir(actor.0, actor.1, w);
+                                segs[i] = Vec2::new(s.0, s.1);
+                            }
                         }
                     }
                 }
@@ -41912,6 +42076,13 @@ impl BattleState {
                     let second_row = calib.line_king_back_row == LineKingBackRow::Client16635SecondRowMembers;
                     #[cfg(clash_plant = "line_second_row_closed")]
                     let second_row = false;
+                    // formation.LINE_SIDE_MARGIN = client172612006_row_margin: the centre keeps the row's side margin
+                    // (formation.rs `line_side_margin`).
+                    // PLANT (regression) line_side_margin_unread: the new arm still lets its ends stand half a tile off.
+                    #[cfg(not(clash_plant = "line_side_margin_unread"))]
+                    let side_margin = if calib.line_side_margin == LineSideMargin::Client172612006RowMargin { crate::formation::line_side_margin(fd.summon_width / K) } else { None };
+                    #[cfg(clash_plant = "line_side_margin_unread")]
+                    let side_margin = None;
                     // formation.LINE_TERRITORY = client16402_troop_territory: the line's ground point may stand wherever the
                     // card's troop territory reaches (arena.rs `territory_zone`, an opened pocket included); own_half keeps
                     // it short of LINE_OWN_HALF_Y. `reflected` reads a point of side 1's y-reflection, `rotated` one of the
@@ -41934,17 +42105,17 @@ impl BattleState {
                         if reflect {
                             let flip = |v: Vec2| Vec2::new(-v.x, v.y);
                             let offsets: Vec<Vec2> = offsets.iter().map(|o| flip(*o)).collect();
-                            crate::formation::line_centre_client(abs, &offsets, flip(ground_delta), w, h, true, back_open, second_row, &reflected).map_or(tap, |c| Vec2::new(w - c.x, h - c.y))
+                            crate::formation::line_centre_client(abs, &offsets, flip(ground_delta), w, h, true, back_open, second_row, side_margin, &reflected).map_or(tap, |c| Vec2::new(w - c.x, h - c.y))
                         } else {
-                            crate::formation::line_centre_client(abs, &offsets, ground_delta, w, h, false, back_open, second_row, &rotated).unwrap_or(tap)
+                            crate::formation::line_centre_client(abs, &offsets, ground_delta, w, h, false, back_open, second_row, side_margin, &rotated).unwrap_or(tap)
                         }
                     } else if reflect {
                         let flip = |v: Vec2| Vec2::new(-v.x, v.y);
                         let offsets: Vec<Vec2> = offsets.iter().map(|o| flip(*o)).collect();
                         let at = Vec2::new(w - tap.x, tap.y);
-                        crate::formation::line_centre(at, &offsets, flip(ground_delta), w, back_open, second_row, &reflected).map_or(tap, |c| Vec2::new(w - c.x, c.y))
+                        crate::formation::line_centre(at, &offsets, flip(ground_delta), w, back_open, second_row, side_margin, &reflected).map_or(tap, |c| Vec2::new(w - c.x, c.y))
                     } else {
-                        crate::formation::line_centre(tap, &offsets, ground_delta, w, back_open, second_row, &rotated).unwrap_or(tap)
+                        crate::formation::line_centre(tap, &offsets, ground_delta, w, back_open, second_row, side_margin, &rotated).unwrap_or(tap)
                     }
                 } else {
                     tap
@@ -49414,6 +49585,19 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    already did in this release. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes (parity r121): SpellMotion::CaptureRoll
 ///    gained pending (serde default empty, skipped and unhashed when empty, written only under the new arm).
+/// 20, unchanged, spawner.FIRST_STEP_DYING_CONTACT = client172612006_reap_dead_push (parity r127): a new arm, no new field and
+///    no new state.
+/// 20, unchanged, pathfinding.REPLAN_DROP_SEGMENT (parity r126): Calib gained replan_drop_segment (serde default the old arm,
+///    frozen_at_step), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spells.AREA_SPAWNED_AREA_START = client172612006_life_from_next_tick (parity r125): a new arm, no new field
+///    and no new state (the child's saved life is a tick longer).
+/// 20, unchanged, knockback.CREATION_KNOCK_BODY (parity r124): Calib gained creation_knock_body (serde default the old arm,
+///    start_point), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, formation.LINE_SIDE_MARGIN (parity r123): Calib gained line_side_margin (serde default the old arm,
+///    half_tile_off), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.TIMED_JUMP_KNOCK (parity r122): Calib gained timed_jump_knock (serde default the old arm, jump_ends);
+///    the new arm uses Entities::dash_mark and dash_goal as they are (JUMP_KNOCKED_GOAL). migrate_v3 runs a migrated battle at
+///    the old arm.
 /// 20, unchanged, combat.DASH_STAND_KNOCK (parity r120): Calib gained dash_stand_knock (serde default the old arm,
 ///    stand_ends); the new arm uses Entities::dash_paused and dash_stand_ms as they are. migrate_v3 runs a migrated battle
 ///    at the old arm.
@@ -50563,6 +50747,14 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("delayed_play_hand".into(), serde_json::to_value(DelayedPlayHand::CyclesAtRun).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
+    // pathfinding.REPLAN_DROP_SEGMENT: a format-3 battle ran its old arm.
+    sh.insert("replan_drop_segment".into(), serde_json::to_value(ReplanDropSegment::FrozenAtStep).map_err(|e| e.to_string())?);
+    // knockback.CREATION_KNOCK_BODY: a format-3 battle ran its old arm.
+    sh.insert("creation_knock_body".into(), serde_json::to_value(CreationKnockBody::StartPoint).map_err(|e| e.to_string())?);
+    // formation.LINE_SIDE_MARGIN: a format-3 battle ran its old arm.
+    sh.insert("line_side_margin".into(), serde_json::to_value(LineSideMargin::HalfTileOff).map_err(|e| e.to_string())?);
+    // combat.TIMED_JUMP_KNOCK: a format-3 battle ran its old arm.
+    sh.insert("timed_jump_knock".into(), serde_json::to_value(TimedJumpKnock::JumpEnds).map_err(|e| e.to_string())?);
     // combat.DASH_STAND_KNOCK: a format-3 battle ran its old arm.
     sh.insert("dash_stand_knock".into(), serde_json::to_value(DashStandKnock::StandEnds).map_err(|e| e.to_string())?);
     // combat.CAGE_CAPTIVE_DRAG: a format-3 battle ran its old arm.
