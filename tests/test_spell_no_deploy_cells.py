@@ -7,6 +7,8 @@ battles show the same, 7 of 7 and one Log.
 WHAT THIS FILE PINS, on the engine as installed, with no override of the key:
   * on the 16.635 default table and under both 17.456 setups, check_deploy and step take a Barbarian Barrel, a Log and a
     Royal Delivery there on both seats (the engine before 0.1.72 answered NO_DEPLOY), and answer NO_DEPLOY for the Heal;
+  * on the enemy king's block, NO_DEPLOY cells too, the three are refused for the territory there, OUT_OF_TERRITORY, and
+    under spells.ILLEGAL_SPELL_TAP = client16402_clamp_to_legal_edge a step moves the tap to the legal edge and plays it;
   * on the 15.535.29 and 16.402 tables every one is still NO_DEPLOY, as before 0.1.72;
   * refuse, given by calibration_overrides, is the old refusal on every table.
 
@@ -23,7 +25,7 @@ import pytest
 royalesim = pytest.importorskip("royalesim")
 
 KEY = "placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS"
-OK, NO_DEPLOY = 0, 7
+OK, NO_DEPLOY, OUT_OF_TERRITORY = 0, 7, 8
 #: The hand, in slot order: the three rolling spells and the Heal.
 HAND = ["BarbLog", "Log", "RoyalDelivery", "Heal"]
 REST = ["Knight", "Archer", "Giant", "Musketeer"]
@@ -49,7 +51,7 @@ def verdicts(b: royalesim.Battle) -> dict[tuple[int, int, int], list[int]]:
 
 def test_the_reason_codes_are_the_engines():
     names = royalesim.DEPLOY_REASONS
-    assert (names[OK], names[NO_DEPLOY]) == ("OK", "NO_DEPLOY")
+    assert (names[OK], names[NO_DEPLOY], names[OUT_OF_TERRITORY]) == ("OK", "NO_DEPLOY", "OUT_OF_TERRITORY")
 
 
 @pytest.mark.parametrize("name", OPEN)
@@ -65,6 +67,17 @@ def test_a_step_plays_the_barrel_from_the_king_block(name):
     assert [r[1] for r in b.step([(0, 0, 8500 * k, 4500 * k)], 1)] == [OK]
     old = battle({**OPEN[name], KEY: '"refuse"'})
     assert [r[1] for r in old.step([(0, 0, 8500 * k, 4500 * k)], 1)] == [NO_DEPLOY]
+
+
+@pytest.mark.parametrize("name", OPEN)
+def test_the_enemy_kings_block_refuses_for_the_territory_and_the_clamp_moves_the_tap(name):
+    k = royalesim.SUBTILE_PER_MILLITILE
+    b, old = battle(OPEN[name]), battle({**OPEN[name], KEY: '"refuse"'})
+    assert [b.check_deploy(0, slot, 8500 * k, 27500 * k) for slot in range(4)] == [OUT_OF_TERRITORY] * 3 + [NO_DEPLOY]
+    assert [old.check_deploy(0, slot, 8500 * k, 27500 * k) for slot in range(4)] == [NO_DEPLOY] * 4
+    clamp = {**OPEN[name], "spells.ILLEGAL_SPELL_TAP": '"client16402_clamp_to_legal_edge"'}
+    assert [r[1] for r in battle(clamp).step([(0, 0, 8500 * k, 27500 * k)], 1)] == [OK]
+    assert [r[1] for r in battle({**clamp, KEY: '"refuse"'}).step([(0, 0, 8500 * k, 27500 * k)], 1)] == [NO_DEPLOY]
 
 
 @pytest.mark.parametrize("name", OLDER)

@@ -11,7 +11,9 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
     Barbarian Barrel and the Royal Delivery (and their hero forms) may be played on their own side's `NO_DEPLOY` cells
     (the king tower's block, the back-row strips, the river corners), so `check_deploy` and `step` take a tap there
     where they returned `NO_DEPLOY`. Water, the river band and the enemy side still refuse them, and the Heal and every
-    troop keep the test. Both 17.456 tables take it too;
+    troop keep the test. A tap of one of the three on the enemy king's `NO_DEPLOY` block is now refused
+    `OUT_OF_TERRITORY`, so `spells.ILLEGAL_SPELL_TAP` = `client16402_clamp_to_legal_edge`, which moves a tap refused for
+    territory and not one refused `NO_DEPLOY`, moves it to the legal edge. Both 17.456 tables take it too;
   - `combat.STRAIGHT_SHOT_RANGE_END` = `client172612006_spark_aim_tested` (was `client16402_aim_point_tested`): a
     Firecracker's spark also tests the step that reaches its aim point, so a building it reaches only there takes its
     damage. `client_arms("17.456")` and `client_arms("17.456-20261207")` already ran it and still name it.
