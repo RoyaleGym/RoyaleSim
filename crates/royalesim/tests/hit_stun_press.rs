@@ -26,8 +26,8 @@ use royalesim::{EntityId, Team};
 
 const NEW: HitStunPressStart = HitStunPressStart::Client172612006BeforeTheHold;
 const OLD: HitStunPressStart = HitStunPressStart::WaitsForTheHold;
-const HERO_AT: (i32, i32) = (9000, 12500);
-const ZAPPY_AT: (i32, i32) = (9000, 16000);
+const HERO_AT: (i32, i32) = (9000, 11000);
+const ZAPPY_AT: (i32, i32) = (9000, 14500);
 
 fn n(p: (i32, i32)) -> Vec2 {
     Vec2::new(p.0 * K, p.1 * K)

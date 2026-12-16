@@ -5,7 +5,8 @@
 //! B - 2 is whole; the last blow's tick is whole, as before.
 //!
 //! THE SCENES: the blue hero held on her point and a red Mega Minion (a flier, which her spin does not take) held beside her,
-//! hitting her; a red Giant in her circle when she is pressed, or one that walks into it after. The press is tried on each
+//! hitting her; a red Giant in her circle when she is pressed, or one that walks into it after (nobody held then: the two arms
+//! read the points a tick ends on, which the next tick starts from). The press is tried on each
 //! tick of the Mega Minion's cycle, so in one of the runs its hit falls on B - 1.
 //!
 //! WHAT IS PINNED, and the plant that turns it red (spin_guard_with_spin):
@@ -25,11 +26,11 @@ use royalesim::{EntityId, Team};
 
 const NEW: SpinGuardStart = SpinGuardStart::Client172612006OnPick;
 const OLD: SpinGuardStart = SpinGuardStart::WithSpin;
-const HERO_AT: (i32, i32) = (9000, 11000);
-const FLIER_AT: (i32, i32) = (7600, 11000);
+const HERO_AT: (i32, i32) = (9000, 8800);
+const FLIER_AT: (i32, i32) = (7600, 8800);
 /// Inside her 5000 circle, out of her attack's reach; and outside the circle, on his way in.
-const GIANT_NEAR: (i32, i32) = (9000, 15000);
-const GIANT_FAR: (i32, i32) = (9000, 16600);
+const GIANT_NEAR: (i32, i32) = (9000, 12800);
+const GIANT_FAR: (i32, i32) = (9000, 14400);
 
 fn n(p: (i32, i32)) -> Vec2 {
     Vec2::new(p.0 * K, p.1 * K)
@@ -72,16 +73,16 @@ impl Scene {
         let giant = s.scenario_spawn_now(Team::Red, "Giant", n(GIANT_FAR), None).expect("a red Giant");
         let mut x = Scene { s, hero, flier, giant };
         for _ in 0..40 + wait {
-            x.hold(Some(GIANT_FAR));
+            x.hold(Some(GIANT_FAR), true);
             x.s.tick();
         }
-        x.hold(Some(giant_at));
+        x.hold(Some(giant_at), true);
         x
     }
 
-    /// The hero and the flier on their points, all three topped up; the Giant on `giant` if given.
-    fn hold(&mut self, giant: Option<(i32, i32)>) {
-        for (id, p) in [(self.hero, Some(HERO_AT)), (self.flier, Some(FLIER_AT)), (self.giant, giant)] {
+    /// All three topped up; the hero and the flier on their points when `still`; the Giant on `giant` if given.
+    fn hold(&mut self, giant: Option<(i32, i32)>, still: bool) {
+        for (id, p) in [(self.hero, still.then_some(HERO_AT)), (self.flier, still.then_some(FLIER_AT)), (self.giant, giant)] {
             let Some(top) = self.s.entity(id).map(|e| e.max_hp) else { continue };
             assert!(self.s.debug_set_hp(id, top));
             if let Some(p) = p {
@@ -115,7 +116,7 @@ fn run(arm: SpinGuardStart, giant_at: (i32, i32), wait: u32) -> Run {
     let first = x.s.tick_count();
     for k in 0..140 {
         if k > 0 {
-            x.hold((!walks).then_some(giant_at));
+            x.hold((!walks).then_some(giant_at), !walks);
         }
         let top = |s: &BattleState, id| s.entity(id).map_or(0, |e| e.max_hp);
         let (h, g) = (top(&x.s, x.hero), top(&x.s, x.giant));
@@ -130,7 +131,7 @@ fn run(arm: SpinGuardStart, giant_at: (i32, i32), wait: u32) -> Run {
 fn hits() -> (i32, i32) {
     let mut x = Scene::new(OLD, GIANT_FAR, 0);
     for _ in 0..80 {
-        x.hold(Some(GIANT_FAR));
+        x.hold(Some(GIANT_FAR), true);
         let top = x.s.entity(x.hero).expect("the hero").max_hp;
         x.s.tick();
         let d = top - x.s.entity(x.hero).expect("the hero").hp;
@@ -189,7 +190,7 @@ fn a_target_that_dies_as_she_finds_it_leaves_her_spinning() {
     x.giant = x.s.scenario_spawn_now(Team::Red, "Giant", n(GIANT_NEAR), None).expect("a second red Giant");
     let mut again = false;
     for _ in 0..20 {
-        x.hold(Some(GIANT_NEAR));
+        x.hold(Some(GIANT_NEAR), true);
         x.s.tick();
         again |= spins(&x.s)[0]["chaining"].as_bool() == Some(true);
     }

@@ -16164,6 +16164,8 @@ impl WarpBoard {
         self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
             // combat.WARP_PICK = client16402_held_mark: a held mark (and its wait) alone is state to hash too.
             && self.marks.is_empty()
+            // status.HIT_STUN_PRESS_START = client172612006_before_the_hold: a hero a hit's stun has just reached, too.
+            && self.hit_held.is_empty()
     }
 
     /// A surge's recovery holds its hero's attack (card.rs `SurgeDef::no_attack_ms`; `surge_pass` sets `hold_until`): from
@@ -27195,7 +27197,10 @@ impl BattleState {
         // PLANT (tests/barbarian_king_pull.rs) arc_pull_river_keeps_offset: the new arm still moves the point as a dash's end is
         // moved, its own offset in the cell kept.
         #[cfg(not(clash_plant = "arc_pull_river_keeps_offset"))]
-        let dry = a.nearest_dry_centre(p);
+        let dry = {
+            let _ = j; // Read by the plants alone.
+            a.nearest_dry_centre(p)
+        };
         #[cfg(clash_plant = "arc_pull_river_keeps_offset")]
         let dry = a.nearest_land_grid(p, self.ents.team[j]);
         dry.unwrap_or(p)

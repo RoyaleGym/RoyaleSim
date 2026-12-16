@@ -262,12 +262,15 @@ fn held(cfg: BattleConfig, hut: (i32, i32), enemies: &[&str], ticks: u32, place:
 const RAM_HUT: (i32, i32) = (7500, 9500);
 const BANDIT: (i32, i32) = (3823, 12207);
 
-/// The hut on (7500, 9500), a Battle Ram held 2,500 above it and a Bandit on (3823, 12207); the Ram killed before tick 40:
-/// the two waves after its death.
+/// The hut on (7500, 9500), a Battle Ram held 2,500 above it and a Bandit on (3823, 12207); the Ram at 1 hitpoint from tick 40,
+/// so a Spear Goblin's next hit kills it (a hit, so its Barbarians are there when the hut next looks): the two waves after that.
 fn after_the_ram(table: CardTable, arm: LifeStateAimFilter) -> (BattleState, Vec<Wave>) {
     let (s, mut waves) = held(filtered(table, arm), RAM_HUT, &["BattleRam", "Assassin"], 125, |_| vec![(7500, 12000), BANDIT], |k, s, ids| {
         if k == 40 {
-            assert!(s.debug_set_hp(ids[0], 0), "the scene drifted: the Ram is gone before tick 40");
+            assert!(s.entity(ids[0]).is_some(), "the scene drifted: the Ram is gone before tick 40");
+        }
+        if k >= 40 && s.entity(ids[0]).is_some() {
+            assert!(s.debug_set_hp(ids[0], 1));
         }
     });
     let ticks: Vec<u32> = waves.iter().map(|w| w.k).collect();
@@ -290,7 +293,7 @@ fn a_hut_passes_over_the_units_its_dead_aim_left_on_the_17456_tables() {
         }
         // NOT VACUOUS: every_enemy takes a Barbarian.
         let (_, old) = after_the_ram(table, LifeStateAimFilter::EveryEnemy);
-        assert!(old.iter().all(|w| !candidates(&s, hut, w.enemies[1]).contains(&w.at)), "every_enemy: a wave is the Bandit's");
+        assert!(old.iter().all(|w| !candidates(&s, hut, w.enemies[1]).contains(&w.at)), "every_enemy: a wave is the Bandit's: {:?}", old.iter().map(|w| (w.k, w.at, w.enemies[1])).collect::<Vec<_>>());
     }
 }
 
