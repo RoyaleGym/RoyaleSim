@@ -1041,6 +1041,17 @@
       "open": "The King himself keeps the unit he holds through its flight and after it (13 of 13 recorded pulls): his cast decides no target (targeting.KEEP_TARGET_CAST_SEARCH), so he says nothing about the arc. Any other ground-only attacker's holder is unread. Under status.ARC_PULL_CLOCK = client172612006_first_step_on_start the flight is read from the tick after the first step to the landing's.",
       "engine": "state.rs pull_air_slots, merged into TargetCtx::upper_air in the Target phase, read with only() in Calib::from_json; tests/barbarian_king.rs."
     },
+    "KEEP_TARGET_CAST_SEARCH": {
+      "value": "searches",
+      "status": "measured",
+      "candidates": ["searches", "client172612006_no_search"],
+      "confidence": "HIGH for client172612006_no_search on client 17.456 (2026-12-16): 94 of 94 recorded casts (51 of an Evo Archer Queen's Ranger, 43 of a Barbarian King, a Hero Mini P.E.K.K.A., a Hero Wizard and a Hero Barbarian Barrel) took no new target inside the cast; searches took one in 18 of the 43 and in 7 of the 42 Rangers' the engine played beside them.",
+      "provenance": "client172612006_no_search: MEASURED on recordings of client 17.456, content 17.456.261210 (30 battles with a champion or a hero in every deck and scenes made for one rule each). From the cast's first held tick to its last the target stays whatever it is, out of reach or in the air: 13 of 13 Barbarian Kings whose pull lifted the unit they held kept it through the flight and past the cast. One that dies is gone on that tick, and the first search is on the first free tick (the cast's first frame + 18 for a CastTime of 933, + 24 for 1200), where the post-kill wait starts too: two Rangers whose target died in the cast stood their wait on P + 19 .. P + 23 and walked on P + 24. A button that does not set KeepCurrentTarget (the Archer Queen's) searches through its cast: three recorded switches inside one. The reference engine switches a casting unit's targeting off when its ability keeps its target, and leaves what it holds alone.",
+      "meaning": "Whether a hero held by its own cast, its button setting KeepCurrentTarget, decides its target. searches: as a free unit does. client172612006_no_search: no decision from the cast's first held tick to its last, the post-kill wait included.",
+      "open": "A stun that lands inside such a cast: it still clears the target here, where the reference engine keeps it. The reference engine's rule is its 16.635 one, so the arm may be older than client 17.456; no recording of client 16.635 was read for it.",
+      "promotion_rules": "Stays a client arm of 17.456 (client_arms.rs CLIENT_17456_HEROES). Score on recorded 16.635 battles with a Hero Mini P.E.K.K.A., a Hero Wizard or a Little Prince before shipping it for client 16.635.",
+      "engine": "state.rs phase_target_with (`keep_casting`), keep_cast_holds, selected by Calib::keep_target_cast_search; tests/keep_target_cast.rs."
+    },
     "CLOAK_AREA_DAMAGE": {
       "value": "lands",
       "candidates": ["lands"],

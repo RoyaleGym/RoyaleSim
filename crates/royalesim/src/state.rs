@@ -2389,6 +2389,10 @@ pub struct Calib {
     pub arc_pull_landing: ArcPullLanding,
     #[serde(default = "arc_pull_contact_default")]
     pub arc_pull_contact: ArcPullContact,
+    /// targeting.KEEP_TARGET_CAST_SEARCH (a KeepCurrentTarget cast's target decisions, `phase_target_with`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "keep_target_cast_search_default")]
+    pub keep_target_cast_search: KeepTargetCastSearch,
     /// status.SQUAD_MEMBER_CAST (the tick a Ranger's cast starts on, `fire_ability`). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "squad_member_cast_default")]
@@ -3584,6 +3588,10 @@ fn arc_pull_contact_default() -> ArcPullContact {
     ArcPullContact::AsStunned
 }
 
+fn keep_target_cast_search_default() -> KeepTargetCastSearch {
+    KeepTargetCastSearch::Searches
+}
+
 fn squad_member_cast_default() -> SquadMemberCast {
     SquadMemberCast::PressPath
 }
@@ -4723,6 +4731,18 @@ calib_enum!(
         /// Client 17.456 (the 41 carried units): neither pushed nor pushing from its first step through the tick after its
         /// landing.
         Client172612006OutThroughLandingPlus1 = "client172612006_out_through_landing_plus_1",
+    }
+);
+calib_enum!(
+    /// targeting.KEEP_TARGET_CAST_SEARCH -- whether a hero held by its own cast, its button setting KeepCurrentTarget, still
+    /// decides its target (state.rs `phase_target_with`, `keep_cast_holds`)
+    KeepTargetCastSearch {
+        /// The engine's: it keeps, loses and takes targets through the cast as a free unit does.
+        Searches = "searches",
+        /// Client 17.456 (94 recorded casts, 51 of them Rangers', none taking a new target): no decision from the cast's
+        /// first held tick to its last. The target stays whatever it is, a dead one is no target, and the first decision,
+        /// the post-kill wait included, falls on the first free tick.
+        Client172612006NoSearch = "client172612006_no_search",
     }
 );
 calib_enum!(
@@ -14160,6 +14180,7 @@ impl Calib {
             arc_pull_clock: pick(&v, &["status", "ARC_PULL_CLOCK", "value"], ArcPullClock::from_calibration_name)?,
             arc_pull_landing: pick(&v, &["status", "ARC_PULL_LANDING", "value"], ArcPullLanding::from_calibration_name)?,
             arc_pull_contact: pick(&v, &["collision", "ARC_PULL_CONTACT", "value"], ArcPullContact::from_calibration_name)?,
+            keep_target_cast_search: pick(&v, &["targeting", "KEEP_TARGET_CAST_SEARCH", "value"], KeepTargetCastSearch::from_calibration_name)?,
             squad_member_cast: pick(&v, &["status", "SQUAD_MEMBER_CAST", "value"], SquadMemberCast::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
             replan_drop_segment: pick(&v, &["pathfinding", "REPLAN_DROP_SEGMENT", "value"], ReplanDropSegment::from_calibration_name)?,
@@ -24932,7 +24953,8 @@ impl BattleState {
     /// hold has not run out. An entry whose hold has run out (or whose hero is gone) is unmarked here. Empty under the
     /// plant cast_blinds_target_search.
     /// Unit `i` is a hero held by its own cast whose button sets KeepCurrentTarget (`start_ability`): its attack cycle
-    /// stands still, load timer and all, until the hold ends (`phase_attack_for`).
+    /// stands still, load timer and all, until the hold ends (`phase_attack_for`), and under
+    /// targeting.KEEP_TARGET_CAST_SEARCH = client172612006_no_search it decides no target (`phase_target_with`).
     fn keep_cast_holds(&self, i: usize) -> bool {
         self.ents.stun_ms[i] > 0
             && self.hero_units.iter().any(|u| u.casting && u.id == self.ents.id_of(i))
@@ -25031,6 +25053,19 @@ impl BattleState {
         // targeting.DOOMED_LIFETIME_TARGET = client16635_lifetime_kept: no troop with a LifeTime in the drop's doomed set
         // (`lifetime_troops_undoomed`); unchanged under doomed.
         let doomed_drop = self.lifetime_troops_undoomed(doomed_drop);
+        // targeting.KEEP_TARGET_CAST_SEARCH = client172612006_no_search: a hero in a cast whose button sets KeepCurrentTarget
+        // (`keep_cast_holds`: the Barbarian King, the Evo Archer Queen's Rangers, the Hero Mini P.E.K.K.A. and others) takes
+        // no Target phase from the cast's first held tick to its last, so what it holds stays, in reach or not, in the air or
+        // not; a target that dies is nobody's from that tick, and its loss, the post-kill wait with it, is found on the first
+        // free tick. A cast without the column (the Archer Queen's own) searches on. Measured on client 17.456: 94 such casts,
+        // 51 of them Rangers', none taking a target inside the cast, and 13 Barbarian Kings kept the unit their own pull
+        // lifted; the reference engine switches a casting unit's targeting off the same way. PLANT
+        // (tests/keep_target_cast.rs) keep_cast_searches: the new arm still decides.
+        #[cfg(not(clash_plant = "keep_cast_searches"))]
+        let no_search = self.cfg.calib.keep_target_cast_search == KeepTargetCastSearch::Client172612006NoSearch;
+        #[cfg(clash_plant = "keep_cast_searches")]
+        let no_search = false;
+        let keep_casting: Vec<usize> = if no_search { casting.iter().map(|c| c.0).filter(|&i| self.keep_cast_holds(i)).collect() } else { Vec::new() };
         // A HERO'S CAST holds her walk and her attack clock, not her target search (`start_ability`): for the
         // decisions below her hold timer reads 0, so target.rs `decide` runs for her as for a free unit, and it is put
         // back before anything else reads it.
@@ -25090,6 +25125,8 @@ impl BattleState {
                     && !self.chains.iter().any(|c| c.id == self.ents.id_of(i) && !(c.phase == ChainPhase::Seek && pending_redecides))
                     // A spin's chain keeps its own target too (`spin_seek`, `spin_pass`).
                     && !self.spins.iter().any(|r| r.id == self.ents.id_of(i) && r.chaining)
+                    // A KeepCurrentTarget cast decides nothing (`keep_casting`, above).
+                    && !keep_casting.contains(&i)
                     // A warp keeps its target (ForceKeepTargetAfterWarp; `WarpRun`) -- but a return under
                     // combat.WARP_RETURN_FREE = client16402_walks_and_retargets is decided as a walker's.
                     && !(self.warps.warping(self.ents.id_of(i)) && !(self.warp_return_free() && self.warps.returning(self.ents.id_of(i))))
@@ -51246,6 +51283,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("arc_pull_clock".into(), serde_json::to_value(arc_pull_clock_default()).map_err(|e| e.to_string())?);
     sh.insert("arc_pull_landing".into(), serde_json::to_value(arc_pull_landing_default()).map_err(|e| e.to_string())?);
     sh.insert("arc_pull_contact".into(), serde_json::to_value(arc_pull_contact_default()).map_err(|e| e.to_string())?);
+    sh.insert("keep_target_cast_search".into(), serde_json::to_value(keep_target_cast_search_default()).map_err(|e| e.to_string())?);
     sh.insert("squad_member_cast".into(), serde_json::to_value(squad_member_cast_default()).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);

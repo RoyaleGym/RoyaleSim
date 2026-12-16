@@ -2,8 +2,11 @@
 //! card.rs `ArcPullDef`, `RageQuestDef`, `convert_champion_ability`; state.rs `arc_pull_point`, `pull_pick`,
 //! `pull_landing`, `pull_pass`, `pull_air_slots`, `note_rage_play`), at level 11.
 //!
-//! THE LAW, read off the client 17.456 rows. No 17.456 capture exists yet, so nothing here is measured: every timing the
-//! rows do not settle is a ledger key at `hypothesis`, its value the reading the rows and the measured champions argue for.
+//! THE READING, off the client 17.456 rows: each timing the rows do not settle is a ledger key, and this file runs the
+//! ledger's shipped value of each, the reading the rows and the measured champions argued for before the client was recorded
+//! (`battle` selects them). The recordings kept the trigger, the slash, the even steps and the buildings' stand, and replaced
+//! the pull's clock, its landings, its contact and the King's own target: those arms, which client_arms("17.456") runs, are
+//! tests/barbarian_king_pull.rs's and tests/keep_target_cast.rs's.
 //!   - His row: 1375 hitpoints and 150 damage at level 1 (136 before the 17.456.261209 content), a swing every 1500 ms (LoadTime 1000), range 1600, sight 5500,
 //!     the Knight's speed (60), radius 750, mass 18, no pushback, ground targets only, a 1000 ms deploy.
 //!   - His button: 3 elixir, one use, CastTime 1200, TriggerDelay 300, KeepCurrentTarget. On the trigger T, six ticks
@@ -92,7 +95,7 @@ use royalesim::card::{AbilityEffect, ArcPullDef, CardDb, CardSource, ARC_PULL_SL
 use royalesim::entity::{AttackPhase, EntityKind};
 use royalesim::fixed::{milli, mul_div, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::spell::SpellMotion;
-use royalesim::state::{BattleConfig, BattleState, CardTable};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable};
 use royalesim::{EntityId, Team};
 
 const KING: &str = "BarbarianKing";
@@ -126,11 +129,16 @@ fn table_17456() -> CardDb {
     CardDb::load_table(CardTable::Client172612006).unwrap_or_else(|e| panic!("the 17.456 table does not load: {e}"))
 }
 
-/// A battle on `db` under its own client's arms (tests/common `calib_for_table`).
+/// A battle on `db` under its own client's arms (tests/common `calib_for_table`), the pull's four keys at their shipped
+/// values (the module note).
 fn battle(db: CardDb, blue: &[&str], red: &[&str]) -> BattleState {
-    let calib = calib_for_table(&db);
+    let (calib, shipped) = (calib_for_table(&db), Calib::shipped());
     let mut cfg = BattleConfig::with_cards(db);
     cfg.calib = calib;
+    cfg.calib.arc_pull_clock = shipped.arc_pull_clock;
+    cfg.calib.arc_pull_landing = shipped.arc_pull_landing;
+    cfg.calib.arc_pull_contact = shipped.arc_pull_contact;
+    cfg.calib.keep_target_cast_search = shipped.keep_target_cast_search;
     cfg.decks = [blue.iter().map(|s| s.to_string()).collect(), red.iter().map(|s| s.to_string()).collect()];
     cfg.card_level = [LEVEL, LEVEL];
     cfg.tower_level = [LEVEL, LEVEL];
