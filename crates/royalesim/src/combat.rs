@@ -297,6 +297,13 @@ pub struct Projectile {
     /// still loads.
     #[serde(default)]
     pub ground_ms: i32,
+    /// THE DESCENT BEFORE A NET'S WINDOW TAKES HOLD (combat.NET_GROUND_ONSET = client16635_after_transition; state.rs
+    /// `net_ground_onset_ms`, from the net's own TransitionDuration): ms after the landing before the flier this shot lands
+    /// on is a ground unit (entity.rs `ground_onset_ms`). The window `ground_ms` still counts from the landing. 0 on every
+    /// other shot, on a net thrown at a ground unit or under landing_tick, and on a net whose row carries no transition;
+    /// hashed only when set. `default` so a snapshot saved before it still loads.
+    #[serde(default)]
+    pub ground_onset_ms: i32,
     /// THE GUARD ON A NET'S HIT (card.rs `NetDef::dodging_evades`, the client's `ExecuteIfTrue = '!is_dodging_damage'`):
     /// a unit in a dash's flight (`step_projectiles`'s `dodging`) takes neither the snare nor the window. False on every
     /// other shot, and on every net of a table whose rows carry no such gate. `default` so a snapshot saved before it
@@ -1703,6 +1710,7 @@ pub fn fire(
             doom_eta: None,
             push: None,
             ground_ms: 0,
+            ground_onset_ms: 0,
             net_guard: false,
             no_deflect: false,
             // the spear is its attack entry's Projectile (the thrown entry, `attack_seq` 1)
@@ -1924,6 +1932,7 @@ pub fn fire(
                         doom_eta: None,
                         push: None,
                         ground_ms: 0,
+                        ground_onset_ms: 0,
                         net_guard: false,
                         no_deflect: false,
                         tag: ObjTag::fired(ents.attack_seq[a], false),
@@ -2127,6 +2136,7 @@ pub fn fire(
             // A carrier lands nothing itself, so it pushes nothing.
             push: push.filter(|_| carrier.is_none()),
             ground_ms: 0,
+            ground_onset_ms: 0,
             net_guard: false,
             no_deflect,
             tag: ObjTag::fired(ents.attack_seq[a], custom.is_some()),
@@ -2443,6 +2453,7 @@ pub fn launch_hook(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, tar
         doom_eta: None,
         push: None,
         ground_ms: 0,
+        ground_onset_ms: 0,
         net_guard: false,
         no_deflect: false,
         tag: ObjTag::OTHER,
@@ -3478,6 +3489,7 @@ pub fn step_projectiles(
                     doom_eta: None,
                     push: None,
                     ground_ms: 0,
+                    ground_onset_ms: 0,
                     net_guard: false,
                     no_deflect: false,
                     bonus: 0,
@@ -3511,15 +3523,16 @@ pub fn step_projectiles(
             }
             // A NET'S AIR-TO-GROUND WINDOW (`Projectile::ground_ms`, card.rs `NetDef::ground`: the Evo Hunter's net, whose
             // hit runs an ActionAirToGround): a flier it lands on is a ground unit for the window, as one a Vines catch
-            // holds is (`EffectBuffer::grounds`, spells.AIR_TO_GROUND_WINDOW). Read off the row, not measured: the capture
-            // held still through the net like a ground unit, which measures the snare, not the window.
+            // holds is (`EffectBuffer::grounds`, spells.AIR_TO_GROUND_WINDOW), once its descent has run
+            // (`Projectile::ground_onset_ms`, combat.NET_GROUND_ONSET). The window is read off the row, not measured: the
+            // capture held still through the net like a ground unit, which measures the snare, not the window.
             // PLANT (regression) net_ground_window_dropped: a netted flier stays in the air.
             #[cfg(not(clash_plant = "net_ground_window_dropped"))]
             if p.ground_ms > 0 && ents.flying[ti] && !net_evaded {
-                fx.grounds.push((p.target, p.ground_ms));
+                fx.grounds.push((p.target, p.ground_ms, p.ground_onset_ms));
             }
             #[cfg(clash_plant = "net_ground_window_dropped")]
-            let _ = (p.ground_ms, ti, net_evaded); // PLANT: the window is never opened.
+            let _ = (p.ground_ms, p.ground_onset_ms, ti, net_evaded); // PLANT: the window is never opened.
             // A CHAINED SHOT (`Projectile::chain`, card.rs `ChainHitDef`): it goes on from the target it landed on to
             // the next (`chain_next`), a new shot from that target's point with the same speed, damage and buff, which
             // first steps next tick as every released shot does.
@@ -3719,6 +3732,7 @@ fn release_sparks(
             doom_eta: None,
             push: None,
             ground_ms: 0,
+            ground_onset_ms: 0,
             net_guard: false,
             no_deflect: false,
             tag: ObjTag::spark_from(&p.tag),

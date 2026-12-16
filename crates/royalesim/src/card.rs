@@ -692,7 +692,9 @@ pub struct SelectorFilter {
 
 /// THE AIR-TO-GROUND WINDOW OF A CATCH OR A NET (an ActionAirToGround: the Vines' catch, the Evo Hunter's net): a flier
 /// it lands on is a ground unit for its targeting and for every hit's air filter until the window ends (entity.rs
-/// `grounded_ms`; spells.AIR_TO_GROUND_WINDOW says how long it is from these two).
+/// `grounded_ms`; spells.AIR_TO_GROUND_WINDOW says how long it is from these two). A net's flier is one only once its
+/// descent, the TransitionDuration, has run under combat.NET_GROUND_ONSET = client16635_after_transition (entity.rs
+/// `ground_onset_ms`); a catch's from the catch.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct GroundDef {
     /// TransitionDuration, ms (50 on the Vines' catch, 200 on the net).
@@ -6359,7 +6361,9 @@ pub struct NetDef {
     pub speed: i32,
     pub snare: BuffApply,
     /// Its hit's ActionAirToGround, ms (TotalDuration 3000, TransitionDuration 200): a flyer the net lands on is a ground
-    /// unit for spells.AIR_TO_GROUND_WINDOW's reading of these two, as a Vines catch's victim is.
+    /// unit for spells.AIR_TO_GROUND_WINDOW's reading of these two, counted from the landing, as a Vines catch's victim
+    /// is; under combat.NET_GROUND_ONSET = client16635_after_transition only once its descent, the TransitionDuration, has
+    /// run (state.rs `net_ground_onset_ms`).
     pub ground: GroundDef,
     /// THE GUARD ON ITS HIT (the 17.456 rows' `ExecuteIfTrue = '!is_dodging_damage'` on the hit's group, on the
     /// ActionAirToGround and on each snare): a unit that is dodging damage takes neither the snare nor the window. True

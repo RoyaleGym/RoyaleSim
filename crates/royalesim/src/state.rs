@@ -1727,6 +1727,10 @@ pub struct Calib {
     pub clone_hitpoints: (i32, i32),
     #[serde(default = "air_to_ground_window_default")]
     pub air_to_ground_window: AirToGroundWindow,
+    /// combat.NET_GROUND_ONSET (when an Evo Hunter's net makes the flier it lands on a ground unit, `net_ground_onset_ms`).
+    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `LandingTick`, what a battle saved before it ran.
+    #[serde(default = "net_ground_onset_default")]
+    pub net_ground_onset: NetGroundOnset,
 
     // --- spells (docs/spell-spec.md). Each is one calibration.json key; a value
     // with no implementation is refused in from_json.
@@ -4323,6 +4327,10 @@ fn clone_hitpoints_default() -> (i32, i32) {
 
 fn air_to_ground_window_default() -> AirToGroundWindow {
     AirToGroundWindow::TotalPlusBothTransitions
+}
+
+fn net_ground_onset_default() -> NetGroundOnset {
+    NetGroundOnset::LandingTick
 }
 
 fn sub_actions_delay_default() -> SubActionsDelay {
@@ -10026,6 +10034,31 @@ calib_enum!(
         TotalDuration = "total_duration",
     }
 );
+/// THE UPDATES AN AIR-TO-GROUND RUN TAKES PAST ITS ROW'S TransitionDuration before its flier is a ground unit to the
+/// readers of its layer (`net_ground_onset_ms`): one on which the descent, counted out, turns to the hold, and one on which
+/// the hold first stands the flier at height 0 and raises its ground tag, which the next tick's targeting reads. The ground
+/// bodies meet it on that second update (entity.rs `body_in_air`). The reference engine's run; the client's own recorded
+/// Vines catches of a flier (a 50 ms transition, 2 of 2) meet ground bodies on the catch + 3 = 1 + 2, as it has them.
+pub const NET_GROUND_RUN_UPDATES: i32 = 2;
+calib_enum!(
+    /// combat.NET_GROUND_ONSET -- when an Evo Hunter's net makes the flier it lands on a ground unit (`net_ground_onset_ms`
+    /// sets `Projectile::ground_onset_ms`; entity.rs `ground_onset_ms`, `in_air`, `body_in_air`). The window's end is
+    /// spells.AIR_TO_GROUND_WINDOW's, counted from the landing under either arm.
+    NetGroundOnset {
+        /// The engine's from RoyaleSim 0.1.69 to 0.1.71: a ground unit from the landing tick, for targeting, every hit's
+        /// air filter and (movement.GROUNDED_FLIER_BODY) the ground bodies' contact.
+        LandingTick = "landing_tick",
+        /// A ground unit only once the net's ActionAirToGround has run its TransitionDuration, read off its row (200 ms on
+        /// the 16.635 and 17.456 tables), and the run has turned to its hold: the ground bodies meet the flier from the
+        /// landing + 6 and targeting and the hits' air filters take it from the landing + 7 (`NET_GROUND_RUN_UPDATES`). The
+        /// reference engine's run; a Vines catch, the same action at 50 ms, meets ground bodies on its third tick in both
+        /// recorded 16.635 battles that show one, as that run has it. The recorded 16.635 battle with a net on a flier
+        /// agrees as far as it goes: a Minion Giant netted beside the Evo Hunter was pushed by no one and kept by no
+        /// ground-only attacker on the landing tick and the next (it died on the one after). A table whose net carries no
+        /// TransitionDuration (15.535.29 and the 16.402 install table) grounds the flier on the landing tick.
+        Client16635AfterTransition = "client16635_after_transition",
+    }
+);
 calib_enum!(
     /// spawner.LIFE_STATE_WAKE_REACH -- how far an enemy wakes a Goblin Hut (`life_state_pass`), centre distance less
     /// the enemy's CollisionRadius.
@@ -13628,6 +13661,7 @@ impl Calib {
                 (hp, shield)
             },
             air_to_ground_window: pick(&v, &["spells", "AIR_TO_GROUND_WINDOW", "value"], AirToGroundWindow::from_calibration_name)?,
+            net_ground_onset: pick(&v, &["combat", "NET_GROUND_ONSET", "value"], NetGroundOnset::from_calibration_name)?,
             projectile_speed_to_subtiles_per_tick: int(&v, &["time", "PROJECTILE_SPEED_TO_SUBTILES_PER_TICK", "value"])?,
             crown_rounding: pick(&v, &["combat", "CROWN_TOWER_DAMAGE_ROUNDING", "value"], CrownRounding::from_calibration_name)?,
             aoe_hit_test: pick(&v, &["spells", "AOE_HIT_TEST", "value"], AoeHitTest::from_calibration_name)?,
@@ -16410,9 +16444,12 @@ pub struct EntityView<'a> {
     /// looking, 3 launching, and the ms its clock has left.
     pub enchant_state: u8,
     pub enchant_ms: i32,
-    /// A Vines catch's air-to-ground window (entity.rs `grounded_ms`): ms a caught flier is still a ground unit; 0 on
-    /// every other entity.
+    /// A Vines catch's or a net's air-to-ground window (entity.rs `grounded_ms`): ms a caught or netted flier is still a
+    /// ground unit, counted from the catch or the landing; 0 on every other entity.
     pub grounded_ms: i32,
+    /// A net's descent (entity.rs `ground_onset_ms`, combat.NET_GROUND_ONSET): ms before the netted flier is a ground unit;
+    /// 0 once it is one and on every other entity.
+    pub ground_onset_ms: i32,
     /// A copy the Clone made, or a copy's death spawn (entity.rs `cloned`).
     pub cloned: bool,
     /// THE UNIFIED LEVEL the entity plays at (entity.rs `level`): a played unit's card level, a Mirror's copy its card
@@ -18369,9 +18406,9 @@ impl BattleState {
     /// hook's drag, a jump, a dash, a rider, under ground, or a hold under collision.HELD_UNIT_CONTACT =
     /// out_of_the_pass). Read-only.
     /// movement.GROUNDED_FLIER_BODY = client16635_ground_body: whether the move pass's bodies take a flier a Vines catch holds
-    /// to the ground (entity.rs `in_air` false) as a ground body. Measured on client 16.635 (parity r95, the oracle's il-mg-16635 set:
-    /// 2 of 2 caught Minion Giants pushed the deploying ground units under them and started avoidance offsets from the catch;
-    /// the engine's stayed in the air layer). PLANT (regression) grounded_flier_air_body: the new arm keeps it in the air.
+    /// or a net to the ground (entity.rs `body_in_air` false) as a ground body. Measured on client 16.635 (recorded battles:
+    /// 2 of 2 caught Minion Giants pushed the deploying ground units under them and started avoidance offsets, where the
+    /// engine's stayed in the air layer). PLANT (regression) grounded_flier_air_body: the new arm keeps it in the air.
     fn grounded_fliers_walk_the_ground(&self) -> bool {
         #[cfg(not(clash_plant = "grounded_flier_air_body"))]
         return self.cfg.calib.grounded_flier_body == GroundedFlierBody::Client16635GroundBody;
@@ -18395,7 +18432,7 @@ impl BattleState {
             side: e.team[i] as u8,
             r: e.radius[i] / K,
             mass: move16402::loaded_mass(e.mass[i].unwrap_or(0), e.radius[i] / K),
-            air: if self.grounded_fliers_walk_the_ground() { e.in_air(i) } else { e.flying[i] },
+            air: if self.grounded_fliers_walk_the_ground() { e.body_in_air(i, calib.tick_ms) } else { e.flying[i] },
             mover: e.kind[i] == EntityKind::Troop,
             alive: true,
             // collision.REROLL_RIDE_BODY = client16402_no_body_ride_to_land_plus_1: a re-rolled Barbarian on its ride, its
@@ -21170,6 +21207,7 @@ impl BattleState {
                     doom_eta: None,
                     push: None,
                     ground_ms: 0,
+                    ground_onset_ms: 0,
                     net_guard: false,
                     no_deflect: false,
                     tag: ObjTag::OTHER,
@@ -22828,6 +22866,11 @@ impl BattleState {
             // catch tick C', it is positive through the Target phase of C' + window / TICK_MS (C' + 42 for 2100 ms under
             // ceil_from_next_tick), which is the last tick a ground-only attacker may keep a caught Balloon.
             self.ents.grounded_ms[i] = (self.ents.grounded_ms[i] - dt).max(0);
+            // A NET'S DESCENT (entity.rs `ground_onset_ms`, combat.NET_GROUND_ONSET) on the same clock: set in the Resolve
+            // of the landing tick L, 300 ms for the row's 200, it is 0 again by the Resolve of L + 6, so the flier is a
+            // ground unit from the Target phase of L + 7 under ceil_from_next_tick, and one tick of it is left at the move
+            // pass of L + 6, where the ground bodies first meet it (`body_in_air`).
+            self.ents.ground_onset_ms[i] = (self.ents.ground_onset_ms[i] - dt).max(0);
             for slot in self.ents.buff_slots_mut(i) {
                 if slot.is_empty() {
                     continue;
@@ -26882,10 +26925,29 @@ impl BattleState {
                 doom_eta: None,
                 push: None,
                 ground_ms: 0,
+                ground_onset_ms: 0,
                 net_guard: false,
                 no_deflect: false,
                 tag: ObjTag::OTHER,
             });
+        }
+    }
+
+    /// THE DESCENT OF A NETTED FLIER (combat.NET_GROUND_ONSET), ms after the landing before the readers of its layer take it
+    /// as a ground unit: under client16635_after_transition the net's own TransitionDuration (`GroundDef::transition_ms`)
+    /// and `NET_GROUND_RUN_UPDATES` more ticks, under landing_tick 0. A net whose row carries no transition (the 15.535.29
+    /// and 16.402 tables') grounds its flier on the landing tick under either arm, and a ground unit (`flier` false) has no
+    /// descent. The window (`Projectile::ground_ms`) counts from the landing under either arm.
+    fn net_ground_onset_ms(&self, nd: &crate::card::NetDef, flier: bool) -> i32 {
+        // PLANT (regression) net_grounds_on_landing: the new arm grounds the flier on the landing tick, as landing_tick does.
+        let after = self.cfg.calib.net_ground_onset == NetGroundOnset::Client16635AfterTransition && cfg!(not(clash_plant = "net_grounds_on_landing"));
+        // PLANT (regression) net_onset_bare_transition: the run's own updates are left out, so the flier is a ground unit
+        // two ticks early.
+        let updates = if cfg!(clash_plant = "net_onset_bare_transition") { 0 } else { NET_GROUND_RUN_UPDATES };
+        if flier && after && nd.ground.transition_ms > 0 {
+            nd.ground.transition_ms + updates * self.cfg.calib.tick_ms
+        } else {
+            0
         }
     }
 
@@ -26908,6 +26970,8 @@ impl BattleState {
         let buff = Some(nd.snare);
         #[cfg(clash_plant = "net_snare_dropped")]
         let buff = None; // PLANT: the net holds nothing.
+        // combat.NET_GROUND_ONSET: the descent a flier runs before the window takes hold.
+        let ground_onset_ms = self.net_ground_onset_ms(nd, self.ents.flying[ti]);
         self.projectiles.push(Projectile {
             team: self.ents.team[i],
             pos,
@@ -26946,6 +27010,7 @@ impl BattleState {
             push: None,
             // Its hit's ActionAirToGround (`NetDef::ground`), read by `step_projectiles` when it lands on a flier.
             ground_ms: nd.ground.window_ms(self.cfg.calib.air_to_ground_window),
+            ground_onset_ms,
             // Its hit's guard (`NetDef::dodging_evades`): a unit in a dash's flight takes neither the snare nor the window.
             net_guard: nd.dodging_evades,
             no_deflect: false,
@@ -29817,6 +29882,7 @@ impl BattleState {
                         doom_eta: None,
                         push: None,
                         ground_ms: 0,
+                        ground_onset_ms: 0,
                         net_guard: false,
                         no_deflect: false,
                         team,
@@ -32209,7 +32275,7 @@ impl BattleState {
                         side: e.team[i] as u8,
                         r: if alive { e.radius[i] / K } else { 0 },
                         mass: move16402::loaded_mass(e.mass[i].unwrap_or(0), e.radius[i] / K),
-                        air: if ground_fliers { e.in_air(i) } else { e.flying[i] },
+                        air: if ground_fliers { e.body_in_air(i, calib.tick_ms) } else { e.flying[i] },
                         mover: e.kind[i] == EntityKind::Troop,
                         // a deflecting Monk (`deflect_off`) is met by no unit's separation under movement.DEFLECT_CONTACT's
                         // hidden arm (`deflect_hides`), his body kept for avoidance
@@ -37863,10 +37929,15 @@ impl BattleState {
         }
         // A VINES CATCH OR A NET HOLDS A FLIER TO THE GROUND (`EffectBuffer::grounds`: spell.rs `catch`, combat.rs
         // `step_projectiles` on a net's landing, card.rs `GroundDef::window_ms`): the window on a survivor, merged by max.
-        for &(id, ms) in &fx.grounds {
+        // Its descent (`net_ground_onset_ms`; a catch's is 0) is the ms before it is a ground unit (entity.rs
+        // `ground_onset_ms`): a flier with no window running takes this one's, one already inside a window keeps the shorter
+        // of the two, so a flier on the ground stays there and a catch grounds a descending one at once.
+        for &(id, ms, onset) in &fx.grounds {
             if survivor(&self.ents, id) {
                 let i = id.index as usize;
-                self.ents.grounded_ms[i] = self.ents.grounded_ms[i].max(ms);
+                let e = &mut self.ents;
+                e.ground_onset_ms[i] = if e.grounded_ms[i] > 0 { e.ground_onset_ms[i].min(onset) } else { onset };
+                e.grounded_ms[i] = e.grounded_ms[i].max(ms);
             }
         }
         self.drop_deprioritized_targets(&landed);
@@ -45107,6 +45178,7 @@ impl BattleState {
             enchant_state: e.enchant_state[i],
             enchant_ms: e.enchant_ms[i],
             grounded_ms: e.grounded_ms[i],
+            ground_onset_ms: e.ground_onset_ms[i],
             cloned: e.cloned[i],
             level: e.level[i],
         }
@@ -45903,6 +45975,13 @@ impl BattleState {
                     h.u32(0x4752_4e44);
                     h.i32(e.grounded_ms[i]);
                 }
+                // A net's descent (combat.NET_GROUND_ONSET), only while it runs, so a battle with none hashes as before.
+                // PLANT hash_skips_ground_onset: the descent is not hashed.
+                #[cfg(not(clash_plant = "hash_skips_ground_onset"))]
+                if e.ground_onset_ms.get(i).is_some_and(|&g| g > 0) {
+                    h.u32(0x474e_4f4e);
+                    h.i32(e.ground_onset_ms[i]);
+                }
                 #[cfg(not(clash_plant = "clone_hash_skips_flag"))]
                 if e.cloned.get(i).copied().unwrap_or(false) {
                     h.u32(0xC1);
@@ -46099,6 +46178,12 @@ impl BattleState {
                 if p.ground_ms > 0 {
                     h.u32(0x4752_4e44);
                     h.i32(p.ground_ms);
+                }
+                // Its flier's descent (`Projectile::ground_onset_ms`), only when set, so a net thrown at a ground unit, under
+                // combat.NET_GROUND_ONSET = landing_tick, or on a table whose net carries no transition hashes as before.
+                if p.ground_onset_ms > 0 {
+                    h.u32(0x474e_4f4e);
+                    h.i32(p.ground_onset_ms);
                 }
                 // A net's guard (`Projectile::net_guard`), only on one, so a table that carries no gate hashes as before.
                 if p.net_guard {
@@ -46326,13 +46411,16 @@ impl BattleState {
                     h.i32(en.level);
                 }
             }
-            // A Vines catch's pending grounds, only when one is pending.
+            // A Vines catch's or a net's pending grounds, only when one is pending; a descent only when it has one.
             if !self.effects.grounds.is_empty() {
                 h.u32(0x4752_4e42);
                 h.u32(self.effects.grounds.len() as u32);
-                for (t, ms) in &self.effects.grounds {
-                    h.id(*t);
-                    h.i32(*ms);
+                for &(t, ms, onset) in &self.effects.grounds {
+                    h.id(t);
+                    h.i32(ms);
+                    if onset > 0 {
+                        h.i32(onset);
+                    }
                 }
             }
         }
@@ -49181,6 +49269,10 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    client16635_can_place_on_buildings, gated on the tables of client 16.635 and newer (`CardTable::follows_client_16635`).
 ///    No field and no state: a blob carries the calibration it was saved with, so one saved before it loads and plays on
 ///    at its old arms. migrate_v3 runs a migrated battle at the old arms.
+/// 20, unchanged, combat.NET_GROUND_ONSET (RoyaleSim 0.1.72): Calib gained net_ground_onset (serde default the old arm,
+///    landing_tick), Projectile ground_onset_ms and Entities ground_onset_ms (serde default 0, the latter sized on load),
+///    each hashed only when positive, and EffectBuffer grounds a descent (the buffer is empty in every save), so a blob
+///    saved before it deserializes, hashes and plays on as it did. migrate_v3 runs a migrated battle at the old arm.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -50274,6 +50366,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("spell_as_deploy_no_deploy_cells".into(), serde_json::to_value(SpellAsDeployNoDeployCells::Refuse).map_err(|e| e.to_string())?);
     // combat.STRAIGHT_SHOT_RANGE_END: a format-3 battle keeps the arm the ledger shipped before RoyaleSim 0.1.72.
     sh.insert("straight_shot_range_end".into(), serde_json::to_value(StraightShotRangeEnd::Client16402AimPointTested).map_err(|e| e.to_string())?);
+    // combat.NET_GROUND_ONSET: a format-3 battle ran its old arm.
+    sh.insert("net_ground_onset".into(), serde_json::to_value(NetGroundOnset::LandingTick).map_err(|e| e.to_string())?);
     // status.DEFLECT_TRIGGER_TICK: a format-3 battle ran its old arm.
     sh.insert("deflect_trigger_tick".into(), serde_json::to_value(DeflectTriggerTick::WholeTicks).map_err(|e| e.to_string())?);
     // combat.DEFLECT_RETURN_TOWER_SHARE: a format-3 battle ran its old arm.
@@ -50738,6 +50832,7 @@ impl BattleState {
         snap.ents.drag_idle.resize(n, false);
         snap.ents.tunnel_dest.resize(n, None);
         snap.ents.grounded_ms.resize(n, 0);
+        snap.ents.ground_onset_ms.resize(n, 0);
         snap.ents.cloned.resize(n, false);
         if snap.lifetime_acc.len() > n
             || snap.lifetime_ms.len() > n

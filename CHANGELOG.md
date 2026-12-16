@@ -23,6 +23,14 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   `placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS` since RoyaleGym 0.1.32, but reads it without the table: a RoyaleGym
   engine on the 15.535.29 or 16.402 table also needs `"placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS": "refuse"` in its
   `calibration_overrides`, or its mask offers taps the engine refuses.
+- New ledger key `combat.NET_GROUND_ONSET`: `client16635_after_transition` (shipped) or `landing_tick` (0.1.69 to
+  0.1.71). An Evo Hunter's net makes the flier it lands on a ground unit only once its row's TransitionDuration has run
+  (200 ms on the 16.635 and 17.456 tables) and the hold after it has begun, not on the landing tick: ground units'
+  bodies meet the flier from the sixth tick after the landing, ground-only attackers and ground hits from the seventh.
+  Its window still ends 3400 ms after the landing. Status bit 9 (`grounded`) follows: it is set from the sixth tick
+  after the landing. `clone_states()` still lists the netted flier from the landing, with its window counted from there.
+  The 15.535.29 and 16.402 tables' nets carry no TransitionDuration and play as before. A save made by 0.1.71 loads and
+  plays on as it did (the key reads `landing_tick`).
 
 ## 0.1.71 (2026-12-12)
 

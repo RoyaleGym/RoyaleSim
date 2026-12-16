@@ -629,12 +629,21 @@ pub struct Entities {
     /// only while Some.
     #[serde(default)]
     pub tunnel_dest: Vec<Option<Vec2>>,
-    /// THE AIR-TO-GROUND WINDOW (a Vines catch; spell.rs `catch`, calibration spells.AIR_TO_GROUND_WINDOW): ms a caught
-    /// flier is still a ground unit for every reader of `in_air` (targeting, a hit's air filter). Counted down with the
-    /// hold timer (state.rs `tick_status_timers`). 0 on every other entity, hashed only when positive. `default` and
-    /// sized on load like `tunnel_dest`.
+    /// THE AIR-TO-GROUND WINDOW (a Vines catch, spell.rs `catch`; an Evo Hunter's net, combat.rs `step_projectiles`;
+    /// calibration spells.AIR_TO_GROUND_WINDOW): ms a caught or netted flier is still a ground unit for every reader of
+    /// `in_air` (targeting, a hit's air filter), counted from the catch or the landing; a netted flier is one only once
+    /// its descent has run (`ground_onset_ms`). Counted down with the hold timer (state.rs `tick_status_timers`). 0 on
+    /// every other entity, hashed only when positive. `default` and sized on load like `tunnel_dest`.
     #[serde(default)]
     pub grounded_ms: Vec<i32>,
+    /// A NET'S DESCENT (combat.NET_GROUND_ONSET = client16635_after_transition; `Projectile::ground_onset_ms`): ms the
+    /// flier inside its window (`grounded_ms`) still has to run before `in_air`'s readers take it as a ground unit; the
+    /// move pass's ground bodies meet it on the last tick of it (`body_in_air`). The window counts from the landing all
+    /// the while. Counted down with the window (state.rs `tick_status_timers`). 0 on every other entity, on a flier a
+    /// catch holds and once the descent has run; hashed only when positive. `default` and sized on load like
+    /// `grounded_ms`.
+    #[serde(default)]
+    pub ground_onset_ms: Vec<i32>,
     /// A COPY THE CLONE MADE (state.rs `materialise_clones`), or a death spawn of one: the Clone never copies it again,
     /// and its death spawns are copies (calibration spells.CLONE_DEATH_SPAWNS). False on every other entity, hashed
     /// only when set. `default` and sized on load like `tunnel_dest`.
@@ -1007,17 +1016,47 @@ impl Entities {
         }
     }
 
-    /// Is entity `i` IN THE AIR for targeting and for a hit's air filter: a flier, unless a Vines catch holds it to the
-    /// ground (`grounded_ms`; calibration spells.AIR_TO_GROUND_WINDOW). The one predicate target.rs `can_target`, spell.rs
-    /// `eligible`, combat.rs `splash` and the straight shots, and the area pull read; the walk, the collision and the
-    /// flight height keep reading `flying`. `flying` exactly on every entity no catch has grounded.
+    /// Is entity `i` IN THE AIR for targeting and for a hit's air filter: a flier, unless a Vines catch or a net holds it
+    /// to the ground (`grounded_ms`; calibration spells.AIR_TO_GROUND_WINDOW) and its descent has run (`ground_onset_ms`,
+    /// combat.NET_GROUND_ONSET). The one predicate target.rs `can_target`, spell.rs `eligible`, combat.rs `splash` and the
+    /// straight shots, and the area pull read; the walk and the flight height keep reading `flying`, and the move pass's
+    /// bodies read `body_in_air`. `flying` exactly on every entity no catch or net has grounded.
     #[inline]
     pub fn in_air(&self, i: usize) -> bool {
+        self.flying[i] && !self.grounded_after(i, 0)
+    }
+
+    /// Is entity `i`'s BODY in the air for the move pass's ground contact (movement.GROUNDED_FLIER_BODY; state.rs
+    /// `phase_path16402`, `dying_body`): `in_air`, except that a netted flier is already down on the last tick of its
+    /// descent (`ground_onset_ms` at one tick, `tick_ms`). The client's run puts its flier at height 0 one update before
+    /// the readers of its layer see it on the ground, and the bodies meet by height. On a caught flier, whose descent is
+    /// 0, the same as `in_air`.
+    #[inline]
+    pub fn body_in_air(&self, i: usize, tick_ms: i32) -> bool {
+        // PLANT (regression) net_body_waits_for_layer: the bodies meet a netted flier with the readers of its layer, one
+        // tick late.
+        #[cfg(not(clash_plant = "net_body_waits_for_layer"))]
+        let left = tick_ms;
+        #[cfg(clash_plant = "net_body_waits_for_layer")]
+        let left = {
+            let _ = tick_ms;
+            0
+        };
+        self.flying[i] && !self.grounded_after(i, left)
+    }
+
+    /// Is entity `i` inside an air-to-ground window (`grounded_ms`) with at most `left` ms of its descent to run
+    /// (`ground_onset_ms`)?
+    #[inline]
+    fn grounded_after(&self, i: usize, left: i32) -> bool {
         #[cfg(not(clash_plant = "grounding_ignored"))]
-        let grounded = self.grounded_ms.get(i).is_some_and(|&g| g > 0);
+        let grounded = self.grounded_ms.get(i).is_some_and(|&g| g > 0) && !self.ground_onset_ms.get(i).is_some_and(|&o| o > left);
         #[cfg(clash_plant = "grounding_ignored")]
-        let grounded = false; // PLANT: a caught flier stays in the air.
-        self.flying[i] && !grounded
+        let grounded = {
+            let _ = (i, left);
+            false // PLANT: a caught flier stays in the air.
+        };
+        grounded
     }
 
     /// Is entity `i` travelling UNDER the arena (a Miner's or a Goblin Drill's way to its
@@ -1031,7 +1070,8 @@ impl Entities {
     /// THE STATUS BITS of entity `i` that the entity table alone decides, as the protocol's
     /// `status_flags` column reports them (py.rs ENTITY_FIELDS): bit 0 `underground`, bit 2
     /// under ground by its own hide (`HideState::Hidden`: a Tesla with nothing to shoot), bit 9 a
-    /// flier a Vines catch holds to the ground (`flying` and not `in_air`: what targeting reads).
+    /// flier a Vines catch or a net holds to the ground (`flying` and not `in_air`: what targeting reads; a netted
+    /// flier's from the end of its descent, combat.NET_GROUND_ONSET).
     /// Bit 1, invisible to enemies, needs the ledger, the card table and the tick, so the
     /// export adds it from target.rs `invisible_at` (state.rs `view`). Each bit is the
     /// predicate the engine itself acts on, so an observation built from it reads what the
@@ -1219,6 +1259,7 @@ impl Entities {
             self.drag_idle[i] = false;
             self.tunnel_dest[i] = None;
             self.grounded_ms[i] = 0;
+            self.ground_onset_ms[i] = 0;
             self.cloned[i] = false;
             self.knock_rem[i] = Vec2::default();
             self.push_applied[i] = Vec2::default();
@@ -1348,6 +1389,7 @@ impl Entities {
             self.drag_idle.push(false);
             self.tunnel_dest.push(None);
             self.grounded_ms.push(0);
+            self.ground_onset_ms.push(0);
             self.cloned.push(false);
             self.knock_rem.push(Vec2::default());
             self.push_applied.push(Vec2::default());

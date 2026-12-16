@@ -7,11 +7,16 @@ netted flyer is a ground unit for spells.AIR_TO_GROUND_WINDOW = total_plus_both_
 the same law a Vines catch uses. The net's snare row is a full stop for 3000 ms, so the window outlives the snare by
 400 ms.
 
-WHAT THIS FILE PINS. An evolved Hunter put down beside a red Baby Dragon inside its net's reach, on both tables: from
-the tick the net lands the Dragon reports status bit 9 (`grounded`) and `clone_states`' window for exactly 68 ticks
-(3400 / 50), its `flying` column never changes, and the window is gone on the 68th. The engine before this change read
+WHAT THIS FILE PINS. An evolved Hunter put down beside a red Baby Dragon inside its net's reach, on the 16.635 table
+and both 17.456 ones: from the tick the net lands the Dragon reports `clone_states`' window for exactly 68 ticks
+(3400 / 50), its `flying` column never changes, and the window is gone on the 68th. The engine before 0.1.69 read
 `evo_net.ground_ms` into nothing (a silent drop: card.rs `RawNet` had no field for it), so a netted flyer only ever took
 the snare and stayed a flier for every ground-only attacker.
+
+THE DESCENT (calibration combat.NET_GROUND_ONSET = client16635_after_transition, shipped since RoyaleSim 0.1.72). The
+net puts the Dragon on the ground only once its row's TransitionDuration (200 ms, four ticks) and the run's two updates
+after it have gone by, so status bit 9 (`grounded`), what the next tick's targeting reads, is set from the sixth tick
+after the landing to the window's last (62 ticks). Under the old arm, landing_tick, it is set from the landing (68).
 
 THE GUARD ON THE NET'S HIT (calibration combat.NET_HIT_DODGING, a hypothesis). The 17.456 and 16.635 rows guard the
 net's hit with `ExecuteIfTrue = '!is_dodging_damage'`, so a unit in a dash's flight takes neither the snare nor the
@@ -38,14 +43,20 @@ DRAGON_AT = (4000, 17000)
 TOTAL_MS, TRANSITION_MS = 3000, 200
 WINDOW_MS = TOTAL_MS + 2 * TRANSITION_MS
 TICK_MS = 50
-TABLES = [(None, "16.635"), ("17.456", "17.456")]
+#: The ticks after the landing on which the state first shows the Dragon grounded: the transition's and the run's two.
+DESCENT = TRANSITION_MS // TICK_MS + 2
+TABLES = [(None, "16.635"), ("17.456", "17.456"), ("17.456-20261207", "17.456-20261207")]
 FILL = ["Knight", "Archer", "Giant", "Musketeer", "Minions", "Fireball", "Valkyrie"]
 
 
-def netted_scene(client: str | None, ticks: int = 260):
+def netted_scene(client: str | None, ticks: int = 260, onset: str | None = None):
     """Blue's evolved Hunter held on its point and a red Baby Dragon held in its net's reach: the Dragon's
-    (tick, window, status_flags, flying) on each tick from the net's landing on, and the battle."""
-    over = None if client is None else royalesim.client_arms(client)
+    (tick, window, status_flags, flying) on each tick from the net's landing on, and the battle. `onset` forces
+    combat.NET_GROUND_ONSET."""
+    over = {} if client is None else dict(royalesim.client_arms(client))
+    if onset is not None:
+        over["combat.NET_GROUND_ONSET"] = json.dumps(onset)
+    over = over or None
     b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over, level=11)
     ids = {r[0]: i for i, r in enumerate(json.loads(b.catalogue_json()))}
     deck = [ids[n] for n in ["Hunter", *FILL][:8]]
@@ -103,11 +114,22 @@ def test_a_netted_dragon_is_grounded_for_its_rows_window(client, label):
     log, _ = netted_scene(client)
     first = log[0]
     assert first[1] == WINDOW_MS, f"{label}: the window on the landing tick: {first}"
-    assert first[2] & GROUNDED, f"{label}: status bit 9 (grounded) on the landing tick: {first}"
     held = [i for i, row in enumerate(log) if row[1] > 0]
     assert held == list(range(WINDOW_MS // TICK_MS)), f"{label}: the window's ticks: {held}"
     assert log[WINDOW_MS // TICK_MS][1] == 0, f"{label}: the window's end: {log[WINDOW_MS // TICK_MS]}"
+    ground = [i for i, row in enumerate(log) if row[2] & GROUNDED]
+    assert ground == list(range(DESCENT, WINDOW_MS // TICK_MS)), f"{label}: the ground ticks: {ground}"
     assert all(row[3] for row in log), f"{label}: the Dragon's flying column moved"
+
+
+@pytest.mark.parametrize(("client", "label"), TABLES)
+def test_under_landing_tick_the_dragon_is_grounded_from_the_landing(client, label):
+    """combat.NET_GROUND_ONSET = landing_tick (0.1.69 to 0.1.71), the vacuity check: the same window, and status bit 9
+    from the landing tick to the window's last."""
+    log, _ = netted_scene(client, onset="landing_tick")
+    assert log[0][1] == WINDOW_MS, f"{label}: the window on the landing tick: {log[0]}"
+    ground = [i for i, row in enumerate(log) if row[2] & GROUNDED]
+    assert ground == list(range(WINDOW_MS // TICK_MS)), f"{label}: the ground ticks: {ground}"
 
 
 @pytest.mark.parametrize(("client", "label"), TABLES)

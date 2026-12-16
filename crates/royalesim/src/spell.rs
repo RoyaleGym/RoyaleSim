@@ -383,11 +383,13 @@ pub struct EffectBuffer {
     /// snapshot saved before it still loads.
     #[serde(default)]
     pub pancakes: Vec<EntityId>,
-    /// Fliers a catch holds to the ground this tick, (victim, window ms) (the Vines; `catch`). Drained in Resolve by
-    /// `state.rs apply_effects`, which sets the survivor's `grounded_ms`. Empty in every battle with no Vines. `default`
-    /// so a snapshot saved before it still loads.
+    /// Fliers a catch or a net holds to the ground this tick, (victim, window ms, descent ms): the Vines' `catch`, whose
+    /// descent is 0, and an Evo Hunter's net (combat.rs `step_projectiles`), whose descent is
+    /// `Projectile::ground_onset_ms`. Drained in the same tick's Resolve by `state.rs apply_effects`, which sets the
+    /// survivor's `grounded_ms` and `ground_onset_ms`, so it is empty in every save. `default` so a snapshot saved before
+    /// it still loads.
     #[serde(default)]
-    pub grounds: Vec<(EntityId, i32)>,
+    pub grounds: Vec<(EntityId, i32, i32)>,
 }
 
 /// The caster's forward axis: +1 for Blue (toward high y), -1 for Red.
@@ -1784,6 +1786,7 @@ fn strike(ctx: &SpellCtx, team: Team, card: u16, level: i32, damage: i32, def: &
         doom_eta: None,
         push: None,
         ground_ms: 0,
+        ground_onset_ms: 0,
         net_guard: false,
         no_deflect: false,
         tag: ObjTag::OTHER,
@@ -1859,6 +1862,7 @@ fn launch_hop(ctx: &SpellCtx, team: Team, card: u16, level: i32, hd: &crate::car
         doom_eta: None,
         push: None,
         ground_ms: 0,
+        ground_onset_ms: 0,
         net_guard: false,
         no_deflect: false,
         tag: ObjTag::OTHER,
@@ -2036,7 +2040,7 @@ fn catch(ctx: &SpellCtx, team: Team, card: u16, level: i32, def: &StrikeDef, sel
     }
     deliver(ctx, card, level, id, snare, !sel.filter.skip_hidden, fx);
     if let (true, Some(g)) = (e.flying[v], sel.ground) {
-        fx.grounds.push((id, g.window_ms(ctx.calib.air_to_ground_window)));
+        fx.grounds.push((id, g.window_ms(ctx.calib.air_to_ground_window), 0));
     }
 }
 
