@@ -393,8 +393,8 @@ def test_every_evolution_of_the_table_loads(over, file_name, embedded, count):
     b.reset(9, [deck, deck], 0, 100, [10000, 10000], None, [], forms=[[1, 0, 0, 0, 0, 0, 0, 0], []])
 
 
-#: The nine arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69: the first two; 0.1.71: the
-#: other seven); tests/test_client_arms.py pins them one by one.
+#: The arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69: the first two; 0.1.71: the next
+#: seven; 0.1.72: the heroes'); tests/test_client_arms.py pins them one by one.
 MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "combat.LOST_TARGET_SHOT": "client172612006_kept_point",
     "combat.STRAIGHT_SHOT_RANGE_END": "client172612006_spark_aim_tested",
@@ -405,6 +405,20 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "status.LEVEL_SET_HEAL_ORDER": "client172612006_rescale_then_heal",
     "targeting.PROJECTILE_HOLD_SCOPE": "client172612006_hit_started",
     "spawner.SPAWNED_FIRST_STEP": "client172612006_births_unseen",
+    "status.ARC_PULL_CLOCK": "client172612006_first_step_on_start",
+    "status.ARC_PULL_LANDING": "client172612006_even_ring_by_claim",
+    "collision.ARC_PULL_CONTACT": "client172612006_out_through_landing_plus_1",
+    "targeting.KEEP_TARGET_CAST_SEARCH": "client172612006_no_search",
+    "formation.EXPLICIT_OFFSETS_FRAME": "client172612006_left_lane_x_mirror_both_seats",
+    "status.SQUAD_MEMBER_CAST": "client172612006_next_tick",
+    "spells.ATTACHED_AREA_TIMING": "client172612006_every_tick_too",
+    "combat.SIEGE_ENTRY_PICK": "client172612006_again_on_new_target",
+    "status.LEVEL_SET_PHASE": "client16635_after_hits",
+    "status.DAMAGE_MULTIPLIER_LAST_TICK": "client172612006_off",
+    "combat.SURGE_END_WITHOUT_RECOVERY": "client172612006_swing_kept",
+    "combat.WARP_WALK_STEP": "client172612006_ordinary_walk",
+    "combat.WARP_RETURN_FREE": "client172612006_ordinary_walk",
+    "combat.WARP_RETURN_START": "client172612006_tick_later",
 }.items()}
 
 

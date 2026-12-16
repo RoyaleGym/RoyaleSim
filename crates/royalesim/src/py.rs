@@ -3733,11 +3733,12 @@ fn card_table_source() -> PyResult<String> {
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S SETUP (client_arms.rs `client_overrides`): a dict of
 /// `section.KEY` -> JSON value to pass as a Battle's `calibration_overrides`. "16.635" (or any "16.635.<build>") gives
 /// {}: the ledger is that client's. "17.456" (or any "17.456.<build>") gives its table, the pulse arm its per-hit
-/// buffs need (cards.CARD_TABLE = client172612006, status.BUFF_PULSE_AMOUNT = per_pulse) and the nine arms measured on
+/// buffs need (cards.CARD_TABLE = client172612006, status.BUFF_PULSE_AMOUNT = per_pulse) and the arms measured on
 /// that client (client_arms.rs CLIENT_17456_MEASURED: combat.LOST_TARGET_SHOT = client172612006_kept_point,
-/// combat.STRAIGHT_SHOT_RANGE_END = client172612006_spark_aim_tested and, from 0.1.71, the seven after them; the
-/// ledger itself ships the client's spells.BARRAGE_DROP_LAG = one_update); "17.456-20261207" gives the table of that
-/// client's Season 90 content (2026-12-07) (client172612006_20261207) with per_pulse and the same nine arms. The older
+/// combat.STRAIGHT_SHOT_RANGE_END = client172612006_spark_aim_tested and, from 0.1.71, the seven after them; and from
+/// 0.1.72 the heroes' CLIENT_17456_HEROES; the ledger itself ships the client's spells.BARRAGE_DROP_LAG = one_update);
+/// "17.456-20261207" gives the table of that client's Season 90 content (2026-12-07) (client172612006_20261207) with
+/// per_pulse and the same arms. The older
 /// clients ("15.535.29", "16.402") are a ValueError naming the release that removed their mechanics; so is any other
 /// client, naming the known ones.
 #[pyfunction]

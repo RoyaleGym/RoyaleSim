@@ -212,7 +212,7 @@ ValueError naming `EVO_CHAMPION_SLOT_TRANSFORM_ENABLED`.
 RoyaleSim 0.1.62: `client_arms("15.535.29")` and `client_arms("16.402")` raise ValueError, and so does an override
 that names a removed value whose engine branch is gone (the error names the value that remains).
 `client_arms("16.635")` is `{}`. `client_arms("17.456")` selects the 17.456 client's table, the pulse arm its
-per-hit buffs need and the nine arms measured on that client's battles:
+per-hit buffs need and the arms measured on that client's battles:
 
 - `combat.LOST_TARGET_SHOT = "client172612006_kept_point"`: a Firecracker's swing that lost its target keeps going
   when another unit takes the target's slot, and shoots and recoils from the point the target held;
@@ -231,9 +231,27 @@ per-hit buffs need and the nine arms measured on that client's battles:
 - `targeting.PROJECTILE_HOLD_SCOPE = "client172612006_hit_started"`: a ranged troop holds a target just past its reach
   only once its hit has started;
 - `spawner.SPAWNED_FIRST_STEP = "client172612006_births_unseen"`: a unit made during a tick is not pushed on its first
-  frame by another unit made on the same tick.
+  frame by another unit made on the same tick;
+- the Barbarian King's pull: `status.ARC_PULL_CLOCK = "client172612006_first_step_on_start"`,
+  `status.ARC_PULL_LANDING = "client172612006_even_ring_by_claim"` and
+  `collision.ARC_PULL_CONTACT = "client172612006_out_through_landing_plus_1"`;
+- `targeting.KEEP_TARGET_CAST_SEARCH = "client172612006_no_search"`: a hero whose button keeps its target takes no
+  other one while it casts;
+- the Evo Archer Queen's Rangers: `formation.EXPLICIT_OFFSETS_FRAME =
+  "client172612006_left_lane_x_mirror_both_seats"` and `status.SQUAD_MEMBER_CAST = "client172612006_next_tick"`;
+- `spells.ATTACHED_AREA_TIMING = "client172612006_every_tick_too"`: a Hero Ice Golem's slow lasts one tick longer;
+- `combat.SIEGE_ENTRY_PICK = "client172612006_again_on_new_target"`: a Hero Bowler's siege picks its near or far shell
+  again when its target changes in mid-swing;
+- `status.LEVEL_SET_PHASE = "client16635_after_hits"`: a Hero Mini P.E.K.K.A.'s level-up waits for that tick's hits;
+- `status.DAMAGE_MULTIPLIER_LAST_TICK = "client172612006_off"`: a Hero Berserker's hit on her rage's last tick deals
+  her plain damage;
+- `combat.SURGE_END_WITHOUT_RECOVERY = "client172612006_swing_kept"`: a Hero Electro Wizard's swing runs on when his
+  surge ends;
+- a Hero Mega Minion's warp: `combat.WARP_WALK_STEP` and `combat.WARP_RETURN_FREE =
+  "client172612006_ordinary_walk"`, and `combat.WARP_RETURN_START = "client172612006_tick_later"`.
 
-The first two came in RoyaleSim 0.1.69, the other seven in 0.1.71. Its other mechanics are the ledger's. Since 0.1.72
+The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71 and the heroes' in 0.1.72. Its other mechanics are the
+ledger's. Since 0.1.72
 the ledger ships `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` itself, so the 16.635 table runs
 that arm too; the list still names it. `client_arms("17.456-20261207")` does the same with the table of that client's
 Season 90 content (2026-12-07).
@@ -257,7 +275,7 @@ those two tables also needs `"placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS": "refus
 |---|---|
 | `royalesim.data_dir()` | The folder with the engine's data files: calibration, arena and card table. |
 | `royalesim.card_table_source()` | Where the default card table comes from: `"embedded"` for an installed wheel, or `"file:<path>"` in a source checkout. |
-| `royalesim.client_arms(client)` | The `calibration_overrides` that run one client's setup: `"16.635"` (`{}`), `"17.456"` (its card table, `per_pulse` and the nine arms measured on that client), `"17.456-20261207"` (the table of its Season 90 content (2026-12-07), `per_pulse` and the same nine arms). |
+| `royalesim.client_arms(client)` | The `calibration_overrides` that run one client's setup: `"16.635"` (`{}`), `"17.456"` (its card table, `per_pulse` and the arms measured on that client), `"17.456-20261207"` (the table of its Season 90 content (2026-12-07), `per_pulse` and the same arms). |
 | `Battle.provenance()` | The commit the engine was built from, and whether that tree was clean. |
 | `DEPLOY_REASONS` | Names for the reason codes a command returns. |
 | `ENTITY_FIELDS` | Names for the values in each unit's row of `state_json()`, in order. |

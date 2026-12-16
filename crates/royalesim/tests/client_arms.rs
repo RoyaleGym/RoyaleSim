@@ -5,10 +5,10 @@
 //!   2. the older clients (15.535, 16.402, any build of either) are refused, the error naming the release that removed
 //!      their mechanics and the client the engine models;
 //!   3. any other name is refused, the error naming the known client;
-//!   4. "17.456" and any 17.456 build select that client's table, the pulse arm its per-hit buffs need and the nine
-//!      arms measured on that client;
+//!   4. "17.456" and any 17.456 build select that client's table, the pulse arm its per-hit buffs need and the arms
+//!      measured on that client: the nine and the heroes' fourteen;
 //!   5. "17.456-20261207", exactly, selects the table of that client's Season 90 content (2026-12-07), per_pulse and the
-//!      same nine arms, ahead of the "17.456" branch, which keeps its own table for "17.456" and every
+//!      same arms, ahead of the "17.456" branch, which keeps its own table for "17.456" and every
 //!      "17.456.<digits>" build; every error that lists the known clients names it;
 //!   6. THE ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.69 and 0.1.71): a battle built from either 17.456 client's
 //!      overrides runs every one of the nine (combat.LOST_TARGET_SHOT = client172612006_kept_point,
@@ -17,7 +17,8 @@
 //!      combat.RETARGET_WAIT_WHILE_HELD = client172612006_hold_first_at_loss, actions.SUB_TICK_DELAY_ROUNDING =
 //!      client172612006_made_next_tick, status.LEVEL_SET_HEAL_ORDER = client172612006_rescale_then_heal,
 //!      targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started, spawner.SPAWNED_FIRST_STEP =
-//!      client172612006_births_unseen), status.LEVEL_SET_PHASE stays the ledger's, and the shipped ledger (the 16.635
+//!      client172612006_births_unseen) and the heroes' fourteen (RoyaleSim 0.1.72: `HEROES`, client_arms.rs
+//!      `CLIENT_17456_HEROES`), each shipped at its older value, and the shipped ledger (the 16.635
 //!      client's, "16.635"'s empty overrides) keeps the shipped value of every one of the nine keys, which for
 //!      combat.STRAIGHT_SHOT_RANGE_END is the same client172612006_spark_aim_tested since RoyaleSim 0.1.72 (the ledger
 //!      ships it for the 16.635 client too);
@@ -30,7 +31,8 @@
 //!      (level_set_rescales_first), the hold's cycle test (troop_hold_needs_hit_started) and the hidden births
 //!      (first_update_hides_births).
 //!
-//! PLANTS: client17456_measured_arms_dropped (client_arms.rs `client_overrides`: the 17.456 overrides leave the nine
+//! PLANTS: client17456_heroes_arms_dropped (client_arms.rs `client_overrides`: they leave the heroes' keys out) turns 4, 5 and 6
+//! red; client17456_measured_arms_dropped (client_arms.rs `client_overrides`: the 17.456 overrides leave the nine
 //! measured keys out) turns 4, 5, 6 and 7 red; client17456_season90_table_left_out (state.rs
 //! `CardTable::is_client_17456` leaves the Season 90 table out) turns 7 red; spark_aim_untested (state.rs
 //! `Calib::spark_aim_tested`) turns 6 red.
@@ -38,9 +40,11 @@
 use royalesim::client_arms::{client_overrides, CLIENT, CLIENT_17456, CLIENT_17456_20261207};
 use royalesim::removed_arms::ARMS_REMOVED_IN;
 use royalesim::state::{
-    BarrageDropLag, BarrageLandingPhase, Calib, CardTable, LevelSetHealOrder, LevelSetPhase, LostTargetShot, ProjectileHoldScope,
-    RetargetWaitWhileHeld, ScheduledUnitFirstUpdate, SpawnedFirstStep, SpellAsDeployNoDeployCells, StraightShotRangeEnd,
-    SubTickDelayRounding,
+    ArcPullClock, ArcPullContact, ArcPullLanding, AttachedAreaTiming, BarrageDropLag, BarrageLandingPhase, Calib, CardTable,
+    DamageMultiplierLastTick, ExplicitOffsetsFrame, KeepTargetCastSearch, LevelSetHealOrder, LevelSetPhase, LostTargetShot,
+    ProjectileHoldScope, RetargetWaitWhileHeld, ScheduledUnitFirstUpdate, SiegeEntryPick, SpawnedFirstStep,
+    SpellAsDeployNoDeployCells, SquadMemberCast, StraightShotRangeEnd, SubTickDelayRounding, SurgeEndWithoutRecovery,
+    WarpReturnFree, WarpReturnStart, WarpWalkStep,
 };
 
 /// The nine keys measured on client 17.456 and the arms its overrides select, written out here (not read from
@@ -57,10 +61,30 @@ const MEASURED: [(&str, &str); 9] = [
     ("spawner.SPAWNED_FIRST_STEP", "\"client172612006_births_unseen\""),
 ];
 
-/// A 17.456 setup's table and pulse arm, then the nine measured arms.
+/// The heroes' keys measured on client 17.456 (RoyaleSim 0.1.72), each with its arm and the value the ledger ships, written
+/// out here for the same reason.
+const HEROES: [(&str, &str, &str); 14] = [
+    ("status.ARC_PULL_CLOCK", "\"client172612006_first_step_on_start\"", "claim_first_update_first_step_after_start"),
+    ("status.ARC_PULL_LANDING", "\"client172612006_even_ring_by_claim\"", "ring_toward_start"),
+    ("collision.ARC_PULL_CONTACT", "\"client172612006_out_through_landing_plus_1\"", "as_stunned"),
+    ("targeting.KEEP_TARGET_CAST_SEARCH", "\"client172612006_no_search\"", "searches"),
+    ("formation.EXPLICIT_OFFSETS_FRAME", "\"client172612006_left_lane_x_mirror_both_seats\"", "owner_frame_negated_side1_left_lane_x_mirror"),
+    ("status.SQUAD_MEMBER_CAST", "\"client172612006_next_tick\"", "press_path"),
+    ("spells.ATTACHED_AREA_TIMING", "\"client172612006_every_tick_too\"", "client16402_offsetless_first_update"),
+    ("combat.SIEGE_ENTRY_PICK", "\"client172612006_again_on_new_target\"", "at_swing_start"),
+    ("status.LEVEL_SET_PHASE", "\"client16635_after_hits\"", "status_phase"),
+    ("status.DAMAGE_MULTIPLIER_LAST_TICK", "\"client172612006_off\"", "counts"),
+    ("combat.SURGE_END_WITHOUT_RECOVERY", "\"client172612006_swing_kept\"", "swing_dropped"),
+    ("combat.WARP_WALK_STEP", "\"client172612006_ordinary_walk\"", "client16402_walk_to_scanned_target"),
+    ("combat.WARP_RETURN_FREE", "\"client172612006_ordinary_walk\"", "held"),
+    ("combat.WARP_RETURN_START", "\"client172612006_tick_later\"", "client16402_next_tick"),
+];
+
+/// A 17.456 setup's table and pulse arm, then the nine measured arms and the heroes'.
 fn setup(table: &'static str) -> Vec<(&'static str, &'static str)> {
     let mut want = vec![("cards.CARD_TABLE", table), ("status.BUFF_PULSE_AMOUNT", "\"per_pulse\"")];
     want.extend(MEASURED);
+    want.extend(HEROES.map(|(k, v, _)| (k, v)));
     want
 }
 
@@ -86,7 +110,7 @@ fn the_17456_client_selects_its_table_and_per_pulse() {
     for name in ["17.456", "17.456.261206"] {
         let o = client_overrides(name).expect(name);
         let want = setup("\"client172612006\"");
-        assert_eq!(o.len(), 11, "{name}: the table, per_pulse and nine measured arms: {o:?}");
+        assert_eq!(o.len(), 25, "{name}: the table, per_pulse, the nine measured arms and the heroes' fourteen: {o:?}");
         assert_eq!(o.len(), want.len(), "{name}: {o:?}");
         for (k, v) in want {
             assert_eq!(o.get(k).map(String::as_str), Some(v), "{name}: {k}");
@@ -104,7 +128,7 @@ fn the_17456_20261207_client_selects_its_own_table_and_per_pulse() {
     assert_eq!(CLIENT_17456_20261207, "17.456-20261207");
     let o = client_overrides("17.456-20261207").expect("17.456-20261207");
     let want = setup("\"client172612006_20261207\"");
-    assert_eq!(o.len(), 11, "the table, per_pulse and nine measured arms: {o:?}");
+    assert_eq!(o.len(), 25, "the table, per_pulse, the nine measured arms and the heroes' fourteen: {o:?}");
     assert_eq!(o.len(), want.len(), "{o:?}");
     for (k, v) in want {
         assert_eq!(o.get(k).map(String::as_str), Some(v), "{k}");
@@ -113,7 +137,7 @@ fn the_17456_20261207_client_selects_its_own_table_and_per_pulse() {
     for name in ["17.456", "17.456.261206", "17.456.20261207"] {
         let o = client_overrides(name).expect(name);
         assert_eq!(o.get("cards.CARD_TABLE").map(String::as_str), Some("\"client172612006\""), "{name}");
-        assert_eq!(o.len(), 11, "{name}: {o:?}");
+        assert_eq!(o.len(), 25, "{name}: {o:?}");
     }
     // the name is exact
     for bad in ["17.456-20261207.1", "17.456-2026120", "17.456-", "17.456-20261208", " 17.456-20261207"] {
@@ -168,8 +192,29 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_keeps
         assert_eq!(calib.spell_as_deploy_no_deploy_cells, SpellAsDeployNoDeployCells::Client16635CanPlaceOnBuildings, "{name}");
         assert!(calib.spell_no_deploy_cells_open() && calib.spark_aim_tested(), "{name}: the arms gated on client 16.635's tables act here too");
         assert!(!o.contains_key("placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS"), "{name}: {o:?}");
-        // The level set's phase is not one of the nine: it stays the ledger's.
-        assert_eq!(calib.level_set_phase, Calib::shipped().level_set_phase, "{name}: status.LEVEL_SET_PHASE");
+        // The heroes' arms: each on, none of them the ledger's.
+        assert_eq!(calib.arc_pull_clock, ArcPullClock::Client172612006FirstStepOnStart, "{name}");
+        assert_eq!(calib.arc_pull_landing, ArcPullLanding::Client172612006EvenRingByClaim, "{name}");
+        assert_eq!(calib.arc_pull_contact, ArcPullContact::Client172612006OutThroughLandingPlus1, "{name}");
+        assert_eq!(calib.keep_target_cast_search, KeepTargetCastSearch::Client172612006NoSearch, "{name}");
+        assert_eq!(calib.explicit_offsets_frame, ExplicitOffsetsFrame::Client172612006LeftLaneXMirrorBothSeats, "{name}");
+        assert_eq!(calib.squad_member_cast, SquadMemberCast::Client172612006NextTick, "{name}");
+        assert_eq!(calib.attached_area_timing, AttachedAreaTiming::Client172612006EveryTickToo, "{name}");
+        assert_eq!(calib.siege_entry_pick, SiegeEntryPick::Client172612006AgainOnNewTarget, "{name}");
+        assert_eq!(calib.level_set_phase, LevelSetPhase::Client16635AfterHits, "{name}");
+        assert_eq!(calib.damage_multiplier_last_tick, DamageMultiplierLastTick::Client172612006Off, "{name}");
+        assert_eq!(calib.surge_end_without_recovery, SurgeEndWithoutRecovery::Client172612006SwingKept, "{name}");
+        assert_eq!(calib.warp_walk_step, WarpWalkStep::Client172612006OrdinaryWalk, "{name}");
+        assert_eq!(calib.warp_return_free, WarpReturnFree::Client172612006OrdinaryWalk, "{name}");
+        assert_eq!(calib.warp_return_start, WarpReturnStart::Client172612006TickLater, "{name}");
+    }
+    let text = royalesim::py::EMBEDDED_CALIBRATION_JSON;
+    let shipped: serde_json::Value = serde_json::from_str(text).expect("the ledger is JSON");
+    for (key, arm, old) in HEROES {
+        let (section, name) = key.split_once('.').expect("section.KEY");
+        assert_eq!(shipped[section][name]["value"], old, "{key}: the shipped value");
+        let candidates = shipped[section][name]["candidates"].as_array().expect("its candidates");
+        assert!(candidates.iter().any(|c| c == arm.trim_matches('"')), "{key}: {arm} is a candidate: {candidates:?}");
     }
     let ledger = client_overrides("16.635").expect("16.635");
     for calib in [Calib::shipped(), Calib::shipped_with_overrides(&ledger).expect("16.635").0] {

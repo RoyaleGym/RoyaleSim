@@ -86,11 +86,12 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 9] = [
 ///     hers (formation.EXPLICIT_OFFSETS_FRAME, status.SQUAD_MEMBER_CAST);
 ///   - a Hero Ice Golem's slow lives to its area's last update (spells.ATTACHED_AREA_TIMING);
 ///   - a Hero Bowler's siege picks its entry again on a new target (combat.SIEGE_ENTRY_PICK);
+///   - a Hero Mini P.E.K.K.A.'s level set waits for its tick's hits (status.LEVEL_SET_PHASE, measured on client 16.635 too);
 ///   - a Hero Berserker's rage scales no hit on its last tick (status.DAMAGE_MULTIPLIER_LAST_TICK);
 ///   - the end of a Hero Electro Wizard's surge keeps the swing in flight (combat.SURGE_END_WITHOUT_RECOVERY);
 ///   - a Hero Mega Minion's warp, out and back, carries his ordinary step, and his return starts a tick later
 ///     (combat.WARP_WALK_STEP, combat.WARP_RETURN_FREE, combat.WARP_RETURN_START).
-pub const CLIENT_17456_HEROES: [(&str, &str); 13] = [
+pub const CLIENT_17456_HEROES: [(&str, &str); 14] = [
     ("status.ARC_PULL_CLOCK", "\"client172612006_first_step_on_start\""),
     ("status.ARC_PULL_LANDING", "\"client172612006_even_ring_by_claim\""),
     ("collision.ARC_PULL_CONTACT", "\"client172612006_out_through_landing_plus_1\""),
@@ -99,6 +100,7 @@ pub const CLIENT_17456_HEROES: [(&str, &str); 13] = [
     ("status.SQUAD_MEMBER_CAST", "\"client172612006_next_tick\""),
     ("spells.ATTACHED_AREA_TIMING", "\"client172612006_every_tick_too\""),
     ("combat.SIEGE_ENTRY_PICK", "\"client172612006_again_on_new_target\""),
+    ("status.LEVEL_SET_PHASE", "\"client16635_after_hits\""),
     ("status.DAMAGE_MULTIPLIER_LAST_TICK", "\"client172612006_off\""),
     ("combat.SURGE_END_WITHOUT_RECOVERY", "\"client172612006_swing_kept\""),
     ("combat.WARP_WALK_STEP", "\"client172612006_ordinary_walk\""),

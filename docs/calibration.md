@@ -70,7 +70,7 @@ equally well checked.
 
 A re-read on 2026-09-22 went through 24 entries against the corpus, of the 148 the ledger held
 that day. The ledger has grown since. Counted against it today, the re-read
-went through 24 of the 779 entries. It moved no status and no value. What it turned up was in
+went through 24 of the 784 entries. It moved no status and no value. What it turned up was in
 the evidence the statuses rest on: 42 places where a cited number, recording name or piece of
 arithmetic does not hold. Take that as a reason to re-derive, not as 42 established defects.
 Only a handful of the 42 have since been recomputed by hand, and one of those did not survive
@@ -83,21 +83,21 @@ pinned by 34 members over 17 clean groups, the two seats' back-edge bounds are a
 rather than half a row, side 1's river bound is one native unit looser than the rotation rather
 than tighter, and side 0's range is pinned by nothing at all, which the entry now says.
 
-755 entries have not been re-read. So, concretely (every count on this page comes from
+760 entries have not been re-read. So, concretely (every count on this page comes from
 `python tools/ledger_census.py`, and `tests/test_ledger_census.py` fails when the page and the
 ledger disagree, because these figures went stale twice in one afternoon before that gate existed):
 
 - **The status on a key is worth trusting.** No status moved in the re-read.
 - **The shape of an entry is worth trusting where a judgement was made, but it is not
-  universal, so check rather than assume.** All 779 carry a status. That 779 counts TOP-LEVEL
+  universal, so check rather than assume.** All 784 carry a status. That 784 counts TOP-LEVEL
   entries; one further entry, `pathfinding.PATHFINDING_COSTS.application`, is nested inside
-  another and carries its own `measured` status, so counting every status in the file gives 780
-  and 643 measured. The tools agree on 779 by convention, and the convention undercounts by one. 720 name the rivals the
-  value was chosen against and 526 state what would move it, and 505 do both. The gap is mostly
+  another and carries its own `measured` status, so counting every status in the file gives 785
+  and 659 measured. The tools agree on 784 by convention, and the convention undercounts by one. 725 name the rivals the
+  value was chosen against and 531 state what would move it, and 510 do both. The gap is mostly
   the 30 `datamined` keys, where the number was read out of a shipped table and no choice was
   made, so a candidate list would be a category error; those carry a vintage and an engine
   contract instead, which is the right shape for them. But the gap is not only those. 26 of
-  the 642 `measured` entries name no rival at all, and 13 of those state no promotion criterion
+  the 658 `measured` entries name no rival at all, and 13 of those state no promotion criterion
   either. This file's rule is that evidence is discrimination and never origin. A measured key
   with no candidate list has therefore recorded nothing that it was discriminated against. Some
   are harmless (`time.TICK_MS` has no plausible rival). `pathfinding.PATH_GOAL_RULE` and
@@ -159,7 +159,15 @@ they also run seven more arms measured on that client (`client_arms.rs` `CLIENT_
 battles read 0.9709 within 250 and 0.9821 hit points exact, the first divergence later in three and
 earlier in none; on 42 recorded 17.456 battles the last four of them took the pool from 0.9159 / 0.9552
 (the first five arms) to 0.9363 / 0.9665, no first divergence earlier. The four that read the table
-act only on the two 17.456 tables (`CardTable::is_client_17456`). Every one of these nine keys but
+act only on the two 17.456 tables (`CardTable::is_client_17456`). Since RoyaleSim 0.1.72 both setups also run the
+arms of the champions and heroes recorded on that client (`client_arms.rs` `CLIENT_17456_HEROES`): the Barbarian
+King's pull (`status.ARC_PULL_CLOCK`, `status.ARC_PULL_LANDING`, `collision.ARC_PULL_CONTACT`), the casts that keep
+their target (`targeting.KEEP_TARGET_CAST_SEARCH`), the Evo Archer Queen's Rangers
+(`formation.EXPLICIT_OFFSETS_FRAME`, `status.SQUAD_MEMBER_CAST`), the Hero Ice Golem's slow
+(`spells.ATTACHED_AREA_TIMING`), the Hero Bowler's siege (`combat.SIEGE_ENTRY_PICK`), the Hero Mini P.E.K.K.A.'s
+level set (`status.LEVEL_SET_PHASE`), the Hero Berserker's rage (`status.DAMAGE_MULTIPLIER_LAST_TICK`), the Hero
+Electro Wizard's surge (`combat.SURGE_END_WITHOUT_RECOVERY`) and the Hero Mega Minion's warp (`combat.WARP_WALK_STEP`,
+`combat.WARP_RETURN_FREE`, `combat.WARP_RETURN_START`); the ledger ships each key's older value. Every one of the first nine keys but
 `combat.STRAIGHT_SHOT_RANGE_END` (see below) still ships the 16.635 client's older value, so those eight
 move no 16.635 battle, and each entry's `meaning` records the 17.456 arm. A key that acts only on the 17.456.261210 content ships its 17.456 reading instead, and
 the client arms leave it out: since RoyaleSim 0.1.71 `spells.BARRAGE_DROP_LAG` ships `one_update`, so
@@ -192,7 +200,7 @@ Everything below is at `guess`, `hypothesis`, `community` or `datamined`-but-unv
 engine runs on a placeholder for these, so the behaviour it produces is not evidence about the
 real game. Each row names what a recording would have to show. The ledger is the authority; this
 table is a reading guide over it, and a key's own `status` and `promotion_rules` win where the two
-disagree. Of the 779 top-level keys with a status, 642 are `measured`; one more entry, nested inside another, is measured too (780 in all).
+disagree. Of the 784 top-level keys with a status, 658 are `measured`; one more entry, nested inside another, is measured too (785 in all).
 
 | Key | Value today | Status | Settled by |
 |---|---|---|---|
@@ -215,8 +223,8 @@ disagree. Of the 779 top-level keys with a status, 642 are `measured`; one more 
 | `transform.HEALTH_TRIGGER_COMPARE` | `at_or_below` | guess, LOW | a hit that brings a Goblin Demolisher to exactly 650 of its 1300 hp |
 | `parry.SAME_TICK_PICK` | `first_created_attacker` | guess, LOW | two melee hits landing on one tick on a ready Ronin (a swarm's first contact) |
 | `parry.READY_AT` | `spawn` | guess, LOW | a melee hit on a Ronin within its first 20 ticks, while it deploys |
-| The Barbarian King's nine keys (client 17.456): `combat.ARC_PULL_TRIGGER`, `status.ARC_PULL_CLOCK`, `status.ARC_PULL_PATH`, `status.ARC_PULL_LANDING`, `status.ARC_PULL_BUILDINGS`, `targeting.ARC_PULL_FLIGHT_TARGETABILITY`, `spells.OFFSET_ONE_HIT_AREA`, `actions.RAGE_QUEST_COUNT`, and from the 17.456.261210 content `status.NO_ATTACK_BUFF` | the readings the 17.456 rows and the measured champions argue for; each is one arm, its rivals listed. `NO_ATTACK_BUFF` is `client17456_swing_cleared_load_runs`: the special stun his pull gives Sparky and the Evo Inferno Dragon (no HitSpeedMultiplier, NO_ATTACK among its tags) is no stun, so they keep their load and their count, and their swing is dropped each tick while it lasts, their target kept and their load timer running, as a reference engine reads the tag | hypothesis, LOW | a 17.456 capture of a press and of a rage quest, and of a pull taking a Sparky or an Evo Inferno Dragon; each key's `promotion_rules` names the frame |
-| The Evo Archer Queen's five keys (the 17.456 client's Season 90 table alone): `combat.SQUAD_CLOAK_TRIGGER`, `formation.MEMBER_DELAY_LIST`, `status.SQUAD_MEMBER_CAST`, `targeting.CLOAK_AREA_DAMAGE`, `match.EVO_CHAMPION_SLOT` | `early_trigger` (her group on P + 0, the three cloaks on P + 4), `deploy_stagger` (her Rangers leave their deploys 100 and 200 ms after her), `press_path` (each Ranger's button a free press, its cloak 4 ticks after its own cast's first frame), `lands` (the rows argue for `row_flag`; kept as the engine's one rule for every buff-invisible carrier), `one_more_special` (beside an evolved champion one more evolution, hero or champion); each is one arm, its rivals listed | hypothesis, LOW | a capture of the Season 90 content's Evo Archer Queen played and pressed, an area on a cloaked Ranger, and the client's deck builder; each key's `promotion_rules` names the frame |
+| Three of the Barbarian King's keys (client 17.456): `targeting.ARC_PULL_FLIGHT_TARGETABILITY`, `actions.RAGE_QUEST_COUNT`, and from the 17.456.261210 content `status.NO_ATTACK_BUFF` | the readings the 17.456 rows and the measured champions argue for; each is one arm, its rivals listed (his pull's other keys are measured on that client). `NO_ATTACK_BUFF` is `client17456_swing_cleared_load_runs`: the special stun his pull gives Sparky and the Evo Inferno Dragon (no HitSpeedMultiplier, NO_ATTACK among its tags) is no stun, so they keep their load and their count, and their swing is dropped each tick while it lasts, their target kept and their load timer running, as a reference engine reads the tag | hypothesis, LOW | a 17.456 capture of a rage quest, of a carried unit held by a ground-only attacker other than the King, and of a pull taking a Sparky or an Evo Inferno Dragon; each key's `promotion_rules` names the frame |
+| `match.EVO_CHAMPION_SLOT` (the 17.456 client's Season 90 table alone; the Evo Archer Queen's other keys are measured) | `one_more_special`: beside an evolved champion one more evolution, hero or champion | hypothesis, LOW | the client's deck builder; the key's `promotion_rules` names it |
 | `spawner.ICE_CUBE_TWO_CLOCKS` (the 17.456.261210 content on) | `client17456_kill_from_creation_drain_from_deploy_end`: the Hero Ice Wizard's cube is killed 4500 ms after its creation (its interval's ActionKill) and drains its 32 hitpoints over its row's 3450 ms LifeTime from the end of its deploy; both take it 90 ticks after its creation on the engine's clock, and its freeze leaves no slow. Its rival `one_clock_row_lifetime` (the kill on the LifeTime too) is listed | hypothesis, LOW | a 17.456.261210 capture of a cube left alone: its hitpoints on each tick and the tick it is gone, and its victims' first steps |
 | `combat.NET_GROUND_ONSET` | `client16635_after_transition`: an Evo Hunter's net makes the flier it lands on a ground unit only once its ActionAirToGround has run its TransitionDuration (200 ms on the 16.635 and 17.456 tables, read off its row) and turned to its hold, so ground bodies meet it from the landing + 6 and targeting takes it from the landing + 7, as the reference engine runs the row. The client's recorded Vines catches of a flier (the same action at 50 ms, 2 of 2) bear that run's timing out. Its rival `landing_tick` (0.1.69 to 0.1.71) is listed | hypothesis, MEDIUM | a recorded battle with a netted flier that lives seven ticks past the landing: the first tick a ground body pushes it and the first a ground-only attacker takes it |
 | `spells.AIR_TO_GROUND_WINDOW`, the net's part | `total_less_transition_plus_run`: a Vines catch or an Evo Hunter's net holds its flier to the ground for its action's TotalDuration less one TransitionDuration, plus three ticks. For the Vines that is the measured 42 ticks, let go on the 43rd (client 15.535.29, 2 runs); for the net it is 59, let go on the 60th, as the reference engine runs the row, and no recording shows it. Its rival `total_plus_both_transitions` (to 0.1.71) gives the Vines the same 42 and the net 68; `total_duration` is refuted on the Vines | measured for the Vines (LOW), not for the net (MEDIUM) | a recorded battle with a netted flier that lives 60 ticks past the landing: the tick a ground-only attacker lets it go |

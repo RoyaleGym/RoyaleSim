@@ -45,6 +45,29 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   counts from the catch and ends where it did. It acts on the 16.635 and 17.456 tables only, and a save made by 0.1.71
   plays on at `catch_tick`.
 
+- `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` run fourteen more arms, the champions' and heroes'
+  play on client 17.456. The ledger ships each key's older value, so the 16.635, 16.402 and 15.535.29 tables play as before:
+  - the Barbarian King's pull (`status.ARC_PULL_CLOCK`, `status.ARC_PULL_LANDING`, `collision.ARC_PULL_CONTACT`, the last
+    one new): the units he pulls move a tick earlier, land spaced evenly on a ring 0.8 tiles around its centre, the closest
+    on the arena's +x side and the rest round from there, and nobody pushes them until the second tick after they land. A building or
+    a crown tower in reach takes a place on the ring and does not move;
+  - new key `targeting.KEEP_TARGET_CAST_SEARCH`: a hero whose button keeps its target (the Barbarian King, the Evo Archer
+    Queen's Rangers, the Hero Mini P.E.K.K.A. and others) takes no new target until its cast is over;
+  - an Evo Archer Queen's first Ranger always comes down on the outer side (`formation.EXPLICIT_OFFSETS_FRAME`), and her
+    Rangers cast and cloak a tick after her (`status.SQUAD_MEMBER_CAST`);
+  - a Hero Ice Golem's slow lasts a tick longer (`spells.ATTACHED_AREA_TIMING`);
+  - new key `combat.SIEGE_ENTRY_PICK`: a Hero Bowler's siege shot leaves from the start its new target asks for when the
+    target changes in mid-swing;
+  - a Hero Mini P.E.K.K.A.'s level-up counts the hits of its own tick (`status.LEVEL_SET_PHASE`);
+  - new key `status.DAMAGE_MULTIPLIER_LAST_TICK`: a Hero Berserker's hit on her rage's last tick deals her normal damage;
+  - a Hero Electro Wizard's swing runs on when his surge ends, and lands with his normal damage
+    (`combat.SURGE_END_WITHOUT_RECOVERY`);
+  - a Hero Mega Minion takes a normal step with each tick of his warp, out and back, lands back where his first step left
+    him, and starts back a tick later (`combat.WARP_WALK_STEP`, `combat.WARP_RETURN_FREE` and the new
+    `combat.WARP_RETURN_START`).
+
+  A save made by 0.1.71 loads and plays on with the arms it was saved with.
+
 ## 0.1.71 (2026-12-12)
 
 - `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` run seven more arms measured on recorded
