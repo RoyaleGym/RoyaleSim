@@ -4627,13 +4627,11 @@ calib_enum!(
     DashStandKnock {
         /// The engine before parity r120: the push ends the stand, and a new one counts from 0 after the knock.
         StandEnds = "stand_ends",
-        /// Client 17.456 (parity r120, 2 of 2 knocked stands, both a Boss Bandit's): the stand's ms count runs on
+        /// Client 17.456 (parity r120, 7 of 7 knocked stands: two Boss Bandits, two Bandits, three Mega Knights): the stand's ms count runs on
         /// through the knock; the dash leaves on the first tick after it that the count has reached DashCooldown, and a count
         /// reached during the knock has spent the Bandits' still first tick there. Runs on combat.DASH_STAND_CLOCK =
         /// client16635_hit_speed_scaled's count and combat.DASH_STAND_STUN_HOLD's pause.
         Client172612006CountRuns = "client172612006_count_runs",
-        /// client172612006_count_runs for the Boss Bandit alone, the one dasher it is measured on; any other's stand ends.
-        Client172612006BossBanditCountRuns = "client172612006_boss_bandit_count_runs",
     }
 );
 calib_enum!(
@@ -32621,7 +32619,7 @@ impl BattleState {
                     // runs on; the dash block resumes it on the first tick after the ladder.
                     // PLANT (regression) dash_knock_ends_stand: the new arm still ends it.
                     #[cfg(not(clash_plant = "dash_knock_ends_stand"))]
-                    let runs_on = self.dash_count_runs(i);
+                    let runs_on = self.dash_count_runs();
                     #[cfg(clash_plant = "dash_knock_ends_stand")]
                     let runs_on = false;
                     if runs_on && stand_hold && (dash_state[i] == DashState::Standing || paused[i]) {
@@ -33357,7 +33355,7 @@ impl BattleState {
                     // dashes in 20 battles; exact on 24 against the old 15, 9 moved wrong to right, all with an Ice Wizard's slow
                     // in the stand, none right to wrong; 8103162d k23 hit on T + 3 dashed on T + 23 exactly).
                     // combat.DASH_STAND_KNOCK = client172612006_count_runs: the count was reached during the knock.
-                    let overdue = self.dash_count_runs(i)
+                    let overdue = self.dash_count_runs()
                         && stand_scaled
                         && dash_state[i] == DashState::Standing
                         && !stand_began
@@ -41382,13 +41380,9 @@ impl BattleState {
         self.cfg.calib.dash_stand_clock == DashStandClock::Client16635HitSpeedScaled
     }
 
-    /// combat.DASH_STAND_KNOCK: whether the stand of the dasher in slot `i` counts on through a knockback.
-    fn dash_count_runs(&self, i: usize) -> bool {
-        match self.cfg.calib.dash_stand_knock {
-            DashStandKnock::StandEnds => false,
-            DashStandKnock::Client172612006CountRuns => true,
-            DashStandKnock::Client172612006BossBanditCountRuns => self.cfg.cards.get(self.ents.card[i]).name == "BossBandit",
-        }
+    /// combat.DASH_STAND_KNOCK: whether a dasher's stand counts on through a knockback.
+    fn dash_count_runs(&self) -> bool {
+        self.cfg.calib.dash_stand_knock == DashStandKnock::Client172612006CountRuns
     }
 
     /// combat.DASH_STAND_STUN_HOLD = client16635_stand_kept_while_held is on (it runs on combat.DASH_STAND_CLOCK's ms count).
