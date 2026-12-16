@@ -66,7 +66,7 @@
 //!   * `net_ground_window_dropped` (combat.rs `step_projectiles`) -> (2), (3), (5), (6) and (8) red, (1) and (4) green.
 //!   * `net_guard_unread` (combat.rs `step_projectiles`) -> (7) red, the rest green.
 //!   * `net_grounds_on_landing` (state.rs `net_ground_onset_ms`) -> (2), (3), (5) and (6) red, (8) green.
-//!   * `net_onset_bare_transition` (state.rs `net_ground_onset_ms`) -> (2), (3), (5) and (6) red, (8) green.
+//!   * `net_onset_bare_transition` (card.rs `GroundDef::onset_ms`) -> (2), (3), (5) and (6) red, (8) green.
 //!   * `net_body_waits_for_layer` (entity.rs `body_in_air`) -> (3)'s body red, the rest green.
 //!   * `hash_skips_ground_onset` (state.rs `hash_state`) -> (5) red, the rest green.
 //!   * `ground_end_both_transitions` (card.rs `GroundDef::window_ms`) -> (2), (3)'s body, (5) and (8) red, (6) green, and

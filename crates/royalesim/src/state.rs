@@ -1732,6 +1732,10 @@ pub struct Calib {
     /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `LandingTick`, what a battle saved before it ran.
     #[serde(default = "net_ground_onset_default")]
     pub net_ground_onset: NetGroundOnset,
+    /// spells.CATCH_GROUND_ONSET (when a Vines catch makes its flier a ground unit, `catch_ground_onset_ms`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, `CatchTick`, what a battle saved before it ran.
+    #[serde(default = "catch_ground_onset_default")]
+    pub catch_ground_onset: CatchGroundOnset,
 
     // --- spells (docs/spell-spec.md). Each is one calibration.json key; a value
     // with no implementation is refused in from_json.
@@ -2521,6 +2525,21 @@ impl Calib {
             false
         };
         on
+    }
+
+    /// THE DESCENT OF A FLIER A VINES CATCH HOLDS (spells.CATCH_GROUND_ONSET), ms after the catch before the readers of its
+    /// layer take it as a ground unit: card.rs `GroundDef::onset_ms` under client16635_after_transition on a table of client
+    /// 16.635 or a newer one (`CardTable::follows_client_16635`), else 0. The 15.535.29 and 16.402 tables' Vines carry the
+    /// same TransitionDuration and no recording shows their onset, so there the arm plays as catch_tick.
+    #[inline]
+    pub fn catch_ground_onset_ms(&self, ground: &crate::card::GroundDef) -> i32 {
+        // PLANT (regression) catch_grounds_on_the_catch: the new arm grounds the flier on the catch tick, as catch_tick does.
+        let after = self.catch_ground_onset == CatchGroundOnset::Client16635AfterTransition && cfg!(not(clash_plant = "catch_grounds_on_the_catch"));
+        if after && self.card_table.follows_client_16635() {
+            ground.onset_ms(self.tick_ms)
+        } else {
+            0
+        }
     }
 
     /// Does a spell placed as a deploy that may stand on buildings skip the tilemap's NO_DEPLOY cells
@@ -4332,6 +4351,10 @@ fn air_to_ground_window_default() -> AirToGroundWindow {
 
 fn net_ground_onset_default() -> NetGroundOnset {
     NetGroundOnset::LandingTick
+}
+
+fn catch_ground_onset_default() -> CatchGroundOnset {
+    CatchGroundOnset::CatchTick
 }
 
 fn sub_actions_delay_default() -> SubActionsDelay {
@@ -6852,7 +6875,7 @@ impl CardTable {
 
     /// Is this a table of client 16.635 or of a newer client: the 16.635 table and both 17.456 tables? The shipped arms
     /// measured on those clients' battles alone are gated on it (`Calib::spark_aim_tested`,
-    /// `Calib::spell_no_deploy_cells_open`): they act on these tables and on neither older one (15.535.29 and the 16.402
+    /// `Calib::spell_no_deploy_cells_open`, `Calib::catch_ground_onset_ms`): they act on these tables and on neither older one (15.535.29 and the 16.402
     /// install table), whose clients showed nothing of the kind, so those play as they did before the arms shipped. The
     /// match names every table and has no catch-all, so a table added to `CardTable` must be placed here before the crate
     /// builds.
@@ -10069,6 +10092,22 @@ calib_enum!(
         /// agrees as far as it goes: a Minion Giant netted beside the Evo Hunter was pushed by no one and kept by no
         /// ground-only attacker on the landing tick and the next (it died on the one after). A table whose net carries no
         /// TransitionDuration (15.535.29 and the 16.402 install table) grounds the flier on the landing tick.
+        Client16635AfterTransition = "client16635_after_transition",
+    }
+);
+calib_enum!(
+    /// spells.CATCH_GROUND_ONSET -- when a Vines catch makes the flier it takes a ground unit (`Calib::catch_ground_onset_ms`;
+    /// entity.rs `ground_onset_ms`, `in_air`, `body_in_air`). The window's end is spells.AIR_TO_GROUND_WINDOW's, counted from
+    /// the catch under either arm.
+    CatchGroundOnset {
+        /// The engine's to RoyaleSim 0.1.71: a ground unit from the catch tick, so ground bodies move it and ground-only
+        /// attackers take it from the catch + 1.
+        CatchTick = "catch_tick",
+        /// A ground unit only once the catch's ActionAirToGround has run its TransitionDuration (50 ms, read off its row)
+        /// and turned to its hold (`NET_GROUND_RUN_UPDATES`): ground bodies meet the flier from the catch + 3, and targeting
+        /// and the hits' air filters take it from the catch + 4. Both recorded 16.635 battles with a caught flier show the
+        /// contact (a Minion Giant caught on t209 and on t489, first moved by ground bodies on t212 and t492; the engine had
+        /// t210 and t490); the first tick of targeting is the reference engine's. On the tables of client 16.635 and newer.
         Client16635AfterTransition = "client16635_after_transition",
     }
 );
@@ -13675,6 +13714,7 @@ impl Calib {
             },
             air_to_ground_window: pick(&v, &["spells", "AIR_TO_GROUND_WINDOW", "value"], AirToGroundWindow::from_calibration_name)?,
             net_ground_onset: pick(&v, &["combat", "NET_GROUND_ONSET", "value"], NetGroundOnset::from_calibration_name)?,
+            catch_ground_onset: pick(&v, &["spells", "CATCH_GROUND_ONSET", "value"], CatchGroundOnset::from_calibration_name)?,
             projectile_speed_to_subtiles_per_tick: int(&v, &["time", "PROJECTILE_SPEED_TO_SUBTILES_PER_TICK", "value"])?,
             crown_rounding: pick(&v, &["combat", "CROWN_TOWER_DAMAGE_ROUNDING", "value"], CrownRounding::from_calibration_name)?,
             aoe_hit_test: pick(&v, &["spells", "AOE_HIT_TEST", "value"], AoeHitTest::from_calibration_name)?,
@@ -16460,7 +16500,7 @@ pub struct EntityView<'a> {
     /// A Vines catch's or a net's air-to-ground window (entity.rs `grounded_ms`): ms a caught or netted flier is still a
     /// ground unit, counted from the catch or the landing; 0 on every other entity.
     pub grounded_ms: i32,
-    /// A net's descent (entity.rs `ground_onset_ms`, combat.NET_GROUND_ONSET): ms before the netted flier is a ground unit;
+    /// A net's or a catch's descent (entity.rs `ground_onset_ms`, combat.NET_GROUND_ONSET, spells.CATCH_GROUND_ONSET): ms before the flier is a ground unit;
     /// 0 once it is one and on every other entity.
     pub ground_onset_ms: i32,
     /// A copy the Clone made, or a copy's death spawn (entity.rs `cloned`).
@@ -22880,7 +22920,7 @@ impl BattleState {
             // a catch's 2100 ms, C' + 59 for a net's 2950, under ceil_from_next_tick), which is the last tick a ground-only
             // attacker may keep the flier.
             self.ents.grounded_ms[i] = (self.ents.grounded_ms[i] - dt).max(0);
-            // A NET'S DESCENT (entity.rs `ground_onset_ms`, combat.NET_GROUND_ONSET) on the same clock: set in the Resolve
+            // A NET'S OR A CATCH'S DESCENT (entity.rs `ground_onset_ms`) on the same clock; the net's: set in the Resolve
             // of the landing tick L, 300 ms for the row's 200, it is 0 again by the Resolve of L + 6, so the flier is a
             // ground unit from the Target phase of L + 7 under ceil_from_next_tick, and one tick of it is left at the move
             // pass of L + 6, where the ground bodies first meet it (`body_in_air`).
@@ -26948,18 +26988,15 @@ impl BattleState {
     }
 
     /// THE DESCENT OF A NETTED FLIER (combat.NET_GROUND_ONSET), ms after the landing before the readers of its layer take it
-    /// as a ground unit: under client16635_after_transition the net's own TransitionDuration (`GroundDef::transition_ms`)
-    /// and `NET_GROUND_RUN_UPDATES` more ticks, under landing_tick 0. A net whose row carries no transition (the 15.535.29
+    /// as a ground unit: under client16635_after_transition the net's own TransitionDuration and `NET_GROUND_RUN_UPDATES`
+    /// more ticks (`GroundDef::onset_ms`), under landing_tick 0. A net whose row carries no transition (the 15.535.29
     /// and 16.402 tables') grounds its flier on the landing tick under either arm, and a ground unit (`flier` false) has no
     /// descent. The window (`Projectile::ground_ms`) counts from the landing under either arm.
     fn net_ground_onset_ms(&self, nd: &crate::card::NetDef, flier: bool) -> i32 {
         // PLANT (regression) net_grounds_on_landing: the new arm grounds the flier on the landing tick, as landing_tick does.
         let after = self.cfg.calib.net_ground_onset == NetGroundOnset::Client16635AfterTransition && cfg!(not(clash_plant = "net_grounds_on_landing"));
-        // PLANT (regression) net_onset_bare_transition: the run's own updates are left out, so the flier is a ground unit
-        // two ticks early.
-        let updates = if cfg!(clash_plant = "net_onset_bare_transition") { 0 } else { NET_GROUND_RUN_UPDATES };
-        if flier && after && nd.ground.transition_ms > 0 {
-            nd.ground.transition_ms + updates * self.cfg.calib.tick_ms
+        if flier && after {
+            nd.ground.onset_ms(self.cfg.calib.tick_ms)
         } else {
             0
         }
@@ -37943,9 +37980,9 @@ impl BattleState {
         }
         // A VINES CATCH OR A NET HOLDS A FLIER TO THE GROUND (`EffectBuffer::grounds`: spell.rs `catch`, combat.rs
         // `step_projectiles` on a net's landing, card.rs `GroundDef::window_ms`): the window on a survivor, merged by max.
-        // Its descent (`net_ground_onset_ms`; a catch's is 0) is the ms before it is a ground unit (entity.rs
+        // Its descent (`net_ground_onset_ms`, `Calib::catch_ground_onset_ms`) is the ms before it is a ground unit (entity.rs
         // `ground_onset_ms`): a flier with no window running takes this one's, one already inside a window keeps the shorter
-        // of the two, so a flier on the ground stays there and a catch grounds a descending one at once.
+        // of the two, so a flier on the ground stays there.
         for &(id, ms, onset) in &fx.grounds {
             if survivor(&self.ents, id) {
                 let i = id.index as usize;
@@ -49289,6 +49326,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    saved before it deserializes, hashes and plays on as it did. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spells.AIR_TO_GROUND_WINDOW's third arm (RoyaleSim 0.1.72): no new field and no new state. A blob saved
 ///    before it names the arm it ran, total_plus_both_transitions, and plays on with it; migrate_v3 pins the same.
+/// 20, unchanged, spells.CATCH_GROUND_ONSET (RoyaleSim 0.1.72): Calib gained catch_ground_onset (serde default the old arm,
+///    catch_tick), no new state (a caught flier's descent is Entities ground_onset_ms), so a blob saved before it plays on as
+///    it did. migrate_v3 runs a migrated battle at the old arm.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -50386,6 +50426,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("air_to_ground_window".into(), serde_json::to_value(AirToGroundWindow::TotalPlusBothTransitions).map_err(|e| e.to_string())?);
     // combat.NET_GROUND_ONSET: a format-3 battle ran its old arm.
     sh.insert("net_ground_onset".into(), serde_json::to_value(NetGroundOnset::LandingTick).map_err(|e| e.to_string())?);
+    // spells.CATCH_GROUND_ONSET: a format-3 battle ran its old arm.
+    sh.insert("catch_ground_onset".into(), serde_json::to_value(CatchGroundOnset::CatchTick).map_err(|e| e.to_string())?);
     // status.DEFLECT_TRIGGER_TICK: a format-3 battle ran its old arm.
     sh.insert("deflect_trigger_tick".into(), serde_json::to_value(DeflectTriggerTick::WholeTicks).map_err(|e| e.to_string())?);
     // combat.DEFLECT_RETURN_TOWER_SHARE: a format-3 battle ran its old arm.

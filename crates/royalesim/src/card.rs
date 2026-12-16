@@ -694,7 +694,7 @@ pub struct SelectorFilter {
 /// it lands on is a ground unit for its targeting and for every hit's air filter until the window ends (entity.rs
 /// `grounded_ms`; spells.AIR_TO_GROUND_WINDOW says how long it is from these two). A net's flier is one only once its
 /// descent, the TransitionDuration, has run under combat.NET_GROUND_ONSET = client16635_after_transition (entity.rs
-/// `ground_onset_ms`); a catch's from the catch.
+/// `ground_onset_ms`), and a catch's under spells.CATCH_GROUND_ONSET = client16635_after_transition.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct GroundDef {
     /// TransitionDuration, ms (50 on the Vines' catch, 200 on the net).
@@ -704,6 +704,22 @@ pub struct GroundDef {
 }
 
 impl GroundDef {
+    /// THE DESCENT, ms from the catch or the landing before the flier is a ground unit to the readers of its layer, under
+    /// the arms that run it (combat.NET_GROUND_ONSET for a net, spells.CATCH_GROUND_ONSET for a catch, both
+    /// client16635_after_transition): the row's TransitionDuration and `NET_GROUND_RUN_UPDATES` more ticks of `tick_ms`.
+    /// 300 ms for a net, 150 for a Vines catch; 0 for a row that carries no transition. The one place the column is turned
+    /// into a descent, so a catch and a net cannot drift apart.
+    pub fn onset_ms(&self, tick_ms: i32) -> i32 {
+        // PLANT (regression) net_onset_bare_transition: the run's own updates are left out, so the flier is a ground unit
+        // two ticks early.
+        let updates = if cfg!(clash_plant = "net_onset_bare_transition") { 0 } else { crate::state::NET_GROUND_RUN_UPDATES };
+        if self.transition_ms > 0 {
+            self.transition_ms + updates * tick_ms
+        } else {
+            0
+        }
+    }
+
     /// THE WINDOW the arm's reading gives, ms, from the catch or the landing (spells.AIR_TO_GROUND_WINDOW). The shipped
     /// one: the run climbs back for its TransitionDuration inside its TotalDuration, so its hold ends TotalDuration less
     /// one transition after it began, plus the run's own updates (`GROUND_RUN_END_UPDATES`, ticks of `tick_ms`). 2100 ms

@@ -636,12 +636,12 @@ pub struct Entities {
     /// every other entity, hashed only when positive. `default` and sized on load like `tunnel_dest`.
     #[serde(default)]
     pub grounded_ms: Vec<i32>,
-    /// A NET'S DESCENT (combat.NET_GROUND_ONSET = client16635_after_transition; `Projectile::ground_onset_ms`): ms the
+    /// A NET'S OR A CATCH'S DESCENT (combat.NET_GROUND_ONSET = client16635_after_transition, `Projectile::ground_onset_ms`;
+    /// spells.CATCH_GROUND_ONSET = client16635_after_transition, state.rs `catch_ground_onset_ms`): ms the
     /// flier inside its window (`grounded_ms`) still has to run before `in_air`'s readers take it as a ground unit; the
-    /// move pass's ground bodies meet it on the last tick of it (`body_in_air`). The window counts from the landing all
-    /// the while. Counted down with the window (state.rs `tick_status_timers`). 0 on every other entity, on a flier a
-    /// catch holds and once the descent has run; hashed only when positive. `default` and sized on load like
-    /// `grounded_ms`.
+    /// move pass's ground bodies meet it on the last tick of it (`body_in_air`). The window counts from the landing or the
+    /// catch all the while. Counted down with the window (state.rs `tick_status_timers`). 0 on every other entity and
+    /// once the descent has run; hashed only when positive. `default` and sized on load like `grounded_ms`.
     #[serde(default)]
     pub ground_onset_ms: Vec<i32>,
     /// A COPY THE CLONE MADE (state.rs `materialise_clones`), or a death spawn of one: the Clone never copies it again,
@@ -1027,10 +1027,10 @@ impl Entities {
     }
 
     /// Is entity `i`'s BODY in the air for the move pass's ground contact (movement.GROUNDED_FLIER_BODY; state.rs
-    /// `phase_path16402`, `dying_body`): `in_air`, except that a netted flier is already down on the last tick of its
+    /// `phase_path16402`, `dying_body`): `in_air`, except that a netted or caught flier is already down on the last tick of its
     /// descent (`ground_onset_ms` at one tick, `tick_ms`). The client's run puts its flier at height 0 one update before
-    /// the readers of its layer see it on the ground, and the bodies meet by height. On a caught flier, whose descent is
-    /// 0, the same as `in_air`.
+    /// the readers of its layer see it on the ground, and the bodies meet by height. With no descent (the older arms), the
+    /// same as `in_air`.
     #[inline]
     pub fn body_in_air(&self, i: usize, tick_ms: i32) -> bool {
         // PLANT (regression) net_body_waits_for_layer: the bodies meet a netted flier with the readers of its layer, one

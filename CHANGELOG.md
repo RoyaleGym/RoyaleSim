@@ -38,6 +38,12 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 
   For both keys, the 15.535.29 and 16.402 tables' nets carry no TransitionDuration and play as before, and a save made by
   0.1.71 loads and plays on as it did (it names `total_plus_both_transitions`, and the new key reads `landing_tick`).
+- New ledger key `spells.CATCH_GROUND_ONSET`: `client16635_after_transition` (shipped) or `catch_tick` (to 0.1.71). A flier
+  the Vines catch is a ground unit only once the catch's 50 ms transition has run, as recorded 16.635 battles show: ground
+  units' bodies meet it from the third tick after the catch, ground-only attackers and ground hits from the fourth, not
+  the first. Status bit 9 (`grounded`) is set from the third tick after the catch; the window in `clone_states()` still
+  counts from the catch and ends where it did. It acts on the 16.635 and 17.456 tables only, and a save made by 0.1.71
+  plays on at `catch_tick`.
 
 ## 0.1.71 (2026-12-12)
 

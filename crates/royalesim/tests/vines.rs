@@ -13,6 +13,9 @@
 //!   - a caught flier is a ground unit until C' + 42: a Knight, which attacks ground only, targeted a caught Balloon
 //!     and let it go on C' + 43 (spells.AIR_TO_GROUND_WINDOW = total_less_transition_plus_run: 2000 - 50 + 3 x 50 =
 //!     2100 ms; the older reading, total_plus_both_transitions, 2000 + 2 x 50, gives the same 2100);
+//!   - on client 16.635 it is one only once the catch's TransitionDuration (50 ms) has run (spells.CATCH_GROUND_ONSET =
+//!     client16635_after_transition): in the two recorded battles with a caught flier, a Minion Giant caught on t209 and
+//!     on t489, ground bodies first move it on C' + 3 (t212, t492). Targeting a tick later is the reference engine's;
 //!   - an idle Tesla hidden under ground is caught, held and pulsed twice, and stays hidden (its filter does not set
 //!     FilterHidden: spells.TARGET_FILTER_ABSENT_FLAG).
 //!
@@ -23,9 +26,11 @@
 //!   3. each loses its snare's pulse on C' + 20 and C' + 40 (the tower its crown-tower figure);
 //!   4. a Dark Prince's shield counts: it is caught before a Knight with more hp than it has alone;
 //!   5. a unit that appears in reach after the first catch is caught by the third;
-//!   6. a caught Balloon is a ground unit's target from C' + 1 through C' + 42 and not on C' + 43, under the shipped
-//!      reading and under total_plus_both_transitions alike, so this measurement does not tell the two apart (an Evo
-//!      Hunter's net does, tests/hunter_net.rs); under total_duration it is let go on C' + 41;
+//!   6. a caught Balloon is a ground unit's target from C' + 4 on the 16.635 table (C' + 1 on the 15.535.29 one and
+//!      under catch_tick) through C' + 42 and not on C' + 43, under the shipped reading and under
+//!      total_plus_both_transitions alike, so this measurement does not tell the two apart (an Evo Hunter's net does,
+//!      tests/hunter_net.rs); under total_duration it is let go on C' + 41. Status bit 9 is set from C' + 3 to C' + 41 on
+//!      the 16.635 table, and from C' under catch_tick;
 //!   7. a hidden Tesla is caught, held and pulsed twice, and stays hidden;
 //!   8. a caught flier's window and a snare that reaches a hidden building are state: a save edited only in either
 //!      fails the load's hash self-check, and an unedited save resumes the battle hash for hash.
@@ -44,11 +49,18 @@
 //!   * `vines_ranked_once` -- no unit that was not on the board at the first catch is caught later: (5) goes red.
 //!   * `crown_per_hit_ignored` (tests/curse.rs's) -- a crown tower takes the percent route: (3) goes red.
 //!   * `grounding_ignored` -- a caught flier stays in the air: (6) goes red, and its status bit 9 never shows.
+//!   * `catch_grounds_on_the_catch` -- the new arm grounds the flier on the catch tick: (6) and (10) go red.
+//!   * `net_onset_bare_transition` (tests/hunter_net.rs's) -- the run's own updates left out of the descent: (6) and (10)
+//!     go red.
+//!   * `older_tables_take_the_16635_arms` (tests/client_arms.rs's) -- the two older tables take the arm: (10) goes red.
 //!   * `ground_end_bare_hold` (tests/hunter_net.rs's) -- the run's own updates left out of the window: (6) goes red.
 //!   * `vines_skips_hidden` -- a blank FilterHidden read as set: (1) and (7) go red.
 //!   * `hash_skips_grounded`, `hash_skips_reach_hidden` -- the window, the slot's reach not hashed: (8) goes red.
 //!   * `vines_pulse_unread` -- the 16.402 Vines (a pulsing area whose pulses are the catches) refused: (9) goes red.
 //!
+//!  10. a ground body beside the caught Balloon first moves it on C' + 3 on the 16.635 table and both 17.456 ones, on
+//!      C' + 1 under catch_tick, and on C' + 1 on the 15.535.29 and 16.402 tables under either arm; a battle saved while
+//!      the descent runs resumes hash for hash.
 //!   9. THE 16.402 VINES (option B item 26): HitSpeedOffset 900, HitSpeed 250, MaximumTargets 1, HitBiggestTargets,
 //!      LifeDuration 1400, its block's offsets [0, 250, 500] and mode HitBiggestTargets (tools/extract_cards.py
 //!      `ranked_catches_16402`), edited onto the shipped row: it loads as catches 900, 250 and 250 apart and catches the
@@ -60,7 +72,7 @@ mod common;
 use common::*;
 use royalesim::card::{CardDb, CardSource, SpellShape, StrikePick};
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{AirToGroundWindow, BattleConfig, BattleState, GroundedFlierBody};
+use royalesim::state::{AirToGroundWindow, BattleConfig, BattleState, CardTable, CatchGroundOnset, GroundedFlierBody};
 use royalesim::{EntityId, Team};
 
 fn at(p: (i32, i32)) -> Vec2 {
@@ -76,6 +88,17 @@ fn centre_distance(a: Vec2, b: Vec2) -> i64 {
 fn shipped() -> BattleConfig {
     let c = config();
     assert_eq!(c.calib.air_to_ground_window, AirToGroundWindow::TotalLessTransitionPlusRun, "the shipped spells.AIR_TO_GROUND_WINDOW this file pins");
+    assert_eq!(c.calib.catch_ground_onset, CatchGroundOnset::Client16635AfterTransition, "the shipped spells.CATCH_GROUND_ONSET this file pins");
+    c
+}
+
+/// The 16.635 table's battle under the shipped ledger, where the Vines' onset runs (`shipped` runs the 15.535.29 table's
+/// rows, where it plays as catch_tick).
+fn on_16635() -> BattleConfig {
+    let db = CardDb::load_table(CardTable::Client160635007Nov03).expect("the table loads");
+    let mut c = BattleConfig::with_cards(db.clone());
+    c.calib = calib_for_table(&db);
+    assert_eq!(c.calib.card_table, CardTable::Client160635007Nov03);
     c
 }
 
@@ -290,46 +313,129 @@ fn balloon_targeted(cfg: BattleConfig) -> (Vec<u32>, EntityId, BattleState) {
     (on, balloon, s)
 }
 
-/// Plants: grounding_ignored, ground_end_bare_hold.
+/// Plants: grounding_ignored, ground_end_bare_hold, catch_grounds_on_the_catch, net_onset_bare_transition.
 #[test]
 fn a_caught_balloon_is_a_ground_target_until_c_plus_60() {
-    let (on, balloon, s) = balloon_targeted(shipped());
-    assert!(s.entity(balloon).is_some(), "the scene drifted: the Balloon died inside the run");
-    assert!(!on.is_empty(), "the Knight never targeted the caught Balloon");
-    assert!(on.iter().all(|&k| k > 18), "the Knight targeted the Balloon before the catch: {on:?}");
-    assert_eq!(on.last(), Some(&60), "a Balloon caught on C + 18 is a ground target through C' + 42: {on:?}");
-    // The reading shipped before RoyaleSim 0.1.72 gives a catch the same ticks.
-    let mut c = config();
-    c.calib.air_to_ground_window = AirToGroundWindow::TotalPlusBothTransitions;
-    assert_eq!(balloon_targeted(c).0, on, "under total_plus_both_transitions");
-    // TotalDuration alone lets it go two ticks sooner.
-    let mut c = config();
-    c.calib.air_to_ground_window = AirToGroundWindow::TotalDuration;
-    let (on, _, _) = balloon_targeted(c);
-    assert_eq!(on.last(), Some(&58), "under total_duration, through C' + 40: {on:?}");
+    // Caught on C' = C + 18: a ground target from C' + 4 on the 16.635 table, from C' + 1 on the 15.535.29 one and under
+    // catch_tick (the vacuity check), and through C' + 42 on each.
+    let mut old = on_16635();
+    old.calib.catch_ground_onset = CatchGroundOnset::CatchTick;
+    for (what, cfg, first) in [("16.635", on_16635(), 22), ("16.635 under catch_tick", old, 19), ("15.535.29", shipped(), 19)] {
+        let (on, balloon, s) = balloon_targeted(cfg.clone());
+        assert!(s.entity(balloon).is_some(), "{what}: the scene drifted: the Balloon died inside the run");
+        assert_eq!(on, (first..=60).collect::<Vec<u32>>(), "{what}: the Knight's ticks on the caught Balloon");
+        // The reading shipped before RoyaleSim 0.1.72 gives a catch the same ticks.
+        let mut c = cfg.clone();
+        c.calib.air_to_ground_window = AirToGroundWindow::TotalPlusBothTransitions;
+        assert_eq!(balloon_targeted(c).0, on, "{what}: under total_plus_both_transitions");
+        // TotalDuration alone lets it go two ticks sooner.
+        let mut c = cfg;
+        c.calib.air_to_ground_window = AirToGroundWindow::TotalDuration;
+        assert_eq!(balloon_targeted(c).0, (first..=58).collect::<Vec<u32>>(), "{what}: under total_duration, through C' + 40");
+    }
 }
 
-/// Plant: grounding_ignored. The export's status bit 9 (512) is the same predicate (entity.rs `in_air`): set on the
-/// caught Balloon exactly while its window runs, and not before the catch.
+/// Plants: grounding_ignored, catch_grounds_on_the_catch, net_onset_bare_transition. The export's status bit 9 (512) is the
+/// same predicate (entity.rs `in_air`): set on the caught Balloon while its window runs and its descent has run, and on no
+/// other tick.
 #[test]
 fn a_caught_balloon_reports_status_bit_9_while_it_is_held() {
-    let mut s = BattleState::new(0, shipped());
-    let ids = s
-        .scenario_spawn_batch(&[(Team::Red, "Balloon", at((9000, 15600)), None), (Team::Blue, "Knight", at((9000, 14300)), None)])
-        .unwrap_or_else(|(k, e)| panic!("spawn {k}: {e:?}"));
-    s.spawn_unit(Team::Blue, "Vines", at((9000, 15600)), None).expect("cast Vines");
-    let mut held = Vec::new();
-    for k in 0..64u32 {
+    for (arm, first) in [(CatchGroundOnset::Client16635AfterTransition, 21), (CatchGroundOnset::CatchTick, 18)] {
+        let mut c = on_16635();
+        c.calib.catch_ground_onset = arm;
+        let mut s = BattleState::new(0, c);
+        let ids = s
+            .scenario_spawn_batch(&[(Team::Red, "Balloon", at((9000, 15600)), None), (Team::Blue, "Knight", at((9000, 14300)), None)])
+            .unwrap_or_else(|(k, e)| panic!("spawn {k}: {e:?}"));
+        s.spawn_unit(Team::Blue, "Vines", at((9000, 15600)), None).expect("cast Vines");
+        let mut held = Vec::new();
+        for k in 0..64u32 {
+            s.tick();
+            let v = s.entity(ids[0]).expect("the scene drifted: the Balloon died inside the run");
+            assert!(v.flying, "the Balloon is a flier throughout");
+            let down = v.grounded_ms > 0 && v.ground_onset_ms == 0;
+            assert_eq!(v.status_flags & 512 != 0, down, "{arm:?}, tick {k}: bit 9 is the hold (window {}, descent {})", v.grounded_ms, v.ground_onset_ms);
+            if v.status_flags & 512 != 0 {
+                held.push(k);
+            }
+        }
+        assert_eq!(held, (first..=59).collect::<Vec<u32>>(), "{arm:?}: the ticks the caught Balloon is a ground unit");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// (10)
+
+/// On `table` with the onset at `arm`: a Red Balloon and a Blue Knight 300 beside it (their bodies overlap), the Vines on the
+/// Balloon, both put back on their points before every tick. The tick of the catch (the first the Balloon is held after) and
+/// the ticks after it, to the last the snare holds it, on which the Knight's body moves the Balloon.
+fn contact_after_the_catch(table: CardTable, arm: CatchGroundOnset) -> (u32, Vec<u32>) {
+    let db = CardDb::load_table(table).expect("the table loads");
+    let mut c = BattleConfig::with_cards(db.clone());
+    c.calib = calib_for_table(&db);
+    c.calib.card_table = table;
+    c.calib.catch_ground_onset = arm;
+    let mut s = BattleState::new(0, c);
+    let (over, beside) = (at((9000, 12500)), at((9300, 12500)));
+    let b = s.scenario_spawn_now(Team::Red, "Balloon", over, None).expect("a red Balloon");
+    let kn = s.scenario_spawn_now(Team::Blue, "Knight", beside, None).expect("a blue Knight");
+    let (mut caught, mut moved) = (None, Vec::new());
+    for k in 0..100u32 {
+        if k == 30 {
+            s.spawn_unit(Team::Blue, "Vines", over, None).expect("cast Vines");
+        }
+        assert!(s.debug_set_pos(b, over) && s.debug_set_pos(kn, beside));
+        for id in [b, kn] {
+            let top = s.entity(id).expect("both live").max_hp;
+            assert!(s.debug_set_hp(id, top));
+        }
         s.tick();
-        let v = s.entity(ids[0]).expect("the scene drifted: the Balloon died inside the run");
-        assert!(v.flying, "the Balloon is a flier throughout");
-        assert_eq!(v.status_flags & 512 != 0, v.grounded_ms > 0, "tick {k}: bit 9 is the hold (window {})", v.grounded_ms);
-        if v.status_flags & 512 != 0 {
-            held.push(k);
+        let v = s.entity(b).expect("the Balloon lives");
+        if let Some(c) = caught {
+            // The snare's 2000 ms: past it the Balloon flies on by itself.
+            if k > c + 39 {
+                return (c - 30, moved);
+            }
+            if v.pos != over {
+                moved.push(k - c);
+            }
+        } else if v.grounded_ms > 0 {
+            caught = Some(k);
         }
     }
-    assert!(held.first().is_some_and(|&k| k >= 18) && held.len() >= 30, "held on the ticks {held:?}");
-    assert_eq!(held.last().copied(), Some(held[0] + held.len() as u32 - 1), "one unbroken hold: {held:?}");
+    panic!("{table:?}: the scene drifted: no catch");
+}
+
+/// Plants: grounding_ignored, catch_grounds_on_the_catch, net_onset_bare_transition, net_body_waits_for_layer,
+/// older_tables_take_the_16635_arms.
+#[test]
+fn a_ground_body_meets_the_caught_balloon_on_c_plus_3() {
+    let new = CatchGroundOnset::Client16635AfterTransition;
+    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006, CardTable::Client172612006Dec07] {
+        assert_eq!(contact_after_the_catch(table, new), (18, (3..=39).collect()), "{table:?}: the ticks a ground body moves it");
+        assert_eq!(contact_after_the_catch(table, CatchGroundOnset::CatchTick), (18, (1..=39).collect()), "{table:?}: under catch_tick");
+    }
+    for table in [CardTable::Client15535, CardTable::Client160402017Install] {
+        assert_eq!(contact_after_the_catch(table, new), (18, (1..=39).collect()), "{table:?}: an older table plays the arm as catch_tick");
+    }
+}
+
+/// A battle saved while a caught flier descends resumes hash for hash.
+#[test]
+fn a_descending_balloon_resumes_hash_for_hash() {
+    let mut s = BattleState::new(0, on_16635());
+    let b = s.scenario_spawn_now(Team::Red, "Balloon", at((9000, 15600)), None).expect("a red Balloon");
+    s.spawn_unit(Team::Blue, "Vines", at((9000, 15600)), None).expect("cast Vines");
+    for _ in 0..20 {
+        s.tick();
+    }
+    assert_eq!(s.entity(b).map(|v| v.ground_onset_ms), Some(100), "the scene drifted: the Balloon is not descending on C + 19");
+    let mut loaded = BattleState::load(&s.save()).expect("the save loads");
+    for k in 0..50 {
+        s.tick();
+        loaded.tick();
+        assert_eq!(loaded.state_hash(), s.state_hash(), "the loaded battle parts from the saved one on tick {k} after the save");
+    }
 }
 
 // ---------------------------------------------------------------------------

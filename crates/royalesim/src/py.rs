@@ -3496,8 +3496,8 @@ impl Battle {
 
     /// COPIES AND GROUNDED FLIERS (the Clone, the Vines, an Evo Hunter's net): `(uid, cloned, grounded_ms)` for every live
     /// entity that is a copy the Clone made (or a copy's death spawn), or that a Vines catch or a net holds for
-    /// `grounded_ms` more, counted from the catch or the landing. A netted flier is listed from the landing, through its
-    /// descent (combat.NET_GROUND_ONSET), while it is not yet a ground unit: status bit 9 (`grounded`) says when it is one.
+    /// `grounded_ms` more, counted from the catch or the landing. A flier is listed from the landing or the catch, through its
+    /// descent (combat.NET_GROUND_ONSET, spells.CATCH_GROUND_ONSET), while it is not yet a ground unit: status bit 9 (`grounded`) says when it is one.
     /// A copy reports its original's card; the client's own records carry the Clone card's id for it. `state_json` is
     /// unchanged; a viewer reads this beside it.
     fn clone_states(&self) -> PyResult<Vec<(i64, bool, i32)>> {

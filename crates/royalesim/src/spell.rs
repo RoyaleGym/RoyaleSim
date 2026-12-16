@@ -384,7 +384,7 @@ pub struct EffectBuffer {
     #[serde(default)]
     pub pancakes: Vec<EntityId>,
     /// Fliers a catch or a net holds to the ground this tick, (victim, window ms, descent ms): the Vines' `catch`, whose
-    /// descent is 0, and an Evo Hunter's net (combat.rs `step_projectiles`), whose descent is
+    /// descent is state.rs `catch_ground_onset_ms`, and an Evo Hunter's net (combat.rs `step_projectiles`), whose descent is
     /// `Projectile::ground_onset_ms`. Drained in the same tick's Resolve by `state.rs apply_effects`, which sets the
     /// survivor's `grounded_ms` and `ground_onset_ms`, so it is empty in every save. `default` so a snapshot saved before
     /// it still loads.
@@ -1995,7 +1995,9 @@ fn deliver(ctx: &SpellCtx, card: u16, level: i32, target: EntityId, b: BuffApply
 ///   tick), 35 a pulse on a crown tower (its CrownTowerDamagePerHit, level scaled); a hidden Tesla is caught, held and
 ///   pulsed, and stays hidden;
 /// - a caught flier is a ground unit for the air-to-ground window (`EffectBuffer::grounds`, spells.AIR_TO_GROUND_WINDOW):
-///   a Knight, which attacks ground only, targeted and hit a caught Balloon and let it go on C' + 43.
+///   a Knight, which attacks ground only, targeted and hit a caught Balloon and let it go on C' + 43. It is one only
+///   once its descent has run (state.rs `catch_ground_onset_ms`, spells.CATCH_GROUND_ONSET): ground bodies first move it on
+///   C' + 3 in both recorded 16.635 battles with a caught flier.
 ///
 /// No candidate: nothing is caught, and the catch is spent.
 #[allow(clippy::too_many_arguments)]
@@ -2040,7 +2042,7 @@ fn catch(ctx: &SpellCtx, team: Team, card: u16, level: i32, def: &StrikeDef, sel
     }
     deliver(ctx, card, level, id, snare, !sel.filter.skip_hidden, fx);
     if let (true, Some(g)) = (e.flying[v], sel.ground) {
-        fx.grounds.push((id, g.window_ms(ctx.calib.air_to_ground_window, ctx.calib.tick_ms), 0));
+        fx.grounds.push((id, g.window_ms(ctx.calib.air_to_ground_window, ctx.calib.tick_ms), ctx.calib.catch_ground_onset_ms(&g)));
     }
 }
 
