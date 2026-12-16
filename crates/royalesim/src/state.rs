@@ -2372,6 +2372,10 @@ pub struct Calib {
     /// 20; the default is the old arm, `StatusPhase`, what a battle saved before it ran.
     #[serde(default = "level_set_phase_default")]
     pub level_set_phase: LevelSetPhase,
+    /// combat.DASH_STAND_KNOCK (a knocked dasher's stand, `phase_path16402_for`'s pushback tick). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "dash_stand_knock_default")]
+    pub dash_stand_knock: DashStandKnock,
     /// combat.CAGE_CAPTIVE_DRAG (how an Evo Goblin Cage moves its captive, `cage_pass`). Added after SNAPSHOT_FORMAT 20;
     /// the default is the old arm, what a battle saved before it ran.
     #[serde(default = "cage_captive_drag_default")]
@@ -3528,6 +3532,10 @@ fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
 }
 
+fn dash_stand_knock_default() -> DashStandKnock {
+    DashStandKnock::StandEnds
+}
+
 fn cage_captive_drag_default() -> CageCaptiveDrag {
     CageCaptiveDrag::PinnedFittedShares
 }
@@ -4611,6 +4619,21 @@ calib_enum!(
         /// the level set waits for the tick's hits and runs at the head of its Reap (`late_level_sets`), its heal and
         /// rescale on what the hits left. A hero those hits killed takes none.
         Client16635AfterHits = "client16635_after_hits",
+    }
+);
+calib_enum!(
+    /// combat.DASH_STAND_KNOCK -- what a knockback does to a dasher's stand before its dash (state.rs `phase_path16402_for`'s
+    /// pushback tick and dash block, Entities::dash_paused).
+    DashStandKnock {
+        /// The engine before parity r120: the push ends the stand, and a new one counts from 0 after the knock.
+        StandEnds = "stand_ends",
+        /// Client 17.456 (parity r120, 2 of 2 knocked stands, both a Boss Bandit's): the stand's ms count runs on
+        /// through the knock; the dash leaves on the first tick after it that the count has reached DashCooldown, and a count
+        /// reached during the knock has spent the Bandits' still first tick there. Runs on combat.DASH_STAND_CLOCK =
+        /// client16635_hit_speed_scaled's count and combat.DASH_STAND_STUN_HOLD's pause.
+        Client172612006CountRuns = "client172612006_count_runs",
+        /// client172612006_count_runs for the Boss Bandit alone, the one dasher it is measured on; any other's stand ends.
+        Client172612006BossBanditCountRuns = "client172612006_boss_bandit_count_runs",
     }
 );
 calib_enum!(
@@ -13904,6 +13927,7 @@ impl Calib {
             ghost_pair_hidden: pick(&v, &["targeting", "GHOST_PAIR_HIDDEN", "value"], GhostPairHidden::from_calibration_name)?,
             capture_targetability: pick(&v, &["spells", "CAPTURE_TARGETABILITY", "value"], CaptureTargetability::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
+            dash_stand_knock: pick(&v, &["combat", "DASH_STAND_KNOCK", "value"], DashStandKnock::from_calibration_name)?,
             cage_captive_drag: pick(&v, &["combat", "CAGE_CAPTIVE_DRAG", "value"], CageCaptiveDrag::from_calibration_name)?,
             level_set_heal_order: pick(&v, &["status", "LEVEL_SET_HEAL_ORDER", "value"], LevelSetHealOrder::from_calibration_name)?,
             barrage_drop_lag: pick(&v, &["spells", "BARRAGE_DROP_LAG", "value"], BarrageDropLag::from_calibration_name)?,
@@ -32589,8 +32613,18 @@ impl BattleState {
                 #[cfg(clash_plant = "pull_water_edge_ignored")]
                 let pull_edge = false; // PLANT (regression): the new arm's pulled step crosses the edge, as the old one's does.
                 if push_active[i] {
-                    // a push ends a dash where it stands (unmeasured: combat.DASH_ATTACK's open list), and a paused stand
-                    if stand_hold {
+                    // combat.DASH_STAND_KNOCK = client172612006_count_runs: the push pauses a stand as a hold does, and its count
+                    // runs on; the dash block resumes it on the first tick after the ladder.
+                    // PLANT (regression) dash_knock_ends_stand: the new arm still ends it.
+                    #[cfg(not(clash_plant = "dash_knock_ends_stand"))]
+                    let runs_on = self.dash_count_runs(i);
+                    #[cfg(clash_plant = "dash_knock_ends_stand")]
+                    let runs_on = false;
+                    if runs_on && stand_hold && (dash_state[i] == DashState::Standing || paused[i]) {
+                        stand_ms[i] += stand_rate(i);
+                        paused[i] = true;
+                    } else if stand_hold {
+                        // a push ends a dash where it stands (unmeasured: combat.DASH_ATTACK's open list), and a paused stand
                         paused[i] = false;
                     }
                     if dash_state[i] != DashState::None {
@@ -33318,6 +33352,12 @@ impl BattleState {
                     // count reaches DashCooldown. Measured on client 16.635 (parity r96, the oracle's il-mg-16635 set: 39 Mega Knight
                     // dashes in 20 battles; exact on 24 against the old 15, 9 moved wrong to right, all with an Ice Wizard's slow
                     // in the stand, none right to wrong; 8103162d k23 hit on T + 3 dashed on T + 23 exactly).
+                    // combat.DASH_STAND_KNOCK = client172612006_count_runs: the count was reached during the knock.
+                    let overdue = self.dash_count_runs(i)
+                        && stand_scaled
+                        && dash_state[i] == DashState::Standing
+                        && !stand_began
+                        && stand_ms[i] >= stand_cd(i);
                     let stand_done = if stand_scaled && dash_state[i] == DashState::Standing {
                         if !stand_began {
                             stand_ms[i] += stand_rate(i);
@@ -33347,7 +33387,7 @@ impl BattleState {
                         // the Mega Knight moves on its. Which column decides it is not separable with two
                         // cards: the Mega Knight's row has DashConstantTime, the Bandit's does not.
                         #[cfg(not(clash_plant = "dash_first_tick_moves"))]
-                        let still = d.constant_time_ms.is_none();
+                        let still = d.constant_time_ms.is_none() && !overdue;
                         #[cfg(clash_plant = "dash_first_tick_moves")]
                         let still = false; // PLANT: the Bandit moves on its entry tick.
                         if still {
@@ -41336,6 +41376,15 @@ impl BattleState {
     /// combat.DASH_STAND_CLOCK = client16635_hit_speed_scaled is on.
     fn dash_stand_scaled(&self) -> bool {
         self.cfg.calib.dash_stand_clock == DashStandClock::Client16635HitSpeedScaled
+    }
+
+    /// combat.DASH_STAND_KNOCK: whether the stand of the dasher in slot `i` counts on through a knockback.
+    fn dash_count_runs(&self, i: usize) -> bool {
+        match self.cfg.calib.dash_stand_knock {
+            DashStandKnock::StandEnds => false,
+            DashStandKnock::Client172612006CountRuns => true,
+            DashStandKnock::Client172612006BossBanditCountRuns => self.cfg.cards.get(self.ents.card[i]).name == "BossBandit",
+        }
     }
 
     /// combat.DASH_STAND_STUN_HOLD = client16635_stand_kept_while_held is on (it runs on combat.DASH_STAND_CLOCK's ms count).
@@ -49358,6 +49407,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    Minion's held mark names, an id WarpBoard::marks already saves and hashes), so a blob saved before it deserializes
 ///    and hashes as it did. WarpDef gained pick_buildings and pick_counts_shield, so the card fingerprint moves, as it
 ///    already did in this release. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.DASH_STAND_KNOCK (parity r120): Calib gained dash_stand_knock (serde default the old arm,
+///    stand_ends); the new arm uses Entities::dash_paused and dash_stand_ms as they are. migrate_v3 runs a migrated battle
+///    at the old arm.
 /// 20, unchanged, combat.CAGE_CAPTIVE_DRAG (parity r119): Calib gained cage_captive_drag (serde default the old arm,
 ///    pinned_fitted_shares); under the new arm `CageRun::d0` holds the distance from the pull centre. migrate_v3 runs a
 ///    migrated battle at the old arm.
@@ -50504,6 +50556,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("delayed_play_hand".into(), serde_json::to_value(DelayedPlayHand::CyclesAtRun).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
+    // combat.DASH_STAND_KNOCK: a format-3 battle ran its old arm.
+    sh.insert("dash_stand_knock".into(), serde_json::to_value(DashStandKnock::StandEnds).map_err(|e| e.to_string())?);
     // combat.CAGE_CAPTIVE_DRAG: a format-3 battle ran its old arm.
     sh.insert("cage_captive_drag".into(), serde_json::to_value(CageCaptiveDrag::PinnedFittedShares).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_HEAL_ORDER: a format-3 battle ran its old arm.
