@@ -2438,6 +2438,18 @@ pub struct Calib {
     /// 20; the default is the old arm, `StatusPhase`, what a battle saved before it ran.
     #[serde(default = "level_set_phase_default")]
     pub level_set_phase: LevelSetPhase,
+    /// movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE (a surfacing tunneller's avoidance scan). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spawn_pathfind_surface_avoidance_default")]
+    pub spawn_pathfind_surface_avoidance: SpawnPathfindSurfaceAvoidance,
+    /// movement.SPAWN_PATHFIND_SURFACE_FACING (the heading a tunneller comes up with). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spawn_pathfind_surface_facing_default")]
+    pub spawn_pathfind_surface_facing: SpawnPathfindSurfaceFacing,
+    /// collision.STUNNED_DASHER_AVOIDANCE (the avoidance scan of a Bandit stunned in her attack). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "stunned_dasher_avoidance_default")]
+    pub stunned_dasher_avoidance: StunnedDasherAvoidance,
     /// pathfinding.REPLAN_DROP_SEGMENT (the segment of a route planned and shortened by the avoidance scan on one tick). Added
     /// after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "replan_drop_segment_default")]
@@ -3743,6 +3755,15 @@ fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
 }
 
+fn spawn_pathfind_surface_avoidance_default() -> SpawnPathfindSurfaceAvoidance {
+    SpawnPathfindSurfaceAvoidance::FromSurfaceTick
+}
+fn spawn_pathfind_surface_facing_default() -> SpawnPathfindSurfaceFacing {
+    SpawnPathfindSurfaceFacing::Kept
+}
+fn stunned_dasher_avoidance_default() -> StunnedDasherAvoidance {
+    StunnedDasherAvoidance::Masked
+}
 fn replan_drop_segment_default() -> ReplanDropSegment {
     ReplanDropSegment::FrozenAtStep
 }
@@ -4974,6 +4995,37 @@ calib_enum!(
         /// the level set waits for the tick's hits and runs at the head of its Reap (`late_level_sets`), its heal and
         /// rescale on what the hits left. A hero those hits killed takes none.
         Client16635AfterHits = "client16635_after_hits",
+    }
+);
+calib_enum!(
+    /// movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE -- the avoidance scan of a tunneller that has come up (state.rs
+    /// `phase_path16402_for`, `surfacing`; the companion of movement.SPAWN_PATHFIND_SURFACE_CONTACT).
+    SpawnPathfindSurfaceAvoidance {
+        /// The engine before 0.1.73: from his surfacing tick, before he is a body.
+        FromSurfaceTick = "from_surface_tick",
+        /// Client 17.456 (0.1.73): from the surfacing + 2, with his body and his separation scan.
+        Client172612006FromSurfacePlus2 = "client172612006_from_surface_plus_2",
+    }
+);
+calib_enum!(
+    /// movement.SPAWN_PATHFIND_SURFACE_FACING -- the heading of a tunneller that has come up, until he walks or attacks (state.rs
+    /// `surface`); its avoidance scan looks along it.
+    SpawnPathfindSurfaceFacing {
+        /// The engine before 0.1.73: the heading of his last tunnel step.
+        Kept = "kept",
+        /// Client 17.456: his side's forward, as a unit just made; a lane switcher (the Mighty Miner) keeps his.
+        Client172612006FacesForward = "client172612006_faces_forward",
+    }
+);
+calib_enum!(
+    /// collision.STUNNED_DASHER_AVOIDANCE -- the avoidance scan of a unit whose dash has no DashConstantTime (the Bandit's) that a
+    /// stun or a freeze holds in her attack (state.rs `phase_path16402_for`, `dasher_scans`).
+    StunnedDasherAvoidance {
+        /// The engine before 0.1.73: masked out of it, as every attacking unit.
+        Masked = "masked",
+        /// Client 17.456: from the hold's second tick she is a walker, and scans as a held walker does
+        /// (collision.HELD_UNIT_AVOIDANCE = client16635_cube_scanned).
+        Client172612006ScansFromSecondHeldTick = "client172612006_scans_from_second_held_tick",
     }
 );
 calib_enum!(
@@ -14474,6 +14526,9 @@ impl Calib {
             damage_multiplier_last_tick: pick(&v, &["status", "DAMAGE_MULTIPLIER_LAST_TICK", "value"], DamageMultiplierLastTick::from_calibration_name)?,
             surge_end_without_recovery: pick(&v, &["combat", "SURGE_END_WITHOUT_RECOVERY", "value"], SurgeEndWithoutRecovery::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
+            spawn_pathfind_surface_avoidance: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_AVOIDANCE", "value"], SpawnPathfindSurfaceAvoidance::from_calibration_name)?,
+            spawn_pathfind_surface_facing: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_FACING", "value"], SpawnPathfindSurfaceFacing::from_calibration_name)?,
+            stunned_dasher_avoidance: pick(&v, &["collision", "STUNNED_DASHER_AVOIDANCE", "value"], StunnedDasherAvoidance::from_calibration_name)?,
             replan_drop_segment: pick(&v, &["pathfinding", "REPLAN_DROP_SEGMENT", "value"], ReplanDropSegment::from_calibration_name)?,
             creation_knock_body: pick(&v, &["knockback", "CREATION_KNOCK_BODY", "value"], CreationKnockBody::from_calibration_name)?,
             line_side_margin: pick(&v, &["formation", "LINE_SIDE_MARGIN", "value"], LineSideMargin::from_calibration_name)?,
@@ -15885,6 +15940,10 @@ pub struct WarpBoard {
     /// absent in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub surfaced: Vec<(EntityId, u32)>,
+    /// collision.STUNNED_DASHER_AVOIDANCE = client172612006_scans_from_second_held_tick: each dasher a stun held in her attack on
+    /// the last move pass, with that tick. Empty under masked; absent in older snapshots, and hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dashers_held: Vec<(EntityId, u32)>,
     /// The Little Prince's ramps (`RampRun`). Absent in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ramps: Vec<RampRun>,
@@ -16161,7 +16220,7 @@ pub struct FlagRun {
 
 impl WarpBoard {
     fn is_empty(&self) -> bool {
-        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
+        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.dashers_held.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
             // combat.WARP_PICK = client16402_held_mark: a held mark (and its wait) alone is state to hash too.
             && self.marks.is_empty()
             // status.HIT_STUN_PRESS_START = client172612006_before_the_hold: a hero a hit's stun has just reached, too.
@@ -25000,6 +25059,15 @@ impl BattleState {
                     self.ents.attack_phase[i] = AttackPhase::Idle;
                     self.ents.attack_ms[i] = 0;
                 }
+                // movement.SPAWN_PATHFIND_SURFACE_FACING = client172612006_faces_forward: he comes up facing his side's forward,
+                // as a unit just made does; a lane switcher (the Mighty Miner) keeps his tunnel's heading.
+                // PLANT (regression) surface_facing_kept: the new arm still leaves him on his tunnel's heading.
+                #[cfg(not(clash_plant = "surface_facing_kept"))]
+                if self.cfg.calib.spawn_pathfind_surface_facing == SpawnPathfindSurfaceFacing::Client172612006FacesForward
+                    && !matches!(card.ability.as_ref().map(|a| &a.effect), Some(crate::card::AbilityEffect::LaneSwitch(_)))
+                {
+                    self.ents.facing[i] = crate::entity::initial_facing(self.ents.team[i]);
+                }
                 self.ents.tunnel_dest[i] = None;
                 self.ents.pos[i] = dest;
                 self.ents.deploy_ms[i] = deploy_ms;
@@ -32660,6 +32728,41 @@ impl BattleState {
             }
             v
         };
+        // movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE = client172612006_from_surface_plus_2: nor does it run an avoidance scan.
+        // PLANT (regression) surface_avoidance_at_once: the new arm still scans on the surfacing tick.
+        #[cfg(not(clash_plant = "surface_avoidance_at_once"))]
+        let surface_unscanned = self.cfg.calib.spawn_pathfind_surface_avoidance == SpawnPathfindSurfaceAvoidance::Client172612006FromSurfacePlus2;
+        #[cfg(clash_plant = "surface_avoidance_at_once")]
+        let surface_unscanned = false;
+        // collision.STUNNED_DASHER_AVOIDANCE = client172612006_scans_from_second_held_tick: the units whose dash has no
+        // DashConstantTime that a stun or a freeze holds in their attack, and were so held on the last tick too
+        // (`WarpBoard::dashers_held`); each scans as a held walker does.
+        let dasher_scans: Vec<bool> = {
+            let mut v = vec![false; cap];
+            if self.cfg.calib.stunned_dasher_avoidance == StunnedDasherAvoidance::Client172612006ScansFromSecondHeldTick {
+                let was = std::mem::take(&mut self.warps.dashers_held);
+                for (i, scans) in v.iter_mut().enumerate() {
+                    let e = &self.ents;
+                    let held = e.alive[i]
+                        && self.cfg.cards.get(e.card[i]).dash.as_ref().is_some_and(|d| d.constant_time_ms.is_none())
+                        && e.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun)
+                        && e.knock_ms[i] == 0
+                        && e.hooked_by[i].is_none()
+                        && (self.cfg.calib.attack_holds(e.attack_phase[i]) || e.retarget_wait[i] > 0);
+                    if held {
+                        let id = e.id_of(i);
+                        // PLANT (regression) stunned_dasher_masked: the new arm still leaves her out of the scan.
+                        #[cfg(not(clash_plant = "stunned_dasher_masked"))]
+                        {
+                            *scans = was.iter().any(|(w, at)| *w == id && at + 1 == tick_now);
+                        }
+                        let _ = (&was, &scans);
+                        self.warps.dashers_held.push((id, tick_now));
+                    }
+                }
+            }
+            v
+        };
         // spells.DEPLOY_AREA_BIRTH_CONTACT = client16402_unpushed_creation_tick: this tick's deploy-area characters
         // (`Scratch::area_born`) run no separation scan of their own; each stays a body.
         let area_born: Vec<bool> = {
@@ -35173,7 +35276,8 @@ impl BattleState {
                 // from the tick after its log's through the tick after its landing (`reroll_bodiless_at`; on the ride
                 // `held_masked` masks it already); the decay below still runs.
                 let reroll_masked = reroll_off[i];
-                if !attacking && !held_masked && !cage_masked && !landing_masked && !reroll_masked && !pulled[i].scans_nobody {
+                let surface_masked = surfacing[i] && surface_unscanned;
+                if ((!attacking && !held_masked) || dasher_scans[i]) && !cage_masked && !landing_masked && !reroll_masked && !pulled[i].scans_nobody && !surface_masked {
                     // The scan runs for walking and deploying units, not for an
                     // attacking one: an attacking unit is masked out of it (and a held
                     // one under collision.HELD_UNIT_AVOIDANCE = masked). A CHARGED
@@ -48292,6 +48396,14 @@ impl BattleState {
                     h.u32(*at);
                 }
             }
+            if !self.warps.dashers_held.is_empty() {
+                h.u32(0x4448_4c44);
+                h.u32(self.warps.dashers_held.len() as u32);
+                for (id, at) in &self.warps.dashers_held {
+                    h.id(*id);
+                    h.u32(*at);
+                }
+            }
             if !self.warps.monster_falls.is_empty() {
                 h.u32(0x4641_4c4c);
                 h.u32(self.warps.monster_falls.len() as u32);
@@ -50796,6 +50908,13 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    already did in this release. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes: SpellMotion::CaptureRoll
 ///    gained pending (serde default empty, skipped and unhashed when empty, written only under the new arm).
+/// 20, unchanged, movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE (RoyaleSim 0.1.73): Calib gained spawn_pathfind_surface_avoidance (serde
+///    default the old arm, from_surface_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, movement.SPAWN_PATHFIND_SURFACE_FACING (RoyaleSim 0.1.73): Calib gained spawn_pathfind_surface_facing (serde
+///    default the old arm, kept), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, collision.STUNNED_DASHER_AVOIDANCE (RoyaleSim 0.1.73): Calib gained stunned_dasher_avoidance (serde default the old
+///    arm, masked), WarpBoard gained dashers_held (serde default empty, saved and hashed only when not empty, which only the
+///    new arm fills). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spawner.FIRST_STEP_DYING_CONTACT = client172612006_reap_dead_push (parity r127): a new arm, no new field and
 ///    no new state.
 /// 20, unchanged, status.HIT_STUN_PRESS_START, combat.SPIN_GUARD_START and spawner.LIFE_STATE_AIM_ON_HOLD (RoyaleSim 0.1.72): Calib
@@ -51992,6 +52111,12 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("hit_stun_press_start".into(), serde_json::to_value(HitStunPressStart::WaitsForTheHold).map_err(|e| e.to_string())?);
     sh.insert("spin_guard_start".into(), serde_json::to_value(SpinGuardStart::WithSpin).map_err(|e| e.to_string())?);
     sh.insert("life_state_aim_on_hold".into(), serde_json::to_value(LifeStateAimOnHold::Kept).map_err(|e| e.to_string())?);
+    // movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE: a format-3 battle ran its old arm.
+    sh.insert("spawn_pathfind_surface_avoidance".into(), serde_json::to_value(SpawnPathfindSurfaceAvoidance::FromSurfaceTick).map_err(|e| e.to_string())?);
+    // movement.SPAWN_PATHFIND_SURFACE_FACING: a format-3 battle ran its old arm.
+    sh.insert("spawn_pathfind_surface_facing".into(), serde_json::to_value(SpawnPathfindSurfaceFacing::Kept).map_err(|e| e.to_string())?);
+    // collision.STUNNED_DASHER_AVOIDANCE: a format-3 battle ran its old arm.
+    sh.insert("stunned_dasher_avoidance".into(), serde_json::to_value(StunnedDasherAvoidance::Masked).map_err(|e| e.to_string())?);
     // pathfinding.REPLAN_DROP_SEGMENT: a format-3 battle ran its old arm.
     sh.insert("replan_drop_segment".into(), serde_json::to_value(ReplanDropSegment::FrozenAtStep).map_err(|e| e.to_string())?);
     // knockback.CREATION_KNOCK_BODY: a format-3 battle ran its old arm.

@@ -1189,6 +1189,17 @@
       "promotion_rules": "",
       "engine": "state.rs phase_path16402_for (`drill_off`), selected by Calib::drill_rise_body; card.rs DRILL_RISE_BODY_EXTRA_TICKS; tests/evo_goblin_drill.rs."
     },
+    "STUNNED_DASHER_AVOIDANCE": {
+      "value": "masked",
+      "status": "measured",
+      "candidates": ["masked", "client172612006_scans_from_second_held_tick"],
+      "confidence": "MEDIUM for client172612006_scans_from_second_held_tick on client 17.456 (2026-12-16, 72 recorded 17.456 battles); LOW for the first held tick (one case).",
+      "provenance": "client172612006_scans_from_second_held_tick: MEASURED on client 17.456. Of 327 units whose attack clocks a hold froze for 6 ticks or more, all 5 Bandits showed the walking state through it and the other 322 the attacking one. Both Bandits with a body in the look circle turned; of the other 322, 59 had one and none turned. One of the two had the body there on the hold's first tick and turned on the second.",
+      "meaning": "Whether a unit whose dash has no DashConstantTime (the Bandit's) that a stun or a freeze holds in her attack runs the avoidance scan. masked: no, as every attacking unit. client172612006_scans_from_second_held_tick: yes, as a held walker does, from the hold's second tick; what her neighbours meet of her is unchanged.",
+      "promotion_rules": "Score on recorded 16.635 battles before shipping it for client 16.635.",
+      "open": "The Boss Bandit, the one other unit whose dash has no DashConstantTime: no recorded one was stunned in an attack. The first held tick: one case.",
+      "engine": "state.rs phase_path16402_for (`dasher_scans`, WarpBoard::dashers_held), selected by Calib::stunned_dasher_avoidance; tests/stunned_dasher_avoidance.rs"
+    },
     "HELD_UNIT_AVOIDANCE": {
       "value": "client16635_cube_scanned",
       "candidates": ["scanned", "masked", "client16635_cube_scanned"],
@@ -8480,6 +8491,28 @@
       "open": "One clean push; whether an own unit is pushed too; a building he overlaps; the Miner's own surfacing step.",
       "promotion_rules": "client16635_first_step_pushes SHIPS for clients 16.402 and 16.635 since parity r94 (2026-11-11).",
       "engine": "state.rs lane_pass (Scratch::lane_first) and the path pass's bodies (`lane_body`), move16402.rs avoidance_scan (Body::separation_only), selected by Calib::lane_switch_first_step_contact; tests/mighty_miner.rs."
+    },
+    "SPAWN_PATHFIND_SURFACE_AVOIDANCE": {
+      "value": "from_surface_tick",
+      "status": "measured",
+      "candidates": ["from_surface_tick", "client172612006_from_surface_plus_2"],
+      "confidence": "MEDIUM for client172612006_from_surface_plus_2 on client 17.456 (2026-12-16, 72 recorded 17.456 battles): 4 of 4 Miners.",
+      "provenance": "client172612006_from_surface_plus_2: MEASURED on client 17.456. A Miner that came up beside a body started his avoidance turn on the surfacing + 2, 4 of 4; in a fifth the body had left by then and he did not turn. The engine turned him on the surfacing tick.",
+      "meaning": "When a tunneller that has come up starts its avoidance scan. from_surface_tick: on the surfacing tick L. client172612006_from_surface_plus_2: on L + 2, with its body and its separation scan (movement.SPAWN_PATHFIND_SURFACE_CONTACT); a running offset decays before.",
+      "promotion_rules": "Score on recorded 16.635 battles before shipping it for client 16.635.",
+      "open": "The Goblin Drill's dig and the Mighty Miner's lane switch, which keep their own rules.",
+      "engine": "state.rs phase_path16402_for (`surface_masked`), selected by Calib::spawn_pathfind_surface_avoidance; tests/surface_avoidance.rs"
+    },
+    "SPAWN_PATHFIND_SURFACE_FACING": {
+      "value": "kept",
+      "status": "measured",
+      "candidates": ["kept", "client172612006_faces_forward"],
+      "confidence": "HIGH for client172612006_faces_forward on client 17.456 (2026-12-16, recorded 17.456 battles and scenes): 55 of 55 Miners, 11 of 11 Mighty Miners.",
+      "provenance": "client172612006_faces_forward: MEASURED on client 17.456. 55 of 55 recorded Miners showed the heading (0, 256) on side 0 and (0, -256) on side 1 from their surfacing tick on; 11 of 11 Mighty Miners that switched lanes showed their last tunnel heading. With it the side of the first avoidance turn (movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE) is the recorded one in all 4 recorded cases by hand; the tunnel's heading gives the wrong side in one and no turn in another.",
+      "meaning": "The heading of a tunneller that has come up, along which its avoidance scan looks while it deploys. kept: that of its last tunnel step. client172612006_faces_forward: its side's forward, as for a unit just made; a lane switcher (the Mighty Miner) keeps its tunnel's.",
+      "promotion_rules": "Score on recorded 16.635 battles before shipping it for client 16.635. Goes with movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE.",
+      "open": "",
+      "engine": "state.rs surface, selected by Calib::spawn_pathfind_surface_facing; tests/surface_avoidance.rs"
     },
     "SPAWN_PATHFIND_SURFACE_CONTACT": {
       "value": "client16402_from_surface_plus_2",
