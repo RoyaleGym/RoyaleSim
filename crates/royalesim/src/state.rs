@@ -2405,6 +2405,10 @@ pub struct Calib {
     /// arm, what a battle saved before it ran.
     #[serde(default = "damage_multiplier_last_tick_default")]
     pub damage_multiplier_last_tick: DamageMultiplierLastTick,
+    /// combat.SURGE_END_WITHOUT_RECOVERY (`surge_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a
+    /// battle saved before it ran.
+    #[serde(default = "surge_end_without_recovery_default")]
+    pub surge_end_without_recovery: SurgeEndWithoutRecovery,
     /// status.LEVEL_SET_PHASE (the tick phase the hero's level set runs in, `fire_ability`). Added after SNAPSHOT_FORMAT
     /// 20; the default is the old arm, `StatusPhase`, what a battle saved before it ran.
     #[serde(default = "level_set_phase_default")]
@@ -3612,6 +3616,10 @@ fn damage_multiplier_last_tick_default() -> DamageMultiplierLastTick {
     DamageMultiplierLastTick::Counts
 }
 
+fn surge_end_without_recovery_default() -> SurgeEndWithoutRecovery {
+    SurgeEndWithoutRecovery::SwingDropped
+}
+
 fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
 }
@@ -4791,6 +4799,17 @@ calib_enum!(
         /// Client 17.456 (2 of 2 recorded hits on a rage's last tick): the hit deals the unit's plain damage, while its swing
         /// still advances at the rage's rate.
         Client172612006Off = "client172612006_off",
+    }
+);
+calib_enum!(
+    /// combat.SURGE_END_WITHOUT_RECOVERY -- what the end of a Hero Electro Wizard's surge does to the swing in flight on a
+    /// table whose surge carries no recovery (card.rs `SurgeDef`; state.rs `surge_pass`)
+    SurgeEndWithoutRecovery {
+        /// The engine's: it is dropped, as the end with a recovery drops it, and a fresh one may start on that tick.
+        SwingDropped = "swing_dropped",
+        /// Client 17.456 (3 of 3 recorded surge ends): it runs on and lands with the damage of entry 0, and the surge's rate
+        /// holds through the last tick of its entry, a tick past its buff.
+        Client172612006SwingKept = "client172612006_swing_kept",
     }
 );
 calib_enum!(
@@ -14227,6 +14246,7 @@ impl Calib {
             keep_target_cast_search: pick(&v, &["targeting", "KEEP_TARGET_CAST_SEARCH", "value"], KeepTargetCastSearch::from_calibration_name)?,
             squad_member_cast: pick(&v, &["status", "SQUAD_MEMBER_CAST", "value"], SquadMemberCast::from_calibration_name)?,
             damage_multiplier_last_tick: pick(&v, &["status", "DAMAGE_MULTIPLIER_LAST_TICK", "value"], DamageMultiplierLastTick::from_calibration_name)?,
+            surge_end_without_recovery: pick(&v, &["combat", "SURGE_END_WITHOUT_RECOVERY", "value"], SurgeEndWithoutRecovery::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
             replan_drop_segment: pick(&v, &["pathfinding", "REPLAN_DROP_SEGMENT", "value"], ReplanDropSegment::from_calibration_name)?,
             creation_knock_body: pick(&v, &["knockback", "CREATION_KNOCK_BODY", "value"], CreationKnockBody::from_calibration_name)?,
@@ -14344,9 +14364,6 @@ impl Calib {
         // measured on the melee Battle Ram; the projectile case is a hypothesis
         // under the same name).
         only(&v, &["combat", "KAMIKAZE_DEATH", "value"], "at_fire")?;
-        // combat.SURGE_END_WITHOUT_RECOVERY: the one implemented arm (a surge whose table carries no recovery, client
-        // 17.456: its end drops the swing in flight as 16.635's does, `surge_pass`); `swing_kept` is refused.
-        only(&v, &["combat", "SURGE_END_WITHOUT_RECOVERY", "value"], "swing_dropped")?;
         // The underground walk's two single-arm keys: a tunnelling card's territory is land on either
         // side (state.rs `deploy_rule`), and a tunneller's building puts its SpawnAreaObject down on the
         // tick the walk ends (`surface`), so the area lands on the building's first frame.
@@ -29256,6 +29273,23 @@ impl BattleState {
         self.warps.sieges = keep;
     }
 
+    /// combat.SURGE_END_WITHOUT_RECOVERY = client172612006_swing_kept on a surge with no recovery (`SurgeDef::no_attack_ms` 0
+    /// and a root of 0 ms: client 17.456's table): the surge's rate holds as long as its entry does, a tick past its buff
+    /// (`fire_ability`), and on the tick his entry is 0 again the swing in flight runs on at the ordinary rate, to land with
+    /// entry 0's damage (`surge_pass`). Measured on client 17.456, 3 of 3 surge ends, F the cast's first frame: the attack
+    /// clock 10450, 10630 and 10680 on F + 63, F + 64 and F + 65 (180 a tick, then 50), the ordinary pair of bolts where it
+    /// crossed 10800, on F + 68. PLANT (tests/electro_wizard_hero_17456.rs) surge_swing_cut: the new arm still drops it.
+    fn surge_swing_runs_on(&self, sg: &crate::card::SurgeDef) -> bool {
+        #[cfg(not(clash_plant = "surge_swing_cut"))]
+        let on = self.cfg.calib.surge_end_without_recovery == SurgeEndWithoutRecovery::Client172612006SwingKept;
+        #[cfg(clash_plant = "surge_swing_cut")]
+        let on = {
+            let _ = self.cfg.calib.surge_end_without_recovery;
+            false
+        };
+        on && sg.no_attack_ms <= 0 && sg.root.time_ms <= 0
+    }
+
     /// THE SURGES (card.rs `SurgeDef`; `SurgeRun`), in Status, before this tick's attacks. The entry stays 1 while the
     /// buff is on and through the tick it goes, so a swing begun inside it hits with its damage (its crown share gone with
     /// the buff); on the trigger + the buff's ticks + 1 his entry is 0, the swing in flight is dropped and the recovery
@@ -29264,8 +29298,9 @@ impl BattleState {
     /// the first tick it does not. Measured on client 16.402 (P the cast's first frame, the trigger P + 4): his entry 0 and
     /// the swing in flight dropped on P + 65, no attack P + 65..P + 74, a fresh swing from P + 75. A surge with no recovery
     /// (client 17.456's table: `no_attack_ms` 0, a root of 0 ms) holds nothing and roots nothing: its run ends on that tick
-    /// and his fresh swing may begin in this tick's attacks; the swing in flight is still dropped
-    /// (combat.SURGE_END_WITHOUT_RECOVERY = swing_dropped, a hypothesis).
+    /// and his fresh swing may begin in this tick's attacks; the swing in flight is still dropped under
+    /// combat.SURGE_END_WITHOUT_RECOVERY = swing_dropped and kept under client172612006_swing_kept, to land from entry 0
+    /// (`surge_swing_runs_on`).
     fn surge_pass(&mut self) {
         let tick_ms = self.cfg.calib.tick_ms.max(1);
         let runs = std::mem::take(&mut self.warps.surges);
@@ -29290,7 +29325,7 @@ impl BattleState {
                 self.ents.attack_seq[i] = 0;
                 // PLANT (regression) surge_swing_kept: the swing in flight runs on into the recovery's end.
                 #[cfg(not(clash_plant = "surge_swing_kept"))]
-                {
+                if !self.surge_swing_runs_on(&sg) {
                     self.ents.attack_phase[i] = AttackPhase::Idle;
                     self.ents.attack_ms[i] = 0;
                 }
@@ -44656,8 +44691,10 @@ impl BattleState {
             crate::card::AbilityEffect::Surge(sg) => {
                 #[cfg(not(clash_plant = "surge_never"))]
                 {
-                    for b in [sg.buff, sg.rate] {
-                        let h = crate::status::BuffHit::plain(hero, b.buff, b.time_ms, 0);
+                    // The rate is the entry's, which can outlive the buff by a tick (`surge_swing_runs_on`).
+                    let rate_ms = sg.rate.time_ms + if self.surge_swing_runs_on(&sg) { self.cfg.calib.tick_ms } else { 0 };
+                    for (b, ms) in [(sg.buff, sg.buff.time_ms), (sg.rate, rate_ms)] {
+                        let h = crate::status::BuffHit::plain(hero, b.buff, ms, 0);
                         land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                     }
                     self.ents.attack_seq[i] = 1;
@@ -51364,6 +51401,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("squad_member_cast".into(), serde_json::to_value(squad_member_cast_default()).map_err(|e| e.to_string())?);
     sh.insert("siege_entry_pick".into(), serde_json::to_value(siege_entry_pick_default()).map_err(|e| e.to_string())?);
     sh.insert("damage_multiplier_last_tick".into(), serde_json::to_value(damage_multiplier_last_tick_default()).map_err(|e| e.to_string())?);
+    sh.insert("surge_end_without_recovery".into(), serde_json::to_value(surge_end_without_recovery_default()).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
     // status.HIT_STUN_PRESS_START, combat.SPIN_GUARD_START, spawner.LIFE_STATE_AIM_ON_HOLD: a format-3 battle ran their old arms.

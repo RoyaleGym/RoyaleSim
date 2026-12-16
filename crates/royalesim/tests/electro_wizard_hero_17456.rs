@@ -1,16 +1,17 @@
 //! THE HERO ELECTRO WIZARD'S SURGE ON CLIENT 17.456 (tools/extract_cards.py `surge_effect`; card.rs `SurgeDef`, the surge
 //! loader; state.rs `surge_pass`), at level 11: the recovery after the surge is gone.
 //!
-//! THE LAW, read off the client 17.456 rows. No 17.456 capture exists yet, so nothing here is measured. Through 16.635 the
+//! THE LAW, read off the client 17.456 rows, and its end measured on recordings of that client (3 surges). Through 16.635 the
 //! surge buff's end runs a group at 0: entry 0 again, a 500 ms NO_ATTACK buff (the recovery) and, while his target stands
 //! within 5000, a 500 ms root with its animation. On 17.456 the buff's end is the entry-0 setter alone; the recovery buff,
 //! the root buff and the group are gone from the table and nothing takes their place. The surge itself (its buff, its rate,
 //! its entries, its stun, its crown share) is the same rows. So on 17.456:
 //!   - the table's surge carries none of the three recovery keys, which the loader reads as no hold (`no_attack_ms` 0) and
 //!     a root of 0 ms; every other figure of the surge is 16.635's;
-//!   - on the end tick his entry is 0 again and the swing in flight is dropped, as 16.635's end does, and a fresh normal
-//!     swing starts in that tick's attacks (combat.SURGE_END_WITHOUT_RECOVERY = swing_dropped, a hypothesis: on 16.402's
-//!     captures the hold followed the drop on the same tick, so they cannot tell which of the two dropped the swing);
+//!   - on the end tick his entry is 0 again and the swing in flight runs on at the ordinary rate, to land with entry 0's
+//!     damage; the surge's rate holds through the tick before, as its entry does (combat.SURGE_END_WITHOUT_RECOVERY =
+//!     client172612006_swing_kept, 3 of 3). Under swing_dropped, the ledger's, the swing in flight is dropped, as 16.635's end
+//!     drops it, and a fresh normal swing starts in that tick's attacks;
 //!   - nothing roots him.
 //!
 //! The fresh swing's first pair comes no later than 16.635's after its hold: his load timer runs through that hold, so
@@ -32,12 +33,12 @@
 //!   1. the 17.456 form loads as a surge with no hold and a root of 0 ms, every other figure 16.635's; the 16.635 form
 //!      keeps its 500 ms hold and its 500 ms root within 5000;
 //!   2. both tables run the surge alike up to its end, and on `end` 16.635 holds his attack clock at 0 for 10 frames while
-//!      17.456 drops the swing in flight and starts a fresh one on that frame (his clock back below where it stood, and
-//!      running);
+//!      17.456 under swing_dropped drops the swing in flight and starts a fresh one on that frame (his clock back below where
+//!      it stood, and running); under the client's arm his clock gains 180 a tick through the tick before `end`, 50 from it,
+//!      and the first pair after it is the row's own, on the frame the clock crosses a HitSpeed;
 //!   3. on 17.456 his first normal pair after the end is the row's own and comes no later than 16.635's;
 //!   4. on 16.635 the root holds him on `end`; on 17.456 nothing roots him;
-//!   5. combat.SURGE_END_WITHOUT_RECOVERY: its other candidate, swing_kept, has no engine implementation and is refused at
-//!      load, never run as swing_dropped.
+//!   5. combat.SURGE_END_WITHOUT_RECOVERY: a name that is none of its arms is refused at load, never run as swing_dropped.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! electro_wizard_hero_17456`):
@@ -47,6 +48,7 @@
 //!   * `surge_no_recovery_rooted` -- a surge with no recovery roots him for its buff's time within his attack range: (1)
 //!     and (4) go red.
 //!   * `surge_swing_kept` (tests/hero_electro_wizard.rs's) -- the swing in flight runs on at the end: (2) goes red.
+//!   * `surge_swing_cut` -- the client's arm still drops the swing and its rate: (2) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -54,7 +56,7 @@ use common::*;
 use royalesim::card::{AbilityEffect, CardDb, CardSource, SurgeDef, EMBEDDED_CARDS_160635007_20261103_JSON, FORM_HERO};
 use royalesim::entity::EntityKind;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, CardTable};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, SurgeEndWithoutRecovery};
 use royalesim::status::BuffApply;
 use royalesim::{EntityId, Team};
 
@@ -98,10 +100,13 @@ fn surge(db: &CardDb) -> SurgeDef {
 /// A battle on `db` under its own client's arms (tests/common `calib_for_table`), blue's deck holding the hero form, both
 /// sides at LEVEL, blue's princess towers down so no crown tower of blue's reaches the Knight (as
 /// tests/hero_electro_wizard.rs).
-fn battle(db: CardDb) -> BattleState {
+fn battle(db: CardDb, end: Option<SurgeEndWithoutRecovery>) -> BattleState {
     let calib = calib_for_table(&db);
     let mut cfg = BattleConfig::with_cards(db);
     cfg.calib = calib;
+    if let Some(arm) = end {
+        cfg.calib.surge_end_without_recovery = arm;
+    }
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
@@ -127,9 +132,14 @@ struct Frame {
     hero_buffs: Vec<u16>,
 }
 
-/// The scene (the module note) on `db`: the frames P + 0 .. P + FRAMES - 1.
+/// The scene (the module note) on `db` under its client's arms: the frames P + 0 .. P + FRAMES - 1.
 fn scene(db: CardDb) -> Vec<Frame> {
-    let mut s = battle(db);
+    scene_under(db, None)
+}
+
+/// `scene` under combat.SURGE_END_WITHOUT_RECOVERY = `end`, or its client's own arm.
+fn scene_under(db: CardDb, end: Option<SurgeEndWithoutRecovery>) -> Vec<Frame> {
+    let mut s = battle(db, end);
     s.spawn_unit_resolved(Team::Red, "Knight", n(KNIGHT_AT.0, KNIGHT_AT.1), None).expect("the Knight");
     s.spawn_unit(Team::Blue, HERO, n(AT.0, AT.1), None).expect("the hero");
     s.tick();
@@ -192,7 +202,7 @@ fn the_17456_form_loads_with_no_recovery_and_the_16635_form_keeps_its_own() {
 /// (2) Plants: surge_no_recovery_held, surge_swing_kept.
 #[test]
 fn with_no_recovery_the_end_drops_the_swing_in_flight_and_starts_a_fresh_one() {
-    let (f16, f17) = (scene(table_16635()), scene(table_17456()));
+    let (f16, f17) = (scene(table_16635()), scene_under(table_17456(), Some(SurgeEndWithoutRecovery::SwingDropped)));
     let end = end_of(&f16);
     for (k, (a, b)) in f16.iter().zip(&f17).enumerate().take(end) {
         assert_eq!((b.dmg, b.hero_attack_ms), (a.dmg, a.hero_attack_ms), "P + {k}: the surge runs otherwise on 17.456");
@@ -203,6 +213,23 @@ fn with_no_recovery_the_end_drops_the_swing_in_flight_and_starts_a_fresh_one() {
     let (before, at) = (f17[end - 1].hero_attack_ms, f17[end].hero_attack_ms);
     assert!(at > 0, "17.456: no swing on the end frame P + {end} (held: {at})");
     assert!(at < before, "17.456: the swing in flight runs on at the end (P + {end}: {before} -> {at})");
+}
+
+/// (2) Plants: surge_swing_cut, surge_no_recovery_held. The recorded end (F the cast's first frame): the clock 10450, 10630 and
+/// 10680 on F + 63, F + 64 and F + 65, the ordinary pair on F + 68, where it crossed 10800.
+#[test]
+fn on_client_17456_the_swing_in_flight_runs_on_past_the_surges_end_and_lands_the_ordinary_pair() {
+    let db = table_17456();
+    let pair = 2 * db.scaled(db.index(HERO).expect("the hero form"), LEVEL, 46).expect("a level the hero has");
+    let f = scene(db);
+    let end = 65;
+    let step = |k: usize| f[k].hero_attack_ms - f[k - 1].hero_attack_ms;
+    assert!((end - 6..end).all(|k| step(k) == 180), "the surge's rate through P + 64: {:?}", (end - 6..end).map(step).collect::<Vec<_>>());
+    assert!((end..end + 6).all(|k| step(k) == 50), "the ordinary rate from P + 65: {:?}", (end..end + 6).map(step).collect::<Vec<_>>());
+    let (hit, dmg) = first_hit(&f, end);
+    let crosses = (end..f.len()).find(|&k| f[k].hero_attack_ms / 1800 > f[k - 1].hero_attack_ms / 1800).expect("a hit after the end");
+    assert_eq!((hit, dmg), (crosses, pair), "the kept swing's hit, entry 0's pair, as its clock crosses a HitSpeed");
+    assert!(hit < end + 36, "the swing in flight, not a fresh one: P + {hit}");
 }
 
 /// (3) Plant: surge_no_recovery_held.
@@ -230,9 +257,9 @@ fn with_no_recovery_nothing_roots_him() {
     }
 }
 
-/// (5) The ledger's other candidate is refused at load (the `only()` rule).
+/// (5) A name that is none of the key's arms is refused at load.
 #[test]
-fn swing_kept_is_refused_at_load() {
+fn an_unknown_arm_of_the_surges_end_is_refused_at_load() {
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/calibration.json")).expect("the ledger");
     let mut v: serde_json::Value = serde_json::from_str(&text).expect("the ledger is JSON");
     assert_eq!(v["combat"]["SURGE_END_WITHOUT_RECOVERY"]["value"], "swing_dropped");

@@ -2275,8 +2275,8 @@ pub const SIEGE_RESET_HOLD_TICKS: i32 = 2;
 /// again and the swing in flight is dropped; he attacks nothing for `no_attack_ms` and walks, and is rooted
 /// (`root`, no walk and no push) for its time while his target stands within `root_range` (subtiles) of him. Client
 /// 17.456's rows drop that recovery (the buff's end only sets entry 0 again): its table carries none of the three
-/// recovery keys, read as `no_attack_ms` 0 and a root of 0 ms, so he attacks and walks from the end on; the swing in
-/// flight is still dropped there (combat.SURGE_END_WITHOUT_RECOVERY, a hypothesis: no 17.456 capture yet).
+/// recovery keys, read as `no_attack_ms` 0 and a root of 0 ms, so he attacks and walks from the end on, and on that client
+/// the swing in flight runs on there (combat.SURGE_END_WITHOUT_RECOVERY).
 ///
 /// Measured on client 16.402 (Live, 6 presses; P the first frame of the cast): the cast holds P..P+8; bolts at 50 x the
 /// level ladder (204 at 16) every 10 ticks, each crown tower bolt halved through P+63; a swing begun on P+61 hit on P+64
@@ -16443,7 +16443,7 @@ impl CardDb {
                 // THE RECOVERY: 16.635's hold and root, or none at all. Client 17.456 drops it (the buff's end only sets
                 // entry 0 again) and tools/extract_cards.py `surge_effect` then writes none of its three keys; they come
                 // together or not at all. With none, the end holds nothing and roots nothing (state.rs `surge_pass`),
-                // and the swing in flight is dropped there as at 16.635's end (combat.SURGE_END_WITHOUT_RECOVERY).
+                // and combat.SURGE_END_WITHOUT_RECOVERY says whether the swing in flight runs on there.
                 let (no_attack_ms, root_ms, root_range) = match (e.recovery_no_attack_ms, e.recovery_root_ms, e.recovery_root_range_milli) {
                     // PLANT (regression) surge_no_recovery_refused: a surge with no recovery is refused, as before client 17.456.
                     #[cfg(not(clash_plant = "surge_no_recovery_refused"))]
