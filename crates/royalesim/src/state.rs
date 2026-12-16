@@ -2380,6 +2380,15 @@ pub struct Calib {
     /// spells.FIREWORKS_SCHEDULE (the Evo Firecracker's fireworks schedule, spell.rs `attached_area`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub fireworks_schedule: FireworksSchedule,
+    /// status.ARC_PULL_CLOCK, status.ARC_PULL_LANDING and collision.ARC_PULL_CONTACT (the Barbarian King's pull, `pull_heads`,
+    /// `pull_pass`, `pull_landing`, the move pass's `pulled`). Added after SNAPSHOT_FORMAT 20; each default is the old arm,
+    /// what a battle saved before it ran.
+    #[serde(default = "arc_pull_clock_default")]
+    pub arc_pull_clock: ArcPullClock,
+    #[serde(default = "arc_pull_landing_default")]
+    pub arc_pull_landing: ArcPullLanding,
+    #[serde(default = "arc_pull_contact_default")]
+    pub arc_pull_contact: ArcPullContact,
     /// status.LEVEL_SET_PHASE (the tick phase the hero's level set runs in, `fire_ability`). Added after SNAPSHOT_FORMAT
     /// 20; the default is the old arm, `StatusPhase`, what a battle saved before it ran.
     #[serde(default = "level_set_phase_default")]
@@ -3559,6 +3568,18 @@ fn delayed_play_hand_default() -> DelayedPlayHand {
 
 
 
+fn arc_pull_clock_default() -> ArcPullClock {
+    ArcPullClock::ClaimFirstUpdateFirstStepAfterStart
+}
+
+fn arc_pull_landing_default() -> ArcPullLanding {
+    ArcPullLanding::RingTowardStart
+}
+
+fn arc_pull_contact_default() -> ArcPullContact {
+    ArcPullContact::AsStunned
+}
+
 fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
 }
@@ -4659,6 +4680,41 @@ calib_enum!(
         /// holders (20 princess towers, 17 troops and buildings) in 29 captures let it go on the join + 2, none later, and
         /// no target pointed at a captive from the join + 2 to the ride's end (0 rows of 34 captives; the engine 101).
         Client16635HiddenAfterJoin = "client16635_hidden_after_join",
+    }
+);
+calib_enum!(
+    /// status.ARC_PULL_CLOCK -- the Barbarian King's pull from its trigger T (state.rs `pull_times`, `pull_heads`,
+    /// `pull_pass`)
+    ArcPullClock {
+        /// The engine's: the claim on T + 1 on that tick's moved points, the start S on T + 2 (the air stun), steps on
+        /// S + 1 .. S + N, the landing and its stun on S + N.
+        ClaimFirstUpdateFirstStepAfterStart = "claim_first_update_first_step_after_start",
+        /// Client 17.456 (21 recorded pulls, 41 carried units): the claim on T + 1 on the points the units ended T on;
+        /// steps on S .. S + N - 1 from the point each ended S - 1 on, its own walk on S replaced; the landing on S + N - 1.
+        Client172612006FirstStepOnStart = "client172612006_first_step_on_start",
+    }
+);
+calib_enum!(
+    /// status.ARC_PULL_LANDING -- where on its ring each unit the Barbarian King's pull carries lands (state.rs
+    /// `pull_landing`, `pull_ring_point`)
+    ArcPullLanding {
+        /// The engine's: the ring's point toward where its arc starts.
+        RingTowardStart = "ring_toward_start",
+        /// Client 17.456 (41 of 41 carried units): the claimed n, closest first, buildings and crown towers among them, stand
+        /// at 360 i / n degrees about the pull's point (arena angles, 0 at +x, turning toward +y); a lone one lands on the
+        /// point; a ground unit's point in the river goes to the centre of the nearest dry cell. The landing empties its path.
+        Client172612006EvenRingByClaim = "client172612006_even_ring_by_claim",
+    }
+);
+calib_enum!(
+    /// collision.ARC_PULL_CONTACT -- whether a unit the Barbarian King's pull carries is in the move pass's contact (state.rs
+    /// `phase_path16402_for`)
+    ArcPullContact {
+        /// The engine's: it is met as any stunned unit is.
+        AsStunned = "as_stunned",
+        /// Client 17.456 (the 41 carried units): neither pushed nor pushing from its first step through the tick after its
+        /// landing.
+        Client172612006OutThroughLandingPlus1 = "client172612006_out_through_landing_plus_1",
     }
 );
 calib_enum!(
@@ -14079,6 +14135,9 @@ impl Calib {
             warp_back_dash_sight: pick(&v, &["combat", "WARP_BACK_DASH_SIGHT", "value"], WarpBackDashSight::from_calibration_name)?,
             ghost_pair_hidden: pick(&v, &["targeting", "GHOST_PAIR_HIDDEN", "value"], GhostPairHidden::from_calibration_name)?,
             capture_targetability: pick(&v, &["spells", "CAPTURE_TARGETABILITY", "value"], CaptureTargetability::from_calibration_name)?,
+            arc_pull_clock: pick(&v, &["status", "ARC_PULL_CLOCK", "value"], ArcPullClock::from_calibration_name)?,
+            arc_pull_landing: pick(&v, &["status", "ARC_PULL_LANDING", "value"], ArcPullLanding::from_calibration_name)?,
+            arc_pull_contact: pick(&v, &["collision", "ARC_PULL_CONTACT", "value"], ArcPullContact::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
             replan_drop_segment: pick(&v, &["pathfinding", "REPLAN_DROP_SEGMENT", "value"], ReplanDropSegment::from_calibration_name)?,
             creation_knock_body: pick(&v, &["knockback", "CREATION_KNOCK_BODY", "value"], CreationKnockBody::from_calibration_name)?,
@@ -14204,12 +14263,11 @@ impl Calib {
         only(&v, &["placement", "SPAWN_PATHFIND_TERRITORY", "value"], "anywhere_but_water")?;
         only(&v, &["spawner", "SPAWN_AREA_OBJECT_TIMING", "value"], "on_surfacing_tick")?;
         // THE BARBARIAN KING'S ONE-ARM KEYS (client 17.456; card.rs `ArcPullDef`; `press_ability_button`, `pull_pick`,
-        // `pull_landing`, `pull_pass`, `pull_air_slots`, `note_rage_play`): each the reading the rows and the measured
-        // analogues argue for, unmeasured until a 17.456 capture; the other candidates are listed, not run.
+        // `pull_pass`, `pull_air_slots`, `note_rage_play`): each the reading the rows and the measured analogues argue
+        // for; the other candidates are listed, not run. (status.ARC_PULL_CLOCK, status.ARC_PULL_LANDING and
+        // collision.ARC_PULL_CONTACT have two arms each, above.)
         only(&v, &["combat", "ARC_PULL_TRIGGER", "value"], "early_trigger")?;
-        only(&v, &["status", "ARC_PULL_CLOCK", "value"], "claim_first_update_first_step_after_start")?;
         only(&v, &["status", "ARC_PULL_PATH", "value"], "straight_even_steps")?;
-        only(&v, &["status", "ARC_PULL_LANDING", "value"], "ring_toward_start")?;
         only(&v, &["status", "ARC_PULL_BUILDINGS", "value"], "unpulled")?;
         only(&v, &["targeting", "ARC_PULL_FLIGHT_TARGETABILITY", "value"], "airborne")?;
         only(&v, &["spells", "OFFSET_ONE_HIT_AREA", "value"], "client16402_offset_plus_update")?;
@@ -15568,6 +15626,19 @@ pub struct PullRun {
     pub made: u32,
     pub at: Vec2,
     pub victims: Vec<PullVictim>,
+}
+
+/// What the move pass leaves out of a unit the Barbarian King's pull carries (`BattleState::pulled_slots`).
+#[derive(Clone, Copy, Default)]
+struct PulledMove {
+    /// It takes no update of its own: the arc's step alone moves it.
+    arc_alone: bool,
+    /// It takes a held unit's update, though the stun that holds it lands at this tick's end.
+    stands: bool,
+    /// It is out of the separation scans, its own and its neighbours', and out of their avoidance scans.
+    bodiless: bool,
+    /// It runs no avoidance scan of its own.
+    scans_nobody: bool,
 }
 
 /// ONE UNIT AN ARC PULL CARRIES (`PullRun::victims`): where its arc starts and where it lands, both fixed at the pull's
@@ -22411,6 +22482,8 @@ impl BattleState {
                 Phase::Spawn => self.phase_spawn(),
                 Phase::Target => self.phase_target(),
                 Phase::Path => {
+                    // The Barbarian Kings' pulls' claims and starts, on the points the last tick left (`pull_heads`).
+                    self.pull_heads();
                     // rider.OFFSET_FACING = client16635_after_attack: the mounts' facings as this tick's Attack phase left
                     // them (an attacking mount faced its target there, movement.ATTACK_FACING); the move pass below turns a
                     // walking one after this, so its riders take a walking turn a tick later, as under tick_start.
@@ -26524,16 +26597,15 @@ impl BattleState {
     /// on its birth frames), not untargetable, and not carried by a pull already (`locked`, the claim's lock), whose
     /// centre is within `radius` of `at` plus their own radius (a Circle shape's reach, the Hero Giant's slap pick's
     /// measured law), the closest first, then the earliest made, `max` at most. status.ARC_PULL_BUILDINGS = unpulled: the
-    /// filter's characters take in buildings and crown towers, and none is pulled.
-    fn pull_pick(&self, team: Team, at: Vec2, radius: i32, max: i32, locked: &[EntityId]) -> Vec<EntityId> {
+    /// filter's characters take in buildings and crown towers, and none is pulled: with `troops_only` the list leaves them
+    /// out, without it they stand in it among the troops (`pull_victims`).
+    fn pull_pick(&self, team: Team, at: Vec2, radius: i32, max: i32, locked: &[EntityId], troops_only: bool) -> Vec<EntityId> {
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let e = &self.ents;
         let tick = self.tick;
         // PLANT (tests/barbarian_king.rs) arc_pull_takes_buildings: a building or a crown tower in reach is pulled too.
-        #[cfg(not(clash_plant = "arc_pull_takes_buildings"))]
-        let troops_only = true;
         #[cfg(clash_plant = "arc_pull_takes_buildings")]
-        let troops_only = false;
+        let troops_only = troops_only && false;
         let mut picked: Vec<(i64, u32, usize)> = (0..e.capacity())
             .filter(|&j| e.alive[j] && e.hp[j] > 0 && e.team[j] != team && (!troops_only || e.kind[j] == EntityKind::Troop))
             .filter(|&j| {
@@ -26556,6 +26628,186 @@ impl BattleState {
             .collect();
         picked.sort_unstable();
         picked.into_iter().take(max.max(0) as usize).map(|(_, _, j)| e.id_of(j)).collect()
+    }
+
+    /// THE TICKS OF A PULL made on `made` (status.ARC_PULL_CLOCK): its claim, its start S (the air stun), its first step and
+    /// its landing (the landing stun), N = `pull_ms` / TICK_MS steps. claim_first_update_first_step_after_start steps on
+    /// S + 1 .. S + N, client172612006_first_step_on_start on S .. S + N - 1.
+    fn pull_times(&self, d: &crate::card::ArcPullDef, made: u32) -> (u32, u32, u32, u32) {
+        let dt = self.cfg.calib.tick_ms.max(1);
+        let first = made + ABILITY_AREA_FIRST_UPDATE_TICKS.max(0) as u32;
+        let (claim, start) = (first + (d.claim_ms / dt) as u32, first + (d.yank_ms / dt) as u32);
+        let step = start + u32::from(!self.pull_steps_on_start());
+        (claim, start, step, step + (d.pull_ms / dt).max(1) as u32 - 1)
+    }
+
+    /// status.ARC_PULL_CLOCK = client172612006_first_step_on_start in force (`pull_times`, `pull_heads`, `pull_pass`). PLANT
+    /// (tests/barbarian_king_pull.rs) arc_pull_first_step_late: the new arm still claims on moved points and steps from S + 1.
+    fn pull_steps_on_start(&self) -> bool {
+        #[cfg(not(clash_plant = "arc_pull_first_step_late"))]
+        let on = self.cfg.calib.arc_pull_clock == ArcPullClock::Client172612006FirstStepOnStart;
+        #[cfg(clash_plant = "arc_pull_first_step_late")]
+        let on = {
+            let _ = self.cfg.calib.arc_pull_clock;
+            false
+        };
+        on
+    }
+
+    /// status.ARC_PULL_LANDING = client172612006_even_ring_by_claim in force (`pull_victims`, `pull_heads`, `pull_pass`).
+    /// PLANT (tests/barbarian_king_pull.rs) arc_pull_ring_toward_start: the new arm still lands each unit on its own side of
+    /// the ring.
+    fn pull_ring_even(&self) -> bool {
+        #[cfg(not(clash_plant = "arc_pull_ring_toward_start"))]
+        let on = self.cfg.calib.arc_pull_landing == ArcPullLanding::Client172612006EvenRingByClaim;
+        #[cfg(clash_plant = "arc_pull_ring_toward_start")]
+        let on = {
+            let _ = self.cfg.calib.arc_pull_landing;
+            false
+        };
+        on
+    }
+
+    /// collision.ARC_PULL_CONTACT = client172612006_out_through_landing_plus_1 in force (`pulled_slots`, and the run's last
+    /// tick in `pull_pass`). PLANT (tests/barbarian_king_pull.rs) arc_pull_contact_on_landing: the new arm still meets a
+    /// carried unit in its contact.
+    fn pull_out_of_contact(&self) -> bool {
+        #[cfg(not(clash_plant = "arc_pull_contact_on_landing"))]
+        let on = self.cfg.calib.arc_pull_contact == ArcPullContact::Client172612006OutThroughLandingPlus1;
+        #[cfg(clash_plant = "arc_pull_contact_on_landing")]
+        let on = {
+            let _ = self.cfg.calib.arc_pull_contact;
+            false
+        };
+        on
+    }
+
+    /// THE UNITS A PULL CLAIMS NOW, for its run. Under status.ARC_PULL_LANDING = client172612006_even_ring_by_claim the claim's
+    /// list holds the buildings and the crown towers in reach too, and each carried unit's landing is fixed here from its
+    /// place in it (`pull_ring_point`); under ring_toward_start the list is the troops' and the landing waits for the start.
+    /// Measured on client 17.456: two Archers claimed with an X-Bow landed at 0 and 120 degrees; a lone Mini P.E.K.K.A.
+    /// claimed with the enemy king tower landed at 0 degrees, not on the point. PLANT (tests/barbarian_king_pull.rs)
+    /// arc_pull_buildings_uncounted: the new arm's list leaves them out.
+    fn pull_victims(&self, team: Team, at: Vec2, d: &crate::card::ArcPullDef, locked: &[EntityId]) -> Vec<PullVictim> {
+        let even = self.pull_ring_even();
+        #[cfg(not(clash_plant = "arc_pull_buildings_uncounted"))]
+        let troops_only = !even;
+        #[cfg(clash_plant = "arc_pull_buildings_uncounted")]
+        let troops_only = true;
+        let list = self.pull_pick(team, at, d.radius, d.max_targets, locked, troops_only);
+        let n = list.len() as i32;
+        list.into_iter()
+            .enumerate()
+            .filter(|(_, id)| troops_only || self.ents.kind[id.index as usize] == EntityKind::Troop)
+            .map(|(k, id)| PullVictim { id, from: at, to: if even { self.pull_ring_point(at, d.ring, k as i32, n, id.index as usize) } else { at } })
+            .collect()
+    }
+
+    /// WHERE A PULL PUTS DOWN THE `k`-TH OF THE `n` ENEMIES IT CLAIMED (status.ARC_PULL_LANDING =
+    /// client172612006_even_ring_by_claim): the point itself for a lone one, else the point of the ring of `ring` at
+    /// 360 k / n whole degrees about it, 0 at +x and turning toward +y for both sides, each offset ring x sine / 1024
+    /// truncated toward zero in native units (formation.rs `sin1024`), kept on the arena; a ground unit's point on water goes
+    /// to the centre of the nearest dry cell (arena.rs `nearest_dry_centre`). Measured on client 17.456: 41 of 41 carried
+    /// units of 21 pulls, n 1 to 5, two of them off the river. Unmeasured: an n that does not divide 360 (the angle's
+    /// truncation), two enemies at one distance (the earliest made first), a flier's point over the river (left there).
+    fn pull_ring_point(&self, at: Vec2, ring: i32, k: i32, n: i32, j: usize) -> Vec2 {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        let a = &self.cfg.arena;
+        let p = if n <= 1 {
+            at
+        } else {
+            let deg = 360 * k / n;
+            let leg = |sine: i32| crate::fixed::mul_div(ring / K, sine, 1024) * K;
+            at.add(Vec2::new(leg(crate::formation::sin1024(deg + 90)), leg(crate::formation::sin1024(deg))))
+        };
+        let p = Vec2::new(p.x.clamp(0, a.width), p.y.clamp(0, a.height));
+        if self.ents.flying[j] {
+            return p;
+        }
+        // PLANT (tests/barbarian_king_pull.rs) arc_pull_river_keeps_offset: the new arm still moves the point as a dash's end is
+        // moved, its own offset in the cell kept.
+        #[cfg(not(clash_plant = "arc_pull_river_keeps_offset"))]
+        let dry = a.nearest_dry_centre(p);
+        #[cfg(clash_plant = "arc_pull_river_keeps_offset")]
+        let dry = a.nearest_land_grid(p, self.ents.team[j]);
+        dry.unwrap_or(p)
+    }
+
+    /// THE PULLS' CLAIMS AND STARTS ON THE POINTS THE LAST TICK LEFT (status.ARC_PULL_CLOCK =
+    /// client172612006_first_step_on_start), at the head of the Path phase, before anything walks: on the claim's tick each
+    /// run takes its units (`pull_victims`), on the start's each unit's arc begins where it stands now; `pull_pass` steps it,
+    /// its own walk on that tick left out (`pulled_slots`). Measured on client 17.456: the one pull whose two nearest enemies
+    /// changed places between the two ticks' points claimed them in the earlier order.
+    fn pull_heads(&mut self) {
+        if self.warps.pulls.is_empty() || !self.pull_steps_on_start() {
+            return;
+        }
+        let tick = self.tick;
+        let cards = self.cfg.cards.clone();
+        let mut runs = std::mem::take(&mut self.warps.pulls);
+        let mut locked: Vec<EntityId> = runs.iter().flat_map(|r| r.victims.iter().map(|v| v.id)).collect();
+        for r in runs.iter_mut() {
+            let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::ArcPull(d), .. }) = cards.get(r.card).ability.as_ref() else { continue };
+            let (claim, start, _, _) = self.pull_times(d, r.made);
+            if tick == claim {
+                r.victims = self.pull_victims(r.team, r.at, d, &locked);
+                locked.extend(r.victims.iter().map(|v| v.id));
+            }
+            if tick == start {
+                for v in r.victims.iter_mut().filter(|v| self.ents.is_alive(v.id)) {
+                    let j = v.id.index as usize;
+                    v.from = self.ents.pos[j];
+                    if !self.pull_ring_even() {
+                        v.to = self.pull_landing(r.at, v.from, d.ring, j);
+                    }
+                }
+            }
+        }
+        self.warps.pulls = runs;
+    }
+
+    /// THE UNITS THE PULLS CARRY, for this tick's move pass (`PulledMove`).
+    ///   - Under status.ARC_PULL_CLOCK = client172612006_first_step_on_start each takes a held unit's update from its first
+    ///     step to its landing (`held_walk`; the air stun lands at the first step's tick's end and holds it from the next):
+    ///     no step and no stomp clock, the arc's step coming after it (`pull_pass`), but it turns toward its path's next node
+    ///     from where the arc has brought it, and drops the nodes it is carried past. Measured on client 17.456: 432 of 434
+    ///     such ticks faced the node; a Giant's stomp clock stood still from the first step on. A unit the stun does not hold
+    ///     (the pull's spared rows, `ArcPullSpared`) takes no update at all.
+    ///   - Under collision.ARC_PULL_CONTACT = client172612006_out_through_landing_plus_1 it is no body from its first step
+    ///     through the tick after its landing, and starts no avoidance of its own after the first step's tick. Measured on
+    ///     client 17.456: a Hog Rider set down 1,200 from the King, their radii 1,350 together, moved neither on the tick
+    ///     after its landing and both on the next; 38 of 38 carried units stood on that tick; no offset started in 560 ticks.
+    ///
+    /// PLANT (tests/barbarian_king_pull.rs) arc_pull_carry_unturned: the new clock leaves a carried unit's update out.
+    fn pulled_slots(&self) -> Vec<(usize, PulledMove)> {
+        let (walks, contact) = (self.pull_steps_on_start(), self.pull_out_of_contact());
+        if self.warps.pulls.is_empty() || !(walks || contact) {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for r in &self.warps.pulls {
+            let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::ArcPull(d), .. }) = self.cfg.cards.get(r.card).ability.as_ref() else { continue };
+            let (_, _, step, land) = self.pull_times(d, r.made);
+            let t = self.tick;
+            for v in r.victims.iter().filter(|v| self.ents.is_alive(v.id)) {
+                let j = v.id.index as usize;
+                #[cfg(not(clash_plant = "arc_pull_carry_unturned"))]
+                let spared = self.pull_stun_for(d, j, false).buff != d.air_stun.buff;
+                #[cfg(clash_plant = "arc_pull_carry_unturned")]
+                let spared = true;
+                let carried = walks && (step..=land).contains(&t);
+                out.push((
+                    j,
+                    PulledMove {
+                        arc_alone: carried && spared,
+                        stands: carried && !spared && t == step,
+                        bodiless: contact && (step..=land + 1).contains(&t),
+                        scans_nobody: contact && (step + 1..=land + 1).contains(&t),
+                    },
+                ));
+            }
+        }
+        out
     }
 
     /// WHERE AN ARC PULL PUTS A UNIT DOWN (card.rs `ArcPullDef::ring`; LandingSpread Ring): status.ARC_PULL_LANDING =
@@ -26593,34 +26845,42 @@ impl BattleState {
     ///     S + 1;
     ///   - status.ARC_PULL_PATH = straight_even_steps: on S + k, k = 1 ..= N (N = `pull_ms` / TICK_MS), it stands on
     ///     from + (to - from) k / N, truncated on each axis, so on `to` at k = N, where it takes `land_stun`;
+    ///   - status.ARC_PULL_CLOCK = client172612006_first_step_on_start: the claim and each arc's start are read at the head of
+    ///     the tick (`pull_heads`), step k falls on S + k - 1, truncated in native units, and the landing on S + N - 1
+    ///     (`pull_times`). Measured on client 17.456: 565 of 565 steps of 41 carried units to the unit;
     ///   - a carried unit of a row the pull spares (card.rs `ArcPullSpared`, client 17.456.261210 on: Sparky and the Evo
     ///     Inferno Dragon) takes the spared pair's two buffs in their place, on the same ticks (`pull_stun_for`);
     ///   - a carried unit that dies leaves its run, and the run ends after S + N. The King's death ends nothing (the
     ///     table's AbortIfInstigatorDies false: the areas are not his).
     fn pull_pass(&mut self) {
-        let (tick, dt) = (self.tick, self.cfg.calib.tick_ms.max(1));
+        let tick = self.tick;
         let cards = self.cfg.cards.clone();
+        // The claim and the arcs' starts were read at the head of the tick (`pull_heads`), and the steps are whole native units.
+        let at_head = self.pull_steps_on_start();
+        let unit = if at_head { crate::fixed::SUBTILE_PER_MILLITILE } else { 1 };
+        // Under the new contact arm a run is kept through its landing tick: the next tick's move pass reads it.
+        let lasts = u32::from(self.pull_out_of_contact());
         let runs = std::mem::take(&mut self.warps.pulls);
         let mut locked: Vec<EntityId> = runs.iter().flat_map(|r| r.victims.iter().map(|v| v.id)).collect();
-        let first = ABILITY_AREA_FIRST_UPDATE_TICKS.max(0) as u32;
         let mut keep = Vec::new();
         let mut moved = false;
         for mut r in runs {
             let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::ArcPull(d), .. }) = cards.get(r.card).ability.clone() else { continue };
-            let claim_at = r.made + first + (d.claim_ms / dt) as u32;
-            let start = r.made + first + (d.yank_ms / dt) as u32;
-            let steps = (d.pull_ms / dt).max(1) as u32;
-            if tick == claim_at {
-                let taken = self.pull_pick(r.team, r.at, d.radius, d.max_targets, &locked);
-                locked.extend(taken.iter().copied());
-                r.victims = taken.into_iter().map(|id| PullVictim { id, from: r.at, to: r.at }).collect();
+            let (claim_at, start, first_step, landing) = self.pull_times(&d, r.made);
+            if tick == claim_at && !at_head {
+                r.victims = self.pull_victims(r.team, r.at, &d, &locked);
+                locked.extend(r.victims.iter().map(|v| v.id));
             }
             r.victims.retain(|v| self.ents.is_alive(v.id) && self.ents.hp[v.id.index as usize] > 0);
             if tick == start {
                 for v in r.victims.iter_mut() {
                     let j = v.id.index as usize;
-                    v.from = self.ents.pos[j];
-                    v.to = self.pull_landing(r.at, v.from, d.ring, j);
+                    if !at_head {
+                        v.from = self.ents.pos[j];
+                        if !self.pull_ring_even() {
+                            v.to = self.pull_landing(r.at, v.from, d.ring, j);
+                        }
+                    }
                     // PLANT (tests/barbarian_king.rs) arc_pull_unstunned: the pull's start lands no stun.
                     #[cfg(not(clash_plant = "arc_pull_unstunned"))]
                     {
@@ -26629,20 +26889,30 @@ impl BattleState {
                     }
                 }
             }
-            if tick > start && tick <= start + steps {
-                let (k, n) = ((tick - start) as i32, steps as i32);
+            if (first_step..=landing).contains(&tick) {
+                let (k, n) = ((tick - first_step) as i32 + 1, (landing - first_step) as i32 + 1);
+                let leg = |from: i32, to: i32| from + crate::fixed::mul_div((to - from) / unit, k, n) * unit;
                 for v in &r.victims {
                     let j = v.id.index as usize;
-                    let p = Vec2::new(v.from.x + crate::fixed::mul_div(v.to.x - v.from.x, k, n), v.from.y + crate::fixed::mul_div(v.to.y - v.from.y, k, n));
+                    let p = Vec2::new(leg(v.from.x, v.to.x), leg(v.from.y, v.to.y));
                     self.ents.pos[j] = p;
                     moved = true;
                     if k == n {
+                        // status.ARC_PULL_LANDING = client172612006_even_ring_by_claim: the landing empties its path, so it plans
+                        // a new one from there on its first free tick. Measured on client 17.456: 29 of 29 carried units that
+                        // held a path on the tick before. PLANT (tests/barbarian_king_pull.rs) arc_pull_route_kept: it walks
+                        // on along the old one.
+                        #[cfg(not(clash_plant = "arc_pull_route_kept"))]
+                        if self.pull_ring_even() {
+                            self.ents.route[j].clear();
+                            self.ents.route_goal[j] = None;
+                        }
                         let b = self.pull_stun_for(&d, j, true);
                         self.effects.buffs.push(crate::status::BuffHit::plain(v.id, b.buff, b.time_ms, 0));
                     }
                 }
             }
-            if tick < start + steps {
+            if tick < landing + lasts {
                 keep.push(r);
             }
         }
@@ -26682,19 +26952,20 @@ impl BattleState {
     /// targeting.ARC_PULL_FLIGHT_TARGETABILITY = airborne: the slots of the units an arc pull carries at this tick's Target
     /// phase, from its first step (S + 1, `pull_pass`) to its landing (S + N): a ground-only attacker drops one on its first
     /// step and may take it again on the tick after its landing, as a Hero Giant's slap flight (`slap_air_mask`, measured on
-    /// client 15.535.29), which the arc's height (PeakHeight 5000) reads as.
+    /// client 15.535.29), which the arc's height (PeakHeight 5000) reads as. Under status.ARC_PULL_CLOCK =
+    /// client172612006_first_step_on_start the first step is taken on S, after its Target phase, so S + 1 is still the first
+    /// phase that finds it in the air, and S + N - 1, the landing's, the last. The King himself keeps the unit he holds
+    /// (targeting.KEEP_TARGET_CAST_SEARCH); no recording shows another ground-only holder of a carried unit.
     fn pull_air_slots(&self) -> Vec<usize> {
         if self.warps.pulls.is_empty() {
             return Vec::new();
         }
-        let (tick, dt) = (self.tick, self.cfg.calib.tick_ms.max(1));
-        let first = ABILITY_AREA_FIRST_UPDATE_TICKS.max(0) as u32;
+        let tick = self.tick;
         let mut out = Vec::new();
         for r in &self.warps.pulls {
             let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::ArcPull(d), .. }) = self.cfg.cards.get(r.card).ability.as_ref() else { continue };
-            let start = r.made + first + (d.yank_ms / dt) as u32;
-            let steps = (d.pull_ms / dt).max(1) as u32;
-            if tick > start && tick <= start + steps {
+            let (_, start, _, landing) = self.pull_times(d, r.made);
+            if tick > start && tick <= landing {
                 out.extend(r.victims.iter().filter(|v| self.ents.is_alive(v.id)).map(|v| v.id.index as usize));
             }
         }
@@ -31681,6 +31952,14 @@ impl BattleState {
         };
         #[cfg(clash_plant = "slap_flight_collides")]
         let slap_flight: Vec<bool> = vec![false; cap]; // PLANT (regression): the thrown unit is a contact body.
+        // A UNIT THE BARBARIAN KING'S PULL CARRIES (`pulled_slots`).
+        let pulled: Vec<PulledMove> = {
+            let mut v = vec![PulledMove::default(); cap];
+            for (j, m) in self.pulled_slots() {
+                v[j] = m;
+            }
+            v
+        };
         // combat.UPPERCUT_STAND = client15535_until_load_100: an Evo Mega Knight whose last attack was his uppercut (his
         // count back at 0), out of his attack, does not walk while his load timer is above 100 (`phase_hold` below).
         // PLANT (regression) uppercut_stand_unread: the new arm's Mega Knight walks on at once.
@@ -32627,7 +32906,7 @@ impl BattleState {
                     let held_hidden = e.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun); // PLANT (regression): the new arm still hides a held unit.
                     // A slide hides its unit only under the fixed_distance slide arm (`slide_hides`): the Clone's pair
                     // stays in its neighbours' scans.
-                    let held = held_hidden || (e.knock_ms[i] > 0 && slide_hides(calib)) || e.hooked_by[i].is_some() || buried(i) || slap_flight[i];
+                    let held = held_hidden || (e.knock_ms[i] > 0 && slide_hides(calib)) || e.hooked_by[i].is_some() || buried(i) || slap_flight[i] || pulled[i].bodiless;
                     move16402::Body {
                         x,
                         y,
@@ -33235,7 +33514,7 @@ impl BattleState {
                 let phase_hold = calib.attack_holds(e.attack_phase[i]) || e.retarget_wait[i] > 0 || uppercut_stand[i];
                 // A unit a hook is dragging (combat.SPECIAL_HOOK) is out of the pass like a slide:
                 // the Move phase steps it (`step_hook_drags`).
-                let frozen = e.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun) || e.knock_ms[i] > 0 || e.hooked_by[i].is_some();
+                let frozen = e.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun) || e.knock_ms[i] > 0 || e.hooked_by[i].is_some() || pulled[i].arc_alone || pulled[i].stands;
                 // combat.DASH_STUN = client16635_flies_to_goal: a hold (not a knock, not a hook) on a timed jump in flight
                 // neither ends it nor holds it; it applies from the tick after the jump's end (the frozen branch below then
                 // holds the lander). Measured on client 16.635 (parity r98, the oracle's il-mg-16635 set: d07129d5 k51 flew on
@@ -33266,9 +33545,10 @@ impl BattleState {
                 let held_walk = calib.held_unit_contact == HeldUnitContact::Client16402SpeedZeroUpdate
                     && !clone_held
                     && !press_held[i]
-                    && e.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun)
+                    && (e.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun) || pulled[i].stands)
                     && e.knock_ms[i] == 0
                     && !slap_flight[i]
+                    && !pulled[i].arc_alone
                     && e.hooked_by[i].is_none()
                     && !jumping[i]
                     && !(phase_hold && calib.attacking_unit_movement == AttackingUnitMovement::Frozen);
@@ -34208,6 +34488,7 @@ impl BattleState {
                 // and 1,244 later ticks were held at 190; attacking victims none).
                 #[cfg(not(clash_plant = "held_avoidance_scanned"))]
                 let held_masked = held_walk
+                    && !pulled[i].stands
                     && match calib.held_unit_avoidance {
                         HeldUnitAvoidance::Scanned => false,
                         HeldUnitAvoidance::Masked => true,
@@ -34253,7 +34534,7 @@ impl BattleState {
                 // from the tick after its log's through the tick after its landing (`reroll_bodiless_at`; on the ride
                 // `held_masked` masks it already); the decay below still runs.
                 let reroll_masked = reroll_off[i];
-                if !attacking && !held_masked && !cage_masked && !landing_masked && !reroll_masked {
+                if !attacking && !held_masked && !cage_masked && !landing_masked && !reroll_masked && !pulled[i].scans_nobody {
                     // The scan runs for walking and deploying units, not for an
                     // attacking one: an attacking unit is masked out of it (and a held
                     // one under collision.HELD_UNIT_AVOIDANCE = masked). A CHARGED
@@ -34296,6 +34577,7 @@ impl BattleState {
                     || (dash_stand_off && dash_state[i] == DashState::Standing)
                     || (upper_stand_off && uppercut_stand[i])
                     || surfacing[i]
+                    || pulled[i].bodiless
                     || area_born[i]
                     || (buff_hold_off && e.enchant_hold[i] > 0 && self.tick <= e.enchant_hold[i] && e.attack_phase[i] != AttackPhase::Idle);
                 if !tag_off[i] && !own_scan_off {
@@ -50914,6 +51196,12 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("chain_hop_reach".into(), serde_json::to_value(ChainHopReach::Inclusive).map_err(|e| e.to_string())?);
     // match.DELAYED_PLAY_HAND: a format-3 battle ran its old arm.
     sh.insert("delayed_play_hand".into(), serde_json::to_value(DelayedPlayHand::CyclesAtRun).map_err(|e| e.to_string())?);
+    // status.ARC_PULL_CLOCK, status.ARC_PULL_LANDING, collision.ARC_PULL_CONTACT, targeting.KEEP_TARGET_CAST_SEARCH,
+    // status.SQUAD_MEMBER_CAST, combat.SIEGE_ENTRY_PICK, status.DAMAGE_MULTIPLIER_LAST_TICK and
+    // combat.SURGE_END_WITHOUT_RECOVERY: a format-3 battle ran their old arms.
+    sh.insert("arc_pull_clock".into(), serde_json::to_value(arc_pull_clock_default()).map_err(|e| e.to_string())?);
+    sh.insert("arc_pull_landing".into(), serde_json::to_value(arc_pull_landing_default()).map_err(|e| e.to_string())?);
+    sh.insert("arc_pull_contact".into(), serde_json::to_value(arc_pull_contact_default()).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
     // status.HIT_STUN_PRESS_START, combat.SPIN_GUARD_START, spawner.LIFE_STATE_AIM_ON_HOLD: a format-3 battle ran their old arms.

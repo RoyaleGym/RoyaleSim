@@ -14,8 +14,9 @@ pub const CARD_VALUES_KEY: &str = "cards.CLIENT16402_VALUES";
 pub const CLIENT: &str = "16.635";
 
 /// THE 17.456 CLIENT (build 172612006): its table, the pulse arm its per-hit buffs need, and the nine arms measured on
-/// that client's battles (`CLIENT_17456_MEASURED`). Its other mechanics are the ledger's (the keys the 17.456 data
-/// reworks act only where that data's shapes appear, and ship that client's reading where it was measured).
+/// that client's battles (`CLIENT_17456_MEASURED`); `client_overrides` adds the heroes' (`CLIENT_17456_HEROES`). Its other
+/// mechanics are the ledger's (the keys the 17.456 data reworks act only where that data's shapes appear, and ship that
+/// client's reading where it was measured).
 pub const CLIENT_17456: &str = "17.456";
 pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     ("cards.CARD_TABLE", "\"client172612006\""),
@@ -50,7 +51,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     (combat.RETARGET_WAIT_WHILE_HELD = client172612006_hold_first_at_loss); an object made during a tick counts its
 ///     delayed actions from the next tick (actions.SUB_TICK_DELAY_ROUNDING = client172612006_made_next_tick); a hero's
 ///     level set rescales its hitpoints first and heals after (status.LEVEL_SET_HEAL_ORDER =
-///     client172612006_rescale_then_heal; the level set's phase stays status.LEVEL_SET_PHASE's shipped one); a
+///     client172612006_rescale_then_heal; the level set's phase is one of `CLIENT_17456_HEROES`); a
 ///     projectile troop holds past its keep reach only once its hit has started (targeting.PROJECTILE_HOLD_SCOPE =
 ///     client172612006_hit_started); and a newborn's first update does not meet the tick's other newborns
 ///     (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen).
@@ -72,6 +73,18 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 9] = [
     ("status.LEVEL_SET_HEAL_ORDER", "\"client172612006_rescale_then_heal\""),
     ("targeting.PROJECTILE_HOLD_SCOPE", "\"client172612006_hit_started\""),
     ("spawner.SPAWNED_FIRST_STEP", "\"client172612006_births_unseen\""),
+];
+
+/// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
+/// and scenes made for one rule each, content 17.456.261210), which both of its setups take beside `CLIENT_17456_MEASURED`.
+/// Each is a candidate of its key, whose shipped value is what every setup ran before:
+///   - the Barbarian King's pull steps from its own start, sets its units down evenly on its ring in the order it claimed
+///     them and keeps them out of contact through the tick after their landing (status.ARC_PULL_CLOCK,
+///     status.ARC_PULL_LANDING, collision.ARC_PULL_CONTACT).
+pub const CLIENT_17456_HEROES: [(&str, &str); 3] = [
+    ("status.ARC_PULL_CLOCK", "\"client172612006_first_step_on_start\""),
+    ("status.ARC_PULL_LANDING", "\"client172612006_even_ring_by_claim\""),
+    ("collision.ARC_PULL_CONTACT", "\"client172612006_out_through_landing_plus_1\""),
 ];
 
 /// THE 17.456 CLIENT IN SEASON 90 (build 172612006, from the 2026-12-07 switch, content 17.456.261210): that season's
@@ -97,10 +110,10 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
 ///   - "16.635" or "16.635.<build>": none. The ledger ships that client's setup.
 ///   - "17.456-20261207": the 17.456 client's table in Season 90 (from the 2026-12-07 switch), content 17.456.261210
 ///     (cards.CARD_TABLE = client172612006_20261207), per_pulse and the client's measured arms,
-///     `CLIENT_17456_20261207_ARMS`. Matched before "17.456", exactly.
+///     `CLIENT_17456_20261207_ARMS` and `CLIENT_17456_HEROES`. Matched before "17.456", exactly.
 ///   - "17.456" or "17.456.<build>": its table (cards.CARD_TABLE = client172612006), the pulse arm its per-hit buffs
-///     need (status.BUFF_PULSE_AMOUNT = per_pulse) and the client's nine measured arms (`CLIENT_17456_MEASURED`),
-///     `CLIENT_17456_ARMS`.
+///     need (status.BUFF_PULSE_AMOUNT = per_pulse) and the client's measured arms (`CLIENT_17456_MEASURED`),
+///     `CLIENT_17456_ARMS` and `CLIENT_17456_HEROES`.
 ///   - "15.535" or "16.402" (or a build of either): refused; their own mechanics were removed in
 ///     `removed_arms::ARMS_REMOVED_IN`. The error says "the known clients are ..." as any unknown client's does
 ///     (RoyaleGym's client check matches that phrase).
@@ -114,10 +127,12 @@ pub fn client_overrides(client: &str) -> Result<BTreeMap<String, String>, String
                 .and_then(|rest| rest.strip_prefix('.'))
                 .is_some_and(|b| !b.is_empty() && b.bytes().all(|c| c.is_ascii_digit()))
     };
-    // A client's arms, `section.KEY` -> JSON value. PLANT client17456_measured_arms_dropped: the 17.456 tables run the
-    // ledger's arms for the nine keys measured on that client, as before 0.1.69.
+    // A 17.456 setup's arms and the heroes', `section.KEY` -> JSON value. PLANT client17456_measured_arms_dropped: the 17.456
+    // tables run the ledger's arms for the keys of `CLIENT_17456_MEASURED`, as before 0.1.69. PLANT
+    // client17456_heroes_arms_dropped: and for those of `CLIENT_17456_HEROES`, as before 0.1.72.
     let arms = |list: &[(&str, &str)]| -> BTreeMap<String, String> {
         list.iter()
+            .chain(CLIENT_17456_HEROES.iter().filter(|_| cfg!(not(clash_plant = "client17456_heroes_arms_dropped"))))
             .filter(|(k, _)| {
                 cfg!(not(clash_plant = "client17456_measured_arms_dropped")) || !CLIENT_17456_MEASURED.iter().any(|(m, _)| m == k)
             })

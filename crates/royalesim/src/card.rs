@@ -1819,10 +1819,11 @@ pub const TETHER_FIRST_HIT_TICKS: u32 = 19;
 /// His RAGE QUEST (`rage`, his row's start): each card his enemy plays counts one; the play that makes the count
 /// `rage.required` hangs `rage.buff` on him for its time (the table's 999999 ms: the rest of the battle).
 ///
-/// Read off the client 17.456 tables; NOTHING here is measured (no 17.456 capture exists yet). Every timing the rows do
-/// not settle is a ledger key: combat.ARC_PULL_TRIGGER, status.ARC_PULL_CLOCK, status.ARC_PULL_PATH,
-/// status.ARC_PULL_LANDING, status.ARC_PULL_BUILDINGS, targeting.ARC_PULL_FLIGHT_TARGETABILITY,
-/// spells.OFFSET_ONE_HIT_AREA and actions.RAGE_QUEST_COUNT. Read and not run: the claim's lock beyond one pull at a time,
+/// Read off the client 17.456 tables. Every timing the rows do not settle is a ledger key: combat.ARC_PULL_TRIGGER,
+/// status.ARC_PULL_CLOCK, status.ARC_PULL_PATH, status.ARC_PULL_LANDING, status.ARC_PULL_BUILDINGS,
+/// collision.ARC_PULL_CONTACT and spells.OFFSET_ONE_HIT_AREA, measured on recordings of that client (client_arms("17.456")
+/// runs the clock, the landing and the contact as recorded), and targeting.ARC_PULL_FLIGHT_TARGETABILITY and
+/// actions.RAGE_QUEST_COUNT, which no recording settles. Read and not run: the claim's lock beyond one pull at a time,
 /// the arc's height (display) and a landing on a blocked tile (left to the contact pass).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ArcPullDef {

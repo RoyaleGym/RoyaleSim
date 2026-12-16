@@ -18,13 +18,15 @@ WHAT THIS FILE PINS:
      spawn that is no stun in a filter's place. Read as no shape, the King would load with no button and nothing
      would say so;
   2. `buff_kinds_json()` names BarbarianKing_Stun_special_no_reset on both 17.456 tables and on no older one;
-  3. through the API on the 17.456 table: one pull takes a Knight, a Sparky loaded in full and an Evo Inferno Dragon.
-     The Knight's stun reads 14 ticks on the pull's start S and 5 on its landing S + 14. The Sparky and the dragon are
-     never stunned and carry the special row (700 ms on S, 50 less each tick, 250 on S + 14, gone on S + 19); neither
-     swings from S to S + 19 (attack_phase 0), and the Sparky's load (`charge`, its load timer per mille of LoadTime)
-     reads 0 on each of those ticks: it keeps its full load, where a stun's recharge would read 1000. Let go, the
-     Sparky swings from S + 20 and shoots on S + 39 (its load timer back at LoadTime, 1000), and the dragon swings from
-     S + 20 and hits on S + 27.
+  3. through the API on the 17.456 table under that client's arms: one pull takes a Knight, a Sparky loaded in full and
+     an Evo Inferno Dragon. The Knight's stun reads 14 ticks on the pull's start S and 5 on its landing S + 13
+     (status.ARC_PULL_CLOCK = client172612006_first_step_on_start, measured on recordings of that client). The Sparky
+     and the dragon are never stunned and carry the special row (700 ms on S, 50 less each tick, 250 on S + 13, gone
+     on S + 18); neither swings from S to S + 18 (attack_phase 0), and the Sparky's load (`charge`, its load timer per
+     mille of LoadTime) reads 0 on each of those ticks: it keeps its full load, where a stun's recharge would read
+     1000. Let go, the Sparky swings from S + 19 and shoots on S + 38 (its load timer back at LoadTime, 1000), and the
+     dragon swings from S + 19 and hits on S + 26. (barbarian_king.rs (5) pins the same scene under the shipped clock,
+     whose landing is S + 14.)
 
 THE TABLES. The raw client tables are not in every checkout. Without them (1) SKIPS LOUDLY, naming the directory: a
 skip is not a pass.
@@ -220,16 +222,16 @@ def test_the_pull_holds_sparky_and_the_evo_inferno_dragon_without_a_stun():
     def special_ms(r: dict) -> int | None:
         return next((ms for name, ms in r["buffs"] if name == SPECIAL), None)
 
-    assert (at(0, "Knight")["stun_ticks"], at(14, "Knight")["stun_ticks"]) == (14, 5), "the Knight's stuns"
+    assert (at(0, "Knight")["stun_ticks"], at(13, "Knight")["stun_ticks"]) == (14, 5), "the Knight's stuns"
     assert all(special_ms(at(j, "Knight")) is None for j in range(20)), "the Knight carries the special row"
     for n in ("ZapMachine", "InfernoDragon_EV1"):
         assert [at(j, n)["stun_ticks"] for j in range(25)] == [0] * 25, f"{n} stunned"
-        want = [700 - 50 * j for j in range(14)] + [250 - 50 * j for j in range(5)] + [None]
-        assert [special_ms(at(j, n)) for j in range(20)] == want, f"{n}'s special row"
-        assert [at(j, n)["attack_phase"] for j in range(20)] == [0] * 20, f"{n} swings in the hold"
-    assert [at(j, "ZapMachine")["charge"] for j in range(20)] == [0] * 20, "the Sparky's load in the hold"
-    sparky = [(at(j, "ZapMachine")["attack_phase"], at(j, "ZapMachine")["charge"]) for j in (20, 38, 39)]
-    assert sparky == [(1, 1000), (1, 700), (0, 1000)], "the Sparky's swing from S + 20 and its shot on S + 39"
-    assert [at(j, "ZapMachine")["attack_phase"] for j in range(20, 39)] == [1] * 19, "the Sparky's swing"
-    dragon = [at(j, "InfernoDragon_EV1")["attack_phase"] for j in range(20, 28)]
-    assert dragon == [1] * 7 + [2], "the dragon's swing from S + 20 and its hit on S + 27"
+        want = [700 - 50 * j for j in range(13)] + [250 - 50 * j for j in range(5)] + [None]
+        assert [special_ms(at(j, n)) for j in range(19)] == want, f"{n}'s special row"
+        assert [at(j, n)["attack_phase"] for j in range(19)] == [0] * 19, f"{n} swings in the hold"
+    assert [at(j, "ZapMachine")["charge"] for j in range(19)] == [0] * 19, "the Sparky's load in the hold"
+    sparky = [(at(j, "ZapMachine")["attack_phase"], at(j, "ZapMachine")["charge"]) for j in (19, 37, 38)]
+    assert sparky == [(1, 1000), (1, 700), (0, 1000)], "the Sparky's swing from S + 19 and its shot on S + 38"
+    assert [at(j, "ZapMachine")["attack_phase"] for j in range(19, 38)] == [1] * 19, "the Sparky's swing"
+    dragon = [at(j, "InfernoDragon_EV1")["attack_phase"] for j in range(19, 27)]
+    assert dragon == [1] * 7 + [2], "the dragon's swing from S + 19 and its hit on S + 26"

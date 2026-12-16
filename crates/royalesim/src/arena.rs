@@ -698,6 +698,35 @@ impl Arena {
         best.map(|(_, q)| q)
     }
 
+    /// A GROUND POINT A BARBARIAN KING'S PULL LANDS ON WATER, put on land as client 17.456 puts it (calibration
+    /// status.ARC_PULL_LANDING = client172612006_even_ring_by_claim): the centre of the dry cell nearest it, squared distance
+    /// from `p` to the centre, in the arena's frame; `p` itself when its own cell is dry (a bridge's included). Measured:
+    /// (9914, 15428) on (9750, 14750) and (9022, 15138) on (9250, 14750), where `nearest_land_grid`, which keeps the point's
+    /// offset in the cell, names (9664, 14678) and (8772, 14888). Both are also the first dry cell of the point's own column,
+    /// so the two readings part only beside a bridge or an edge, unmeasured; so is a tie (here the lower column, then the
+    /// lower row).
+    pub fn nearest_dry_centre(&self, p: Vec2) -> Option<Vec2> {
+        let dry = |c: i32, r: i32| self.cell_bits(c, r) & self.bit_water == 0;
+        let (col, row) = self.subtile_to_half(p);
+        if dry(col, row) {
+            return Some(p);
+        }
+        let mut best: Option<(i64, Vec2)> = None;
+        for c in 0..self.cols {
+            for r in 0..self.rows {
+                if !dry(c, r) {
+                    continue;
+                }
+                let q = self.half_to_subtile_center(c, r);
+                let d2 = q.dist2(p);
+                if best.map_or(true, |(b, _)| d2 < b) {
+                    best = Some((d2, q));
+                }
+            }
+        }
+        best.map(|(_, q)| q)
+    }
+
     /// Inclusive index range of cells on one axis that touch coordinate v.
     #[inline]
     fn axis_span(&self, v: i32, n: i32) -> (i32, i32) {
