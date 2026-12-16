@@ -654,8 +654,8 @@ fn on_client_17456_his_return_starts_a_tick_later() {
 }
 
 /// His home is the point his first step out left him on: (4412, 15630) for the first recorded warp above, whose press stood him
-/// on (4415, 15571), and the press's point where he swung on that tick. He lands on it to the unit. Plant:
-/// warp_ordinary_walk_unread.
+/// on (4415, 15571), and the press's point where he swung on that tick. He lands on it to the unit, and not on the press's
+/// point, from which his next ordinary step would pass it. Plant: warp_ordinary_walk_unread.
 #[test]
 fn on_client_17456_he_lands_back_where_his_first_step_left_him() {
     for (side, at, card, pick, home) in [
@@ -665,6 +665,8 @@ fn on_client_17456_he_lands_back_where_his_first_step_left_him() {
         let (mut s, hero, target, p) = warp_17456(side, at, card, pick);
         let pts = warp_points(&mut s, hero, target, p, 110);
         let landed = pts.iter().position(|q| *q == pick).expect("on the pick");
-        assert!(pts[landed + 70..].contains(&home), "{side:?}: back on {home:?}: {:?}", &pts[landed + 70..]);
+        let back = &pts[landed + 70..];
+        assert!(back.contains(&home), "{side:?}: back on {home:?}: {back:?}");
+        assert!(at == home || !back.contains(&at), "{side:?}: he lands on the press's point: {back:?}");
     }
 }
