@@ -591,9 +591,21 @@ pub fn attached_area(cards: &CardDb, calib: &Calib, team: Team, card: u16, level
     // press + 1, + 31, + 61).
     // PLANT (regression) attached_area_offsetless_unread: the new arm still times it from HitSpeed, for LifeDuration.
     #[cfg(not(clash_plant = "attached_area_offsetless_unread"))]
-    let first_update = a.offsetless_first_update && calib.attached_area_timing == crate::state::AttachedAreaTiming::Client16402OffsetlessFirstUpdate;
+    let first_update = a.offsetless_first_update;
     #[cfg(clash_plant = "attached_area_offsetless_unread")]
     let first_update = false;
+    // spells.ATTACHED_AREA_TIMING = client172612006_every_tick_too: a hero's press's area that pulses every tick (the Hero Ice
+    // Golem's slow, HitSpeed 50 with no offset) lives to its last update inclusive too: applied on press + 1 .. + 61 of a
+    // LifeDuration of 3000, its 2000 ms slow on through press + 101. Measured on client 17.456: 12 of 12 units in reach at a
+    // storm's end were whole again on press + 102, the old arm's on + 101. PLANT (tests/hero_forms.rs)
+    // every_tick_area_life_short: the new arm still ends it a tick sooner.
+    #[cfg(not(clash_plant = "every_tick_area_life_short"))]
+    let every_tick = calib.attached_area_timing == crate::state::AttachedAreaTiming::Client172612006EveryTickToo
+        && a.hit_speed_ms == calib.tick_ms
+        && a.first_ms == a.hit_speed_ms
+        && matches!(cards.get(card).ability.as_ref().map(|x| &x.effect), Some(AbilityEffect::Areas { areas, .. }) if (part as usize) < areas.len());
+    #[cfg(clash_plant = "every_tick_area_life_short")]
+    let every_tick = false;
     // spells.FIREWORKS_SCHEDULE = client16635_a_tick_later: the Evo Firecracker's fireworks run their whole schedule a
     // tick later, the first application HitSpeed + a tick after they are made, the life a tick longer.
     let fireworks_late = fireworks_a_tick_later(calib, part);
@@ -615,7 +627,7 @@ pub fn attached_area(cards: &CardDb, calib: &Calib, team: Team, card: u16, level
         && [a.hit.buff, a.hit.buff2].into_iter().flatten().any(|b| cards.buffs.get(b.buff as usize).is_some_and(|d| d.attract_pct != 0));
     #[cfg(clash_plant = "riding_pull_area_on_time")]
     let riding_late = false;
-    let (first_ms, life_ms) = if first_update {
+    let (first_ms, life_ms) = if first_update || every_tick {
         (calib.tick_ms, a.life_ms + calib.tick_ms)
     } else if fireworks_late || riding_late {
         (a.first_ms + calib.tick_ms, a.life_ms + calib.tick_ms)

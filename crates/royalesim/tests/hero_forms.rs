@@ -42,7 +42,7 @@
 mod common;
 
 use common::*;
-use royalesim::card::{CardDb, CardSource, FORM_HERO};
+use royalesim::card::{AbilityEffect, CardDb, CardSource, FORM_HERO};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::py::{apply_commands, ids_of_indices, state_json_text};
 use royalesim::state::{BattleConfig, BattleState, Calib, DeployError, PressLoadTimer, TapSnap, WaitedPressCast, HAND_SIZE};
@@ -789,4 +789,57 @@ fn storm_waves_017(arm: royalesim::state::AttachedAreaTiming) -> Vec<u32> {
 fn on_the_160402017_table_the_storm_waves_from_its_first_update() {
     use royalesim::state::AttachedAreaTiming as A;
     assert_eq!(storm_waves_017(A::Client16402OffsetlessFirstUpdate), vec![1, 31, 61], "client16402_offsetless_first_update");
+}
+
+/// The ticks k from the press (as `storm_waves_017`) after which a Red Knight in reach carries a fresh 2000 ms slow of the
+/// storm's, and the last tick after which he carries any of it, under spells.ATTACHED_AREA_TIMING = `arm`.
+fn storm_slow_017(arm: royalesim::state::AttachedAreaTiming) -> (Vec<u32>, u32) {
+    let db = CardDb::load_table(royalesim::state::CardTable::Client160635007Nov03).expect("the 16.635 table");
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib.card_table = royalesim::state::CardTable::Client160635007Nov03;
+    cfg.calib.attached_area_timing = arm;
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = battle_on(cfg, vec![0, FORM_HERO, 0, 0, 0, 0, 0, 0]);
+    s.deploy(Team::Blue, "IceGolemite", t(900, 1200)).expect("the play");
+    s.tick();
+    let gid = find_live(&s, Team::Blue, "IceGolemite_hero")[0].id;
+    run_until(&mut s, 40, |s| s.entity(gid).is_some_and(|e| e.deploy_ms == 0));
+    let g = s.entity(gid).unwrap().pos;
+    s.spawn_unit(Team::Red, "Knight", g.add(native(2500, 0)), None).unwrap();
+    s.tick();
+    let knight = find_live(&s, Team::Red, "Knight")[0].id;
+    let form = s.cards().index("IceGolemite_hero").expect("the form");
+    let Some(AbilityEffect::Areas { areas, .. }) = s.cards().get(form).ability.as_ref().map(|a| a.effect.clone()) else { panic!("the storm's areas") };
+    let slow = areas.iter().find(|a| a.hit_speed_ms == 50).and_then(|a| a.hit.buff).expect("the storm's slow");
+    assert_eq!(slow.time_ms, 2000, "the slow's time");
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    let (mut fresh, mut last) = (Vec::new(), 0);
+    for k in 0..=110u32 {
+        for id in [knight, gid] {
+            let top = s.entity(id).expect("alive").max_hp;
+            s.debug_set_hp(id, top);
+        }
+        s.tick();
+        let ms = s.entity(knight).expect("the Knight").buffs.iter().find(|b| b.id == slow.buff + 1).map_or(0, |b| b.ms);
+        if ms == 2000 {
+            fresh.push(k);
+        }
+        if ms > 0 {
+            last = k;
+        }
+    }
+    (fresh, last)
+}
+
+/// spells.ATTACHED_AREA_TIMING = client172612006_every_tick_too (client 17.456, 12 of 12 units in reach at a storm's end): the
+/// slow lands on the press + 1 .. + 61, so a unit in reach to the end is slow through the press + 101 (the last slot's 50 ms
+/// run out in that tick's Resolve) and whole on + 102; the arm before it stops a tick sooner. The damage waves are the same.
+/// Plant: every_tick_area_life_short.
+#[test]
+fn on_client_17456_the_storms_slow_lands_on_its_areas_last_update_too() {
+    use royalesim::state::AttachedAreaTiming as A;
+    assert_eq!(storm_slow_017(A::Client172612006EveryTickToo), ((1..=61).collect(), 100), "client172612006_every_tick_too");
+    assert_eq!(storm_slow_017(A::Client16402OffsetlessFirstUpdate), ((1..=60).collect(), 99), "client16402_offsetless_first_update");
+    assert_eq!(storm_waves_017(A::Client172612006EveryTickToo), vec![1, 31, 61], "the damage waves stay");
 }

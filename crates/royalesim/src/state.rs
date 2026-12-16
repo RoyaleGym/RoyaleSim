@@ -11990,6 +11990,9 @@ calib_enum!(
         /// storm (life 3000, HitSpeed 1500, no offset) dealt its 69 on press + 1, + 31 and + 61, as 15.535.29's row (life
         /// 3050, offset 1450) does under either arm.
         Client16402OffsetlessFirstUpdate = "client16402_offsetless_first_update",
+        /// The same, and an ability's area that pulses every tick (the storm's slow) also lives to its last update inclusive:
+        /// 61 applications, not 60. Client 17.456 (12 of 12 recorded units in reach at a storm's end, slowed a tick longer).
+        Client172612006EveryTickToo = "client172612006_every_tick_too",
     }
 );
 calib_enum!(
@@ -12800,6 +12803,10 @@ calib_enum!(
         /// target scan sees on the start-of-tick points (its target keeps the warp's pick), none once that enemy is in its
         /// reach; with none in sight, toward its held route's next waypoint.
         Client16402WalkToScannedTarget = "client16402_walk_to_scanned_target",
+        /// Client 17.456 (66 of 66 recorded outbound ticks before the landing): his ordinary step first, toward the goal cell
+        /// around his own target, which he still decides each tick, then the warp's step from the point it left him on toward
+        /// the pick's centre after the tick's moves. On the leg's first tick he swings instead if his target is in reach.
+        Client172612006OrdinaryWalk = "client172612006_ordinary_walk",
     }
 );
 calib_enum!(
