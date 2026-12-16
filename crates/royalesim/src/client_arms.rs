@@ -31,9 +31,11 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[8],
 ];
 
-/// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. The ledger's shipped values, the 16.635 client's,
-/// do not move: each arm is a candidate of its key, and the four that read the table act only on a table of the 17.456
-/// client (state.rs `CardTable::is_client_17456`).
+/// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and the four
+/// that read the table act only on a table of the 17.456 client (state.rs `CardTable::is_client_17456`). The ledger's
+/// shipped values, the 16.635 client's, are the other arms, except combat.STRAIGHT_SHOT_RANGE_END's: since RoyaleSim
+/// 0.1.72 the ledger ships client172612006_spark_aim_tested itself, scored on the 16.635 client's battles too. That entry
+/// names the shipped value and stays listed, so the 17.456 setups' overrides do not change.
 ///   - RoyaleSim 0.1.69, scored together by override on six recorded 17.456 battles (within 250 0.9523 -> 0.9541, hp
 ///     exact 0.9690 -> 0.9721, two battles' first divergence later and none earlier): a Firecracker's swing outlives the
 ///     reuse of its lost target's slot and shoots and recoils from the point the target held
@@ -57,7 +59,9 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
 /// push). Only a bomb that drops its shot through a flight area reads it, which the 17.456.261210 content of both
 /// 17.456 tables alone carries (card.rs `BarrageDrop`), so the ledger ships the client's one_update since RoyaleSim
-/// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it.
+/// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it. Nor is
+/// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: the ledger ships the 16.635 client's client16635_can_place_on_buildings
+/// since RoyaleSim 0.1.72, which acts on both 17.456 tables too, as recorded 17.456 battles show.
 pub const CLIENT_17456_MEASURED: [(&str, &str); 9] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),

@@ -2500,6 +2500,33 @@ impl Calib {
         on
     }
 
+    /// Does a Firecracker's spark test the step that reaches its aim point (combat.STRAIGHT_SHOT_RANGE_END =
+    /// client172612006_spark_aim_tested on a table of client 16.635 or a newer one, `CardTable::follows_client_16635`)?
+    /// Otherwise the spark is gone on that step, untested, as client16402_aim_point_tested leaves it; every other one-way
+    /// straight shot that does not stop on a hit tests that step under either arm (combat.rs `step_straight`). On the
+    /// 15.535.29 and 16.402 tables the arm plays as client16402_aim_point_tested.
+    #[inline]
+    pub fn spark_aim_tested(&self) -> bool {
+        #[cfg(not(clash_plant = "spark_aim_untested"))]
+        let on = self.straight_shot_range_end == StraightShotRangeEnd::Client172612006SparkAimTested && self.card_table.follows_client_16635();
+        // PLANT (regression) spark_aim_untested: a spark is still gone untested on the step that reaches its aim.
+        #[cfg(clash_plant = "spark_aim_untested")]
+        let on = {
+            let _ = self.straight_shot_range_end;
+            false
+        };
+        on
+    }
+
+    /// Does a spell placed as a deploy that may stand on buildings skip the tilemap's NO_DEPLOY cells
+    /// (placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = client16635_can_place_on_buildings on a table of client 16.635 or a
+    /// newer one, `CardTable::follows_client_16635`)? Which spells it covers is the card's own placement (state.rs
+    /// `no_deploy_cells_open`). On the 15.535.29 and 16.402 tables the arm plays as refuse.
+    #[inline]
+    pub fn spell_no_deploy_cells_open(&self) -> bool {
+        self.spell_as_deploy_no_deploy_cells == SpellAsDeployNoDeployCells::Client16635CanPlaceOnBuildings && self.card_table.follows_client_16635()
+    }
+
     /// Does a unit created after the tick's passes take its first update on its creation tick (spawner.SPAWNED_FIRST_STEP
     /// = client16402_same_tick, or client172612006_births_unseen, which takes it there too)?
     #[inline]
@@ -5206,9 +5233,10 @@ calib_enum!(
     SpellAsDeployNoDeployCells {
         /// The engine's: refused NO_DEPLOY on any touched NO_DEPLOY cell, every card.
         Refuse = "refuse",
-        /// Client 16.635 (parity r97, the oracle's il-mg-16635 set: 52 of 52 Barbarian Barrels tapped on own NO_DEPLOY
-        /// cells were cast): such a spell is not refused there; out of the arena, water and its territory still limit it
-        /// (arena.rs `deploy_zone_cells_open`).
+        /// Client 16.635 (recorded battles: 52 of 52 Barbarian Barrels tapped on own NO_DEPLOY cells were cast; on 17.456
+        /// 7 of 7 and the one Log): such a spell is not refused there; out of the arena, water and its territory still limit
+        /// it (arena.rs `deploy_zone_cells_open`). Shipped since RoyaleSim 0.1.72, on the tables of client 16.635 and newer
+        /// (`Calib::spell_no_deploy_cells_open`); on the 15.535.29 and 16.402 tables it plays as refuse.
         Client16635CanPlaceOnBuildings = "client16635_can_place_on_buildings",
     }
 );
@@ -6810,6 +6838,21 @@ impl CardTable {
             // nothing on it (the bush's goblins, the guard and the spear's trail a tick early, the old heal order).
             CardTable::Client172612006Dec07 => cfg!(not(clash_plant = "client17456_season90_table_left_out")),
             CardTable::Client15535 | CardTable::Client160402017Install | CardTable::Client160635007Nov03 => false,
+        }
+    }
+
+    /// Is this a table of client 16.635 or of a newer client: the 16.635 table and both 17.456 tables? The shipped arms
+    /// measured on those clients' battles alone are gated on it (`Calib::spark_aim_tested`,
+    /// `Calib::spell_no_deploy_cells_open`): they act on these tables and on neither older one (15.535.29 and the 16.402
+    /// install table), whose clients showed nothing of the kind, so those play as they did before the arms shipped. The
+    /// match names every table and has no catch-all, so a table added to `CardTable` must be placed here before the crate
+    /// builds.
+    pub fn follows_client_16635(self) -> bool {
+        match self {
+            CardTable::Client160635007Nov03 | CardTable::Client172612006 | CardTable::Client172612006Dec07 => true,
+            // PLANT older_tables_take_the_16635_arms: the two older tables take the shipped arms too, so their battles move
+            // (a Firecracker's spark tested on its aim step, a Barbarian Barrel taken on its own NO_DEPLOY cells).
+            CardTable::Client15535 | CardTable::Client160402017Install => cfg!(clash_plant = "older_tables_take_the_16635_arms"),
         }
     }
 }
@@ -12310,7 +12353,9 @@ calib_enum!(
         /// tenth step is the aim step; two buildings of the set take a spark on consecutive ticks, from two different sparks
         /// of one fan, a side-1 king tower (93 on t888 and t889) and a king tower (93 on t2610 and t2611, and again on
         /// t2669 and t2670), where the engine took the first of each pair. Landing reach is not the cause:
-        /// combat.SPARK_LANDING_REACH = projectile_radius leaves the t888 hit alone.
+        /// combat.SPARK_LANDING_REACH = projectile_radius leaves the t888 hit alone. Shipped since RoyaleSim 0.1.72, on the
+        /// tables of client 16.635 and newer (`Calib::spark_aim_tested`); on the 15.535.29 and 16.402 tables it plays as
+        /// client16402_aim_point_tested.
         Client172612006SparkAimTested = "client172612006_spark_aim_tested",
     }
 );
@@ -42160,13 +42205,15 @@ impl BattleState {
     /// ticks early. A spell whose own rule refuses water (the Goblin Barrel, anywhere but water) is still refused there.
     /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = client16635_can_place_on_buildings: `card` is a spell placed as a deploy that
     /// may stand on buildings (`SpellPlacement::TroopTerritory { on_buildings: true }`: the Log, the Barbarian Barrel, the Royal
-    /// Delivery), so the tilemap's NO_DEPLOY cells do not refuse it. Measured on client 16.635 (parity r97, the oracle's
-    /// il-mg-16635 set: 52 of 52 Barbarian Barrels tapped on own king-block, edge-strip or river-corner cells were cast, each
-    /// Barbarian released 4500 ahead). PLANT (regression) spell_no_deploy_cells_closed: the new arm still refuses those cells.
+    /// Delivery), so the tilemap's NO_DEPLOY cells do not refuse it. Measured on client 16.635 (recorded battles: 52 of 52
+    /// Barbarian Barrels tapped on own king-block, edge-strip or river-corner cells were cast, each Barbarian released 4500
+    /// ahead). The ledger ships it since RoyaleSim 0.1.72, on the tables of client 16.635 and newer
+    /// (`Calib::spell_no_deploy_cells_open`); the two older tables keep refusing those cells. PLANT (regression)
+    /// spell_no_deploy_cells_closed: the new arm still refuses those cells.
     fn no_deploy_cells_open(&self, card: &CardDef) -> bool {
         #[cfg(not(clash_plant = "spell_no_deploy_cells_closed"))]
         let on = card.kind == CardKind::Spell
-            && self.cfg.calib.spell_as_deploy_no_deploy_cells == SpellAsDeployNoDeployCells::Client16635CanPlaceOnBuildings
+            && self.cfg.calib.spell_no_deploy_cells_open()
             && matches!(card.spell.as_ref().map(|s| s.placement), Some(SpellPlacement::TroopTerritory { on_buildings: true }));
         #[cfg(clash_plant = "spell_no_deploy_cells_closed")]
         let on = {
@@ -49129,6 +49176,11 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    none, the one arm 0.1.70 ran), no new state (a bomb's delay is fixed when its barrage is made), so a blob saved
 ///    before it deserializes and hashes as it did and its bombs land as they would have. migrate_v3 runs a migrated
 ///    battle at the old arm.
+/// 20, unchanged, two arms of client 16.635 shipped (RoyaleSim 0.1.72): the ledger ships
+///    combat.STRAIGHT_SHOT_RANGE_END = client172612006_spark_aim_tested and placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS =
+///    client16635_can_place_on_buildings, gated on the tables of client 16.635 and newer (`CardTable::follows_client_16635`).
+///    No field and no state: a blob carries the calibration it was saved with, so one saved before it loads and plays on
+///    at its old arms. migrate_v3 runs a migrated battle at the old arms.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -50220,6 +50272,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("building_territory".into(), serde_json::to_value(BuildingTerritory::OwnHalf).map_err(|e| e.to_string())?);
     // placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: a format-3 battle ran its old arm.
     sh.insert("spell_as_deploy_no_deploy_cells".into(), serde_json::to_value(SpellAsDeployNoDeployCells::Refuse).map_err(|e| e.to_string())?);
+    // combat.STRAIGHT_SHOT_RANGE_END: a format-3 battle keeps the arm the ledger shipped before RoyaleSim 0.1.72.
+    sh.insert("straight_shot_range_end".into(), serde_json::to_value(StraightShotRangeEnd::Client16402AimPointTested).map_err(|e| e.to_string())?);
     // status.DEFLECT_TRIGGER_TICK: a format-3 battle ran its old arm.
     sh.insert("deflect_trigger_tick".into(), serde_json::to_value(DeflectTriggerTick::WholeTicks).map_err(|e| e.to_string())?);
     // combat.DEFLECT_RETURN_TOWER_SHARE: a format-3 battle ran its old arm.

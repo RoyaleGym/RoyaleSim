@@ -3,6 +3,27 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.72 (unreleased)
+
+- The ledger ships two arms measured on the 16.635 client's battles, so a battle on the 16.635 default table plays
+  differently wherever they come up:
+  - `placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS` = `client16635_can_place_on_buildings` (was `refuse`): the Log, the
+    Barbarian Barrel and the Royal Delivery (and their hero forms) may be played on their own side's `NO_DEPLOY` cells
+    (the king tower's block, the back-row strips, the river corners), so `check_deploy` and `step` take a tap there
+    where they returned `NO_DEPLOY`. Water, the river band and the enemy side still refuse them, and the Heal and every
+    troop keep the test. Both 17.456 tables take it too;
+  - `combat.STRAIGHT_SHOT_RANGE_END` = `client172612006_spark_aim_tested` (was `client16402_aim_point_tested`): a
+    Firecracker's spark also tests the step that reaches its aim point, so a building it reaches only there takes its
+    damage. `client_arms("17.456")` and `client_arms("17.456-20261207")` already ran it and still name it.
+
+  Both act only on the tables of client 16.635 and newer. On the 15.535.29 table and the 16.402 one each key plays its
+  old value, so those tables play exactly as in 0.1.71; that holds even when `calibration_overrides` forces the new arm
+  there, which 0.1.71 ran. `calibration_overrides` accepts the old value of either key on any table. A save made by
+  0.1.71 loads and plays on with the arms it was saved with. RoyaleGym's action mask has followed
+  `placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS` since RoyaleGym 0.1.32, but reads it without the table: a RoyaleGym
+  engine on the 15.535.29 or 16.402 table also needs `"placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS": "refuse"` in its
+  `calibration_overrides`, or its mask offers taps the engine refuses.
+
 ## 0.1.71 (2026-12-12)
 
 - `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` run seven more arms measured on recorded

@@ -111,7 +111,7 @@ pub const REMOVED_ARMS: &[RemovedArm] = &[
     RemovedArm { key: "combat.SPIN_REACH_STEP", arm: "stands", field: "spin_reach_step", variant: "Stands", remaining: "client16635_one_more_step" },
     RemovedArm { key: "combat.SPIN_TARGETS", arm: "troops", field: "spin_targets", variant: "Troops", remaining: "client16635_ground_characters" },
     RemovedArm { key: "combat.STRAIGHT_SHOT_BUILDING_REACH", arm: "client15535_rounded_square", field: "straight_shot_building_reach", variant: "Client15535RoundedSquare", remaining: "client16635_sparks_too" },
-    RemovedArm { key: "combat.STRAIGHT_SHOT_RANGE_END", arm: "gone_before_aim", field: "straight_shot_range_end", variant: "GoneBeforeAim", remaining: "client16402_aim_point_tested" },
+    RemovedArm { key: "combat.STRAIGHT_SHOT_RANGE_END", arm: "gone_before_aim", field: "straight_shot_range_end", variant: "GoneBeforeAim", remaining: "client172612006_spark_aim_tested" },
     RemovedArm { key: "combat.SURGE_SECOND_BOLT", arm: "nearest_each_hit", field: "surge_second_bolt", variant: "NearestEachHit", remaining: "client16635_remembered" },
     RemovedArm { key: "combat.TETHER_MONSTER_GONE", arm: "run_ends", field: "tether_monster_gone", variant: "RunEnds", remaining: "client16402_death_point_anchor" },
     RemovedArm { key: "combat.THROW_LANDING_BLOW", arm: "landing_tick", field: "throw_landing_blow", variant: "LandingTick", remaining: "client16635_landing_plus_2" },

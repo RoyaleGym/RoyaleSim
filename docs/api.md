@@ -233,13 +233,23 @@ per-hit buffs need and the nine arms measured on that client's battles:
 - `spawner.SPAWNED_FIRST_STEP = "client172612006_births_unseen"`: a unit made during a tick is not pushed on its first
   frame by another unit made on the same tick.
 
-The first two came in RoyaleSim 0.1.69, the other seven in 0.1.71. Its other mechanics are the ledger's. `client_arms("17.456-20261207")` does the same with the table of that client's Season 90 content (2026-12-07).
+The first two came in RoyaleSim 0.1.69, the other seven in 0.1.71. Its other mechanics are the ledger's. Since 0.1.72
+the ledger ships `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` itself, so the 16.635 table runs
+that arm too; the list still names it. `client_arms("17.456-20261207")` does the same with the table of that client's
+Season 90 content (2026-12-07).
 The name is exact: `"17.456.<build>"` still means the `"17.456"` setup.
 
 `spells.BARRAGE_DROP_LAG`, measured on the same client, is not among the arms: since 0.1.71 the ledger ships its
 `"one_update"`, as only the 17.456.261210 content has a bomb that reads it. So on both 17.456 tables, with or without
 the client's arms, an Evo Cannon bomb that drops its shot through a flight area lands 45, 41 and 43 ticks after the
 cannon's first frame for its slow, fast and JULIO areas (44, 40 and 42 under `"none"`).
+
+Two shipped values act only on the tables of client 16.635 and newer, since 0.1.72: `combat.STRAIGHT_SHOT_RANGE_END`'s
+for a Firecracker's spark, and `placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = "client16635_can_place_on_buildings"`, under
+which a Log, a Barbarian Barrel or a Royal Delivery may be played on its own side's `NO_DEPLOY` cells. On the 15.535.29
+and 16.402 tables (`cards.CARD_TABLE` = `"client15535"`, `"client160402017"`) each key plays its older value whatever
+the calibration names. RoyaleGym's action mask reads the second key without the table, so a RoyaleGym engine on one of
+those two tables also needs `"placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS": "refuse"` in its `calibration_overrides`.
 
 ## Module-level helpers
 

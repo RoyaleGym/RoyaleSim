@@ -18,10 +18,13 @@
 //!      client172612006_made_next_tick, status.LEVEL_SET_HEAL_ORDER = client172612006_rescale_then_heal,
 //!      targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started, spawner.SPAWNED_FIRST_STEP =
 //!      client172612006_births_unseen), status.LEVEL_SET_PHASE stays the ledger's, and the shipped ledger (the 16.635
-//!      client's, "16.635"'s empty overrides) keeps the shipped value of every one of the nine keys;
+//!      client's, "16.635"'s empty overrides) keeps the shipped value of every one of the nine keys, which for
+//!      combat.STRAIGHT_SHOT_RANGE_END is the same client172612006_spark_aim_tested since RoyaleSim 0.1.72 (the ledger
+//!      ships it for the 16.635 client too);
 //!      spells.BARRAGE_DROP_LAG, measured on the same client but read by the 17.456.261210 content alone, is no arm:
 //!      the ledger ships the client's one_update (RoyaleSim 0.1.71), so every setup runs it and no client's overrides
-//!      name it;
+//!      name it; so it is with placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = client16635_can_place_on_buildings, the 16.635
+//!      client's (RoyaleSim 0.1.72), which both 17.456 setups take from the ledger;
 //!   7. the four arms that read the table act under both 17.456 setups and under neither the 16.635 setup nor the 16.635
 //!      table with the arms forced on: a made object's lag of one tick (Calib::made_clock_lag), the level set's order
 //!      (level_set_rescales_first), the hold's cycle test (troop_hold_needs_hit_started) and the hidden births
@@ -35,7 +38,8 @@ use royalesim::client_arms::{client_overrides, CLIENT, CLIENT_17456, CLIENT_1745
 use royalesim::removed_arms::ARMS_REMOVED_IN;
 use royalesim::state::{
     BarrageDropLag, BarrageLandingPhase, Calib, CardTable, LevelSetHealOrder, LevelSetPhase, LostTargetShot, ProjectileHoldScope,
-    RetargetWaitWhileHeld, ScheduledUnitFirstUpdate, SpawnedFirstStep, StraightShotRangeEnd, SubTickDelayRounding,
+    RetargetWaitWhileHeld, ScheduledUnitFirstUpdate, SpawnedFirstStep, SpellAsDeployNoDeployCells, StraightShotRangeEnd,
+    SubTickDelayRounding,
 };
 
 /// The nine keys measured on client 17.456 and the arms its overrides select, written out here (not read from
@@ -159,6 +163,10 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_keeps
         // The bomb's lag is no arm: the ledger ships the client's one_update, and no override names it.
         assert_eq!(calib.barrage_drop_lag, BarrageDropLag::OneUpdate, "{name}");
         assert!(!o.contains_key("spells.BARRAGE_DROP_LAG"), "{name}: {o:?}");
+        // Nor are the own no-deploy cells: the ledger ships the 16.635 client's arm, and both 17.456 tables run it.
+        assert_eq!(calib.spell_as_deploy_no_deploy_cells, SpellAsDeployNoDeployCells::Client16635CanPlaceOnBuildings, "{name}");
+        assert!(calib.spell_no_deploy_cells_open() && calib.spark_aim_tested(), "{name}: the arms gated on client 16.635's tables act here too");
+        assert!(!o.contains_key("placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS"), "{name}: {o:?}");
         // The level set's phase is not one of the nine: it stays the ledger's.
         assert_eq!(calib.level_set_phase, Calib::shipped().level_set_phase, "{name}: status.LEVEL_SET_PHASE");
     }
@@ -166,7 +174,10 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_keeps
     for calib in [Calib::shipped(), Calib::shipped_with_overrides(&ledger).expect("16.635").0] {
         assert_eq!(calib.card_table, CardTable::Client160635007Nov03);
         assert_eq!(calib.lost_target_shot, LostTargetShot::Client16402PointFirstAttackFires);
-        assert_eq!(calib.straight_shot_range_end, StraightShotRangeEnd::Client16402AimPointTested);
+        // Shipped since RoyaleSim 0.1.72, both measured on recorded 16.635 battles.
+        assert_eq!(calib.straight_shot_range_end, StraightShotRangeEnd::Client172612006SparkAimTested);
+        assert_eq!(calib.spell_as_deploy_no_deploy_cells, SpellAsDeployNoDeployCells::Client16635CanPlaceOnBuildings);
+        assert!(calib.spell_no_deploy_cells_open() && calib.spark_aim_tested());
         assert_eq!(calib.barrage_landing_phase, BarrageLandingPhase::Client16635BeforeAttack);
         assert_eq!(calib.scheduled_unit_first_update, ScheduledUnitFirstUpdate::ClientCreationTick);
         assert_eq!(calib.retarget_wait_while_held, RetargetWaitWhileHeld::Client16402FirstHeldCounts);

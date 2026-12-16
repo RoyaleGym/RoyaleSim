@@ -26,11 +26,20 @@
 //!      the landing + 10 (the +16 spark's aim step), and on no other tick: the set's two consecutive drops;
 //!   2. under client16402_aim_point_tested the tower loses 93 on the landing + 9 alone: the +16 spark is gone on its aim
 //!      step, untested (the engine's arm before this one, and the 16.402 arm this candidate does not disturb);
-//!   3. both arms read by their ledger name, the shipped value is unchanged, and the candidate is the ledger's.
+//!   3. both arms read by their ledger name, and since RoyaleSim 0.1.72 the ledger ships the candidate;
+//!   4. THE 16.635 TABLE UNDER THE LEDGER AS SHIPPED (RoyaleSim 0.1.72: the arm scored on recorded 16.635 battles by
+//!      outcome, with placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = client16635_can_place_on_buildings): the same scene,
+//!      no override, gives the two drops on the landing + 9 and + 10, and client16402_aim_point_tested forced there the
+//!      one on + 9; the Season 90 17.456 table under its client's arms gives the same;
+//!   5. THE TWO OLDER TABLES (15.535.29 and the 16.402 install table) play the shipped arm exactly as
+//!      client16402_aim_point_tested: one drop, on the landing + 9, and the same hit points on every tick under both arms;
+//!      `CardTable::follows_client_16635` names the 16.635 and both 17.456 tables and neither older one.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test spark_aim_reach`):
-//!   * `spark_aim_untested` -- the new arm's spark is still gone untested on the step that reaches its aim: (1) goes red,
-//!     (2) and (3) stay green.
+//!   * `spark_aim_untested` -- the new arm's spark is still gone untested on the step that reaches its aim: (1) and (4)
+//!     go red, (2), (3) and (5) stay green.
+//!   * `older_tables_take_the_16635_arms` (state.rs `CardTable::follows_client_16635`) -- the older tables take the new
+//!     arm: (5) goes red, (1) to (4) stay green.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -57,11 +66,22 @@ fn n(x: i32, y: i32) -> Vec2 {
 /// The scene under `arm`: the Red king tower's hp after each of `TICKS` tick calls (the first the Firecracker's deploy),
 /// and the tick the fan of five sparks appears on (the landing tick; `None` if it never does).
 fn scene(arm: StraightShotRangeEnd) -> (Vec<i32>, Option<usize>) {
-    let db = CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table");
-    let calib = calib_for_table(&db);
+    scene_on(CardTable::Client172612006, Some(arm))
+}
+
+/// The scene on `table`, under combat.STRAIGHT_SHOT_RANGE_END = `arm` (`None`: the ledger's own value). The 16.635 and
+/// 17.456 tables run their own client's calibration (`calib_for_table`); an older table runs the shipped calibration on its
+/// own table (`BattleConfig::with_cards` names it), so the gate reads it.
+fn scene_on(table: CardTable, arm: Option<StraightShotRangeEnd>) -> (Vec<i32>, Option<usize>) {
+    let db = CardDb::load_table(table).expect("the table loads");
+    let older = matches!(table, CardTable::Client15535 | CardTable::Client160402017Install);
+    let calib = if older { BattleConfig::with_cards(db.clone()).calib } else { calib_for_table(&db) };
     let mut cfg = BattleConfig::with_cards(db);
     cfg.calib = calib;
-    cfg.calib.straight_shot_range_end = arm;
+    assert_eq!(cfg.calib.card_table, table, "the battle names its own table");
+    if let Some(arm) = arm {
+        cfg.calib.straight_shot_range_end = arm;
+    }
     cfg.decks = [vec!["Firecracker".into(), "Knight".into()], vec!["Knight".into(), "Archer".into()]];
     cfg.card_level = [15, 15];
     cfg.tower_level = [15, 15];
@@ -111,17 +131,17 @@ fn drops(hp: &[i32], amount: i32) -> Vec<usize> {
     out
 }
 
-/// (1) and (2): the aim step is tested under the new arm and not under the shipped one.
+/// (1) and (2): the aim step is tested under the new arm and not under the old one.
 #[test]
 fn a_spark_tests_the_step_that_reaches_its_aim() {
-    let (shipped, shipped_on) = scene(StraightShotRangeEnd::Client16402AimPointTested);
+    let (old, old_on) = scene(StraightShotRangeEnd::Client16402AimPointTested);
     let (candidate, candidate_on) = scene(StraightShotRangeEnd::Client172612006SparkAimTested);
-    assert_eq!(shipped_on, candidate_on, "the rocket lands on the same tick under both arms (the arm is the spark's aim step, not its flight)");
+    assert_eq!(old_on, candidate_on, "the rocket lands on the same tick under both arms (the arm is the spark's aim step, not its flight)");
     let landed = candidate_on.expect("the rocket's sparks appear");
     assert_eq!(
-        drops(&shipped, SPARK),
+        drops(&old, SPARK),
         vec![landed + 9],
-        "client16402_aim_point_tested: only the +32 spark's ninth step reaches the tower's square; the +16 spark is gone on its aim step (the landing + 10), untested: {shipped:?}"
+        "client16402_aim_point_tested: only the +32 spark's ninth step reaches the tower's square; the +16 spark is gone on its aim step (the landing + 10), untested: {old:?}"
     );
     assert_eq!(
         drops(&candidate, SPARK),
@@ -130,9 +150,9 @@ fn a_spark_tests_the_step_that_reaches_its_aim() {
     );
 }
 
-/// (3): the ledger's own names, and the shipped value untouched.
+/// (3): the ledger's own names, and the value the ledger ships since RoyaleSim 0.1.72.
 #[test]
-fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
+fn the_arm_reads_by_its_ledger_name_and_the_ledger_ships_it() {
     assert_eq!(
         StraightShotRangeEnd::from_calibration_name("client172612006_spark_aim_tested"),
         Some(StraightShotRangeEnd::Client172612006SparkAimTested)
@@ -143,11 +163,44 @@ fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
     );
     assert_eq!(
         royalesim::state::Calib::shipped().straight_shot_range_end,
-        StraightShotRangeEnd::Client16402AimPointTested,
-        "the shipped value is client16402_aim_point_tested; the candidate is selectable by override alone"
+        StraightShotRangeEnd::Client172612006SparkAimTested,
+        "the ledger ships client172612006_spark_aim_tested since RoyaleSim 0.1.72"
     );
     let o: std::collections::BTreeMap<String, String> =
         [("combat.STRAIGHT_SHOT_RANGE_END".to_string(), "\"client172612006_spark_aim_tested\"".to_string())].into_iter().collect();
     let (c, _) = royalesim::state::Calib::shipped_with_overrides(&o).expect("the candidate is in the ledger");
     assert_eq!(c.straight_shot_range_end, StraightShotRangeEnd::Client172612006SparkAimTested);
+}
+
+/// (4) Plant: spark_aim_untested. The 16.635 table under the ledger as shipped, and the Season 90 17.456 table under its
+/// client's arms: the spark's aim step is tested, so the tower loses a spark on the landing + 9 and again on the landing +
+/// 10; the old arm forced there gives the + 9 alone.
+#[test]
+fn the_16635_table_under_the_shipped_ledger_tests_a_sparks_aim_step() {
+    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006Dec07] {
+        let (shipped, shipped_on) = scene_on(table, None);
+        let (old, old_on) = scene_on(table, Some(StraightShotRangeEnd::Client16402AimPointTested));
+        let landed = shipped_on.expect("the rocket's sparks appear");
+        assert_eq!(old_on, Some(landed), "{table:?}: the rocket lands on the same tick under both arms");
+        assert_eq!(drops(&shipped, SPARK), vec![landed + 9, landed + 10], "{table:?} as shipped: {shipped:?}");
+        assert_eq!(drops(&old, SPARK), vec![landed + 9], "{table:?} under client16402_aim_point_tested: {old:?}");
+    }
+}
+
+/// (5) Plant: older_tables_take_the_16635_arms. The 15.535.29 and 16.402 tables play the shipped arm as the old one: the
+/// + 16 spark is gone on its aim step there, and every tick's hit points match the old arm's.
+#[test]
+fn the_older_tables_play_the_shipped_arm_as_the_old_one() {
+    for table in [CardTable::Client15535, CardTable::Client160402017Install] {
+        assert!(!table.follows_client_16635(), "{table:?} is older than client 16.635");
+        let (shipped, shipped_on) = scene_on(table, None);
+        let (old, old_on) = scene_on(table, Some(StraightShotRangeEnd::Client16402AimPointTested));
+        let landed = shipped_on.expect("the rocket's sparks appear");
+        assert_eq!(old_on, Some(landed), "{table:?}: the rocket lands on the same tick under both arms");
+        assert_eq!(drops(&shipped, SPARK), vec![landed + 9], "{table:?}: the shipped arm plays as client16402_aim_point_tested: {shipped:?}");
+        assert_eq!(shipped, old, "{table:?}: every tick as under client16402_aim_point_tested");
+    }
+    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006, CardTable::Client172612006Dec07] {
+        assert!(table.follows_client_16635(), "{table:?} follows client 16.635");
+    }
 }

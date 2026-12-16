@@ -159,15 +159,27 @@ they also run seven more arms measured on that client (`client_arms.rs` `CLIENT_
 battles read 0.9709 within 250 and 0.9821 hit points exact, the first divergence later in three and
 earlier in none; on 42 recorded 17.456 battles the last four of them took the pool from 0.9159 / 0.9552
 (the first five arms) to 0.9363 / 0.9665, no first divergence earlier. The four that read the table
-act only on the two 17.456 tables (`CardTable::is_client_17456`). Every one of these nine keys still
-ships the 16.635 client's value, so no 16.635 battle moves, and each entry's `meaning` records the
-17.456 arm. A key that acts only on the 17.456.261210 content ships its 17.456 reading instead, and
+act only on the two 17.456 tables (`CardTable::is_client_17456`). Every one of these nine keys but
+`combat.STRAIGHT_SHOT_RANGE_END` (see below) still ships the 16.635 client's older value, so those eight
+move no 16.635 battle, and each entry's `meaning` records the 17.456 arm. A key that acts only on the 17.456.261210 content ships its 17.456 reading instead, and
 the client arms leave it out: since RoyaleSim 0.1.71 `spells.BARRAGE_DROP_LAG` ships `one_update`, so
 an Evo Cannon bomb that drops its shot through a flight area lands one tick later than under `none`
 (shipped through 0.1.70), 45, 41 and 43 ticks after the cannon's first frame. In recorded
 17.456.261210 battles the 38 Evo Cannons whose bombs struck a unit all struck one tick after
 `none`'s tick, and a scripted barrage's fast and JULIO bombs struck on the cannon's first frame + 41
 and + 43. Only that content has such a bomb, so the older tables play alike under either arm.
+
+Since RoyaleSim 0.1.72 the ledger ships two more arms measured on the 16.635 client's battles:
+`combat.STRAIGHT_SHOT_RANGE_END = client172612006_spark_aim_tested` (a Firecracker's spark tests the step
+that reaches its aim point, the arm both 17.456 setups already ran) and
+`placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = client16635_can_place_on_buildings` (the Log, the Barbarian
+Barrel and the Royal Delivery may be played on their own side's `NO_DEPLOY` cells). They were scored
+together on RoyaleSim 0.1.69 against the pair shipped before. On 2,840 recorded 16.635 battles replayed
+from their decks and plays, the winner agreed with the recorded result in 0.6958 of them (0.6827 before)
+and the crowns exactly in 0.6338 (0.6141), and the mean crown-tower hit point error went from 0.3889 to
+0.3651; on 58 battles scored tick by tick the unit-ticks within 250 went from 0.5988 to 0.6012. Both act
+on the tables of client 16.635 and newer (`CardTable::follows_client_16635`). The 15.535.29 and 16.402
+tables play either arm as the older one, so their battles do not move.
 
 `tools/oracle_diff.py` diffs the engine against a trace tick by tick;
 `crates/royalesim/tests/oracle2026.rs` gates the recorded first paths.
