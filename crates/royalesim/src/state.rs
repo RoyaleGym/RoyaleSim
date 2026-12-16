@@ -2372,6 +2372,10 @@ pub struct Calib {
     /// 20; the default is the old arm, `StatusPhase`, what a battle saved before it ran.
     #[serde(default = "level_set_phase_default")]
     pub level_set_phase: LevelSetPhase,
+    /// combat.CAGE_CAPTIVE_DRAG (how an Evo Goblin Cage moves its captive, `cage_pass`). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "cage_captive_drag_default")]
+    pub cage_captive_drag: CageCaptiveDrag,
     /// status.LEVEL_SET_HEAL_ORDER (the order of the heal and the rescale in the hero's level set, `level_up`). Added
     /// after SNAPSHOT_FORMAT 20; the default is the old arm, `HealThenRescale`, what a battle saved before it ran.
     #[serde(default = "level_set_heal_order_default")]
@@ -3524,6 +3528,10 @@ fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
 }
 
+fn cage_captive_drag_default() -> CageCaptiveDrag {
+    CageCaptiveDrag::PinnedFittedShares
+}
+
 fn level_set_heal_order_default() -> LevelSetHealOrder {
     LevelSetHealOrder::HealThenRescale
 }
@@ -4603,6 +4611,18 @@ calib_enum!(
         /// the level set waits for the tick's hits and runs at the head of its Reap (`late_level_sets`), its heal and
         /// rescale on what the hits left. A hero those hits killed takes none.
         Client16635AfterHits = "client16635_after_hits",
+    }
+);
+calib_enum!(
+    /// combat.CAGE_CAPTIVE_DRAG -- how an Evo Goblin Cage moves the troop it holds, from the grab to the put on its point
+    /// (state.rs `cage_pass`).
+    CageCaptiveDrag {
+        /// The engine before parity r119: pinned where it was grabbed, then CAPTURE_DRAG_PER_10000's shares of the grab
+        /// distance plus CAGE_DRAG_EXTRA along the line from there. No contact moves it.
+        PinnedFittedShares = "pinned_fitted_shares",
+        /// Client 17.456 (parity r119): the hold sets no point, so contact moves the captive; each drag step is an eased
+        /// share of its distance from the cage's pull centre at the capture, from where it stands toward the cage's point.
+        Client172612006PullCentre = "client172612006_pull_centre",
     }
 );
 calib_enum!(
@@ -13884,6 +13904,7 @@ impl Calib {
             ghost_pair_hidden: pick(&v, &["targeting", "GHOST_PAIR_HIDDEN", "value"], GhostPairHidden::from_calibration_name)?,
             capture_targetability: pick(&v, &["spells", "CAPTURE_TARGETABILITY", "value"], CaptureTargetability::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
+            cage_captive_drag: pick(&v, &["combat", "CAGE_CAPTIVE_DRAG", "value"], CageCaptiveDrag::from_calibration_name)?,
             level_set_heal_order: pick(&v, &["status", "LEVEL_SET_HEAL_ORDER", "value"], LevelSetHealOrder::from_calibration_name)?,
             barrage_drop_lag: pick(&v, &["spells", "BARRAGE_DROP_LAG", "value"], BarrageDropLag::from_calibration_name)?,
             fireworks_schedule: pick(&v, &["spells", "FIREWORKS_SCHEDULE", "value"], FireworksSchedule::from_calibration_name)?,
@@ -26522,6 +26543,17 @@ impl BattleState {
             }
             let Some(c) = r.captive else { continue };
             let ti = c.index as usize;
+            // combat.CAGE_CAPTIVE_DRAG = client172612006_pull_centre: the drag's length is the captive's distance from the
+            // cage's pull centre on the capture's tick, one after the take (the grab less the DragDelay's ticks).
+            // PLANT (regression) cage_captive_pinned: the new arm still pins and drags as the old one does.
+            #[cfg(not(clash_plant = "cage_captive_pinned"))]
+            let pulled = self.cfg.calib.cage_captive_drag == CageCaptiveDrag::Client172612006PullCentre;
+            #[cfg(clash_plant = "cage_captive_pinned")]
+            let pulled = false;
+            if pulled && tick + (cd.grab_delay_ms / dt).max(0) as u32 == r.grab {
+                let centre = Vec2::new(at.x, at.y + crate::card::CAGE_PULL_CENTRE_Y * K);
+                r.d0 = (crate::fixed::isqrt(self.ents.pos[ti].dist2(centre)) / i64::from(K)) as i32;
+            }
             if tick < r.grab {
                 // combat.CAGE_HOLD_START = client16402_take_plus_2: the captive is held from the take + 2; its stun is set on
                 // take + 1 (r.grab = take + lag). Measured on client 16.402 (parity r74 batch 6): 6 of 6 walkers' last step on
@@ -26540,14 +26572,37 @@ impl BattleState {
             if tick == r.grab {
                 let from = self.ents.pos[ti];
                 r.from = from;
-                r.d0 = (crate::fixed::isqrt(from.dist2(at)) / i64::from(K)) as i32;
+                if !pulled {
+                    r.d0 = (crate::fixed::isqrt(from.dist2(at)) / i64::from(K)) as i32;
+                }
                 self.ents.stun_ms[ti] = i32::MAX / 4;
                 continue;
             }
             let k = (tick - r.grab) as i32;
             let pause = cd.pause_ms / dt;
             let steps = crate::card::CAPTURE_DRAG_PER_10000.len() as i32;
-            let np = if k <= pause {
+            let np = if pulled && k <= pause {
+                // The hold turns it to the cage and sets no point: the move pass's contact has moved it.
+                self.ents.pos[ti]
+            } else if pulled && k <= pause + steps {
+                // Ported from crforge core/src/main/java/org/crforge/core/battle/projectile/CaptureRun.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
+                // (CaptureRun.drag; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+                // From where it stands (this tick's contact included) toward the cage's point, by the sine of the drag's
+                // share of a quarter turn in whole degrees; within the hide distance it is put on the point.
+                let here = self.ents.pos[ti];
+                let mut v = ((at.x - here.x) / K, (at.y - here.y) / K);
+                let left = i64::from(v.0) * i64::from(v.0) + i64::from(v.1) * i64::from(v.1);
+                if left < i64::from(crate::card::CAGE_HIDE_DISTANCE) * i64::from(crate::card::CAGE_HIDE_DISTANCE) {
+                    at
+                } else {
+                    let ms = crate::card::CAGE_DRAG_MS;
+                    let angle = (k - pause) * dt * 100_000 / ms * 90 / 100_000;
+                    let sine = i64::from(crate::formation::sin1024(angle));
+                    let step = i64::from(r.d0 - crate::card::CAGE_HIDE_DISTANCE) * sine * i64::from(dt) / 1048 / i64::from(ms);
+                    move16402::normalize_to(&mut v, step as i32);
+                    Vec2::new(here.x + v.0 * K, here.y + v.1 * K)
+                }
+            } else if k <= pause {
                 r.from
             } else if k <= pause + steps {
                 // The drag: the shares so far of the grab distance plus CAGE_DRAG_EXTRA, along the line to the point.
@@ -49303,6 +49358,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    Minion's held mark names, an id WarpBoard::marks already saves and hashes), so a blob saved before it deserializes
 ///    and hashes as it did. WarpDef gained pick_buildings and pick_counts_shield, so the card fingerprint moves, as it
 ///    already did in this release. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.CAGE_CAPTIVE_DRAG (parity r119): Calib gained cage_captive_drag (serde default the old arm,
+///    pinned_fitted_shares); under the new arm `CageRun::d0` holds the distance from the pull centre. migrate_v3 runs a
+///    migrated battle at the old arm.
 /// 20, unchanged, status.LEVEL_SET_HEAL_ORDER (RoyaleSim 0.1.71): Calib gained level_set_heal_order (serde default the old
 ///    arm, heal_then_rescale), no new state, so a blob saved before it deserializes and hashes as it did. migrate_v3
 ///    runs a migrated battle at the old arm.
@@ -50446,6 +50504,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("delayed_play_hand".into(), serde_json::to_value(DelayedPlayHand::CyclesAtRun).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
+    // combat.CAGE_CAPTIVE_DRAG: a format-3 battle ran its old arm.
+    sh.insert("cage_captive_drag".into(), serde_json::to_value(CageCaptiveDrag::PinnedFittedShares).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_HEAL_ORDER: a format-3 battle ran its old arm.
     sh.insert("level_set_heal_order".into(), serde_json::to_value(LevelSetHealOrder::HealThenRescale).map_err(|e| e.to_string())?);
     // spells.BARRAGE_DROP_LAG: a format-3 battle ran its old arm (and its table has no dropped bomb).

@@ -6506,6 +6506,12 @@ pub const CAGE_GRAB_LAG_TICKS: i32 = 1;
 /// Added to the grab distance before the drag's shares (`CageDef`), millitiles: 1090 fits both drags measured (a Knight
 /// 3318 and a Golem 3549 away) to within a unit.
 pub const CAGE_DRAG_EXTRA: i32 = 1090;
+/// combat.CAGE_CAPTIVE_DRAG = client172612006_pull_centre (state.rs `cage_pass`), the capture row's columns, the same on
+/// 16.635 and 17.456: its PullCenterOffsetY (millitiles, the arena's y for both sides), HideDistance (millitiles) and
+/// CaptureDragTime (ms).
+pub const CAGE_PULL_CENTRE_Y: i32 = -1000;
+pub const CAGE_HIDE_DISTANCE: i32 = 200;
+pub const CAGE_DRAG_MS: i32 = 300;
 /// The ticks a released captive stands after the cage's death tick (`CageDef`): measured 1 (it walks two ticks after the
 /// death tick), unpushed (state.rs EvoBoard `freed`).
 pub const CAGE_RELEASE_HOLD_TICKS: i32 = 1;

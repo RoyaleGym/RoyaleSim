@@ -3228,6 +3228,17 @@
       "promotion_rules": "",
       "engine": "read by crates/royalesim (state.rs Calib::from_json, calib_enum DoomedReadInPass) and by no engine site since RoyaleSim 0.1.62, which removed its branch (the sequential pass's `at_turn`) and tests/doomed_read_in_pass.rs with match.TICK_ORDER = client_sequential_strike."
     },
+    "CAGE_CAPTIVE_DRAG": {
+      "value": "pinned_fitted_shares",
+      "status": "measured",
+      "candidates": ["pinned_fitted_shares", "client172612006_pull_centre"],
+      "confidence": "HIGH for client172612006_pull_centre on client 17.456 (parity r119, 2026-12-16, 42 recorded 17.456 battles), for the bottom side's cages: 13 of the 13 drag steps with no body in contact exact to the unit, in three captures. MEDIUM for the top side's: one capture, one contact-free step, exact at the unmirrored pull centre (-50, 81) and not at a mirrored one (-85, 137). Scored on the 42 battles beside the other 17.456 arms: within 250 0.9169 to 0.9183 and hit points exact 0.9553 to 0.9568, the first divergence later in three battles (two of them then never part) and earlier in none. Not scored on client 16.635, whose capture row carries the same columns.",
+      "provenance": "client172612006_pull_centre: a reference engine's capture rule, checked on the 17.456 records. With L the captive's distance from the cage's point moved 1,000 down the arena (PullCenterOffsetY -1000, for both sides) on the capture's tick (18 ticks before it is put on the point), step n of 5 is (L - HideDistance 200) x sin(angle) x 50 / 1048 / CaptureDragTime 300 along the line from where it stands to the cage's point, the angle 90 x 50 n / 300 in whole degrees (14, 29, 45, 59, 74): 62, 126, 183, 222 and 249 at L 1,799 and 143, 285, 417, 506 and 568 at 3,837. In the hold before the drag contact moves the captive: a Hog Rider pushed from (2431, 12223) to (1982, 11968) by a walking Goblinstein and dragged from there, and an Evo Skeleton Balloon's Skeleton let down inside the cage and pushed 150 a tick out of it. pinned_fitted_shares: the engine's shares, fitted to two drags on client 15.535.29.",
+      "meaning": "How an Evo Goblin Cage moves its captive (state.rs `cage_pass`). pinned_fitted_shares: held on its grab point, then CAPTURE_DRAG_PER_10000's shares of the grab distance plus 1,090 along the line from there; no contact moves it. client172612006_pull_centre: contact moves it through the hold and the drag, and each step is an eased share of its distance from the pull centre, from where it stands.",
+      "promotion_rules": "Score on recorded 16.635 battles with an Evo Goblin Cage before shipping it for client 16.635.",
+      "open": "Whether a captive takes an avoidance offset in the hold (the Skeleton above held 190; collision.CAGE_CAPTIVE_AVOIDANCE masks it).",
+      "engine": "state.rs cage_pass, selected by Calib::cage_captive_drag; card.rs CAGE_PULL_CENTRE_Y, CAGE_HIDE_DISTANCE, CAGE_DRAG_MS; tests/cage_captive_drag.rs"
+    },
     "CAGE_CAPTIVE_SHOTS": {
       "value": "client15535_before_shots_hidden_after_snap",
       "status": "measured",
