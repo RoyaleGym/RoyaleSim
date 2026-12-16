@@ -80,11 +80,15 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 9] = [
 /// Each is a candidate of its key, whose shipped value is what every setup ran before:
 ///   - the Barbarian King's pull steps from its own start, sets its units down evenly on its ring in the order it claimed
 ///     them and keeps them out of contact through the tick after their landing (status.ARC_PULL_CLOCK,
-///     status.ARC_PULL_LANDING, collision.ARC_PULL_CONTACT).
-pub const CLIENT_17456_HEROES: [(&str, &str); 3] = [
+///     status.ARC_PULL_LANDING, collision.ARC_PULL_CONTACT);
+///   - an Evo Archer Queen's first Ranger stands on the outer side for both sides, and her Rangers' casts start a tick after
+///     hers (formation.EXPLICIT_OFFSETS_FRAME, status.SQUAD_MEMBER_CAST).
+pub const CLIENT_17456_HEROES: [(&str, &str); 5] = [
     ("status.ARC_PULL_CLOCK", "\"client172612006_first_step_on_start\""),
     ("status.ARC_PULL_LANDING", "\"client172612006_even_ring_by_claim\""),
     ("collision.ARC_PULL_CONTACT", "\"client172612006_out_through_landing_plus_1\""),
+    ("formation.EXPLICIT_OFFSETS_FRAME", "\"client172612006_left_lane_x_mirror_both_seats\""),
+    ("status.SQUAD_MEMBER_CAST", "\"client172612006_next_tick\""),
 ];
 
 /// THE 17.456 CLIENT IN SEASON 90 (build 172612006, from the 2026-12-07 switch, content 17.456.261210): that season's

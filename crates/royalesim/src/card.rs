@@ -1597,9 +1597,9 @@ pub enum AbilityEffect {
 /// every button takes, free of elixir); at `buff_delay_ms` her own cloak, `buff` on herself for its time; and the delivery
 /// marker at `delivered_delay_ms` (RefundUntilGroupDelivered: recorded, not run). One charge, no cooldown.
 ///
-/// Unmeasured (no client capture of the Season 90 content): the group's run and her cloak's tick (combat.SQUAD_CLOAK_TRIGGER),
-/// a Ranger's cast when it is not free (status.SQUAD_MEMBER_CAST), the area damage a cloaked Ranger takes
-/// (targeting.CLOAK_AREA_DAMAGE) and the refund.
+/// Measured on recordings of client 17.456: the group's run and her cloak's tick (combat.SQUAD_CLOAK_TRIGGER), a Ranger's cast
+/// (status.SQUAD_MEMBER_CAST) and the area damage a cloaked Ranger takes (targeting.CLOAK_AREA_DAMAGE). Unmeasured: the
+/// refund.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct SquadCloakDef {
     /// The Ranger's record (a summon-only unit loaded right after the form, both list entries after the first).

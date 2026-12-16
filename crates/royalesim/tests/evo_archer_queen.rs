@@ -3,10 +3,10 @@
 //! `ScheduledAction::OwnBuff`), on calibration `client_arms("17.456-20261207")` (common::calib_17456_20261207) at level
 //! 11, and THE EVOLVED CHAMPION'S SLOT (globals EVO_CHAMPION_SLOT_TRANSFORM_ENABLED; state.rs `BattleState::try_new`).
 //!
-//! Read off the table, not measured (no capture of the Season 90 content): the group's run and the cloaks' tick
-//! (combat.SQUAD_CLOAK_TRIGGER), the members' deploy stagger (formation.MEMBER_DELAY_LIST), a Ranger's cast
-//! (status.SQUAD_MEMBER_CAST), the area damage on a cloaked Ranger (targeting.CLOAK_AREA_DAMAGE), the slot rule
-//! (match.EVO_CHAMPION_SLOT). Pinned here as the engine reads the rows:
+//! Read off the table and measured on recordings of client 17.456 (49 plays, 81 presses): the group's run and her cloak's
+//! tick (combat.SQUAD_CLOAK_TRIGGER), the members' deploy stagger (formation.MEMBER_DELAY_LIST), a Ranger's cast a tick after
+//! hers (status.SQUAD_MEMBER_CAST = client172612006_next_tick), which Ranger stands where (formation.EXPLICIT_OFFSETS_FRAME =
+//! client172612006_left_lane_x_mirror_both_seats). Not measured: the slot rule (match.EVO_CHAMPION_SLOT). Pinned here:
 //!   1. the Season 90 table loads the form: her button (1 elixir, CastTime 933, TriggerDelay 50, the squad's cloak), her
 //!      two Rangers as one record (119 hitpoints and 41 damage at level 1; a free button, CastTime 933, TriggerDelay
 //!      200, KeepCurrentTarget, its cloak), the table's offsets, the stagger 100, the slot global; the 17.456 and 16.635
@@ -14,12 +14,15 @@
 //!   2. an evolved Archer Queen entry plays the base card, then the squad (her DarkElixirCost 1), then the base again;
 //!      the squad's hitpoints at level 11 are 1000 / 304 / 304, and the Rangers leave their deploys 2 and 4 ticks after
 //!      her;
-//!   3. her Rangers come down 1.6 tiles behind her, 1.2 tiles to each side;
+//!   3. her Rangers come down 1.6 tiles behind her, 1.2 tiles to each side, and the first, whose deploy ends first, on the
+//!      arena's outer side in either lane for either side (the shipped side-1 arm: Blue's on her right in both lanes);
 //!   4. her press (row k = P + k, P the cast's first frame, as tests/archer_queen_cape.rs): 1 elixir; her column is the
 //!      base cape's (progress 0 through her cast, 1040 on P + 18, 140 a tick through P + 73, 50 from P + 74); each
-//!      Ranger, free at the run, is held P .. P + 16 and keeps its target; all three cloaks land on P + 4 and no enemy
-//!      targets any of the three P + 4 .. P + 73; a cloaked Ranger attacks at 2.8 times its rate; a second press is
-//!      refused, the charge spent. Pressed on her first frame, while all three deploy: each Ranger casts from its own
+//!      Ranger, free at the run, plays P as an ordinary tick, is held P + 1 .. P + 17 and keeps its target; her cloak lands
+//!      on P + 4, theirs on P + 5, and no enemy targets one of the three while hers is on (her P + 4 .. P + 73, a Ranger a
+//!      tick later); a cloaked Ranger attacks at 2.8 times its rate; a second press is refused, the charge spent. Under the
+//!      shipped press_path a Ranger's whole press is a tick earlier. Pressed on her first frame, while all three deploy: each
+//!      Ranger casts from its own
 //!      first free tick (2 and 4 ticks after her) and is cloaked 4 ticks after its cast's first frame, as she is;
 //!   5. a Ranger dead before the run takes no cloak while the other does; her death after the run leaves both Rangers
 //!      cloaked and fighting;
@@ -38,6 +41,8 @@
 //!   - squad_button_base_ability -> 4 red (the press reads the base card's TriggerDelay 200: the group runs on P + 3);
 //!   - squad_member_cast_next_tick -> 4 red, both tests (a Ranger's cast a tick after a run that found it free, and
 //!     every Ranger's cloak 3 ticks after its cast's first frame);
+//!   - squad_member_casts_on_the_run -> 4 red (a free Ranger still casts from the run's tick);
+//!   - explicit_mirror_side1_only -> 3 red (Blue's first Ranger on her right in the left lane);
 //!   - evo_champion_slot_unchecked -> 8 red (the refused decks are taken);
 //!   - evo_champion_slot_ungated -> 8 red (the table whose global is false refuses them).
 #![allow(unexpected_cfgs)]
@@ -46,7 +51,7 @@ mod common;
 use common::*;
 use royalesim::card::{AbilityEffect, CardDb, CardSource, EMBEDDED_CARDS_172612006_20261207_JSON, FORM_EVOLUTION};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CardTable, DeployError};
+use royalesim::state::{BattleConfig, BattleState, CardTable, DeployError, ExplicitOffsetsFrame, SquadMemberCast};
 use royalesim::{EntityId, Team};
 
 const LEVEL: i32 = 11;
@@ -79,7 +84,13 @@ const RED: [&str; 8] = ["Knight", "Musketeer", "Archers", "Giant", "Fireball", "
 
 /// A battle on the Season 90 table, Blue's Archer Queen marked evolved, past the opening lockout.
 fn battle() -> BattleState {
-    let cfg = config_on(table(), &BLUE, &[1, 0, 0, 0], &RED);
+    battle_with(|_| {})
+}
+
+/// `battle` with `edit` laid over its config.
+fn battle_with(edit: impl FnOnce(&mut BattleConfig)) -> BattleState {
+    let mut cfg = config_on(table(), &BLUE, &[1, 0, 0, 0], &RED);
+    edit(&mut cfg);
     let mut s = BattleState::try_new(7, cfg).unwrap_or_else(|e| panic!("the decks do not load: {e}"));
     past_deploy_lockout(&mut s);
     s
@@ -209,6 +220,29 @@ fn deploy_ends(expect: usize, plays: u8) -> Vec<i32> {
     ends.into_iter().map(|e| e.expect("every unit leaves its deploy")).collect()
 }
 
+/// (3) Plant: explicit_mirror_side1_only. The first Ranger's side of her, in the arena's x, per owner and lane.
+#[test]
+fn her_first_ranger_comes_down_on_the_outer_side_in_either_lane_for_either_side() {
+    let first = |s: &BattleState, team: Team, tap: (i32, i32)| {
+        let m = s.formation_preview(team, QUEEN, n(tap.0, tap.1)).expect("the squad's formation");
+        let (q, a, b) = (m[0].1, m[1].1, m[2].1);
+        assert_eq!((m[1].2, m[2].2), (1100, 1200), "the first Ranger's deploy ends first");
+        assert_eq!((a.x - q.x, a.y), (q.x - b.x, b.y), "one to each side");
+        assert_eq!((a.y - q.y) / K, if team == Team::Blue { -1600 } else { 1600 }, "behind her");
+        (a.x - q.x) / K
+    };
+    let s = battle();
+    // The recorded taps' columns: side 0 and side 1, the arena's left and right.
+    let outer = [(Team::Blue, (4500, 9500), -1200), (Team::Blue, (12500, 5500), 1200), (Team::Red, (5500, 20500), -1200), (Team::Red, (13500, 21500), 1200)];
+    for (team, tap, want) in outer {
+        assert_eq!(first(&s, team, tap), want, "{team:?} at {tap:?}");
+    }
+    // The shipped arm mirrors side 1 alone: Blue's first Ranger stands on the inner side of the left lane.
+    let s = battle_with(|c| c.calib.explicit_offsets_frame = ExplicitOffsetsFrame::OwnerFrameNegatedSide1LeftLaneXMirror);
+    let old: Vec<i32> = outer.iter().map(|(team, tap, _)| first(&s, *team, *tap)).collect();
+    assert_eq!(old, [1200, 1200, -1200, 1200], "the side-1 arm");
+}
+
 /// (3)
 #[test]
 fn her_rangers_come_down_behind_her_to_each_side() {
@@ -280,9 +314,18 @@ fn first(rows: &[Row], f: impl Fn(&Row) -> bool) -> Option<usize> {
 #[allow(clippy::type_complexity)]
 fn press_scene(
     before_press: impl FnOnce(&mut BattleState, EntityId, [EntityId; 2]),
+    each: impl FnMut(usize, &mut BattleState, EntityId, [EntityId; 2]),
+) -> (BattleState, EntityId, [EntityId; 2], [Option<EntityId>; 2], [Vec<Row>; 3]) {
+    press_scene_in(battle(), before_press, each)
+}
+
+/// `press_scene` in the battle `s`.
+#[allow(clippy::type_complexity)]
+fn press_scene_in(
+    mut s: BattleState,
+    before_press: impl FnOnce(&mut BattleState, EntityId, [EntityId; 2]),
     mut each: impl FnMut(usize, &mut BattleState, EntityId, [EntityId; 2]),
 ) -> (BattleState, EntityId, [EntityId; 2], [Option<EntityId>; 2], [Vec<Row>; 3]) {
-    let mut s = battle();
     let (q, r) = squad(&mut s, Team::Blue, (3500, 12500));
     let k = s.scenario_spawn_now(Team::Red, "Knight", n(3500, 16000), None).expect("the Knight");
     let m = s.scenario_spawn_now(Team::Red, "Musketeer", n(3500, 18000), None).expect("the Musketeer");
@@ -329,10 +372,22 @@ fn press_scene(
     (s, q, r, targets, rows)
 }
 
-/// (4) Plants: squad_members_uncloaked, squad_cloak_trigger_whole_ticks, squad_button_base_ability.
+/// (4) Plants: squad_members_uncloaked, squad_cloak_trigger_whole_ticks, squad_button_base_ability,
+/// squad_member_cast_next_tick, squad_member_casts_on_the_run.
 #[test]
-fn her_press_cloaks_her_and_both_rangers_from_p_plus_4() {
-    let (s, _q, _r, targets, rows) = press_scene(|_, _, _| {}, |_, _, _, _| {});
+fn her_press_cloaks_her_on_p_plus_4_and_both_rangers_a_tick_later() {
+    her_press(battle(), 1);
+}
+
+/// (4) The shipped press_path: a Ranger free at the run casts from the run's tick, so all three cloaks land on P + 4.
+#[test]
+fn under_the_shipped_press_path_her_press_cloaks_all_three_on_p_plus_4() {
+    her_press(battle_with(|c| c.calib.squad_member_cast = SquadMemberCast::PressPath), 0);
+}
+
+/// The press's frames in the battle `s`, each Ranger's whole press `late` ticks after hers.
+fn her_press(s: BattleState, late: usize) {
+    let (s, _q, _r, targets, rows) = press_scene_in(s, |_, _, _| {}, |_, _, _, _| {});
     let trace = |j: usize| rows[j].iter().enumerate().map(|(k, r)| (k, r.attack_ms, r.stun_ms, r.held)).collect::<Vec<_>>();
     let queen = &rows[0];
     // Her column is the base cape's (tests/archer_queen_cape.rs).
@@ -343,20 +398,22 @@ fn her_press_cloaks_her_and_both_rangers_from_p_plus_4() {
     for j in 1..3 {
         let r = &rows[j];
         assert!(r.iter().all(|x| x.alive), "Ranger {j} lives through the scene");
-        // Free at the run, its cast holds it from the run's tick, P .. P + 16 (933 ms in whole ticks), as hers does, and
-        // its target is kept; its cloak lands 4 ticks after its cast's first frame, on P + 4 with hers.
-        assert!((0..=16).all(|k| r[k].stun_ms > 0) && r[17].stun_ms == 0, "Ranger {j} held P .. P + 16: {:?}", trace(j));
-        assert!((0..=16).all(|k| r[k].attack_ms == r[0].attack_ms), "Ranger {j}'s swing frozen through its cast: {:?}", trace(j));
-        assert_eq!(r[17].target, targets[j - 1], "Ranger {j} keeps its target through its cast");
-        // Cloaked and attacking: 2.8 times its rate (HitSpeed 1300: 140 a tick), from its cast's end to P + 73.
-        let fast = (20..=73).filter(|&k| r[k].attack_ms - r[k - 1].attack_ms == 140).count();
+        // Its cast holds it for as long as hers holds her (933 ms in whole ticks), and its target is kept; its cloak lands 4
+        // ticks after its cast's first frame.
+        assert!((0..late).all(|k| r[k].stun_ms == 0), "Ranger {j} plays the run's tick: {:?}", trace(j));
+        assert!((late..=16 + late).all(|k| r[k].stun_ms > 0) && r[17 + late].stun_ms == 0, "Ranger {j} held through P + {}: {:?}", 16 + late, trace(j));
+        assert!((late..=17 + late).all(|k| r[k].attack_ms == r[late].attack_ms), "Ranger {j}'s swing frozen through its cast: {:?}", trace(j));
+        assert_eq!(r[17 + late].target, targets[j - 1], "Ranger {j} keeps its target through its cast");
+        // Cloaked and attacking: 2.8 times its rate (HitSpeed 1300: 140 a tick), from its cast's end to its cloak's.
+        let fast = (20 + late..=73 + late).filter(|&k| r[k].attack_ms - r[k - 1].attack_ms == 140).count();
         assert!(fast >= 40, "Ranger {j} attacks at 2.8 times its rate while cloaked ({fast} frames): {:?}", trace(j));
-        assert!((75..r.len()).all(|k| r[k].attack_ms - r[k - 1].attack_ms != 140), "Ranger {j} at its own rate from P + 74: {:?}", trace(j));
+        assert!((75 + late..r.len()).all(|k| r[k].attack_ms - r[k - 1].attack_ms != 140), "Ranger {j} at its own rate after it: {:?}", trace(j));
     }
     assert!(queen[..4].iter().any(|r| r.held), "an enemy still holds her before the cloaks land: {:?}", trace(0));
     for (j, unit) in rows.iter().enumerate() {
-        assert_eq!(first(unit, |r| r.cloaked), Some(4), "unit {j}'s cloak lands on P + 4: {:?}", trace(j));
-        assert!(unit.iter().take(74).skip(4).all(|r| !r.held), "no enemy targets unit {j} P + 4 .. P + 73: {:?}", trace(j));
+        let on = 4 + if j == 0 { 0 } else { late };
+        assert_eq!(first(unit, |r| r.cloaked), Some(on), "unit {j}'s cloak lands on P + {on}: {:?}", trace(j));
+        assert!(unit.iter().take(70 + on).skip(on).all(|r| !r.held), "no enemy targets unit {j} from P + {on} to P + {}: {:?}", 69 + on, trace(j));
     }
     assert_eq!(s.check_ability_button(Team::Blue, 0), Err(DeployError::AbilitySpent), "one charge: a second press is refused");
 }
@@ -418,9 +475,9 @@ fn a_ranger_dead_before_the_run_takes_no_cloak_and_her_death_leaves_the_rangers_
     // A Ranger killed before the press: the other cloaks, its button's run reaching it alone.
     let (s, _q, r, _, rows) = press_scene(|s, _, r| assert!(s.debug_set_hp(r[0], 0)), |_, _, _, _| {});
     assert!(!rows[1][0].alive && rows[2][0].alive, "Ranger 0 is dead before the run");
-    assert!(rows[2].iter().take(74).skip(4).all(|x| !x.held), "the living Ranger cloaks: {:?}", rows[2]);
+    assert!(rows[2].iter().take(74).skip(5).all(|x| !x.held), "the living Ranger cloaks: {:?}", rows[2]);
     assert!(s.entity(r[0]).is_none());
-    // Her death on P + 1, after the run: both Rangers cloak from P + 4 and fight on, their button spent with hers.
+    // Her death on P + 1, after the run: both Rangers cloak from P + 5 and fight on, their button spent with hers.
     let (s, q, r, _, rows) = press_scene(|_, _, _| {}, |f, s, q, _| {
         if f == 1 {
             assert!(s.debug_set_hp(q, 0));
@@ -429,7 +486,7 @@ fn a_ranger_dead_before_the_run_takes_no_cloak_and_her_death_leaves_the_rangers_
     assert!(s.entity(q).is_none() && rows[0][2..].iter().all(|x| !x.alive), "she is dead from P + 1");
     for (j, ranger) in rows.iter().enumerate().skip(1) {
         assert!(ranger.iter().all(|x| x.alive), "Ranger {j} lives on");
-        assert!(ranger.iter().take(74).skip(4).all(|x| !x.held), "Ranger {j} cloaks from P + 4: {ranger:?}");
+        assert!(ranger.iter().take(74).skip(5).all(|x| !x.held), "Ranger {j} cloaks from P + 5: {ranger:?}");
         assert!(ranger[80..].iter().any(|x| x.attack_ms > 0), "Ranger {j} fights on");
     }
     assert!(r.iter().all(|x| s.entity(*x).is_some()));

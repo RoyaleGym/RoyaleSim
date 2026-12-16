@@ -2389,6 +2389,10 @@ pub struct Calib {
     pub arc_pull_landing: ArcPullLanding,
     #[serde(default = "arc_pull_contact_default")]
     pub arc_pull_contact: ArcPullContact,
+    /// status.SQUAD_MEMBER_CAST (the tick a Ranger's cast starts on, `fire_ability`). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "squad_member_cast_default")]
+    pub squad_member_cast: SquadMemberCast,
     /// status.LEVEL_SET_PHASE (the tick phase the hero's level set runs in, `fire_ability`). Added after SNAPSHOT_FORMAT
     /// 20; the default is the old arm, `StatusPhase`, what a battle saved before it ran.
     #[serde(default = "level_set_phase_default")]
@@ -3580,6 +3584,10 @@ fn arc_pull_contact_default() -> ArcPullContact {
     ArcPullContact::AsStunned
 }
 
+fn squad_member_cast_default() -> SquadMemberCast {
+    SquadMemberCast::PressPath
+}
+
 fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
 }
@@ -4715,6 +4723,17 @@ calib_enum!(
         /// Client 17.456 (the 41 carried units): neither pushed nor pushing from its first step through the tick after its
         /// landing.
         Client172612006OutThroughLandingPlus1 = "client172612006_out_through_landing_plus_1",
+    }
+);
+calib_enum!(
+    /// status.SQUAD_MEMBER_CAST -- when a Ranger's cast starts once her Evo Archer Queen's button runs her group (state.rs
+    /// `fire_ability`, AbilityEffect::SquadCloak)
+    SquadMemberCast {
+        /// The engine's: a Ranger free at the run casts from the run's tick.
+        PressPath = "press_path",
+        /// Client 17.456 (51 of 51 pressed Rangers): the run's tick is an ordinary one for her; she casts from her first free
+        /// tick after it and is cloaked 4 ticks on from there.
+        Client172612006NextTick = "client172612006_next_tick",
     }
 );
 calib_enum!(
@@ -7982,6 +8001,9 @@ calib_enum!(
         /// frame): the reading of CharactersOffsetsXMirrored that fits side 1's one own-left tap on client 15.535.29. Not
         /// seat-symmetric.
         OwnerFrameNegatedSide1LeftLaneXMirror = "owner_frame_negated_side1_left_lane_x_mirror",
+        /// Client 17.456 (49 of 49 recorded Evo Archer Queen plays, both sides and both lanes): x mirrored on the owner's own
+        /// left lane for both sides, so the first Ranger, whose deploy ends first, stands on the outer side. Seat-symmetric.
+        Client172612006LeftLaneXMirrorBothSeats = "client172612006_left_lane_x_mirror_both_seats",
     }
 );
 calib_enum!(
@@ -14138,6 +14160,7 @@ impl Calib {
             arc_pull_clock: pick(&v, &["status", "ARC_PULL_CLOCK", "value"], ArcPullClock::from_calibration_name)?,
             arc_pull_landing: pick(&v, &["status", "ARC_PULL_LANDING", "value"], ArcPullLanding::from_calibration_name)?,
             arc_pull_contact: pick(&v, &["collision", "ARC_PULL_CONTACT", "value"], ArcPullContact::from_calibration_name)?,
+            squad_member_cast: pick(&v, &["status", "SQUAD_MEMBER_CAST", "value"], SquadMemberCast::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
             replan_drop_segment: pick(&v, &["pathfinding", "REPLAN_DROP_SEGMENT", "value"], ReplanDropSegment::from_calibration_name)?,
             creation_knock_body: pick(&v, &["knockback", "CREATION_KNOCK_BODY", "value"], CreationKnockBody::from_calibration_name)?,
@@ -14289,10 +14312,9 @@ impl Calib {
         only(&v, &["charge", "RAM_FOLLOW_UP_MOMENT", "value"], "client17456_first_landed_hit")?;
         // THE EVO ARCHER QUEEN'S ONE-ARM KEYS (the Season 90 table; card.rs `SquadCloakDef`; `press_ability_button`,
         // `fire_ability`, `BattleState::try_new`; formation.rs `stagger_ms`): each the reading the rows and the measured
-        // analogues argue for, unmeasured until a capture of that content; the other candidates are listed, not run.
+        // analogues argue for; the other candidates are listed, not run. (status.SQUAD_MEMBER_CAST has two arms, above.)
         only(&v, &["combat", "SQUAD_CLOAK_TRIGGER", "value"], "early_trigger")?;
         only(&v, &["formation", "MEMBER_DELAY_LIST", "value"], "deploy_stagger")?;
-        only(&v, &["status", "SQUAD_MEMBER_CAST", "value"], "press_path")?;
         only(&v, &["targeting", "CLOAK_AREA_DAMAGE", "value"], "lands")?;
         only(&v, &["match", "EVO_CHAMPION_SLOT", "value"], "one_more_special")?;
         // THE ELIXIR ECONOMY'S ONE-ARM KEYS (`mana_pass`, `phase_reap`): a payout due at the cap is held and paid on
@@ -42586,12 +42608,22 @@ impl BattleState {
                 // side 0 on taps from x 3500 to 14500: (0, +1000), (+1000, -1000), (-1000, -1000) from the tap, the table's
                 // [0, -1000, 1000] / [-1000, 1000, 1000] negated. Then the ring's own clamps: the ground point, the column's
                 // y range, the arena's bounds, the water.
+                // Under client172612006_left_lane_x_mirror_both_seats x is mirrored on the owner's own left lane for both sides.
+                // Measured on client 17.456: 49 of 49 Evo Archer Queen plays (side 0 19 on the arena's left and 13 on its right,
+                // side 1 10 and 7) put the first Ranger on the outer side; the side-1 arm swaps the two in side 0's 19. PLANT
+                // (tests/evo_archer_queen.rs) explicit_mirror_side1_only: the new arm still mirrors for side 1 alone.
                 #[cfg(not(clash_plant = "explicit_offsets_as_ring"))]
                 if let Some(ms) = members {
-                    let mirror_x = team == Team::Red
-                        && card.summon_offsets_x_mirrored
-                        && calib.explicit_offsets_frame == ExplicitOffsetsFrame::OwnerFrameNegatedSide1LeftLaneXMirror
-                        && crate::formation::nearest_lane(arena, own) == crate::formation::LANE_LEFT;
+                    #[cfg(not(clash_plant = "explicit_mirror_side1_only"))]
+                    let side_0_too = true;
+                    #[cfg(clash_plant = "explicit_mirror_side1_only")]
+                    let side_0_too = false;
+                    let mirrors = match calib.explicit_offsets_frame {
+                        ExplicitOffsetsFrame::OwnerFrameNegated => false,
+                        ExplicitOffsetsFrame::OwnerFrameNegatedSide1LeftLaneXMirror => team == Team::Red,
+                        ExplicitOffsetsFrame::Client172612006LeftLaneXMirrorBothSeats => team == Team::Red || side_0_too,
+                    };
+                    let mirror_x = mirrors && card.summon_offsets_x_mirrored && crate::formation::nearest_lane(arena, own) == crate::formation::LANE_LEFT;
                     return ms
                         .iter()
                         .enumerate()
@@ -44333,6 +44365,14 @@ impl BattleState {
             // squad_members_uncloaked: the run reaches no one, so the Rangers stay targetable. PLANT (tests/evo_archer_queen.rs)
             // squad_member_cast_next_tick: every Ranger's entry waits unstarted for the run + TriggerDelay, the earlier
             // reading (its cast from the tick after the run, its cloak 3 ticks after that cast's first frame).
+            //
+            // status.SQUAD_MEMBER_CAST = client172612006_next_tick: no Ranger starts on the run's tick, which stays a whole
+            // ordinary tick for her (she searches, steps, swings, shoots); every one takes the waiting press's path, so one
+            // free then casts P + 1 .. P + 18 and is cloaked on P + 5. Measured on client 17.456: 51 of 51 pressed Rangers
+            // (on P 29 stepped, 19 swung on or began a swing, 3 shot), their clocks frozen P + 1 .. P + 18; an enemy holding
+            // one let her go between P + 4 and P + 5, 7 of 7, and the Queen herself a tick sooner, 31 of 31. PLANT
+            // (tests/evo_archer_queen.rs) squad_member_casts_on_the_run: the new arm still starts a free Ranger on the run's
+            // tick.
             crate::card::AbilityEffect::SquadCloak(sq) => {
                 let dt = self.cfg.calib.tick_ms.max(1);
                 #[cfg(not(clash_plant = "squad_members_uncloaked"))]
@@ -44350,11 +44390,15 @@ impl BattleState {
                         // Free now as `fire_scheduled` would find a waiting press's hero on this tick: its dash's end, and a
                         // cube's let-go of the tick before (status.ICE_RELEASE_PRESS), read the same way.
                         let let_go = self.ice_press_next() && self.warps.ice_freed.iter().any(|(id, t)| *id == m && *t + 1 == self.tick);
+                        #[cfg(not(clash_plant = "squad_member_casts_on_the_run"))]
+                        let next_tick = self.cfg.calib.squad_member_cast == SquadMemberCast::Client172612006NextTick;
+                        #[cfg(clash_plant = "squad_member_casts_on_the_run")]
+                        let next_tick = false;
                         #[cfg(not(clash_plant = "squad_member_cast_next_tick"))]
-                        let free = hero_free(&self.ents, &self.cfg.cards, i, self.dash_ends_now(i), self.warps.hit_held.iter().any(|(id, _)| *id == m)) && !let_go;
+                        let free = !next_tick && hero_free(&self.ents, &self.cfg.cards, i, self.dash_ends_now(i), self.warps.hit_held.iter().any(|(id, _)| *id == m)) && !let_go;
                         #[cfg(clash_plant = "squad_member_cast_next_tick")]
                         let free = {
-                            let _ = (i, let_go);
+                            let _ = (i, let_go, next_tick);
                             false
                         };
                         #[cfg(not(clash_plant = "squad_member_cast_next_tick"))]
@@ -51202,6 +51246,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("arc_pull_clock".into(), serde_json::to_value(arc_pull_clock_default()).map_err(|e| e.to_string())?);
     sh.insert("arc_pull_landing".into(), serde_json::to_value(arc_pull_landing_default()).map_err(|e| e.to_string())?);
     sh.insert("arc_pull_contact".into(), serde_json::to_value(arc_pull_contact_default()).map_err(|e| e.to_string())?);
+    sh.insert("squad_member_cast".into(), serde_json::to_value(squad_member_cast_default()).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
     // status.HIT_STUN_PRESS_START, combat.SPIN_GUARD_START, spawner.LIFE_STATE_AIM_ON_HOLD: a format-3 battle ran their old arms.
