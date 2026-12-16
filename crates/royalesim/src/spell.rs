@@ -103,6 +103,10 @@ pub enum SpellMotion {
         captives: Vec<Captive>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         struck: Vec<EntityId>,
+        /// spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes: the hits that land next tick. Empty under the
+        /// other arm; absent in older snapshots; hashed only when non-empty.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pending: Vec<Hit>,
     },
     /// A one-shot area effect at `pos`, applied on its first update.
     Area { pos: Vec2 },
@@ -2384,6 +2388,7 @@ fn capture_roll(
     age: &mut u32,
     captives: &mut Vec<Captive>,
     struck: &mut Vec<EntityId>,
+    pending: &mut Vec<Hit>,
     dmg: &mut DamageBuffer,
     fx: &mut EffectBuffer,
     out: &mut SpellOut,
@@ -2402,6 +2407,10 @@ fn capture_roll(
     let step = d.roll_speed.max(1);
     let last = ((d.roll_len + step - 1) / step) as u32;
     *age += 1;
+    // spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes: last tick's finds take their damage now, on the
+    // release's tick too. Measured on client 17.456 (parity r121): 4 of 4 rolls.
+    let buffs_first = ctx.calib.capture_roll_strikes == crate::state::CaptureRollStrikes::Client172612006BuffsThenStrikes;
+    dmg.hits.extend(pending.drain(..).filter(|h| e.is_alive(h.target)));
     if *age > last {
         // THE RELEASE: every live captive let go, a lone one on the ball's point, two either side of it.
         #[cfg(not(clash_plant = "capture_never_released"))]
@@ -2418,11 +2427,31 @@ fn capture_roll(
         return false;
     }
     let s = step.min(d.roll_len - *travelled).max(0);
+    let before = *pos;
     pos.y += fwd * s;
     *travelled += s;
+    if buffs_first {
+        // The finds from the point before the step, and on the last step from the end point too: each enemy once.
+        for at in std::iter::once(before).chain((*age == last).then_some(*pos)) {
+            let (mut cd, mut cf) = (DamageBuffer::default(), EffectBuffer::default());
+            impact(ctx, team, card, level, at, &d.hit, damage, 0, &mut cd, &mut cf, nb, None, Named::All);
+            fx.buffs.extend(cf.buffs.into_iter().filter(|b| !struck.contains(&b.target)));
+            fx.knocks.extend(cf.knocks.into_iter().filter(|k| !struck.contains(&k.id())));
+            for h in cd.hits {
+                if !struck.contains(&h.target) {
+                    struck.push(h.target);
+                    // PLANT (regression) roll_strikes_at_contact: the new arm's damage lands with the buff.
+                    #[cfg(not(clash_plant = "roll_strikes_at_contact"))]
+                    pending.push(h);
+                    #[cfg(clash_plant = "roll_strikes_at_contact")]
+                    dmg.hits.push(h);
+                }
+            }
+        }
+    }
     if *age == CAPTURE_DELAY_TICKS {
         // THE CAPTURE: the hit, and every troop it struck taken, held to the release's tick.
-        let from = dmg.hits.len();
+        let (from, fx_from, knocks_from) = (dmg.hits.len(), fx.buffs.len(), fx.knocks.len());
         impact(ctx, team, card, level, *pos, &d.hit, damage, 0, dmg, fx, nb, None, Named::All);
         if rolling {
             for h in &dmg.hits[from..] {
@@ -2444,6 +2473,14 @@ fn capture_roll(
             let d0 = isqrt(((e.pos[v].x / K - pos.x / K) as i64).pow(2) + ((e.pos[v].y / K - pos.y / K) as i64).pow(2)) as i32;
             fx.buffs.push(BuffHit::plain(id, d.hold, hold_ms, 0));
             captives.push(Captive { id, d0, joined: false });
+        }
+        if buffs_first {
+            // the capture only takes: its hit and buffs are the finds' above
+            dmg.hits.truncate(from);
+            fx.knocks.truncate(knocks_from);
+            let holds = fx.buffs.split_off(fx.buffs.len() - captives.len());
+            fx.buffs.truncate(fx_from);
+            fx.buffs.extend(holds);
         }
         return true;
     }
@@ -2763,12 +2800,12 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                 let np = crate::combat::projectile_advance(ctx.calib.projectile_step, *pos, *aim, d.flight_speed * mult, frac, s.team);
                 *pos = np;
                 if np == *aim {
-                    s.motion = SpellMotion::CaptureRoll { pos: np, travelled: 0, age: 0, captives: Vec::new(), struck: Vec::new() };
+                    s.motion = SpellMotion::CaptureRoll { pos: np, travelled: 0, age: 0, captives: Vec::new(), struck: Vec::new(), pending: Vec::new() };
                 }
                 true
             }
-            (SpellMotion::CaptureRoll { pos, travelled, age, captives, struck }, SpellShape::CaptureRoll(d)) => {
-                capture_roll(ctx, s.team, s.card, s.level, s.damage, d, pos, travelled, age, captives, struck, dmg, fx, out, nb)
+            (SpellMotion::CaptureRoll { pos, travelled, age, captives, struck, pending }, SpellShape::CaptureRoll(d)) => {
+                capture_roll(ctx, s.team, s.card, s.level, s.damage, d, pos, travelled, age, captives, struck, pending, dmg, fx, out, nb)
             }
             (SpellMotion::Area { pos }, SpellShape::AreaEffect { hit } | SpellShape::Echo { hit, .. }) => {
                 let first_new = fx.buffs.len();

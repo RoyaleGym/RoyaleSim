@@ -19,6 +19,7 @@
 //!     R + 63). `a_pair_is_let_go_150_either_side_the_first_made_ahead` stays green under it: without the release the
 //!     pair also ends 150 either side of the end point on R + 15, so that test cannot see the release;
 //!   - rolling_strikes_dropped -> `under_client16402_rolling_strikes_the_ball_strikes_a_unit_it_reaches_after_the_capture` red;
+//!   - roll_strikes_at_contact -> `under_client172612006_buffs_then_strikes_the_damage_lands_the_tick_after_the_find` red;
 //!   - capture_crown_by_percent -> `the_balls_hit_takes_its_buffs_own_crown_tower_figure_off_a_crown_tower` red (a crown
 //!     tower takes 45 at level 11, the roll's 25 %, for the hit buff's 46).
 //!
@@ -297,8 +298,8 @@ fn a_captive_drops_its_route_when_it_joins_the_ball_under_client15535_dropped_at
 }
 
 /// Under spells.CAPTURE_ROLL_STRIKES = `arm`: two basic plays far away, a red Knight held at `offset` from the tap, the evolved
-/// play on the tap: the Knight's hitpoint drops over 60 frames from the play.
-fn knight_drops(arm: CaptureRollStrikes, offset: (i32, i32)) -> Vec<i32> {
+/// play on the tap. Returns the battle, the Knight and his point.
+fn evolved_play(arm: CaptureRollStrikes, offset: (i32, i32)) -> (BattleState, EntityId, Vec2) {
     let mut cfg: BattleConfig = config();
     cfg.decks = [vec!["Snowball".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
@@ -318,6 +319,12 @@ fn knight_drops(arm: CaptureRollStrikes, offset: (i32, i32)) -> Vec<i32> {
     let kn = s.scenario_spawn_now(Team::Red, "Knight", home, None).expect("a red Knight");
     s.scenario_set_elixir_milli(Team::Blue, 10_000);
     s.deploy(Team::Blue, "Snowball", n(TAP.0, TAP.1)).expect("the evolved play");
+    (s, kn, home)
+}
+
+/// `evolved_play`'s Knight, held until the ball rolls: his hitpoint drops over 60 frames from the play.
+fn knight_drops(arm: CaptureRollStrikes, offset: (i32, i32)) -> Vec<i32> {
+    let (mut s, kn, home) = evolved_play(arm, offset);
     let (mut drops, mut taken) = (Vec::new(), false);
     for _ in 0..60 {
         let Some(before) = s.entity(kn).map(|e| e.hp) else { break };
@@ -341,6 +348,44 @@ fn knight_drops(arm: CaptureRollStrikes, offset: (i32, i32)) -> Vec<i32> {
 fn under_client16402_rolling_strikes_the_ball_strikes_a_unit_it_reaches_after_the_capture() {
     assert_eq!(knight_drops(CaptureRollStrikes::Client16402RollingStrikes, (0, 4000)), vec![179], "client16402_rolling_strikes: the far Knight's hits");
     assert_eq!(knight_drops(CaptureRollStrikes::Client16402RollingStrikes, (0, -1000)), vec![179], "the Knight struck on R + 2 is struck once");
+}
+
+/// The age of the ball on which a red Knight held `up` up the roll from the tap loses hp, under `arm`, and the age his law
+/// gives: the first tick whose ball, BEFORE its step, has him within 2500 + his radius 500, plus one. The ball's point before
+/// the step on age a is the tap + 300 (a - 1).
+fn strike_age(arm: CaptureRollStrikes, up: i32) -> (Vec<u32>, u32) {
+    let (mut s, kn, home) = evolved_play(arm, (0, up));
+    let (mut ages, mut age) = (Vec::new(), 0u32);
+    for _ in 0..80 {
+        assert!(s.debug_set_pos(kn, home));
+        let before = s.entity(kn).expect("the Knight").hp;
+        s.tick();
+        let now = s.spells().iter().find_map(|sp| match &sp.motion {
+            SpellMotion::CaptureRoll { age, .. } => Some(*age),
+            _ => None,
+        });
+        // the ball is gone on its release's tick: one past its last age
+        age = now.unwrap_or(if age > 0 { age + 1 } else { 0 });
+        if s.entity(kn).expect("the Knight").hp < before {
+            ages.push(age);
+        }
+    }
+    let due = (1..=14).find(|a| up - 300 * (a - 1) <= 3000).expect("in the ball's reach") as u32 + 1;
+    (ages, due)
+}
+
+/// spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes: the damage lands the tick after the ball finds him from
+/// its point before the step, on the release's tick for one it finds on its last step; client16402_rolling_strikes is two
+/// ticks earlier. Plant: roll_strikes_at_contact.
+#[test]
+fn under_client172612006_buffs_then_strikes_the_damage_lands_the_tick_after_the_find() {
+    for (up, want) in [(1000, 2), (4100, 6), (5500, 11), (6800, 15)] {
+        let (ages, due) = strike_age(CaptureRollStrikes::Client172612006BuffsThenStrikes, up);
+        assert_eq!((ages, due), (vec![want], want), "a Knight {up} up the roll");
+    }
+    for (up, want) in [(1000, 2), (4100, 4), (5500, 9), (6800, 13)] {
+        assert_eq!(strike_age(CaptureRollStrikes::Client16402RollingStrikes, up).0, vec![want], "the old arm, {up} up the roll");
+    }
 }
 
 /// On `table` under its own client's calibration, both sides at `level`: two basic plays in the middle of red's half,

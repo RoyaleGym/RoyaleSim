@@ -12378,6 +12378,10 @@ calib_enum!(
         /// Client 16.402: after the capture it strikes every enemy that comes within its reach, each once, up to the
         /// release; the capture stays R + 2's.
         Client16402RollingStrikes = "client16402_rolling_strikes",
+        /// Client 17.456 (parity r121): on every tick from its first step the ball tests its reach from the point it stands on
+        /// BEFORE that tick's step (and once more on its end point) and hangs the hit's buff, once, on each enemy it finds;
+        /// the damage lands on the next tick, wherever the victim or the ball is then. Who is captured is unchanged.
+        Client172612006BuffsThenStrikes = "client172612006_buffs_then_strikes",
     }
 );
 calib_enum!(
@@ -46482,7 +46486,7 @@ impl BattleState {
                         h.u32(7);
                         h.vec(*pos);
                     }
-                    spell::SpellMotion::CaptureRoll { pos, travelled, age, captives, struck } => {
+                    spell::SpellMotion::CaptureRoll { pos, travelled, age, captives, struck, pending } => {
                         h.u32(9);
                         h.vec(*pos);
                         h.i32(*travelled);
@@ -46497,6 +46501,13 @@ impl BattleState {
                             h.u32(struck.len() as u32);
                             for id in struck {
                                 h.id(*id);
+                            }
+                        }
+                        if !pending.is_empty() {
+                            h.u32(pending.len() as u32);
+                            for p in pending {
+                                h.id(p.target);
+                                h.i32(p.amount);
                             }
                         }
                     }
@@ -49407,6 +49418,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    Minion's held mark names, an id WarpBoard::marks already saves and hashes), so a blob saved before it deserializes
 ///    and hashes as it did. WarpDef gained pick_buildings and pick_counts_shield, so the card fingerprint moves, as it
 ///    already did in this release. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes (parity r121): SpellMotion::CaptureRoll
+///    gained pending (serde default empty, skipped and unhashed when empty, written only under the new arm).
 /// 20, unchanged, combat.DASH_STAND_KNOCK (parity r120): Calib gained dash_stand_knock (serde default the old arm,
 ///    stand_ends); the new arm uses Entities::dash_paused and dash_stand_ms as they are. migrate_v3 runs a migrated battle
 ///    at the old arm.
