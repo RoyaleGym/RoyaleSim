@@ -128,7 +128,7 @@ fn an_arrow_is_picked_at_the_hit_before_and_again_for_a_target_taken_mid_swing()
     let walks_in = |s: &mut BattleState, g: EntityId, _: EntityId, _: usize| at(s, g, 5600);
     assert_eq!(next_entry(new, 5900, walks_in), 1, "the hit before saw it beyond the near reach");
     assert_eq!(next_entry(old, 5900, walks_in), 0, "client15535_at_load_start reads the load start");
-    // Near at the second shot; ten ticks into the swing it is out of reach and the other Giant stands beyond the near reach.
+    // Near at the second shot; late in the swing it is out of reach and the other Giant stands beyond the near reach.
     let switched = |s: &mut BattleState, g: EntityId, b: EntityId, since: usize| {
         if since >= 16 {
             at(s, g, 14000);

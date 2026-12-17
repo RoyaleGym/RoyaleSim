@@ -2853,6 +2853,19 @@ impl Calib {
         self.instant_hit == InstantHit::Client16635RoundsUp && self.card_table.follows_client_16635()
     }
 
+    /// Does a unit on x = W/2 read that line in the arena's frame, its default tower the one at the lower x and the lane it is
+    /// made in the tilemap's own (targeting.CENTRE_LANE_FRAME = client16635_least_dx_first_created; on an older table
+    /// `older_tables_keep_their_arms` has turned it back)? Not beside targeting.FIRST_TOWER_PICK = client_spawn_lane_own_frame,
+    /// which asks for a board that is the same for both seats.
+    #[inline]
+    pub fn centre_tie_first_created(&self) -> bool {
+        #[cfg(not(clash_plant = "centre_tie_own_left"))]
+        let on = self.centre_lane_frame == CentreLaneFrame::Client16635LeastDxFirstCreated && self.first_tower_pick != FirstTowerPick::ClientSpawnLaneOwnFrame;
+        #[cfg(clash_plant = "centre_tie_own_left")]
+        let on = false; // PLANT (regression): the new arm still sends a red unit on the line to its own left.
+        on
+    }
+
     /// THE ARMS SHIPPED FROM CLIENT 16.635'S BATTLES, ON AN OLDER TABLE (RoyaleSim 0.1.73): on the 15.535.29 and 16.402
     /// tables (`CardTable::follows_client_16635` false) each of them plays as the arm its key shipped before, with the new
     /// arm forced there by an override too, so those tables' battles do not move. Those clients were measured for the old
@@ -2905,6 +2918,7 @@ impl Calib {
         keep(&mut self.launch_beyond_cancel_range, LaunchBeyondCancelRange::Client16635NoRecoilEither, LaunchBeyondCancelRange::NotLaunched);
         keep(&mut self.attack_select_moment, AttackSelectMoment::Client16635StartHitAndNewTarget, AttackSelectMoment::AtSwingStart);
         keep(&mut self.far_shot_select_moment, FarShotSelectMoment::Client16635StartHitAndNewTarget, FarShotSelectMoment::Client15535AtLoadStart);
+        keep(&mut self.centre_lane_frame, CentreLaneFrame::Client16635LeastDxFirstCreated, CentreLaneFrame::OwnFrameTieLeft);
         keep(&mut self.chain_hop_dead_target, ChainHopDeadTarget::Client16635FiredShotToo, ChainHopDeadTarget::Client16402HopsOnFromLastPoint);
         keep(&mut self.chase_hold_backwards, ChaseHoldBackwards::Client16635EveryWalker, ChaseHoldBackwards::Client16402BackwardsPathStoredAll);
         keep(&mut self.chase_drop_range, ChaseDropRange::Client16635BehindOnly, ChaseDropRange::ClientSightMinus1000);
@@ -3230,7 +3244,14 @@ fn fallen_lane_tower_pick_default() -> FallenLaneTowerPick {
 /// there, and a Minions or Skeleton Army deploy on x = 9 puts a member there). Nothing measured stands there: the
 /// ledger's `open` says no measured unit tests it. Read here, it takes its own right on both seats. Blue reads
 /// exactly as before, so every first pick measured on client 15.535.29 and in the 16.402 corpus is unchanged.
-fn creation_lane(arena: &Arena, team: Team, pos: Vec2) -> u8 {
+///
+/// `arena_frame` (targeting.CENTRE_LANE_FRAME = client16635_least_dx_first_created, `Calib::centre_tie_first_created`): the
+/// tilemap read where the unit stands, whatever its side, so a red unit made on x = W/2 takes the engine-right lane too.
+/// Measured on client 16.635: a red Evo Furnace's spirit made on x 9000 walked for the tower at x 14500.
+fn creation_lane(arena: &Arena, team: Team, pos: Vec2, arena_frame: bool) -> u8 {
+    if arena_frame {
+        return crate::formation::nearest_lane(arena, pos);
+    }
     let own = crate::formation::nearest_lane(arena, arena.to_frame(team, pos));
     match team {
         Team::Blue => own,
@@ -6111,7 +6132,7 @@ calib_enum!(
     /// targeting.CENTRE_LANE_FRAME: which frame decides a unit's lane for default tower
     /// targeting, and which way the centre line itself falls.
     ///
-    /// NEITHER ARM IS MEASURED AND NEITHER IS REFUTED, whatever an earlier version of
+    /// OF THE TWO OLDER ARMS NEITHER IS MEASURED ON CLIENT 15.535.29, whatever an earlier version of
     /// these comments said. The two rules disagree at exactly one point -- a unit standing
     /// on the centre line on side 0 -- which no tap can produce, and 310,150 corpus
     /// unit-ticks contain no tick where they differ. The ledger entry is `hypothesis` and
@@ -6125,6 +6146,12 @@ calib_enum!(
         /// is the expression the targeting code hard-coded before this key existed: the
         /// key changed nothing at the value it ships with.
         OwnFrameTieLeft = "own_frame_tie_left",
+        /// Client 16.635 (recorded battles, and the reference engine that replays them): the enemy princess tower with the
+        /// smaller distance in x, the first created, the one at x 3500, on a tie, for both sides; and a troop made on x = W/2
+        /// takes the lane the tilemap gives that point, the right one, for both sides. Not seat-symmetric on x = W/2, so under
+        /// targeting.FIRST_TOWER_PICK = client_spawn_lane_own_frame, the setting of the seat-symmetry gates, it plays as
+        /// own_frame_tie_left (`Calib::centre_tie_first_created`).
+        Client16635LeastDxFirstCreated = "client16635_least_dx_first_created",
     }
 );
 calib_enum!(
@@ -18972,7 +18999,7 @@ impl BattleState {
         // `summon_lane_flip`. Its default tower comes from that lane while it deploys and for
         // target::FIRST_PICK_LANE_WINDOW_MS after (`on_deployed` sets the end). Not written under the old arm.
         if self.cfg.calib.first_tower_pick.spawn_lane() && kind == EntityKind::Troop {
-            self.ents.spawn_lane[i] = creation_lane(&self.cfg.arena, team, pos);
+            self.ents.spawn_lane[i] = creation_lane(&self.cfg.arena, team, pos, self.cfg.calib.centre_tie_first_created());
             self.ents.lane_window_end[i] = u32::MAX;
         }
         // THE RIDERS (card.rs `AttachDef`): created here, where every creation of the mount passes,
@@ -25347,7 +25374,7 @@ impl BattleState {
                 self.ents.deploy_ms[i] = deploy_ms;
                 if self.cfg.calib.first_tower_pick.spawn_lane() && self.ents.kind[i] == EntityKind::Troop {
                     let team = self.ents.team[i];
-                    self.ents.spawn_lane[i] = creation_lane(&self.cfg.arena, team, dest);
+                    self.ents.spawn_lane[i] = creation_lane(&self.cfg.arena, team, dest, self.cfg.calib.centre_tie_first_created());
                     self.ents.lane_window_end[i] = u32::MAX;
                 }
                 if deploy_ms == 0 {
@@ -51415,6 +51442,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    did. migrate_v3 runs a migrated battle at the old arms.
 /// 20, unchanged, combat.ATTACK_SELECT_MOMENT and combat.FAR_SHOT_SELECT_MOMENT = client16635_start_hit_and_new_target (RoyaleSim
 ///       0.1.73): two arms, no new field and no new state. A blob names the arms it ran.
+/// 20, unchanged, targeting.CENTRE_LANE_FRAME = client16635_least_dx_first_created (RoyaleSim 0.1.73): an arm, no new field and no
+///       new state. A blob names the arm it ran.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the

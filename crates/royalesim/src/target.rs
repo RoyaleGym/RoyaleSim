@@ -2095,7 +2095,14 @@ pub fn default_tower(ctx: &TargetCtx, a: usize) -> Option<EntityId> {
         // ONE function for the unit and for the candidate tower. Reading them in different
         // frames compares an own-frame lane with an engine-frame one, and then the rule is
         // neither of its two candidates.
+        // targeting.CENTRE_LANE_FRAME = client16635_least_dx_first_created: the least distance in x, the tower at the lower x
+        // on a tie, for both sides.
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/DefaultTargetSelection.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // (DefaultTargetSelection.selectDefaultTarget; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        let first_created = ctx.calib.centre_tie_first_created();
         let lane_of = |p: Vec2| match frame {
+            CentreLaneFrame::Client16635LeastDxFirstCreated if first_created => ctx.arena.lane_by_x(p.x),
+            CentreLaneFrame::Client16635LeastDxFirstCreated => ctx.arena.lane_by_x(ctx.arena.to_frame(team, p).x),
             CentreLaneFrame::OwnFrameTieLeft => ctx.arena.lane_by_x(ctx.arena.to_frame(team, p).x),
             // KEPT RUNNABLE, NOT SHIPPED: flip the ledger to this and the seat-rotation gates
             // go red at x = W/2. Whoever measures what the client does with a unit standing on
