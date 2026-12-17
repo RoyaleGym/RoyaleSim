@@ -17,7 +17,7 @@
 //!   4. the ledger ships client16635_no_recoil_either, and the older tables play not_launched (the threshold borrowed from
 //!      combat.HIT_BEYOND_CANCEL_RANGE);
 //!   5. client16635_no_recoil_either (a recorded 17.456 battle: a Firecracker whose Bat had flown 1,549 past her reach ended her
-//!      swing with no projectile, and stood): a Firecracker on the 16.635 table whose Minion stands 8,700 off at her launch
+//!      swing with no projectile, and stood): a Firecracker on the 16.635 table whose Baby Dragon stands 8,700 off at her launch
 //!      (reach 7,000, round sight 9,000) is not thrown back; under not_launched she is.
 //!
 //! PLANT (`RUSTFLAGS='--cfg clash_plant="launch_beyond_cancel_launched"' CARGO_TARGET_DIR=target/plant cargo test --test
@@ -112,7 +112,7 @@ fn the_shipped_value_is_client16635_no_recoil_either_and_the_older_table_plays_n
     assert_eq!(BattleState::new(0, config()).config().calib.launch_beyond_cancel_range, LaunchBeyondCancelRange::NotLaunched);
 }
 
-/// On the 16.635 table, under `arm`: a blue Firecracker held, a red Minion held 5,500 ahead of her past her first shot, then
+/// On the 16.635 table, under `arm`: a blue Firecracker held, a red Baby Dragon held 5,500 ahead of her past her first shot, then
 /// 8,700 ahead through her second launch: (whether her load timer was set again, whether a shot left, whether she was thrown
 /// back).
 fn firecracker_launch(arm: LaunchBeyondCancelRange) -> (bool, bool, bool) {
@@ -130,9 +130,9 @@ fn firecracker_launch(arm: LaunchBeyondCancelRange) -> (bool, bool, bool) {
     s.tick();
     let at = n(9000, 8000);
     let fc = s.scenario_spawn_now(Team::Blue, "Firecracker", at, None).expect("the Firecracker");
-    let minion = s.scenario_spawn_now(Team::Red, "Minions", n(9000, 13500), None).expect("the Minion");
+    let dragon = s.scenario_spawn_now(Team::Red, "BabyDragon", n(9000, 13500), None).expect("the Baby Dragon");
     let step = |s: &mut BattleState, up: i32| {
-        for (id, p) in [(fc, at), (minion, n(9000, 8000 + up))] {
+        for (id, p) in [(fc, at), (dragon, n(9000, 8000 + up))] {
             let top = s.entity(id).expect("held alive").max_hp;
             assert!(s.debug_set_pos(id, p) && s.debug_set_hp(id, top));
         }

@@ -123,39 +123,47 @@ fn a_knight_thrown_by_the_golem_he_killed_holds_his_progress_through_the_wait() 
     assert_eq!(thrown(OLD).0[1].ms, 0, "from_the_find: the knock's tick reads 0");
 }
 
-/// The Musketeer's frames from the Guard's death on, his shield at `shield` while her shot flies; and the next enemy.
+/// The Musketeer's frames from the Guard's death on, two blue Zaps killing him as her shot flies, his hitpoints at 1 and his shield
+/// at `shield` till then; and the next enemy, a Knight.
 fn shot_away(arm: PostKillWaitClock, shield: i32) -> (Vec<Frame>, EntityId) {
+    (0..80).find_map(|cast| shot_away_by_zaps(arm, shield, cast)).expect("the scene drifted: no Zaps land under a flying shot")
+}
+
+/// `shot_away` with the Zaps cast before tick `cast`; None when they kill at another moment.
+fn shot_away_by_zaps(arm: PostKillWaitClock, shield: i32, cast: usize) -> Option<(Vec<Frame>, EntityId)> {
     let mut s = battle(arm, CastEndsWait::Client16635Cleared);
     let (m_at, g_at, k_at) = ((9000, 9000), (9000, 14000), (11500, 13500));
     let m = s.scenario_spawn_now(Team::Blue, "Musketeer", n(m_at), None).expect("the Musketeer");
     let guard = s.scenario_spawn_now(Team::Red, "SkeletonWarriors", n(g_at), None).expect("the Guard");
-    let mut knight = None;
-    for _ in 0..200 {
-        hold(&mut s, m, m_at);
-        assert!(s.debug_set_pos(guard, n(g_at)));
-        s.tick();
-        if s.projectiles().iter().any(|p| p.firer == Some(m)) {
-            // Two ticks with the shot in flight, lethal to his hitpoints; on the second he dies by no shot.
-            for k in 0..2 {
-                assert!(s.debug_set_pos(guard, n(g_at)) && s.debug_set_hp(guard, 1 - k) && s.debug_set_shield(guard, shield));
-                if k == 1 {
-                    knight = Some(s.scenario_spawn_now(Team::Red, "Knight", n(k_at), None).expect("the Knight"));
-                }
-                hold(&mut s, m, m_at);
-                s.tick();
+    let knight = s.scenario_spawn_now(Team::Red, "Knight", n(k_at), None).expect("the Knight");
+    for k in 0..100 {
+        if k == cast {
+            // In their radius of the Guard, out of it of the Knight; the first breaks a shield, the second kills.
+            for _ in 0..2 {
+                s.spawn_unit(Team::Blue, "Zap", n((7000, 14000)), None).expect("a Zap");
             }
-            assert!(s.entity(guard).is_none(), "the scene drifted: the Guard stands");
-            let knight = knight.expect("the Knight");
+        }
+        hold(&mut s, m, m_at);
+        hold(&mut s, knight, k_at);
+        assert!(s.debug_set_pos(guard, n(g_at)) && s.debug_set_hp(guard, 1) && s.debug_set_shield(guard, shield));
+        let flies = |s: &BattleState| s.projectiles().iter().any(|p| p.firer == Some(m));
+        let flew = flies(&s);
+        s.tick();
+        if s.entity(guard).is_none() {
+            // Her shot in flight on the tick she last looked at him, and still.
+            if !(flew && flies(&s)) {
+                return None;
+            }
             let mut out = vec![frame(&s, m)];
             for _ in 0..7 {
                 hold(&mut s, knight, k_at);
                 s.tick();
                 out.push(frame(&s, m));
             }
-            return (out, knight);
+            return Some((out, knight));
         }
     }
-    panic!("the scene drifted: no shot left");
+    None
 }
 
 /// (2)

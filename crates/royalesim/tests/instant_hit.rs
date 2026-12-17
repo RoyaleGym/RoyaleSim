@@ -32,7 +32,7 @@ fn n(p: (i32, i32)) -> Vec2 {
 }
 
 /// What a press showed: the hero's progress as he was pressed, his progress on each held frame after it, and on the frames from
-/// the first free one on (progress, shots of his in flight).
+/// the cast's last one on (progress, shots of his in flight): frame 1 is the first free tick's.
 #[derive(Debug)]
 struct Press {
     at: i32,
@@ -103,7 +103,7 @@ fn press(arm: InstantHit, slowed: bool) -> Press {
     panic!("the scene drifted: the moment for the press never came");
 }
 
-/// The free frame a shot of his is out on first, 0 the first; the one he had in flight at the press has landed by then.
+/// The frame of `free` a shot of his is out on first; the one he had in flight at the press has landed by then.
 fn shot_on(p: &Press) -> usize {
     p.free.iter().position(|f| f.1 > 0).unwrap_or_else(|| panic!("no shot: {p:?}"))
 }
@@ -115,9 +115,9 @@ fn a_slowed_hero_wizard_shoots_on_his_first_free_tick() {
     assert!(new.held.len() > 5 && new.held[new.held.len() / 2..].iter().all(|ms| *ms == *new.held.last().expect("held")), "the progress stands: {new:?}");
     let p = *new.held.last().expect("held");
     assert!((new.at..=new.at + 100).contains(&p), "client16635_rounds_up: the cast leaves the progress as the press found it: {new:?}");
-    assert_eq!((shot_on(&new), new.free[0].0), (0, 0), "client16635_rounds_up: the first free tick reads a whole HitSpeed and shoots: {new:?}");
+    assert_eq!((shot_on(&new), new.free[1].0), (1, 0), "client16635_rounds_up: the first free tick reads a whole HitSpeed and shoots: {new:?}");
     let old = press(OLD, true);
-    assert_eq!(shot_on(&old), 1, "one_tick_short: a slowed step falls short: {old:?}");
+    assert_eq!(shot_on(&old), 2, "one_tick_short: a slowed step falls short: {old:?}");
 }
 
 /// (2)
@@ -125,7 +125,7 @@ fn a_slowed_hero_wizard_shoots_on_his_first_free_tick() {
 fn an_unslowed_hero_wizard_shoots_on_it_under_both_arms() {
     for arm in [NEW, OLD] {
         let p = press(arm, false);
-        assert_eq!((shot_on(&p), p.free[0].0), (0, 0), "{arm:?}: {p:?}");
+        assert_eq!((shot_on(&p), p.free[1].0), (1, 0), "{arm:?}: {p:?}");
     }
 }
 

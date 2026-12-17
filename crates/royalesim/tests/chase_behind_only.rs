@@ -105,11 +105,11 @@ fn a_shooter_lets_go_past_his_round_sight_on_a_straight_route() {
 /// (4)
 #[test]
 fn a_shooter_whose_route_went_round_by_the_bridge_keeps_its_target_past_round_sight() {
-    let me = (10500, 12000);
-    // 5,860 away across the river, past his keep reach, the way to it by the right bridge, whose near end is 6,290 from it; then
-    // 6,952 away, past his round sight of 6,500, the way by the left bridge and nearer all along.
-    let far = (6000, 17300);
-    let h = held(RANGE, HOLD, "Bomber", me, "Knight", &[(8000, 17300), far, far, far, far]);
+    let me = (11700, 14400);
+    // 5,608 away across the river, past his keep reach, the way to it by the right bridge, whose near end is some 6,800 from it;
+    // then 7,577 away, past his round sight of 6,500, the way by the left bridge and nearer all along.
+    let far = (4700, 17300);
+    let h = held(RANGE, HOLD, "Bomber", me, "Knight", &[(6900, 17300), far, far, far, far]);
     assert!(h[1], "client16635_every_walker: the route to it went backwards: {h:?}");
     assert!(!h[4], "client16635_every_walker: the straight route stored since does not: {h:?}");
 }
