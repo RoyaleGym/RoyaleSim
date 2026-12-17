@@ -1557,6 +1557,21 @@ pub fn shot_kind(cards: &CardDb, calib: &Calib, card: u16) -> &'static str {
     "flies"
 }
 
+/// DOES UNIT `a`'S ATTACK, STARTING ON THIS TICK, START WITH ITS LOAD TIMER RUN OUT (combat.LOST_TARGET_SHOT_ENTRY =
+/// client16635_flag_at_entry)? Read before the attack pass writes the step's timers. A row whose LoadTime is longer than its
+/// HitSpeed starts once the timer is within one HitSpeed.
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/AttackTimerAdvance.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+// (AttackTimerAdvance.advance; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+pub fn entry_loaded(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize) -> bool {
+    let card = cards.get(ents.card[a]);
+    let held = ents.load_hold[a] == 2 || load_timer_held(ents, cards, calib, a);
+    let load = if held { ents.attack_load_ms[a] } else { (ents.attack_load_ms[a] - calib.tick_ms).max(0) };
+    let left = if card.load_time_ms <= card.hit_speed_ms { 0 } else { card.hit_speed_ms };
+    // PLANT (regression) lost_shot_partial_credit: an attack started a tick or two short of its full load counts too.
+    let left = left + if cfg!(clash_plant = "lost_shot_partial_credit") { 2 * calib.tick_ms } else { 0 };
+    load <= left
+}
+
 /// Is unit `a`'s due direct hit at `target` one cancelled for distance, the target more than
 /// targeting.LOGIC_CANCEL_HIT_FROM_LONG_DISTANCE_RANGE past its reach on this tick's start positions
 /// (combat.HIT_BEYOND_CANCEL_RANGE = no_damage; `fire` voids it)? The hit's hooks ask it: the Evo Knight's guard

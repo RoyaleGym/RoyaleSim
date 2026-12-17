@@ -2568,6 +2568,10 @@ pub struct Calib {
     /// SNAPSHOT_FORMAT 20; the default is the old arm, hitpoints_and_shield, what a battle saved before it ran.
     #[serde(default = "doomed_lethal_test_default")]
     pub doomed_lethal_test: DoomedLethalTest,
+    /// combat.LOST_TARGET_SHOT_ENTRY (which swing runs on without its target, entity.rs `entry_loaded`). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, progress_and_load_sum, what a battle saved before it ran.
+    #[serde(default = "lost_target_shot_entry_default")]
+    pub lost_target_shot_entry: LostTargetShotEntry,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2923,6 +2927,17 @@ impl Calib {
         let on = self.doomed_lethal_test == DoomedLethalTest::Client16635ShieldAndReduction && self.card_table.follows_client_16635();
         #[cfg(clash_plant = "doomed_adds_shield")]
         let on = false; // PLANT (regression): the new arm still adds the shield to the hitpoints.
+        on
+    }
+
+    /// Is a swing that runs on without its target known by the mark its attack's start left (combat.LOST_TARGET_SHOT_ENTRY =
+    /// client16635_flag_at_entry on a table of client 16.635 or a newer one; `BattleState::phase_target_with`)?
+    #[inline]
+    pub fn lost_shot_flagged(&self) -> bool {
+        #[cfg(not(clash_plant = "lost_shot_by_sum"))]
+        let on = self.lost_target_shot_entry == LostTargetShotEntry::Client16635FlagAtEntry && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "lost_shot_by_sum")]
+        let on = false; // PLANT (regression): the new arm still reads the sum on the loss frame.
         on
     }
 
@@ -4100,6 +4115,10 @@ fn dash_end_load_default() -> DashEndLoad {
 
 fn doomed_lethal_test_default() -> DoomedLethalTest {
     DoomedLethalTest::HitpointsAndShield
+}
+
+fn lost_target_shot_entry_default() -> LostTargetShotEntry {
+    LostTargetShotEntry::ProgressAndLoadSum
 }
 
 fn instant_hit_default() -> InstantHit {
@@ -13933,6 +13952,19 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.LOST_TARGET_SHOT_ENTRY -- how a point-aimed shooter's swing is known for one that runs on without its target
+    /// (combat.LOST_TARGET_SHOT; entity.rs `entry_loaded`).
+    LostTargetShotEntry {
+        /// The engine's to RoyaleSim 0.1.72: read off the loss frame, progress plus load timer at 2 x LoadTime and a tick.
+        ProgressAndLoadSum = "progress_and_load_sum",
+        /// Client 16.635 (8 of 8 recorded swings entered with the load timer run out and not yet fired ran on, a slowed Furnace's, one
+        /// begun on another target and a Wall Breaker's charge among them; 10 of 10 that had fired and 68 of 68 entered short
+        /// waited): a mark set as the attack starts, kept through a change of target in reach, a slow and a rage, and cleared by the
+        /// hit, by a tick a stun or a freeze holds and by the attack's end.
+        Client16635FlagAtEntry = "client16635_flag_at_entry",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -14849,6 +14881,7 @@ impl Calib {
             evo_barbarian_rage_length: pick(&v, &["status", "EVO_BARBARIAN_RAGE_LENGTH", "value"], EvoBarbarianRageLength::from_calibration_name)?,
             dash_end_load: pick(&v, &["combat", "DASH_END_LOAD", "value"], DashEndLoad::from_calibration_name)?,
             doomed_lethal_test: pick(&v, &["targeting", "DOOMED_LETHAL_TEST", "value"], DoomedLethalTest::from_calibration_name)?,
+            lost_target_shot_entry: pick(&v, &["combat", "LOST_TARGET_SHOT_ENTRY", "value"], LostTargetShotEntry::from_calibration_name)?,
             instant_hit: pick(&v, &["combat", "INSTANT_HIT", "value"], InstantHit::from_calibration_name)?,
             special_lost_target: pick(&v, &["combat", "SPECIAL_LOST_TARGET", "value"], SpecialLostTarget::from_calibration_name)?,
             hook_drag_aim: pick(&v, &["combat", "HOOK_DRAG_AIM", "value"], HookDragAim::from_calibration_name)?,
@@ -26341,7 +26374,11 @@ impl BattleState {
                         && lt <= c.hit_speed_ms
                         && e.attack_ms[i] < c.hit_speed_ms
                         && (entry_low..=calib.tick_ms).contains(&(e.attack_ms[i] + e.attack_load_ms[i] - 2 * lt));
-                    let point = c.projectile.is_some() && !c.projectile_homing && !c.kamikaze && c.attack_select.is_none();
+                    // combat.LOST_TARGET_SHOT_ENTRY = client16635_flag_at_entry: the mark its attack's start left, a Wall Breaker's
+                    // charge in the scope.
+                    let flagged = calib.lost_shot_flagged();
+                    let first = if flagged { e.attack_phase[i] == AttackPhase::Windup && e.entry_loaded[i] } else { first };
+                    let point = c.projectile.is_some() && !c.projectile_homing && (flagged || !c.kamikaze) && c.attack_select.is_none();
                     let finish = override_units.contains(&c.unit_name) || c.override_attack_finish || wears_finish_override(cards, e, i);
                     let corpse = e.generation[t.index as usize] == t.generation;
                     if first && point && !finish && corpse {
@@ -37693,6 +37730,7 @@ impl BattleState {
         let reroll_clock = self.cfg.calib.reroll_hold_end == RerollHoldEnd::Client16635CastEndClock && !cfg!(clash_plant = "reroll_clock_unread");
         let (_, reroll_ride, _) = if reroll_clock { self.reroll_hold_marks() } else { Default::default() };
         let reroll_standing = if reroll_clock { self.reroll_standing_up() } else { Vec::new() };
+        let shot_flags = self.cfg.calib.lost_shot_flagged();
         let idle_guards = self.cfg.calib.idle_buff == IdleBuffLaw::Client16635OffWithTheHit;
         for i in 0..self.ents.capacity() {
             if !self.ents.alive[i] || self.cfg.cards.get(self.ents.card[i]).hit_speed_ms <= 0 || !only.map_or(true, |o| o.contains(&i)) {
@@ -37820,6 +37858,14 @@ impl BattleState {
                 Some((pct, _, false)) => combat::attack_step_scaled(&self.ents, &self.cfg.cards, &self.cfg.calib, i, can_act, pct),
                 None => combat::attack_step(&self.ents, &self.cfg.cards, &self.cfg.calib, i, can_act),
             };
+            // combat.LOST_TARGET_SHOT_ENTRY = client16635_flag_at_entry: the mark a swing that may run on without its target bears.
+            if shot_flags {
+                let e = &self.ents;
+                let kept = step.phase != AttackPhase::Idle && step.fired_at.is_none() && !e.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun);
+                let starts = e.attack_ms[i] == 0 && step.ms > 0;
+                let marked = kept && if starts { combat::entry_loaded(e, &self.cfg.cards, &self.cfg.calib, i) } else { e.entry_loaded[i] };
+                self.ents.entry_loaded[i] = marked;
+            }
             // spawner.FIXED_RING_FACING = client16635_building_target: a damage-less building on the fixed death ring's list
             // (target.rs `fixed_ring_attacker`, the Goblin Drill's) never lands its swing: on the tick its progress crosses
             // HitSpeed it stays in its windup, its clock running on, with no hit and none of a hit's hooks (it still faces its
@@ -48024,6 +48070,10 @@ impl BattleState {
                     h.u32(0x5754_4f55);
                     h.i32(e.wait_out[i] as i32);
                 }
+                // combat.LOST_TARGET_SHOT_ENTRY: an attack started on a full load, only when set.
+                if e.entry_loaded[i] {
+                    h.u32(0x454e_4c44);
+                }
                 // combat.INSTANT_HIT: a hit waiting for his next step, only when set.
                 if e.instant_hit[i] {
                     h.u32(0x494e_5348);
@@ -51709,6 +51759,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, targeting.DOOMED_LETHAL_TEST (RoyaleSim 0.1.73): Calib gained doomed_lethal_test (serde default the old arm,
 ///    hitpoints_and_shield), no new state, so a blob saved before it deserializes and runs as it did. migrate_v3 runs a migrated battle
 ///    at the old arm.
+/// 20, unchanged, combat.LOST_TARGET_SHOT_ENTRY (RoyaleSim 0.1.73): Calib gained lost_target_shot_entry (serde default the old arm,
+///    progress_and_load_sum), Entities gained entry_loaded (serde default empty, sized on load, set only under the new arm, hashed only
+///    when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
@@ -52439,6 +52492,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dash_end_load".into(), serde_json::to_value(DashEndLoad::AlwaysReloads).map_err(|e| e.to_string())?);
     // targeting.DOOMED_LETHAL_TEST: a format-3 battle ran its old arm.
     sh.insert("doomed_lethal_test".into(), serde_json::to_value(DoomedLethalTest::HitpointsAndShield).map_err(|e| e.to_string())?);
+    // combat.LOST_TARGET_SHOT_ENTRY: a format-3 battle ran its old arm.
+    sh.insert("lost_target_shot_entry".into(), serde_json::to_value(LostTargetShotEntry::ProgressAndLoadSum).map_err(|e| e.to_string())?);
     // combat.INSTANT_HIT: a format-3 battle ran its old arm.
     sh.insert("instant_hit".into(), serde_json::to_value(InstantHit::OneTickShort).map_err(|e| e.to_string())?);
     // combat.SPECIAL_LOST_TARGET: a format-3 battle ran its old arm.
@@ -53280,6 +53335,7 @@ impl BattleState {
         snap.ents.wait_out.resize(n, 0);
         snap.ents.hook_aim.resize(n, None);
         snap.ents.instant_hit.resize(n, false);
+        snap.ents.entry_loaded.resize(n, false);
         snap.ents.throw_flight.resize(n, false);
         snap.ents.press_stun_ms.resize(n, 0);
         snap.ents.stun_clear_due.resize(n, false);
