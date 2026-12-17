@@ -2540,6 +2540,14 @@ pub struct Calib {
     /// SNAPSHOT_FORMAT 20; the default is the old arm, at_once, what a battle saved before it ran.
     #[serde(default = "reflect_hold_start_default")]
     pub reflect_hold_start: ReflectHoldStart,
+    /// combat.HOOK_DRAG_AIM (where a hook's drag aims, `step_hook_drags`). Added after SNAPSHOT_FORMAT 20; the default is
+    /// the old arm, thrower_each_tick, what a battle saved before it ran.
+    #[serde(default = "hook_drag_aim_default")]
+    pub hook_drag_aim: HookDragAim,
+    /// combat.SPECIAL_LOST_TARGET (a Fisherman whose hook's target dies, `special_step`). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, takes_at_once, what a battle saved before it ran.
+    #[serde(default = "special_lost_target_default")]
+    pub special_lost_target: SpecialLostTarget,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2813,6 +2821,25 @@ impl Calib {
     #[inline]
     pub fn hit_hold_visits(&self) -> bool {
         self.reflect_hold_start == ReflectHoldStart::Client16635OneMoreVisit && self.card_table.follows_client_16635()
+    }
+
+    /// Is the aim of a hook's drag fixed where the hook takes its victim (combat.HOOK_DRAG_AIM = client16635_fixed_at_landing
+    /// on a table of client 16.635 or a newer one; `BattleState::step_hook_drags`)?
+    #[inline]
+    pub fn hook_aim_fixed(&self) -> bool {
+        self.hook_drag_aim == HookDragAim::Client16635FixedAtLanding && self.card_table.follows_client_16635()
+    }
+
+    /// Does a thrown hook's loss hold its thrower a tick, and a target taken inside the band stand him on that tick
+    /// (combat.SPECIAL_LOST_TARGET = client16635_resets_then_takes on a table of client 16.635 or a newer one;
+    /// `BattleState::special_step`)?
+    #[inline]
+    pub fn special_loss_waits(&self) -> bool {
+        #[cfg(not(clash_plant = "hook_retarget_steps"))]
+        let on = self.special_lost_target == SpecialLostTarget::Client16635ResetsThenTakes && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "hook_retarget_steps")]
+        let on = false; // PLANT (regression): the new arm's Fisherman walks on the tick after the loss.
+        on
     }
 
     /// THE ARMS SHIPPED FROM CLIENT 16.635'S BATTLES, ON AN OLDER TABLE (RoyaleSim 0.1.73): on the 15.535.29 and 16.402
@@ -3958,6 +3985,14 @@ fn sight_clip_behind_default() -> SightClipBehind {
 
 fn hit_started_flag_default() -> HitStartedFlag {
     HitStartedFlag::ProgressAlone
+}
+
+fn special_lost_target_default() -> SpecialLostTarget {
+    SpecialLostTarget::TakesAtOnce
+}
+
+fn hook_drag_aim_default() -> HookDragAim {
+    HookDragAim::ThrowerEachTick
 }
 
 fn reflect_hold_start_default() -> ReflectHoldStart {
@@ -13657,6 +13692,32 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.HOOK_DRAG_AIM -- the point a hook's drag pulls its victim to (state.rs `step_hook_drags`, entity.rs
+    /// `hook_aim`).
+    HookDragAim {
+        /// The engine's to RoyaleSim 0.1.72: each step goes straight at the thrower's centre from where the victim stands,
+        /// and the drag stops before the step that would bring the two within DragMargin and both radii.
+        ThrowerEachTick = "thrower_each_tick",
+        /// Clients 16.635 and 17.456 (36 of 37 recorded drags to the unit): the aim is fixed as the hook takes the victim,
+        /// on the line to the thrower short of him by DragMargin and both radii, each axis truncated; every step goes at
+        /// it, and the drag is over, with no step, once a step would reach it.
+        Client16635FixedAtLanding = "client16635_fixed_at_landing",
+    }
+);
+calib_enum!(
+    /// combat.SPECIAL_LOST_TARGET -- what a unit does when the target of its special, a Fisherman's hook, dies (state.rs
+    /// `special_step`, `phase_target_with`).
+    SpecialLostTarget {
+        /// The engine's to RoyaleSim 0.1.72: the special ends on the first attack pass after the loss, whatever stage it
+        /// was at, and the unit walks on that tick; a new one starts on the next.
+        TakesAtOnce = "takes_at_once",
+        /// Clients 16.635 and 17.456 (11 of 11 recorded losses): a hook already thrown holds its thrower one tick more, so
+        /// his next target comes a tick later; and a target taken inside the hook's band starts the new wind-up on that
+        /// tick, so he does not step.
+        Client16635ResetsThenTakes = "client16635_resets_then_takes",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -14569,6 +14630,8 @@ impl Calib {
             attack_range_rule: pick(&v, &["targeting", "ATTACK_RANGE_RULE", "value"], AttackRangeRule::from_calibration_name)?,
             attack_cycle: pick(&v, &["combat", "ATTACK_CYCLE", "value"], AttackCycle::from_calibration_name)?,
             hit_started_flag: pick(&v, &["combat", "HIT_STARTED_FLAG", "value"], HitStartedFlag::from_calibration_name)?,
+            special_lost_target: pick(&v, &["combat", "SPECIAL_LOST_TARGET", "value"], SpecialLostTarget::from_calibration_name)?,
+            hook_drag_aim: pick(&v, &["combat", "HOOK_DRAG_AIM", "value"], HookDragAim::from_calibration_name)?,
             reflect_hold_start: pick(&v, &["status", "REFLECT_HOLD_START", "value"], ReflectHoldStart::from_calibration_name)?,
             cast_ends_wait: pick(&v, &["combat", "CAST_ENDS_WAIT", "value"], CastEndsWait::from_calibration_name)?,
             post_kill_wait_clock: pick(&v, &["combat", "POST_KILL_WAIT_CLOCK", "value"], PostKillWaitClock::from_calibration_name)?,
@@ -25932,6 +25995,20 @@ impl BattleState {
                 let kept = e.target[i].filter(|t| e.is_alive(*t));
                 e.target[i] = kept;
                 continue;
+            }
+            // combat.SPECIAL_LOST_TARGET = client16635_resets_then_takes: the target of a hook already thrown is gone: the thrower
+            // decides nothing on this phase (`special_step` holds him through its tick), and on the next his special is over.
+            if let Some(v) = e.special_on[i] {
+                if e.special_ms[i] < 0 {
+                    e.special_on[i] = None;
+                    e.special_ms[i] = 0;
+                    e.attack_phase[i] = AttackPhase::Idle;
+                    e.attack_ms[i] = 0;
+                } else if e.special_ms[i] == 0 && !e.is_alive(v) && calib.special_loss_waits() {
+                    e.target[i] = None;
+                    e.target_locked[i] = false;
+                    continue;
+                }
             }
             // spells.REROLL_HIDE_WINDOW = client16635_holders_let_go_next_tick: a holder of a Barbarian its re-roll hid on this
             // tick (`reroll_fresh_hides`) keeps it, and its swing, through this phase; on the next, `decide` refuses it (the
@@ -38288,9 +38365,23 @@ impl BattleState {
         let tick = self.cfg.calib.tick_ms;
         if let Some(v) = self.ents.special_on[i] {
             if !self.ents.is_alive(v) {
+                // combat.SPECIAL_LOST_TARGET = client16635_resets_then_takes: a hook already thrown holds its thrower this one
+                // tick more (special_ms -1, which the next Target phase ends); one still to be thrown ends now, and a target taken
+                // on this tick inside the band starts the next one below.
+                let waits = self.cfg.calib.special_loss_waits();
+                if waits && self.ents.special_ms[i] == 0 {
+                    self.ents.special_ms[i] = -1;
+                    self.ents.attack_load_ms[i] = (self.ents.attack_load_ms[i] - tick).max(0);
+                    self.ents.attack_phase[i] = AttackPhase::Windup;
+                    return true;
+                }
                 self.end_special(i);
-                return false;
+                if !waits {
+                    return false;
+                }
             }
+        }
+        if let Some(v) = self.ents.special_on[i] {
             self.ents.attack_load_ms[i] = (self.ents.attack_load_ms[i] - tick).max(0);
             if self.ents.special_ms[i] > 0 && can_act {
                 self.ents.special_ms[i] = (self.ents.special_ms[i] - tick).max(0);
@@ -38403,6 +38494,25 @@ impl BattleState {
         HOOK_DRAG_STEP
     }
 
+    /// combat.HOOK_DRAG_AIM = client16635_fixed_at_landing: the point, native, the hook of unit `bi` pulls unit `vi` to from where
+    /// it has just taken it: on the line to the thrower, short of him by the hook's DragMargin and both radii, each axis
+    /// truncated. None when the two stand on one point.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/projectile/ProjectileFlight.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (ProjectileFlight.hook, advance; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    fn hook_aim(&self, vi: usize, bi: usize) -> Option<(i32, i32)> {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        let e = &self.ents;
+        let sp = self.cfg.cards.get(e.card[bi]).special?;
+        let (p, q) = ((e.pos[vi].x.div_euclid(K), e.pos[vi].y.div_euclid(K)), (e.pos[bi].x.div_euclid(K), e.pos[bi].y.div_euclid(K)));
+        let (vx, vy) = (i64::from(q.0 - p.0), i64::from(q.1 - p.1));
+        let len = isqrt(vx * vx + vy * vy);
+        if len <= 0 {
+            return None;
+        }
+        let part = len - i64::from((sp.drag_margin + e.radius[vi] + e.radius[bi]) / K);
+        Some((p.0 + (vx * part / len) as i32, p.1 + (vy * part / len) as i32))
+    }
+
     fn step_hook_drags(&mut self) {
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let (width, height) = (self.cfg.arena.width, self.cfg.arena.height);
@@ -38478,8 +38588,18 @@ impl BattleState {
             let stop = sp.drag_margin + self.ents.radius[i] + self.ents.radius[bi];
             let drag = self.hook_drag_step(i);
             let step = drag * K;
+            // combat.HOOK_DRAG_AIM = client16635_fixed_at_landing: what is left to the aim the hook fixed as it took the victim
+            // (`hook_aim`), native: (dx, dy, its length). PLANT (regression) hook_aim_follows: the new arm still goes at the
+            // thrower.
+            #[cfg(not(clash_plant = "hook_aim_follows"))]
+            let to_aim = self.ents.hook_aim[i].filter(|_| self.cfg.calib.hook_aim_fixed()).map(|(ax, ay)| {
+                let (dx, dy) = (i64::from(ax - p.x.div_euclid(K)), i64::from(ay - p.y.div_euclid(K)));
+                (dx, dy, isqrt(dx * dx + dy * dy))
+            });
+            #[cfg(clash_plant = "hook_aim_follows")]
+            let to_aim: Option<(i64, i64, i64)> = None;
             #[cfg(not(clash_plant = "hook_drag_steps_inside_margin"))]
-            let room = len - step >= stop;
+            let room = to_aim.map_or(len - step >= stop, |(_, _, left)| left > i64::from(drag));
             #[cfg(clash_plant = "hook_drag_steps_inside_margin")]
             let room = len > stop; // PLANT (regression): the drag takes the step that ends inside the margin.
             if !room || len <= 0 {
@@ -38521,7 +38641,9 @@ impl BattleState {
             let native = self.cfg.calib.hook_drag_rounding == HookDragRounding::Client16402NativeAxes;
             #[cfg(clash_plant = "hook_drag_subtile_step")]
             let native = false;
-            let np = if native {
+            let np = if let Some((dx, dy, left)) = to_aim {
+                Vec2::new(p.x + (dx * i64::from(drag) / left) as i32 * K, p.y + (dy * i64::from(drag) / left) as i32 * K)
+            } else if native {
                 let (nx, ny) = ((q.x.div_euclid(K) - p.x.div_euclid(K)) as i64, (q.y.div_euclid(K) - p.y.div_euclid(K)) as i64);
                 let ln = isqrt(nx * nx + ny * ny).max(1);
                 Vec2::new(p.x + (nx * drag as i64 / ln) as i32 * K, p.y + (ny * drag as i64 / ln) as i32 * K)
@@ -39902,6 +40024,8 @@ impl BattleState {
                     self.ents.pos[vi] = Vec2::new(hook_at.x.clamp(0, w), hook_at.y.clamp(0, h));
                     self.hash.rebuild(&self.ents);
                 }
+                // combat.HOOK_DRAG_AIM = client16635_fixed_at_landing: the drag's end, from where the victim now stands.
+                self.ents.hook_aim[vi] = if self.cfg.calib.hook_aim_fixed() { self.hook_aim(vi, bi) } else { None };
             }
             #[cfg(clash_plant = "hook_drag_unread")]
             self.end_special(bi); // PLANT (regression): the hook lands and drags nothing.
@@ -47767,6 +47891,11 @@ impl BattleState {
                 }
                 // combat.SPECIAL_HOOK: only while a special or a drag runs, so a battle with none
                 // (every battle under the shipped not_read) hashes as it did before the columns.
+                if let (Some(_), Some((x, y))) = (e.hooked_by[i], e.hook_aim[i]) {
+                    h.u32(0x484b_4149);
+                    h.i32(x);
+                    h.i32(y);
+                }
                 if e.special_on[i].is_some() || e.special_ms[i] != 0 {
                     h.opt_id(e.special_on[i]);
                     h.i32(e.special_ms[i]);
@@ -51152,6 +51281,11 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, status.REFLECT_HOLD_START (RoyaleSim 0.1.73): Calib gained reflect_hold_start (serde default the old arm,
 ///    at_once), no new state (the new arm writes the saved load_hold after a reflect), so a blob saved before it deserializes
 ///    and hashes as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.HOOK_DRAG_AIM and combat.SPECIAL_LOST_TARGET (RoyaleSim 0.1.73): Calib gained hook_drag_aim and
+///    special_lost_target (serde defaults the old arms, thrower_each_tick and takes_at_once), Entities gained hook_aim (serde
+///    default empty, sized on load, written and hashed only under the new arm), and under the second key's new arm special_ms
+///    reads -1 for the tick a thrown hook's loss holds its thrower. A blob saved before them deserializes and hashes as it
+///    did. migrate_v3 runs a migrated battle at the old arms.
 /// 20, unchanged, combat.NET_GROUND_ONSET (RoyaleSim 0.1.72): Calib gained net_ground_onset (serde default the old arm,
 ///    landing_tick), Projectile ground_onset_ms and Entities ground_onset_ms (serde default 0, the latter sized on load),
 ///    each hashed only when positive, and EffectBuffer grounds a descent (the buffer is empty in every save), so a blob
@@ -51864,6 +51998,10 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("drill_pending_line".into(), serde_json::to_value(DrillPendingLine::HitpointsAlone).map_err(|e| e.to_string())?);
     sh.insert("sight_clip_behind".into(), serde_json::to_value(SightClipBehind::TroopsOnly).map_err(|e| e.to_string())?);
     sh.insert("hit_started_flag".into(), serde_json::to_value(HitStartedFlag::ProgressAlone).map_err(|e| e.to_string())?);
+    // combat.SPECIAL_LOST_TARGET: a format-3 battle ran its old arm.
+    sh.insert("special_lost_target".into(), serde_json::to_value(SpecialLostTarget::TakesAtOnce).map_err(|e| e.to_string())?);
+    // combat.HOOK_DRAG_AIM: a format-3 battle ran its old arm.
+    sh.insert("hook_drag_aim".into(), serde_json::to_value(HookDragAim::ThrowerEachTick).map_err(|e| e.to_string())?);
     // status.REFLECT_HOLD_START: a format-3 battle ran its old arm.
     sh.insert("reflect_hold_start".into(), serde_json::to_value(ReflectHoldStart::AtOnce).map_err(|e| e.to_string())?);
     // combat.CAST_ENDS_WAIT: a format-3 battle ran its old arm.
@@ -52697,6 +52835,7 @@ impl BattleState {
         snap.ents.charge_fresh.resize(n, false);
         snap.ents.landing_until.resize(n, 0);
         snap.ents.wait_out.resize(n, 0);
+        snap.ents.hook_aim.resize(n, None);
         snap.ents.throw_flight.resize(n, false);
         snap.ents.press_stun_ms.resize(n, 0);
         snap.ents.stun_clear_due.resize(n, false);

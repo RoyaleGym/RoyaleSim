@@ -293,6 +293,10 @@ pub struct Entities {
     /// out (0 never). Written under that arm only; hashed only when set.
     #[serde(default)]
     pub wait_out: Vec<u32>,
+    /// combat.HOOK_DRAG_AIM = client16635_fixed_at_landing: the point, native, the hook that holds this unit pulls it to, fixed as
+    /// it took it; None otherwise. Written under that arm only; hashed only when set.
+    #[serde(default)]
+    pub hook_aim: Vec<Option<(i32, i32)>>,
     /// knockback.UPPERCUT_FLIGHT_HOLD = client16402_reset_from_hit_plus_1: the unit is in an uppercut's flight, from the hit + 1
     /// to its last flight step; its load timer runs through the flight's hold. Written under that arm only; hashed only when set.
     #[serde(default)]
@@ -1189,6 +1193,7 @@ impl Entities {
             self.charge_fresh[i] = false;
             self.landing_until[i] = 0;
             self.wait_out[i] = 0;
+            self.hook_aim[i] = None;
             self.throw_flight[i] = false;
             self.press_stun_ms[i] = 0;
             self.stun_clear_due[i] = false;
@@ -1334,6 +1339,7 @@ impl Entities {
             self.charge_fresh.push(false);
             self.landing_until.push(0);
             self.wait_out.push(0);
+            self.hook_aim.push(None);
             self.throw_flight.push(false);
             self.press_stun_ms.push(0);
             self.stun_clear_due.push(false);
@@ -1551,6 +1557,7 @@ impl Entities {
         self.charge_fresh[i] = false;
         self.landing_until[i] = 0;
         self.wait_out[i] = 0;
+        self.hook_aim[i] = None;
         self.throw_flight[i] = false;
         self.press_stun_ms[i] = 0;
         self.stun_clear_due[i] = false;

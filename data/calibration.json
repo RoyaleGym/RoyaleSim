@@ -2172,6 +2172,16 @@
       "open": "A slowed or hasted victim (whether the buffed speed counts); the stop margin is unchanged; client 15.535.29's drags were Knights only.",
       "engine": "state.rs step_hook_drags through hook_drag_step (HOOK_DRAG_BACK_SPEED), selected by Calib::hook_drag_speed; tests/hook_release.rs."
     },
+    "HOOK_DRAG_AIM": {
+      "value": "client16635_fixed_at_landing",
+      "candidates": ["thrower_each_tick", "client16635_fixed_at_landing"],
+      "status": "measured",
+      "confidence": "HIGH for client16635_fixed_at_landing on clients 16.635 and 17.456: every point of 21 of 22 recorded 16.635 drags and of 15 of 15 recorded 17.456 ones, where thrower_each_tick has 6 and 5. Shipped in RoyaleSim 0.1.73 for the tables of client 16.635 and newer.",
+      "provenance": "MEASURED on recorded 16.635 and 17.456 battles, every tick of 37 drags replayed from the point the hook took its victim at. Truncating the aim and then each step leaves the track a unit off the line to the thrower's centre, and the last steps differ with the aim's: a victim on (4778, 14841) where thrower_each_tick has (4778, 14840). The reference engine, which replays the 16.635 battles unit for unit, turns the hook around at its catch with the same aim.",
+      "meaning": "thrower_each_tick: each step is the victim's drag step (combat.HOOK_DRAG_SPEED) straight at its thrower's centre, and the drag stops before the step that would bring the centres within DragMargin + both collision radii. client16635_fixed_at_landing: with P0 the point the hook takes the victim at, v = thrower - P0 and L the integer root of v.v, the aim is P0 + v x (L - DragMargin - both radii) / L, each axis truncated toward zero, native, fixed there; on each later tick, r the integer root of the distance to the aim, r <= step ends the drag with no move, else the victim moves (aim - p) x step / r, each axis truncated. It acts on the tables of client 16.635 and newer (Calib::hook_aim_fixed).",
+      "open": "The one recorded 16.635 drag it misses.",
+      "engine": "state.rs apply_effects (the hook's landing) and step_hook_drags, entity.rs hook_aim, selected by Calib::hook_aim_fixed (plant hook_aim_follows); tests/fisherman_hook.rs."
+    },
     "SHIELD_BREAK_RESETS_ATTACK": {
       "value": "client16402_inferno_rows_restart",
       "status": "measured",
@@ -2920,6 +2930,16 @@
       "open": "SETTLED 2026-09-28: the 500 in the trigger is the TARGET's radius. In the 16.402 corpus's 20260920-081051 (both seats) the Fisherman stops on the first tick a princess tower (radius 1,000) stands 8,000 or less from him (7,989; 8,049 the tick before), where his own radius would have stopped him at 7,500; the engine's trigger already reads the target's radius (combat.HOOK_BUILDINGS). Still open: whether the stop's 1,200 is DragMargin plus both radii or his Range 1200 (all equal for a Knight; a Giant, radius 750, separates them). The drag step's relation to DragBackSpeed 850 (510 against a Knight). DragSelfSpeed 450 against a building (he pulls himself) is combat.HOOK_BUILDINGS'. What cancels a drag (a stun, the thrower's death). One run (near, side 0) adds a 354 step on the release tick, unexplained.",
       "promotion_rules": "The test file passes; the corpus has two Fishermen, neither in a scored window, so it flips on the client 15.535.29 evidence.",
       "engine": "the target and attack passes (the special state and its load), a drag state in the move pass, and the card extractor must carry SpecialRange, SpecialMinRange, SpecialLoadTime and the special projectile row; state.rs prime_after_release, the first hit on the release tick (plant hook_release_fresh_cycle, test crates/royalesim/tests/hook_first_strike.rs)"
+    },
+    "SPECIAL_LOST_TARGET": {
+      "value": "client16635_resets_then_takes",
+      "candidates": ["takes_at_once", "client16635_resets_then_takes"],
+      "status": "measured",
+      "confidence": "HIGH for client16635_resets_then_takes on clients 16.635 and 17.456: 5 of 5 recorded losses after the throw and 6 of 6 before it, and 16 of 17 Fishermen stand on the tick they take a target inside the band. Shipped in RoyaleSim 0.1.73 for the tables of client 16.635 and newer.",
+      "provenance": "MEASURED on recorded 16.635 and 17.456 battles, L the first frame without the target: a Fisherman whose hook was in flight (progress 1250) stands through L + 1 and holds his next target, his progress 0, on L + 2, where takes_at_once walked on L + 1; one still winding up (progress 0) holds it on L + 1. On the tick he takes one between 4,000 and 7,000 and its radius off he does not move. The reference engine, which replays the 16.635 battles unit for unit, suspends a thrower's targeting on his hook until the hook ends, a tick after its target.",
+      "meaning": "takes_at_once: a special whose victim has died ends on the next attack pass, and the unit takes its ordinary step there. client16635_resets_then_takes: with the hook already thrown the unit stands one tick more with no target and decides on the second tick after the loss; with the hook still to be thrown it decides on the first. A target it takes inside the special's band starts the new wind-up on that tick, so it stands. It acts on the tables of client 16.635 and newer (Calib::special_loss_waits).",
+      "open": "The progress the client shows through the throw and the drag (1250), which the engine leaves at 0.",
+      "engine": "state.rs special_step and phase_target_with, selected by Calib::special_loss_waits (plant hook_retarget_steps); tests/fisherman_hook.rs."
     },
     "HOOK_LANDING": {
       "value": "client_hook_point",
