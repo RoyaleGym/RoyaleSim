@@ -2528,6 +2528,14 @@ pub struct Calib {
     pub mirror_level_beyond_max: MirrorLevelBeyondMax,
     /// combat.WARP_PICK_FILTER (what the Hero Mega Minion's mark may take and how it ranks it, state.rs `warp_pick`). Added
     /// after SNAPSHOT_FORMAT 20; the default is the old arm, `TroopsMaxHp`, what a battle saved before it ran.
+    /// combat.POST_KILL_WAIT_CLOCK (the clock of the post-kill wait, `phase_target_with`). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, from_the_find, what a battle saved before it ran.
+    #[serde(default = "post_kill_wait_clock_default")]
+    pub post_kill_wait_clock: PostKillWaitClock,
+    /// combat.CAST_ENDS_WAIT (whether a hero's cast ends his post-kill wait, `start_ability`). Added after SNAPSHOT_FORMAT
+    /// 20; the default is the old arm, waits_on, what a battle saved before it ran.
+    #[serde(default = "cast_ends_wait_default")]
+    pub cast_ends_wait: CastEndsWait,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2773,6 +2781,25 @@ impl Calib {
         let on = self.newborn_first_target == NewbornFirstTarget::Client172612006KamikazeSeen && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "newborn_misses_kamikaze")]
         let on = false; // PLANT (regression): the new arm's newborn finds the kamikaze gone.
+        on
+    }
+
+    /// Does the post-kill wait start from the target's removal and count the unit's own Target phases
+    /// (combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal on a table of client 16.635 or a newer one;
+    /// `BattleState::phase_target_with`, `swing_outlives_loss`)?
+    #[inline]
+    pub fn wait_counts_visits(&self) -> bool {
+        self.post_kill_wait_clock == PostKillWaitClock::Client16635VisitsFromRemoval && self.card_table.follows_client_16635()
+    }
+
+    /// Does a cast a hero starts inside his post-kill wait end it (combat.CAST_ENDS_WAIT = client16635_cleared on a table of
+    /// client 16.635 or a newer one; `BattleState::start_ability`)?
+    #[inline]
+    pub fn cast_clears_wait(&self) -> bool {
+        #[cfg(not(clash_plant = "wait_after_cast"))]
+        let on = self.cast_ends_wait == CastEndsWait::Client16635Cleared && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "wait_after_cast")]
+        let on = false; // PLANT (regression): the new arm's cast leaves the rest of the wait to serve.
         on
     }
 
@@ -3917,6 +3944,14 @@ fn sight_clip_behind_default() -> SightClipBehind {
 
 fn hit_started_flag_default() -> HitStartedFlag {
     HitStartedFlag::ProgressAlone
+}
+
+fn cast_ends_wait_default() -> CastEndsWait {
+    CastEndsWait::WaitsOn
+}
+
+fn post_kill_wait_clock_default() -> PostKillWaitClock {
+    PostKillWaitClock::FromTheFind
 }
 
 fn mana_triple_after_overtime_s_default() -> i32 {
@@ -13548,6 +13583,34 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.POST_KILL_WAIT_CLOCK -- what the post-kill wait (combat.POST_KILL_RETARGET_WAIT, entity.rs `retarget_wait`)
+    /// starts from and counts (state.rs `phase_target_with`, `land_stun`, the knock landings).
+    PostKillWaitClock {
+        /// The engine's to RoyaleSim 0.1.72: the wait starts on the first Target phase that finds the target dead, on what
+        /// that phase finds: a knock or a stun that landed with the kill has set the progress to 0 and there is none; a
+        /// hold pauses it by combat.RETARGET_WAIT_WHILE_HELD; shots in flight that cover the target free the unit, whatever
+        /// it did about them.
+        FromTheFind = "from_the_find",
+        /// Client 16.635 (the waits of 450 recorded battles): the target's going starts it, on a progress of 1 or more as
+        /// the tick's swing left it, unless the unit's last Target phase kept that target only because it had hit it, the
+        /// shots in flight being lethal to it. It counts the Target phases the unit takes, one on every tick its load timer
+        /// runs: four hold the progress, the fifth clears it, the next one selects. A knock does not end it, nor does a
+        /// stun that lands with the kill or inside it.
+        Client16635VisitsFromRemoval = "client16635_visits_from_removal",
+    }
+);
+calib_enum!(
+    /// combat.CAST_ENDS_WAIT -- whether a cast a hero starts inside his post-kill wait (entity.rs `retarget_wait`) ends the
+    /// wait (state.rs `start_ability`).
+    CastEndsWait {
+        /// The engine's to RoyaleSim 0.1.72: the wait goes on after the cast.
+        WaitsOn = "waits_on",
+        /// Client 16.635 (a Hero Mini P.E.K.K.A. in two recorded battles, pressed on the tick after a kill): the cast's
+        /// start ends it, so on the first tick after the cast the hero takes a target and walks.
+        Client16635Cleared = "client16635_cleared",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -14460,6 +14523,8 @@ impl Calib {
             attack_range_rule: pick(&v, &["targeting", "ATTACK_RANGE_RULE", "value"], AttackRangeRule::from_calibration_name)?,
             attack_cycle: pick(&v, &["combat", "ATTACK_CYCLE", "value"], AttackCycle::from_calibration_name)?,
             hit_started_flag: pick(&v, &["combat", "HIT_STARTED_FLAG", "value"], HitStartedFlag::from_calibration_name)?,
+            cast_ends_wait: pick(&v, &["combat", "CAST_ENDS_WAIT", "value"], CastEndsWait::from_calibration_name)?,
+            post_kill_wait_clock: pick(&v, &["combat", "POST_KILL_WAIT_CLOCK", "value"], PostKillWaitClock::from_calibration_name)?,
             charged_hit_timing: pick(&v, &["charge", "CHARGED_HIT_TIMING", "value"], ChargedHitTiming::from_calibration_name)?,
             projectile_launch: pick(&v, &["combat", "PROJECTILE_LAUNCH", "value"], ProjectileLaunch::from_calibration_name)?,
             launch_past_target: pick(&v, &["combat", "LAUNCH_PAST_TARGET", "value"], LaunchPastTarget::from_calibration_name)?,
@@ -18097,6 +18162,34 @@ fn land_buff(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, h: &crate::s
     full_stop
 }
 
+/// DOES A LOST TARGET LEAVE UNIT `i` A POST-KILL WAIT TO SERVE, whatever else it does on that tick: a row that hits again and
+/// keeps no finish of its own (combat.POST_KILL_RETARGET_WAIT's (a) and (d))? `phase_target_with` asks the rest.
+fn serves_kill_wait(calib: &Calib, cards: &CardDb, e: &Entities, i: usize) -> bool {
+    let c = cards.get(e.card[i]);
+    calib.post_kill_wait == PostKillWait::AttackFinish
+        && c.hit_speed_ms > 1
+        && !(calib.post_kill_wait_override_units.contains(&c.unit_name) || c.override_attack_finish || wears_finish_override(cards, e, i))
+        && !(c.load_first_hit && calib.load_first_hit_kill_wait == LoadFirstHitKillWait::Client15535Skipped)
+}
+
+/// DOES UNIT `i`'s SWING OUTLIVE A KNOCK OR A HIT'S STUN THAT LANDS NOW (combat.POST_KILL_WAIT_CLOCK =
+/// client16635_visits_from_removal)? It does while the unit waits after a kill, and when the tick that lands it has taken the
+/// target off the board: the wait then starts from the progress the swing had. Not for a target its last Target phase kept
+/// only because it had hit it (`target_doomed`): no wait follows, and the knock drops the swing as any other. Read in the
+/// Resolve and Reap phases, where a target this tick's damage has killed stands at 0 hitpoints or is gone already.
+/// PLANT (regression) wait_ended_by_knock: the knock or the stun drops the swing, and no wait follows.
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/RemovalNotice.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+// (RemovalNotice.entityRemoved, retargetLoad; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+fn swing_outlives_loss(e: &Entities, cards: &CardDb, calib: &Calib, i: usize) -> bool {
+    #[cfg(not(clash_plant = "wait_ended_by_knock"))]
+    let on = calib.wait_counts_visits();
+    #[cfg(clash_plant = "wait_ended_by_knock")]
+    let on = false;
+    on && e.attack_ms[i] > 0
+        && (e.retarget_wait[i] > 0
+            || (e.target[i].is_some_and(|t| !e.is_alive(t) || e.hp[t.index as usize] <= 0) && !e.target_doomed[i] && serves_kill_wait(calib, cards, e, i)))
+}
+
 /// A HOLD OF `ms` LANDING on entity `i`: merged into `stun_ms` by status.SAME_BUFF_REAPPLY, the
 /// target lock released for the resume rescan (status.STUN_RETARGET_ON_RESUME), the attack cycle
 /// paused or reset (status.STUN_ATTACK_TIMER_MODEL), a damage ramp restarted
@@ -18105,6 +18198,10 @@ fn land_buff(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, h: &crate::s
 /// `apply_effects` and `reflect_melee_hit`.
 /// `by_hit`: a hit or a reflect delivered the hold (status.STUN_CLEARS_TARGET = client16402_hit_hold_next_tick).
 fn land_stun(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, ms: i32, by_hit: bool) {
+    // combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal: a swing that has just lost its target, or that waits after a
+    // kill, stands through a hit's stun, a ramp with it (an Inferno Tower kept progress 2800 through a Lightning's stun that
+    // landed as its Knight died, and for four ticks more).
+    let outlives = by_hit && swing_outlives_loss(e, cards, c, i) || c.wait_counts_visits() && e.retarget_wait[i] > 0;
     #[cfg(not(clash_plant = "stun_replace"))]
     let reapply = c.same_buff_reapply;
     #[cfg(clash_plant = "stun_replace")]
@@ -18171,7 +18268,7 @@ fn land_stun(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, ms: i32, by_
         let _ = cards;
         false // PLANT (regression): a stun pauses the ramp, so a Zapped Inferno resumes in its second stage.
     };
-    if ramp_restarts {
+    if ramp_restarts && !outlives {
         e.attack_phase[i] = AttackPhase::Idle;
         e.attack_ms[i] = 0;
         e.target_locked[i] = false;
@@ -18186,7 +18283,7 @@ fn land_stun(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, ms: i32, by_
     let lp_restarts = c.ramp_stun_restart == RampStunRestart::Client15535Restart && cards.get(e.card[i]).ramp.is_some();
     #[cfg(clash_plant = "ramp_stun_paused")]
     let lp_restarts = false;
-    if lp_restarts {
+    if lp_restarts && !outlives {
         e.attack_phase[i] = AttackPhase::Idle;
         e.attack_ms[i] = 0;
         e.target_locked[i] = false;
@@ -25468,10 +25565,16 @@ impl BattleState {
         let troops_only = false;
         #[cfg(clash_plant = "stun_kill_cleared")]
         let kill_first = false;
+        // combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal: the dead target of any unit that will wait for it.
+        let clock = self.cfg.calib.wait_counts_visits();
         for i in 0..self.ents.stun_clear_due.len() {
             if self.ents.stun_clear_due[i] && only.map_or(true, |o| o.contains(&i)) {
                 self.ents.stun_clear_due[i] = false;
-                let kill_first = kill_first && !(troops_only && self.ents.kind[i] != EntityKind::Troop);
+                let kill_first = if clock && serves_kill_wait(&self.cfg.calib, &self.cfg.cards, &self.ents, i) {
+                    !self.ents.target_doomed[i]
+                } else {
+                    kill_first && !(troops_only && self.ents.kind[i] != EntityKind::Troop)
+                };
                 if !(kill_first && self.ents.target[i].is_some_and(|t| !self.ents.is_alive(t))) {
                     self.ents.target[i] = None;
                 }
@@ -25872,7 +25975,20 @@ impl BattleState {
             }
             // client16402_attack_finish: while the target lives, remember whether it is doomed, so
             // that at the loss this holds its last live tick.
-            if wait_mode == PostKillWait::AttackFinish {
+            // Under combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal it remembers instead whether this decision
+            // kept the target only because the unit has hit it: the shots in flight are lethal to it, so targeting.
+            // DOOMED_TARGET_DROP would have let it go. Lethal is that key's reading with no shield up. A target already gone
+            // leaves the last phase's answer.
+            if clock {
+                if !e.target[i].is_some_and(|t| !e.is_alive(t)) {
+                    e.target_doomed[i] = cards.get(e.card[i]).projectile.is_some()
+                        && d.target == e.target[i]
+                        && e.target[i].is_some_and(|t| {
+                            let ti = t.index as usize;
+                            doomed_drop.get(ti).copied().unwrap_or(false) && e.shield[ti] <= 0
+                        });
+                }
+            } else if wait_mode == PostKillWait::AttackFinish {
                 if let Some(t) = e.target[i].filter(|t| e.is_alive(*t)) {
                     e.target_doomed[i] = doomed_now[t.index as usize] && !cube_units.contains(&e.card[t.index as usize]);
                 }
@@ -25908,6 +26024,10 @@ impl BattleState {
                     let _ = (held_now, counted);
                     false // PLANT (regression): the new arm counts the held ticks too.
                 };
+                // combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal: a phase counts when the unit's load timer runs on
+                // the tick, the one after a hit's stun landed included.
+                let visits = !clock || reroll_ride.contains(&i) || !combat::load_timer_held(e, cards, calib, i);
+                let paused = if clock { e.retarget_wait[i] > 0 && !visits } else { paused };
                 // spells.REROLL_HOLD_END (its new arms): its stand-up deploy after its landing's tick counts no wait
                 // (`reroll_standing_up`).
                 if paused || (e.retarget_wait[i] > 0 && standing_up.contains(&i)) {
@@ -26043,13 +26163,14 @@ impl BattleState {
                             let lf_skips = false; // PLANT (regression): the new arm's Sparky serves the wait.
                             !(override_units.contains(&c.unit_name) || c.override_attack_finish || wears_finish_override(cards, e, i))
                                 && e.attack_ms[i] != 0
-                                && !(c.projectile.is_some() && e.target_doomed[i])
+                                && !((clock || c.projectile.is_some()) && e.target_doomed[i])
+                                && !(clock && c.hit_speed_ms < 2)
                                 && !lf_skips
                         }
                         PostKillWait::None => false,
                     }
                 {
-                    e.retarget_wait[i] = wait_ticks - 1;
+                    e.retarget_wait[i] = if visits { wait_ticks - 1 } else { wait_ticks };
                     // combat.RETARGET_WAIT_WHILE_HELD = client172612006_hold_first_at_loss: a hold already on here counted.
                     if hold_own_first {
                         e.wait_held[i] = held_any;
@@ -26260,7 +26381,12 @@ impl BattleState {
             // the old arm.
             let inside = target::chase_inside(calib, cards, e, i, d.target);
             e.chase_inside[i] = inside;
-            if wait_mode == PostKillWait::AttackFinish {
+            if clock {
+                // A target taken now is not one the unit has hit (combat.POST_KILL_WAIT_CLOCK).
+                if changed {
+                    e.target_doomed[i] = false;
+                }
+            } else if wait_mode == PostKillWait::AttackFinish {
                 if let Some(t) = d.target.filter(|t| e.is_alive(*t)) {
                     e.target_doomed[i] = doomed_now[t.index as usize] && !cube_units.contains(&e.card[t.index as usize]);
                 }
@@ -39564,7 +39690,7 @@ impl BattleState {
             };
             #[cfg(clash_plant = "knockback_keeps_windup")]
             let resets = false; // PLANT: a push leaves the windup running.
-            let resets = resets && !keep_wait.get(i).copied().unwrap_or(false);
+            let resets = resets && !keep_wait.get(i).copied().unwrap_or(false) && !swing_outlives_loss(e, &self.cfg.cards, &c, i);
             // knockback.LADDER_PATH_REQUEST = client15535_on_release: the knocked unit is noted with the target it holds; a
             // fight the knock ends (its attack running or its target locked) owes it one request (`phase_path16402_for`).
             if c.ladder_path_request == LadderPathRequest::Client15535OnRelease && !e.flying[i] {
@@ -39825,7 +39951,7 @@ impl BattleState {
             KnockAttackReset::ResetAttackKeepTarget => e.attack_phase[i] != AttackPhase::Idle,
             KnockAttackReset::ResetWindupKeepTarget | KnockAttackReset::ResetWindupClearTarget => e.attack_phase[i] == AttackPhase::Windup,
         };
-        if !resets {
+        if !resets || swing_outlives_loss(e, &self.cfg.cards, c, i) {
             return;
         }
         e.attack_phase[i] = AttackPhase::Idle;
@@ -44905,6 +45031,15 @@ impl BattleState {
         if ((replan && a.cast_ms == 0) || held_replan) && !self.ents.flying[i] && (dash_too || !matches!(a.effect, crate::card::AbilityEffect::DashChain { .. })) {
             if let Some(r) = self.ents.route.get_mut(i) {
                 r.clear();
+            }
+        }
+        // combat.CAST_ENDS_WAIT = client16635_cleared: the cast takes him out of his attack, and the post-kill wait he is serving,
+        // or has yet to start for a target gone last tick, with it.
+        if self.cfg.calib.cast_clears_wait() {
+            self.ents.retarget_wait[i] = 0;
+            if self.ents.target[i].is_some_and(|t| !self.ents.is_alive(t)) {
+                self.ents.target[i] = None;
+                self.ents.target_locked[i] = false;
             }
         }
         let mut hold = whole_ticks_ms(a.cast_ms, tick);
@@ -50910,6 +51045,10 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    client16635_can_place_on_buildings, gated on the tables of client 16.635 and newer (`CardTable::follows_client_16635`).
 ///    No field and no state: a blob carries the calibration it was saved with, so one saved before it loads and plays on
 ///    at its old arms. migrate_v3 runs a migrated battle at the old arms.
+/// 20, unchanged, combat.POST_KILL_WAIT_CLOCK and combat.CAST_ENDS_WAIT (RoyaleSim 0.1.73): Calib gained
+///    post_kill_wait_clock and cast_ends_wait (serde defaults the old arms, from_the_find and waits_on), no new state (the new
+///    arms write the saved retarget_wait and target_doomed on other ticks), so a blob saved before them deserializes and
+///    hashes as it did. migrate_v3 runs a migrated battle at the old arms.
 /// 20, unchanged, combat.NET_GROUND_ONSET (RoyaleSim 0.1.72): Calib gained net_ground_onset (serde default the old arm,
 ///    landing_tick), Projectile ground_onset_ms and Entities ground_onset_ms (serde default 0, the latter sized on load),
 ///    each hashed only when positive, and EffectBuffer grounds a descent (the buffer is empty in every save), so a blob
@@ -51622,6 +51761,10 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("drill_pending_line".into(), serde_json::to_value(DrillPendingLine::HitpointsAlone).map_err(|e| e.to_string())?);
     sh.insert("sight_clip_behind".into(), serde_json::to_value(SightClipBehind::TroopsOnly).map_err(|e| e.to_string())?);
     sh.insert("hit_started_flag".into(), serde_json::to_value(HitStartedFlag::ProgressAlone).map_err(|e| e.to_string())?);
+    // combat.CAST_ENDS_WAIT: a format-3 battle ran its old arm.
+    sh.insert("cast_ends_wait".into(), serde_json::to_value(CastEndsWait::WaitsOn).map_err(|e| e.to_string())?);
+    // combat.POST_KILL_WAIT_CLOCK: a format-3 battle ran its old arm.
+    sh.insert("post_kill_wait_clock".into(), serde_json::to_value(PostKillWaitClock::FromTheFind).map_err(|e| e.to_string())?);
     // spawner.ABILITY_UNIT_FIRST_UPDATE: a format-3 battle held no hero; it keeps the old arm whatever the ledger ships.
     sh.insert("ability_unit_first_update".into(), serde_json::to_value(AbilityUnitFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // status.WAITED_PRESS_CAST: the same.

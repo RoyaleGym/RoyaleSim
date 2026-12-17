@@ -1174,6 +1174,49 @@ pub fn attack_step_scaled(ents: &Entities, cards: &CardDb, calib: &Calib, a: usi
     }
 }
 
+/// DOES UNIT `a`'s LOAD TIMER STAND ON THIS TICK FOR A HOLD (combat.LOAD_TIMER_TARGET_LOSS)? Read by its attack step, and by
+/// the post-kill wait under combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal, which counts the ticks it runs
+/// (state.rs `phase_target_with`).
+pub fn load_timer_held(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize) -> bool {
+    // combat.LOAD_TIMER_TARGET_LOSS = client15535_stands_while_held: a unit stunned, frozen or knocked back keeps its load
+    // timer on every tick of the hold (client 15.535.29: 10-tick stuns 33 of 33, 22-tick freezes 39 of 39; every loss
+    // with no hold ran on).
+    // PLANT (regression) held_load_runs_on: the new arm's held unit still runs its timer down.
+    // A knockback LADDER (`push_active`) is not a hold: the timer runs on through it (client 15.535.29,
+    // ladder_load_census.py: 108 of 112 ladders over a running timer ran on; the 4 that stood were the Hero Giant's slap,
+    // whose flight is a stun, `held`).
+    // PLANT (regression) ladder_load_stands: the new arm still holds the timer through a ladder.
+    #[cfg(not(clash_plant = "ladder_load_stands"))]
+    let knock_holds = ents.knocked(a) && !ents.push_active[a];
+    #[cfg(clash_plant = "ladder_load_stands")]
+    let knock_holds = ents.knocked(a);
+    // combat.LOAD_TIMER_TARGET_LOSS = client16402_hit_hold_lag: the same hold, but the first tick of a hold a hit's buff
+    // landed (entity.rs `load_hold` 3, state.rs `apply_effects`) runs the timer once more.
+    #[cfg(not(clash_plant = "held_load_runs_on"))]
+    let stands = matches!(
+        calib.load_timer_target_loss,
+        crate::state::LoadTimerTargetLoss::Client16402HitHoldLag
+    ) && (ents.held(&cards.buffs, a, calib.full_stop_buff_is_stun) || knock_holds)
+        && !(calib.load_timer_target_loss == crate::state::LoadTimerTargetLoss::Client16402HitHoldLag && ents.load_hold[a] == 3);
+    #[cfg(clash_plant = "held_load_runs_on")]
+    let stands = false;
+    // knockback.UPPERCUT_FLIGHT_HOLD = client16402_reset_from_hit_plus_1: a thrown unit's timer runs on through its flight's hold
+    // (Entities::throw_flight), as through a knock ladder.
+    let stands = stands && !ents.throw_flight.get(a).copied().unwrap_or(false);
+    // combat.PRESS_LOAD_TIMER = client16402_runs_through_cast: the Little Prince's timer runs through his press's cast while he
+    // holds a target (Entities::press_load_runs).
+    // client16402_runs_unless_stunned: it runs every tick of the cast, whatever his target, unless a hold landed on him in it
+    // (Entities::press_stun_ms).
+    let cast_runs = ents.press_load_runs.get(a).copied().unwrap_or(false)
+        && match calib.press_load_timer {
+            crate::state::PressLoadTimer::Client16402RunsThroughCast => ents.target[a].is_some(),
+            crate::state::PressLoadTimer::Client16402RunsUnlessStunned | crate::state::PressLoadTimer::Client16402RunsEveryCast => {
+                ents.press_stun_ms.get(a).copied().unwrap_or(0) == 0
+            }
+        };
+    stands && !cast_runs
+}
+
 /// THE SHIPPED CYCLE (combat.ATTACK_CYCLE = progress_credit; module doc), the
 /// attack pass of one tick for entity `a`:
 ///
@@ -1245,44 +1288,7 @@ fn attack_step_progress(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize
     let held = ents.load_hold[a] == 2;
     #[cfg(clash_plant = "load_hold_unread")]
     let held = false;
-    // combat.LOAD_TIMER_TARGET_LOSS = client15535_stands_while_held: a unit stunned, frozen or knocked back keeps its load
-    // timer on every tick of the hold (client 15.535.29: 10-tick stuns 33 of 33, 22-tick freezes 39 of 39; every loss
-    // with no hold ran on).
-    // PLANT (regression) held_load_runs_on: the new arm's held unit still runs its timer down.
-    // A knockback LADDER (`push_active`) is not a hold: the timer runs on through it (client 15.535.29,
-    // ladder_load_census.py: 108 of 112 ladders over a running timer ran on; the 4 that stood were the Hero Giant's slap,
-    // whose flight is a stun, `held`).
-    // PLANT (regression) ladder_load_stands: the new arm still holds the timer through a ladder.
-    #[cfg(not(clash_plant = "ladder_load_stands"))]
-    let knock_holds = ents.knocked(a) && !ents.push_active[a];
-    #[cfg(clash_plant = "ladder_load_stands")]
-    let knock_holds = ents.knocked(a);
-    // combat.LOAD_TIMER_TARGET_LOSS = client16402_hit_hold_lag: the same hold, but the first tick of a hold a hit's buff
-    // landed (entity.rs `load_hold` 3, state.rs `apply_effects`) runs the timer once more.
-    #[cfg(not(clash_plant = "held_load_runs_on"))]
-    let stands = matches!(
-        calib.load_timer_target_loss,
-        crate::state::LoadTimerTargetLoss::Client16402HitHoldLag
-    ) && (ents.held(&cards.buffs, a, calib.full_stop_buff_is_stun) || knock_holds)
-        && !(calib.load_timer_target_loss == crate::state::LoadTimerTargetLoss::Client16402HitHoldLag && ents.load_hold[a] == 3);
-    #[cfg(clash_plant = "held_load_runs_on")]
-    let stands = false;
-    // knockback.UPPERCUT_FLIGHT_HOLD = client16402_reset_from_hit_plus_1: a thrown unit's timer runs on through its flight's hold
-    // (Entities::throw_flight), as through a knock ladder.
-    let stands = stands && !ents.throw_flight.get(a).copied().unwrap_or(false);
-    // combat.PRESS_LOAD_TIMER = client16402_runs_through_cast: the Little Prince's timer runs through his press's cast while he
-    // holds a target (Entities::press_load_runs).
-    // client16402_runs_unless_stunned: it runs every tick of the cast, whatever his target, unless a hold landed on him in it
-    // (Entities::press_stun_ms).
-    let cast_runs = ents.press_load_runs.get(a).copied().unwrap_or(false)
-        && match calib.press_load_timer {
-            crate::state::PressLoadTimer::Client16402RunsThroughCast => ents.target[a].is_some(),
-            crate::state::PressLoadTimer::Client16402RunsUnlessStunned | crate::state::PressLoadTimer::Client16402RunsEveryCast => {
-                ents.press_stun_ms.get(a).copied().unwrap_or(0) == 0
-            }
-        };
-    let stands = stands && !cast_runs;
-    let held = held || stands;
+    let held = held || load_timer_held(ents, cards, calib, a);
     let mut load = if held { ents.attack_load_ms[a] } else { (ents.attack_load_ms[a] - calib.tick_ms).max(0) };
     let phase = ents.attack_phase[a];
     let mut progress = ents.attack_ms[a];
