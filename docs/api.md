@@ -241,8 +241,8 @@ per-hit buffs need and the arms measured on that client's battles:
 - `spawner.LIFE_STATE_AIM_FILTER = "client172612006_acquirable"`: a Goblin Hut counts no enemy that nothing could target;
 - `spawner.DEATH_RING_DIRECTION = "client172612006_start_of_tick"`: a unit that dies in its attack lays its death spawn
   along the heading of that attack, whatever pushed it on the tick;
-- `targeting.NEWBORN_FIRST_TARGET = "client172612006_kamikaze_seen"`: what a Battle Ram's hit leaves of a building still
-  sees the Ram on its first frame;
+- `targeting.NEWBORN_FIRST_TARGET = "client16635_hit_order"`: what a Battle Ram's hit leaves of a building still
+  sees the Ram on its first frame, as what any death leaves sees the units a later hit of the tick kills;
 - `combat.TROOP_SPLASH_BUILDING_REACH = "client172612006_square_strict"`: a unit's splash reaches a building by its square;
 - `combat.HIT_STARTED_FLAG = "client172612006_cleared_by_hit"`: a hit leaves no swing under way, however far its step ran
   past it;
@@ -257,8 +257,8 @@ per-hit buffs need and the arms measured on that client's battles:
   at its end;
 - `pathfinding.REPLAN_DROP_SEGMENT = "client172612006_frozen_at_plan"`: a unit that plans a route and passes its first
   node on the same tick keeps the route's first direction;
-- `spawner.FIRST_STEP_DYING_CONTACT = "client172612006_reap_dead_push"`: a unit is pushed on its first frame by the units
-  that died as it was made;
+- `spawner.FIRST_STEP_DYING_CONTACT = "client16635_hit_order"`: a unit is pushed on its first frame by the units that a
+  later hit of that tick killed;
 - `spawner.LIFE_STATE_AIM_ON_HOLD = "client172612006_lost"`: a stunned Goblin Hut loses the enemy its waves aim at and
   takes the nearest as the stun ends;
 - `movement.SPAWN_PATHFIND_SURFACE_FACING = "client172612006_faces_forward"` and

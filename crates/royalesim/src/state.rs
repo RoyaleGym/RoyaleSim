@@ -23557,7 +23557,8 @@ impl BattleState {
     /// THE READERS' BOOKKEEPING (`ReadTags`), at each tick's start (`advance` false: what was put down since the last
     /// tick) and end (`advance` true): a shot or spell object not yet tagged takes the next stable id, each live unit's
     /// deploy total follows its deploy timer; at the end a shot already tagged counts one more tick in flight and a unit's
-    /// leap ticks count on. Writes only what no phase reads and the state hash leaves out.
+    /// leap ticks count on. Writes only what no phase reads and the state hash leaves out; `note_occluder_bodies` alone asks
+    /// whether a spell object is tagged yet, which is whether an earlier tick made it, in a battle loaded from a save too.
     fn tag_for_readers(&mut self, advance: bool) {
         let r = &mut self.read_tags;
         let mut next = r.next_uid.max(1);
@@ -26983,8 +26984,11 @@ impl BattleState {
         for sp in &self.spells {
             let card = cards.get(sp.card);
             match &sp.motion {
-                // A death bomb, or a container, which has no radius and leaves units.
-                spell::SpellMotion::Flight { pos, .. } if card.death_bomb_fuse_ms().is_some() && (card.collision_radius > 0 || card.death_spawn.is_some()) => {
+                // A death bomb, or a container, which has no radius and leaves units. One an action dropped on this tick (the
+                // Mighty Miner's, untagged yet: `tag_for_readers`) was not there as it began.
+                spell::SpellMotion::Flight { pos, .. }
+                    if sp.uid != 0 && card.death_bomb_fuse_ms().is_some() && (card.collision_radius > 0 || card.death_spawn.is_some()) =>
+                {
                     // An Evo Skeleton Barrel's two drops are areas, not bodies.
                     let evo_drop = card.death_spawn.is_some()
                         && cards.cards.iter().any(|c| {
@@ -34383,8 +34387,6 @@ impl BattleState {
                 }
                 // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the neighbour index is the tick's own, each unit's place
                 // in it fixed as the tick began (`start_point`), whatever the walk did since; the geometry reads where they are.
-                // PLANT (regression) newborn_index_moved: the new arm groups them by where the walk left them.
-                #[cfg(not(clash_plant = "newborn_index_moved"))]
                 if calib.births_meet_hit_order() || (self.scratch.dead_cut == Some(u32::MAX) && calib.spectrals_meet_the_dead()) {
                     for (j, b) in bodies.iter_mut().enumerate() {
                         if let Some(p) = self.start_point(j) {

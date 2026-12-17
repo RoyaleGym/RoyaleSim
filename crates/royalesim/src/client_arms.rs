@@ -82,8 +82,9 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     (combat.DASH_STAND_KNOCK = client172612006_count_runs); an Evo Giant Snowball's roll strikes the tick after it finds
 ///     (spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes); a Goblin Hut aims at no enemy an attacker could
 ///     not take (spawner.LIFE_STATE_AIM_FILTER = client172612006_acquirable); a unit in its attack lays its death ring by
-///     the heading the attack gave it (spawner.DEATH_RING_DIRECTION = client172612006_start_of_tick); what a kamikaze's hit
-///     leaves still sees it (targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen); a unit's splash reaches a
+///     the heading the attack gave it (spawner.DEATH_RING_DIRECTION = client172612006_start_of_tick); what a death leaves can
+///     aim at a unit that a later hit of the tick kills, the kamikaze whose hit it was among them
+///     (targeting.NEWBORN_FIRST_TARGET = client16635_hit_order since 0.1.73); a unit's splash reaches a
 ///     building by its square (combat.TROOP_SPLASH_BUILDING_REACH = client172612006_square_strict); a hit leaves no swing
 ///     under way (combat.HIT_STARTED_FLAG = client172612006_cleared_by_hit); a troop passes over a building far behind it
 ///     (targeting.SIGHT_CLIP_BEHIND = client172612006_buildings_too); an Evo Goblin Drill's building is let go once the
@@ -93,7 +94,8 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     (knockback.CREATION_KNOCK_BODY = client172612006_knocked_point); the Goblin Curse's inner circle acts once more at its
 ///     end (spells.AREA_SPAWNED_AREA_START = client172612006_life_from_next_tick); a unit that drops its route's next node on
 ///     the tick it plans keeps the plan's direction (pathfinding.REPLAN_DROP_SEGMENT = client172612006_frozen_at_plan); the
-///     dead of its own birth tick push a newborn (spawner.FIRST_STEP_DYING_CONTACT = client172612006_reap_dead_push); and a
+///     units a later hit of its own birth tick kills push a newborn (spawner.FIRST_STEP_DYING_CONTACT =
+///     client16635_hit_order since 0.1.73); and a
 ///     stunned Goblin Hut loses its aim and takes the nearest as the stun ends (spawner.LIFE_STATE_AIM_ON_HOLD =
 ///     client172612006_lost).
 ///   - RoyaleSim 0.1.73, three keys on the movement update: a Miner that comes up faces his side's forward
@@ -124,7 +126,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 28] = [
     ("spells.CAPTURE_ROLL_STRIKES", "\"client172612006_buffs_then_strikes\""),
     ("spawner.LIFE_STATE_AIM_FILTER", "\"client172612006_acquirable\""),
     ("spawner.DEATH_RING_DIRECTION", "\"client172612006_start_of_tick\""),
-    ("targeting.NEWBORN_FIRST_TARGET", "\"client172612006_kamikaze_seen\""),
+    ("targeting.NEWBORN_FIRST_TARGET", "\"client16635_hit_order\""),
     ("combat.TROOP_SPLASH_BUILDING_REACH", "\"client172612006_square_strict\""),
     ("combat.HIT_STARTED_FLAG", "\"client172612006_cleared_by_hit\""),
     ("targeting.SIGHT_CLIP_BEHIND", "\"client172612006_buildings_too\""),
@@ -133,7 +135,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 28] = [
     ("knockback.CREATION_KNOCK_BODY", "\"client172612006_knocked_point\""),
     ("spells.AREA_SPAWNED_AREA_START", "\"client172612006_life_from_next_tick\""),
     ("pathfinding.REPLAN_DROP_SEGMENT", "\"client172612006_frozen_at_plan\""),
-    ("spawner.FIRST_STEP_DYING_CONTACT", "\"client172612006_reap_dead_push\""),
+    ("spawner.FIRST_STEP_DYING_CONTACT", "\"client16635_hit_order\""),
     ("spawner.LIFE_STATE_AIM_ON_HOLD", "\"client172612006_lost\""),
     ("movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE", "\"client172612006_from_surface_plus_2\""),
     ("movement.SPAWN_PATHFIND_SURFACE_FACING", "\"client172612006_faces_forward\""),

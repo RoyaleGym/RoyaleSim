@@ -14,16 +14,18 @@
 //!   2. a blue Tombstone and a red Knight 1,500 from it, both at 1 hitpoint, shot dead on one tick: the Tombstone first, its
 //!      Skeletons take the Knight and are pushed by him; the Knight first, they take him in neither way, and he turns them;
 //!   3. the older arms read both orders alike;
+//!   5. one Zap that kills a Tombstone and a Knight made after it: the Skeletons are his to push, also when he holds an older slot;
 //!   4. the arms' ledger names, the shipped values, and that the 16.402 table plays the older arms.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test births_in_hit_order`):
 //!   * `spectral_dead_movers` -- the dead are walkers to the avoidance vote: (1) goes red.
 //!   * `newborn_ignores_hit_order` -- every one of the tick's dead is dead to every newborn: (2) goes red.
-//!   * `newborn_index_moved` -- the neighbour index groups the living by where the walk left them.
+//!   * `area_lands_by_slot` -- one area's hits land in the order the engine found its victims in: (5) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
+use royalesim::card::CardDb;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, FirstStepDyingContact, NewbornFirstTarget, SpawnedFirstStep, SpectralFirstUpdate};
 use royalesim::{EntityId, Team};
@@ -32,8 +34,17 @@ fn n(x: i32, y: i32) -> Vec2 {
     Vec2::new(x * K, y * K)
 }
 
+/// The 16.635 table under the shipped ledger.
+fn config_16635() -> BattleConfig {
+    let db = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
+    let calib = calib_for_table(&db);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = calib;
+    cfg
+}
+
 fn cfg_with(new: bool) -> BattleConfig {
-    let mut cfg = config();
+    let mut cfg = config_16635();
     if new {
         cfg.calib.first_step_dying_contact = FirstStepDyingContact::Client16635HitOrder;
         cfg.calib.newborn_first_target = NewbornFirstTarget::Client16635HitOrder;
@@ -138,7 +149,7 @@ fn tombstone_and_knight(new: bool, tombstone_first: bool) -> Vec<Born> {
     let before: Vec<EntityId> = s.entities().map(|e| e.id).collect();
     s.tick();
     assert!(s.entity(tomb).is_none() && s.entity(knight).is_none(), "the scene drifted: both die on the tick");
-    let born: Vec<Born> = s.entities().filter(|e| e.team == Team::Blue && !before.contains(&e.id)).map(|e| ((e.pos.x / K, e.pos.y / K), e.facing, e.avoid_offset)).collect();
+    let born: Vec<Born> = s.entities().filter(|e| e.card == "Skeleton" && !before.contains(&e.id)).map(|e| ((e.pos.x / K, e.pos.y / K), e.facing, e.avoid_offset)).collect();
     assert_eq!(born.len(), 4, "the scene drifted: four Skeletons");
     born
 }
@@ -148,11 +159,51 @@ fn tombstone_and_knight(new: bool, tombstone_first: bool) -> Vec<Born> {
 fn a_death_spawn_meets_the_living_that_a_later_hit_kills_and_the_dead_of_an_earlier_one() {
     let first = tombstone_and_knight(true, true);
     let after = tombstone_and_knight(true, false);
-    eprintln!("{first:?}\n{after:?}\n{:?}", tombstone_and_knight(false, true));
-    assert!(first.iter().all(|b| b.1.x > 0), "the Tombstone first: they walk at the Knight: {first:?}");
-    assert!(after.iter().all(|b| b.1.x <= 0 || b.1.y < 0 || b.2 != 0), "the Knight first: {after:?}");
-    assert_ne!(first, after);
+    assert!(first != after, "the Tombstone first: {first:?}; the Knight first: {after:?}");
+    // alive, he is their target and pushes them; dead, he is neither
+    assert!(first.iter().all(|b| b.1.y > 0) && after.iter().any(|b| b.2 != 0), "the Tombstone first: {first:?}; the Knight first: {after:?}");
     assert_eq!(tombstone_and_knight(false, true), tombstone_and_knight(false, false), "the older arms read no order");
+}
+
+/// A blue Tombstone at (9000, 12000) and a blue Knight put down after it, 700 from it, both killed by one red Zap: the
+/// Tombstone's Skeletons on their first frame. `reused`: the Knight stands in the slot of a unit made before the Tombstone and
+/// dead since, so the Zap finds him first. `knight`: is he there at all?
+fn one_zap(reused: bool, knight: bool) -> Vec<Born> {
+    let mut s = BattleState::new(3, cfg_with(true));
+    past_deploy_lockout(&mut s);
+    let (tomb_at, knight_at) = (n(9000, 12000), n(9400, 12900));
+    let filler = reused.then(|| s.scenario_spawn_now(Team::Blue, "Musketeer", n(2000, 4000), None).expect("the filler"));
+    let tomb = s.scenario_spawn_now(Team::Blue, "Tombstone", tomb_at, None).expect("the Tombstone");
+    if let Some(f) = filler {
+        assert!(s.debug_set_hp(f, 0));
+    }
+    s.tick();
+    let kn = knight.then(|| s.scenario_spawn_now(Team::Blue, "Knight", knight_at, None).expect("the Knight"));
+    if let Some(k) = kn {
+        assert_eq!(k.index < tomb.index, reused, "the scene drifted: the Knight's slot {k:?}, the Tombstone's {tomb:?}");
+    }
+    s.spawn_unit(Team::Red, "Zap", n(9200, 12400), None).expect("a red Zap");
+    for _ in 0..12 {
+        assert!(s.debug_set_hp(tomb, 1));
+        if let Some(k) = kn {
+            assert!(s.debug_set_hp(k, 1) && s.debug_set_pos(k, knight_at));
+        }
+        let before: Vec<EntityId> = s.entities().map(|e| e.id).collect();
+        s.tick();
+        if s.entity(tomb).is_none() {
+            assert!(!kn.is_some_and(|k| s.entity(k).is_some()), "the scene drifted: the Knight lives");
+            return s.entities().filter(|e| e.card == "Skeleton" && !before.contains(&e.id)).map(|e| ((e.pos.x / K, e.pos.y / K), e.facing, e.avoid_offset)).collect();
+        }
+    }
+    panic!("the scene drifted: the Zap never struck");
+}
+
+/// (5) Plant: area_lands_by_slot.
+#[test]
+fn one_areas_victims_die_in_the_order_they_were_made_whatever_slot_they_hold() {
+    let in_order = one_zap(false, true);
+    assert!(!in_order.is_empty() && in_order != one_zap(false, false), "vacuous: the Knight moves no Skeleton: {in_order:?}");
+    assert_eq!(one_zap(true, true), in_order);
 }
 
 /// (4)

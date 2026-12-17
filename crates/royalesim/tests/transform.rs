@@ -413,7 +413,8 @@ fn the_threshold_compares_at_or_below() {
 /// Plants: transform_never_fires, transform_hp_refilled, transform_keeps_old_lifetime.
 #[test]
 fn the_rebind_takes_every_row_column_from_the_new_row_and_keeps_the_entity() {
-    let (mut s, id) = shifter_battle(SHIFTER, |_| {});
+    // (transform.SWITCH_TICK_WALK's older arm: the change comes ahead of that tick's step)
+    let (mut s, id) = shifter_battle(SHIFTER, |cfg| cfg.calib.switch_tick_walk = SwitchTickWalk::Client16402Stands);
     s.tick();
     let before = frame(&s, id).unwrap();
     assert!(s.debug_set_hp(id, 400));
@@ -967,6 +968,7 @@ fn the_shipped_arm_is_client16635_next_tick() {
 /// `held`): its row, its point and its hitpoints over the frames from that tick, H, to H + 4, and its speed a tick.
 fn breaking_cart(arm: SwitchTickWalk, held: bool) -> (Vec<(String, (i32, i32), i32)>, i32) {
     let mut cfg = level11(config());
+    under_16635(&mut cfg);
     cfg.calib.switch_tick_walk = arm;
     let mut s = BattleState::new(0, cfg);
     past_deploy_lockout(&mut s);

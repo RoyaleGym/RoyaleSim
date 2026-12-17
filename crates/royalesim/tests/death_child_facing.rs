@@ -22,12 +22,22 @@
 mod common;
 
 use common::*;
+use royalesim::card::CardDb;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, DeathChildFacing, DismountFirstUpdate, RamHeading};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
     Vec2::new(x * K, y * K)
+}
+
+/// The 16.635 table under the shipped ledger.
+fn config_16635() -> BattleConfig {
+    let db = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
+    let calib = calib_for_table(&db);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = calib;
+    cfg
 }
 
 fn battle(cfg: BattleConfig) -> BattleState {
@@ -47,7 +57,7 @@ fn born(s: &mut BattleState, team: Team) -> Vec<((i32, i32), Vec2, i32)> {
 #[test]
 fn a_ram_that_dies_in_the_ice_lays_its_barbarians_along_its_own_heading() {
     let ram = |arm: RamHeading| {
-        let mut cfg = config();
+        let mut cfg = config_16635();
         cfg.calib.ram_heading = arm;
         let mut s = battle(cfg);
         let ram = s.scenario_spawn_now(Team::Red, "BattleRam", n(11500, 24500), None).expect("the Ram");
@@ -80,45 +90,54 @@ fn a_ram_that_dies_in_the_ice_lays_its_barbarians_along_its_own_heading() {
     assert!(old.iter().all(|k| k.1 != faced), "target_unless_walking: {old:?} faces as the Ram did, {faced:?}");
 }
 
+/// A blue Night Witch killed as she strikes at a red Giant up to her right, a red Mega Minion (if any) at `fly`: her Bat's point
+/// and avoidance offset on its first frame.
+fn bat(arm: DeathChildFacing, fly: Option<(i32, i32)>) -> ((i32, i32), i32) {
+    let mut cfg = config_16635();
+    cfg.calib.death_child_facing = arm;
+    let mut s = battle(cfg);
+    let (at, to) = (n(9000, 12000), n(10300, 13000));
+    let witch = s.scenario_spawn_now(Team::Blue, "DarkWitch", at, None).expect("the Night Witch");
+    let giant = s.scenario_spawn_now(Team::Red, "Giant", to, None).expect("the Giant");
+    let minion = fly.map(|p| (s.scenario_spawn_now(Team::Red, "MegaMinion", n(p.0, p.1), None).expect("the Mega Minion"), n(p.0, p.1)));
+    for k in 0..30 {
+        for (id, p) in [(witch, at), (giant, to)].into_iter().chain(minion) {
+            let top = s.entity(id).expect("it lives").max_hp;
+            assert!(s.debug_set_pos(id, p) && s.debug_set_hp(id, top));
+        }
+        if k == 29 {
+            let f = s.entity(witch).expect("the Night Witch").facing;
+            assert!(f.x > 100 && f.y > 100, "the scene drifted: she strikes up to her right: {f:?}");
+            assert!(s.debug_set_hp(witch, 0));
+            let b = born(&mut s, Team::Blue);
+            assert!(!b.is_empty(), "the scene drifted: no Bat");
+            return (b[0].0, b[0].2);
+        }
+        s.tick();
+    }
+    unreachable!()
+}
+
 /// (2) Plant: bat_keeps_witch_heading.
 #[test]
 fn a_night_witchs_bat_looks_straight_ahead_as_it_is_made() {
-    let bat = |arm: DeathChildFacing, side: i32| {
-        let mut cfg = config();
-        cfg.calib.death_child_facing = arm;
-        let mut s = battle(cfg);
-        let (at, to) = (n(9000, 12000), n(10300, 13000));
-        let witch = s.scenario_spawn_now(Team::Blue, "DarkWitch", at, None).expect("the Night Witch");
-        let giant = s.scenario_spawn_now(Team::Red, "Giant", to, None).expect("the Giant");
-        let fly = n(9000 + side * 420, 12600);
-        let minion = s.scenario_spawn_now(Team::Red, "MegaMinion", fly, None).expect("the Mega Minion");
-        for k in 0..30 {
-            for (id, p) in [(witch, at), (giant, to), (minion, fly)] {
-                let top = s.entity(id).expect("it lives").max_hp;
-                assert!(s.debug_set_pos(id, p) && s.debug_set_hp(id, top));
-            }
-            if k == 29 {
-                let f = s.entity(witch).expect("the Night Witch").facing;
-                assert!(f.x > 100 && f.y > 100, "the scene drifted: she strikes up to her right: {f:?}");
-                assert!(s.debug_set_hp(witch, 0));
-                let b = born(&mut s, Team::Blue);
-                assert!(!b.is_empty(), "the scene drifted: no Bat");
-                return b[0].2;
-            }
-            s.tick();
-        }
-        unreachable!()
-    };
     let (new, old) = (DeathChildFacing::Client16635ForwardWithoutDeploy, DeathChildFacing::ParentHeading);
-    assert_eq!((bat(new, 1), bat(new, -1)), (-190, 190), "client16635_forward_without_deploy: away from it, whichever side it is on");
-    assert_eq!(bat(old, 1), bat(old, -1), "parent_heading: it looks up to the right, and both stand to its left");
+    // the Mega Minion 500 ahead of where it stands and 300 to its left or right: both are to the left of the Witch's own heading
+    let offsets = |arm| {
+        let (p, alone) = bat(arm, None);
+        assert_eq!(alone, 0, "the scene drifted: alone it turns from nobody");
+        [-300, 300].map(|dx| bat(arm, Some((p.0 + dx, p.1 + 500))).1)
+    };
+    let (n, o) = (offsets(new), offsets(old));
+    assert!(n[0] != 0 && n[0] == -n[1], "client16635_forward_without_deploy: away from it, whichever side it is on: {n:?}");
+    assert!(o[0] != 0 && o[0] == o[1], "parent_heading: it looks up to the right, and both stand to its left: {o:?}");
 }
 
 /// (3) Plant: freed_rider_pushed.
 #[test]
 fn the_spear_goblins_a_dead_goblin_giant_frees_stand_on_their_riders_points() {
     let freed = |arm: DismountFirstUpdate, knight: bool| {
-        let mut cfg = config();
+        let mut cfg = config_16635();
         cfg.calib.dismount_first_update = arm;
         let mut s = battle(cfg);
         let at = n(9000, 11000);

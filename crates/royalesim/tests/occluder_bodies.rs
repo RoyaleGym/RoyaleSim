@@ -15,7 +15,7 @@
 //!   1. a Bomb Tower dead on D: D + 1 (the tower off the list, its bomb on it) and D + 62, the tick after the tick its bomb burst
 //!      on; a Giant Skeleton's bomb the same; a Skeleton Barrel's container D + 1 and D + 14; a Rage played on P: P and P + 11;
 //!   2. buildings_on_the_board: the tower's death alone (D + 1), and nothing for the other three;
-//!   3. a red Bomb Tower's death re-aims no blue Knight; and a Knight stunned over the tick the list changes has missed it;
+//!   3. a red Bomb Tower's death re-aims no blue Knight; and a Knight frozen over the tick the list changes has missed it;
 //!   4. the arm's ledger name, the shipped value, and that the older tables play the old arm;
 //!   5. a battle saved while a bottle and a bomb are on the list plays on as it did.
 //!
@@ -26,8 +26,9 @@
 mod common;
 
 use common::*;
+use royalesim::card::CardDb;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, Calib, CardTable, OccluderBodies};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, OccluderBodies};
 use royalesim::Team;
 use std::collections::BTreeSet;
 
@@ -36,6 +37,15 @@ const OLD: OccluderBodies = OccluderBodies::BuildingsOnTheBoard;
 
 fn n(x: i32, y: i32) -> Vec2 {
     Vec2::new(x * K, y * K)
+}
+
+/// The 16.635 table under the shipped ledger.
+fn config_16635() -> BattleConfig {
+    let db = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
+    let calib = calib_for_table(&db);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = calib;
+    cfg
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -47,7 +57,7 @@ enum Body {
 }
 
 fn battle(arm: OccluderBodies, body: Body) -> (BattleState, royalesim::EntityId, Option<royalesim::EntityId>) {
-    let mut cfg = config();
+    let mut cfg = config_16635();
     cfg.calib.occluder_bodies = arm;
     let mut s = BattleState::new(0, cfg);
     past_deploy_lockout(&mut s);
@@ -112,33 +122,51 @@ fn a_bomb_a_container_and_a_bottle_aim_the_walkers_of_their_side_afresh_as_they_
     }
 }
 
-/// (3) Plant: missed_change_replans.
-#[test]
-fn a_walker_held_on_the_tick_the_list_changes_misses_it() {
+/// A route and the direction of its first segment.
+type Aim = (Vec<Vec2>, Vec2);
+
+/// A Knight frozen on his walk and held 60 to the side of his line through the ice; `kill`: a Bomb Tower of his side dies in the
+/// hold's last ticks. His route and his segment as it dies, and after each tick from there to the fifth after the ice.
+fn frozen(kill: bool) -> (Aim, Vec<Aim>) {
     let (mut s, knight, dies) = battle(NEW, Body::BombTower(Team::Blue));
     let dies = dies.expect("the tower");
     for _ in 0..24 {
         s.tick();
     }
-    let y = s.entity(knight).expect("the Knight").pos.y;
-    s.spawn_unit(Team::Red, "Zap", Vec2::new(14500 * K, y), None).expect("a red Zap");
-    let mut held = 0;
-    for k in 0..30 {
+    let p = s.entity(knight).expect("the Knight").pos;
+    s.spawn_unit(Team::Red, "Freeze", p, None).expect("a red Freeze");
+    let (mut at_death, mut out, mut free) = (None, Vec::new(), 0);
+    for _ in 0..200 {
         let e = s.entity(knight).expect("the Knight lives");
-        let (route, seg, stunned, y) = (e.route.to_vec(), e.seg_dir, e.stun_ms > 0, e.pos.y);
-        if stunned {
-            held += 1;
-            // off his line through the hold, and the tower dies inside it
+        let (aim, held, y) = ((e.route.to_vec(), e.seg_dir), e.stun_ms, e.pos.y);
+        if held > 0 {
             assert!(s.debug_set_pos(knight, Vec2::new(14560 * K, y)));
-            if held == 3 {
-                assert!(s.debug_set_hp(dies, 0));
+            if held <= 300 && at_death.is_none() {
+                at_death = Some(aim);
+                assert!(!kill || s.debug_set_hp(dies, 0));
             }
+        } else if at_death.is_some() {
+            free += 1;
         }
         s.tick();
-        let e = s.entity(knight).expect("the Knight lives");
-        assert!(e.route != &route[..] || e.seg_dir == seg, "tick {k} (held {held}): a segment frozen afresh: {seg:?} -> {:?}", e.seg_dir);
+        if at_death.is_some() {
+            let e = s.entity(knight).expect("the Knight lives");
+            out.push((e.route.to_vec(), e.seg_dir));
+        }
+        if free == 5 {
+            assert_eq!(s.entity(dies).is_none(), kill, "the scene drifted");
+            return (at_death.expect("the hold"), out);
+        }
     }
-    assert!(held >= 6 && s.entity(dies).is_none(), "the scene drifted: held {held} ticks");
+    panic!("the scene drifted: no hold");
+}
+
+/// (3) Plant: missed_change_replans.
+#[test]
+fn a_walker_held_on_the_tick_the_list_changes_misses_it() {
+    let ((route, seg), control) = frozen(false);
+    assert!(!route.is_empty() && control.last().is_some_and(|a| a.1 == seg), "vacuous: he takes a new segment as the ice ends: {seg:?} {control:?}");
+    assert_eq!(frozen(true), ((route, seg), control));
 }
 
 /// (4)

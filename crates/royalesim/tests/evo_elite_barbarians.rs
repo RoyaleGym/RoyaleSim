@@ -250,6 +250,7 @@ fn the_rescan_after_a_throw_passes_its_doomed_victim_under_client15535_projectil
 /// the second tick after the distance is within 6,000 on, the Knight is held 800 farther.
 fn walk_up(arm: EvoSpearLatch) -> Vec<(i32, usize, i32)> {
     let mut cfg = level11(config());
+    under_16635(&mut cfg);
     cfg.calib.evo_spear_latch = arm;
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);

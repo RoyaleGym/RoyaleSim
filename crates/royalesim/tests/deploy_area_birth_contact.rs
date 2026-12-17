@@ -156,7 +156,9 @@ fn the_shipped_parity_r90_keys() {
 /// A red Knight walking down the right lane and a red `card` played beside his way: his avoidance offset after the tick before the
 /// card's creation tick and after it, and the card's own offset then.
 fn walker_beside(arm: DeployAreaBirthContact, card: &str) -> (i32, i32, i32) {
-    let mut s = BattleState::new(7, cfg(arm));
+    let mut c = cfg(arm);
+    under_16635(&mut c);
+    let mut s = BattleState::new(7, c);
     past_deploy_lockout(&mut s);
     s.scenario_set_elixir_milli(Team::Red, 10_000);
     let kn = s.scenario_spawn_now(Team::Red, "Knight", at((14100, 24500)), None).expect("the Knight");

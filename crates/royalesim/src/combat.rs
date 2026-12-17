@@ -119,11 +119,45 @@ pub struct DamageBuffer {
     /// Room `resolve` reuses: each hit that lands, as (its place in the tick's order, the slot it strikes, what it takes).
     #[serde(skip)]
     landing: Vec<LandedHit>,
+    /// The same: the area each hit belongs to (`areas_of`).
+    #[serde(skip)]
+    areas: Vec<u32>,
 }
 
 /// One hit that lands (`DamageBuffer::landing`): its place in the tick's order (`DamageBuffer::place`), its victim's slot, its
 /// amount.
-type LandedHit = ((HitPart, bool, u32, usize), usize, i64);
+type LandedHit = (HitPlace, usize, i64);
+
+/// A hit's place in the tick's order (`DamageBuffer::place`), compared from the left: its part, whether it is a buff's pulse (after
+/// the units' own drains), the turn inside the part, its area, its victim's creation, then the order written.
+type HitPlace = (HitPart, bool, u32, u32, u32, usize);
+
+/// WHICH AREA EACH HIT IS A SHARE OF, as the number of the area's first hit: a splash writes its victims' shares one after the
+/// other, all of one amount (a crown tower's apart), each victim once. Client 16.635 lands them in their victims' creation order,
+/// whatever order the engine found them in. A shot's landing and a unit's own drain (`Hit::shot`, `Hit::own`) are areas of one.
+fn areas_of(hits: &[Hit], parts: &[(u32, HitPart, u32)], tower: impl Fn(EntityId) -> bool, out: &mut Vec<u32>) {
+    out.clear();
+    let (mut next, mut from, mut amount) = (0usize, 0usize, None::<i32>);
+    for (k, h) in hits.iter().enumerate() {
+        let single = |h: &Hit| h.shot || h.own;
+        let mut new = k == 0 || single(h) || single(&hits[k - 1]);
+        while parts.get(next).is_some_and(|p| p.0 as usize <= k) {
+            next += 1;
+            new = true;
+        }
+        let crown = tower(h.target);
+        new = new || (!crown && amount.is_some_and(|a| a != h.amount)) || hits[from..k].iter().any(|g| g.target == h.target);
+        // PLANT (regression) area_lands_by_slot: the shares of one area land in the order the engine found its victims in.
+        new = new || cfg!(clash_plant = "area_lands_by_slot");
+        if new {
+            (from, amount) = (k, None);
+        }
+        if !crown {
+            amount = Some(h.amount);
+        }
+        out.push(from as u32);
+    }
+}
 
 /// THE PARTS OF A TICK A HIT IS WRITTEN IN, in the order client 16.635 lands them: what waited since the last tick; the attacks, one
 /// attacker after the other by creation (`DamageBuffer::begin_turn`); the dashes' blows and the moves' hits; the units' own
@@ -156,14 +190,14 @@ impl DamageBuffer {
         }
     }
 
-    /// Where hit `k` of `hits` on a unit made `seq`-th falls in the tick's order: its part, the turn in it, then the order
-    /// written. In `HitPart::Pulses` a unit's own drains (`own`) come before the buffs' pulses, each by the creation order of
-    /// the unit they strike.
-    fn place(&self, k: usize, own: bool, seq: u32) -> (HitPart, bool, u32, usize) {
+    /// Where hit `k` of `hits` on a unit made `seq`-th, a share of the area `area` (`areas_of`), falls in the tick's order. In
+    /// `HitPart::Pulses` a unit's own drains (`own`) come before the buffs' pulses, each by the creation order of the unit they
+    /// strike.
+    fn place(&self, k: usize, area: u32, own: bool, seq: u32) -> HitPlace {
         let (_, part, turn) = self.parts.iter().rev().find(|p| p.0 as usize <= k).copied().unwrap_or((0, HitPart::Waiting, 0));
         match part {
-            HitPart::Pulses => (part, !own, seq, k),
-            _ => (part, false, turn, k),
+            HitPart::Pulses => (part, !own, seq, 0, 0, k),
+            _ => (part, false, turn, area, seq, k),
         }
     }
 }
@@ -4027,6 +4061,10 @@ pub fn resolve(
     let mut landing = std::mem::take(&mut dmg.landing);
     landing.clear();
     let mut hits = std::mem::take(&mut dmg.hits);
+    let mut areas = std::mem::take(&mut dmg.areas);
+    if ordered {
+        areas_of(&hits, &dmg.parts, |id| ents.is_alive(id) && ents.kind[id.index as usize].is_crown_tower(), &mut areas);
+    }
     for (k, h) in hits.drain(..).enumerate() {
         if !ents.is_alive(h.target) || h.amount <= 0 {
             continue;
@@ -4085,7 +4123,7 @@ pub fn resolve(
         let t = h.target.index as usize;
         let amount = landed(&h, r, calib.damage_reduction) as i64;
         if ordered {
-            landing.push((dmg.place(k, h.own, ents.creation_seq[t]), t, amount));
+            landing.push((dmg.place(k, areas[k], h.own, ents.creation_seq[t]), t, amount));
         }
         if each_hit && ents.shield[t] > 0 {
             if shield_left[t] < 0 {
@@ -4101,6 +4139,7 @@ pub fn resolve(
         sums[t] += amount;
     }
     dmg.hits = hits; // emptied, its room kept
+    dmg.areas = areas;
     dmg.parts.clear();
     // The hitpoints and the shield of each unit whose hits can take it to 0, before they do.
     let mut before: Vec<(usize, i32, i32)> = Vec::new();
@@ -4336,14 +4375,32 @@ mod tests {
         d.begin_part(HitPart::Shots);
         let shot = hit(&mut d, false);
         let mut order = [waited, pulse, drain, late, later, early, shot];
-        order.sort_by_key(|&k| d.place(k, d.hits[k].own, 5));
+        order.sort_by_key(|&k| d.place(k, k as u32, d.hits[k].own, 5));
         assert_eq!(order, [waited, early, late, later, drain, pulse, shot]);
+    }
+
+    /// Plant: area_lands_by_slot.
+    #[test]
+    fn the_shares_of_one_area_land_by_their_victims_creation() {
+        let id = |index: u32| EntityId { index, generation: 0 };
+        let hit = |t: u32, amount: i32, shot: bool| Hit { target: id(t), amount, ignores_hide: false, shot, own: false };
+        // an area of 100 on slots 3, 4 and 6 (a tower, 4, takes 30), the next one of 100 on 3 and 5, an area of 70 on 1, a shot
+        let hits = [hit(3, 100, false), hit(4, 30, false), hit(6, 100, false), hit(3, 100, false), hit(5, 100, false), hit(1, 70, false), hit(2, 70, true)];
+        let mut areas = Vec::new();
+        areas_of(&hits, &[(0, HitPart::Shots, 0)], |t| t.index == 4, &mut areas);
+        assert_eq!(areas, [0, 0, 0, 3, 3, 5, 6]);
+        areas_of(&hits, &[(0, HitPart::Attacks, 1), (2, HitPart::Attacks, 2)], |t| t.index == 4, &mut areas);
+        assert_eq!(areas, [0, 0, 2, 3, 3, 5, 6], "two attackers' areas");
+        // the unit in slot 6 was made before the one in slot 3
+        let mut d = DamageBuffer::default();
+        d.begin_part(HitPart::Shots);
+        assert!(d.place(2, 0, false, 10) < d.place(0, 0, false, 20) && d.place(0, 0, false, 20) < d.place(3, 3, false, 5));
     }
 
     #[test]
     fn a_unit_dies_of_the_first_hit_that_leaves_it_nothing_its_shield_taking_the_breaking_hit_whole() {
         let id = |index: u32| EntityId { index, generation: 0 };
-        let at = |k: usize| (HitPart::Shots, false, 0, k);
+        let at = |k: usize| (HitPart::Shots, false, 0, k as u32, 0, k);
         // unit 0: 100 hitpoints; unit 1: 50 and a shield of 30; unit 2 dies of no hit
         let mut landed = [(at(3), 0, 60), (at(1), 0, 60), (at(0), 1, 200), (at(2), 1, 50)];
         let out = lethal_hits(&mut landed, &[id(0), id(1), id(2)], &[(0, 100, 0), (1, 50, 30)]);

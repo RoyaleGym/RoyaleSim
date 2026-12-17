@@ -20,7 +20,7 @@
 //!      client172612006_births_unseen, and those of 0.1.72 after them in `MEASURED`) and the heroes' (RoyaleSim 0.1.72:
 //!      `HEROES`, client_arms.rs `CLIENT_17456_HEROES`). The shipped ledger (the 16.635 client's, "16.635"'s empty overrides)
 //!      ships most of them itself since RoyaleSim 0.1.73 (combat.STRAIGHT_SHOT_RANGE_END's since 0.1.72), as recorded 16.635
-//!      battles read them; `LEDGER_KEEPS` lists the eleven it keeps at another value;
+//!      battles read them; `LEDGER_KEEPS` lists the fourteen it keeps at another value;
 //!      spells.BARRAGE_DROP_LAG, measured on the same client but read by the 17.456.261210 content alone, is no arm:
 //!      the ledger ships the client's one_update (RoyaleSim 0.1.71), so every setup runs it and no client's overrides
 //!      name it; so it is with placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = client16635_can_place_on_buildings, the 16.635
@@ -66,7 +66,7 @@ const MEASURED: [(&str, &str); 28] = [
     ("spells.CAPTURE_ROLL_STRIKES", "\"client172612006_buffs_then_strikes\""),
     ("spawner.LIFE_STATE_AIM_FILTER", "\"client172612006_acquirable\""),
     ("spawner.DEATH_RING_DIRECTION", "\"client172612006_start_of_tick\""),
-    ("targeting.NEWBORN_FIRST_TARGET", "\"client172612006_kamikaze_seen\""),
+    ("targeting.NEWBORN_FIRST_TARGET", "\"client16635_hit_order\""),
     ("combat.TROOP_SPLASH_BUILDING_REACH", "\"client172612006_square_strict\""),
     ("combat.HIT_STARTED_FLAG", "\"client172612006_cleared_by_hit\""),
     ("targeting.SIGHT_CLIP_BEHIND", "\"client172612006_buildings_too\""),
@@ -75,7 +75,7 @@ const MEASURED: [(&str, &str); 28] = [
     ("knockback.CREATION_KNOCK_BODY", "\"client172612006_knocked_point\""),
     ("spells.AREA_SPAWNED_AREA_START", "\"client172612006_life_from_next_tick\""),
     ("pathfinding.REPLAN_DROP_SEGMENT", "\"client172612006_frozen_at_plan\""),
-    ("spawner.FIRST_STEP_DYING_CONTACT", "\"client172612006_reap_dead_push\""),
+    ("spawner.FIRST_STEP_DYING_CONTACT", "\"client16635_hit_order\""),
     ("spawner.LIFE_STATE_AIM_ON_HOLD", "\"client172612006_lost\""),
     ("movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE", "\"client172612006_from_surface_plus_2\""),
     ("movement.SPAWN_PATHFIND_SURFACE_FACING", "\"client172612006_faces_forward\""),
@@ -104,7 +104,10 @@ const HEROES: [(&str, &str); 16] = [
 
 /// The keys of both lists the ledger ships at another value (RoyaleSim 0.1.73), and that value: read another way on recorded
 /// 16.635 battles, or met by no 16.635 card.
-const LEDGER_KEEPS: [(&str, &str); 11] = [
+const LEDGER_KEEPS: [(&str, &str); 14] = [
+    ("movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE", "from_surface_tick"),
+    ("movement.SPAWN_PATHFIND_SURFACE_FACING", "kept"),
+    ("collision.STUNNED_DASHER_AVOIDANCE", "masked"),
     ("actions.SUB_TICK_DELAY_ROUNDING", "floor_from_creation"),
     ("status.LEVEL_SET_HEAL_ORDER", "heal_then_rescale"),
     ("knockback.CREATION_KNOCK_BODY", "start_point"),
@@ -229,7 +232,7 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships
         assert_eq!(calib.capture_roll_strikes, CaptureRollStrikes::Client172612006BuffsThenStrikes, "{name}");
         assert_eq!(calib.life_state_aim_filter, LifeStateAimFilter::Client172612006Acquirable, "{name}");
         assert_eq!(calib.death_ring_direction, DeathRingDirection::Client172612006StartOfTick, "{name}");
-        assert_eq!(calib.newborn_first_target, NewbornFirstTarget::Client172612006KamikazeSeen, "{name}");
+        assert_eq!(calib.newborn_first_target, NewbornFirstTarget::Client16635HitOrder, "{name}");
         assert_eq!(calib.troop_splash_building_reach, TroopSplashBuildingReach::Client172612006SquareStrict, "{name}");
         assert_eq!(calib.hit_started_flag, HitStartedFlag::Client172612006ClearedByHit, "{name}");
         assert_eq!(calib.sight_clip_behind, SightClipBehind::Client172612006BuildingsToo, "{name}");
@@ -238,7 +241,7 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships
         assert_eq!(calib.creation_knock_body, CreationKnockBody::Client172612006KnockedPoint, "{name}");
         assert_eq!(calib.area_spawned_area_start, AreaSpawnedAreaStart::Client172612006LifeFromNextTick, "{name}");
         assert_eq!(calib.replan_drop_segment, ReplanDropSegment::Client172612006FrozenAtPlan, "{name}");
-        assert_eq!(calib.first_step_dying_contact, FirstStepDyingContact::Client172612006ReapDeadPush, "{name}");
+        assert_eq!(calib.first_step_dying_contact, FirstStepDyingContact::Client16635HitOrder, "{name}");
         assert_eq!(calib.life_state_aim_on_hold, LifeStateAimOnHold::Client172612006Lost, "{name}");
         // RoyaleSim 0.1.73.
         assert_eq!(calib.spawn_pathfind_surface_avoidance, SpawnPathfindSurfaceAvoidance::Client172612006FromSurfacePlus2, "{name}");
@@ -305,7 +308,7 @@ fn gated_0172(c: &Calib) -> [bool; 8] {
         c.building_hold_needs_hit_started(),
         c.life_aim_acquirable_only(),
         c.ring_keeps_attack_heading(),
-        c.newborn_sees_kamikaze(),
+        c.newborns_aim_in_hit_order() && c.births_meet_hit_order(),
         c.splash_building_square(),
         c.hit_clears_started(),
         c.sight_clips_buildings(),
