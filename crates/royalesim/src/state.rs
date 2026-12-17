@@ -9446,7 +9446,7 @@ calib_enum!(
         Client15535AtLoadStart = "client15535_at_load_start",
         /// Clients 16.635 and 17.456 (205 of 205 arrows of nine recorded battles, where the load start gives 183): on the tick
         /// her attack starts, on each tick a hit of hers completes, for the next arrow, and when a swing under way passes to a
-        /// new target already in her reach; each time on that tick's start positions.
+        /// new target already in her reach; each time on the positions that tick's moves leave.
         Client16635StartHitAndNewTarget = "client16635_start_hit_and_new_target",
     }
 );
@@ -17997,6 +17997,9 @@ struct Scratch {
     /// decision in its Target phase (`phase_target_with`). Cleared at the top of every Status phase
     /// (`fire_scheduled`), before anything can fill it, so it never outlives its tick and is not state.
     switched_reset: Vec<EntityId>,
+    /// combat.ATTACK_SELECT_MOMENT and combat.FAR_SHOT_SELECT_MOMENT = client16635_start_hit_and_new_target: the units whose attack
+    /// entry is chosen once this tick's moves are done (`pick_entry`, `picks_after_moves`). Empty between ticks.
+    entry_picks: Vec<EntityId>,
     /// targeting.TAUNTER_DEATH_STEP = client16635_stands_a_tick: the enemies whose taunt was running as its hero left the battle
     /// (`taunt_pass`), read by this tick's decisions. Filled and emptied within the Target phase, so it is not state.
     taunt_orphans: Vec<EntityId>,
@@ -23719,6 +23722,9 @@ impl BattleState {
                     if self.enchant_look_late() {
                         self.enchant_pass_with(true);
                     }
+                    if !self.scratch.entry_picks.is_empty() {
+                        self.picks_after_moves();
+                    }
                 }
                 Phase::Attack => {
                     // spells.BARRAGE_LANDING_PHASE = client16635_before_attack: an Evo Cannon bomb due this tick lands first.
@@ -27100,7 +27106,7 @@ impl BattleState {
         for i in entries_repicked {
             let c = self.cfg.cards.get(self.ents.card[i]);
             if c.attack_select.is_some() || c.evo.as_ref().is_some_and(|v| v.far_shot.is_some()) {
-                self.ents.attack_seq[i] = self.select_attack(i);
+                self.pick_entry(i);
             } else {
                 self.stage_restart(self.ents.id_of(i));
             }
@@ -37902,6 +37908,38 @@ impl BattleState {
         u8::from(near && combat::melee_target_ok(e, ti, sel))
     }
 
+    /// Unit `i`'s attack entry is chosen on this tick (`select_attack`): at once, on the start-of-tick points, or under
+    /// combat.ATTACK_SELECT_MOMENT and combat.FAR_SHOT_SELECT_MOMENT = client16635_start_hit_and_new_target once the tick's moves are
+    /// done (`picks_after_moves`): the client queues the row's starting-attack action, and it runs on the points the moves leave. The
+    /// tick's own hit has gone by then, so the entry serves the next.
+    /// Measured on recorded battles of client 16.635: an Evo Archer whose target stood 5,780 off before the tick of her hit and 5,721
+    /// after it, her near reach of it 5,750, loosed the near arrow next; one whose first swing started with her target 5,549 and then
+    /// 5,499 off, the reach 5,500, the near one too.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (CharacterEntity.startingAttack; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    fn pick_entry(&mut self, i: usize) {
+        let c = self.cfg.cards.get(self.ents.card[i]);
+        let late = if c.evo.as_ref().is_some_and(|v| v.far_shot.is_some()) {
+            self.cfg.calib.far_shot_select_moment == FarShotSelectMoment::Client16635StartHitAndNewTarget
+        } else {
+            self.cfg.calib.attack_select_moment == AttackSelectMoment::Client16635StartHitAndNewTarget
+        };
+        if late {
+            self.scratch.entry_picks.push(self.ents.id_of(i));
+        } else {
+            self.ents.attack_seq[i] = self.select_attack(i);
+        }
+    }
+
+    /// The entries `pick_entry` left to the end of the tick's moves.
+    fn picks_after_moves(&mut self) {
+        for id in std::mem::take(&mut self.scratch.entry_picks) {
+            if self.ents.is_alive(id) {
+                self.ents.attack_seq[id.index as usize] = self.select_attack(id.index as usize);
+            }
+        }
+    }
+
     /// The Attack phase, for every unit or for a first update's fresh units alone.
     /// combat.WARP_RETURN_FREE = client16402_walks_and_retargets: a return warp does not hold its hero. Measured on client
     /// 16.402 (parity r84, live14): the return's steps carried the hero's walk on 55 of 72 ticks and 8 of 12 landings, its swing
@@ -38172,7 +38210,7 @@ impl BattleState {
                     }
                 };
                 if now {
-                    self.ents.attack_seq[i] = self.select_attack(i);
+                    self.pick_entry(i);
                 }
             }
             // THE HERO BOWLER'S SIEGE (card.rs `SiegeDef`; its row's OnStartingAttackAction): each swing's start picks its
@@ -38514,7 +38552,7 @@ impl BattleState {
                 // combat.ATTACK_SELECT_MOMENT = at_swing_start: the hit ends this swing and starts the next, whose entry is
                 // chosen now, on the start-of-tick positions.
                 if select && !far_at_load && self.cfg.calib.attack_select_moment != AttackSelectMoment::AtFire {
-                    self.ents.attack_seq[i] = self.select_attack(i);
+                    self.pick_entry(i);
                 }
                 #[cfg(clash_plant = "inline_damage")]
                 for h in self.dmg.hits.drain(..) {
