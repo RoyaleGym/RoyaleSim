@@ -2441,6 +2441,10 @@ pub struct Calib {
     /// a battle saved before it ran.
     #[serde(default = "evo_rage_clock_default")]
     pub evo_rage_clock: EvoRageClock,
+    /// spells.AREA_NEWBORN (entity.rs `unindexed`: spell.rs `impact`, combat.rs `splash_passing_sq`, state.rs `ring_pass`).
+    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "area_newborn_default")]
+    pub area_newborn: AreaNewborn,
     /// status.ARC_PULL_CLOCK, status.ARC_PULL_LANDING and collision.ARC_PULL_CONTACT (the Barbarian King's pull, `pull_heads`,
     /// `pull_pass`, `pull_landing`, the move pass's `pulled`). Added after SNAPSHOT_FORMAT 20; each default is the old arm,
     /// what a battle saved before it ran.
@@ -2886,6 +2890,7 @@ impl Calib {
         keep(&mut self.spawn_speed_read, SpawnSpeedRead::Client16635IntervalStartOfTick, SpawnSpeedRead::Client16635EndOfTick);
         keep(&mut self.spawner_hit_hold_start, SpawnerHitHoldStart::Client16635OneMoreStep, SpawnerHitHoldStart::HoldsAtOnce);
         keep(&mut self.ice_release_spawner, IceReleaseSpawner::Client16635RowsHeld, IceReleaseSpawner::Runs);
+        keep(&mut self.area_newborn, AreaNewborn::Client16635UnseenUntilNext, AreaNewborn::LiveSpawnsPassedByPulses);
         keep(&mut self.evo_rage_pulses, EvoRagePulses::Client16635AfterTheMoves, EvoRagePulses::ATickShort);
         keep(&mut self.evo_rage_clock, EvoRageClock::Client16635FreeTickPlus2, EvoRageClock::StandsWhileHeld);
         keep(&mut self.cage_strike_clock, CageStrikeClock::Client16635HitSpeed, CageStrikeClock::EveryTwentyTicks);
@@ -3864,6 +3869,10 @@ fn evo_rage_pulses_default() -> EvoRagePulses {
 
 fn evo_rage_clock_default() -> EvoRageClock {
     EvoRageClock::StandsWhileHeld
+}
+
+fn area_newborn_default() -> AreaNewborn {
+    AreaNewborn::LiveSpawnsPassedByPulses
 }
 
 fn deploying_child_facing_default() -> DeployingChildFacing {
@@ -5273,6 +5282,23 @@ calib_enum!(
         /// tag that stands his clock outlives the hold by a tick and his first area comes two ticks after the first one
         /// from his health line on that ends unheld. On the tables of clients before 16.635 it plays as stands_while_held.
         Client16635FreeTickPlus2 = "client16635_free_tick_plus_2",
+    }
+);
+calib_enum!(
+    /// spells.AREA_NEWBORN -- whether an area, a ring, a splash or a death blast takes a unit on the tick it is made
+    /// (entity.rs `unindexed`; spell.rs `impact`, combat.rs `splash_passing_sq`, state.rs `ring_pass`)
+    AreaNewborn {
+        /// The engine's: a pulsing area passes over a unit a live spawner made this tick (spells.LIVE_SPAWN_AREA_BIRTH);
+        /// every other area, a splash and a blast take any unit on the board, and an Evo Tesla's ring takes one made on the
+        /// tick before and marks a squad member still waiting out its stagger.
+        LiveSpawnsPassedByPulses = "live_spawns_passed_by_pulses",
+        /// Client 16.635 (13 of 13 recorded cases): none of them takes a unit made during its tick, after the plays of the
+        /// tick were put down, nor the character a deploy area makes (an Ice Wizard, an Electro Wizard, their hero forms)
+        /// on the tick of its play; the next one does. A ring lands a tick after it is read, so it takes a played unit from
+        /// its second frame and a released one from its third, and neither takes nor marks a member that waits. A rolling
+        /// or a flying-through shot still takes them. On the tables of clients before 16.635 it plays as
+        /// live_spawns_passed_by_pulses.
+        Client16635UnseenUntilNext = "client16635_unseen_until_next",
     }
 );
 calib_enum!(
@@ -14800,6 +14826,7 @@ impl Calib {
             fireworks_schedule: pick(&v, &["spells", "FIREWORKS_SCHEDULE", "value"], FireworksSchedule::from_calibration_name)?,
             evo_rage_pulses: pick(&v, &["spells", "EVO_RAGE_PULSES", "value"], EvoRagePulses::from_calibration_name)?,
             evo_rage_clock: pick(&v, &["spells", "EVO_RAGE_CLOCK", "value"], EvoRageClock::from_calibration_name)?,
+            area_newborn: pick(&v, &["spells", "AREA_NEWBORN", "value"], AreaNewborn::from_calibration_name)?,
             crown_pulse_share: pick(&v, &["status", "CROWN_PULSE_SHARE", "value"], CrownPulseShare::from_calibration_name)?,
             kill_heal_size_level: pick(&v, &["combat", "KILL_HEAL_SIZE_LEVEL", "value"], KillHealSizeLevel::from_calibration_name)?,
             enchant_launch_targets: pick(&v, &["enchant", "LAUNCH_TARGETS", "value"], EnchantLaunchTargets::from_calibration_name)?,
@@ -18929,6 +18956,10 @@ impl BattleState {
         if self.cfg.calib.attract_victim_onset == AttractVictimOnset::Client16635SeenLastUpdate && self.scratch.attract_seen {
             self.set_attract_from(i, self.tick + 2);
         }
+        // spells.AREA_NEWBORN = client16635_unseen_until_next: the same units are in no area's reach on this tick.
+        if self.scratch.attract_seen {
+            self.set_indexed_from(i);
+        }
         if self.lifetime_ms.len() <= i {
             self.lifetime_ms.resize(i + 1, None);
         }
@@ -19289,6 +19320,19 @@ impl BattleState {
             self.ents.attract_from.resize(n, 0);
         }
         self.ents.attract_from[i] = t;
+    }
+
+    /// spells.AREA_NEWBORN = client16635_unseen_until_next: no query over this tick's neighbours holds unit `i`, made just now
+    /// (Entities::indexed_from); the next tick's do. The column stays empty until the first write, as `attract_from`'s.
+    fn set_indexed_from(&mut self, i: usize) {
+        if self.cfg.calib.area_newborn != AreaNewborn::Client16635UnseenUntilNext {
+            return;
+        }
+        if self.ents.indexed_from.len() <= i {
+            let n = self.ents.capacity().max(i + 1);
+            self.ents.indexed_from.resize(n, 0);
+        }
+        self.ents.indexed_from[i] = self.tick + 1;
     }
 
     /// The tick's released units, created in release order with the same per-unit steps
@@ -25093,6 +25137,8 @@ impl BattleState {
             #[cfg(clash_plant = "deploy_area_effect_unread")]
             let zaps = false; // PLANT (regression): the new arm deploys the character alone, as the old one does.
             if zaps && self.cfg.cards.get(p.card).deploy_area_effect.is_some() {
+                // spells.AREA_NEWBORN = client16635_unseen_until_next: the area makes its character during the tick.
+                self.set_indexed_from(id.index as usize);
                 let at = self.ents.pos[id.index as usize];
                 let area = spell::cast(&self.cfg.cards, &self.cfg.calib, &self.cfg.arena, p.team, p.card, p.level, at, self.tick).expect("deploy area level validated at enqueue");
                 self.spells.extend(area);
@@ -31219,6 +31265,7 @@ impl BattleState {
         let building_square = self.cfg.calib.ring_building_reach == RingBuildingReach::Client16635BuildingSquareStrict;
         #[cfg(clash_plant = "ring_building_disc")]
         let building_square = false;
+        let late_births = self.cfg.calib.area_newborn == AreaNewborn::Client16635UnseenUntilNext && cfg!(not(clash_plant = "ring_takes_newborn"));
         for r in rings.iter_mut().filter(|r| tick > r.made) {
             let d = cards.get(r.card).evo.as_ref().and_then(|v| v.ring).expect("kept above");
             let age = ((tick - r.made - 1) as i64) * (tick_ms as i64);
@@ -31232,6 +31279,13 @@ impl BattleState {
             for j in 0..self.ents.capacity() {
                 let e = &self.ents;
                 if !e.alive[j] || e.team[j] == r.team || e.hp[j] <= 0 || e.underground(j) || r.taken.contains(&e.id_of(j)) {
+                    continue;
+                }
+                // spells.AREA_NEWBORN = client16635_unseen_until_next: the ring reads the board the last tick left: not a unit
+                // put down on this one, nor one made during the last, nor a member that waits out its stagger. Measured on
+                // client 16.635 (recorded battles): a played Minion Giant struck on its second frame, two barrels' Skeletons
+                // on their third. PLANT (regression) ring_takes_newborn: the new arm's ring still takes and marks them.
+                if late_births && (e.spawn_tick[j] >= tick || e.indexed_from.get(j).is_some_and(|&f| f >= tick) || e.stagger_ms[j] > 0) {
                     continue;
                 }
                 if !(if e.in_air(j) { d.hits_air } else { d.hits_ground }) {
@@ -48056,6 +48110,11 @@ impl BattleState {
                     h.u32(0x4154_4652);
                     h.u32(f);
                 }
+                // spells.AREA_NEWBORN = client16635_unseen_until_next: the units the next tick's rings pass over, only while an
+                // Evo Tesla's ring stands.
+                if !self.evo.rings.is_empty() && e.indexed_from.get(i).is_some_and(|&f| f >= self.tick) {
+                    h.u32(0x494e_4458);
+                }
                 // targeting.SPAWNED_UNIT_ACQUIRE_DELAY: only while the delay can still refuse a
                 // scan (`acquire_delayed` from the next tick on), so a battle with none -- every
                 // battle under the old arm, `none` -- hashes as it did before the column, and a
@@ -51486,11 +51545,12 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///
 /// 20, unchanged, spawn points, spawn clocks and areas of client 16.635 (RoyaleSim 0.1.73): Calib gained
 ///    spawn_point_inset, spawner_hit_hold_start, wind_end, wind_box, evo_barrel_blow_tick, deploying_child_facing,
-///    cage_strike_clock, evo_rage_pulses and evo_rage_clock (serde defaults the old arms); spawner.RELEASE_WATER_POINT,
-///    spawner.SPAWN_SPEED_READ, spawner.ICE_RELEASE_SPAWNER and combat.CAGE_CAPTIVE_SHOTS an arm each. EvoBoard gained
-///    hold_lags (serde default empty, skipped when empty, hashed only when not empty). CageRun gained hit_ms (serde default
-///    0, hashed only when not 0). RageAreaRun gained held (serde default false, hashed only when set). A blob saved before
-///    these keeps its arms and an empty list.
+///    cage_strike_clock, evo_rage_pulses, evo_rage_clock and area_newborn (serde defaults the old arms);
+///    spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ, spawner.ICE_RELEASE_SPAWNER and combat.CAGE_CAPTIVE_SHOTS an
+///    arm each. EvoBoard gained hold_lags (serde default empty, skipped when empty, hashed only when not empty). CageRun
+///    gained hit_ms (serde default 0, hashed only when not 0). RageAreaRun gained held (serde default false, hashed only
+///    when set). Entities gained indexed_from (serde default empty, skipped when empty, hashed only while an Evo Tesla's
+///    ring stands). A blob saved before these keeps its arms and an empty list.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -52633,6 +52693,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("damage_multiplier_last_tick".into(), serde_json::to_value(damage_multiplier_last_tick_default()).map_err(|e| e.to_string())?);
     sh.insert("evo_rage_pulses".into(), serde_json::to_value(evo_rage_pulses_default()).map_err(|e| e.to_string())?);
     sh.insert("evo_rage_clock".into(), serde_json::to_value(evo_rage_clock_default()).map_err(|e| e.to_string())?);
+    sh.insert("area_newborn".into(), serde_json::to_value(area_newborn_default()).map_err(|e| e.to_string())?);
     sh.insert("deploying_child_facing".into(), serde_json::to_value(deploying_child_facing_default()).map_err(|e| e.to_string())?);
     sh.insert("evo_barrel_blow_tick".into(), serde_json::to_value(evo_barrel_blow_tick_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);

@@ -4834,6 +4834,17 @@
       "open": "Other pulsing areas, one-shot spells and tower scans on a live spawn's birth tick; client 15.535.29.",
       "engine": "spell.rs impact (the pulsing area's victim loop), selected by Calib::live_spawn_area_birth; tests/spawner.rs."
     },
+    "AREA_NEWBORN": {
+      "value": "client16635_unseen_until_next",
+      "status": "measured",
+      "candidates": ["live_spawns_passed_by_pulses", "client16635_unseen_until_next"],
+      "confidence": "HIGH on client 16.635: an Evo Tesla's ring 3 of 3 (a Minion Giant played inside it struck on its second frame, two landed barrels' Skeletons on their third), a Hero Ice Wizard played inside a Poison first pulsed 25 ticks on in 4 of 4 where other cards are on 20 (6 of 6), a Goblin Curse, an Evo Firecracker's fireworks, a splash and a barrel's blast one case each, two waiting squad members. None against.",
+      "provenance": "Recorded battles of client 16.635, each unit's first loss against its first frame, and the reference engine, which plays them exactly: its neighbour index is built once at the tick's start and holds no unit made after that.",
+      "meaning": "live_spawns_passed_by_pulses: as the engine had it. client16635_unseen_until_next: a unit made after the tick's Spawn phase (a spawner's, a release's, a death's), and the character a card's deploy area makes, is in no area's, ring's, splash's or blast's reach on that tick and is not marked as taken; on the next it is an ordinary unit. The Evo Tesla's ring reads the board as the tick before left it.",
+      "open": "A rolling log and a piercing shot take such a unit at once in the recordings and here.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "entity.rs `unindexed` and `indexed_from` (written by state.rs `spawn_with` and `phase_spawn`), read by spell.rs `impact`, combat.rs `splash_passing_sq` and state.rs `ring_pass`, selected by Calib::area_newborn; tests/area_newborn.rs."
+    },
     "PULSING_AREA_LIFE": {
       "value": "client16402_last_update_inclusive",
       "status": "measured",

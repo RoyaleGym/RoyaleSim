@@ -1511,6 +1511,10 @@ fn impact(ctx: &SpellCtx, team: Team, card: u16, level: i32, centre: Vec2, hit: 
         if skip_barrage_newborn && e.spawn_tick[v] == ctx.tick {
             continue;
         }
+        // spells.AREA_NEWBORN = client16635_unseen_until_next: nor any unit made during the tick, by any impact.
+        if e.unindexed(v, ctx.tick) {
+            continue;
+        }
         // combat.GUARD_LANDING_AREA = client16402_bodiless_passed_over: an impact or a pulse passes over a landed guard through its
         // arrival + 4.
         if e.landing_unscanned(v, ctx.tick, false) {

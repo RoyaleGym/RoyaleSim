@@ -1096,6 +1096,10 @@ pub fn splash_passing_sq(
             if own != Some(ents.id_of(v)) && ents.landing_unscanned(v, t, shot) {
                 continue;
             }
+            // spells.AREA_NEWBORN = client16635_unseen_until_next: a splash or a blast passes over a unit made during its tick.
+            if ents.unindexed(v, t) {
+                continue;
+            }
         }
         #[cfg(clash_plant = "acquire_delay_blocks_splash")]
         if ents.acquirable_from[v] > 0 {
