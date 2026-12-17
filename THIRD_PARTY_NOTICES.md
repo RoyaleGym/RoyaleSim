@@ -6,7 +6,7 @@ Version 2.0. Each ported function or block carries a comment naming the crforge 
 ## crforge
 
 - Source: https://github.com/voonhous/crforge
-- Commit read: f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de
+- Commits read: f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de, 1f4243c4aec474199ba83edc329b651686c350c6
 - Licence: Apache License, Version 2.0 (full text below)
 
 Files ported from, and where the adapted code lives in this repository:
@@ -15,6 +15,8 @@ Files ported from, and where the adapted code lives in this repository:
 - `core/src/main/java/org/crforge/core/battle/projectile/CaptureRun.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/projectile/ProjectileChain.java`: `crates/royalesim/src/spell.rs`
 - `core/src/main/java/org/crforge/core/battle/projectile/ProjectileFlight.java`: `crates/royalesim/src/spell.rs`
+- `core/src/main/java/org/crforge/core/battle/spawn/SpawnPassable.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/battle/spawn/SpawnPlacement.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/BattleWorld.java`: `crates/royalesim/src/combat.rs`, `crates/royalesim/src/spell.rs`, `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java`: `crates/royalesim/src/state.rs`, `crates/royalesim/src/target.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/CharacterSpawns.java`: `crates/royalesim/src/state.rs`

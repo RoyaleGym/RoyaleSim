@@ -2336,6 +2336,10 @@ pub struct Calib {
     /// spawner.THROWN_UNIT_FIRST_UPDATE (a thrown trooper's first update, `throw_pass`). Added after SNAPSHOT_FORMAT 20;
     /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub thrown_unit_first_update: ThrownUnitFirstUpdate,
+    /// spawner.SPAWN_POINT_INSET (state.rs `spawn_inset`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what
+    /// a battle saved before it ran.
+    #[serde(default = "spawn_point_inset_default")]
+    pub spawn_point_inset: SpawnPointInset,
     /// combat.THROW_LANDING_BLOW (a throw's landing blow, `throw_pass`, BattleState::throw_blows). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub throw_landing_blow: ThrowLandingBlow,
@@ -2774,6 +2778,23 @@ impl Calib {
         #[cfg(clash_plant = "newborn_misses_kamikaze")]
         let on = false; // PLANT (regression): the new arm's newborn finds the kamikaze gone.
         on
+    }
+}
+
+impl Calib {
+    /// spawner.RELEASE_WATER_POINT = client16635_x_plus_1 on a table of client 16.635 or a newer one
+    /// (`CardTable::follows_client_16635`): one unit spawned on a refused point stands one unit to its right (state.rs
+    /// `single_spawn_point`). On the older tables the arm plays as client16635_kept_on_water.
+    #[inline]
+    pub fn wet_spawn_steps_right(&self) -> bool {
+        self.release_water_point == ReleaseWaterPoint::Client16635XPlus1 && self.card_table.follows_client_16635()
+    }
+
+    /// spawner.SPAWN_POINT_INSET = client16635_250 on a table of client 16.635 or a newer one: every spawned unit is held
+    /// inside the arena (state.rs `spawn_inset`).
+    #[inline]
+    pub fn spawn_points_held(&self) -> bool {
+        self.spawn_point_inset == SpawnPointInset::Client16635Inset250 && self.card_table.follows_client_16635()
     }
 }
 
@@ -3729,6 +3750,10 @@ fn siege_entry_pick_default() -> SiegeEntryPick {
 
 fn damage_multiplier_last_tick_default() -> DamageMultiplierLastTick {
     DamageMultiplierLastTick::Counts
+}
+
+fn spawn_point_inset_default() -> SpawnPointInset {
+    SpawnPointInset::EachPathsOwn
 }
 
 fn surge_end_without_recovery_default() -> SurgeEndWithoutRecovery {
@@ -5785,6 +5810,27 @@ calib_enum!(
         /// that neither slides nor bursts from a container (the Battle Ram's Barbarians), and a buff's death spawn (a
         /// Goblin Curse goblin): 11 of 11 first frames on water.
         Client16635KeptOnWater = "client16635_kept_on_water",
+        /// Client 16.635 (recorded battles, 100 of 100 births on water): as client16635_kept_on_water, and ONE unit spawned on
+        /// a point whose square (the cells under it and under the point one left and one down) holds water or leaves the
+        /// arena stands one unit to its right, whatever its side (`single_spawn_point`): a Furnace's or an Evo Goblin Giant's
+        /// unit, a Graveyard's Skeleton, a Hero Ice Wizard's cube, an Evo Royal Ghost's pair. A bridge cell is dry. On the
+        /// tables of clients before 16.635 it plays as client16635_kept_on_water.
+        Client16635XPlus1 = "client16635_x_plus_1",
+    }
+);
+calib_enum!(
+    /// spawner.SPAWN_POINT_INSET -- whether every unit a spawner, an action, an area or a death makes is held 250 inside
+    /// the arena (state.rs `spawn_inset`: `materialise_released`, `create_emissions`, the Evo Royal Ghost pair and a thrown
+    /// trooper)
+    SpawnPointInset {
+        /// The engine's: only the paths that clamp do (a scheduled area's units, a spawner's ring, a spell's release, the
+        /// sliding rings' ends); the others stand where their point falls.
+        EachPathsOwn = "each_paths_own",
+        /// Client 16.635 (recorded battles, 22 of 22 such births beyond the line: an Evo Furnace's spirit at x 17999 stands
+        /// at 17750): x is held to 250 .. 17750 and y to 250 .. 31750. A member of a played card's squad is not held, nor a
+        /// death ring's member that slides out from the dead unit. On the tables of clients before 16.635 it plays as
+        /// each_paths_own.
+        Client16635Inset250 = "client16635_250",
     }
 );
 calib_enum!(
@@ -14508,6 +14554,7 @@ impl Calib {
             wave_area_model: pick(&v, &["spells", "WAVE_AREA_MODEL", "value"], WaveAreaModel::from_calibration_name)?,
             throw_landing_blow: pick(&v, &["combat", "THROW_LANDING_BLOW", "value"], ThrowLandingBlow::from_calibration_name)?,
             thrown_unit_first_update: pick(&v, &["spawner", "THROWN_UNIT_FIRST_UPDATE", "value"], ThrownUnitFirstUpdate::from_calibration_name)?,
+            spawn_point_inset: pick(&v, &["spawner", "SPAWN_POINT_INSET", "value"], SpawnPointInset::from_calibration_name)?,
             spin_guard_start: pick(&v, &["combat", "SPIN_GUARD_START", "value"], SpinGuardStart::from_calibration_name)?,
             spin_reach_step: pick(&v, &["combat", "SPIN_REACH_STEP", "value"], SpinReachStep::from_calibration_name)?,
             deflect_trigger_tick: pick(&v, &["status", "DEFLECT_TRIGGER_TICK", "value"], DeflectTriggerTick::from_calibration_name)?,
@@ -17150,6 +17197,9 @@ impl EntityView<'_> {
 /// Measured on client 15.535.29: 7 Graveyard slots off the arena came down at x 250.
 pub const SCHEDULED_EDGE_MARGIN: i32 = 250;
 
+/// How far inside each edge of the arena a spawned unit is held, NATIVE (spawner.SPAWN_POINT_INSET = client16635_250).
+pub const SPAWN_INSET_MILLI: i32 = 250;
+
 #[derive(Default, Clone, Debug)]
 struct Scratch {
     /// spawner.DEATH_SPAWN_BIRTH_TARGET = client16635_parent_target: per slide ring a dying parent laid this tick (`phase_reap`),
@@ -18972,7 +19022,10 @@ impl BattleState {
                 CardKind::Spell => unreachable!("a release is a unit, never a spell"),
             };
             self.spawn_source = p.source;
-            let id = self.spawn_now(p.team, p.card, p.level, p.pos, kind).expect("level validated at release");
+            // spawner.SPAWN_POINT_INSET: a released unit is held inside the arena; not one that slides out from the dead unit,
+            // nor the building a tunneller turns into where it came up.
+            let at = if p.slide_radius == 0 && !p.morph_birth { self.spawn_inset(p.pos) } else { p.pos };
+            let id = self.spawn_now(p.team, p.card, p.level, at, kind).expect("level validated at release");
             self.ents.spawned_by[id.index as usize] = p.owner;
             self.ents.stagger_ms[id.index as usize] = p.stagger_ms;
             self.ents.death_slide_centre[id.index as usize] = p.slide_centre;
@@ -19610,7 +19663,8 @@ impl BattleState {
                 team,
                 card: unit,
                 level,
-                pos,
+                // spawner.RELEASE_WATER_POINT, spawner.SPAWN_POINT_INSET
+                pos: self.single_spawn_point(pos),
                 deploy_ms: None,
                 owner: None,
                 stagger_ms: 0,
@@ -20891,7 +20945,8 @@ impl BattleState {
                 }
                 // spawner.RELEASE_WATER_POINT = client16635_kept_on_water: a to-location unit (the Furnace's Fire Spirit) on its
                 // raw point, water or not (a to-location spawner is number 1, interval 0: before the arm below).
-                None if sp.to_location.is_some() && self.releases_keep_water() => vec![point],
+                // client16635_x_plus_1: one to its right on a refused point (`single_spawn_point`).
+                None if sp.to_location.is_some() && self.releases_keep_water() => vec![self.single_spawn_point(point)],
                 None if sp.interval_ms == 0 => self.formation_points(e.team[i], sp.number, unit.collision_radius, unit.is_flying(), point),
                 None => self.formation_points(e.team[i], 1, unit.collision_radius, unit.is_flying(), point),
             };
@@ -21034,7 +21089,7 @@ impl BattleState {
                     let wx = if team == Team::Blue { ox } else { -ox };
                     let at = self.ents.pos[i];
                     let point = Vec2::new(at.x + wx * crate::fixed::SUBTILE_PER_MILLITILE, at.y);
-                    let pos = self.released_point(team, unit.is_flying(), point);
+                    let pos = if self.cfg.calib.wet_spawn_steps_right() { self.single_spawn_point(point) } else { self.released_point(team, unit.is_flying(), point) };
                     // targeting.SPAWNED_UNIT_ACQUIRE_DELAY: a hide's Goblins are an action's spawn, targets for enemies from
                     // their 8th frame (`delay_acquisition`). Measured on client 15.535.29 (drill_goblin_first_target.py,
                     // deploying_target_census.py): no hide Goblin was first targeted before its F + 7 (sp-form-GoblinDrill-
@@ -21168,14 +21223,17 @@ impl BattleState {
             for (_, point) in r.landings.iter().filter(|(t, _)| *t <= tick) {
                 let unit = cards.get(f.spirit);
                 let level = cards.spawner_level(r.card, r.level).expect("spawner level validated at deploy");
-                let pos = self.released_point(r.team, unit.is_flying(), *point);
+                // spawner.RELEASE_WATER_POINT = client16635_x_plus_1: a shot sets it down, on its own point, held inside the arena,
+                // and moves it off the water after its first update (`shot_child_land`).
+                let pos = if self.cfg.calib.wet_spawn_steps_right() { self.spawn_inset(*point) } else { self.released_point(r.team, unit.is_flying(), *point) };
                 emissions.push((r.team, r.seq, 0, PendingSpawn { team: r.team, card: f.spirit, level, pos, deploy_ms: Some(0), owner: Some(r.id), stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay: false, first_update: false, facing: None, summon_x: None, morph_birth: false, cloned: false, action_made: false, ring_rank: 0, source: self.ents.producer(r.id.index as usize) }));
             }
             r.landings.retain(|(t, _)| *t > tick);
         }
         runs.retain(|r| self.ents.is_alive(r.id) || !r.landings.is_empty());
         self.evo.furnaces = runs;
-        self.create_emissions(emissions, true);
+        let made = self.create_emissions(emissions, true);
+        self.shot_child_land(&made);
     }
 
     /// THE EVO WITCH'S INTERVAL WAVES (card.rs `WitchWaves`), right after the spawner pass: on each Evo Witch's due tick,
@@ -22018,12 +22076,12 @@ impl BattleState {
     /// owner, its stagger and the deploy override (activated at once on a zero one),
     /// and the spatial hash is rebuilt once if anything was emitted. `first_update`: whether
     /// the units take their first update now (`first_update`; the spawner pass always, the
-    /// Goblin Hut's controller per spawner.LIFE_STATE_FIRST_UPDATE).
-    fn create_emissions(&mut self, mut emissions: Vec<(Team, u32, u32, PendingSpawn)>, first_update: bool) {
+    /// Goblin Hut's controller per spawner.LIFE_STATE_FIRST_UPDATE). Returns the units it made, in order (none when queued).
+    fn create_emissions(&mut self, mut emissions: Vec<(Team, u32, u32, PendingSpawn)>, first_update: bool) -> Vec<usize> {
         emissions.sort_by_key(|(t, seq, k, _)| (*t as u8, *seq, *k));
         if self.emission_timing() == SpawnerEmission::SpawnPhaseNextTick {
             self.spawn_queue.extend(emissions.into_iter().map(|(_, _, _, p)| p));
-            return;
+            return Vec::new();
         }
         // move_phase_immediate: the unit EXISTS in this tick's state (a live
         // Tombstone's first Skeleton is on the board on the deploy-end tick). The
@@ -22031,7 +22089,7 @@ impl BattleState {
         // the canonical (team, the spawner's team_seq, k) order rather than
         // interleaving the creations with the pass, so the order stays slot-free.
         if emissions.is_empty() {
-            return;
+            return Vec::new();
         }
         let mut fresh: Vec<usize> = Vec::new();
         for (_, _, _, p) in emissions {
@@ -22041,7 +22099,9 @@ impl BattleState {
                 CardKind::Spell => continue, // a spawner's unit is never a spell (card.rs refuses it)
             };
             self.spawn_source = p.source;
-            let Ok(id) = self.spawn_now(p.team, p.card, p.level, p.pos, kind) else { continue };
+            // spawner.SPAWN_POINT_INSET: every spawner's unit is held inside the arena, a ring's members included.
+            let at = self.spawn_inset(p.pos);
+            let Ok(id) = self.spawn_now(p.team, p.card, p.level, at, kind) else { continue };
             let i = id.index as usize;
             fresh.push(i);
             self.ents.spawned_by[i] = p.owner;
@@ -22109,6 +22169,7 @@ impl BattleState {
                 }
             }
         }
+        fresh
     }
 
     /// spawner.SPAWN_SPEED_READ = client16635_end_of_tick (`spawner_pass`, `buffed_spawn_step`), read only under
@@ -26563,7 +26624,9 @@ impl BattleState {
                 return true;
             }
             let lvl = self.cfg.cards.unit_level(r.card, unit, None, r.level).expect("the throw's unit level is validated at try_new");
-            let made = if late_blow { self.spawn_with(r.team, unit, lvl, r.aim, EntityKind::Troop, false) } else { self.spawn_now(r.team, unit, lvl, r.aim, EntityKind::Troop) };
+            // spawner.SPAWN_POINT_INSET: the trooper, and its blow with it, is held inside the arena.
+            let at = self.spawn_inset(r.aim);
+            let made = if late_blow { self.spawn_with(r.team, unit, lvl, at, EntityKind::Troop, false) } else { self.spawn_now(r.team, unit, lvl, at, EntityKind::Troop) };
             if let Ok(id) = made {
                 self.ents.deploy_ms[id.index as usize] = unit_deploy_ms;
                 self.scratch.thrown.push(id);
@@ -26571,7 +26634,7 @@ impl BattleState {
                 landed = true;
                 // The blow `spawn_with` would have cast at the creation (spawner.SPAWN_AREA_OBJECT_SCOPE = every_row), held.
                 if late_blow && self.cfg.calib.spawn_area_object_scope == SpawnAreaObjectScope::EveryRow && self.cfg.cards.get(unit).spawn_area_effect.is_some() {
-                    self.throw_blows.push(ThrowBlow { due: tick + THROW_LANDING_BLOW_TICKS, team: r.team, unit, level: lvl, at: r.aim });
+                    self.throw_blows.push(ThrowBlow { due: tick + THROW_LANDING_BLOW_TICKS, team: r.team, unit, level: lvl, at });
                 }
             }
             false
@@ -29990,6 +30053,7 @@ impl BattleState {
                     #[cfg(clash_plant = "ice_bridge_never")]
                     let _ = bridge; // PLANT: no bridge; the cube still comes.
                     if tick == cube {
+                        let at = self.single_spawn_point(at); // the cube's own point, its freeze's and its block's
                         self.ice_release_cube(&r, &d, at);
                         self.warps.ices[k].phase = IcePhase::Standing { cube: None, at, born: tick, kill: tick + (d.life_ms / self.cfg.calib.tick_ms.max(1)) as u32, empty: false };
                     }
@@ -30114,7 +30178,7 @@ impl BattleState {
                     #[cfg(not(clash_plant = "ice_death_unread"))]
                     if d.on_death {
                         if let Some(j) = self.ice_pick(r.team, r.hero_at, d.marks, r.hero) {
-                            let at = self.ice_point(j, d.ahead);
+                            let at = self.single_spawn_point(self.ice_point(j, d.ahead));
                             self.ice_release_cube(&r, &d, at);
                             let kill = tick + (d.life_ms / self.cfg.calib.tick_ms.max(1)) as u32;
                             keep.push(IceRun { phase: IcePhase::Standing { cube: None, at, born: tick, kill, empty: false }, ..r });
@@ -30132,7 +30196,7 @@ impl BattleState {
                     let f = r.found.unwrap_or(tick);
                     if tick <= f + ICE_DEATH_FIND_TICKS && d.on_death {
                         if let Some(j) = self.ice_pick(r.team, r.hero_at, d.marks, r.hero) {
-                            let at = self.ice_point(j, d.ahead);
+                            let at = self.single_spawn_point(self.ice_point(j, d.ahead));
                             self.ice_release_cube(&r, &d, at);
                             let kill = tick + (d.life_ms / self.cfg.calib.tick_ms.max(1)) as u32;
                             keep.push(IceRun { phase: IcePhase::Standing { cube: None, at, born: tick, kill, empty: false }, found: None, ..r });
@@ -30329,7 +30393,7 @@ impl BattleState {
     /// the rule puts them and 3 within their first frame's push (sp-champ-SkeletonKing-s0: the draw (11212, 16174)
     /// stood on (10962, 14924)).
     fn soul_landing(&self, team: Team, to: Vec2, flying: bool) -> Vec2 {
-        let q = self.scheduled_point(team, to, crate::card::SpawnOffset::Relative { x: 0, y: 0 }, true);
+        let q = self.scheduled_put(team, to, true);
         // Whatever spells.SCHEDULED_SPAWN_INVALID_POINT says: its shipped clamp_keep_water is the Graveyard's (its
         // Skeletons measured deploying on the water), his copies' landing is measured apart.
         #[cfg(not(clash_plant = "souls_axis_eject"))]
@@ -42202,6 +42266,97 @@ impl BattleState {
     /// radius. A point that is still not ground -- only possible when
     /// spells.SPAWNING_SPELL_WATER_RULE lets the spell land on water -- is ejected to
     /// the nearest land, so a ground unit never materialises on the river.
+    /// WHERE ONE UNIT SPAWNED ON A POINT STANDS, world subtiles: the point, or one native unit to its right when the point is
+    /// refused (`spawn_square_refused`), then held inside the arena (`spawn_inset`). For a spawn of one unit on a point of its
+    /// own alone: no squad of a played card, no ring, no unit set down by a landing shot (that one is moved off the water
+    /// instead, `shot_child_land`).
+    ///
+    /// spawner.RELEASE_WATER_POINT = client16635_x_plus_1. Measured on client 16.635 (recorded battles): 100 of 100 such births
+    /// on river water stood at the point + 1 for both sides, 86 of 86 on a bridge's cells on the point. PLANT (regression)
+    /// wet_child_unmoved: the new arm still keeps the point.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/spawn/SpawnPlacement.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (SpawnPlacement.position; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    pub(crate) fn single_spawn_point(&self, p: Vec2) -> Vec2 {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        #[cfg(not(clash_plant = "wet_child_unmoved"))]
+        let steps = self.cfg.calib.wet_spawn_steps_right();
+        #[cfg(clash_plant = "wet_child_unmoved")]
+        let steps = {
+            let _ = self.cfg.calib.wet_spawn_steps_right();
+            false
+        };
+        self.spawn_inset(if steps && self.spawn_square_refused(p) { Vec2::new(p.x + K, p.y) } else { p })
+    }
+
+    /// Whether a spawned unit may not stand on `p` (world subtiles): the square one native unit around it leaves the arena, or
+    /// one of the cells under (x - 1 .. x, y - 1 .. y) is water. No building and no other unit is looked at, and a flier is
+    /// asked the same.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/spawn/SpawnPassable.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (SpawnPassable.passable; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    fn spawn_square_refused(&self, p: Vec2) -> bool {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        let arena = &self.cfg.arena;
+        let (x, y) = (p.x.div_euclid(K), p.y.div_euclid(K));
+        let (w, h, cell) = (arena.width / K, arena.height / K, arena.cell / K);
+        if x < 1 || y < 1 || x + 1 >= w || y + 1 >= h {
+            return true;
+        }
+        let wet = |c: i32, r: i32| arena.cell_bits(c, r) & arena.bit_water != 0;
+        ((x - 1) / cell..=x / cell).any(|c| ((y - 1) / cell..=y / cell).any(|r| wet(c, r)))
+    }
+
+    /// A spawned unit's point held SPAWN_INSET_MILLI inside each edge of the arena (spawner.SPAWN_POINT_INSET =
+    /// client16635_250): every unit a spawner, an action, an area or a death makes, a ring's members included; not a played
+    /// card's squad, nor a member that slides out from the dead unit it starts on. Measured on client 16.635 (recorded
+    /// battles): 22 of 22 births beyond the line stood on it. PLANT (regression) spawn_point_uninset: the new arm leaves the
+    /// point where it fell.
+    pub(crate) fn spawn_inset(&self, p: Vec2) -> Vec2 {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        #[cfg(not(clash_plant = "spawn_point_uninset"))]
+        let on = self.cfg.calib.spawn_points_held();
+        #[cfg(clash_plant = "spawn_point_uninset")]
+        let on = {
+            let _ = self.cfg.calib.spawn_points_held();
+            false
+        };
+        if !on {
+            return p;
+        }
+        let m = SPAWN_INSET_MILLI * K;
+        Vec2::new(p.x.clamp(m, self.cfg.arena.width - m), p.y.clamp(m, self.cfg.arena.height - m))
+    }
+
+    /// The units a landing shot set down just now (`fresh`: an Evo Furnace's launched spirit, a Hero Balloon's trooper), each
+    /// after its first update: a ground one whose own cell is water goes to the nearest land (move16402.rs `nearest_land`),
+    /// the step that update took kept. spawner.RELEASE_WATER_POINT = client16635_x_plus_1; the reference engine's rule for a
+    /// projectile's spawned character.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterSpawns.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (CharacterSpawns.impactSpawn; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    fn shot_child_land(&mut self, fresh: &[usize]) {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        if !self.cfg.calib.wet_spawn_steps_right() {
+            return;
+        }
+        let mut moved = false;
+        for &i in fresh {
+            if !self.ents.alive[i] || self.ents.flying[i] {
+                continue;
+            }
+            let arena = &self.cfg.arena;
+            let (x, y) = (self.ents.pos[i].x / K, self.ents.pos[i].y / K);
+            let wet = |c: i32, r: i32| arena.cell_bits(c, r) & arena.bit_water != 0;
+            let cell = arena.cell / K;
+            if wet(x / cell, y / cell) {
+                let (lx, ly) = move16402::nearest_land(x, y, arena.cols, arena.rows, wet);
+                self.ents.pos[i] = Vec2::new(lx * K, ly * K);
+                moved = true;
+            }
+        }
+        if moved {
+            self.hash.rebuild(&self.ents);
+        }
+    }
+
     /// WHERE ONE UNIT AN ACTION PUTS AT A POINT STANDS (the Evo Furnace's launched spirit, the Evo Goblin Drill's hide
     /// Goblins): on the point, or, on ground a ground unit cannot stand on, the nearest that it can. Not the formation
     /// grid a wave takes: measured on client 15.535.29, the Drill's Goblins stood 500 from its centre exactly
@@ -42240,11 +42395,21 @@ impl BattleState {
     /// Then spells.SCHEDULED_SPAWN_INVALID_POINT: the point is clamped into the arena, SCHEDULED_EDGE_MARGIN native
     /// inside each edge (measured on the x edge; the y edge is read the same way), and kept on water
     /// (clamp_keep_water), or a ground unit's point on water is put on the nearest land (clamp_then_eject_to_land).
+    ///
+    /// spawner.RELEASE_WATER_POINT = client16635_x_plus_1: a refused point steps one unit right before the clamp
+    /// (`single_spawn_point`): a Graveyard's Skeleton on the arena's back edge, a Bush's Goblin or a Hero Goblins' dummy on
+    /// the river.
     fn scheduled_point(&self, team: Team, centre: Vec2, off: crate::card::SpawnOffset, flying: bool) -> Vec2 {
+        let p = self.scheduled_offset(team, centre, off);
+        self.scheduled_put(team, if self.cfg.calib.wet_spawn_steps_right() { self.single_spawn_point(p) } else { p }, flying)
+    }
+
+    /// `scheduled_point`'s point before the arena is asked: the centre and the entry's offset.
+    fn scheduled_offset(&self, team: Team, centre: Vec2, off: crate::card::SpawnOffset) -> Vec2 {
         use crate::card::SpawnOffset;
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let arena = &self.cfg.arena;
-        let p = match off {
+        match off {
             SpawnOffset::MirroredToWall { dx, dy } => {
                 #[cfg(not(clash_plant = "nearer_wall_unmirrored"))]
                 let s = if centre.x / K > arena.width / K / 2 { -1 } else { 1 };
@@ -42277,7 +42442,14 @@ impl BattleState {
                 };
                 Vec2::new(centre.x + wx * K, centre.y + wy * K)
             }
-        };
+        }
+    }
+
+    /// `scheduled_point`'s last step (spells.SCHEDULED_SPAWN_INVALID_POINT): `p` clamped into the arena and, under
+    /// clamp_then_eject_to_land, a ground unit's put on land.
+    fn scheduled_put(&self, team: Team, p: Vec2, flying: bool) -> Vec2 {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        let arena = &self.cfg.arena;
         let m = SCHEDULED_EDGE_MARGIN * K;
         let q = Vec2::new(p.x.clamp(m, arena.width - m), p.y.clamp(m, arena.height - m));
         match self.cfg.calib.scheduled_spawn_invalid_point {
@@ -42626,7 +42798,7 @@ impl BattleState {
     /// (regression) release_water_to_bank: the new arm still puts the three on land.
     fn releases_keep_water(&self) -> bool {
         #[cfg(not(clash_plant = "release_water_to_bank"))]
-        let on = self.cfg.calib.release_water_point == ReleaseWaterPoint::Client16635KeptOnWater;
+        let on = matches!(self.cfg.calib.release_water_point, ReleaseWaterPoint::Client16635KeptOnWater | ReleaseWaterPoint::Client16635XPlus1);
         #[cfg(clash_plant = "release_water_to_bank")]
         let on = false;
         on
@@ -50851,6 +51023,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, spells.CATCH_GROUND_ONSET (RoyaleSim 0.1.72): Calib gained catch_ground_onset (serde default the old arm,
 ///    catch_tick), no new state (a caught flier's descent is Entities ground_onset_ms), so a blob saved before it plays on as
 ///    it did. migrate_v3 runs a migrated battle at the old arm.
+///
+/// 20, unchanged, where a spawned unit stands (RoyaleSim 0.1.73): spawner.RELEASE_WATER_POINT gained client16635_x_plus_1 and
+///    Calib gained spawn_point_inset (serde default the old arm), no new state.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -51985,6 +52160,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("squad_member_cast".into(), serde_json::to_value(squad_member_cast_default()).map_err(|e| e.to_string())?);
     sh.insert("siege_entry_pick".into(), serde_json::to_value(siege_entry_pick_default()).map_err(|e| e.to_string())?);
     sh.insert("damage_multiplier_last_tick".into(), serde_json::to_value(damage_multiplier_last_tick_default()).map_err(|e| e.to_string())?);
+    sh.insert("spawn_point_inset".into(), serde_json::to_value(spawn_point_inset_default()).map_err(|e| e.to_string())?);
     sh.insert("surge_end_without_recovery".into(), serde_json::to_value(surge_end_without_recovery_default()).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
