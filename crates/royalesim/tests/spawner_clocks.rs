@@ -3,8 +3,8 @@
 //! tables of client 16.635 and newer. (The clock after a Hero Ice Wizard's cube: tests/hero_ice_wizard.rs.)
 //!
 //! THE LAW, measured on recorded battles of clients 16.635 and 17.456: an interval action's clock (a Furnace's) is slowed from
-//! the tick after the hit, 35 of 39 slowed intervals, where a Spawn* row's (a Witch's, a Tombstone's) is slowed on the hit's
-//! own tick; and every spawner's clock takes one more step on the tick after a hit that stuns it, 7 of 7 waves.
+//! the tick after the hit h to h + 49 for a slow of 50 ticks, 35 of 39 slowed intervals, where a Spawn* row's (a Witch's, a
+//! Tombstone's) is slowed from the hit's own tick to h + 49; and every spawner's clock takes one more step on the tick after a hit that stuns it, 7 of 7 waves.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! spawner_clocks`):
@@ -26,6 +26,11 @@ fn n(x: i32, y: i32) -> Vec2 {
 /// as it comes: the steps of the spawner's clock from the tick of its first hit, over 14 ticks (a tick that reloads it gives a
 /// negative one).
 fn steps_from_first_hit(cfg: BattleConfig, spawner: &str, hitter: &str) -> Vec<i32> {
+    steps_from_hit(cfg, spawner, hitter, 14, false)
+}
+
+/// `steps_from_first_hit` over `n` ticks, the hitter killed on the tick after its first hit when `once`.
+fn steps_from_hit(cfg: BattleConfig, spawner: &str, hitter: &str, n_ticks: usize, once: bool) -> Vec<i32> {
     let mut s = BattleState::new(0, cfg);
     let (at, from) = (n(9000, 9000), n(9000, 13500));
     let sp = s.scenario_spawn_now(Team::Blue, spawner, at, None).expect("the spawner");
@@ -36,9 +41,13 @@ fn steps_from_first_hit(cfg: BattleConfig, spawner: &str, hitter: &str) -> Vec<i
     let h = s.scenario_spawn_now(Team::Red, hitter, from, None).expect("the hitter");
     let top = |s: &BattleState, id: EntityId| s.entity(id).expect("it stands").max_hp;
     let (mut out, mut first) = (Vec::new(), false);
-    for _ in 0..200 {
-        let (a, b) = (top(&s, sp), top(&s, h));
-        assert!(s.debug_set_pos(sp, at) && s.debug_set_pos(h, from) && s.debug_set_hp(sp, a) && s.debug_set_hp(h, b));
+    for _ in 0..300 {
+        let a = top(&s, sp);
+        assert!(s.debug_set_pos(sp, at) && s.debug_set_hp(sp, a));
+        if s.entity(h).is_some() {
+            let b = if once && first { 0 } else { top(&s, h) };
+            assert!(s.debug_set_pos(h, from) && s.debug_set_hp(h, b));
+        }
         let others: Vec<EntityId> = s.entities().filter(|e| e.id != sp && e.id != h && e.kind == royalesim::entity::EntityKind::Troop).map(|e| e.id).collect();
         for o in others {
             assert!(s.debug_set_hp(o, 0));
@@ -49,7 +58,7 @@ fn steps_from_first_hit(cfg: BattleConfig, spawner: &str, hitter: &str) -> Vec<i
         first |= e.hp < a;
         if first {
             out.push(before - e.spawn_ms);
-            if out.len() == 14 {
+            if out.len() == n_ticks {
                 return out;
             }
         }
@@ -80,6 +89,18 @@ fn a_slow_reaches_a_furnaces_clock_on_the_tick_after_its_hit() {
     older.calib.card_table = CardTable::Client160402017Install;
     assert_eq!(steps_from_first_hit(older, "FirespiritHut", "IceWizard")[..2], [35, 35], "a table before 16.635 plays the old arm");
     assert_eq!(config().calib.spawn_speed_read, new, "shipped");
+}
+
+/// One Ice Wizard's shot, its slow 50 ticks: 49 steps of 35 for the Furnace's clock (h + 1 to h + 49), 50 for a Witch's (h to
+/// h + 49).
+#[test]
+fn a_slow_of_50_ticks_slows_49_steps_of_a_furnaces_clock() {
+    let cfg = || under(SpawnSpeedRead::Client16635IntervalStartOfTick, config().calib.spawner_hit_hold_start);
+    for (spawner, first, slowed) in [("FirespiritHut", 1, 49), ("Witch", 0, 50)] {
+        let st = steps_from_hit(cfg(), spawner, "IceWizard", 55, true);
+        let on: Vec<usize> = (0..st.len()).filter(|k| st[*k] == 35).collect();
+        assert_eq!(on, (first..first + slowed).collect::<Vec<_>>(), "{spawner}: the slowed steps from its hit: {st:?}");
+    }
 }
 
 /// An Electro Wizard's first zap stuns a Witch and a Furnace: the clock steps 50 on the hit's tick and on the next, then stands

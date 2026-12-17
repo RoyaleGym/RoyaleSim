@@ -17,9 +17,10 @@ use royalesim::state::{BattleConfig, BattleState, Calib, CardTable};
 use std::collections::BTreeMap;
 
 /// Each key, the value it ships, the one it shipped to RoyaleSim 0.1.72, and its `Calib` field.
-const KEYS: [(&str, &str, &str, &str); 17] = [
+const KEYS: [(&str, &str, &str, &str); 18] = [
     ("spawner.RELEASE_WATER_POINT", "client16635_x_plus_1", "client16635_kept_on_water", "release_water_point"),
     ("spawner.SPAWN_POINT_INSET", "client16635_250", "each_paths_own", "spawn_point_inset"),
+    ("spawner.EVO_FURNACE_LAUNCH_POINT", "client16635_start_of_tick", "after_the_move", "evo_furnace_launch_point"),
     ("spawner.SPAWN_SPEED_READ", "client16635_interval_start_of_tick", "client16635_end_of_tick", "spawn_speed_read"),
     ("spawner.HIT_HOLD_START", "client16635_one_more_step", "holds_at_once", "spawner_hit_hold_start"),
     ("spawner.ICE_RELEASE_SPAWNER", "client16635_rows_held", "runs", "ice_release_spawner"),

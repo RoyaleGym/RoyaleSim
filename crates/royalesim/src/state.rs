@@ -2360,6 +2360,10 @@ pub struct Calib {
     /// a battle saved before it ran.
     #[serde(default = "spawn_point_inset_default")]
     pub spawn_point_inset: SpawnPointInset,
+    /// spawner.EVO_FURNACE_LAUNCH_POINT (state.rs `furnace_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old
+    /// arm, what a battle saved before it ran.
+    #[serde(default = "evo_furnace_launch_point_default")]
+    pub evo_furnace_launch_point: EvoFurnaceLaunchPoint,
     /// combat.THROW_LANDING_BLOW (a throw's landing blow, `throw_pass`, BattleState::throw_blows). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub throw_landing_blow: ThrowLandingBlow,
@@ -2906,6 +2910,7 @@ impl Calib {
         }
         keep(&mut self.release_water_point, ReleaseWaterPoint::Client16635XPlus1, ReleaseWaterPoint::Client16635KeptOnWater);
         keep(&mut self.spawn_point_inset, SpawnPointInset::Client16635Inset250, SpawnPointInset::EachPathsOwn);
+        keep(&mut self.evo_furnace_launch_point, EvoFurnaceLaunchPoint::Client16635StartOfTick, EvoFurnaceLaunchPoint::AfterTheMove);
         keep(&mut self.spawn_speed_read, SpawnSpeedRead::Client16635IntervalStartOfTick, SpawnSpeedRead::Client16635EndOfTick);
         keep(&mut self.spawner_hit_hold_start, SpawnerHitHoldStart::Client16635OneMoreStep, SpawnerHitHoldStart::HoldsAtOnce);
         keep(&mut self.ice_release_spawner, IceReleaseSpawner::Client16635RowsHeld, IceReleaseSpawner::Runs);
@@ -3927,6 +3932,10 @@ fn spawner_hit_hold_start_default() -> SpawnerHitHoldStart {
 
 fn spawn_point_inset_default() -> SpawnPointInset {
     SpawnPointInset::EachPathsOwn
+}
+
+fn evo_furnace_launch_point_default() -> EvoFurnaceLaunchPoint {
+    EvoFurnaceLaunchPoint::AfterTheMove
 }
 
 fn surge_end_without_recovery_default() -> SurgeEndWithoutRecovery {
@@ -5504,8 +5513,9 @@ calib_enum!(
         Client16635EndOfTick = "client16635_end_of_tick",
         /// Client 16.635 (recorded battles, 35 of 39 slowed Furnace intervals, where client16635_end_of_tick gives 24): as
         /// client16635_end_of_tick for a Spawn* row's clock, while an interval action's (a Furnace's, an Evo Goblin Giant's)
-        /// reads the buffs as the tick starts: a slow a shot lands on h slows its steps of h + 1 to h + 50 for 50 ticks, and
-        /// not h's. On the tables of clients before 16.635 it plays as client16635_end_of_tick.
+        /// reads the buffs the tick started with, less those that run out on it: a slow of 50 ticks a shot lands on h slows
+        /// its steps of h + 1 to h + 49, and not h's. On the tables of clients before 16.635 it plays as
+        /// client16635_end_of_tick.
         Client16635IntervalStartOfTick = "client16635_interval_start_of_tick",
     }
 );
@@ -6101,6 +6111,18 @@ calib_enum!(
         /// death ring's member that slides out from the dead unit. On the tables of clients before 16.635 it plays as
         /// each_paths_own.
         Client16635Inset250 = "client16635_250",
+    }
+);
+calib_enum!(
+    /// spawner.EVO_FURNACE_LAUNCH_POINT -- from where an Evo Furnace's launched spirit's point is counted (state.rs
+    /// `furnace_pass`)
+    EvoFurnaceLaunchPoint {
+        /// The engine's: from where the Furnace stands after the launch tick's move.
+        AfterTheMove = "after_the_move",
+        /// Client 16.635 (5 of 5 recorded spirits launched by a walking Furnace, born one of its steps off the engine's
+        /// point): from where it stood as the launch tick started. On the tables of clients before 16.635 it plays as
+        /// after_the_move.
+        Client16635StartOfTick = "client16635_start_of_tick",
     }
 );
 calib_enum!(
@@ -14917,6 +14939,7 @@ impl Calib {
             throw_landing_blow: pick(&v, &["combat", "THROW_LANDING_BLOW", "value"], ThrowLandingBlow::from_calibration_name)?,
             thrown_unit_first_update: pick(&v, &["spawner", "THROWN_UNIT_FIRST_UPDATE", "value"], ThrownUnitFirstUpdate::from_calibration_name)?,
             spawn_point_inset: pick(&v, &["spawner", "SPAWN_POINT_INSET", "value"], SpawnPointInset::from_calibration_name)?,
+            evo_furnace_launch_point: pick(&v, &["spawner", "EVO_FURNACE_LAUNCH_POINT", "value"], EvoFurnaceLaunchPoint::from_calibration_name)?,
             spin_guard_start: pick(&v, &["combat", "SPIN_GUARD_START", "value"], SpinGuardStart::from_calibration_name)?,
             spin_reach_step: pick(&v, &["combat", "SPIN_REACH_STEP", "value"], SpinReachStep::from_calibration_name)?,
             deflect_trigger_tick: pick(&v, &["status", "DEFLECT_TRIGGER_TICK", "value"], DeflectTriggerTick::from_calibration_name)?,
@@ -21228,13 +21251,14 @@ impl BattleState {
         let ice_rows_only = self.cfg.calib.ice_release_spawner == IceReleaseSpawner::Client16635RowsHeld;
         #[cfg(clash_plant = "furnace_held_at_release")]
         let ice_rows_only = false;
-        // spawner.SPAWN_SPEED_READ = client16635_interval_start_of_tick: an interval action's clock reads the buffs the tick
-        // started with. Measured on client 16.635 (recorded battles): 35 of 39 slowed Furnace intervals, 24 under the
-        // end-of-tick read. PLANT (regression) furnace_slowed_at_once: the new arm's Furnace is still slowed on the hit's tick.
+        // spawner.SPAWN_SPEED_READ = client16635_interval_start_of_tick: an interval action's clock foresees no landing
+        // (`interval_spawn_step`). Measured on client 16.635 (recorded battles): 35 of 39 slowed Furnace intervals, the
+        // other 4 with a step's overshoot carried in, 24 under the end-of-tick read. PLANT (regression)
+        // furnace_slowed_at_once: the new arm's Furnace is still slowed on the hit's tick.
         #[cfg(not(clash_plant = "furnace_slowed_at_once"))]
-        let interval_end_read = end_read && self.cfg.calib.spawn_speed_read != SpawnSpeedRead::Client16635IntervalStartOfTick;
+        let interval_own = end_read && self.cfg.calib.spawn_speed_read == SpawnSpeedRead::Client16635IntervalStartOfTick;
         #[cfg(clash_plant = "furnace_slowed_at_once")]
-        let interval_end_read = end_read;
+        let interval_own = false;
         for i in 0..self.ents.capacity() {
             let e = &self.ents;
             if !e.alive[i] || e.deploy_ms[i] > 0 {
@@ -21308,7 +21332,8 @@ impl BattleState {
                 s // spawner.HIT_HOLD_START: the step it still takes on the tick after the hit that holds it
             } else if action {
                 match self.cfg.calib.action_spawner_spawn_speed {
-                    ActionSpawnSpeed::Buffed => self.buffed_spawn_step(i, interval_end_read, &landing, &mut rates),
+                    ActionSpawnSpeed::Buffed if interval_own => self.interval_spawn_step(i),
+                    ActionSpawnSpeed::Buffed => self.buffed_spawn_step(i, end_read, &landing, &mut rates),
                     ActionSpawnSpeed::NotApplied => dt,
                 }
             } else {
@@ -21643,7 +21668,10 @@ impl BattleState {
                 }
                 // Each launch due: its spirit in flight to the side's point, from where the Furnace stands now.
                 let fwd = spell::forward_dy(r.team);
-                let at = self.ents.pos[i];
+                // spawner.EVO_FURNACE_LAUNCH_POINT = client16635_start_of_tick: from its point before this tick's move. PLANT
+                // (regression) launch_from_moved_furnace: the new arm still counts from the moved one.
+                let before = self.cfg.calib.evo_furnace_launch_point == EvoFurnaceLaunchPoint::Client16635StartOfTick && cfg!(not(clash_plant = "launch_from_moved_furnace"));
+                let at = if before { self.start_point(i).unwrap_or(self.ents.pos[i]) } else { self.ents.pos[i] };
                 for (_, right) in r.launches.iter().filter(|(t, _)| *t <= tick) {
                     let side = if *right { 1 } else { -1 };
                     let point = Vec2::new(at.x + side * fwd * f.side_x, at.y - fwd * f.back_y);
@@ -22675,6 +22703,17 @@ impl BattleState {
             rates.push((e.id_of(i), pct));
         }
         step
+    }
+
+    /// spawner.SPAWN_SPEED_READ = client16635_interval_start_of_tick: the step of interval spawner `i`'s clock this tick: TICK_MS
+    /// through the buffs it carries, a slot this tick's countdown empties left out and no landing foreseen, with no
+    /// correction at Resolve; while a full-stop row or a stun holds it, as `buffed_spawn_step` has it.
+    fn interval_spawn_step(&self, i: usize) -> i32 {
+        let (e, buffs, c) = (&self.ents, &self.cfg.cards.buffs, &self.cfg.calib);
+        if e.stun_ms[i] > 0 || e.buffs_of(buffs, i).any(|d| buff_full_stop(d, c)) {
+            return c.tick_ms * e.buffed(buffs, i, Sel::SpawnSpeed, 100) / 100;
+        }
+        c.tick_ms * self.end_of_tick_spawn_pct(i, &[]) / 100
     }
 
     /// spawner.SPAWN_SPEED_READ = client16635_end_of_tick: the SpawnSpeed rows this tick will hang, foreseen before the
@@ -42900,8 +42939,8 @@ impl BattleState {
     }
 
     /// The units a landing shot set down just now (`fresh`: an Evo Furnace's launched spirit, a Hero Balloon's trooper), each
-    /// after its first update: a ground one whose own cell is water goes to the nearest land (move16402.rs `nearest_land`),
-    /// the step that update took kept. spawner.RELEASE_WATER_POINT = client16635_x_plus_1; the reference engine's rule for a
+    /// after its first update, which the rule reads: a ground one is held 250 inside the arena again and, when its own cell is
+    /// water, goes to the nearest land (move16402.rs `nearest_land`, both in one). spawner.RELEASE_WATER_POINT = client16635_x_plus_1; the reference engine's rule for a
     /// projectile's spawned character.
     // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterSpawns.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
     // (CharacterSpawns.impactSpawn; Apache-2.0, see THIRD_PARTY_NOTICES.md)
@@ -42918,9 +42957,8 @@ impl BattleState {
             let arena = &self.cfg.arena;
             let (x, y) = (self.ents.pos[i].x / K, self.ents.pos[i].y / K);
             let wet = |c: i32, r: i32| arena.cell_bits(c, r) & arena.bit_water != 0;
-            let cell = arena.cell / K;
-            if wet(x / cell, y / cell) {
-                let (lx, ly) = move16402::nearest_land(x, y, arena.cols, arena.rows, wet);
+            let (lx, ly) = move16402::nearest_land(x, y, arena.cols, arena.rows, wet);
+            if (lx, ly) != (x, y) {
                 self.ents.pos[i] = Vec2::new(lx * K, ly * K);
                 moved = true;
             }
@@ -51631,13 +51669,13 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///
 /// 20, unchanged, spawn points, spawn clocks and areas of client 16.635 (RoyaleSim 0.1.73): Calib gained
 ///    spawn_point_inset, spawner_hit_hold_start, wind_end, wind_box, evo_barrel_blow_tick, deploying_child_facing,
-///    cage_strike_clock, evo_rage_pulses, evo_rage_clock, area_newborn, circle_reach and death_blast_crown_reach (serde
-///    defaults the old arms); spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ, spawner.ICE_RELEASE_SPAWNER,
-///    combat.CAGE_CAPTIVE_SHOTS and combat.THROW_LANDING_BLOW an arm each. EvoBoard gained hold_lags (serde default empty,
-///    skipped when empty, hashed only when not empty). CageRun gained hit_ms (serde default 0, hashed only when not 0).
-///    RageAreaRun gained held (serde default false, hashed only when set). Entities gained indexed_from (serde default
-///    empty, skipped when empty, hashed only while an Evo Tesla's ring stands). A blob saved before these keeps its arms and
-///    an empty list.
+///    cage_strike_clock, evo_rage_pulses, evo_rage_clock, area_newborn, circle_reach, death_blast_crown_reach and
+///    evo_furnace_launch_point (serde defaults the old arms); spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ,
+///    spawner.ICE_RELEASE_SPAWNER, combat.CAGE_CAPTIVE_SHOTS and combat.THROW_LANDING_BLOW an arm each. EvoBoard gained
+///    hold_lags (serde default empty, skipped when empty, hashed only when not empty). CageRun gained hit_ms (serde default
+///    0, hashed only when not 0). RageAreaRun gained held (serde default false, hashed only when set). Entities gained
+///    indexed_from (serde default empty, skipped when empty, hashed only while an Evo Tesla's ring stands). A blob saved
+///    before these keeps its arms and an empty list.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -52789,6 +52827,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
     sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);
     sh.insert("spawn_point_inset".into(), serde_json::to_value(spawn_point_inset_default()).map_err(|e| e.to_string())?);
+    sh.insert("evo_furnace_launch_point".into(), serde_json::to_value(evo_furnace_launch_point_default()).map_err(|e| e.to_string())?);
     sh.insert("surge_end_without_recovery".into(), serde_json::to_value(surge_end_without_recovery_default()).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
