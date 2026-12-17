@@ -2486,6 +2486,10 @@ pub struct Calib {
     /// the default is the old arm, what a battle saved before it ran.
     #[serde(default = "cage_captive_drag_default")]
     pub cage_captive_drag: CageCaptiveDrag,
+    /// combat.CAGE_STRIKE_CLOCK (state.rs `cage_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a
+    /// battle saved before it ran.
+    #[serde(default = "cage_strike_clock_default")]
+    pub cage_strike_clock: CageStrikeClock,
     /// status.LEVEL_SET_HEAL_ORDER (the order of the heal and the rescale in the hero's level set, `level_up`). Added
     /// after SNAPSHOT_FORMAT 20; the default is the old arm, `HealThenRescale`, what a battle saved before it ran.
     #[serde(default = "level_set_heal_order_default")]
@@ -2874,6 +2878,8 @@ impl Calib {
         keep(&mut self.spawn_speed_read, SpawnSpeedRead::Client16635IntervalStartOfTick, SpawnSpeedRead::Client16635EndOfTick);
         keep(&mut self.spawner_hit_hold_start, SpawnerHitHoldStart::Client16635OneMoreStep, SpawnerHitHoldStart::HoldsAtOnce);
         keep(&mut self.ice_release_spawner, IceReleaseSpawner::Client16635RowsHeld, IceReleaseSpawner::Runs);
+        keep(&mut self.cage_strike_clock, CageStrikeClock::Client16635HitSpeed, CageStrikeClock::EveryTwentyTicks);
+        keep(&mut self.cage_captive_shots, CageCaptiveShots::Client16635HiddenTwoAfterSnap, CageCaptiveShots::Client15535BeforeShotsHiddenAfterSnap);
         keep(&mut self.deploying_child_facing, DeployingChildFacing::Client16635Parents, DeployingChildFacing::OwnForward);
         keep(&mut self.evo_barrel_blow_tick, EvoBarrelBlowTick::Client16635WithTheUnits, EvoBarrelBlowTick::TickAfterTheUnits);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
@@ -3896,6 +3902,10 @@ fn dash_stand_knock_default() -> DashStandKnock {
 
 fn cage_captive_drag_default() -> CageCaptiveDrag {
     CageCaptiveDrag::PinnedFittedShares
+}
+
+fn cage_strike_clock_default() -> CageStrikeClock {
+    CageStrikeClock::EveryTwentyTicks
 }
 
 fn level_set_heal_order_default() -> LevelSetHealOrder {
@@ -5179,6 +5189,19 @@ calib_enum!(
         /// Client 17.456: the hold sets no point, so contact moves the captive; each drag step is an eased
         /// share of its distance from the cage's pull centre at the capture, from where it stands toward the cage's point.
         Client172612006PullCentre = "client172612006_pull_centre",
+    }
+);
+calib_enum!(
+    /// combat.CAGE_STRIKE_CLOCK -- the clock an Evo Goblin Cage's blows on its captive run on (state.rs `cage_pass`,
+    /// CageRun::hit_ms)
+    CageStrikeClock {
+        /// The engine's: one blow every HitFrequency (1000 ms, 20 ticks) from the grab, whatever the cage carries.
+        EveryTwentyTicks = "fixed_ticks",
+        /// Client 16.635 (a recorded cage under a Hero Ice Wizard's slow: its blows 29 ticks apart, 35 of 50 ms a tick;
+        /// three unslowed cages 20 apart): a timer that gains a tick at the cage's own hit speed from the grab on, strikes
+        /// on the tick it is found at HitFrequency and starts over there. A cage held by a stun or a freeze stands it. On
+        /// the tables of clients before 16.635 it plays as fixed_ticks.
+        Client16635HitSpeed = "client16635_hit_speed",
     }
 );
 calib_enum!(
@@ -8804,6 +8827,11 @@ calib_enum!(
         /// Skeleton living on hidden in the cage); the tower held the captive as its target through the tick after the
         /// snap; a shot arriving later landed on nothing (sp-grab-Knight-12500-12500-s0).
         Client15535BeforeShotsHiddenAfterSnap = "client15535_before_shots_hidden_after_snap",
+        /// Client 16.635 (a recorded battle: the snap on t2690, a tower's arrow took its 173 on t2691): as
+        /// client15535_before_shots_hidden_after_snap, but the hide lands after the hits of the tick after the snap, so a shot
+        /// already flying lands on that tick too and on none after it; the enemies that hold it let go when they did. On the
+        /// tables of clients before 16.635 it plays as client15535_before_shots_hidden_after_snap.
+        Client16635HiddenTwoAfterSnap = "client16635_hidden_two_after_snap",
     }
 );
 calib_enum!(
@@ -14724,6 +14752,7 @@ impl Calib {
             timed_jump_knock: pick(&v, &["combat", "TIMED_JUMP_KNOCK", "value"], TimedJumpKnock::from_calibration_name)?,
             dash_stand_knock: pick(&v, &["combat", "DASH_STAND_KNOCK", "value"], DashStandKnock::from_calibration_name)?,
             cage_captive_drag: pick(&v, &["combat", "CAGE_CAPTIVE_DRAG", "value"], CageCaptiveDrag::from_calibration_name)?,
+            cage_strike_clock: pick(&v, &["combat", "CAGE_STRIKE_CLOCK", "value"], CageStrikeClock::from_calibration_name)?,
             level_set_heal_order: pick(&v, &["status", "LEVEL_SET_HEAL_ORDER", "value"], LevelSetHealOrder::from_calibration_name)?,
             barrage_drop_lag: pick(&v, &["spells", "BARRAGE_DROP_LAG", "value"], BarrageDropLag::from_calibration_name)?,
             fireworks_schedule: pick(&v, &["spells", "FIREWORKS_SCHEDULE", "value"], FireworksSchedule::from_calibration_name)?,
@@ -15762,6 +15791,11 @@ pub struct CageRun {
     pub d0: i32,
     pub from: Vec2,
     pub free_at: u32,
+    /// combat.CAGE_STRIKE_CLOCK = client16635_hit_speed: the ms toward its next blow (`cage_strike_step`), 0 without a
+    /// captive it has grabbed. Written under that arm alone; `default` so a battle saved before it still loads; hashed only
+    /// when not 0.
+    #[serde(default)]
+    pub hit_ms: i32,
 }
 
 impl EvoBoard {
@@ -19487,7 +19521,7 @@ impl BattleState {
         }
         // An Evo Goblin Cage starts with no captive (`cage_pass`).
         if evo.cage.is_some() {
-            self.evo.cages.push(CageRun { cage: id, captive: None, grab: 0, d0: 0, from: pos, free_at: 0 });
+            self.evo.cages.push(CageRun { cage: id, captive: None, grab: 0, d0: 0, from: pos, free_at: 0, hit_ms: 0 });
         }
         // An Evo Furnace starts with no quick spawn (`furnace_pass`).
         if evo.furnace.is_some() {
@@ -27846,6 +27880,9 @@ impl BattleState {
         let mut runs = std::mem::take(&mut self.evo.cages);
         let held: Vec<EntityId> = runs.iter().filter_map(|r| r.captive).collect();
         let mut moved = false;
+        // combat.CAGE_STRIKE_CLOCK = client16635_hit_speed: the blows run on a timer at the cage's hit speed
+        // (`cage_strike_step`). PLANT (regression) cage_strikes_fixed: the new arm still strikes every 20 ticks.
+        let by_speed = self.cfg.calib.cage_strike_clock == CageStrikeClock::Client16635HitSpeed && cfg!(not(clash_plant = "cage_strikes_fixed"));
         runs.retain(|r| self.ents.is_alive(r.cage));
         for r in runs.iter_mut() {
             let ci = r.cage.index as usize;
@@ -27895,6 +27932,7 @@ impl BattleState {
                     .map(|(_, _, j)| j);
                 let Some(j) = pick else { continue };
                 r.captive = Some(self.ents.id_of(j));
+                r.hit_ms = 0;
                 // It walks on for DragDelay and a tick more, then is grabbed where it stands.
                 #[cfg(not(clash_plant = "cage_grab_at_once"))]
                 let lag = cd.grab_delay_ms / dt + crate::card::CAGE_GRAB_LAG_TICKS;
@@ -27937,6 +27975,7 @@ impl BattleState {
                     r.d0 = (crate::fixed::isqrt(from.dist2(at)) / i64::from(K)) as i32;
                 }
                 self.ents.stun_ms[ti] = i32::MAX / 4;
+                r.hit_ms = if by_speed { self.cage_strike_step(ci) } else { 0 };
                 continue;
             }
             let k = (tick - r.grab) as i32;
@@ -27979,20 +28018,36 @@ impl BattleState {
             // combat.CAGE_CAPTIVE_SHOTS = client15535_before_shots_hidden_after_snap on the tick after it (a shot landing
             // on the snap tick still hits; the enemies that hold it as their target keep it through the next tick).
             #[cfg(not(clash_plant = "cage_hide_on_snap"))]
-            let hide_late = i32::from(self.cfg.calib.cage_captive_shots == CageCaptiveShots::Client15535BeforeShotsHiddenAfterSnap);
+            let hide_late = i32::from(self.cfg.calib.cage_captive_shots != CageCaptiveShots::AfterShotsHiddenOnSnap);
             #[cfg(clash_plant = "cage_hide_on_snap")]
             let hide_late = 0; // PLANT (regression): the new arm hides the captive on the snap tick, as the old one does.
+            // combat.CAGE_CAPTIVE_SHOTS = client16635_hidden_two_after_snap: through this tick's buffer, so it lands in Resolve
+            // after the hits. PLANT (regression) captive_hidden_at_snap_plus_1: the new arm still hides it before the shots.
+            let after_hits = self.cfg.calib.cage_captive_shots == CageCaptiveShots::Client16635HiddenTwoAfterSnap && cfg!(not(clash_plant = "captive_hidden_at_snap_plus_1"));
             if k == pause + steps + 1 + hide_late {
                 let h = crate::status::BuffHit::plain(c, cd.hide, i32::MAX / 4, 0);
-                land_buff(&mut self.ents, &cards, &self.cfg.calib, ti, &h);
+                if after_hits {
+                    self.effects.buffs.push(h);
+                } else {
+                    land_buff(&mut self.ents, &cards, &self.cfg.calib, ti, &h);
+                }
             }
             if self.ents.pos[ti] != np {
                 self.ents.pos[ti] = np;
                 moved = true;
             }
             let every = (cd.hit_ms / dt).max(1);
+            let strikes = if by_speed {
+                let due = r.hit_ms >= cd.hit_ms;
+                r.hit_ms = if due { 0 } else { r.hit_ms } + self.cage_strike_step(ci);
+                due
+            } else {
+                k >= every && k % every == 0
+            };
+            #[cfg(clash_plant = "cage_hits_never")]
+            let _ = strikes; // PLANT: the cage never strikes.
             #[cfg(not(clash_plant = "cage_hits_never"))]
-            if k >= every && k % every == 0 {
+            if strikes {
                 let dmg = cards.scaled(self.ents.card[ci], self.ents.level[ci], cd.damage).unwrap_or(cd.damage);
                 self.ents.hp[ti] -= dmg;
                 // A captive this hit kills frees the cage from this tick's cooldown.
@@ -28005,6 +28060,17 @@ impl BattleState {
         self.evo.cages = runs;
         if moved {
             self.hash.rebuild(&self.ents);
+        }
+    }
+
+    /// combat.CAGE_STRIKE_CLOCK = client16635_hit_speed: what an Evo Goblin Cage `ci`'s strike timer gains on this tick: a tick
+    /// at the hit speed its buffs compose to, nothing while a stun holds it.
+    fn cage_strike_step(&self, ci: usize) -> i32 {
+        let dt = self.cfg.calib.tick_ms.max(1);
+        if self.ents.stun_ms[ci] > 0 {
+            0
+        } else {
+            self.ents.buffed(&self.cfg.cards.buffs, ci, Sel::HitSpeed, dt).max(0)
         }
     }
 
@@ -38636,7 +38702,7 @@ impl BattleState {
         // combat.CAGE_CAPTIVE_SHOTS = client15535_before_shots_hidden_after_snap: the Evo Goblin Cages' drags and snaps
         // move their captives before the shots step (`cage_pass`), so a homing shot flies at the moved point.
         #[cfg(not(clash_plant = "cage_drag_after_shots"))]
-        let cages_first = self.cfg.calib.cage_captive_shots == CageCaptiveShots::Client15535BeforeShotsHiddenAfterSnap;
+        let cages_first = self.cfg.calib.cage_captive_shots != CageCaptiveShots::AfterShotsHiddenOnSnap;
         #[cfg(clash_plant = "cage_drag_after_shots")]
         let cages_first = false; // PLANT (regression): the new arm drags after the shots step, as the old one does.
         if cages_first && !self.evo.cages.is_empty() {
@@ -49248,6 +49314,10 @@ impl BattleState {
                     h.i32(r.from.x);
                     h.i32(r.from.y);
                     h.u32(r.free_at);
+                    if r.hit_ms != 0 {
+                        h.u32(0x4348_4954);
+                        h.u32(r.hit_ms as u32);
+                    }
                 }
             }
             // The Evo Goblin Cages' freed captives in their hold, only when there are some.
@@ -51348,10 +51418,11 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    it did. migrate_v3 runs a migrated battle at the old arm.
 ///
 /// 20, unchanged, spawn points, spawn clocks and areas of client 16.635 (RoyaleSim 0.1.73): Calib gained
-///    spawn_point_inset, spawner_hit_hold_start, wind_end, wind_box, evo_barrel_blow_tick and deploying_child_facing (serde
-///    defaults the old arms); spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ and spawner.ICE_RELEASE_SPAWNER an arm
-///    each. EvoBoard gained hold_lags (serde default empty, skipped when empty, hashed only when not empty). A blob saved
-///    before these keeps its arms and an empty list.
+///    spawn_point_inset, spawner_hit_hold_start, wind_end, wind_box, evo_barrel_blow_tick, deploying_child_facing and
+///    cage_strike_clock (serde defaults the old arms); spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ,
+///    spawner.ICE_RELEASE_SPAWNER and combat.CAGE_CAPTIVE_SHOTS an arm each. EvoBoard gained hold_lags (serde default empty,
+///    skipped when empty, hashed only when not empty). CageRun gained hit_ms (serde default 0, hashed only when not 0). A
+///    blob saved before these keeps its arms and an empty list.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -52517,6 +52588,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dash_stand_knock".into(), serde_json::to_value(DashStandKnock::StandEnds).map_err(|e| e.to_string())?);
     // combat.CAGE_CAPTIVE_DRAG: a format-3 battle ran its old arm.
     sh.insert("cage_captive_drag".into(), serde_json::to_value(CageCaptiveDrag::PinnedFittedShares).map_err(|e| e.to_string())?);
+    sh.insert("cage_strike_clock".into(), serde_json::to_value(cage_strike_clock_default()).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_HEAL_ORDER: a format-3 battle ran its old arm.
     sh.insert("level_set_heal_order".into(), serde_json::to_value(LevelSetHealOrder::HealThenRescale).map_err(|e| e.to_string())?);
     // spells.BARRAGE_DROP_LAG: a format-3 battle ran its old arm (and its table has no dropped bomb).
