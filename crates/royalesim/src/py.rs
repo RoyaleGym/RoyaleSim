@@ -1084,7 +1084,10 @@ pub fn read_names(db: &CardDb, text: &str, table: crate::state::CardTable) -> Re
             (Some(d), Some(st)) => chain_rows_of(&doc, &d.shape, st),
             _ => Vec::new(),
         });
-        out.shot_row.push(r.and_then(|r| name_at(r, &["projectile", "name"])));
+        // (a Ram Rider's rider has her card's name, whose record fires nothing: her own unit row names her bola)
+        // PLANT (tests/export_extras.rs) rider_row_unread: her shots name no row, as before.
+        let of_unit = unit.filter(|_| !cfg!(clash_plant = "rider_row_unread")).and_then(|u| name_at(u, &["projectile", "name"]));
+        out.shot_row.push(r.and_then(|r| name_at(r, &["projectile", "name"])).or(of_unit));
         out.spell_rows.push(r.filter(|r| r.get("kind").and_then(|k| k.as_str()) == Some("spell")).map(|r| SpellRows {
             flight: name_at(r, &["projectile", "name"]),
             roll: name_at(r, &["projectile", "spawn_projectile", "name"]),

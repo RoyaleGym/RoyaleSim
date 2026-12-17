@@ -373,6 +373,9 @@ pub struct ObjTag {
 pub struct ShotShown {
     pub from: Vec2,
     pub up: i32,
+    /// The height of its target when it was last aimed at, which a shot keeps once its target is gone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aimed: Option<i32>,
     /// On a shot a Deflect sent back: the flight it was caught on, which gives the height it starts back from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub caught: Option<CaughtFlight>,
@@ -3555,6 +3558,7 @@ pub fn step_projectiles(
                         shown: p.tag.shown.zip(p.firer_card).map(|(s, card)| ShotShown {
                             from: back_from,
                             up: 0,
+                            aimed: None,
                             caught: Some(CaughtFlight { from: s.from, up: s.up, aim: p.aim, card, seq: p.tag.seq, custom: p.tag.custom }),
                         }),
                         ..ObjTag::OTHER

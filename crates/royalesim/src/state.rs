@@ -51112,7 +51112,7 @@ pub struct ThrowShown {
 }
 
 /// WHAT A READER IS SHOWN OF A UNIT'S HEIGHT, AND NO RULE MAY READ (state/extras/heights.rs alone does): kept while a unit
-/// is, or may next be, off its own height. The client shows a step's height one tick after the step, so the height a unit
+/// is, or may next be, off its own height. The height of a step shows one tick after the step, so the height a unit
 /// shows on the tick it lands cannot be read off the battle any more. Like the rest of `ReadTags` it is in no state hash.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct UnitShown {

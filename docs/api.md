@@ -164,7 +164,7 @@ deploy stops it. Positions are in the same units and the same frame as the plain
 | `hit_speed_ms`, `load_time_ms` | the unit's attack cycle and load time as they stand now, without its buffs |
 | `attack_step_ms` | what `attack_ms` gains on a tick it runs: 50, through its buffs (0 frozen) |
 | `hit_ticks` | ticks until the swing under way hits; 0 with none under way and when its target is gone. It goes by the attack step of now, so a strong slow can make it far longer than the slow lasts: compare it with the time left on the slowing entry in `buff_rows` |
-| `buff_rows` | one `BUFF_ROW_FIELDS` list per entry of `buffs`: the buff's own name, never joined with another's, its milliseconds left (0 for a buff with no clock), and for a buff that pulses the milliseconds to its next pulse and the hitpoints that pulse takes (gives, when negative) |
+| `buff_rows` | one `BUFF_ROW_FIELDS` list per entry of `buffs`: the buff's own name, never joined with another's, its milliseconds left (0 for a buff with no clock; from 900,000 up it lasts as long as its source, such as a Hero Ice Wizard's cube), and for a buff that pulses the milliseconds to its next pulse and the hitpoints that pulse takes (gives, when negative) |
 | `next_unit_ms` | until it next puts a unit or a wave down, its deploy included, for every unit that spawns (a Goblin Hut and an Evo Witch too); the clock takes `spawn_speed_pct` percent of a tick's 50 ms off it a tick |
 | `spawner_state` | `SPAWNER_STATES`, a Goblin Hut's: its clock runs to a first look, it sleeps until an enemy comes, or it is awake |
 | `payout_ms` | until an Elixir Collector pays, its clock running as `next_unit_ms`'s does |
@@ -193,7 +193,8 @@ deploy stops it. Positions are in the same units and the same frame as the plain
 `uid`, its firer's (`firer_uid`, kept once the firer is gone) and the shot it was made from (`parent_uid`), its `level` and
 `kind` (`PROJECTILE_KINDS`), what it deals to the unit it flies at (`damage`), to a troop or a building (`unit_damage`) and to
 a crown tower (`crown_damage`), a straight shot's `reach`, its `speed`, `ticks_flown`, `ticks_left` until it lands, the
-`hops_left` of a chain, the buff it hangs (`buff_row`, `buff_ms`), `z` and `vz`. `exact` is 1 when `ticks_left` is fixed; for a
+`hops_left` of a chain (255 for an Evo Electro Dragon's, which is endless until he fires a new shot; it then reads 0 and ends
+where the hop in flight lands), the buff it hangs (`buff_row`, `buff_ms`), `z` and `vz`. `exact` is 1 when `ticks_left` is fixed; for a
 shot that follows a troop it is 0, and the ticks are to where the troop stands now.
 
 A spell row goes on with `SPELL_EXTRA_FIELDS`: its `uid`, the unit it rides on (`owner_uid`), `left_ticks` until it is gone,
@@ -212,9 +213,11 @@ of, or itself. An evolution's and a hero form's unit name the plain card's, and 
 hero puts beside itself (a turret, a mount, a flag) is a unit of its own.
 
 **Heights.** The battle is played on the ground plane, and no rule reads a height. `z` is worked out from what is under way, by
-the game's own laws, which were checked against recorded battles tick by tick. A flier stands at its own height. A leap, a
+the laws the game's data gives. Shots and spells in flight were measured against the client (17.456). Units were not: the
+client's own height of a unit has not been read. Their heights equal, in 99.99 % of readings, those of another engine that replays recorded 16.635 battles
+exactly in position and hitpoints. A flier stands at its own height. A leap, a
 Mega Knight's dash, an uppercut, a slap, a Hero Wizard's lift, a falling Royal Hog and a flier the Vines or a net hold down
-each move a unit as they do in the game. 0 is the ground, and a knocked ground unit's last steps go below it, so a negative
+each move a unit up or down. 0 is the ground, and a knocked ground unit's last steps go below it, so a negative
 `z` is a height like any other. A shot flies from its firer's height to its target's. One case is not known: a unit a
 Barbarian King pulls keeps its own height, since how it rises has not been measured. On the 15.535 and 16.402 card tables a
 shot's `z` and `vz` are null, and so are a thrown spell's and a roll's (and on 16.402 a cast spell's), because those tables do
@@ -226,13 +229,14 @@ Miner or a Goblin Drill under ground will come up (`dest_x`, `dest_y`); the row 
 sees on the board (`souls`, `quest_count`, `charges`, `special_ms`, `special_count`, `next_unit_ms` and their like), `effect_ticks`,
 and the `queued`, `scheduled` and `split` areas.
 
-**Columns to read in place of older ones.** Four plain values are kept as they are, and an extra column has the right one:
+**Columns to read in place of older ones.** Five plain values are kept as they are, and an extra column has the right one:
 
 - `charge` of an Evo Inferno Dragon follows the plain dragon's ramp: read `stage` and `stage_left`;
 - the ability bits of `status_flags` miss some runs (a Hero Electro Wizard's surge, Goblinstein's tether, a Little Prince's
   guard, a Barbarian King's pull, a pressed flag or tomb, a standing ice cube): read `ability_phase`;
 - `stun_ticks` and the milliseconds in `buffs` show a very large number for a buff with no clock (a cage's captive): read
   `held_state` and `buff_rows`;
+- `spawn_ms` of an Evo Witch counts from 300,000: read `next_unit_ms`;
 - `stun_ticks` counts a hero's own cast as a stun: `cast_ticks` is the part of it that is.
 
 RoyaleGym 0.1.30 and later check every column the engine names when a `RustEngine` is built, with the extra columns on or

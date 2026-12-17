@@ -157,7 +157,8 @@ row! {
     /// applied again.
     row: Option<String>,
     /// Ms left, as `buffs`; 0 for a buff with no clock, which lasts until something takes it off (a unit's own idle buff, a
-    /// captive's, a unit waiting under its tomb).
+    /// captive's, a unit waiting under its tomb). Near 999,999 stands for as long as its source lasts: the freeze of a Hero
+    /// Ice Wizard's cube (it ends with the cube) and an Evo Skeleton Army's Spectral.
     ms: i64,
     /// Ms until its next pulse of damage or healing (its tick is ceil(pulse_ms / tick_ms) ticks off), 0 when it does not
     /// pulse. A pulse past the buff's end does not come.
@@ -342,7 +343,8 @@ row! {
     /// 1 when `ticks_left` is fixed: it flies to a point, or at a building or a tower. 0 for a homing shot at a troop:
     /// `ticks_left` is to where the troop stands now, so it is right when the troop stands still and moves with it.
     exact: i64,
-    /// The hops or bounces it has left after this flight.
+    /// The hops or bounces it has left after this flight. 255 stands for endless: an Evo Electro Dragon's chain, which does not
+    /// count down. It reads 0 once he fires a new shot, and that chain ends where the hop in flight lands.
     hops_left: i64,
     /// The buff it hangs where it lands, by its row's name; null for none.
     buff_row: Option<String>,
@@ -389,7 +391,7 @@ row! {
     left_ticks: i64,
     /// Ticks until it next does something: a flight lands or lets its units go, an area applies its hit, a strike falls, a
     /// Graveyard puts its next Skeleton down, a bottle breaks. 1 for a roll, which hits what it passes on every tick. 0 when
-    /// nothing more comes.
+    /// nothing more comes. The freeze round a Hero Ice Wizard's cube reads near 20,000: it has no next effect.
     effect_ticks: i64,
     /// The radius its hit reaches, subtiles (to a unit's edge); 0 for a roll and for an object that hits nothing.
     radius: i64,
@@ -407,7 +409,7 @@ row! {
     hits_left: i64,
     /// The buff it hangs, by its row's name; null for none.
     buff_row: Option<String>,
-    /// For how long one application hangs it, ms.
+    /// For how long one application hangs it, ms. 999,999, that freeze's, stands for as long as the cube lasts.
     buff_ms: i64,
     /// Every arrow of a volley in the air, ARROW_FIELDS each; [] for every other object. The plain row gives the first
     /// one's point alone.

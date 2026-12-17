@@ -1,16 +1,20 @@
 //! HOW HIGH A UNIT, A SHOT AND A FLYING SPELL STAND (`z` and `vz` of `Battle.state_json(extra=True)`, state/extras.rs), in
 //! native units (1000 a tile), 0 on the ground. The battle is played on the ground plane, and NO RULE READS ONE OF THESE.
-//! Each is worked out by the client's own law for it, and compared with recorded battles' heights tick by tick.
+//! Each is worked out by the law the game's rows and a second engine of the game give for it.
+//!
+//! WHAT EACH HAS BEEN HELD AGAINST. SHOTS AND SPELLS IN FLIGHT: the client's own heights on 17.456, in 45 battles run on the client
+//! itself. UNITS: no reading of the client's own gives one. They equal, in 99.99 % of readings, those of a second engine that replays recorded 16.635
+//! battles exactly in position and hitpoints; of the client there is only what the height of a shot says of the unit it flies at.
 //!
 //! `vz` is what `z` gains over the next tick by the same law. `z` goes below 0 for the last steps of a knocked ground unit.
 //!
 //! WHAT IS KEPT FOR IT, and for it alone (in no state hash, saved as optional fields): where a shot was launched and how high
 //! its firer stood (combat.rs `ShotShown`), the same of a thrown trooper (state.rs `ThrowShown`), and the height a unit shows while it is off its own (state.rs `UnitShown`): the
-//! client shows a step's height one tick after the step. A battle loaded from a save made before RoyaleSim 0.1.73 has
+//! height of a step shows one tick after the step. A battle loaded from a save made before RoyaleSim 0.1.73 has
 //! neither for what was under way: a unit shows its own height until a tick has run, and a shot's time in flight is counted
 //! in its steps until it is gone.
 //!
-//! WHERE THE VALUE IS NOT KNOWN TO BE THE CLIENT'S: a unit a Barbarian King pulls keeps its own height, since how it rises is
+//! NOT KNOWN AT ALL: a unit a Barbarian King pulls keeps its own height, since how it rises is
 //! not known.
 use super::*;
 use crate::fixed::SUBTILE_PER_MILLITILE as K;
@@ -27,7 +31,7 @@ pub struct FlightRow {
     pub aim: i64,
     /// Gravity.
     pub gravity: i64,
-    /// The card table's client carries no such columns: the height is not available.
+    /// The card table carries no such columns: the height is not available.
     pub absent: bool,
 }
 
@@ -316,9 +320,10 @@ impl BattleState {
             }
             let by = if p.tag.parent_uid.is_some() { p.chain.as_ref().and_then(|c| c.hit.iter().rev().find(|h| **h != p.target)).copied() } else { p.firer };
             let up = by.filter(|b| self.ents.holds(*b)).map_or(0, |b| self.stands(b));
-            let shown = combat::ShotShown { from: p.pos, up: up as i32, caught: None };
+            let shown = combat::ShotShown { from: p.pos, up: up as i32, aimed: None, caught: None };
             self.projectiles[k].tag.shown = Some(shown);
         }
+        self.note_aims();
         // a trooper on the tick it leaves its hero
         if !self.throws.is_empty() || !self.read_tags.throws_shown.is_empty() {
             let mut kept = std::mem::take(&mut self.read_tags.throws_shown);
@@ -333,12 +338,27 @@ impl BattleState {
         }
     }
 
+    /// THE HEIGHT EACH SHOT WAS LAST AIMED AT (`ShotShown::aimed`): its target's, while that lives. Measured on client 17.456:
+    /// the three shots in flight at a target that died off its row's height flew on to the height it had, not to its row's.
+    pub(in crate::state) fn note_aims(&mut self) {
+        for k in 0..self.projectiles.len() {
+            let t = self.projectiles[k].target;
+            if self.projectiles[k].tag.shown.is_some() && self.ents.is_alive(t) {
+                let at = self.stands(t) as i32;
+                if let Some(s) = self.projectiles[k].tag.shown.as_mut() {
+                    s.aimed = Some(at);
+                }
+            }
+        }
+    }
+
     /// The height unit `id` shows now, dead or alive, while its slot holds it.
     fn stands(&self, id: EntityId) -> i64 {
         self.shown_of(id).map_or_else(|| self.own_height(id.index as usize), |s| i64::from(s.z))
     }
 
-    /// The height a shot flies at for unit `id`: its own, its row's once it is gone, the ground once its slot is another's.
+    /// The height a shot flies at for unit `id`: its own, its row's once it is gone, the ground once its slot is another's
+    /// (a shot keeps the height it was last aimed at: `note_aims`).
     fn aimed_height(&self, id: EntityId) -> i64 {
         if self.ents.is_alive(id) {
             self.stands(id)
@@ -400,7 +420,9 @@ impl BattleState {
         } else if p.fixed {
             f.constant
         } else {
-            self.aimed_height(p.target)
+            // PLANT (tests/export_extras.rs) aimed_height_unkept: a shot whose target is gone flies at its row's height, or the ground.
+            let kept = shown.and_then(|s| s.aimed).filter(|_| !self.ents.is_alive(p.target) && !cfg!(clash_plant = "aimed_height_unkept"));
+            kept.map_or_else(|| self.aimed_height(p.target), i64::from)
         };
         let waits = p.chain.as_ref().is_some_and(|c| c.wait > 0) || p.straight.as_ref().is_some_and(|s| s.hold > 0);
         if waits || p.straight.as_ref().is_some_and(|s| s.period > 0) {
@@ -524,9 +546,9 @@ impl BattleState {
 mod tests {
     use super::*;
 
-    /// A recorded Hog Rider's leap, a Mega Knight's dash, an uppercut and a slap (client 16.635), the height of every tick.
+    /// A Hog Rider's leap, a Mega Knight's dash, an uppercut and a slap, the height of every tick as the second engine has it.
     #[test]
-    fn the_laws_give_the_recorded_heights() {
+    fn the_laws_give_the_reference_heights() {
         let dash: Vec<i64> = (0..=16).map(|k| timed_dash(k * 50, 800, 3000)).collect();
         assert_eq!(dash, [0, 500, 1000, 1500, 2000, 2250, 2500, 2750, 3000, 2750, 2500, 2250, 2000, 1500, 1000, 500, 0]);
         let thrown: Vec<i64> = (1..=19).map(|n| knock(8000, 900, 50, n).unwrap()).collect();

@@ -20,7 +20,8 @@
 //!   6. a unit the Hero Knight's taunt holds says so: the hero, the ticks left, the buff row; a Giant, whom no taunt turns,
 //!      does not;
 //!   7. the flight columns carry the hero form rows (ProjectileStartZ, Gravity);
-//!   8. a crown tower's arrow flies at the heights two recorded ones had, at a ground unit and at a flier that stood still.
+//!   8. a crown tower's arrow flies at the heights a second engine's has in two recorded battles, at a ground unit and at a
+//!      flier that stood still.
 //!
 //! Plants (`clash_plant`), each turning its items red:
 //!   - shot_row_by_card (combat.rs `ObjTag::fired`) -> 1 (the Princess, the Evo Princess, the Evo Archer, the Hero
@@ -708,7 +709,7 @@ fn arrow_at(team: Team, unit: &str, at: (i32, i32), tower: (i32, i32)) -> Vec<(i
     out
 }
 
-/// The same arrow: each height equal, each point within 50 (the recorded target walks, the scene's is put back on its point).
+/// The same arrow: each height equal, each point within 50 (there the target walks, the scene's is put back on its point).
 fn same_arrow(ours: &[(i32, i32, i64)], recorded: &[(i32, i32, i64)]) {
     let heights = |a: &[(i32, i32, i64)]| a.iter().map(|p| p.2).collect::<Vec<_>>();
     assert_eq!(heights(ours), heights(recorded), "{ours:?}");
@@ -716,8 +717,8 @@ fn same_arrow(ours: &[(i32, i32, i64)], recorded: &[(i32, i32, i64)]) {
 }
 
 #[test]
-fn a_tower_arrow_flies_at_the_heights_recorded_ones_had() {
-    // client 16.635: an Elite Barbarian at (10775, 12264) and a Minion Giant, 3000 high, at (16312, 20046)
+fn a_tower_arrow_flies_as_high_as_it_should() {
+    // an Elite Barbarian at (10775, 12264) and a Minion Giant, 3000 high, at (16312, 20046)
     let ground = [
         (14338, 6751, 3000), (14013, 7254, 3000), (13688, 7757, 2970), (13363, 8260, 2880), (13038, 8763, 2730), (12713, 9266, 2520),
         (12388, 9770, 2250), (12063, 10273, 1920), (11738, 10776, 1530), (11412, 11279, 1080), (11087, 11782, 570),

@@ -35,10 +35,11 @@
 //!  17. what is coming down has a countdown, and what it becomes stands there then -- area_unlisted;
 //!  18. refill_ms and ability_windows -- refill_unread;
 //!  19. the base of every unit type -- bases_by_forms_alone;
-//!  20. z and vz: a flier at its height, a leap and a dash by the recorded heights of theirs, a thrown unit, a flier the Vines
-//!      and a net hold down, a Fireball and its arc, a volley's arrows and an Evo Cannon's bombs by their recorded heights;
+//!  20. z and vz: a flier at its height, a leap, a dash, a thrown unit and a flier the Vines
+//!      and a net hold down, a Fireball and its arc, a volley's arrows and an Evo Cannon's bombs, the units against the
+//!      heights of a second engine, the shots against ones the 17.456 client shows too;
 //!      z always goes where vz said -- heights_of_rows_alone; a table that does not say how its shots fly
-//!      gives null for them -- missing_heights_read;
+//!      gives null for them; a shot keeps the height its target had when it went -- missing_heights_read, aimed_height_unkept; a bola and a hook -- rider_row_unread;
 //!  21. what is kept for a reader alone moves nothing: a battle with it and one without it play on to the same hashes;
 //!  22. reach, radius and a roll's box against what is hit and what is not, a chain's hops, an object's strikes left and the
 //!      unit it rides on, and the tiebreak through its states -- shot_reach_off, spell_radius_off, roll_box_square, hops_unread,
@@ -1309,13 +1310,13 @@ fn a_unit_stands_as_high_as_it_says() {
     let mut s = scene(T635, &[("BabyDragon", 0)]);
     let id = put(&mut s, Team::Blue, "BabyDragon", 9000, 5000);
     assert_eq!(heights(&mut s, id, 20, "a flier", |_| {}), vec![3500; 20]);
-    // a Hog Rider over the river: up and down as a recorded one
+    // a Hog Rider over the river
     let mut s = scene(T635, &[("HogRider", 0)]);
     let id = put(&mut s, Team::Blue, "HogRider", 9500, 12500);
     let z = off(&heights(&mut s, id, 120, "the Hog Rider", |_| {}), 0);
     assert!(z.len() >= 10 && z[..4] == [500, 1000, 1500, 1750] && z[z.len() - 3..] == [1750, 1500, 1000], "{z:?}");
     assert!((2500..=4000).contains(z.iter().max().unwrap()), "{z:?}");
-    // a Mega Knight's dash: every recorded one is the same
+    // a Mega Knight's dash
     let mut s = scene(T635, &[("MegaKnight", 0), ("Giant", 0)]);
     let id = put(&mut s, Team::Blue, "MegaKnight", 9000, 7000);
     let foe = put(&mut s, Team::Red, "Giant", 9000, 12500);
@@ -1330,14 +1331,14 @@ fn a_unit_stands_as_high_as_it_says() {
         s.debug_set_hp(foe, full);
     });
     let up = z.iter().position(|v| *v > 0).expect("he throws it");
-    // its last step goes below the ground, as the client's does
+    // its last step goes below the ground, as the second engine's does
     assert_eq!(z[up..up + 20], [1687, 3178, 4474, 5575, 6480, 7190, 7705, 8024, 8148, 8060, 7776, 7297, 6623, 5753, 4688, 3428, 1972, 321, -1543, 0]);
     // the Vines hold a flier on the ground
     let mut s = scene(T635, &[("Vines", 0), ("BabyDragon", 0)]);
     let id = put(&mut s, Team::Red, "BabyDragon", 9000, 12000);
     s.spawn_unit(Team::Blue, "Vines", n(9000, 12000), None).unwrap();
     let z = heights(&mut s, id, 120, "the caught Baby Dragon", |_| {});
-    assert_eq!(off(&z, 3500), vec![0; 40], "40 ticks, as every recorded catch");
+    assert_eq!(off(&z, 3500), vec![0; 40], "40 ticks");
     // and so does an Evo Hunter's net, which lets it down and up again over four ticks
     let mut s = scene(T635, &[("Hunter", FORM_EVOLUTION), ("ElectroDragon", 0)]);
     let by = played(&mut s, Team::Blue, "Hunter_EV1", 9000, 9000);
@@ -1352,7 +1353,7 @@ fn a_unit_stands_as_high_as_it_says() {
     let mut want = vec![2625, 1750, 875];
     want.extend([0; 54]);
     want.extend([875, 1750, 2625, 3500]);
-    assert_eq!(z[a..a + want.len()], want[..], "as every recorded one");
+    assert_eq!(z[a..a + want.len()], want[..], "down and up again by quarters, as the client's shots at a netted unit say too");
 }
 
 #[test]
@@ -1378,6 +1379,98 @@ fn a_fireball_flies_the_arc_it_says() {
     assert!(z.len() > 25 && z[0] >= 4200, "{z:?}");
     let t = z.iter().enumerate().max_by_key(|q| q.1).unwrap().0;
     assert!((z.len() / 3..z.len() * 2 / 3).contains(&t), "its top is in the middle: {z:?}");
+}
+
+#[test]
+fn a_bola_and_a_hook_fly_as_high_as_they_should() {
+    // a RamRiderBola leaves from its row's ConstantHeight, 3000
+    let mut s = scene(T635, &[("RamRider", 0), ("Giant", 0)]);
+    let reads = royalesim::py::read_names(s.cards(), &CardDb::table_text(T635).expect("the table").0, T635).expect("the reads");
+    played(&mut s, Team::Blue, "RamRider", 9000, 9000);
+    put(&mut s, Team::Red, "Giant", 9000, 13500);
+    let mut first = None;
+    for _ in 0..120 {
+        s.tick();
+        if let Some(p) = s.projectiles().iter().find(|p| p.firer_card.is_some_and(|c| s.cards().get(c).unit_name == "RamRider")) {
+            first = Some(s.shot_heights(p, &reads.shot_flight(p)));
+            break;
+        }
+    }
+    let (start, z, _) = first.expect("she throws it");
+    assert_eq!((start, z), (3000, 3000));
+    // a Fisherman's hook: its flight counts from where it appears, 450 for its first two ticks (client 17.456)
+    let mut s = scene(T635, &[("Fisherman", 0), ("Giant", 0)]);
+    let id = put(&mut s, Team::Blue, "Fisherman", 13307, 8084);
+    let foe = put(&mut s, Team::Red, "Giant", 14709, 13889);
+    let mut seen = Vec::new();
+    for _ in 0..80 {
+        hold(&mut s, id, 13307, 8084);
+        hold(&mut s, foe, 14709, 13889);
+        s.tick();
+        if let Some(k) = s.projectiles().iter().position(|p| p.hook == Some(id)) {
+            seen.push(s.shot_extras(k, &FlightRow { start: 450, ..FlightRow::default() }).unwrap().z.unwrap());
+        }
+    }
+    assert_eq!(seen[..6], [450, 450, 375, 300, 225, 150], "{seen:?}");
+}
+
+#[test]
+fn a_shot_flies_on_at_the_height_of_a_target_that_is_gone() {
+    let mut s = scene(T635, &[("Musketeer", 0), ("BabyDragon", 0)]);
+    let id = put(&mut s, Team::Blue, "Musketeer", 9000, 12000);
+    let foe = put(&mut s, Team::Red, "BabyDragon", 9000, 18000);
+    let f = FlightRow { start: 450, ..FlightRow::default() };
+    let shot = |s: &BattleState| s.projectiles().iter().position(|p| p.firer == Some(id)).map(|k| s.shot_extras(k, &f).unwrap());
+    for _ in 0..80 {
+        hold(&mut s, foe, 9000, 18000);
+        s.tick();
+        if shot(&s).is_some() {
+            break;
+        }
+    }
+    s.tick();
+    let mut last = shot(&s).expect("it flies");
+    assert!(last.ticks_left >= 3, "{last:?}");
+    s.debug_set_hp(foe, 0);
+    s.tick();
+    assert!(!lives(&s, foe));
+    // its slot goes to a unit on the ground
+    let next = put(&mut s, Team::Red, "Knight", 3500, 22000);
+    assert_eq!(next.index, foe.index);
+    let mut flew = 0;
+    while let Some(e) = shot(&s).filter(|e| e.uid == last.uid) {
+        assert_eq!(e.z.unwrap(), last.z.unwrap() + last.vz.unwrap());
+        (last, flew) = (e, flew + 1);
+        s.tick();
+    }
+    assert!(flew >= 2 && last.z.unwrap() + last.vz.unwrap() == 3500, "{flew} {last:?}");
+    // and at the ground at a flier the Vines held there as it died, whatever its row says
+    let mut s = scene(T635, &[("Musketeer", 0), ("BabyDragon", 0), ("Vines", 0)]);
+    let id = put(&mut s, Team::Blue, "Musketeer", 9000, 12000);
+    let foe = put(&mut s, Team::Red, "BabyDragon", 9000, 18000);
+    s.spawn_unit(Team::Blue, "Vines", n(9000, 18000), None).unwrap();
+    let shot = |s: &BattleState| s.projectiles().iter().position(|p| p.firer == Some(id)).map(|k| s.shot_extras(k, &f).unwrap());
+    let mut flying = None;
+    for _ in 0..120 {
+        hold(&mut s, foe, 9000, 18000);
+        hold(&mut s, id, 9000, 12000);
+        s.tick();
+        flying = shot(&s).filter(|e| e.ticks_left >= 3 && x(&s, foe).grounded_ms > 400 && x(&s, foe).z == 0);
+        if flying.is_some() {
+            break;
+        }
+    }
+    let uid = flying.expect("a shot at it on the ground").uid;
+    s.debug_set_hp(foe, 0);
+    let mut end = None;
+    for _ in 0..20 {
+        s.tick();
+        match shot(&s).filter(|e| e.uid == uid) {
+            Some(e) => end = Some(e.z.unwrap() + e.vz.unwrap()),
+            None => break,
+        }
+    }
+    assert_eq!(end, Some(0));
 }
 
 #[test]
@@ -1415,8 +1508,8 @@ fn heights_are_null_only_where_the_table_does_not_say_how_a_thing_flies() {
 }
 
 #[test]
-fn arrows_bombs_and_bolts_stand_as_high_as_recorded_ones() {
-    // client 16.635: a red volley at (5500, 12500), every arrow of a wave at one height; ArrowsSpell's Gravity is 50
+fn arrows_bombs_and_bolts_stand_as_high_as_they_should() {
+    // a red volley at (5500, 12500), every arrow of a wave at one height; ArrowsSpell's Gravity is 50
     let f = FlightRow { gravity: 50, ..FlightRow::default() };
     let mut s = scene(T635, &[("Arrows", 0)]);
     s.spawn_unit(Team::Red, "Arrows", n(5500, 12500), None).unwrap();
