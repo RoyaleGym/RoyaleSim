@@ -29,7 +29,7 @@ fn dash(arm: DashOffsetDecay) -> Vec<(i32, (i32, i32))> {
     let at = n(9250, 13250);
     let bandit = s.scenario_spawn_now(Team::Blue, "Assassin", n(9250, 7750), None).expect("the Bandit");
     let giant = s.scenario_spawn_now(Team::Red, "Giant", at, None).expect("the Giant");
-    let mut step = |s: &mut BattleState| {
+    let step = |s: &mut BattleState| {
         assert!(s.debug_set_pos(giant, at) && s.debug_set_hp(giant, 3000));
         let p = s.entity(bandit).expect("the Bandit").pos;
         s.tick();

@@ -1,0 +1,134 @@
+//! The first steps of three heroes out of what held them, on client 16.635's table.
+//!
+//! WHAT IS PINNED:
+//!   1. combat.SIEGE_END_STEP = client16635_stands: a Hero Bowler who walked through his siege stands on the tick it ends and
+//!      walks on the next;
+//!   2. pathfinding.SLAP_RELEASE = client16635_dropped: a Hero Giant holds no route through his slap's hold, and plans afresh on
+//!      the first tick he walks;
+//!   3. combat.DASH_CHAIN_END = client16635_one_tick_less: a Golden Knight's first swing after his chain comes a tick earlier.
+//!
+//! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test hero_first_steps`):
+//! `siege_end_walks` (1), `slap_keeps_route` (2), `chain_rests_two` (3).
+#![allow(unexpected_cfgs)]
+mod common;
+
+use common::*;
+use royalesim::card::FORM_HERO;
+use royalesim::entity::AttackPhase;
+use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, DashChainEnd, SiegeEndStep, SlapRelease};
+use royalesim::{EntityId, Team};
+
+fn n(x: i32, y: i32) -> Vec2 {
+    Vec2::new(x * K, y * K)
+}
+
+/// A battle on the 16.635 table whose Blue holds `card` first in its deck, as a hero when `form`, with `unit` on (3500, 9000) and
+/// deployed, Blue's towers but the King gone.
+fn battle(edit: impl FnOnce(&mut BattleConfig), card: &str, form: u8, unit: &str) -> (BattleState, EntityId) {
+    let mut cfg = config_16635();
+    edit(&mut cfg);
+    let deck: Vec<String> = [card, "Knight", "Archers", "Skeletons", "Musketeer", "Minions", "Fireball", "Zap"].iter().map(|c| c.to_string()).collect();
+    cfg.decks = [deck.clone(), deck];
+    cfg.forms = [vec![form, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
+    let mut s = BattleState::try_new(7, cfg).unwrap_or_else(|e| panic!("the deck does not load: {e}"));
+    past_deploy_lockout(&mut s);
+    s.scenario_set_elixir_milli(Team::Blue, 10_000);
+    for k in [1, 2] {
+        s.scenario_set_tower_hp(Team::Blue, k, 0).expect("a Blue tower");
+    }
+    s.spawn_unit(Team::Blue, unit, n(3500, 9000), None).expect("the hero");
+    s.tick();
+    let hero = find_live(&s, Team::Blue, unit)[0].id;
+    for _ in 0..40 {
+        s.tick();
+    }
+    s.scenario_set_elixir_milli(Team::Blue, 10_000);
+    (s, hero)
+}
+
+/// The ticks after the press on which a Hero Bowler alone on his lane next stepped 30 or more, past his siege's start.
+fn bowlers_walk(arm: SiegeEndStep) -> u32 {
+    let (mut s, hero) = battle(|c| c.calib.siege_end_step = arm, "Bowler", FORM_HERO, "Bowler_hero");
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    let mut slow = false;
+    for k in 1..260 {
+        let p = s.entity(hero).expect("the hero").pos;
+        s.tick();
+        let step = s.entity(hero).expect("the hero").pos.dist(p) / K;
+        slow |= step < 15 && k > 20;
+        if slow && step >= 30 {
+            return k;
+        }
+    }
+    panic!("{arm:?}: the scene drifted: he never walked again");
+}
+
+/// (1) Plant: siege_end_walks.
+#[test]
+fn a_hero_bowler_on_his_walk_stands_on_the_tick_his_siege_ends() {
+    assert_eq!(bowlers_walk(SiegeEndStep::Client16635Stands), bowlers_walk(SiegeEndStep::Walks) + 1);
+}
+
+/// Through the hold of a Hero Giant's slap on a Knight beside him: the ticks he stood with a route and without one, and whether he
+/// walked on after it.
+fn giants_hold(arm: SlapRelease) -> (u32, u32, bool) {
+    let (mut s, hero) = battle(|c| c.calib.slap_release = arm, "Giant", FORM_HERO, "Giant_hero");
+    let at = s.entity(hero).expect("the Giant").pos.add(n(2500, 0));
+    s.scenario_spawn_now(Team::Red, "Knight", at, None).expect("a red Knight");
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    let (mut with, mut without) = (0, 0);
+    for _ in 0..40 {
+        s.tick();
+        let e = s.entity(hero).expect("the Giant");
+        match (e.stun_ms > 0, e.route.is_empty()) {
+            (true, false) => with += 1,
+            (true, true) => without += 1,
+            (false, r) if with + without > 5 => return (with, without, !r),
+            _ => {}
+        }
+    }
+    panic!("{arm:?}: the scene drifted: no slap");
+}
+
+/// (2) Plant: slap_keeps_route.
+#[test]
+fn a_hero_giants_slap_drops_his_route() {
+    let (with, without, walks) = giants_hold(SlapRelease::Client16635Dropped);
+    assert!(with == 0 && without > 10 && walks, "dropped: {with} ticks with a route, {without} without, and then he plans: {walks}");
+    let (with, without, walks) = giants_hold(SlapRelease::RouteKept);
+    assert!(with > 10 && without == 0 && walks, "route_kept: {with} with, {without} without");
+}
+
+/// The ticks from the press to a Golden Knight's first swing at the Giant his one dash struck.
+fn knights_swing(arm: DashChainEnd) -> u32 {
+    let (mut s, hero) = battle(|c| c.calib.dash_chain_end = arm, "GoldenKnight", 0, "GoldenKnight");
+    let at = s.entity(hero).expect("the Golden Knight").pos.add(n(0, 4500));
+    let giant = s.scenario_spawn_now(Team::Red, "Giant", at, None).expect("a red Giant");
+    s.tick();
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    for k in 1..60 {
+        assert!(s.debug_set_pos(giant, at));
+        s.tick();
+        let e = s.entity(hero).expect("the Golden Knight");
+        if e.attack_phase != AttackPhase::Idle {
+            return k;
+        }
+    }
+    panic!("{arm:?}: the scene drifted: he never swung");
+}
+
+/// (3) Plant: chain_rests_two.
+#[test]
+fn a_golden_knight_swings_two_ticks_after_his_chain() {
+    assert_eq!(knights_swing(DashChainEnd::Client16635OneTickLess) + 1, knights_swing(DashChainEnd::ClientNoTargetTwoTicks));
+}
+
+#[test]
+fn the_arms_ship_for_client_16635_and_newer() {
+    let mut c = Calib::shipped();
+    assert!(c.siege_end_stands() && c.slap_drops_route() && c.dash_chain_end == DashChainEnd::Client16635OneTickLess);
+    c.card_table = CardTable::Client15535;
+    c.older_tables_keep_their_arms();
+    assert!(!c.siege_end_stands() && !c.slap_drops_route() && c.dash_chain_end == DashChainEnd::ClientNoTargetTwoTicks);
+}

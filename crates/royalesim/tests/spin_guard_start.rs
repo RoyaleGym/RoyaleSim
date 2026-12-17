@@ -218,5 +218,9 @@ fn the_pick_is_saved_loaded_and_hashed() {
 fn the_arms_are_read_by_their_ledger_names() {
     assert_eq!(SpinGuardStart::from_calibration_name("client172612006_on_pick"), Some(NEW));
     assert_eq!(SpinGuardStart::from_calibration_name("with_spin"), Some(OLD));
-    assert_eq!(royalesim::state::Calib::shipped().spin_guard_start, OLD);
+    let mut c = royalesim::state::Calib::shipped();
+    assert_eq!(c.spin_guard_start, NEW, "shipped since RoyaleSim 0.1.73");
+    c.card_table = CardTable::Client15535;
+    c.older_tables_keep_their_arms();
+    assert_eq!(c.spin_guard_start, OLD);
 }

@@ -401,8 +401,11 @@ fn a_waiting_press_dashes_the_tick_after_the_knight_is_first_his_target() {
 
 #[test]
 fn the_shipped_values_are_the_measured_arms_since_the_round_10_ship() {
-    let c = royalesim::state::Calib::shipped();
-    assert_eq!(c.dash_chain_end, DashChainEnd::ClientNoTargetTwoTicks);
+    let mut c = royalesim::state::Calib::shipped();
+    assert_eq!(c.dash_chain_end, DashChainEnd::Client16635OneTickLess, "client 16.635's since RoyaleSim 0.1.73");
+    c.card_table = royalesim::state::CardTable::Client15535;
+    c.older_tables_keep_their_arms();
+    assert_eq!(c.dash_chain_end, DashChainEnd::ClientNoTargetTwoTicks, "what the older tables play");
     assert_eq!(c.dash_chain_pending, DashChainPending::ClientRunToCurrentTarget);
     assert_eq!(c.dash_chain_attack_cycle, DashChainAttackCycle::ClientRestartFromLoad, "since the round-12 flip");
 }

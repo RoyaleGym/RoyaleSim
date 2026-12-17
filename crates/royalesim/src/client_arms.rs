@@ -146,7 +146,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 28] = [
 /// and scenes made for one rule each, content 17.456.261210), which both of its setups take beside `CLIENT_17456_MEASURED`.
 /// Each is a candidate of its key. RoyaleSim 0.1.72 shipped what every setup ran before; since 0.1.73 the ledger ships the
 /// arms of KEEP_TARGET_CAST_SEARCH, ATTACHED_AREA_TIMING, SIEGE_ENTRY_PICK, LEVEL_SET_PHASE, DAMAGE_MULTIPLIER_LAST_TICK,
-/// WARP_WALK_STEP, WARP_RETURN_FREE and HIT_STUN_PRESS_START itself, read on client 16.635's battles too:
+/// WARP_WALK_STEP, WARP_RETURN_FREE, HIT_STUN_PRESS_START and SPIN_GUARD_START itself, read on client 16.635's battles too:
 ///   - the Barbarian King's pull steps from its own start, sets its units down evenly on its ring in the order it claimed
 ///     them and keeps them out of contact through the tick after their landing (status.ARC_PULL_CLOCK,
 ///     status.ARC_PULL_LANDING, collision.ARC_PULL_CONTACT);
