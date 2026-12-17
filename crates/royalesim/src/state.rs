@@ -2505,10 +2505,10 @@ pub struct Calib {
     /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "spin_pick_newborn_default")]
     pub spin_pick_newborn: SpinPickNewborn,
-    /// pathfinding.SLAP_RELEASE (the route of a Hero Giant through his slap's hold). Added after SNAPSHOT_FORMAT 20; the
+    /// pathfinding.OWN_HOLD_ROUTE (the route of a Hero Giant through his slap's hold). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, what a battle saved before it ran.
-    #[serde(default = "slap_release_default")]
-    pub slap_release: SlapRelease,
+    #[serde(default = "own_hold_route_default")]
+    pub own_hold_route: OwnHoldRoute,
     /// combat.SIEGE_END_STEP (the step of a Hero Bowler on the tick his siege ends). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "siege_end_step_default")]
@@ -3100,10 +3100,10 @@ impl Calib {
         self.siege_end_step == SiegeEndStep::Client16635Stands && self.card_table.follows_client_16635()
     }
 
-    /// Does a Hero Giant's slap drop his route (pathfinding.SLAP_RELEASE = client16635_dropped)?
+    /// Does a Hero Giant's slap or a left mount's hold drop the route (pathfinding.OWN_HOLD_ROUTE = client16635_dropped)?
     #[inline]
-    pub fn slap_drops_route(&self) -> bool {
-        self.slap_release == SlapRelease::Client16635Dropped && self.card_table.follows_client_16635()
+    pub fn own_hold_drops_route(&self) -> bool {
+        self.own_hold_route == OwnHoldRoute::Client16635Dropped && self.card_table.follows_client_16635()
     }
 
     /// Does a Hero Valkyrie's spin see no unit on its first frame (combat.SPIN_PICK_NEWBORN = client16635_second_frame)?
@@ -4234,8 +4234,8 @@ fn spin_press_step_default() -> SpinPressStep {
 fn spin_pick_newborn_default() -> SpinPickNewborn {
     SpinPickNewborn::FirstFrame
 }
-fn slap_release_default() -> SlapRelease {
-    SlapRelease::RouteKept
+fn own_hold_route_default() -> OwnHoldRoute {
+    OwnHoldRoute::RouteKept
 }
 fn siege_end_step_default() -> SiegeEndStep {
     SiegeEndStep::Walks
@@ -5706,12 +5706,12 @@ calib_enum!(
     }
 );
 calib_enum!(
-    /// pathfinding.SLAP_RELEASE -- the route of a Hero Giant through his slap's hold.
-    SlapRelease {
+    /// pathfinding.OWN_HOLD_ROUTE -- the route of a Hero Giant through his slap's hold, and of a Hero Dark Prince's mount through its own.
+    OwnHoldRoute {
         /// The engine before 0.1.73: it waits the hold out, and he goes on along it.
         RouteKept = "route_kept",
         /// The hold drops it: he stands, his heading kept, and plans afresh on the first tick he walks again, so the
-        /// waypoint he had just passed leads him again. Measured on client 16.635 (recorded battles): 3 of 3.
+        /// waypoint he had just passed leads him again. Measured on client 16.635 (recorded battles): 3 of 3 slaps, 1 mount.
         Client16635Dropped = "client16635_dropped",
     }
 );
@@ -15426,7 +15426,7 @@ impl Calib {
             spin_dead_target_step: pick(&v, &["combat", "SPIN_DEAD_TARGET_STEP", "value"], SpinDeadTargetStep::from_calibration_name)?,
             spin_press_step: pick(&v, &["combat", "SPIN_PRESS_STEP", "value"], SpinPressStep::from_calibration_name)?,
             spin_pick_newborn: pick(&v, &["combat", "SPIN_PICK_NEWBORN", "value"], SpinPickNewborn::from_calibration_name)?,
-            slap_release: pick(&v, &["pathfinding", "SLAP_RELEASE", "value"], SlapRelease::from_calibration_name)?,
+            own_hold_route: pick(&v, &["pathfinding", "OWN_HOLD_ROUTE", "value"], OwnHoldRoute::from_calibration_name)?,
             siege_end_step: pick(&v, &["combat", "SIEGE_END_STEP", "value"], SiegeEndStep::from_calibration_name)?,
             relocation: pick(&v, &["knockback", "RELOCATION", "value"], Relocation::from_calibration_name)?,
             plan_on_new_target: pick(&v, &["pathfinding", "PLAN_ON_NEW_TARGET", "value"], PlanOnNewTarget::from_calibration_name)?,
@@ -28427,9 +28427,9 @@ impl BattleState {
                         r.target = Some(t);
                         r.phase = 1;
                         r.mark = tick;
-                        // pathfinding.SLAP_RELEASE = client16635_dropped: the hold drops his route.
+                        // pathfinding.OWN_HOLD_ROUTE = client16635_dropped: the hold drops his route.
                         // PLANT (regression) slap_keeps_route: the new arm's still waits the hold out.
-                        if self.cfg.calib.slap_drops_route() && !cfg!(clash_plant = "slap_keeps_route") {
+                        if self.cfg.calib.own_hold_drops_route() && !cfg!(clash_plant = "slap_keeps_route") {
                             self.ents.route[g].clear();
                             self.ents.route_goal[g] = None;
                             self.ents.seg_dir[g] = Vec2::default();
@@ -42422,6 +42422,13 @@ impl BattleState {
                 #[cfg(not(clash_plant = "mount_never_held"))]
                 if age >= from && age <= hold_end {
                     self.ents.stun_ms[mi] = self.ents.stun_ms[mi].max(dt);
+                    // pathfinding.OWN_HOLD_ROUTE = client16635_dropped: the hold drops the mount's route, as the slap's.
+                    // PLANT (regression) mount_keeps_route: the new arm's still waits the hold out.
+                    if age == from && self.cfg.calib.own_hold_drops_route() && !cfg!(clash_plant = "mount_keeps_route") {
+                        self.ents.route[mi].clear();
+                        self.ents.route_goal[mi] = None;
+                        self.ents.seg_dir[mi] = Vec2::default();
+                    }
                 }
                 #[cfg(not(clash_plant = "mount_blow_never"))]
                 if age == blow_at {
@@ -53001,7 +53008,7 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    stands), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_PICK_NEWBORN (RoyaleSim 0.1.73): Calib gained spin_pick_newborn (serde default the old
 ///    arm, first_frame), no new state. migrate_v3 runs a migrated battle at the old arm.
-/// 20, unchanged, pathfinding.SLAP_RELEASE (RoyaleSim 0.1.73): Calib gained slap_release (serde default the old arm,
+/// 20, unchanged, pathfinding.OWN_HOLD_ROUTE (RoyaleSim 0.1.73): Calib gained own_hold_route (serde default the old arm,
 ///    route_kept), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SIEGE_END_STEP (RoyaleSim 0.1.73): Calib gained siege_end_step (serde default the old arm,
 ///    walks), no new state. migrate_v3 runs a migrated battle at the old arm.
@@ -54269,8 +54276,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("spin_press_step".into(), serde_json::to_value(SpinPressStep::Stands).map_err(|e| e.to_string())?);
     // combat.SPIN_PICK_NEWBORN: a format-3 battle ran its old arm.
     sh.insert("spin_pick_newborn".into(), serde_json::to_value(SpinPickNewborn::FirstFrame).map_err(|e| e.to_string())?);
-    // pathfinding.SLAP_RELEASE: a format-3 battle ran its old arm.
-    sh.insert("slap_release".into(), serde_json::to_value(SlapRelease::RouteKept).map_err(|e| e.to_string())?);
+    // pathfinding.OWN_HOLD_ROUTE: a format-3 battle ran its old arm.
+    sh.insert("own_hold_route".into(), serde_json::to_value(OwnHoldRoute::RouteKept).map_err(|e| e.to_string())?);
     // combat.SIEGE_END_STEP: a format-3 battle ran its old arm.
     sh.insert("siege_end_step".into(), serde_json::to_value(SiegeEndStep::Walks).map_err(|e| e.to_string())?);
     // knockback.RELOCATION: a format-3 battle ran its old arm.

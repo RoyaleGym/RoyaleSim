@@ -1505,16 +1505,16 @@
     }
   },
   "pathfinding": {
-    "SLAP_RELEASE": {
+    "OWN_HOLD_ROUTE": {
       "value": "client16635_dropped",
       "status": "measured",
       "candidates": ["route_kept", "client16635_dropped"],
-      "confidence": "HIGH for client16635_dropped on client 16.635 (2026-12-17, recorded battles): 3 of 3 slaps pressed on a walk, each the first parting of its battle, and the reference engine, exact on 440 of 450 of those battles.",
+      "confidence": "HIGH for client16635_dropped on client 16.635 (2026-12-17, recorded battles): 3 of 3 slaps pressed on a walk, and one Hero Dark Prince's mount, each the first parting of its battle, and the reference engine, exact on 440 of 450 of those battles.",
       "provenance": "client16635_dropped: MEASURED on client 16.635. Released on (17136, 20908) he stepped (-18, -31) toward the node his walk had dropped on the press's tick, where the engine went on toward the next one, (-21, -28). In the reference engine the state he stands in empties the route.",
-      "meaning": "What becomes of the route a Hero Giant walked as his slap finds its victim. route_kept: it waits out the hold (held, he turns toward its next waypoint). client16635_dropped (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as route_kept): it is dropped as the hold begins, after that tick's move.",
+      "meaning": "What becomes of the route a Hero Giant walked as his slap finds its victim, and of the one a Hero Dark Prince's mount walked as its hold begins, two ticks after its first frame. route_kept: it waits out the hold (held, he turns toward its next waypoint). client16635_dropped (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as route_kept): it is dropped as the hold begins, after that tick's move.",
       "promotion_rules": "",
       "open": "",
-      "engine": "state.rs slap_pass, selected by Calib::slap_drops_route; tests/hero_first_steps.rs."
+      "engine": "state.rs slap_pass, and dismount_pass, selected by Calib::own_hold_drops_route; tests/hero_first_steps.rs."
     },
     "PLAN_ON_NEW_TARGET": {
       "value": "client16635_at_the_take",

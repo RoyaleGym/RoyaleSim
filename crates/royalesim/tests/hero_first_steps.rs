@@ -3,14 +3,14 @@
 //! WHAT IS PINNED:
 //!   1. combat.SIEGE_END_STEP = client16635_stands: a Hero Bowler who walked through his siege stands on the tick it ends and
 //!      walks on the next;
-//!   2. pathfinding.SLAP_RELEASE = client16635_dropped: a Hero Giant holds no route through his slap's hold, and plans afresh on
-//!      the first tick he walks;
+//!   2. pathfinding.OWN_HOLD_ROUTE = client16635_dropped: a Hero Giant, and the mount a Hero Dark Prince leaves, hold no route through
+//!      his slap's hold or its own, and plan afresh on the first tick they walk;
 //!   3. combat.DASH_CHAIN_PRESS = client16635_waits_for_target: a Golden Knight pressed on the tick he takes his first target dashes a
 //!      tick later than one who held it before;
 //!   4. combat.DASH_CHAIN_END = client16635_one_tick_less: a Golden Knight's first swing after his chain comes a tick earlier.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test hero_first_steps`):
-//! `siege_end_walks` (1), `slap_keeps_route` (2), `chain_press_dashes_at_once` (3),
+//! `siege_end_walks` (1), `slap_keeps_route` and `mount_keeps_route` (2), `chain_press_dashes_at_once` (3),
 //! `chain_rests_two` (4).
 #![allow(unexpected_cfgs)]
 mod common;
@@ -19,7 +19,7 @@ use common::*;
 use royalesim::card::FORM_HERO;
 use royalesim::entity::AttackPhase;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, DashChainEnd, DashChainPress, SiegeEndStep, SlapRelease};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, DashChainEnd, DashChainPress, OwnHoldRoute, SiegeEndStep};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -75,8 +75,8 @@ fn a_hero_bowler_on_his_walk_stands_on_the_tick_his_siege_ends() {
 
 /// Through the hold of a Hero Giant's slap on a Knight beside him: the ticks he stood with a route and without one, and whether he
 /// walked on after it.
-fn giants_hold(arm: SlapRelease) -> (u32, u32, bool) {
-    let (mut s, hero) = battle(|c| c.calib.slap_release = arm, "Giant", FORM_HERO, "Giant_hero");
+fn giants_hold(arm: OwnHoldRoute) -> (u32, u32, bool) {
+    let (mut s, hero) = battle(|c| c.calib.own_hold_route = arm, "Giant", FORM_HERO, "Giant_hero");
     let at = s.entity(hero).expect("the Giant").pos.add(n(2500, 0));
     s.scenario_spawn_now(Team::Red, "Knight", at, None).expect("a red Knight");
     s.press_ability_button(Team::Blue, 0).expect("the press");
@@ -97,10 +97,43 @@ fn giants_hold(arm: SlapRelease) -> (u32, u32, bool) {
 /// (2) Plant: slap_keeps_route.
 #[test]
 fn a_hero_giants_slap_drops_his_route() {
-    let (with, without, walks) = giants_hold(SlapRelease::Client16635Dropped);
+    let (with, without, walks) = giants_hold(OwnHoldRoute::Client16635Dropped);
     assert!(with == 0 && without > 10 && walks, "dropped: {with} ticks with a route, {without} without, and then he plans: {walks}");
-    let (with, without, walks) = giants_hold(SlapRelease::RouteKept);
+    let (with, without, walks) = giants_hold(OwnHoldRoute::RouteKept);
     assert!(with > 10 && without == 0 && walks, "route_kept: {with} with, {without} without");
+}
+
+/// Through the hold of the mount a Hero Dark Prince leaves: the ticks it stood with a route and without one.
+fn mounts_hold(arm: OwnHoldRoute) -> (u32, u32) {
+    let (mut s, hero) = battle(|c| c.calib.own_hold_route = arm, "DarkPrince", FORM_HERO, "DarkPrince_hero");
+    let before: Vec<EntityId> = s.entities().map(|e| e.id).collect();
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    let (mut with, mut without, mut last) = (0, 0, false);
+    for _ in 0..60 {
+        s.tick();
+        let Some(m) = s.entities().find(|e| e.team == Team::Blue && e.id != hero && !before.contains(&e.id)) else { continue };
+        match (m.stun_ms > 0, m.route.is_empty()) {
+            (true, false) => with += 1,
+            (true, true) => without += 1,
+            (false, r) => {
+                if with + without > 5 {
+                    assert!(!r, "{arm:?}: it plans as it walks again");
+                    return (with, without);
+                }
+                last = !r;
+            }
+        }
+    }
+    panic!("{arm:?}: the scene drifted: no hold ({with}, {without}, {last})");
+}
+
+/// (2) Plant: mount_keeps_route.
+#[test]
+fn a_left_mounts_hold_drops_its_route() {
+    let (with, without) = mounts_hold(OwnHoldRoute::Client16635Dropped);
+    assert!(with == 0 && without > 5, "dropped: {with} ticks with a route, {without} without");
+    let (with, without) = mounts_hold(OwnHoldRoute::RouteKept);
+    assert!(with > 5 && without == 0, "route_kept: {with} with, {without} without");
 }
 
 /// The ticks from the press to a Golden Knight's first swing at the Giant his one dash struck.
@@ -160,8 +193,8 @@ fn a_golden_knight_pressed_as_he_takes_a_target_dashes_a_tick_later() {
 #[test]
 fn the_arms_ship_for_client_16635_and_newer() {
     let mut c = Calib::shipped();
-    assert!(c.siege_end_stands() && c.slap_drops_route() && c.chain_press_waits() && c.dash_chain_end == DashChainEnd::Client16635OneTickLess);
+    assert!(c.siege_end_stands() && c.own_hold_drops_route() && c.chain_press_waits() && c.dash_chain_end == DashChainEnd::Client16635OneTickLess);
     c.card_table = CardTable::Client15535;
     c.older_tables_keep_their_arms();
-    assert!(!c.siege_end_stands() && !c.slap_drops_route() && !c.chain_press_waits() && c.dash_chain_end == DashChainEnd::ClientNoTargetTwoTicks);
+    assert!(!c.siege_end_stands() && !c.own_hold_drops_route() && !c.chain_press_waits() && c.dash_chain_end == DashChainEnd::ClientNoTargetTwoTicks);
 }
