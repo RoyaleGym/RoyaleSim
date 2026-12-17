@@ -2373,6 +2373,10 @@ pub struct Calib {
     /// spawner.SPAWN_SPEED_READ (the tick a spawner's clock reads its buffs on, `spawner_pass`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub spawn_speed_read: SpawnSpeedRead,
+    /// spawner.HIT_HOLD_START (state.rs `spawner_hold_lag`: `spawner_pass`, `witch_wave_due_ms`, `life_state_pass`). Added
+    /// after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spawner_hit_hold_start_default")]
+    pub spawner_hit_hold_start: SpawnerHitHoldStart,
     /// combat.SIEGE_ENTRY_PICK (the Hero Bowler's siege entry on a new target, `siege_entry`). Added after SNAPSHOT_FORMAT 20;
     /// the default is the old arm, what a battle saved before it ran.
     #[serde(default = "siege_entry_pick_default")]
@@ -2838,6 +2842,22 @@ impl Calib {
     #[inline]
     pub fn wet_spawn_steps_right(&self) -> bool {
         self.release_water_point == ReleaseWaterPoint::Client16635XPlus1 && self.card_table.follows_client_16635()
+    }
+
+    /// The spawner and area arms shipped from client 16.635's battles, on an older table: each plays as the arm its key shipped
+    /// before, as `older_tables_keep_their_arms` has it for the others, so those tables' battles do not move.
+    pub fn older_tables_keep_their_area_arms(&mut self) {
+        if self.card_table.follows_client_16635() {
+            return;
+        }
+        fn keep<T: PartialEq>(arm: &mut T, shipped: T, before: T) {
+            if *arm == shipped {
+                *arm = before;
+            }
+        }
+        keep(&mut self.spawn_speed_read, SpawnSpeedRead::Client16635IntervalStartOfTick, SpawnSpeedRead::Client16635EndOfTick);
+        keep(&mut self.spawner_hit_hold_start, SpawnerHitHoldStart::Client16635OneMoreStep, SpawnerHitHoldStart::HoldsAtOnce);
+        keep(&mut self.ice_release_spawner, IceReleaseSpawner::Client16635RowsHeld, IceReleaseSpawner::Runs);
     }
 
     /// spawner.SPAWN_POINT_INSET = client16635_250 on a table of client 16.635 or a newer one: every spawned unit is held
@@ -3800,6 +3820,10 @@ fn siege_entry_pick_default() -> SiegeEntryPick {
 
 fn damage_multiplier_last_tick_default() -> DamageMultiplierLastTick {
     DamageMultiplierLastTick::Counts
+}
+
+fn spawner_hit_hold_start_default() -> SpawnerHitHoldStart {
+    SpawnerHitHoldStart::HoldsAtOnce
 }
 
 fn spawn_point_inset_default() -> SpawnPointInset {
@@ -5308,6 +5332,23 @@ calib_enum!(
         /// a slot whose time runs out on T does not. Full-stop rows and stuns keep their holds; the release, its units'
         /// creation and their first update stay in Move.
         Client16635EndOfTick = "client16635_end_of_tick",
+        /// Client 16.635 (recorded battles, 35 of 39 slowed Furnace intervals, where client16635_end_of_tick gives 24): as
+        /// client16635_end_of_tick for a Spawn* row's clock, while an interval action's (a Furnace's, an Evo Goblin Giant's)
+        /// reads the buffs as the tick starts: a slow a shot lands on h slows its steps of h + 1 to h + 50 for 50 ticks, and
+        /// not h's. On the tables of clients before 16.635 it plays as client16635_end_of_tick.
+        Client16635IntervalStartOfTick = "client16635_interval_start_of_tick",
+    }
+);
+calib_enum!(
+    /// spawner.HIT_HOLD_START -- from which tick a hit's stun stands a spawner's clock (state.rs `spawner_hold_lag`)
+    SpawnerHitHoldStart {
+        /// The engine's: from the tick after the hit, as an area's stun does.
+        HoldsAtOnce = "holds_at_once",
+        /// Clients 16.635 and 17.456 (7 of 7 recorded waves): the clock still takes its step on the tick after the hit and
+        /// stands from the next, so a hold of 10 ticks puts the wave back by 9. Every spawner's: a Witch's, a Night
+        /// Witch's, a hut's, a Furnace's, a Goblin Hut's controller's, an Evo Witch's interval wave. An area's stun (a Zap)
+        /// keeps standing it at once. On the tables of clients before 16.635 it plays as holds_at_once.
+        Client16635OneMoreStep = "client16635_one_more_step",
     }
 );
 calib_enum!(
@@ -5320,6 +5361,10 @@ calib_enum!(
         /// divergences, and a Night Witch's after one, came a tick later than the engine's): its clock holds on the let-go
         /// tick and runs from the next.
         Client16635HeldNextTick = "client16635_held_next_tick",
+        /// Client 16.635 (recorded battles, Witches and Night Witches 5 of 5, Furnaces 4 of 4 the other way): a Spawn* row's
+        /// clock holds on the let-go tick; an interval action's (a Furnace's) steps on it. On the tables of clients before
+        /// 16.635 it plays as runs.
+        Client16635RowsHeld = "client16635_rows_held",
     }
 );
 calib_enum!(
@@ -14609,6 +14654,7 @@ impl Calib {
             siege_end_tick: pick(&v, &["combat", "SIEGE_END_TICK", "value"], SiegeEndTick::from_calibration_name)?,
             siege_entry_pick: pick(&v, &["combat", "SIEGE_ENTRY_PICK", "value"], SiegeEntryPick::from_calibration_name)?,
             spawn_speed_read: pick(&v, &["spawner", "SPAWN_SPEED_READ", "value"], SpawnSpeedRead::from_calibration_name)?,
+            spawner_hit_hold_start: pick(&v, &["spawner", "HIT_HOLD_START", "value"], SpawnerHitHoldStart::from_calibration_name)?,
             ice_release_spawner: pick(&v, &["spawner", "ICE_RELEASE_SPAWNER", "value"], IceReleaseSpawner::from_calibration_name)?,
             ice_release_load_timer: pick(&v, &["status", "ICE_RELEASE_LOAD_TIMER", "value"], IceReleaseLoadTimer::from_calibration_name)?,
             rider_offset_facing: pick(&v, &["rider", "OFFSET_FACING", "value"], RiderOffsetFacing::from_calibration_name)?,
@@ -15316,6 +15362,11 @@ pub struct EvoBoard {
     /// clock starts (`spawner_pass`). `default` so a battle saved before it still loads; hashed only when not empty.
     #[serde(default)]
     pub spawn_gates: Vec<(EntityId, u32)>,
+    /// spawner.HIT_HOLD_START = client16635_one_more_step: each spawner a hit's hold reached and the tick it did
+    /// (`note_spawner_hold`), whose clock still steps on the next (`spawner_hold_lag`); kept through that tick. Written
+    /// under that arm alone; absent in older snapshots, and hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hold_lags: Vec<(EntityId, u32)>,
     /// Each Evo Princess's count of volleys (card.rs `FreezeVolleyDef`, `evo_after_fire`). `default` so a battle saved
     /// before it still loads; hashed only when not empty.
     #[serde(default)]
@@ -15647,6 +15698,7 @@ impl EvoBoard {
             && self.cages.is_empty()
             && self.freed.is_empty()
             && self.spawn_gates.is_empty()
+            && self.hold_lags.is_empty()
             && self.volleys.is_empty()
             && self.nets.is_empty()
             && self.poisons.is_empty()
@@ -18355,6 +18407,7 @@ impl BattleState {
         let mut config = config;
         // The arms shipped from client 16.635's battles play as the old arms on the two older tables.
         config.calib.older_tables_keep_their_arms();
+        config.calib.older_tables_keep_their_area_arms();
         config.cards = with_card_values(&config.calib, config.cards.clone())?;
         let cards = config.cards.clone();
         let c = &config.calib;
@@ -20869,8 +20922,22 @@ impl BattleState {
         let landing = if end_read { self.tick_landing_buffs() } else { Vec::new() };
         let mut rates: Vec<(EntityId, i32)> = Vec::new();
         self.evo.spawn_gates.retain(|(g, _)| self.ents.is_alive(*g));
-        // spawner.ICE_RELEASE_SPAWNER = client16635_held_next_tick (`ice_spawner_next`).
+        // spawner.ICE_RELEASE_SPAWNER = client16635_held_next_tick or client16635_rows_held (`ice_spawner_next`).
         let ice_held = self.ice_spawner_next();
+        // client16635_rows_held: an interval action's clock steps on the let-go tick. Measured on client 16.635 (recorded
+        // battles): 4 of 4 Furnaces, where Witches and Night Witches held 5 of 5. PLANT (regression)
+        // furnace_held_at_release: the new arm holds the Furnace's too.
+        #[cfg(not(clash_plant = "furnace_held_at_release"))]
+        let ice_rows_only = self.cfg.calib.ice_release_spawner == IceReleaseSpawner::Client16635RowsHeld;
+        #[cfg(clash_plant = "furnace_held_at_release")]
+        let ice_rows_only = false;
+        // spawner.SPAWN_SPEED_READ = client16635_interval_start_of_tick: an interval action's clock reads the buffs the tick
+        // started with. Measured on client 16.635 (recorded battles): 35 of 39 slowed Furnace intervals, 24 under the
+        // end-of-tick read. PLANT (regression) furnace_slowed_at_once: the new arm's Furnace is still slowed on the hit's tick.
+        #[cfg(not(clash_plant = "furnace_slowed_at_once"))]
+        let interval_end_read = end_read && self.cfg.calib.spawn_speed_read != SpawnSpeedRead::Client16635IntervalStartOfTick;
+        #[cfg(clash_plant = "furnace_slowed_at_once")]
+        let interval_end_read = end_read;
         for i in 0..self.ents.capacity() {
             let e = &self.ents;
             if !e.alive[i] || e.deploy_ms[i] > 0 {
@@ -20937,12 +21004,14 @@ impl BattleState {
             // it) keeps its clock and its wave on this tick, as its attack clock does, and steps from the next. Measured
             // on client 16.635 (parity r100, the oracle's il-mg-16635 set: 4 of 4 base spawners' next waves after a cube's
             // hold a tick later than the engine's).
-            if ice_held && self.warps.ice_freed.iter().any(|(id, t)| *t + 1 == self.tick && *id == e.id_of(i)) {
+            if ice_held && !(action && ice_rows_only) && self.warps.ice_freed.iter().any(|(id, t)| *t + 1 == self.tick && *id == e.id_of(i)) {
                 continue;
             }
-            let step = if action {
+            let step = if let Some(s) = self.spawner_hold_lag(i) {
+                s // spawner.HIT_HOLD_START: the step it still takes on the tick after the hit that holds it
+            } else if action {
                 match self.cfg.calib.action_spawner_spawn_speed {
-                    ActionSpawnSpeed::Buffed => self.buffed_spawn_step(i, end_read, &landing, &mut rates),
+                    ActionSpawnSpeed::Buffed => self.buffed_spawn_step(i, interval_end_read, &landing, &mut rates),
                     ActionSpawnSpeed::NotApplied => dt,
                 }
             } else {
@@ -21384,7 +21453,8 @@ impl BattleState {
             let rate = if self.ents.stun_ms[i] > 0 { 0 } else { self.ents.buffed(&self.cfg.cards.buffs, i, Sel::SpawnSpeed, 100).max(0) };
             #[cfg(clash_plant = "witch_wave_clock_unbuffed")]
             let rate = 100;
-            *ms -= dt * rate / 100;
+            // spawner.HIT_HOLD_START: the step she still takes on the tick after the hit that holds her
+            *ms -= self.spawner_hold_lag(i).unwrap_or(dt * rate / 100);
             if *ms <= 0 {
                 *ms += sd.waves.every_ms.max(dt);
                 due.push(*w);
@@ -21418,7 +21488,8 @@ impl BattleState {
             }
             let Some(ls) = self.cfg.cards.get(self.ents.card[i]).life_state else { continue };
             let step = match self.cfg.calib.action_spawner_spawn_speed {
-                ActionSpawnSpeed::Buffed => dt * self.ents.buffed(&self.cfg.cards.buffs, i, Sel::SpawnSpeed, 100) / 100,
+                // spawner.HIT_HOLD_START: the step it still takes on the tick after the hit that holds it
+                ActionSpawnSpeed::Buffed => self.spawner_hold_lag(i).unwrap_or_else(|| dt * self.ents.buffed(&self.cfg.cards.buffs, i, Sel::SpawnSpeed, 100) / 100),
                 ActionSpawnSpeed::NotApplied => dt,
             };
             if self.ents.life_state[i] == NOT_STARTED {
@@ -22240,6 +22311,40 @@ impl BattleState {
         fresh
     }
 
+    /// spawner.HIT_HOLD_START = client16635_one_more_step, at the end of Resolve (`phase_resolve`): `i`, whose load timer runs
+    /// once more on the next tick because a hit's hold alone reached it (entity.rs `load_hold` 3), is noted when it has a
+    /// periodic clock (EvoBoard::hold_lags, read by `spawner_hold_lag` on the next tick).
+    pub(crate) fn note_spawner_hold(&mut self, i: usize) {
+        let on = self.cfg.calib.spawner_hit_hold_start == SpawnerHitHoldStart::Client16635OneMoreStep;
+        if !on || self.ents.load_hold[i] != 3 || self.ents.stun_ms[i] <= 0 {
+            return;
+        }
+        let def = self.cfg.cards.get(self.ents.card[i]);
+        if def.spawner.is_none() && def.life_state.is_none() && def.evo.as_ref().map_or(true, |e| e.soul_drain.is_none()) {
+            return;
+        }
+        let (id, tick) = (self.ents.id_of(i), self.tick);
+        if !self.evo.hold_lags.contains(&(id, tick)) {
+            self.evo.hold_lags.push((id, tick));
+        }
+    }
+
+    /// spawner.HIT_HOLD_START = client16635_one_more_step: the step of spawner `i`'s clock on the tick after the hit that holds
+    /// it, at the SpawnSpeed of the buffs that are no full stop; None on every other tick, whose own rule then stands. Measured
+    /// on clients 16.635 and 17.456 (recorded battles): 7 of 7 waves a hit's hold of 10 ticks put back came 9 late. PLANT
+    /// (regression) wave_held_from_h1: the new arm's clock still stands from the tick after the hit.
+    fn spawner_hold_lag(&self, i: usize) -> Option<i32> {
+        if cfg!(clash_plant = "wave_held_from_h1") || self.evo.hold_lags.is_empty() {
+            return None;
+        }
+        let (id, c) = (self.ents.id_of(i), &self.cfg.calib);
+        if !self.evo.hold_lags.iter().any(|(v, t)| *v == id && *t + 1 == self.tick) {
+            return None;
+        }
+        let pct = crate::status::compose(self.ents.buffs_of(&self.cfg.cards.buffs, i).filter(|d| !buff_full_stop(d, c)), Sel::SpawnSpeed, 100);
+        Some(c.tick_ms * pct.max(0) / 100)
+    }
+
     /// spawner.SPAWN_SPEED_READ = client16635_end_of_tick (`spawner_pass`, `buffed_spawn_step`), read only under
     /// status.BUFF_EXPIRY_TICK_ALIGNMENT = ceil_from_next_tick, whose countdown runs at the end of Resolve. Measured on
     /// client 16.635 (parity r100, the oracle's il-mg-16635 set: inside an Ice Wizard slow's window on a base Witch,
@@ -22248,7 +22353,8 @@ impl BattleState {
     /// foresight, no correction).
     fn spawn_speed_end_of_tick(&self) -> bool {
         #[cfg(not(clash_plant = "spawn_speed_read_move_phase"))]
-        let on = self.cfg.calib.spawn_speed_read == SpawnSpeedRead::Client16635EndOfTick && self.cfg.calib.buff_expiry == BuffExpiry::CeilFromNextTick;
+        let on = matches!(self.cfg.calib.spawn_speed_read, SpawnSpeedRead::Client16635EndOfTick | SpawnSpeedRead::Client16635IntervalStartOfTick)
+            && self.cfg.calib.buff_expiry == BuffExpiry::CeilFromNextTick;
         #[cfg(clash_plant = "spawn_speed_read_move_phase")]
         let on = false;
         on
@@ -40089,7 +40195,19 @@ impl BattleState {
         if self.cfg.calib.buff_expiry == BuffExpiry::CeilFromNextTick {
             self.tick_status_timers();
         }
+        // spawner.HIT_HOLD_START = client16635_one_more_step: the units whose hits' buffs land now, for `note_spawner_hold`.
+        let mut held: Vec<EntityId> = Vec::new();
+        if self.cfg.calib.spawner_hit_hold_start == SpawnerHitHoldStart::Client16635OneMoreStep {
+            let tick = self.tick;
+            self.evo.hold_lags.retain(|(_, t)| *t == tick);
+            held.extend(self.effects.buffs.iter().filter(|b| b.by_hit).map(|b| b.target));
+        }
         self.apply_effects();
+        for id in held {
+            if self.ents.is_alive(id) {
+                self.note_spawner_hold(id.index as usize);
+            }
+        }
         self.release_orphaned_buffs();
         self.idle_buff_pass();
         // spawner.SPAWN_SPEED_READ = client16635_end_of_tick: the clocks stepped this tick, set to the buffs they end
@@ -42563,11 +42681,12 @@ impl BattleState {
     /// spawner.ICE_RELEASE_SPAWNER = client16635_held_next_tick (`spawner_pass`), read where WarpBoard::ice_freed is
     /// written (status.ICE_RELEASE_ATTACK's or status.ICE_RELEASE_TARGET's new arm). Measured on client 16.635 (parity
     /// r100, the oracle's il-mg-16635 set: 3 of 3 base-Witch waves after a cube's hold before their first divergences, and
-    /// a Night Witch's after one, a tick later than the engine's). PLANT (regression) ice_release_spawner_runs: the new
-    /// arm's let-go spawner still steps on the let-go tick.
+    /// a Night Witch's after one, a tick later than the engine's). Under client16635_rows_held a Spawn* row's clock alone
+    /// (`spawner_pass`). PLANT (regression) ice_release_spawner_runs: the new arm's let-go spawner still steps on the let-go
+    /// tick.
     fn ice_spawner_next(&self) -> bool {
         #[cfg(not(clash_plant = "ice_release_spawner_runs"))]
-        let on = self.cfg.calib.ice_release_spawner == IceReleaseSpawner::Client16635HeldNextTick && (self.ice_attack_next() || self.ice_target_next());
+        let on = self.cfg.calib.ice_release_spawner != IceReleaseSpawner::Runs && (self.ice_attack_next() || self.ice_target_next());
         #[cfg(clash_plant = "ice_release_spawner_runs")]
         let on = false;
         on
@@ -49175,6 +49294,15 @@ impl BattleState {
                     h.u32(*from);
                 }
             }
+            // spawner.HIT_HOLD_START = client16635_one_more_step: the spawners a hit has just held, only when there are some.
+            if !b.hold_lags.is_empty() {
+                h.u32(0x484c_4147);
+                h.u32(b.hold_lags.len() as u32);
+                for (g, t) in &b.hold_lags {
+                    h.id(*g);
+                    h.u32(*t);
+                }
+            }
             // spawner.EVO_WITCH_WAVE_SPAWN_SPEED = client16635_buffed: the Evo Witches' ms clocks, only when there are some.
             if !b.witch_wave_ms.is_empty() {
                 h.u32(0x5757_4d53);
@@ -51092,8 +51220,10 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    catch_tick), no new state (a caught flier's descent is Entities ground_onset_ms), so a blob saved before it plays on as
 ///    it did. migrate_v3 runs a migrated battle at the old arm.
 ///
-/// 20, unchanged, where a spawned unit stands (RoyaleSim 0.1.73): spawner.RELEASE_WATER_POINT gained client16635_x_plus_1 and
-///    Calib gained spawn_point_inset (serde default the old arm), no new state.
+/// 20, unchanged, spawn points, spawn clocks and areas of client 16.635 (RoyaleSim 0.1.73): Calib gained spawn_point_inset and
+///    spawner_hit_hold_start (serde defaults the old arms); spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ and
+///    spawner.ICE_RELEASE_SPAWNER an arm each. EvoBoard gained hold_lags (serde default empty, skipped when empty, hashed only
+///    when not empty). A blob saved before these keeps its arms and an empty list.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -51619,6 +51749,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     let mut old_table = Calib::shipped();
     old_table.card_table = card_table_default();
     old_table.older_tables_keep_their_arms();
+    old_table.older_tables_keep_their_area_arms();
     let mut shipped = serde_json::to_value(old_table).map_err(|e| e.to_string())?;
     let sh = shipped.as_object_mut().expect("Calib serializes to an object");
     sh.insert("projectile_speed_to_subtiles_per_tick".into(), troop_speed);
@@ -52233,6 +52364,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("squad_member_cast".into(), serde_json::to_value(squad_member_cast_default()).map_err(|e| e.to_string())?);
     sh.insert("siege_entry_pick".into(), serde_json::to_value(siege_entry_pick_default()).map_err(|e| e.to_string())?);
     sh.insert("damage_multiplier_last_tick".into(), serde_json::to_value(damage_multiplier_last_tick_default()).map_err(|e| e.to_string())?);
+    sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);
     sh.insert("spawn_point_inset".into(), serde_json::to_value(spawn_point_inset_default()).map_err(|e| e.to_string())?);
     sh.insert("surge_end_without_recovery".into(), serde_json::to_value(surge_end_without_recovery_default()).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.

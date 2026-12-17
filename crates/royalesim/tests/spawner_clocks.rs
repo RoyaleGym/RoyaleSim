@@ -1,0 +1,100 @@
+//! THE SPAWN CLOCKS UNDER A HIT'S SLOW AND A HIT'S STUN (state.rs `spawner_pass`, `buffed_spawn_step`, `spawner_hold_lag`):
+//! spawner.SPAWN_SPEED_READ = client16635_interval_start_of_tick and spawner.HIT_HOLD_START = client16635_one_more_step, on the
+//! tables of client 16.635 and newer. (The clock after a Hero Ice Wizard's cube: tests/hero_ice_wizard.rs.)
+//!
+//! THE LAW, measured on recorded battles of clients 16.635 and 17.456: an interval action's clock (a Furnace's) is slowed from
+//! the tick after the hit, 35 of 39 slowed intervals, where a Spawn* row's (a Witch's, a Tombstone's) is slowed on the hit's
+//! own tick; and every spawner's clock takes one more step on the tick after a hit that stuns it, 7 of 7 waves.
+//!
+//! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
+//! spawner_clocks`):
+//!   - furnace_slowed_at_once -> `a_slow_reaches_a_furnaces_clock_on_the_tick_after_its_hit` red (35 on the hit's tick);
+//!   - wave_held_from_h1 -> `a_hits_stun_lets_a_spawners_clock_take_one_more_step` red (it stands at once).
+#![allow(unexpected_cfgs)]
+mod common;
+
+use common::*;
+use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
+use royalesim::state::{BattleConfig, BattleState, CardTable, SpawnSpeedRead, SpawnerHitHoldStart};
+use royalesim::{EntityId, Team};
+
+fn n(x: i32, y: i32) -> Vec2 {
+    Vec2::new(x * K, y * K)
+}
+
+/// A blue `spawner` held on (9000, 9000) and a red `hitter` held 4500 ahead of it, both topped up and every other unit killed
+/// as it comes: the steps of the spawner's clock from the tick of its first hit, over 14 ticks (a tick that reloads it gives a
+/// negative one).
+fn steps_from_first_hit(cfg: BattleConfig, spawner: &str, hitter: &str) -> Vec<i32> {
+    let mut s = BattleState::new(0, cfg);
+    let (at, from) = (n(9000, 9000), n(9000, 13500));
+    let sp = s.scenario_spawn_now(Team::Blue, spawner, at, None).expect("the spawner");
+    for _ in 0..30 {
+        assert!(s.debug_set_pos(sp, at));
+        s.tick();
+    }
+    let h = s.scenario_spawn_now(Team::Red, hitter, from, None).expect("the hitter");
+    let top = |s: &BattleState, id: EntityId| s.entity(id).expect("it stands").max_hp;
+    let (mut out, mut first) = (Vec::new(), false);
+    for _ in 0..200 {
+        let (a, b) = (top(&s, sp), top(&s, h));
+        assert!(s.debug_set_pos(sp, at) && s.debug_set_pos(h, from) && s.debug_set_hp(sp, a) && s.debug_set_hp(h, b));
+        let others: Vec<EntityId> = s.entities().filter(|e| e.id != sp && e.id != h && e.kind == royalesim::entity::EntityKind::Troop).map(|e| e.id).collect();
+        for o in others {
+            assert!(s.debug_set_hp(o, 0));
+        }
+        let before = s.entity(sp).expect("the spawner").spawn_ms;
+        s.tick();
+        let e = s.entity(sp).expect("the spawner");
+        first |= e.hp < a;
+        if first {
+            out.push(before - e.spawn_ms);
+            if out.len() == 14 {
+                return out;
+            }
+        }
+    }
+    panic!("the scene drifted: {hitter} hit the {spawner} on {} ticks", out.len());
+}
+
+fn under(read: SpawnSpeedRead, hold: SpawnerHitHoldStart) -> BattleConfig {
+    let mut c = config();
+    c.calib.spawn_speed_read = read;
+    c.calib.spawner_hit_hold_start = hold;
+    c
+}
+
+/// An Ice Wizard's first shot lands on a Furnace: its clock steps 50 on the hit's tick and 35 from the next; a Witch's is
+/// slowed on the hit's own tick. Plant: furnace_slowed_at_once.
+#[test]
+fn a_slow_reaches_a_furnaces_clock_on_the_tick_after_its_hit() {
+    let (new, old) = (SpawnSpeedRead::Client16635IntervalStartOfTick, SpawnSpeedRead::Client16635EndOfTick);
+    let hold = config().calib.spawner_hit_hold_start;
+    assert_eq!(steps_from_first_hit(under(new, hold), "FirespiritHut", "IceWizard")[..4], [50, 35, 35, 35], "the Furnace");
+    assert_eq!(steps_from_first_hit(under(old, hold), "FirespiritHut", "IceWizard")[..4], [35, 35, 35, 35], "the Furnace under the old arm");
+    for arm in [new, old] {
+        assert_eq!(steps_from_first_hit(under(arm, hold), "Witch", "IceWizard")[..4], [35, 35, 35, 35], "{arm:?}: the Witch");
+    }
+    let mut older = under(new, hold);
+    older.calib.card_table = CardTable::Client160402017Install;
+    assert_eq!(steps_from_first_hit(older, "FirespiritHut", "IceWizard")[..2], [35, 35], "a table before 16.635 plays the old arm");
+    assert_eq!(config().calib.spawn_speed_read, new, "shipped");
+}
+
+/// An Electro Wizard's first zap stuns a Witch and a Furnace: the clock steps 50 on the hit's tick and on the next, then stands
+/// for the rest of the hold; under the old arm it stands from the tick after the hit. The holds end together, so the new arm
+/// puts the wave back one tick less. Plant: wave_held_from_h1.
+#[test]
+fn a_hits_stun_lets_a_spawners_clock_take_one_more_step() {
+    let read = config().calib.spawn_speed_read;
+    for spawner in ["Witch", "FirespiritHut"] {
+        let new = steps_from_first_hit(under(read, SpawnerHitHoldStart::Client16635OneMoreStep), spawner, "ElectroWizard");
+        let old = steps_from_first_hit(under(read, SpawnerHitHoldStart::HoldsAtOnce), spawner, "ElectroWizard");
+        assert_eq!(new[..4], [50, 50, 0, 0], "{spawner}: {new:?}");
+        assert_eq!(old[..4], [50, 0, 0, 0], "{spawner} under the old arm: {old:?}");
+        assert_eq!(new[2..], old[2..], "{spawner}: the holds end together");
+        assert!(new.contains(&0) && *new.last().expect("14 steps") == 50, "{spawner}: the clock runs again within the 14 ticks: {new:?}");
+        assert_eq!(new.iter().sum::<i32>(), old.iter().sum::<i32>() + 50, "{spawner}: one step more");
+    }
+    assert_eq!(config().calib.spawner_hit_hold_start, SpawnerHitHoldStart::Client16635OneMoreStep, "shipped");
+}
