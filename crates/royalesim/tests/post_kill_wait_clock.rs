@@ -113,7 +113,7 @@ fn a_knight_thrown_by_the_golem_he_killed_holds_his_progress_through_the_wait() 
     let p = f[0].ms;
     assert!(p > 0, "client16635_visits_from_removal: the knock dropped the swing: {f:?}");
     assert!(f[..5].iter().all(|x| x.ms == p && x.target.is_none()), "L .. L + 4 hold {p} and no target: {f:?}");
-    assert!(f[1..5].iter().all(|x| x.at != f[0].at), "the scene drifted: the death blow did not throw him: {f:?}");
+    assert!(f[2..6].iter().all(|x| x.at != f[0].at), "the scene drifted: the death blow did not throw him: {f:?}");
     assert!(f[5].ms == 0 && f[5].target.is_none(), "L + 5 reads 0: {f:?}");
     assert!(f[6].target.is_some(), "L + 6 holds the next target: {f:?}");
     assert_eq!(thrown(OLD)[0].ms, 0, "from_the_find: the knock's tick reads 0");
@@ -122,7 +122,7 @@ fn a_knight_thrown_by_the_golem_he_killed_holds_his_progress_through_the_wait() 
 /// The Musketeer's frames from the Guard's death on, his shield at `shield` while her shot flies; and the next enemy.
 fn shot_away(arm: PostKillWaitClock, shield: i32) -> (Vec<Frame>, EntityId) {
     let mut s = battle(arm, CastEndsWait::Client16635Cleared);
-    let (m_at, g_at, k_at) = ((9000, 11000), (9000, 16000), (11500, 15500));
+    let (m_at, g_at, k_at) = ((9000, 9000), (9000, 14000), (11500, 13500));
     let m = s.scenario_spawn_now(Team::Blue, "Musketeer", n(m_at), None).expect("the Musketeer");
     let guard = s.scenario_spawn_now(Team::Red, "SkeletonWarriors", n(g_at), None).expect("the Guard");
     let mut knight = None;
@@ -170,7 +170,7 @@ fn a_shot_a_shield_stands_against_leaves_its_shooter_the_wait() {
 
 /// The Inferno Tower's frames from its Knight's death on, a red Electro Wizard's hit landing on that tick, `delay` ticks picked so.
 fn stunned(arm: PostKillWaitClock) -> Vec<Frame> {
-    let (t_at, k_at, w_at) = ((9000, 11000), (9000, 14500), (9000, 15500));
+    let (t_at, k_at, w_at) = ((9000, 9500), (9000, 13000), (9000, 14000));
     let run = |delay: usize, kill: Option<usize>| -> (Vec<usize>, Vec<Frame>) {
         let mut s = battle(arm, CastEndsWait::Client16635Cleared);
         let tower = s.scenario_spawn_now(Team::Blue, "InfernoTower", n(t_at), None).expect("the Inferno Tower");
@@ -242,7 +242,7 @@ fn an_inferno_tower_stunned_as_its_knight_dies_keeps_its_progress_through_the_st
 /// The hero pressed on the tick after he kills a Knight, another 3,500 off: his frames from the press's tick on, and that one.
 fn pressed_in_the_wait(cast: CastEndsWait) -> (Vec<Frame>, EntityId) {
     let mut s = battle(NEW, cast);
-    let (h_at, a_at, b_at) = ((9500, 11500), (9500, 12900), (9500, 16500));
+    let (h_at, a_at, b_at) = ((9500, 9500), (9500, 10900), (9500, 14500));
     let hero = s.scenario_spawn_now(Team::Blue, "MiniPekka_hero", n(h_at), None).expect("the hero");
     let a = s.scenario_spawn_now(Team::Red, "Knight", n(a_at), None).expect("the first Knight");
     let b = s.scenario_spawn_now(Team::Red, "Knight", n(b_at), None).expect("the second Knight");

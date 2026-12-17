@@ -173,8 +173,8 @@ fn under_client16402_hops_on_a_hop_whose_target_died_goes_on_from_its_point() {
     assert!(fourth.is_empty(), "the fourth Knight never hit (the dead hop counted): {fourth:?}");
 }
 
-/// On the 16.635 table, a blue Electro Spirit leaps at a red Skeleton that dies in its flight; three red Knights stand 2,000,
-/// 3,500 and 5,000 from where it stood, each in the next hop's reach. Under combat.CHAIN_HOP_DEAD_TARGET = `arm`: the ticks from
+/// On the 16.635 table, a blue Electro Spirit on the left bridge leaps at a red Skeleton that dies in its flight; three red Knights
+/// stand 1,800, 3,300 and 4,800 from where it stood, each in the next hop's reach. Under combat.CHAIN_HOP_DEAD_TARGET = `arm`: the ticks from
 /// the one the leap would have landed on to each Knight's hit.
 fn leap_scene(arm: ChainHopDeadTarget) -> [Option<usize>; 3] {
     let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
@@ -183,16 +183,16 @@ fn leap_scene(arm: ChainHopDeadTarget) -> [Option<usize>; 3] {
     cfg.tower_level = [11, 11];
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
-    let skeleton = s.scenario_spawn_now(Team::Red, "Skeleton", n(6500, 18000), None).expect("the Skeleton");
-    let spirit = s.scenario_spawn_now(Team::Blue, "ElectroSpirit", n(6500, 15500), None).expect("the spirit");
-    let knights = [(8500, 18000), (10000, 18000), (11500, 18000)].map(|(x, y)| (s.scenario_spawn_now(Team::Red, "Knight", n(x, y), None).expect("a Knight"), n(x, y)));
+    let skeleton = s.scenario_spawn_now(Team::Red, "Skeleton", n(3500, 18000), None).expect("the Skeleton");
+    let spirit = s.scenario_spawn_now(Team::Blue, "ElectroSpirit", n(3500, 15500), None).expect("the spirit");
+    let knights = [(5300, 18000), (6800, 18000), (8300, 18000)].map(|(x, y)| (s.scenario_spawn_now(Team::Red, "Knight", n(x, y), None).expect("a Knight"), n(x, y)));
     let mut landed = None;
     let mut hits = [None; 3];
     for f in 0..160usize {
         let flying = s.projectiles().iter().any(|p| p.target == skeleton);
         if s.entity(skeleton).is_some() {
             let top = s.entity(skeleton).expect("it").max_hp;
-            assert!(s.debug_set_pos(skeleton, n(6500, 18000)) && s.debug_set_hp(skeleton, if flying { 0 } else { top }));
+            assert!(s.debug_set_pos(skeleton, n(3500, 18000)) && s.debug_set_hp(skeleton, if flying { 0 } else { top }));
         }
         let top = s.entity(knights[0].0).expect("the first Knight").max_hp;
         for (id, p) in knights {
@@ -215,7 +215,7 @@ fn leap_scene(arm: ChainHopDeadTarget) -> [Option<usize>; 3] {
 /// Plant: leap_dies_with_target.
 #[test]
 fn under_client16635_fired_shot_too_a_leap_whose_target_died_hops_on() {
-    // Each hop waits 3 ticks and flies 1000 a tick: 2000 on, then 1500, then 1500.
+    // Each hop waits 3 ticks and flies 1000 a tick: 1800 on, then 1500, then 1500.
     assert_eq!(leap_scene(ChainHopDeadTarget::Client16635FiredShotToo), [Some(5), Some(10), Some(15)], "client16635_fired_shot_too");
     assert_eq!(leap_scene(ChainHopDeadTarget::Client16402HopsOnFromLastPoint), [None; 3], "client16402_hops_on_from_last_point: the leap ends with its target");
 }

@@ -260,9 +260,24 @@ fn primed_run_with(
     wait: usize,
     low: bool,
 ) -> (Option<usize>, Option<usize>, Option<usize>, Option<usize>) {
+    primed_run_on(royalesim::state::InstantHit::OneTickShort, arm, search, enter, kill, wait, low)
+}
+
+/// `primed_run_with` under combat.INSTANT_HIT = `instant`: one_tick_short, the arm before RoyaleSim 0.1.73, is the one whose
+/// trigger the progress shows (the second value); client16635_rounds_up leaves the progress as it is.
+fn primed_run_on(
+    instant: royalesim::state::InstantHit,
+    arm: royalesim::state::LiftCastEndShot,
+    search: royalesim::state::KeepTargetCastSearch,
+    enter: usize,
+    kill: usize,
+    wait: usize,
+    low: bool,
+) -> (Option<usize>, Option<usize>, Option<usize>, Option<usize>) {
     let mut cfg: BattleConfig = config();
     cfg.calib.keep_target_cast_search = search;
     under_16635(&mut cfg);
+    cfg.calib.instant_hit = instant;
     cfg.calib.attract_onset = AttractOnset::Client16402AreaPlus1;
     cfg.calib.lift_cast_end_shot = arm;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
@@ -353,6 +368,8 @@ fn his_cast_takes_no_target_and_its_primed_swing_fires_as_it_ends_under_client17
         assert_eq!((primed, death), (Some(trigger), Some(kill)), "the scene drifted (kill {kill})");
         assert_eq!(held, Some(18), "killed on {kill}: he takes the Knight on his cast's first free frame");
         hits.push(hit.unwrap_or_else(|| panic!("killed on {kill}: he never hit the Knight")));
+        let up = primed_run_on(royalesim::state::InstantHit::Client16635RoundsUp, arm, S::Client172612006NoSearch, 2, kill, 0, false);
+        assert_eq!((up.0, up.2, up.3), (hit, death, held), "killed on {kill}, client16635_rounds_up: the same frames");
         // NOT VACUOUS: under `searches` he takes him inside the cast, after the post-kill wait.
         let old = primed_run_with(arm, S::Searches, 2, kill, 0, false).3.expect("searches: he takes the Knight");
         assert!(old < 18 || kill + 6 >= 18, "killed on {kill}: searches took the Knight on {old}");
@@ -373,6 +390,8 @@ fn under_client16635_primed_shot_survives_retarget_his_primed_swing_fires_at_his
     let hit = |arm, kill, wait, low| primed_run(arm, kill, wait, low).0;
     let new = hit(L::Client16635PrimedShotSurvivesRetarget, trigger, 0, false);
     assert!(new.is_some_and(|n| n < 30), "client16635_primed_shot_survives_retarget: his target killed on the trigger's frame {trigger}, his first hit on the Knight came on {new:?}");
+    let up = primed_run_on(royalesim::state::InstantHit::Client16635RoundsUp, L::Client16635PrimedShotSurvivesRetarget, royalesim::state::KeepTargetCastSearch::Searches, 15, trigger, 0, false).0;
+    assert_eq!(up, new, "client16635_rounds_up: the same frame");
     let wait = (0..40)
         .find(|&w| primed_run(L::Client16635PrimedShotSurvivesRetarget, 999, w, true).2 == Some(trigger - 1))
         .unwrap_or_else(|| panic!("the scene drifted: no press time lands a hit on the near Knight on the frame before the trigger ({trigger})"));

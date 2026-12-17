@@ -211,7 +211,11 @@ fn its_first_shell_comes_on_the_press_plus_60_under_client15535_two_tick_hold() 
 /// off, the red princess tower on (14500, 25500). Its first shell made, the next swing under way, the Knight dies four ticks
 /// in. Returns the next shell's first distance from the hero and the ticks it flies before the tower loses hitpoints.
 fn shell_after_the_knight(arm: SiegeEntryPick) -> (i64, u32) {
-    let (mut s, hero, reds) = start_cfg_at(|c| c.calib.siege_entry_pick = arm, (10500, 14500), &[("Knight", (12000, 12600))]);
+    let cfg = |c: &mut BattleConfig| {
+        under_16635(c);
+        c.calib.siege_entry_pick = arm;
+    };
+    let (mut s, hero, reds) = start_cfg_at(cfg, (10500, 14500), &[("Knight", (12000, 12600))]);
     let tower = s
         .entities()
         .find(|e| e.team == Team::Red && e.kind == royalesim::entity::EntityKind::PrincessTower && e.pos == n(14500, 25500))

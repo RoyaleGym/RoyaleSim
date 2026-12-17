@@ -266,11 +266,7 @@ fn under_client16402_brake_and_return_the_warp_brakes_before_its_pick() {
 
 /// The 16.635 table's battle (its Hero Mega Minion row carries the return block, and no after crown share).
 fn battle_017() -> BattleState {
-    let db = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
-    let mut cfg = BattleConfig::with_cards(db);
-    cfg.calib.card_table = CardTable::Client160635007Nov03;
-    cfg.calib.warp_law = WarpLaw::Client16402BrakeAndReturn;
-    battle_on(cfg)
+    battle_017_with(|_| {})
 }
 
 /// The return on the target's death (client 16.402, sp-form-MegaMinion-hero-s0 on 160402017: the Skeleton gone on t215,
@@ -372,12 +368,15 @@ fn under_client16402_walk_to_scanned_target_the_warp_walk_follows_its_own_scan()
     assert_eq!(a_scan[..=w], a_only[..=w], "attacking at the press: the first warp step is the warp alone");
 }
 
-/// `battle_017` with `tweak` applied to its config.
+/// `battle_017` with `tweak` applied to its config: the warp's walk and its return under the arms shipped to RoyaleSim 0.1.72,
+/// which these scenes were measured for (their steps are the warp law's alone).
 fn battle_017_with(tweak: impl FnOnce(&mut BattleConfig)) -> BattleState {
     let db = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
     let mut cfg = BattleConfig::with_cards(db);
     cfg.calib.card_table = CardTable::Client160635007Nov03;
     cfg.calib.warp_law = WarpLaw::Client16402BrakeAndReturn;
+    cfg.calib.warp_walk_step = WarpWalkStep::Client16402WalkToScannedTarget;
+    cfg.calib.warp_return_free = WarpReturnFree::Held;
     tweak(&mut cfg);
     battle_on(cfg)
 }

@@ -12,7 +12,7 @@
 //!   1. a blue Knight keeps a Bowler that walks off ahead of him to dy 6750, his sight 5500 and both radii, and lets him go one
 //!      unit on; client_sight_minus_1000 lets him go past 5750;
 //!   2. the Bowler behind him is kept at 5750 and let go one unit on;
-//!   3. a Musketeer whose Knight stands past her round sight, no node of her route having led away, lets him go on that tick;
+//!   3. a Bomber whose Knight stands past his round sight, no node of his route having led away, lets him go on that tick;
 //!      client16402_backwards_path_stored_all holds him by the chase limit;
 //!   4. a Bomber whose route went round by a bridge keeps his Knight on the first tick past his round sight and lets him go once
 //!      a straight route is stored;
@@ -94,20 +94,22 @@ fn a_target_behind_is_let_go_past_sight_less_1000() {
 
 /// (3)
 #[test]
-fn a_shooter_lets_go_past_her_round_sight_unless_her_route_led_away() {
-    // 7,006 off, her round sight 7,000; dy 5,950, inside the chase limit of 6,000.
-    let spots = [(ME.0 + 3000, ME.1 + 4000), (ME.0 + 3700, ME.1 + 5950)];
-    assert_eq!(held(RANGE, HOLD, "Musketeer", ME, "Knight", &spots), [true, false], "client16635_every_walker");
-    assert_eq!(held(OLD_RANGE, OLD_HOLD, "Musketeer", ME, "Knight", &spots), [true, true], "client16402_backwards_path_stored_all: the chase limit");
+fn a_shooter_lets_go_past_his_round_sight_on_a_straight_route() {
+    // First 5,745 off, past his keep reach of 5,525, so he walks; then 6,507, past his round sight of 6,500, its dy 5,420 inside the
+    // chase limit of 5,500.
+    let spots = [(ME.0 + 3000, ME.1 + 4900), (ME.0 + 3600, ME.1 + 5420)];
+    assert_eq!(held(RANGE, HOLD, "Bomber", ME, "Knight", &spots), [true, false], "client16635_every_walker");
+    assert_eq!(held(OLD_RANGE, OLD_HOLD, "Bomber", ME, "Knight", &spots), [true, true], "client16402_backwards_path_stored_all: the chase limit");
 }
 
 /// (4)
 #[test]
 fn a_shooter_whose_route_went_round_by_the_bridge_keeps_its_target_past_round_sight() {
-    let me = (9000, 12500);
-    // 5,800 away across the river, past his reach of 5,500; then 6,647 away, past his round sight of 6,500.
-    let far = (4300, 17200);
-    let h = held(RANGE, HOLD, "Bomber", me, "Knight", &[(9000, 18300), far, far, far, far]);
+    let me = (10500, 12000);
+    // 5,860 away across the river, past his keep reach, the way to it by the right bridge, whose near end is 6,290 from it; then
+    // 6,952 away, past his round sight of 6,500, the way by the left bridge and nearer all along.
+    let far = (6000, 17300);
+    let h = held(RANGE, HOLD, "Bomber", me, "Knight", &[(8000, 17300), far, far, far, far]);
     assert!(h[1], "client16635_every_walker: the route to it went backwards: {h:?}");
     assert!(!h[4], "client16635_every_walker: the straight route stored since does not: {h:?}");
 }

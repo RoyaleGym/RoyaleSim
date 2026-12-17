@@ -56,7 +56,7 @@ fn press(arm: InstantHit, slowed: bool) -> Press {
         }
     }
     s.tick();
-    let (h_at, k_at, w_at) = ((9000, 11000), (9000, 15000), (12000, 15000));
+    let (h_at, k_at, w_at) = ((9000, 9000), (9000, 13000), (12000, 13000));
     let hero = s.scenario_spawn_now(Team::Blue, "Wizard_hero", n(h_at), None).expect("the Hero Wizard");
     let mut held = vec![(hero, h_at), (s.scenario_spawn_now(Team::Red, "Knight", n(k_at), None).expect("the Knight"), k_at)];
     if slowed {

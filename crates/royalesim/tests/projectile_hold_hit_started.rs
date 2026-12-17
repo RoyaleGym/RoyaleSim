@@ -35,7 +35,7 @@
 //!   6. under the new arm that X-Bow takes the Goblin Hut on the first tick it stands there; under client172612006_hit_started
 //!      it holds the tower through 60 ticks; with no Hut the new arm's X-Bow keeps taking the tower;
 //!   7. in mid-cycle it keeps a Knight that steps past its keep reach with another inside it;
-//!   8. the arm keeps the troops' half (1), and on the 16.635 table plays as client_troop_in_attack.
+//!   8. the arm keeps the troops' half (1), on the 16.635 table too.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! projectile_hold_hit_started`):
@@ -291,10 +291,10 @@ fn a_cannon_keeps_a_target_past_its_reach_only_once_its_hit_has_started() {
 
 /// (8)
 #[test]
-fn the_buildings_arm_keeps_the_troops_half_and_the_16635_table() {
-    let r = after_launch(T17, BUILDINGS, 0);
-    assert!(r.took_b && r.stood, "{r:?}");
-    assert!(after_launch(T16, BUILDINGS, 0).held_a);
-    assert!(xbow_targets(T16, BUILDINGS, true, 60).iter().all(|t| *t == 't'), "the 16.635 table's X-Bow holds its tower");
+fn the_buildings_arm_keeps_the_troops_half_on_both_tables() {
+    for table in [T17, T16] {
+        let r = after_launch(table, BUILDINGS, 0);
+        assert!(r.took_b && r.stood, "{table:?}: {r:?}");
+    }
     assert_eq!(ProjectileHoldScope::from_calibration_name("client172612006_hit_started_buildings_too"), Some(BUILDINGS));
 }

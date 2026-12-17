@@ -44,7 +44,7 @@ pub const REMOVED_ARMS: &[RemovedArm] = &[
     RemovedArm { key: "combat.BUILDING_DEPLOY_LAST_TICK", arm: "after_countdown", field: "building_deploy_last_tick", variant: "AfterCountdown", remaining: "client16402_hiders_only" },
     RemovedArm { key: "combat.CAGE_DEPLOY_TAKE", arm: "on_deploy_end", field: "cage_deploy_take", variant: "OnDeployEnd", remaining: "client16402_after_deploy_tick" },
     RemovedArm { key: "combat.CAGE_HOLD_START", arm: "at_grab", field: "cage_hold_start", variant: "AtGrab", remaining: "client16402_take_plus_2" },
-    RemovedArm { key: "combat.CHAIN_HOP_DEAD_TARGET", arm: "ends", field: "chain_hop_dead_target", variant: "Ends", remaining: "client16402_hops_on_from_last_point" },
+    RemovedArm { key: "combat.CHAIN_HOP_DEAD_TARGET", arm: "ends", field: "chain_hop_dead_target", variant: "Ends", remaining: "client16635_fired_shot_too" },
     RemovedArm { key: "combat.CUBE_LOSS_WAIT", arm: "doomed_frees", field: "cube_loss_wait", variant: "DoomedFrees", remaining: "client16635_cube_waits" },
     RemovedArm { key: "combat.DART_POISON_PULSE", arm: "client15535_pulses_singleton", field: "dart_poison_pulse", variant: "Client15535PulsesSingleton", remaining: "client16635_pulses_tick_later" },
     RemovedArm { key: "combat.DASH_CHAIN_TARGETS", arm: "troops", field: "dash_chain_targets", variant: "Troops", remaining: "client16402_ground_targetable" },

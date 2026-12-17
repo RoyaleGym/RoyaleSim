@@ -27,6 +27,9 @@
 //! point at the earliest tick that still lets the shot leave on S, so its stun lands on S, after her shot, as the
 //! Electro Wizard's last zap landed on the Knight on H: she is held on the phase that starts her wait.
 //!
+//! combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal, shipped since RoyaleSim 0.1.73, counts every wait by one clock and
+//! leaves this key nothing to say (tests/post_kill_wait_clock.rs); both scenes run from_the_find, under which it speaks.
+//!
 //! WHAT IS PINNED:
 //!   1. under client172612006_hold_first_at_loss the Knight's attack progress holds its kill-tick value through H + 13,
 //!      reads 0 on H + 14, and his first step is on H + 15: the set's Knight;
@@ -50,7 +53,7 @@ use common::*;
 use royalesim::card::CardDb;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::entity::AttackPhase;
-use royalesim::state::{BattleConfig, BattleState, CardTable, LostTargetShot, RetargetWaitWhileHeld};
+use royalesim::state::{BattleConfig, BattleState, CardTable, LostTargetShot, PostKillWaitClock, RetargetWaitWhileHeld};
 use royalesim::Team;
 
 /// The arm every client's battles ran to RoyaleSim 0.1.72.
@@ -80,6 +83,7 @@ fn scene(arm: RetargetWaitWhileHeld, wait: u32) -> Option<Run> {
     let mut cfg = BattleConfig::with_cards(db);
     cfg.calib = calib;
     cfg.calib.retarget_wait_while_held = arm;
+    cfg.calib.post_kill_wait_clock = PostKillWaitClock::FromTheFind;
     cfg.card_level = [15, 16];
     cfg.tower_level = [16, 16];
     let mut s = BattleState::new(0, cfg);
@@ -215,6 +219,7 @@ fn shot_scene(arm: RetargetWaitWhileHeld, zap: Option<u32>) -> ShotRun {
     let mut cfg = BattleConfig::with_cards(db);
     cfg.calib = calib;
     cfg.calib.retarget_wait_while_held = arm;
+    cfg.calib.post_kill_wait_clock = PostKillWaitClock::FromTheFind;
     cfg.calib.lost_target_shot = LostTargetShot::Client172612006KeptPoint;
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];

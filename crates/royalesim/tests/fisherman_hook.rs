@@ -121,25 +121,32 @@ fn a_hooked_knight_is_pulled_to_the_point_fixed_at_the_catch() {
     assert!(apart > 0, "vacuous: thrower_each_tick takes the same four tracks");
 }
 
-/// The Fisherman's target and point on L .. L + 5, his first Knight gone on L: in the wind-up, or with the hook in flight; and the
-/// second Knight, in the band all along and farther.
+/// The Fisherman's target and point on L .. L + 5, his first Knight killed by a Zap so that L is the first frame without it: in the
+/// wind-up, or with the hook in flight; and the second Knight, in the band all along, farther than the first.
 fn loses(lost: SpecialLostTarget, thrown: bool) -> (Vec<(Option<EntityId>, P)>, EntityId) {
+    (0..80).find_map(|cast| loses_to_the_zap(lost, thrown, cast)).expect("the scene drifted: no Zap lands in the moment")
+}
+
+/// `loses` with the Zap cast before tick `cast`; None when it kills at another moment.
+fn loses_to_the_zap(lost: SpecialLostTarget, thrown: bool, cast: usize) -> Option<(Vec<(Option<EntityId>, P)>, EntityId)> {
     let (mut s, f) = battle(AIM, lost, ME);
     let (a_at, b_at) = ((9000, 13300), (10500, 13600));
     let a = s.scenario_spawn_now(Team::Red, "Knight", n(a_at), None).expect("the first Knight");
     let b = s.scenario_spawn_now(Team::Red, "Knight", n(b_at), None).expect("the second Knight");
     let mut stood = 0;
-    let mut was = at(&s, f);
-    for _ in 0..80 {
-        assert!(s.debug_set_pos(a, n(a_at)) && s.debug_set_pos(b, n(b_at)));
-        let flies = !s.projectiles().is_empty();
-        let now = if thrown { flies } else { !flies && stood == 10 };
-        if now {
-            assert!(s.debug_set_hp(a, 0));
+    for k in 0..100 {
+        if k == cast {
+            // In its radius of the first Knight, out of it of the second.
+            s.spawn_unit(Team::Blue, "Zap", n((7300, 12300)), None).expect("the Zap");
         }
+        assert!(s.debug_set_pos(a, n(a_at)) && s.debug_set_pos(b, n(b_at)) && s.debug_set_hp(a, 1));
+        let (flew, was) = (!s.projectiles().is_empty(), at(&s, f));
         s.tick();
-        if now {
-            assert!(s.entity(a).is_none(), "the scene drifted: the first Knight stands");
+        let flies = !s.projectiles().is_empty();
+        if s.entity(a).is_none() {
+            if if thrown { !(flew && flies) } else { flew || flies || stood < 5 } {
+                return None;
+            }
             let mut out = Vec::new();
             for k in 0..6 {
                 if k > 0 {
@@ -148,13 +155,11 @@ fn loses(lost: SpecialLostTarget, thrown: bool) -> (Vec<(Option<EntityId>, P)>, 
                 }
                 out.push((s.entity(f).expect("him").target.filter(|t| s.entity(*t).is_some()), at(&s, f)));
             }
-            return (out, b);
+            return Some((out, b));
         }
-        let p = at(&s, f);
-        stood = if p == was && s.entity(f).expect("him").target == Some(a) { stood + 1 } else { 0 };
-        was = p;
+        stood = if at(&s, f) == was && s.entity(f).expect("him").target == Some(a) { stood + 1 } else { 0 };
     }
-    panic!("the scene drifted: the moment never came");
+    None
 }
 
 /// (2) Plant: hook_retarget_steps.

@@ -2308,7 +2308,11 @@ fn under_client16635_latest_replaces_his_guards_newest_ladder_replaces_the_runni
 /// east and 2,000 ahead of his guard on its age 6 (the tick before its first charge frame): the guard's points on its ages 7
 /// .. 14, its charge.
 fn guard_charge_track(arm: royalesim::state::GuardChargeAttract, tornado: bool) -> Vec<Vec2> {
-    let (mut s, lp, _) = scene_cfg(|c| c.calib.guard_charge_attract = arm, &[]);
+    let cfg = |c: &mut BattleConfig| {
+        under_16635(c);
+        c.calib.guard_charge_attract = arm;
+    };
+    let (mut s, lp, _) = scene_cfg(cfg, &[]);
     s.press_ability_button(Team::Blue, 0).expect("the press");
     let mut first: Option<u32> = None;
     let mut track = Vec::new();
