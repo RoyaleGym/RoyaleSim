@@ -14,19 +14,24 @@
 //!      (Cooldown again) and no shot of its leaves;
 //!   2. not_launched, d = 4,500 (1,000 past reach): its shot leaves (the cancel line is reach + 1,500, not reach);
 //!   3. launched (the old arm, the vacuity check), d = 5,300: its shot leaves;
-//!   4. the shipped value is not_launched, on both clients (Sim's ruling, 2026-10-04; the threshold borrowed from
-//!      combat.HIT_BEYOND_CANCEL_RANGE: this key brackets it only to (633, 2,393] past reach).
+//!   4. the ledger ships client16635_no_recoil_either, and the older tables play not_launched (the threshold borrowed from
+//!      combat.HIT_BEYOND_CANCEL_RANGE);
+//!   5. client16635_no_recoil_either (a recorded 17.456 battle: a Firecracker whose Bat had flown 1,549 past her reach ended her
+//!      swing with no projectile, and stood): a Firecracker on the 16.635 table whose Minion stands 8,700 off at her launch
+//!      (reach 7,000, round sight 9,000) is not thrown back; under not_launched she is.
 //!
 //! PLANT (`RUSTFLAGS='--cfg clash_plant="launch_beyond_cancel_launched"' CARGO_TARGET_DIR=target/plant cargo test --test
 //! launch_beyond_cancel`):
-//!   * `launch_beyond_cancel_launched` -- the new arm still launches past the cancel range: (1) goes red.
+//!   * `launch_beyond_cancel_launched` -- the new arm still launches past the cancel range: (1) goes red;
+//!   * `cancelled_launch_recoils` -- under client16635_no_recoil_either the attacker recoils all the same: (5) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::entity::AttackPhase;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, Calib, LaunchBeyondCancelRange};
+use royalesim::card::CardDb;
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, LaunchBeyondCancelRange};
 use royalesim::Team;
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -102,6 +107,66 @@ fn the_old_value_launches() {
 }
 
 #[test]
-fn the_shipped_value_is_not_launched() {
-    assert_eq!(Calib::shipped().launch_beyond_cancel_range, LaunchBeyondCancelRange::NotLaunched);
+fn the_shipped_value_is_client16635_no_recoil_either_and_the_older_table_plays_not_launched() {
+    assert_eq!(Calib::shipped().launch_beyond_cancel_range, LaunchBeyondCancelRange::Client16635NoRecoilEither);
+    assert_eq!(BattleState::new(0, config()).config().calib.launch_beyond_cancel_range, LaunchBeyondCancelRange::NotLaunched);
+}
+
+/// On the 16.635 table, under `arm`: a blue Firecracker held, a red Minion held 5,500 ahead of her past her first shot, then
+/// 8,700 ahead through her second launch: (whether her load timer was set again, whether a shot left, whether she was thrown
+/// back).
+fn firecracker_launch(arm: LaunchBeyondCancelRange) -> (bool, bool, bool) {
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    cfg.calib.launch_beyond_cancel_range = arm;
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::new(0, cfg);
+    past_deploy_lockout(&mut s);
+    for team in [Team::Blue, Team::Red] {
+        for k in [1, 2] {
+            s.scenario_set_tower_hp(team, k, 0).expect("a princess tower down");
+        }
+    }
+    s.tick();
+    let at = n(9000, 8000);
+    let fc = s.scenario_spawn_now(Team::Blue, "Firecracker", at, None).expect("the Firecracker");
+    let minion = s.scenario_spawn_now(Team::Red, "Minions", n(9000, 13500), None).expect("the Minion");
+    let step = |s: &mut BattleState, up: i32| {
+        for (id, p) in [(fc, at), (minion, n(9000, 8000 + up))] {
+            let top = s.entity(id).expect("held alive").max_hp;
+            assert!(s.debug_set_pos(id, p) && s.debug_set_hp(id, top));
+        }
+        s.tick();
+    };
+    let flies = |s: &BattleState| s.projectiles().iter().any(|p| p.firer == Some(fc));
+    assert!(
+        (0..200).any(|_| {
+            step(&mut s, 5500);
+            flies(&s)
+        }),
+        "the scene drifted: she never shot"
+    );
+    // Off her recoil and into the next swing, due some 59 ticks after the first.
+    for _ in 0..40 {
+        step(&mut s, 5500);
+    }
+    assert!(!flies(&s), "the scene drifted: the first shot still flies");
+    let (mut cycled, mut shot, mut thrown) = (false, false, false);
+    let mut load = s.entity(fc).expect("her").attack_load_ms;
+    for _ in 0..24 {
+        step(&mut s, 8700);
+        let e = s.entity(fc).expect("her");
+        cycled |= e.attack_load_ms > load;
+        load = e.attack_load_ms;
+        shot |= flies(&s);
+        thrown |= e.pos.y < at.y;
+    }
+    (cycled, shot, thrown)
+}
+
+/// (5) Plant: cancelled_launch_recoils.
+#[test]
+fn a_firecracker_is_not_thrown_back_by_a_launch_that_was_not_made() {
+    assert_eq!(firecracker_launch(LaunchBeyondCancelRange::Client16635NoRecoilEither), (true, false, false), "client16635_no_recoil_either: (cycled, shot, thrown)");
+    assert_eq!(firecracker_launch(LaunchBeyondCancelRange::NotLaunched), (true, false, true), "not_launched: (cycled, shot, thrown)");
 }

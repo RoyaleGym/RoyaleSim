@@ -2901,6 +2901,7 @@ impl Calib {
         keep(&mut self.rider_offset_facing, RiderOffsetFacing::Client16635AfterAttack, RiderOffsetFacing::TickStart);
         keep(&mut self.rider_dismount_point, RiderDismountPoint::RiderPosition, RiderDismountPoint::MountPositionPlusOffset);
         keep(&mut self.line_side_margin, LineSideMargin::Client172612006RowMargin, LineSideMargin::HalfTileOff);
+        keep(&mut self.launch_beyond_cancel_range, LaunchBeyondCancelRange::Client16635NoRecoilEither, LaunchBeyondCancelRange::NotLaunched);
         keep(&mut self.chain_hop_dead_target, ChainHopDeadTarget::Client16635FiredShotToo, ChainHopDeadTarget::Client16402HopsOnFromLastPoint);
         keep(&mut self.chase_hold_backwards, ChaseHoldBackwards::Client16635EveryWalker, ChaseHoldBackwards::Client16402BackwardsPathStoredAll);
         keep(&mut self.chase_drop_range, ChaseDropRange::Client16635BehindOnly, ChaseDropRange::ClientSightMinus1000);
@@ -7116,6 +7117,9 @@ calib_enum!(
         /// within 633 past; on client 15.535.29 launches stood up to 1,191 past. Shipped on both clients (Sim's ruling,
         /// 2026-10-04): the threshold is HIT_BEYOND_CANCEL_RANGE's, this key bracketing it only to (633, 2,393] past reach.
         NotLaunched = "not_launched",
+        /// Clients 16.635 and newer: the same launch is not made, and its attacker does not recoil from it
+        /// (knockback.ATTACK_PUSHBACK; a Firecracker): the recoil is thrown with the projectile.
+        Client16635NoRecoilEither = "client16635_no_recoil_either",
     }
 );
 calib_enum!(
@@ -37963,7 +37967,12 @@ impl BattleState {
                 self.start_kamikaze_drain(i);
                 // knockback.ATTACK_PUSHBACK = ladder_away_from_target: the launch recoils a unit
                 // whose row sets AttackPushBack (`attack_recoil`).
-                if self.cfg.calib.attack_pushback == AttackPushback::LadderAwayFromTarget {
+                // combat.LAUNCH_BEYOND_CANCEL_RANGE = client16635_no_recoil_either: a launch that was not made throws nobody back.
+                // PLANT (regression) cancelled_launch_recoils: it does under the new arm too.
+                let not_made = self.cfg.calib.launch_beyond_cancel_range == LaunchBeyondCancelRange::Client16635NoRecoilEither
+                    && cfg!(not(clash_plant = "cancelled_launch_recoils"))
+                    && combat::launch_cancelled(&self.ents, &self.cfg.cards, &self.cfg.calib, i, t);
+                if !not_made && self.cfg.calib.attack_pushback == AttackPushback::LadderAwayFromTarget {
                     self.attack_recoil(i, t);
                     // An Evo Battle Ram's recoil: its charge rides through the ladder (`charge_pass`).
                     let (me, pushed) = (self.ents.id_of(i), self.ents.push_active[i]);
@@ -51368,6 +51377,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    old arm.
 /// 20, unchanged, combat.CHAIN_HOP_DEAD_TARGET = client16635_fired_shot_too (RoyaleSim 0.1.73): an arm, no new field and no
 ///    new state. A blob names the arm it ran.
+/// 20, unchanged, combat.LAUNCH_BEYOND_CANCEL_RANGE = client16635_no_recoil_either (RoyaleSim 0.1.73): an arm, no new field
+///    and no new state. A blob names the arm it ran.
 /// 20, unchanged, combat.NET_GROUND_ONSET (RoyaleSim 0.1.72): Calib gained net_ground_onset (serde default the old arm,
 ///    landing_tick), Projectile ground_onset_ms and Entities ground_onset_ms (serde default 0, the latter sized on load),
 ///    each hashed only when positive, and EffectBuffer grounds a descent (the buffer is empty in every save), so a blob

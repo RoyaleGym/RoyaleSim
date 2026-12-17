@@ -1557,6 +1557,27 @@ pub fn shot_kind(cards: &CardDb, calib: &Calib, card: u16) -> &'static str {
     "flies"
 }
 
+/// combat.LAUNCH_BEYOND_CANCEL_RANGE (`fire` has the rule and its evidence): is unit `a`'s due launch at `target` one that is not
+/// made, the target more than targeting.LOGIC_CANCEL_HIT_FROM_LONG_DISTANCE_RANGE past its reach?
+pub fn launch_cancelled(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, target: EntityId) -> bool {
+    let (card, ti) = (cards.get(ents.card[a]), target.index as usize);
+    cfg!(not(clash_plant = "launch_beyond_cancel_launched"))
+        && calib.launch_beyond_cancel_range != LaunchBeyondCancelRange::Launched
+        && card.projectile.is_some()
+        && !card.kamikaze
+        && card.attack_select.is_none()
+        && card.evo.is_none()
+        && !ents.kind[a].is_crown_tower()
+        && !in_attack_range(
+            calib,
+            ents.pos[a],
+            card.range + calib.cancel_hit_from_long_distance_range,
+            ents.radius[a],
+            kept_point(ents, calib, a, target).unwrap_or(ents.pos[ti]),
+            ents.radius[ti],
+        )
+}
+
 /// Turn a completed windup into damage: a projectile, or an instant hit.
 ///
 /// `rng` is drawn only for the release delays of a fan (combat.MULTIPLE_PROJECTILES =
@@ -1596,17 +1617,7 @@ pub fn fire(
     // (targeting.TOWER_CANCEL_HIT_FROM_LONG_DISTANCE_RANGE), kamikazes, selector cards (their melee entry) and evolved
     // forms launch as before.
     // PLANT (regression) launch_beyond_cancel_launched: the new arm still launches past the cancel range.
-    #[cfg(not(clash_plant = "launch_beyond_cancel_launched"))]
-    let cancelled = calib.launch_beyond_cancel_range == LaunchBeyondCancelRange::NotLaunched
-        && card.projectile.is_some()
-        && !card.kamikaze
-        && card.attack_select.is_none()
-        && card.evo.is_none()
-        && !ents.kind[a].is_crown_tower()
-        && !in_attack_range(calib, ents.pos[a], card.range + calib.cancel_hit_from_long_distance_range, ents.radius[a], at, ents.radius[ti]);
-    #[cfg(clash_plant = "launch_beyond_cancel_launched")]
-    let cancelled = false;
-    if cancelled {
+    if launch_cancelled(ents, cards, calib, a, target) {
         return;
     }
     // THE ENCHANT BONUS of this attack (`enchant_bonus`): zero for every attacker that carries no enchant and on every
