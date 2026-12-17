@@ -17,6 +17,10 @@
 //!
 //! PLANT (`RUSTFLAGS='--cfg clash_plant="death_bomb_unavoided"' CARGO_TARGET_DIR=target/plant cargo test --test death_bomb_avoidance`):
 //!   * `death_bomb_unavoided` -- the new arm's movers still walk through the bomb: (2) goes red.
+//!
+//! client16635_body_mass_5 (client 16.635, 7 of 7 recorded overlaps): the bomb is a body to the separation scan too, so a
+//! ground unit of either side whose circle overlaps its 450 is pushed off it with a mass of 5. Pinned on a Knight held 900
+//! from one. PLANT `bomb_pushes_nobody`: a_fused_bomb_pushes_the_ground_units_of_both_sides goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -64,4 +68,37 @@ fn a_mover_steers_round_a_fused_bomb_under_client15535_static_blocker() {
     let first = new.iter().copied().find(|&o| o != 0);
     assert!(matches!(first, Some(190) | Some(-190)), "client15535_static_blocker: no turn starting at 190 ({first:?}): {new:?}");
     assert!(new_near > old_near, "client15535_static_blocker: the Giant came as near as under none ({new_near} vs {old_near})");
+}
+
+/// The push a Knight of `team` takes 900 below a fused bomb, on each of three ticks.
+fn pushed(arm: DeathBombAvoidance, team: Team) -> Vec<(i32, i32)> {
+    let mut cfg = config_16635();
+    cfg.calib.death_bomb_avoidance = arm;
+    let mut s = BattleState::new(0, cfg);
+    let tower = s.scenario_spawn_now(Team::Red, "BombTower", at((9000, 21000)), None).expect("the Bomb Tower");
+    s.tick();
+    assert!(s.debug_set_hp(tower, 0));
+    s.tick();
+    s.tick();
+    assert!(s.entity(tower).is_none(), "the scene drifted: the Bomb Tower still stands");
+    let held = at((9000, 20100));
+    let knight = s.scenario_spawn_now(team, "Knight", held, None).expect("the Knight");
+    let mut out = Vec::new();
+    for _ in 0..3 {
+        assert!(s.debug_set_pos(knight, held) && s.debug_set_hp(knight, 1000));
+        s.tick();
+        let e = s.entity(knight).expect("the Knight");
+        out.push((e.push_applied.x, e.push_applied.y));
+    }
+    out
+}
+
+/// 450 + 500 - 900 = 50 of overlap, x 5 / 6 (his mass), and 1. Plant: bomb_pushes_nobody.
+#[test]
+fn a_fused_bomb_pushes_the_ground_units_of_both_sides() {
+    for team in [Team::Blue, Team::Red] {
+        assert_eq!(pushed(DeathBombAvoidance::Client16635BodyMass5, team), [(0, -42); 3], "{team:?}");
+        assert_eq!(pushed(DeathBombAvoidance::Client15535StaticBlocker, team), [(0, 0); 3], "{team:?}, the older arm");
+    }
+    assert_eq!(royalesim::state::Calib::shipped().death_bomb_avoidance, DeathBombAvoidance::Client16635BodyMass5);
 }

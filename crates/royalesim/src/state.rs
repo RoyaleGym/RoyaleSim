@@ -2871,6 +2871,7 @@ impl Calib {
         keep(&mut self.rider_offset_facing, RiderOffsetFacing::Client16635AfterAttack, RiderOffsetFacing::TickStart);
         keep(&mut self.rider_dismount_point, RiderDismountPoint::RiderPosition, RiderDismountPoint::MountPositionPlusOffset);
         keep(&mut self.line_side_margin, LineSideMargin::Client172612006RowMargin, LineSideMargin::HalfTileOff);
+        keep(&mut self.death_bomb_avoidance, DeathBombAvoidance::Client16635BodyMass5, DeathBombAvoidance::Client15535StaticBlocker);
         keep(&mut self.avoidance_obstacle_tag, AvoidanceObstacleTag::Client16635NoScans, AvoidanceObstacleTag::Client15535UnpushedObstacle);
     }
 }
@@ -10124,6 +10125,10 @@ calib_enum!(
         /// the sp-form-Balloon-hero scenes' Musketeer t309 by a Balloon's); none of 76 whose circles stayed apart (0 to
         /// 400) turned, and the Giant crossed the bomb's circle by 200 with no push. The engine's walked through it.
         Client15535StaticBlocker = "client15535_static_blocker",
+        /// A body without motion, as a building of its radius is: the separation scan meets it too, so it pushes the
+        /// ground units of both sides with the mass its radius gives (450: 5), from the tick after it is made to the tick
+        /// before its blast. Measured on client 16.635 (recorded battles): 7 of 7 overlaps.
+        Client16635BodyMass5 = "client16635_body_mass_5",
     }
 );
 calib_enum!(
@@ -34600,14 +34605,19 @@ impl BattleState {
             // list in its parent's Reap, so the pass of the death tick does not meet it, and the blast takes it off.
             // PLANT (regression) death_bomb_unavoided: the new arm's movers still walk through a fused bomb.
             #[cfg(not(clash_plant = "death_bomb_unavoided"))]
-            let bomb_blocks = calib.death_bomb_avoidance == DeathBombAvoidance::Client15535StaticBlocker;
+            let bomb_blocks = calib.death_bomb_avoidance != DeathBombAvoidance::None;
             #[cfg(clash_plant = "death_bomb_unavoided")]
             let bomb_blocks = false;
+            // client16635_body_mass_5: the separation scan meets it too, as a building of its radius; one an action dropped on
+            // this tick (untagged yet: `tag_for_readers`) joins on the next.
+            // PLANT (regression) bomb_pushes_nobody: the new arm's bomb is still met by the avoidance scan alone.
+            let by_mass = calib.death_bomb_avoidance == DeathBombAvoidance::Client16635BodyMass5;
+            let bomb_pushes = by_mass && !cfg!(clash_plant = "bomb_pushes_nobody");
             if bomb_blocks {
                 for sp in self.spells.iter() {
                     let spell::SpellMotion::Flight { pos, delay_ms, .. } = sp.motion else { continue };
                     let c = self.cfg.cards.get(sp.card);
-                    if delay_ms <= 0 || c.death_bomb_fuse_ms().is_none() || c.collision_radius <= 0 {
+                    if delay_ms <= 0 || c.death_bomb_fuse_ms().is_none() || c.collision_radius <= 0 || (by_mass && sp.uid == 0) {
                         continue;
                     }
                     let (x, y) = (pos.x / K, pos.y / K);
@@ -34618,10 +34628,10 @@ impl BattleState {
                         start_y: y,
                         side: sp.team as u8,
                         r: c.collision_radius / K,
-                        mass: 0,
+                        mass: move16402::loaded_mass(0, c.collision_radius / K),
                         air: false,
                         mover: false,
-                        alive: false,
+                        alive: bomb_pushes,
                         collidable: true,
                         offset: 0,
                         dir: (0, 0),
