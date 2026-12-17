@@ -22,6 +22,10 @@
 //!     `under_client16635_cast_end_wait_a_kill_in_the_cast_walks_on_the_landing_plus_22` red;
 //!   - reroll_clock_unread -> `under_client16635_cast_end_clock_the_stand_up_reenters_on_the_load_timer_the_ride_left`
 //!     red.
+//!
+//! RoyaleSim 0.1.73 (targeting.KEEP_TARGET_CAST_SEARCH = client172612006_no_search: the ride is no cast):
+//!   - reroll_ride_is_a_cast -> `under_client16635_cast_end_clock_the_stand_up_reenters_on_the_load_timer_the_ride_left` and
+//!     `under_client16635_cast_end_wait_a_kill_in_the_cast_walks_on_the_landing_plus_22` red.
 #![allow(unexpected_cfgs)]
 mod common;
 

@@ -195,7 +195,7 @@ fn the_winds_last_update_still_hands_out_its_buffs() {
 fn the_box_takes_a_unit_nearer_than_its_radius_and_rounds_its_corners() {
     let knights = [(Team::Red, (-2000, 5000)), (Team::Red, (2000, 4998)), (Team::Red, (4400, 4900))];
     let on = |shape: WindBox| {
-        let (speeds, fired, _) = scene_in(battle_under(config().calib.wind_end, shape, config().calib.card_table), &knights, 120, None);
+        let (speeds, fired, _) = scene_in(battle_under(config().calib.wind_end, shape, CardTable::Client160635007Nov03), &knights, 120, None);
         let f = fired.iter().position(|x| *x).expect("the dragon attacks");
         [0, 1, 2].map(|m: usize| speeds[m][f + 1])
     };

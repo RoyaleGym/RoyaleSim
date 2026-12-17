@@ -61,6 +61,7 @@ fn under(read: SpawnSpeedRead, hold: SpawnerHitHoldStart) -> BattleConfig {
     let mut c = config();
     c.calib.spawn_speed_read = read;
     c.calib.spawner_hit_hold_start = hold;
+    under_16635(&mut c);
     c
 }
 

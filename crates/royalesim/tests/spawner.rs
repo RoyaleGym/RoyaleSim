@@ -1728,6 +1728,7 @@ fn tomb_clock(arm: SpawnSpeedRead, kill_at: Option<u32>, horizon: u32) -> (Vec<(
     let cfg = with_calib(|c| {
         c.spawn_spawner_spawn_speed = royalesim::state::SpawnSpawnerSpawnSpeed::Buffed;
         c.spawn_speed_read = arm;
+        c.card_table = royalesim::state::CardTable::Client160635007Nov03; // tests/common `under_16635`
     });
     assert_eq!(cfg.calib.buff_expiry, BuffExpiry::CeilFromNextTick, "the scene: the new arm reads under ceil_from_next_tick");
     let mut s = bare(cfg);

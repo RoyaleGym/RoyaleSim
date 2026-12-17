@@ -25685,8 +25685,19 @@ impl BattleState {
     /// targeting.KEEP_TARGET_CAST_SEARCH = client172612006_no_search it decides no target (`phase_target_with`).
     fn keep_cast_holds(&self, i: usize) -> bool {
         self.ents.stun_ms[i] > 0
+            && !self.reroll_rides(i)
             && self.hero_units.iter().any(|u| u.casting && u.id == self.ents.id_of(i))
             && self.cfg.cards.get(self.ents.card[i]).ability.as_ref().is_some_and(|a| a.keep_target)
+    }
+
+    /// Unit `i` is a re-rolled Barbarian past its press's cast, riding its log to the landing (`reroll_hold_marks`,
+    /// spells.REROLL_HOLD_END's new arms): the ride's hold is no cast, so it takes its Target phase there as
+    /// targeting.KEEP_TARGET_CAST_SEARCH = client172612006_no_search's other casts do once they end. Measured on client 16.635
+    /// (recorded battles, 9 of 9 re-rolls): on the press + 19 a swing with a live target or none starts over and a target may
+    /// be taken, and a target lost in the cast starts its wait. PLANT (regression) reroll_ride_is_a_cast: the ride holds its
+    /// Target phase off to the landing.
+    fn reroll_rides(&self, i: usize) -> bool {
+        cfg!(not(clash_plant = "reroll_ride_is_a_cast")) && !self.warps.rerolls.is_empty() && self.reroll_hold_marks().1.contains(&i)
     }
 
     /// Unit `i` is a Hero Wizard in his cast, in the air on his flying row (`lift_pass` rebinds him in mid-cast), whose button

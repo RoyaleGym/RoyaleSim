@@ -383,6 +383,7 @@ fn the_shipped_arm_is_client16635_with_death_drop() {
 fn blow(arm: royalesim::state::EvoBarrelBlowTick, form: &str, hp: i32) -> (usize, Vec<(usize, i32)>) {
     let mut cfg: BattleConfig = config();
     cfg.calib.evo_barrel_blow_tick = arm;
+    under_16635(&mut cfg);
     cfg.decks = [vec!["SkeletonBalloon".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];

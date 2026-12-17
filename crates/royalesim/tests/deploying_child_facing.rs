@@ -31,6 +31,7 @@ fn battle(arm: DeployingChildFacing, entry: &str) -> BattleState {
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
     cfg.calib.deploying_child_facing = arm;
+    under_16635(&mut cfg);
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
     s

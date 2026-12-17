@@ -48,7 +48,6 @@ fn first_spirit(water: ReleaseWaterPoint, table: CardTable, team: Team, at: (i32
 fn a_furnace_spirit_over_the_river_stands_one_unit_to_the_right() {
     use ReleaseWaterPoint::{Client16635KeptOnWater as Kept, Client16635XPlus1 as Step};
     let now = CardTable::Client160635007Nov03;
-    assert_eq!(config().calib.card_table, now, "the shipped table");
     assert_eq!(first_spirit(Step, now, Team::Blue, (8500, 14000)), (8501, 15500), "side 0, on water");
     assert_eq!(first_spirit(Step, now, Team::Red, (9500, 18000)), (9501, 16500), "side 1, on water: to the right of the arena's frame");
     assert_eq!(first_spirit(Step, now, Team::Blue, (3500, 14000)), (3500, 15500), "a bridge's cell is dry");
@@ -64,6 +63,7 @@ fn quick_spirits(arm: SpawnPointInset, at: (i32, i32)) -> Vec<i32> {
     cfg.decks = [vec!["FirespiritHut".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.calib.spawn_point_inset = arm;
+    under_16635(&mut cfg);
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
     s.spawn_unit(Team::Blue, "FirespiritHut_EV1", n(at.0, at.1), None).expect("the Furnace");
