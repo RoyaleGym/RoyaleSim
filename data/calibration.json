@@ -239,6 +239,15 @@
       "open": "One battle; a taunt landing during other holds (a stun's) is unread; client 15.535.29 unread.",
       "engine": "state.rs phase_target (after taunt_override), selected by Calib::taunt_ends_wait; tests/hero_knight.rs."
     },
+    "TAUNTER_DEATH_STEP": {
+      "value": "client16635_stands_a_tick",
+      "candidates": ["at_once", "client16635_stands_a_tick"],
+      "status": "measured",
+      "confidence": "HIGH for client16635_stands_a_tick: 6 of 6 units of client 17.456 whose hero died with his taunt on them and who served no post-kill wait, and the one crown tower of recorded 16.635 battles; with the taunt over about 20 decided at once. Shipped in RoyaleSim 0.1.73 for the tables of client 16.635 and newer.",
+      "provenance": "MEASURED on recorded battles. Client 17.456: six units walking or swinging at a Hero Knight when he died had no target and no route on the next tick and stepped on the one after, where the engine stepped a tick sooner. Client 16.635: a princess tower at progress 8350 on a Hero Knight that died with 100 ms of his taunt to run read 0 and idle on the next tick and started on its next target on the one after, where the engine's swing ran on. The reference engine's taunt, each step it keeps its victim on the hero, locks the victim's search for the step that follows.",
+      "meaning": "at_once: the taunted unit looks for its next target on the tick after the hero is gone. client16635_stands_a_tick: one whose target the hero was, his taunt still running, looks for none on that tick; its post-kill wait runs as any other's, and if it serves none its attack ends and it stands until the next tick, when it decides. It acts on the tables of client 16.635 and newer (Calib::taunt_locks_a_tick_more).",
+      "engine": "state.rs taunt_pass (Scratch::taunt_orphans), phase_target_with, selected by Calib::taunt_locks_a_tick_more (plant taunted_step_at_once); tests/taunt_after_update.rs."
+    },
     "DOOMED_HEAL_BUFF": {
       "value": "client16402_max_hp_while_healing",
       "status": "measured",

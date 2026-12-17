@@ -2580,6 +2580,10 @@ pub struct Calib {
     /// default is the old arm, first_free_tick, what a battle saved before it ran.
     #[serde(default = "held_press_start_default")]
     pub held_press_start: HeldPressStart,
+    /// targeting.TAUNTER_DEATH_STEP (what a taunted enemy does on the tick after the hero is gone). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, at_once, what a battle saved before it ran.
+    #[serde(default = "taunter_death_step_default")]
+    pub taunter_death_step: TaunterDeathStep,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2968,6 +2972,17 @@ impl Calib {
         let on = self.held_press_start == HeldPressStart::Client16635ATickLater && self.card_table.follows_client_16635();
         #[cfg(clash_plant = "held_press_on_release")]
         let on = false; // PLANT (regression): the new arm's press still starts on the first free tick.
+        on
+    }
+
+    /// Does an enemy stand a tick when the hero whose taunt it is under leaves the battle (targeting.TAUNTER_DEATH_STEP =
+    /// client16635_stands_a_tick on a table of client 16.635 or a newer one; `BattleState::phase_target_with`)?
+    #[inline]
+    pub fn taunt_locks_a_tick_more(&self) -> bool {
+        #[cfg(not(clash_plant = "taunted_step_at_once"))]
+        let on = self.taunter_death_step == TaunterDeathStep::Client16635StandsATick && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "taunted_step_at_once")]
+        let on = false; // PLANT (regression): the new arm's enemy still decides at once.
         on
     }
 
@@ -4157,6 +4172,10 @@ fn mount_hold_default() -> MountHold {
 
 fn held_press_start_default() -> HeldPressStart {
     HeldPressStart::FirstFreeTick
+}
+
+fn taunter_death_step_default() -> TaunterDeathStep {
+    TaunterDeathStep::AtOnce
 }
 
 fn instant_hit_default() -> InstantHit {
@@ -14028,6 +14047,18 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// targeting.TAUNTER_DEATH_STEP -- what an enemy whose taunt was still running does on the tick after the hero that taunted it is
+    /// gone (card.rs `TauntDef`; state.rs `taunt_pass`, `phase_target_with`).
+    TaunterDeathStep {
+        /// The engine's to RoyaleSim 0.1.72: it decides on the tick after the hero is gone, as with any dead target.
+        AtOnce = "at_once",
+        /// Clients 16.635 and 17.456 (a crown tower on the first, six units on the second, and the reference engine, whose taunt
+        /// locks its victim's search for one step more): if it serves no post-kill wait it stands that tick with no target, its
+        /// attack over, and takes its next target on the one after.
+        Client16635StandsATick = "client16635_stands_a_tick",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -14947,6 +14978,7 @@ impl Calib {
             lost_target_shot_entry: pick(&v, &["combat", "LOST_TARGET_SHOT_ENTRY", "value"], LostTargetShotEntry::from_calibration_name)?,
             mount_hold: pick(&v, &["rider", "MOUNT_HOLD", "value"], MountHold::from_calibration_name)?,
             held_press_start: pick(&v, &["status", "HELD_PRESS_START", "value"], HeldPressStart::from_calibration_name)?,
+            taunter_death_step: pick(&v, &["targeting", "TAUNTER_DEATH_STEP", "value"], TaunterDeathStep::from_calibration_name)?,
             instant_hit: pick(&v, &["combat", "INSTANT_HIT", "value"], InstantHit::from_calibration_name)?,
             special_lost_target: pick(&v, &["combat", "SPECIAL_LOST_TARGET", "value"], SpecialLostTarget::from_calibration_name)?,
             hook_drag_aim: pick(&v, &["combat", "HOOK_DRAG_AIM", "value"], HookDragAim::from_calibration_name)?,
@@ -17896,6 +17928,9 @@ struct Scratch {
     /// decision in its Target phase (`phase_target_with`). Cleared at the top of every Status phase
     /// (`fire_scheduled`), before anything can fill it, so it never outlives its tick and is not state.
     switched_reset: Vec<EntityId>,
+    /// targeting.TAUNTER_DEATH_STEP = client16635_stands_a_tick: the enemies whose taunt was running as its hero left the battle
+    /// (`taunt_pass`), read by this tick's decisions. Filled and emptied within the Target phase, so it is not state.
+    taunt_orphans: Vec<EntityId>,
     /// spawner.ABILITY_UNIT_FIRST_UPDATE = client_next_tick: the units an action made (`action_made`) that THIS tick's
     /// Spawn phase created (`phase_spawn`: a hero's button's turret; an Evo Ghost's pair, flagged too, its contact on that
     /// tick unmeasured), no contact body in its move pass (`phase_path16402_for`). Emptied at the top of
@@ -26374,6 +26409,7 @@ impl BattleState {
         let select_repicks = self.cfg.calib.attack_select_moment == AttackSelectMoment::Client16635StartHitAndNewTarget;
         let far_repicks = self.cfg.calib.far_shot_select_moment == FarShotSelectMoment::Client16635StartHitAndNewTarget;
         let mut entries_repicked: Vec<usize> = Vec::new();
+        let taunt_orphans = std::mem::take(&mut self.scratch.taunt_orphans);
         let mut sieges_repicked: Vec<usize> = Vec::new();
         for &(i, d) in &decisions {
             let e = &mut self.ents;
@@ -26734,6 +26770,18 @@ impl BattleState {
                         continue;
                     }
                 }
+            }
+            // targeting.TAUNTER_DEATH_STEP = client16635_stands_a_tick: the taunt's lock lasts one step more than its hero: with no
+            // post-kill wait to serve (above) its enemy's attack ends and it stands through this tick, a wait of one.
+            // Ported from crforge core/src/main/java/org/crforge/core/battle/action/Taunt.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+            // (Taunt; its run is battle/unit/TauntRun.java, closeStep; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+            if taunt_orphans.contains(&e.id_of(i)) {
+                e.target[i] = None;
+                e.target_locked[i] = false;
+                e.attack_phase[i] = AttackPhase::Idle;
+                e.attack_ms[i] = 0;
+                e.retarget_wait[i] = 1;
+                continue;
             }
             // spells.REROLL_HOLD_END = client16635_cast_end_clock: on its cast's end a re-rolled Barbarian's swing that no
             // wait holds (a wait has `continue`d above) starts over, its target kept (`reroll_hold_marks`; client 16.635,
@@ -31981,6 +32029,11 @@ impl BattleState {
         let (tick, tick_ms) = (self.tick, self.cfg.calib.tick_ms.max(1));
         let cards = self.cfg.cards.clone();
         let e = &self.ents;
+        // targeting.TAUNTER_DEATH_STEP = client16635_stands_a_tick: the taunts still running whose hero is gone.
+        if self.cfg.calib.taunt_locks_a_tick_more() {
+            let gone = self.taunts.taunted.iter().filter(|t| t.until > tick && !e.is_alive(t.by) && e.is_alive(t.victim) && e.target[t.victim.index as usize] == Some(t.by));
+            self.scratch.taunt_orphans.extend(gone.map(|t| t.victim));
+        }
         self.taunts.taunted.retain(|t| {
             t.until > tick
                 && e.is_alive(t.by)
@@ -51909,6 +51962,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    first_free_tick), WarpBoard gained hit_holds (serde default empty, skipped when empty, written under the new arm alone, hashed
 ///    only when not empty), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old
 ///    arm.
+/// 20, unchanged, targeting.TAUNTER_DEATH_STEP (RoyaleSim 0.1.73): Calib gained taunter_death_step (serde default the old arm,
+///    at_once), no new state (the stand is a post-kill wait of one tick), so a blob saved before it deserializes and runs as it did.
+///    migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
@@ -52645,6 +52701,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("mount_hold".into(), serde_json::to_value(MountHold::MountAlone).map_err(|e| e.to_string())?);
     // status.HELD_PRESS_START: a format-3 battle ran its old arm.
     sh.insert("held_press_start".into(), serde_json::to_value(HeldPressStart::FirstFreeTick).map_err(|e| e.to_string())?);
+    // targeting.TAUNTER_DEATH_STEP: a format-3 battle ran its old arm.
+    sh.insert("taunter_death_step".into(), serde_json::to_value(TaunterDeathStep::AtOnce).map_err(|e| e.to_string())?);
     // combat.INSTANT_HIT: a format-3 battle ran its old arm.
     sh.insert("instant_hit".into(), serde_json::to_value(InstantHit::OneTickShort).map_err(|e| e.to_string())?);
     // combat.SPECIAL_LOST_TARGET: a format-3 battle ran its old arm.
