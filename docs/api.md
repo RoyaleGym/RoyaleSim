@@ -261,6 +261,11 @@ per-hit buffs need and the arms measured on that client's battles:
   that died as it was made;
 - `spawner.LIFE_STATE_AIM_ON_HOLD = "client172612006_lost"`: a stunned Goblin Hut loses the enemy its waves aim at and
   takes the nearest as the stun ends;
+- `movement.SPAWN_PATHFIND_SURFACE_FACING = "client172612006_faces_forward"` and
+  `movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE = "client172612006_from_surface_plus_2"`: a Miner comes up facing his side's
+  forward, and steers round nobody for two ticks;
+- `collision.STUNNED_DASHER_AVOIDANCE = "client172612006_scans_from_second_held_tick"`: a Bandit stunned in her attack
+  turns toward a side from the second tick of the stun;
 - the Barbarian King's pull: `status.ARC_PULL_CLOCK = "client172612006_first_step_on_start"`,
   `status.ARC_PULL_LANDING = "client172612006_even_ring_by_claim"` and
   `collision.ARC_PULL_CONTACT = "client172612006_out_through_landing_plus_1"`;
@@ -282,7 +287,8 @@ per-hit buffs need and the arms measured on that client's battles:
   casts all the same; a spell's stun still holds it at once;
 - `combat.SPIN_GUARD_START = "client172612006_on_pick"`: a Hero Valkyrie's guard is on a tick before she spins.
 
-The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71 and the rest in 0.1.72. Its other mechanics are the
+The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71, the Miner's and the Bandit's in 0.1.73 and the rest
+in 0.1.72. Its other mechanics are the
 ledger's. Since 0.1.72
 the ledger ships `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` itself, so the 16.635 table runs
 that arm too; the list still names it. `client_arms("17.456-20261207")` does the same with the table of that client's

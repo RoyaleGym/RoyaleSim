@@ -45,13 +45,14 @@ use royalesim::state::{
     DrillPendingLine, ExplicitOffsetsFrame, FirstStepDyingContact, HitStartedFlag, HitStunPressStart, KeepTargetCastSearch,
     LevelSetHealOrder, LevelSetPhase, LifeStateAimFilter, LifeStateAimOnHold, LineSideMargin, LostTargetShot, NewbornFirstTarget,
     ProjectileHoldScope, ReplanDropSegment, RetargetWaitWhileHeld, ScheduledUnitFirstUpdate, SiegeEntryPick, SightClipBehind,
-    SpawnedFirstStep, SpellAsDeployNoDeployCells, SpinGuardStart, SquadMemberCast, StraightShotRangeEnd, SubTickDelayRounding,
+    SpawnPathfindSurfaceAvoidance, SpawnPathfindSurfaceFacing, SpawnedFirstStep, SpellAsDeployNoDeployCells, SpinGuardStart,
+    SquadMemberCast, StraightShotRangeEnd, StunnedDasherAvoidance, SubTickDelayRounding,
     SurgeEndWithoutRecovery, TimedJumpKnock, TroopSplashBuildingReach, WarpReturnFree, WarpReturnStart, WarpWalkStep,
 };
 
 /// The keys measured on client 17.456 and the arms its overrides select, written out here (not read from
 /// client_arms.rs) so a change to the list is a change to this test.
-const MEASURED: [(&str, &str); 25] = [
+const MEASURED: [(&str, &str); 28] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -77,6 +78,9 @@ const MEASURED: [(&str, &str); 25] = [
     ("pathfinding.REPLAN_DROP_SEGMENT", "\"client172612006_frozen_at_plan\""),
     ("spawner.FIRST_STEP_DYING_CONTACT", "\"client172612006_reap_dead_push\""),
     ("spawner.LIFE_STATE_AIM_ON_HOLD", "\"client172612006_lost\""),
+    ("movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE", "\"client172612006_from_surface_plus_2\""),
+    ("movement.SPAWN_PATHFIND_SURFACE_FACING", "\"client172612006_faces_forward\""),
+    ("collision.STUNNED_DASHER_AVOIDANCE", "\"client172612006_scans_from_second_held_tick\""),
 ];
 
 /// The heroes' keys measured on client 17.456 (RoyaleSim 0.1.72), each with its arm and the value the ledger ships, written
@@ -222,6 +226,10 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_keeps
         assert_eq!(calib.replan_drop_segment, ReplanDropSegment::Client172612006FrozenAtPlan, "{name}");
         assert_eq!(calib.first_step_dying_contact, FirstStepDyingContact::Client172612006ReapDeadPush, "{name}");
         assert_eq!(calib.life_state_aim_on_hold, LifeStateAimOnHold::Client172612006Lost, "{name}");
+        // RoyaleSim 0.1.73.
+        assert_eq!(calib.spawn_pathfind_surface_avoidance, SpawnPathfindSurfaceAvoidance::Client172612006FromSurfacePlus2, "{name}");
+        assert_eq!(calib.spawn_pathfind_surface_facing, SpawnPathfindSurfaceFacing::Client172612006FacesForward, "{name}");
+        assert_eq!(calib.stunned_dasher_avoidance, StunnedDasherAvoidance::Client172612006ScansFromSecondHeldTick, "{name}");
         // Not yet: the arm is wrong for a push that finds the Mega Knight landed, or still winding up.
         assert_eq!(calib.timed_jump_knock, TimedJumpKnock::JumpEnds, "{name}");
         // The bomb's lag is no arm: the ledger ships the client's one_update, and no override names it.

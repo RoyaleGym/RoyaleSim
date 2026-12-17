@@ -78,6 +78,9 @@ MEASURED = {"combat.LOST_TARGET_SHOT": '"client172612006_kept_point"',
             "pathfinding.REPLAN_DROP_SEGMENT": '"client172612006_frozen_at_plan"',
             "spawner.FIRST_STEP_DYING_CONTACT": '"client172612006_reap_dead_push"',
             "spawner.LIFE_STATE_AIM_ON_HOLD": '"client172612006_lost"',
+            "movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE": '"client172612006_from_surface_plus_2"',
+            "movement.SPAWN_PATHFIND_SURFACE_FACING": '"client172612006_faces_forward"',
+            "collision.STUNNED_DASHER_AVOIDANCE": '"client172612006_scans_from_second_held_tick"',
             "status.HIT_STUN_PRESS_START": '"client172612006_before_the_hold"',
             "combat.SPIN_GUARD_START": '"client172612006_on_pick"'}
 
@@ -103,7 +106,7 @@ def test_an_unknown_client_names_the_20261207_key(bad):
                                              ("17.456-20261207", "cards-172612006-20261207.3")])
 def test_a_battle_builds_and_plays_under_each_17456_setup_with_its_measured_arms(name, table):
     over = royalesim.client_arms(name)
-    assert len(MEASURED) == 41
+    assert len(MEASURED) == 44
     assert all(over.get(k) == v for k, v in MEASURED.items())
     b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over)
     assert b.card_table() == table

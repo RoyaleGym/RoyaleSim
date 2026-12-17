@@ -393,7 +393,7 @@ def test_every_evolution_of_the_table_loads(over, file_name, embedded, count):
     b.reset(9, [deck, deck], 0, 100, [10000, 10000], None, [], forms=[[1, 0, 0, 0, 0, 0, 0, 0], []])
 
 
-#: The arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69, 0.1.71 and 0.1.72);
+#: The arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69 and 0.1.71 to 0.1.73);
 #: tests/test_client_arms.py pins them one by one.
 MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "combat.LOST_TARGET_SHOT": "client172612006_kept_point",
@@ -435,6 +435,9 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "pathfinding.REPLAN_DROP_SEGMENT": "client172612006_frozen_at_plan",
     "spawner.FIRST_STEP_DYING_CONTACT": "client172612006_reap_dead_push",
     "spawner.LIFE_STATE_AIM_ON_HOLD": "client172612006_lost",
+    "movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE": "client172612006_from_surface_plus_2",
+    "movement.SPAWN_PATHFIND_SURFACE_FACING": "client172612006_faces_forward",
+    "collision.STUNNED_DASHER_AVOIDANCE": "client172612006_scans_from_second_held_tick",
     "status.HIT_STUN_PRESS_START": "client172612006_before_the_hold",
     "combat.SPIN_GUARD_START": "client172612006_on_pick",
 }.items()}
