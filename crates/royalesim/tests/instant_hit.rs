@@ -113,7 +113,8 @@ fn shot_on(p: &Press) -> usize {
 fn a_slowed_hero_wizard_shoots_on_his_first_free_tick() {
     let new = press(NEW, true);
     assert!(new.held.len() > 5 && new.held[new.held.len() / 2..].iter().all(|ms| *ms == *new.held.last().expect("held")), "the progress stands: {new:?}");
-    assert!(*new.held.last().expect("held") < 1300, "client16635_rounds_up: the cast leaves the progress alone: {new:?}");
+    let p = *new.held.last().expect("held");
+    assert!((new.at..=new.at + 100).contains(&p), "client16635_rounds_up: the cast leaves the progress as the press found it: {new:?}");
     assert_eq!((shot_on(&new), new.free[0].0), (0, 0), "client16635_rounds_up: the first free tick reads a whole HitSpeed and shoots: {new:?}");
     let old = press(OLD, true);
     assert_eq!(shot_on(&old), 1, "one_tick_short: a slowed step falls short: {old:?}");
