@@ -389,9 +389,9 @@ fn bystander(arm: ThrowLandingBlow, kat: Option<Vec2>) -> (Vec2, Vec2, i32) {
 fn the_landing_blow_is_cast_from_where_the_trooper_stands() {
     let (p, g, _) = bystander(ThrowLandingBlow::Client16635WhereItStands, None);
     let (dx, dy) = ((p.x - g.x) / K, (p.y - g.y) / K);
-    let d = f64::from(dx * dx + dy * dy).sqrt();
-    assert!((140.0..160.0).contains(&d), "the scene: the trooper pushed ({dx}, {dy}) off the golem");
-    let kat = n(g.x / K + (f64::from(dx) * 2575.0 / d) as i32, g.y / K + (f64::from(dy) * 2575.0 / d) as i32);
+    let d = royalesim::fixed::isqrt(i64::from(dx * dx + dy * dy)) as i32;
+    assert!((140..160).contains(&d), "the scene: the trooper pushed ({dx}, {dy}) off the golem");
+    let kat = n(g.x / K + dx * 2575 / d, g.y / K + dy * 2575 / d);
     let (new, old) = (bystander(ThrowLandingBlow::Client16635WhereItStands, Some(kat)).2, bystander(ThrowLandingBlow::Client16635LandingPlus2, Some(kat)).2);
     assert!(new - old > 100, "the Knight's loss on L + 2: {new} against {old}");
 }
