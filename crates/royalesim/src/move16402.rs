@@ -564,9 +564,7 @@ pub fn move_towards_extra(
     // the position write (flag = deploying ground unit only)
     let (nx, ny) = grid_move(x, y, sx, sy, state4_ground, &is_water, width_cells, height_cells);
     // the reached test
-    let (rx, ry) = (tx - nx, ty - ny);
-    let proj = trunc_shr8(rx.wrapping_mul(seg.0)) + trunc_shr8(ry.wrapping_mul(seg.1));
-    Moved { x: nx, y: ny, dir: new_dir, reached: proj <= 1000, push, push_count }
+    Moved { x: nx, y: ny, dir: new_dir, reached: segment_reached((nx, ny), (tx, ty), seg, REACHED), push, push_count }
 }
 
 /// THE SUB-STEP OF THE UNDERGROUND WALK under movement.SPAWN_PATHFIND_STEP = client_250_substeps (state.rs
@@ -633,10 +631,19 @@ pub fn dash_half_step_turned(p: (i32, i32), goal: (i32, i32), len: i32, offset: 
 /// PLANT (regression) tunnel_reached_by_distance: the new arm tests the distance too.
 pub fn tunnel_node_reached(p: (i32, i32), node: (i32, i32), seg: (i32, i32), reach: i32, by_projection: bool) -> bool {
     if by_projection && !cfg!(clash_plant = "tunnel_reached_by_distance") {
-        let (rx, ry) = (node.0 - p.0, node.1 - p.1);
-        return trunc_shr8(rx.wrapping_mul(seg.0)) + trunc_shr8(ry.wrapping_mul(seg.1)) <= reach;
+        return segment_reached(p, node, seg, reach);
     }
     distance(p.0, p.1, node.0, node.1) <= reach + 1
+}
+
+/// What is left to a walker's next node along its segment at most, for the node to be reached (`move_towards`).
+pub const REACHED: i32 = 1000;
+
+/// THE REACHED TEST: what is left from `p` to `node` along the segment direction `seg`, each axis truncated, is at most `reach`.
+#[inline]
+pub fn segment_reached(p: (i32, i32), node: (i32, i32), seg: (i32, i32), reach: i32) -> bool {
+    let (rx, ry) = (node.0 - p.0, node.1 - p.1);
+    trunc_shr8(rx.wrapping_mul(seg.0)) + trunc_shr8(ry.wrapping_mul(seg.1)) <= reach
 }
 
 /// THE COLLISION MEAN a separation scan left in `con`: the accumulator over its count,

@@ -2,7 +2,7 @@
 //! pass's `spin_chase`).
 //!
 //! WHAT IS PINNED:
-//!   1. combat.SPIN_PICK_NEWBORN = client16635_second_frame: a spin that waits begins on a Knight a tick after the one he appears on;
+//!   1. combat.SPIN_PICK_NEWBORN = client16635_second_frame: a spin that waits begins on a Knight two ticks after the one he appears on;
 //!   2. combat.SPIN_PRESS_STEP = client16635_chase_step: pressed as she strikes a Giant at the edge of her reach, she steps on the
 //!      spin's first tick;
 //!   3. combat.SPIN_DEAD_TARGET_STEP = client16635_walks_on: on the tick after her target dies she steps on the way she went, and
@@ -66,8 +66,8 @@ fn began(s: &BattleState) -> Option<u64> {
 
 /// (1) Plant: spin_sees_newborn.
 #[test]
-fn a_spin_sees_a_unit_from_its_second_frame_on() {
-    for (arm, late) in [(SpinPickNewborn::Client16635SecondFrame, 1), (SpinPickNewborn::FirstFrame, 0)] {
+fn a_spin_takes_a_unit_after_the_moves_of_its_second_frame() {
+    for (arm, late) in [(SpinPickNewborn::Client16635SecondFrame, 2), (SpinPickNewborn::FirstFrame, 0)] {
         let (mut s, hero, _) = scene(|c| c.calib.spin_pick_newborn = arm, &[]);
         for _ in 0..10 {
             s.tick();

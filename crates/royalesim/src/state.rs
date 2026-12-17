@@ -2465,6 +2465,10 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "aligned_static_push_default")]
     pub aligned_static_push: AlignedStaticPush,
+    /// combat.DASH_CHAIN_PRESS (a Golden Knight's press on the tick he first holds a target again). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "dash_chain_press_default")]
+    pub dash_chain_press: DashChainPress,
     /// status.NO_PUSH_TAG_END (the last tick a buff's no-push tags hold). Added after SNAPSHOT_FORMAT 20; the default is
     /// the old arm, what a battle saved before it ran.
     #[serde(default = "no_push_tag_end_default")]
@@ -3138,6 +3142,13 @@ impl Calib {
     #[inline]
     pub fn push_tags_outlast(&self) -> bool {
         self.no_push_tag_end == NoPushTagEnd::Client16635TickLonger && self.card_table.follows_client_16635()
+    }
+
+    /// Does a Golden Knight's press wait a tick when he held no target before it (combat.DASH_CHAIN_PRESS =
+    /// client16635_waits_for_target)?
+    #[inline]
+    pub fn chain_press_waits(&self) -> bool {
+        self.dash_chain_press == DashChainPress::Client16635WaitsForTarget && self.card_table.follows_client_16635()
     }
 
     /// spawner.HERO_TOMB_EMISSION_NUDGE is that push fitted on one case: a Hero Tombstone and its dummy stand on one point, in line
@@ -4172,6 +4183,9 @@ fn dismount_first_update_default() -> DismountFirstUpdate {
 }
 fn aligned_static_push_default() -> AlignedStaticPush {
     AlignedStaticPush::OneAxis
+}
+fn dash_chain_press_default() -> DashChainPress {
+    DashChainPress::DashesNextTick
 }
 fn no_push_tag_end_default() -> NoPushTagEnd {
     NoPushTagEnd::WithBuff
@@ -5680,8 +5694,9 @@ calib_enum!(
     SpinPickNewborn {
         /// The engine before 0.1.73: on the unit's first frame.
         FirstFrame = "first_frame",
-        /// From its second frame on, and what she takes there she is after at her old speed for that tick: the chain's
-        /// speed lands after the tick's moves. Measured on client 16.635 (recorded battles): four plays beside her.
+        /// Once the moves of the unit's second frame are made, so her chain runs at it from the third; until then she is
+        /// the fighter she was, and walks at it, or strikes it, as any other. Measured on client 16.635 (recorded
+        /// battles): four plays beside her.
         Client16635SecondFrame = "client16635_second_frame",
     }
 );
@@ -5711,9 +5726,9 @@ calib_enum!(
     SpectralsAfterGeneral {
         /// The engine before 0.1.73, read on client 15.535.29: on the tick he dies.
         WithHim = "with_him",
-        /// On the tick after: their last frame is his last frame + 1. They are dead from that tick's start: they strike,
-        /// step and push no more, and are steered round as bodies without motion. Measured on client 16.635 (recorded
-        /// battles): 36 of 36 Generals' deaths, 3 to 15 Spectrals each.
+        /// On the tick after: their last frame is his last frame + 1. They take that tick's walk and blows as ever, and
+        /// go at its end. Measured on client 16.635 (recorded battles): 36 of 36 Generals' deaths, 3 to 15 Spectrals
+        /// each.
         Client16635NextTick = "client16635_next_tick",
     }
 );
@@ -5746,6 +5761,16 @@ calib_enum!(
         /// The one after: a unit's tags are those its buffs wrote on the tick before. Measured on client 16.635 (one
         /// recorded Evo Valkyrie).
         Client16635TickLonger = "client16635_tick_longer",
+    }
+);
+calib_enum!(
+    /// combat.DASH_CHAIN_PRESS -- a Golden Knight's press on the tick he first holds a target again.
+    DashChainPress {
+        /// The engine before 0.1.73: his first dash runs from the press's next tick, whatever he held before.
+        DashesNextTick = "dashes_next_tick",
+        /// Pressed with no target as the tick began, he dashes a tick later. Measured on client 16.635 (recorded
+        /// battles): 3 of 3 such presses, and 19 of 19 with a target before them as ever.
+        Client16635WaitsForTarget = "client16635_waits_for_target",
     }
 );
 calib_enum!(
@@ -15344,6 +15369,7 @@ impl Calib {
             death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
             dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
             aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
+            dash_chain_press: pick(&v, &["combat", "DASH_CHAIN_PRESS", "value"], DashChainPress::from_calibration_name)?,
             no_push_tag_end: pick(&v, &["status", "NO_PUSH_TAG_END", "value"], NoPushTagEnd::from_calibration_name)?,
             leap_goal_point: pick(&v, &["movement", "LEAP_GOAL_POINT", "value"], LeapGoalPoint::from_calibration_name)?,
             pushed_jump_goal: pick(&v, &["movement", "PUSHED_JUMP_GOAL", "value"], PushedJumpGoal::from_calibration_name)?,
@@ -17124,7 +17150,8 @@ const HELD_RESUMES: u8 = 2;
 /// One unit's hold on this move pass (`BattleState::held_moves`).
 #[derive(Clone, Copy, Default)]
 struct HeldMove {
-    /// A stun, a freeze or another hold keeps it still.
+    /// A stun, a freeze or another hold keeps it still; or a dead ice cube let it go on the tick before, and it has not looked round
+    /// since (status.ICE_RELEASE_TARGET).
     held: bool,
     /// It is a walker under the hold.
     walks: bool,
@@ -18349,12 +18376,9 @@ struct Scratch {
     /// Every unit's target as this tick's Target phase found it (`note_targets`), which `phase_path16402_for` tells a new one by.
     /// This tick's alone: not saved, not hashed.
     targets_before: Vec<Option<EntityId>>,
-    /// spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick: the Spectrals (slots) that fall on this tick, dead from its start
+    /// spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick: the Spectrals (slots) that fall at the end of this tick
     /// (`spectrals_fall`, `army_deaths`). This tick's alone: not saved, not hashed.
     spectral_falls: Vec<usize>,
-    /// combat.SPIN_PICK_NEWBORN = client16635_second_frame: the Hero Valkyries whose chain's speed lands after this tick's moves
-    /// (`spin_seek`, `spin_pass`). This tick's alone: not saved, not hashed.
-    spin_late: Vec<EntityId>,
     /// combat.SPIN_DEAD_TARGET_STEP = client16635_walks_on: the Hero Valkyries (slots) who walk on along their route on this tick with no
     /// target (`spin_seek`, the move pass, `spin_pass`). This tick's alone: not saved, not hashed.
     spin_coasts: Vec<usize>,
@@ -31037,6 +31061,14 @@ impl BattleState {
                 self.ents.target[i] = None;
                 self.ents.target_locked[i] = false;
             }
+            // combat.SIEGE_END_STEP = client16635_stands: the tick his buff is off and his own row not yet back. One that walks drops his
+            // target and takes no decision on it (`switched_reset`), so he has no goal and stands.
+            // PLANT (regression) siege_end_walks: the new arm's still walks on it, at his own speed.
+            let walks = self.ents.attack_phase[i] == AttackPhase::Idle && self.ents.route_goal[i].is_some();
+            if self.tick == at(sg.buff.time_ms) && self.tick < end && walks && self.cfg.calib.siege_end_stands() && !cfg!(clash_plant = "siege_end_walks") {
+                self.ents.target[i] = None;
+                self.scratch.switched_reset.push(r.id);
+            }
             // combat.SIEGE_RESET_HOLD = client15535_two_tick_hold: at the reset the hero is held SIEGE_RESET_HOLD_TICKS more
             // (the stun's hold: no scan, no swing), so it takes its target back and swings later. The hold set here in Status
             // runs down in this tick's Resolve: the ticks it stands, plus that one.
@@ -31049,11 +31081,6 @@ impl BattleState {
                 self.ents.stun_ms[i] = self.ents.stun_ms[i].max((crate::card::SIEGE_RESET_HOLD_TICKS + 1) * tick_ms);
             }
             if self.tick >= end {
-                // combat.SIEGE_END_STEP = client16635_stands: one that walks takes no decision on this tick (`switched_reset`), so he
-                // has no goal and stands. PLANT (regression) siege_end_walks: the new arm's still takes his target and steps.
-                if self.cfg.calib.siege_end_stands() && self.ents.attack_phase[i] == AttackPhase::Idle && self.ents.route_goal[i].is_some() && !cfg!(clash_plant = "siege_end_walks") {
-                    self.scratch.switched_reset.push(r.id);
-                }
                 #[cfg(not(clash_plant = "siege_never_ends"))]
                 {
                     self.rebind_unit(i, r.form, false);
@@ -33078,19 +33105,19 @@ impl BattleState {
     /// (target.rs `hidden_from_targeting`), a sleeping King (the filter's INACTIVE tag) or a member still in its formation
     /// stagger or before its acquire time. Under troops (the engine's) the INACTIVE tag is set by no row it takes.
     /// `tick`: the tick the pick is for (an acquire time and a cloak are read against it).
-    fn spin_pick(&self, i: usize, range: i32, reached: &[EntityId], tick: u32) -> Option<EntityId> {
+    fn spin_pick(&self, i: usize, range: i32, reached: &[EntityId], tick: u32, made_before: u32) -> Option<EntityId> {
         let e = &self.ents;
         let r2 = (range as i64) * (range as i64);
         // combat.SPIN_TARGETS = client16635_ground_characters: any enemy ground character (`spin_takes_any_ground`).
         let any_ground = self.spin_takes_any_ground();
         let calib = &self.cfg.calib;
-        // combat.SPIN_PICK_NEWBORN = client16635_second_frame: no unit on its first frame.
-        // PLANT (regression) spin_sees_newborn: the new arm still sees it.
+        // combat.SPIN_PICK_NEWBORN = client16635_second_frame: no unit made on `made_before` or later, the tick after whose moves she
+        // looks round (`spin_pass`'s own; `spin_seek`'s the last). PLANT (regression) spin_sees_newborn: the new arm still sees it.
         let skips = calib.spin_skips_newborns() && !cfg!(clash_plant = "spin_sees_newborn");
         (0..e.capacity())
             .filter(|&j| {
                 e.alive[j]
-                    && !(skips && e.spawn_tick[j] >= self.tick)
+                    && !(skips && e.spawn_tick[j] >= made_before)
                     && e.hp[j] > 0
                     && e.team[j] != e.team[i]
                     && (e.kind[j] == EntityKind::Troop
@@ -33141,13 +33168,7 @@ impl BattleState {
     /// reached, on t214. Unmeasured: a press with nothing in the circle (the table waits, WaitForTarget).
     fn spin_seek(&mut self) {
         let tick_ms = self.cfg.calib.tick_ms.max(1);
-        self.scratch.spin_late.clear();
         self.scratch.spin_coasts.clear();
-        // combat.SPIN_PICK_NEWBORN = client16635_second_frame: a target on its second frame, taken here, gives her the chain's speed
-        // after this tick's moves (`spin_pass`).
-        let skips = self.cfg.calib.spin_skips_newborns() && !cfg!(clash_plant = "spin_sees_newborn");
-        let tick = self.tick;
-        let late = |e: &Entities, t: EntityId| skips && e.spawn_tick[t.index as usize] + 1 == tick;
         // combat.SPIN_DEAD_TARGET_STEP = client16635_walks_on.
         // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/DashingAttackChainRun.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
         // PLANT (regression) spin_pick_before_move: the new arm still takes the next target before the move.
@@ -33179,7 +33200,7 @@ impl BattleState {
                 // chain waits as a spent one does.
                 let picked = r.picked.take();
                 let guarded = picked.is_some();
-                let found = picked.filter(|t| self.ents.is_alive(*t) && self.ents.hp[t.index as usize] > 0).or_else(|| self.spin_pick(i, radius, &[], self.tick));
+                let found = picked.filter(|t| self.ents.is_alive(*t) && self.ents.hp[t.index as usize] > 0).or_else(|| self.spin_pick(i, radius, &[], self.tick, self.tick.saturating_sub(1)));
                 if found.is_none() && !guarded {
                     continue;
                 }
@@ -33189,11 +33210,7 @@ impl BattleState {
                 r.left = count;
                 // PLANT (regression) spin_unguarded: the guard buff never lands; every hit on her is whole.
                 let guard = (!guarded && cfg!(not(clash_plant = "spin_unguarded"))).then_some(guard_buff);
-                let slow_start = !guarded && found.is_some_and(|t| late(&self.ents, t));
-                if slow_start {
-                    self.scratch.spin_late.push(r.id);
-                }
-                for b in guard.into_iter().chain(found.filter(|_| !slow_start).map(|_| chain_buff)) {
+                for b in guard.into_iter().chain(found.map(|_| chain_buff)) {
                     let h = crate::status::BuffHit::plain(r.id, b.buff, b.time_ms, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 }
@@ -33204,7 +33221,7 @@ impl BattleState {
                 r.target = None;
                 self.scratch.spin_coasts.push(i);
             } else if r.chaining && !r.target.is_some_and(|t| self.ents.is_alive(t)) {
-                r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick) } else { None };
+                r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick, self.tick.saturating_sub(1)) } else { None };
                 if r.target.is_none() {
                     r.chaining = false;
                     self.drop_buff(i, chain_buff.buff);
@@ -33215,15 +33232,11 @@ impl BattleState {
                 // closest one in the circle she has not reached begins it again, its buff back on (the guard and the blows
                 // run on as they were). Measured on client 16.635 (parity r98, the oracle's il-mg-16635 set: 21 re-begins,
                 // 19 on the first tick an unreached enemy's centre stood within 5500; b20e731c t576, a Knight at 5442).
-                if let Some(t) = self.spin_pick(i, radius, &r.reached, self.tick) {
+                if let Some(t) = self.spin_pick(i, radius, &r.reached, self.tick, self.tick.saturating_sub(1)) {
                     r.chaining = true;
                     r.target = Some(t);
-                    if late(&self.ents, t) {
-                        self.scratch.spin_late.push(r.id);
-                    } else {
-                        let h = crate::status::BuffHit::plain(r.id, chain_buff.buff, chain_buff.time_ms, 0);
-                        land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
-                    }
+                    let h = crate::status::BuffHit::plain(r.id, chain_buff.buff, chain_buff.time_ms, 0);
+                    land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 }
             }
             if r.chaining {
@@ -33289,7 +33302,7 @@ impl BattleState {
                 // on the points the next tick starts from, and her guard is on from here: a hit of this very tick is cut. The
                 // spin begins on the next (`spin_seek`), as under with_spin.
                 if self.spin_guard_on_pick() && r.picked.is_none() {
-                    r.picked = self.spin_pick(i, radius, &[], self.tick + 1);
+                    r.picked = self.spin_pick(i, radius, &[], self.tick + 1, self.tick);
                     if r.picked.is_some() && cfg!(not(clash_plant = "spin_unguarded")) {
                         let h = crate::status::BuffHit::plain(r.id, guard_buff.buff, guard_buff.time_ms, 0);
                         land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
@@ -33297,13 +33310,9 @@ impl BattleState {
                 }
                 continue;
             };
-            if self.scratch.spin_late.contains(&r.id) {
-                let h = crate::status::BuffHit::plain(r.id, chain_buff.buff, chain_buff.time_ms, 0);
-                land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
-            }
             if r.chaining && self.scratch.spin_coasts.contains(&i) {
                 // combat.SPIN_DEAD_TARGET_STEP = client16635_walks_on: the next target, after the step along the old route
-                r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick + 1) } else { None };
+                r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick + 1, self.tick) } else { None };
                 self.ents.target[i] = r.target;
                 self.ents.route[i].clear();
                 if r.target.is_none() {
@@ -33317,7 +33326,7 @@ impl BattleState {
                     #[cfg(not(clash_plant = "spin_retakes_reached"))]
                     r.reached.push(t);
                     r.left -= 1;
-                    r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick) } else { None };
+                    r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick, self.tick) } else { None };
                     self.ents.target[i] = r.target;
                     if r.target.is_none() {
                         r.chaining = false;
@@ -33603,6 +33612,16 @@ impl BattleState {
                         c.mark = tick;
                         c.target = Some(t);
                     }
+                }
+                // combat.DASH_CHAIN_PRESS = client16635_waits_for_target: his press's tick began with no target of his.
+                // PLANT (regression) chain_press_dashes_at_once: the new arm still dashes on the next tick.
+                ChainPhase::Aim
+                    if tick == c.mark
+                        && self.cfg.calib.chain_press_waits()
+                        && !cfg!(clash_plant = "chain_press_dashes_at_once")
+                        && self.scratch.targets_before.get(i).is_some_and(|t| t.is_none()) =>
+                {
+                    c.mark = tick + 1;
                 }
                 ChainPhase::Aim | ChainPhase::Poise => {
                     if tick > c.mark {
@@ -33915,11 +33934,10 @@ impl BattleState {
     /// WHAT EACH HELD UNIT DOES UNDER ITS HOLD (movement.HELD_FIRST_TICK_ROUTE, movement.BLOCKER_STATES and
     /// collision.HELD_UNIT_AVOIDANCE's client16635 arms), at the head of the move pass: its state as the hold began, kept to the
     /// hold's end (`WarpBoard::held_moves`). On the first held tick:
-    ///   - it walks if it walked (it holds a goal) or deploys, unless the target a hit's stun has just taken stands in its reach;
-    ///   - one in its attack whose target, just taken, is past its attack range and both radii, with no hit under way, walks from
-    ///     here: its attack is over;
-    ///   - a walker a hit's stun caught plans on this tick, to that target or its default tower (an area's stun took the target on
-    ///     its own tick: no plan);
+    ///   - it walks if it walked (it holds a goal) or deploys;
+    ///   - a hit's stun takes its target only now, after its last look round: it attacks if that target stands within its attack range
+    ///     and both radii, or a hit at it is under way, or it waits after a kill; else it walks, its attack over, and plans on this
+    ///     tick to the target a fresh search finds, or its default tower (an area's stun took the target on its own tick: no plan);
     ///   - a unit whose row has a dash resumes walking once its target is gone: from the second held tick of a hit's stun, from
     ///     the first of another hold.
     ///
@@ -33936,38 +33954,68 @@ impl BattleState {
         let tick = self.tick;
         let was = std::mem::take(&mut self.warps.held_moves);
         let mut now: Vec<(EntityId, u32, u8)> = Vec::new();
+        let mut over: Vec<usize> = Vec::new();
+        let ctx = TargetCtx {
+            ents: &self.ents,
+            hash: &self.hash,
+            cards: &self.cfg.cards,
+            arena: &self.cfg.arena,
+            calib: &self.cfg.calib,
+            reading: self.cfg.tower_sight_reading,
+            towers: &self.towers,
+            king_active: self.king_active,
+            tick,
+            doomed: &[],
+            lane_doomed: &self.scratch.lane_doomed,
+            slap_air: &[],
+            upper_air: &[],
+            chase_walked: &[],
+            became_building: &[],
+        };
+        let mut near: Vec<u32> = Vec::new();
         for (i, m) in out.iter_mut().enumerate() {
             let e = &self.ents;
-            if !e.alive[i] || e.kind[i] != EntityKind::Troop || !e.held(&self.cfg.cards.buffs, i, calib.full_stop_buff_is_stun) {
+            if !e.alive[i] || e.kind[i] != EntityKind::Troop {
+                continue;
+            }
+            let id = e.id_of(i);
+            let before = was.iter().find(|(w, at, _)| *w == id && at + 1 == tick).map(|w| w.2);
+            if !e.held(&self.cfg.cards.buffs, i, calib.full_stop_buff_is_stun) {
+                // let go by a dead ice cube: in its attack still, for its neighbours
+                m.held = before == Some(HELD_ATTACKS) && self.warps.ice_freed.iter().any(|(f, t)| *f == id && *t + 1 == tick);
                 continue;
             }
             m.held = true;
-            let id = e.id_of(i);
-            let mut what = match was.iter().find(|(w, at, _)| *w == id && at + 1 == tick) {
-                Some((_, _, HELD_ATTACKS)) => HELD_ATTACKS,
+            // the units a hit's stun has just taken the target of: this is their hold's first tick, whatever held them before
+            let taken = self.scratch.stun_targets.iter().find(|(s, _)| *s == id).map(|(_, t)| t.filter(|t| e.is_alive(*t)));
+            let mut what = match before.filter(|_| taken.is_none()) {
+                Some(HELD_ATTACKS) => HELD_ATTACKS,
                 Some(_) => HELD_WALKS,
                 None => {
                     let card: &CardDef = self.cfg.cards.get(e.card[i]);
                     let deploying = e.deploy_ms[i] > 0;
                     let walked = deploying || e.route_goal[i].is_some();
-                    let taken = self.scratch.stun_targets.iter().find(|(s, _)| *s == id).map(|(_, t)| t.filter(|t| e.is_alive(*t)));
+                    let reaches = |t: EntityId| {
+                        let ti = t.index as usize;
+                        target::in_attack_range(calib, e.pos[i], combat::attack_reach(e, card, i), e.radius[i], e.pos[ti], e.radius[ti])
+                    };
                     match taken {
-                        Some(Some(t)) if !deploying => {
-                            let ti = t.index as usize;
-                            let range = combat::attack_reach(e, card, i);
+                        Some(_) if deploying => HELD_WALKS,
+                        // its last look round: the target it has, if that stands in its reach or a hit is under way at it; else the
+                        // one a fresh search finds
+                        Some(t) => {
                             let under_way = calib.attack_holds(e.attack_phase[i]) && card.hit_speed_ms > 0 && e.attack_ms[i] % card.hit_speed_ms > calib.tick_ms;
-                            let attacks = e.retarget_wait[i] > 0 || target::in_attack_range(calib, e.pos[i], range, e.radius[i], e.pos[ti], e.radius[ti]) || (!walked && under_way);
+                            let mut attacks = e.retarget_wait[i] > 0 || t.is_some_and(|t| reaches(t) || (!walked && under_way));
+                            if !attacks {
+                                m.target = target::scan(&ctx, i, &mut near).or(t);
+                                attacks = m.target.is_some_and(reaches);
+                            }
                             m.plans = !attacks;
-                            m.target = Some(t);
-                            match (attacks, card.dash.is_some()) {
+                            match (attacks, card.dash.is_some() && e.retarget_wait[i] == 0) {
                                 (false, _) => HELD_WALKS,
                                 (true, true) => HELD_RESUMES,
                                 (true, false) => HELD_ATTACKS,
                             }
-                        }
-                        Some(_) => {
-                            m.plans = walked && !deploying;
-                            if walked { HELD_WALKS } else { HELD_ATTACKS }
                         }
                         None => {
                             let resumes = card.dash.is_some() && e.retarget_wait[i] == 0 && calib.attack_holds(e.attack_phase[i]);
@@ -33983,11 +34031,14 @@ impl BattleState {
                 (what, m.walks) = (HELD_ATTACKS, false);
             }
             if m.plans && calib.attack_holds(self.ents.attack_phase[i]) {
-                self.ents.attack_phase[i] = AttackPhase::Idle;
-                self.ents.attack_ms[i] = 0;
-                self.ents.target_locked[i] = false;
+                over.push(i);
             }
             now.push((id, tick, what));
+        }
+        for i in over {
+            self.ents.attack_phase[i] = AttackPhase::Idle;
+            self.ents.attack_ms[i] = 0;
+            self.ents.target_locked[i] = false;
         }
         self.warps.held_moves = now;
         out
@@ -35152,7 +35203,7 @@ impl BattleState {
                         mover: e.kind[i] == EntityKind::Troop,
                         // a deflecting Monk (`deflect_off`) is met by no unit's separation under movement.DEFLECT_CONTACT's
                         // hidden arm (`deflect_hides`), his body kept for avoidance
-                        alive: alive && !(deflect_off[i] && deflect_hides) && !tag_hidden[i] && !self.scratch.spectral_falls.contains(&i),
+                        alive: alive && !(deflect_off[i] && deflect_hides) && !tag_hidden[i],
                         // a unit mid river-jump is skipped by every neighbour's scans
                         // (jump16402.rs), and so is a dashing one (combat.DASH_ATTACK), and an
                         // attached rider, which pushes nothing (`carry_riders`)
@@ -35203,8 +35254,7 @@ impl BattleState {
                             || deflect_off[i]
                             || tag_off[i]
                             || (area_static && area_born[i])
-                            || (!pulling.is_empty() && alive && pulling.contains(&e.id_of(i)))
-                            || self.scratch.spectral_falls.contains(&i),
+                            || (!pulling.is_empty() && alive && pulling.contains(&e.id_of(i))),
                         group_walker: false,
                         // creation order breaks a tie inside one group (`move16402::Index::query`): a slot is
                         // reused, a creation order is not
@@ -37265,6 +37315,26 @@ impl BattleState {
                 bodies[i].y = m.y;
                 bodies[i].offset = con.offset;
                 deltas[i] = Vec2::new(m.x * K, m.y * K).sub(e.pos[i]);
+                // a route planned in its attack takes the same test, where it stands
+                if attacking && !attack_routes.is_empty() {
+                    if let Some(k) = attack_routes.iter().position(|r| r.id == e.id_of(i)) {
+                        let r = &mut attack_routes[k];
+                        let reached = r.route.last().is_some_and(|&n| move16402::segment_reached((m.x, m.y), node_centre(n), (r.seg.x, r.seg.y), move16402::REACHED));
+                        if reached {
+                            r.route.pop();
+                        }
+                        match r.route.last() {
+                            Some(&n) if reached => {
+                                let s = move16402::segment_dir(m.x, m.y, node_centre(n));
+                                r.seg = Vec2::new(s.0, s.1);
+                            }
+                            Some(_) => {}
+                            None => {
+                                attack_routes.swap_remove(k);
+                            }
+                        }
+                    }
+                }
                 // the reached test pops the last node and refreezes the segment
                 if m.reached && !routes[i].is_empty() && bookkeeping {
                     routes[i].pop();
@@ -43885,9 +43955,8 @@ impl BattleState {
         self.hash.rebuild(&self.ents);
     }
 
-    /// THE SPECTRALS A GENERAL LEFT BEHIND (spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick), at the head of the Status phase:
-    /// those whose group has no General on the board any more are dead from here. They stand as a deploying unit does (no target, no
-    /// swing, no step) and the move pass meets them as the dead (`phase_path16402_for`); this tick's Reap takes them (`army_deaths`).
+    /// THE SPECTRALS A GENERAL LEFT BEHIND (spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick), as the tick begins: those whose
+    /// group has no General on the board any more. They take their whole last tick, and its Reap takes them (`army_deaths`).
     fn spectrals_fall(&mut self) {
         self.scratch.spectral_falls.clear();
         if self.evo.armies.is_empty() || !self.cfg.calib.spectrals_fall_late() {
@@ -43898,11 +43967,6 @@ impl BattleState {
             if !armies.iter().any(|g| g.group == m.group && g.role == ArmyRole::General) {
                 self.scratch.spectral_falls.push(m.id.index as usize);
             }
-        }
-        for &j in &self.scratch.spectral_falls {
-            self.ents.deploy_ms[j] = i32::MAX / 2;
-            self.ents.target[j] = None;
-            self.ents.attack_phase[j] = AttackPhase::Idle;
         }
     }
 
@@ -52853,6 +52917,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, collision.ALIGNED_STATIC_PUSH (RoyaleSim 0.1.73): Calib gained aligned_static_push (serde default the old arm,
 ///    one_axis), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.DASH_CHAIN_PRESS (RoyaleSim 0.1.73): Calib gained dash_chain_press (serde default the old
+///    arm, dashes_next_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, status.NO_PUSH_TAG_END (RoyaleSim 0.1.73): Calib gained no_push_tag_end (serde default the old arm, with_buff),
 ///    WarpBoard gained push_tags (serde default empty, saved and hashed only when not empty, which only the new arm fills).
 ///    migrate_v3 runs a migrated battle at the old arm.
@@ -54116,6 +54182,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // collision.ALIGNED_STATIC_PUSH: a format-3 battle ran its old arm.
     sh.insert("aligned_static_push".into(), serde_json::to_value(AlignedStaticPush::OneAxis).map_err(|e| e.to_string())?);
+    // combat.DASH_CHAIN_PRESS: a format-3 battle ran its old arm.
+    sh.insert("dash_chain_press".into(), serde_json::to_value(DashChainPress::DashesNextTick).map_err(|e| e.to_string())?);
     // status.NO_PUSH_TAG_END: a format-3 battle ran its old arm.
     sh.insert("no_push_tag_end".into(), serde_json::to_value(NoPushTagEnd::WithBuff).map_err(|e| e.to_string())?);
     // movement.LEAP_GOAL_POINT: a format-3 battle ran its old arm.

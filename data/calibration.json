@@ -1522,7 +1522,7 @@
       "candidates": ["in_the_move", "client16635_at_the_take"],
       "confidence": "HIGH for client16635_at_the_take on client 16.635 (2026-12-17, recorded battles): 43 of 43 retargets that can tell and the first partings of six battles; four more on client 17.456, where 4 of 5 units that left their attack with the goal unchanged walked the route planned in it.",
       "provenance": "client16635_at_the_take: MEASURED on clients 16.635 and 17.456. A walker whose new target's point at the tick's start named another goal cell than its moved point, the held one, walked a fresh list on which the waypoint it had just passed stood again. The reference engine asks for a route as the targeting component stores its reference, before anything moves, and again in the movement visit.",
-      "meaning": "How often a retarget plans. in_the_move: once, in the move pass. client16635_at_the_take (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as in_the_move): also as the target is stored (no post-kill wait running), with the unit's and the target's points at the tick's start. If the goal cell that gives is not the held route's last node, the route is searched afresh and its segment frozen from the unit's point. The move pass plans again only if the goal cell of the target, where it stands at the unit's turn, is another than that. A unit in its attack keeps the route so planned aside (WarpBoard::attack_routes) and walks it when it leaves the attack, unless its goal is another cell by then; a knockback drops it.",
+      "meaning": "How often a retarget plans. in_the_move: once, in the move pass. client16635_at_the_take (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as in_the_move): also as the target is stored (no post-kill wait running), with the unit's and the target's points at the tick's start. If the goal cell that gives is not the held route's last node, the route is searched afresh and its segment frozen from the unit's point. The move pass plans again only if the goal cell of the target, where it stands at the unit's turn, is another than that. A unit in its attack keeps the route so planned aside (WarpBoard::attack_routes) which drops its nodes by the reached test where it stands, one a tick, and walks what is left of it when it leaves the attack, unless its goal is another cell by then; a knockback drops it.",
       "promotion_rules": "",
       "open": "",
       "engine": "state.rs phase_path16402_for (`fresh_target`, `attack_routes`), note_targets, selected by Calib::plans_at_the_take; tests/plan_on_new_target.rs."
@@ -2188,6 +2188,17 @@
     }
   },
   "combat": {
+    "DASH_CHAIN_PRESS": {
+      "value": "client16635_waits_for_target",
+      "status": "measured",
+      "candidates": ["dashes_next_tick", "client16635_waits_for_target"],
+      "confidence": "HIGH for client16635_waits_for_target on client 16.635 (2026-12-17, recorded battles): 3 of 3 presses on the tick he took a target after a hold or a kill, 0 against in 19 others.",
+      "provenance": "client16635_waits_for_target: MEASURED on client 16.635. A Golden Knight just let out of an ice cube, pressed on the tick he took a Knight in his dash's range, stood on the next and dashed on the one after, where the engine dashed on the next.",
+      "meaning": "The first tick of a dash chain pressed with a target in range. dashes_next_tick: the press's tick + 1. client16635_waits_for_target (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as dashes_next_tick): + 2 when he held no target as the press's tick began (its Target phase gave him one).",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "state.rs chain_pass (Scratch::targets_before), selected by Calib::chain_press_waits; tests/hero_first_steps.rs."
+    },
     "SPIN_DEAD_TARGET_STEP": {
       "value": "client16635_walks_on",
       "status": "measured",
@@ -2215,11 +2226,11 @@
       "status": "measured",
       "candidates": ["first_frame", "client16635_second_frame"],
       "confidence": "HIGH for client16635_second_frame on client 16.635 (2026-12-17, recorded battles): four plays, two of them the first partings of their battles, and the reference engine, exact on 440 of 450 of those battles.",
-      "provenance": "client16635_second_frame: MEASURED on client 16.635. A Knight put down behind a Hero Valkyrie whose chain had run out appeared on t: she walked on up the lane on t, turned to him with a step of 120 on t + 1 and ran 150 from t + 2, where the engine turned and ran on t.",
-      "meaning": "The first tick a spin's picks (its first target, a chain's next and a chain begun again) may take a unit put down beside her. first_frame: the one it appears on. client16635_second_frame (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as first_frame): the next; a target taken before the move on its second frame gives her the chain's speed from the tick after.",
+      "provenance": "client16635_second_frame: MEASURED on client 16.635. A Knight put down behind a Hero Valkyrie whose chain had run out appeared on t: she walked on up the lane on t, took him as any fighter does on t + 1, at 120 a tick, and ran at him at her chain's 150 from t + 2, where the engine's chain ran on t. In the reference engine the chain looks round after the tick's moves, among the units the tick began with.",
+      "meaning": "The first tick a spin's picks (its first target, a chain's next and a chain begun again) may take a unit put down beside her. first_frame: the one it appears on. client16635_second_frame (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as first_frame): not before the moves of its second frame are made, so the spin runs at it from its third; on the second her ordinary Target phase may take it.",
       "promotion_rules": "",
       "open": "",
-      "engine": "state.rs spin_pick, spin_seek and spin_pass (Scratch::spin_late), selected by Calib::spin_skips_newborns; tests/spin_first_steps.rs."
+      "engine": "state.rs spin_pick, spin_seek and spin_pass, selected by Calib::spin_skips_newborns; tests/spin_first_steps.rs."
     },
     "SIEGE_END_STEP": {
       "value": "client16635_stands",
@@ -6992,8 +7003,8 @@
       "status": "measured",
       "candidates": ["with_him", "client16635_next_tick"],
       "confidence": "HIGH for client16635_next_tick on client 16.635 (2026-12-17, recorded battles): 36 of 36 Generals' deaths, 0 against, and the reference engine, exact on 440 of 450 of those battles.",
-      "provenance": "client16635_next_tick: MEASURED on client 16.635. Every living Spectral stood one frame longer than its General; in the reference engine each takes a killing hit at the head of the tick after his death, before anything targets or moves. Client 15.535.29 took all 15 and all 14 living ones on his own frame (two scenes).",
-      "meaning": "The tick a dead General's living Spectrals leave the board. with_him: his own. client16635_next_tick (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as with_him): the next, on which they do nothing. A soldier that dies on his tick or later leaves none under both.",
+      "provenance": "client16635_next_tick: MEASURED on client 16.635. Every living Spectral stood one frame longer than its General; in the reference engine each takes a killing hit at the end of the tick after his death, once everything has moved. Client 15.535.29 took all 15 and all 14 living ones on his own frame (two scenes).",
+      "meaning": "The tick a dead General's living Spectrals leave the board. with_him: his own. client16635_next_tick (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as with_him): the next, after its walks and blows, which they take part in as ever. A soldier that dies on his tick or later leaves none under both.",
       "promotion_rules": "",
       "open": "",
       "engine": "state.rs spectrals_fall and army_deaths (Scratch::spectral_falls), selected by Calib::spectrals_fall_late; tests/evo_skeleton_army.rs."
@@ -8687,9 +8698,9 @@
       "candidates": ["plans_on_release", "client16635_plans"],
       "confidence": "HIGH for client16635_plans on client 16.635 (2026-12-17, recorded battles): 34 of 34 units whose target stood out of reach held a route through the stun, none of the engine's; five first partings on client 17.456 are the same rule.",
       "provenance": "client16635_plans: MEASURED on clients 16.635 and 17.456. A Knight hit by a stun as his swing landed on a target that had left his reach: progress 0 and a route of two nodes on the next tick, the first dropped on the tick after, and his first free step (11, -58) down the second, where the engine's was (42, -42) toward a fresh first node. The reference engine runs a held unit's whole movement update at a speed of 0.",
-      "meaning": "Who plans a route while a stun holds it. plans_on_release: nobody. client16635_plans (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as plans_on_release): on the first tick of a stun a hit delivered (status.STUN_CLEARS_TARGET's late clear), a unit that walks, or whose attack is between two hits with its target past its attack range and both radii, plans from its point to the target it still has, or to its default tower. Its attack is over then (idle, progress 0). From the second tick it plans nothing. An area's stun takes the target on its own tick, so nothing is planned.",
+      "meaning": "Who plans a route while a stun holds it. plans_on_release: nobody. client16635_plans (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as plans_on_release): on the first tick of a stun a hit delivered (status.STUN_CLEARS_TARGET's late clear), a unit that deploys no more, waits after no kill, and whose target (the one the stun is taking) is not within its attack range and both radii, nor under a hit of its swing, looks round once more and plans from its point to the target that search finds, or to its default tower. An attack it was in is over then (idle, progress 0). From the second tick it plans nothing. An area's stun takes the target on its own tick, so nothing is planned.",
       "promotion_rules": "",
-      "open": "A unit whose search would find another target on that tick.",
+      "open": "",
       "engine": "state.rs held_moves (who walks, and the plan's target) and phase_path16402_for's replan gate, selected by Calib::held_first_tick_plans; tests/held_unit_route.rs."
     },
     "BLOCKER_STATES": {
