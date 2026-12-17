@@ -2867,6 +2867,7 @@ impl Calib {
         keep(&mut self.rider_offset_facing, RiderOffsetFacing::Client16635AfterAttack, RiderOffsetFacing::TickStart);
         keep(&mut self.rider_dismount_point, RiderDismountPoint::RiderPosition, RiderDismountPoint::MountPositionPlusOffset);
         keep(&mut self.line_side_margin, LineSideMargin::Client172612006RowMargin, LineSideMargin::HalfTileOff);
+        keep(&mut self.avoidance_obstacle_tag, AvoidanceObstacleTag::Client16635NoScans, AvoidanceObstacleTag::Client15535UnpushedObstacle);
     }
 }
 
@@ -11853,6 +11854,9 @@ calib_enum!(
         /// Army's General never moved by contact (93 of 93 overlapped deploy ticks, 106 walking ones); the soldiers
         /// inside both radii stood where its push puts them.
         Client15535UnpushedObstacle = "client15535_unpushed_obstacle",
+        /// That, and it runs no avoidance scan either: it turns round nobody and drops no waypoint. Client 16.635
+        /// (recorded battles): offset 0 on all 6,939 of the General's walking frames read.
+        Client16635NoScans = "client16635_no_scans",
     }
 );
 calib_enum!(
@@ -34061,11 +34065,15 @@ impl BattleState {
         // soldier 176 off with the General out of its scan).
         let mut tag_off = vec![false; self.ents.capacity()];
         #[cfg(not(clash_plant = "obstacle_tag_unread"))]
-        if self.cfg.calib.avoidance_obstacle_tag == AvoidanceObstacleTag::Client15535UnpushedObstacle {
+        if matches!(self.cfg.calib.avoidance_obstacle_tag, AvoidanceObstacleTag::Client15535UnpushedObstacle | AvoidanceObstacleTag::Client16635NoScans) {
             for i in self.ents.live_indices() {
                 tag_off[i] = self.cfg.cards.get(self.ents.card[i]).avoidance_as_obstacle;
             }
         }
+        // movement.AVOIDANCE_OBSTACLE_TAG = client16635_no_scans: nor does it run an avoidance scan.
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/AvoidanceHandler.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // PLANT (regression) general_steers: the new arm's carrier still turns round what stands in its way.
+        let tag_scans_nobody = self.cfg.calib.avoidance_obstacle_tag == AvoidanceObstacleTag::Client16635NoScans && !cfg!(clash_plant = "general_steers");
         #[cfg(not(clash_plant = "obstacle_tag_pushes_nothing"))]
         let tag_hidden = vec![false; self.ents.capacity()];
         #[cfg(clash_plant = "obstacle_tag_pushes_nothing")]
@@ -36078,7 +36086,7 @@ impl BattleState {
                 // `held_masked` masks it already); the decay below still runs.
                 let reroll_masked = reroll_off[i];
                 let surface_masked = (surfacing[i] && surface_unscanned) || (area_waits && area_born[i]);
-                if ((!attacking && !held_masked) || dasher_scans[i]) && !cage_masked && !landing_masked && !reroll_masked && !pulled[i].scans_nobody && !surface_masked {
+                if ((!attacking && !held_masked) || dasher_scans[i]) && !cage_masked && !landing_masked && !reroll_masked && !pulled[i].scans_nobody && !surface_masked && !(tag_off[i] && tag_scans_nobody) {
                     // The scan runs for walking and deploying units, not for an
                     // attacking one: an attacking unit is masked out of it (and a held
                     // one under collision.HELD_UNIT_AVOIDANCE = masked). A CHARGED

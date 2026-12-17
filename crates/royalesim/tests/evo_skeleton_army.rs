@@ -20,6 +20,7 @@
 //!   - obstacle_tag_unread -> `the_general_stands_on_its_point_through_its_deploy` red;
 //!   - obstacle_tag_pushes_nothing -> `the_general_still_pushes_a_unit_off_it` red;
 //!   - army_general_from_tap -> `the_general_is_laid_off_the_ring_centre` red (item 325, formation.ARMY_GENERAL_POINT);
+//!   - general_steers -> `the_general_walks_straight_at_a_unit_in_his_way` red (client 16.635);
 //!   - army_general_unclamped -> `under_client16402_ring_clamps_a_back_row_generals_point_takes_the_soldiers_clamps` red
 //!     (parity r85, formation.ARMY_GENERAL_CLAMP).
 #![allow(unexpected_cfgs)]
@@ -304,4 +305,45 @@ fn under_client16402_ring_clamps_a_back_row_generals_point_takes_the_soldiers_cl
 #[test]
 fn the_shipped_general_takes_the_ring_clamps() {
     assert_eq!(royalesim::state::Calib::shipped().army_general_clamp, ArmyGeneralClamp::Client16402RingClamps);
+}
+
+/// The form on the 16.635 table, `edit` applied to its config, ticked until its units have deployed: the battle, the
+/// soldiers' ids and the General's.
+fn army_16635(edit: impl FnOnce(&mut BattleConfig)) -> (BattleState, Vec<EntityId>, EntityId) {
+    let mut cfg = config_16635();
+    edit(&mut cfg);
+    cfg.decks = [vec!["SkeletonArmy".into(), "Knight".into()], vec!["Knight".into(), "Zap".into()]];
+    cfg.forms = [vec![1, 0], Vec::new()];
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    s.spawn_unit(Team::Blue, "SkeletonArmy_EV1", n(TAP.0, TAP.1), None).expect("the play");
+    for _ in 0..31 {
+        s.tick();
+    }
+    let soldiers: Vec<EntityId> = find_live(&s, Team::Blue, "SkeletonArmy_EV1").iter().map(|e| e.id).collect();
+    let general = find_live(&s, Team::Blue, "SkeletonArmy_EV1_General")[0].id;
+    (s, soldiers, general)
+}
+
+/// movement.AVOIDANCE_OBSTACLE_TAG = client16635_no_scans: the General runs no avoidance scan, so a Giant standing in his
+/// way and the soldiers hitting it turn him nowhere; under client15535_unpushed_obstacle he steers round them. Plant:
+/// general_steers.
+#[test]
+fn the_general_walks_straight_at_a_unit_in_his_way() {
+    let turned = |arm: AvoidanceObstacleTag| -> usize {
+        let (mut s, _, general) = army_16635(|c| c.calib.avoidance_obstacle_tag = arm);
+        let from = s.entity(general).expect("the General").pos;
+        let at = from.add(n(0, 3000));
+        let giant = s.scenario_spawn_now(Team::Red, "Giant", at, None).expect("a red Giant");
+        let mut turned = 0;
+        for _ in 0..60 {
+            assert!(s.debug_set_pos(giant, at) && s.debug_set_hp(giant, 3000), "the Giant held");
+            s.tick();
+            turned += usize::from(s.entity(general).expect("the General").avoid_offset != 0);
+        }
+        turned
+    };
+    assert_eq!(turned(AvoidanceObstacleTag::Client16635NoScans), 0);
+    assert!(turned(AvoidanceObstacleTag::Client15535UnpushedObstacle) > 0, "the scene drifted: nothing in his way under the old arm");
+    assert_eq!(royalesim::state::Calib::shipped().avoidance_obstacle_tag, AvoidanceObstacleTag::Client16635NoScans);
 }

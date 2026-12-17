@@ -48,6 +48,15 @@ pub fn under_16635(cfg: &mut BattleConfig) {
     cfg.calib.card_table = royalesim::state::CardTable::Client160635007Nov03;
 }
 
+/// THE 16.635 TABLE UNDER THE SHIPPED LEDGER: its card values and that client's arms.
+pub fn config_16635() -> BattleConfig {
+    let db = CardDb::load_table(royalesim::state::CardTable::Client160635007Nov03).expect("the 16.635 table");
+    let calib = calib_for_table(&db);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = calib;
+    cfg
+}
+
 /// THE 17.456 CLIENT'S CALIBRATION: the shipped ledger under `client_arms("17.456")`, its table (cards.CARD_TABLE =
 /// client172612006) and the pulse arm its per-hit buffs need (status.BUFF_PULSE_AMOUNT = per_pulse).
 pub fn calib_17456() -> royalesim::state::Calib {
