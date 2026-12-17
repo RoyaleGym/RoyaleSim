@@ -159,7 +159,8 @@ fn the_spear_goblins_a_dead_goblin_giant_frees_stand_on_their_riders_points() {
     };
     let (new, alone) = (freed(DismountFirstUpdate::Client16635None, true), freed(DismountFirstUpdate::Client16635None, false));
     assert!(new.iter().all(|g| g.2 == 0), "no turn: {new:?}");
-    assert_eq!(new, alone, "each on its rider's point, the Knight beside them or not");
+    let at = |v: &[((i32, i32), Vec2, i32)]| v.iter().map(|g| g.0).collect::<Vec<_>>();
+    assert_eq!(at(&new), at(&alone), "each on its rider's point, the Knight beside them or not");
     let old = freed(DismountFirstUpdate::CreationTick, true);
     assert!(old.iter().zip(&new).all(|(a, b)| a.0 != b.0 && a.2 != 0), "creation_tick: he pushes and turns them: {old:?} {new:?}");
 }

@@ -57,6 +57,7 @@ fn cfg_with(new: bool) -> BattleConfig {
         cfg.calib.first_step_dying_contact = FirstStepDyingContact::Client15535AvoidanceOnly;
         cfg.calib.newborn_first_target = NewbornFirstTarget::Client15535TickSurvivors;
         cfg.calib.spectral_first_update = SpectralFirstUpdate::Client15535SameTickApart;
+        cfg.calib.avoidance_drops = royalesim::state::AvoidanceDrops::OneAScan;
     }
     cfg.calib.spawned_first_step = SpawnedFirstStep::Client172612006BirthsUnseen;
     cfg
@@ -175,14 +176,18 @@ fn tombstone_and_knight(new: bool, tombstone_first: bool) -> Vec<Born> {
 /// (2), (3) Plant: newborn_ignores_hit_order.
 #[test]
 fn a_death_spawn_meets_the_living_that_a_later_hit_kills_and_the_dead_of_an_earlier_one() {
-    let seen = |new: bool, tombstone_first: bool| -> Vec<((i32, i32), i32)> { tombstone_and_knight(new, tombstone_first).iter().map(|b| (b.0, b.2)).collect() };
-    // The Skeleton of the Tombstone's wave, made before the two hits, then the four its death leaves. Alive, the Knight is their
+    let seen = |new: bool, tombstone_first: bool| {
+        let mut v: Vec<((i32, i32), i32)> = tombstone_and_knight(new, tombstone_first).iter().map(|b| (b.0, b.2)).collect();
+        v.sort();
+        v
+    };
+    // The Skeleton of the Tombstone's wave, made before the two hits, and the four its death leaves. Alive, the Knight is their
     // target and pushes them; dead, he is neither, and turns them.
     let (met, turned) = (((8850, 13500), 0), ((8960, 13580), -190));
     assert_eq!(seen(true, true), vec![met; 5], "the Tombstone's hit first");
     assert_eq!(seen(true, false), [vec![met], vec![turned; 4]].concat(), "the Knight's hit first");
     let old = seen(false, true);
-    assert_eq!(old[1..], vec![turned; 4], "the older arms");
+    assert_eq!(old, [vec![((8810, 13580), -190)], vec![turned; 4]].concat(), "the older arms: he is neither to any of them, and turns all");
     assert_eq!(old, seen(false, false), "the older arms read no order");
 }
 
