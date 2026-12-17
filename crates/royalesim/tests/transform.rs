@@ -70,6 +70,8 @@
 //!   * `unit_refs_skips_new_paths` (tests/unit_refs.rs's) -- `unit_refs` drops the transformation: 19 red.
 //!   * `became_building_target_at_once` -- transform.BECAME_BUILDING_TARGET = client16635_next_tick's buildings-only attacker
 //!     takes the broken cannon at once: `under_client16635_next_tick_a_giant_takes_a_broken_cart_a_tick_later` red.
+//!   * `cart_stands_at_once` -- transform.SWITCH_TICK_WALK = client16635_cart_steps's Cart is its cannon before it steps:
+//!     `under_client16635_cart_steps_a_walking_cart_takes_one_more_step_as_it_breaks` red.
 //!   * `transform_heal_cancels` -- a read above the line drops the pending change: 16 red.
 //!   * `transform_rescheduled_while_pending` -- a unit with a change pending schedules another: 16 red, and 7 and 8
 //!     too (the second entry runs the change again on the kamikaze form a tick later).
@@ -959,4 +961,57 @@ fn the_shipped_arm_is_client16635_next_tick() {
         royalesim::state::BecameBuildingTarget::Client16635NextTick
     );
     assert_eq!(config().calib.became_building_target, royalesim::state::BecameBuildingTarget::Client16635NextTick);
+}
+
+/// A red Cannon Cart walking down the left lane under `arm`, hit to just under half on one tick (and frozen by that hit, with
+/// `held`): its row, its point and its hitpoints over the frames from that tick, H, to H + 4, and its speed a tick.
+fn breaking_cart(arm: SwitchTickWalk, held: bool) -> (Vec<(String, (i32, i32), i32)>, i32) {
+    let mut cfg = level11(config());
+    cfg.calib.switch_tick_walk = arm;
+    let mut s = BattleState::new(0, cfg);
+    past_deploy_lockout(&mut s);
+    let cart = s.scenario_spawn_now(Team::Red, "MovingCannon", at((3500, 25500)), None).expect("the Cart");
+    for _ in 0..12 {
+        s.tick();
+    }
+    let e = s.entity(cart).expect("the Cart");
+    let (top, p, speed) = (e.max_hp, e.pos, e.speed_now / K);
+    // one hitpoint over its line and a shot that lands on this tick
+    let by = s.scenario_spawn_now(Team::Blue, if held { "ElectroWizard" } else { "Musketeer" }, at((15000, 3000)), None).expect("a shooter");
+    if held {
+        s.spawn_unit(Team::Blue, "Zap", p, None).expect("a Zap");
+    } else {
+        s.scenario_projectile_in_flight(by, Some(cart), p, p).expect("the shot");
+    }
+    assert!(s.debug_set_hp(cart, top / 2 + 1));
+    let mut out = Vec::new();
+    for _ in 0..60 {
+        s.tick();
+        let e = s.entity(cart).expect("the Cart");
+        if e.hp * 2 <= top {
+            out.push((e.card.to_string(), (e.pos.x / K, e.pos.y / K), e.hp));
+            if out.len() == 5 {
+                return (out, speed);
+            }
+        } else {
+            // the Zap takes its time
+            assert!(s.debug_set_hp(cart, top / 2 + 1));
+        }
+    }
+    panic!("the scene drifted: the Cart never crossed its line");
+}
+
+/// Plant: cart_stands_at_once.
+#[test]
+fn under_client16635_cart_steps_a_walking_cart_takes_one_more_step_as_it_breaks() {
+    let step = |f: &[(String, (i32, i32), i32)], k: usize| f[k - 1].1 .1 - f[k].1 .1;
+    let (f, speed) = breaking_cart(SwitchTickWalk::Client16635CartSteps, false);
+    assert_eq!((f[0].0.as_str(), f[1].0.as_str()), ("MovingCannon", "BrokenCannon"), "{f:?}");
+    assert!((speed - 2..=speed).contains(&step(&f, 1)), "H + 1: a whole step of {speed}: {f:?}");
+    assert_eq!(f[1].2, f[0].2, "no drain on H + 1: {f:?}");
+    assert!(f[2..].iter().all(|x| x.1 == f[1].1) && f[2].2 < f[1].2, "it stands and drains from H + 2: {f:?}");
+    let (old, _) = breaking_cart(SwitchTickWalk::Client16402Stands, false);
+    assert!(old[1].0 == "BrokenCannon" && old[1..].iter().all(|x| x.1 == old[0].1), "client16402_stands: {old:?}");
+    let (held, _) = breaking_cart(SwitchTickWalk::Client16635CartSteps, true);
+    assert!(held[1].0 == "BrokenCannon" && held[1..].iter().all(|x| x.1 == held[0].1), "a Cart its crossing hit stuns: {held:?}");
 }

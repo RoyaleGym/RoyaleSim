@@ -2895,6 +2895,17 @@ impl Calib {
         self.evo_spear_latch == EvoSpearLatch::Client16635SwitchRangeLatched && self.card_table.follows_client_16635()
     }
 
+    /// Does a unit that breaks into a row without Speed take its ordinary step first (transform.SWITCH_TICK_WALK =
+    /// client16635_cart_steps)?
+    #[inline]
+    pub fn carts_take_their_last_step(&self) -> bool {
+        #[cfg(not(clash_plant = "cart_stands_at_once"))]
+        let on = self.switch_tick_walk == SwitchTickWalk::Client16635CartSteps && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "cart_stands_at_once")]
+        let on = false; // PLANT (regression): the new arm's Cart is its cannon before it has stepped.
+        on
+    }
+
     /// Does a Reap keep its dead's slots to its end (`Scratch::tick_dead`), for one of the three above?
     #[inline]
     pub fn holds_the_dead(&self) -> bool {
@@ -13194,6 +13205,11 @@ calib_enum!(
         /// Client 16.402 (parity r80, live13): on its switch tick it has no goal: no path request, its route dropped, no
         /// walking step (contact pushes still apply); it plans and walks from the tick after.
         Client16402Stands = "client16402_stands",
+        /// The same, and a unit that turns into a row without Speed (the Cannon Cart that breaks) takes its last update as what
+        /// it was (`Calib::carts_take_their_last_step`): its target, its attack and its step, along its old route at its old
+        /// speed, contact included, and it is its cannon as that tick's move ends. It stands from the next. Measured on client
+        /// 16.635 (recorded battles): 14 of 14 walking Carts; 5 of 5 the crossing hit also held stood.
+        Client16635CartSteps = "client16635_cart_steps",
     }
 );
 calib_enum!(
@@ -17535,6 +17551,9 @@ struct Scratch {
     /// native point and CollisionRadius), in run order. Rebuilt every tick by
     /// `build_obstacles`, read by `Grid16402::refresh` when an epoch moves.
     cube_occluders: Vec<path16402::Occluder>,
+    /// transform.SWITCH_TICK_WALK = client16635_cart_steps: the units that change row at the end of this tick's move (the unit, the
+    /// row, whether its target is reset), filled by `health_triggers` and emptied by `late_swaps`.
+    late_swaps: Vec<(EntityId, u16, bool)>,
     /// pathfinding.OCCLUDER_BODIES = client16635_buildings_table (`note_occluder_bodies`, rebuilt every tick): per team, the hash
     /// of its listed bodies that are no building of `obstacles`, mixed into `occluder_epoch`; their boxes for the path grid; and
     /// the buildings on the board the tick's list does not hold yet.
@@ -23397,6 +23416,10 @@ impl BattleState {
                     if !self.warps.magic.is_empty() {
                         self.magic_warps();
                     }
+                    // The Cannon Carts that break on this tick, after their last step (`late_swaps`).
+                    if !self.scratch.late_swaps.is_empty() {
+                        self.late_swaps();
+                    }
                     // The Little Princes' guards' charges, after the tick's walks (`guard_moves`).
                     if !self.warps.guards.is_empty() {
                         self.guard_moves();
@@ -24544,10 +24567,31 @@ impl BattleState {
             }
             now.sort_by_key(|n| n.0);
             for (_, i, into, reset_target) in now {
+                // transform.SWITCH_TICK_WALK = client16635_cart_steps: a walking row's change into one without Speed waits for
+                // the end of this tick's move (`late_swaps`).
+                let last_step = self.cfg.calib.carts_take_their_last_step()
+                    && self.transform_timing() == TransformTiming::OwnUpdate
+                    && self.ents.kind[i] == EntityKind::Troop
+                    && self.cfg.cards.get(into).speed == 0;
+                if last_step {
+                    self.scratch.late_swaps.push((self.ents.id_of(i), into, reset_target));
+                    continue;
+                }
                 self.rebind_unit(i, into, reset_target);
             }
             later.sort_by_key(|l| l.0);
             self.scheduled.extend(later.into_iter().map(|(_, s)| s));
+        }
+    }
+
+    /// transform.SWITCH_TICK_WALK = client16635_cart_steps: the changes this tick's Target phase read (`health_triggers`) that
+    /// wait for the unit's last step, at the end of the Move phase. The reference engine runs the change with the tick's actions,
+    /// after every unit's target, attack and move.
+    fn late_swaps(&mut self) {
+        for (id, into, reset_target) in std::mem::take(&mut self.scratch.late_swaps) {
+            if self.ents.is_alive(id) {
+                self.rebind_unit(id.index as usize, into, reset_target);
+            }
         }
     }
 
@@ -33202,7 +33246,7 @@ impl BattleState {
         // (parity r80, live13): 36 of 37 Goblin Demolisher switches stood on the switch tick. PLANT (regression)
         // switch_tick_walks: the new arm still walks its lane on the switch tick.
         #[cfg(not(clash_plant = "switch_tick_walks"))]
-        let switch_stand: Vec<bool> = if self.cfg.calib.switch_tick_walk == SwitchTickWalk::Client16402Stands {
+        let switch_stand: Vec<bool> = if matches!(self.cfg.calib.switch_tick_walk, SwitchTickWalk::Client16402Stands | SwitchTickWalk::Client16635CartSteps) {
             (0..cap).map(|i| self.ents.alive[i] && self.scratch.switched_reset.contains(&self.ents.id_of(i))).collect()
         } else {
             vec![false; cap]
@@ -51530,6 +51574,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    gained pending (serde default empty, skipped and unhashed when empty, written only under the new arm).
 /// 20, unchanged, spells.DEPLOY_AREA_BIRTH_CONTACT = client16635_waiting_static (RoyaleSim 0.1.73): a new arm, no new field and no
 ///    new state.
+/// 20, unchanged, transform.SWITCH_TICK_WALK = client16635_cart_steps (RoyaleSim 0.1.73): a new arm, no new field and no new
+///    state (the waiting changes are gone with the tick).
 /// 20, unchanged, pathfinding.OCCLUDER_BODIES (RoyaleSim 0.1.73): Calib gained occluder_bodies (serde default the old arm,
 ///    buildings_on_the_board), WarpBoard gained still_bodies (serde default empty,
 ///    saved and hashed only when not empty, which only the new arm fills). migrate_v3 runs a migrated battle at the old arm.
