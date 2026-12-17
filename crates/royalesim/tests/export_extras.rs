@@ -1333,6 +1333,18 @@ fn a_unit_stands_as_high_as_it_says() {
     let up = z.iter().position(|v| *v > 0).expect("he throws it");
     // its last step goes below the ground, as the second engine's does
     assert_eq!(z[up..up + 20], [1687, 3178, 4474, 5575, 6480, 7190, 7705, 8024, 8148, 8060, 7776, 7297, 6623, 5753, 4688, 3428, 1972, 321, -1543, 0]);
+    // an Evo Royal Hog's fall, 12 ticks after the blow that starts it
+    let mut s = scene(T635, &[("RoyalHogs", FORM_EVOLUTION)]);
+    s.spawn_unit(Team::Blue, "RoyalHogs_EV1", n(9000, 8000), None).expect("the hogs");
+    for _ in 0..30 {
+        s.tick();
+    }
+    let id = s.entities().find(|e| e.team == Team::Blue && e.flying).expect("a hog in the air").id;
+    let less = s.entity(id).unwrap().max_hp * 98 / 100;
+    assert!(s.debug_set_hp(id, less));
+    let z = heights(&mut s, id, 20, "the hog", |_| {});
+    let a = z.iter().position(|v| *v < 4000).expect("it falls");
+    assert_eq!(z[a..a + 11], [3600, 3200, 2800, 2400, 2000, 1600, 1200, 800, 400, 0, 0]);
     // the Vines hold a flier on the ground
     let mut s = scene(T635, &[("Vines", 0), ("BabyDragon", 0)]);
     let id = put(&mut s, Team::Red, "BabyDragon", 9000, 12000);

@@ -4,7 +4,10 @@
 //!
 //! WHAT EACH HAS BEEN HELD AGAINST. SHOTS AND SPELLS IN FLIGHT: the client's own heights on 17.456, in 45 battles run on the client
 //! itself. UNITS: no reading of the client's own gives one. They equal, in 99.99 % of readings, those of a second engine that replays recorded 16.635
-//! battles exactly in position and hitpoints; of the client there is only what the height of a shot says of the unit it flies at.
+//! battles exactly in position and hitpoints. OF THE CLIENT there is what the height of a shot says of the unit it flies at: a
+//! river leap (18 readings of 4), a Royal Hog's fall, a net's and the Vines' hold, a Bandit's dash (0 throughout). And a Mega
+//! Knight's dash, the one movement the client's own unit field shows (72 readings, all equal). Nothing for a throw (an
+//! uppercut, a slap), a lift and the heights below the ground.
 //!
 //! `vz` is what `z` gains over the next tick by the same law. `z` goes below 0 for the last steps of a knocked ground unit.
 //!
@@ -14,8 +17,8 @@
 //! neither for what was under way: a unit shows its own height until a tick has run, and a shot's time in flight is counted
 //! in its steps until it is gone.
 //!
-//! NOT KNOWN AT ALL: a unit a Barbarian King pulls keeps its own height, since how it rises is
-//! not known.
+//! NOT RIGHT: a unit a Barbarian King pulls keeps its own height here. On the client it rises: the one shot seen at such a unit
+//! (an Archer, 17.456) gives 0, 1040, about 2114 and 3076 on the pull's first four ticks of 14. The curve is not known.
 use super::*;
 use crate::fixed::SUBTILE_PER_MILLITILE as K;
 
@@ -201,7 +204,8 @@ impl BattleState {
                 _ => 0,
             };
             let z = self.next_height(i, Some(&s));
-            let let_go = own > 0 && e.grounded_ms[i] > 0 && e.grounded_ms[i] <= self.dt();
+            // a net's last tick: from the next on it climbs
+            let let_go = own > 0 && e.grounded_ms[i] > 0 && e.grounded_ms[i] <= self.dt() && self.catch_transition_ms(i) > i64::from(self.dt());
             s.climbs = (let_go || s.climbs) && z < own;
             s.z = z as i32;
             if off || z != own {
@@ -236,12 +240,12 @@ impl BattleState {
                 return top * ((n - 1).clamp(0, t) - (n - i64::from(*total_ms) / dt + 2).clamp(0, t)) / t;
             }
         }
-        // a falling Royal Hog
+        // a falling Royal Hog: down by its transition, on the ground on the tick after its row's last in the air. Measured on
+        // client 17.456 off the shots at falling hogs: 79 readings of 15 hogs, 400 lower on each than a tick earlier in the fall.
         if let Some((f, land)) = self.falls.iter().find(|f| f.id == id).and_then(|f| f.land_at.map(|l| (f, i64::from(l)))) {
             if let Some(d) = cards.get(f.card).evo.as_ref().and_then(|v| v.fall.as_ref()) {
-                let grounded = land + i64::from(self.cfg.calib.fall_grounding == FallGrounding::Client15535LateKeptWalk);
                 let steps = (i64::from(d.transition_ms) / dt).max(1);
-                return i64::from(cards.get(f.card).flying_height) * (grounded + 1 - next).clamp(0, steps) / steps;
+                return i64::from(cards.get(f.card).flying_height) * (land + 1 - next).clamp(0, steps) / steps;
             }
         }
         // thrown, an uppercut or a slap: over the ground or its own height, whichever is higher, and under it on the last steps
@@ -259,14 +263,13 @@ impl BattleState {
             if holds && self.held_read(id).1 == HELD_INSIDE {
                 return 0;
             }
-            // a flier the Vines or a net pulled down: down over the catch's transition, on the ground a tick before it is a
-            // ground unit (card.rs `GroundDef::onset_ms`), and up again over the same once the window ends
+            // a flier the Vines or a net pulled down: down over the catch's transition, on the ground as it becomes a ground
+            // unit (card.rs `GroundDef::onset_ms`), there to the window's last tick, and up again after it: over a net's
+            // transition, at once from the Vines. The tick rests on one scene of client 17.456, the shots at a netted Lava Hound
+            // (1000 on the last tick down, 0 on the window's last, then 1000, 2000, 3000); those at one in the Vines agree.
             if e.grounded_ms[i] > 0 {
                 let t = self.catch_transition_ms(i);
-                if i64::from(e.grounded_ms[i]) <= dt {
-                    return own * dt / t;
-                }
-                return own * (i64::from(e.ground_onset_ms[i]) - 2 * dt).clamp(0, t) / t;
+                return own * (i64::from(e.ground_onset_ms[i]) - dt).clamp(0, t) / t;
             }
             if let Some(s) = shown.filter(|s| s.climbs) {
                 return (i64::from(s.z) + own * dt / self.net_transition_ms()).min(own);
