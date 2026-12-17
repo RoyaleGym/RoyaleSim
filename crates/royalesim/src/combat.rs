@@ -1557,6 +1557,18 @@ pub fn shot_kind(cards: &CardDb, calib: &Calib, card: u16) -> &'static str {
     "flies"
 }
 
+/// Is unit `a`'s due direct hit at `target` one cancelled for distance, the target more than
+/// targeting.LOGIC_CANCEL_HIT_FROM_LONG_DISTANCE_RANGE past its reach on this tick's start positions
+/// (combat.HIT_BEYOND_CANCEL_RANGE = no_damage; `fire` voids it)? The hit's hooks ask it: the Evo Knight's guard
+/// (status.IDLE_BUFF) and the buffs after hits (status.AFTER_HIT_BUFF_ON_MISS).
+pub fn direct_hit_cancelled(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, target: EntityId) -> bool {
+    let (card, ti) = (cards.get(ents.card[a]), target.index as usize);
+    calib.hit_beyond_cancel_range == HitBeyondCancelRange::NoDamage
+        && card.projectile.is_none()
+        && !ents.kind[a].is_building()
+        && !in_attack_range(calib, ents.pos[a], card.range + calib.cancel_hit_from_long_distance_range, ents.radius[a], ents.pos[ti], ents.radius[ti])
+}
+
 /// combat.LAUNCH_BEYOND_CANCEL_RANGE (`fire` has the rule and its evidence): is unit `a`'s due launch at `target` one that is not
 /// made, the target more than targeting.LOGIC_CANCEL_HIT_FROM_LONG_DISTANCE_RANGE past its reach?
 pub fn launch_cancelled(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, target: EntityId) -> bool {
@@ -2772,7 +2784,7 @@ pub fn idle_on(ents: &Entities, cards: &CardDb, calib: &Calib, tick: u32, v: usi
     // Measured on client 16.402 (parity r76, live13): 8 of 8 hits on a deploying Evo Knight at 40 %, the engine's whole.
     // PLANT (regression) idle_buff_off_while_deploying: the new arm's own buff is still off while the unit deploys.
     #[cfg(not(clash_plant = "idle_buff_off_while_deploying"))]
-    let through = calib.idle_buff == IdleBuffLaw::Client16402OnThroughDeploy && cards.get(ents.card[v]).idle_buff.is_some_and(|b| b.own.is_some());
+    let through = matches!(calib.idle_buff, IdleBuffLaw::Client16402OnThroughDeploy | IdleBuffLaw::Client16635OffWithTheHit) && cards.get(ents.card[v]).idle_buff.is_some_and(|b| b.own.is_some());
     #[cfg(clash_plant = "idle_buff_off_while_deploying")]
     let through = false;
     (ents.deploy_ms[v] <= 0 || through) && tick >= back

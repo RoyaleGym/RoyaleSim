@@ -244,7 +244,7 @@ pub const REMOVED_ARMS: &[RemovedArm] = &[
     RemovedArm { key: "status.ICE_RELEASE_PRESS", arm: "with_the_walk", field: "ice_release_press", variant: "WithTheWalk", remaining: "client16635_press_next_tick" },
     RemovedArm { key: "status.ICE_RELEASE_TARGET", arm: "with_the_walk", field: "ice_release_target", variant: "WithTheWalk", remaining: "client16635_target_next_tick" },
     RemovedArm { key: "status.ICE_RELEASE_WALK", arm: "replans", field: "ice_release_walk", variant: "Replans", remaining: "client16635_route_kept_fliers_too" },
-    RemovedArm { key: "status.IDLE_BUFF", arm: "off_after_hit_while_attacking", field: "idle_buff", variant: "OffAfterHitWhileAttacking", remaining: "client16402_on_through_deploy" },
+    RemovedArm { key: "status.IDLE_BUFF", arm: "off_after_hit_while_attacking", field: "idle_buff", variant: "OffAfterHitWhileAttacking", remaining: "client16635_off_with_the_hit" },
     RemovedArm { key: "status.LIFT_CAST_END_SHOT", arm: "dropped", field: "lift_cast_end_shot", variant: "Dropped", remaining: "client16635_primed_shot_survives_retarget" },
     RemovedArm { key: "status.LIFT_DESCENT_STEP", arm: "stands", field: "lift_descent_step", variant: "Stands", remaining: "client16635_goal_cell_step" },
     RemovedArm { key: "status.RING_STOP_LANDING", arm: "buff_only", field: "ring_stop_landing", variant: "BuffOnly", remaining: "client16635_stun" },

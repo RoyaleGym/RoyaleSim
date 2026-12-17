@@ -435,6 +435,8 @@ pub struct Entities {
     /// the unit's BuffWhenNotAttacking is on again, written by state.rs `idle_buff_pass` after the unit's hit and on
     /// every tick it keeps attacking after it; 0 before its first hit (the buff is on). 0 on every other entity,
     /// hashed only for a card that carries an idle buff. `default` and sized on load like `reveal_from`.
+    /// Under client16635_off_with_the_hit a unit whose idle buff is its own reads it as on from this tick too, but for the three
+    /// marks IDLE_GUARD_OFF, IDLE_GUARD_ATTACKING and IDLE_GUARD_LOADED (state.rs `idle_guard_visit`).
     #[serde(default)]
     pub idle_back: Vec<u32>,
     /// targeting.CHASE_DROP_RANGE = client_sight_minus_1000: the troop this unit last let go of because it ran past

@@ -2919,6 +2919,7 @@ impl Calib {
         keep(&mut self.attack_select_moment, AttackSelectMoment::Client16635StartHitAndNewTarget, AttackSelectMoment::AtSwingStart);
         keep(&mut self.far_shot_select_moment, FarShotSelectMoment::Client16635StartHitAndNewTarget, FarShotSelectMoment::Client15535AtLoadStart);
         keep(&mut self.centre_lane_frame, CentreLaneFrame::Client16635LeastDxFirstCreated, CentreLaneFrame::OwnFrameTieLeft);
+        keep(&mut self.idle_buff, IdleBuffLaw::Client16635OffWithTheHit, IdleBuffLaw::Client16402OnThroughDeploy);
         keep(&mut self.chain_hop_dead_target, ChainHopDeadTarget::Client16635FiredShotToo, ChainHopDeadTarget::Client16402HopsOnFromLastPoint);
         keep(&mut self.chase_hold_backwards, ChaseHoldBackwards::Client16635EveryWalker, ChaseHoldBackwards::Client16402BackwardsPathStoredAll);
         keep(&mut self.chase_drop_range, ChaseDropRange::Client16635BehindOnly, ChaseDropRange::ClientSightMinus1000);
@@ -11074,6 +11075,12 @@ calib_enum!(
         /// `idle_back`; client 15.535.29, sweep-SuperKnight). A unit whose idle buff is its own (IdleBuffDef::own: the Evo
         /// Knight's) carries it through its deploy as well: 8 of 8 deploy-window hits at 40 %.
         Client16402OnThroughDeploy = "client16402_on_through_deploy",
+        /// Clients 16.635 and 17.456 (recorded battles, and the reference engine that replays the first client's): a unit whose
+        /// idle buff is its own loses it with its own hit, before that tick's damage lands; a hit cancelled for distance takes
+        /// nothing off. It is on again on the first tick the unit is out of its attack, a post-kill wait counting as attack, with
+        /// no target in its attack's reach (`BattleState::idle_guard_visit`). Through the deploy, and the area form, as
+        /// client16402_on_through_deploy.
+        Client16635OffWithTheHit = "client16635_off_with_the_hit",
     }
 );
 calib_enum!(
@@ -18352,6 +18359,14 @@ fn land_buff(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, h: &crate::s
     }
     full_stop
 }
+
+/// entity.rs `idle_back` of a unit whose idle buff is its own under status.IDLE_BUFF = client16635_off_with_the_hit
+/// (`BattleState::idle_guard_visit`): off until its attack is over.
+const IDLE_GUARD_OFF: u32 = u32::MAX;
+/// On, and the unit is in an attack it has not hit in yet.
+const IDLE_GUARD_ATTACKING: u32 = 1;
+/// On, its countdown loaded by an attack left without a hit: the next attack takes it off on its first tick.
+const IDLE_GUARD_LOADED: u32 = 2;
 
 /// DOES A LOST TARGET LEAVE UNIT `i` A POST-KILL WAIT TO SERVE, whatever else it does on that tick: a row that hits again and
 /// keeps no finish of its own (combat.POST_KILL_RETARGET_WAIT's (a) and (d))? `phase_target_with` asks the rest.
@@ -37523,6 +37538,7 @@ impl BattleState {
         let reroll_clock = self.cfg.calib.reroll_hold_end == RerollHoldEnd::Client16635CastEndClock && !cfg!(clash_plant = "reroll_clock_unread");
         let (_, reroll_ride, _) = if reroll_clock { self.reroll_hold_marks() } else { Default::default() };
         let reroll_standing = if reroll_clock { self.reroll_standing_up() } else { Vec::new() };
+        let idle_guards = self.cfg.calib.idle_buff == IdleBuffLaw::Client16635OffWithTheHit;
         for i in 0..self.ents.capacity() {
             if !self.ents.alive[i] || self.cfg.cards.get(self.ents.card[i]).hit_speed_ms <= 0 || !only.map_or(true, |o| o.contains(&i)) {
                 continue;
@@ -38063,6 +38079,11 @@ impl BattleState {
                         self.ents.hp[h.target.index as usize] -= h.amount;
                     }
                 }
+            }
+            // status.IDLE_BUFF = client16635_off_with_the_hit: the Evo Knight's guard, after his attack's turn and before any of
+            // this tick's damage lands.
+            if idle_guards && self.cfg.cards.get(self.ents.card[i]).idle_buff.is_some_and(|b| b.own.is_some()) {
+                self.idle_guard_visit(i, step.fired_at);
             }
         }
         // combat.UPPERCUT_FINISH (the top of this pass): the swing that ran on, or the one that entered, ends; his load timer
@@ -40562,6 +40583,58 @@ impl BattleState {
         self.scratch.heals = heals;
     }
 
+    /// THE EVO KNIGHT'S GUARD (status.IDLE_BUFF = client16635_off_with_the_hit; card.rs `IdleBuffDef::own`), once a tick for a unit
+    /// that carries one, after its attack's turn, so before any of the tick's damage lands: `hit`, whom it struck on this tick.
+    /// Its state is entity.rs `idle_back`, read by combat.rs `idle_on` as the tick the buff is on from:
+    ///   - its own hit, one not cancelled for distance (combat.rs `direct_hit_cancelled`), takes the buff off (IDLE_GUARD_OFF);
+    ///   - while it attacks (its post-kill wait included) a buff that is off stays off, and one that is on stays on
+    ///     (IDLE_GUARD_ATTACKING);
+    ///   - out of its attack, a buff that is off is on again from this tick unless the unit holds a target inside its attack's
+    ///     reach;
+    ///   - an attack left without a hit loads the buff's countdown with the buff still on (IDLE_GUARD_LOADED), so the next attack
+    ///     takes it off on its first tick.
+    /// Measured on recorded battles of clients 16.635 and 17.456: five blows landing on the tick of an Evo Knight's own hit and six in his
+    /// post-kill wait were whole, 56 others read the same under the arm before. PLANT (regression) idle_buff_through_own_hit: the
+    /// buff goes off with the tick after the hit.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (CharacterEntity.notAttackingSection, hitAllowed; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    fn idle_guard_visit(&mut self, i: usize, hit: Option<EntityId>) {
+        let struck = hit.is_some_and(|t| !combat::direct_hit_cancelled(&self.ents, &self.cfg.cards, &self.cfg.calib, i, t));
+        let e = &self.ents;
+        let back = e.idle_back[i];
+        let on = back <= self.tick || matches!(back, IDLE_GUARD_ATTACKING | IDLE_GUARD_LOADED);
+        let attacking = e.attack_phase[i] != AttackPhase::Idle || e.retarget_wait[i] > 0;
+        #[cfg(clash_plant = "idle_buff_through_own_hit")]
+        if struck && on {
+            self.ents.idle_back[i] = IDLE_GUARD_LOADED; // PLANT: still on through this tick; its next attacking tick takes it off.
+            return;
+        }
+        let next = if attacking {
+            match back {
+                _ if struck => IDLE_GUARD_OFF,
+                IDLE_GUARD_LOADED => IDLE_GUARD_OFF,
+                _ if on => IDLE_GUARD_ATTACKING,
+                _ => back,
+            }
+        } else if back == IDLE_GUARD_ATTACKING {
+            IDLE_GUARD_LOADED
+        } else if on {
+            back
+        } else {
+            let card = self.cfg.cards.get(e.card[i]);
+            let in_reach = e.target[i].filter(|t| e.is_alive(*t)).is_some_and(|t| {
+                let ti = t.index as usize;
+                target::in_attack_range(&self.cfg.calib, e.pos[i], card.range, e.radius[i], e.pos[ti], e.radius[ti])
+            });
+            if in_reach {
+                back
+            } else {
+                self.tick.max(IDLE_GUARD_LOADED + 1)
+            }
+        };
+        self.ents.idle_back[i] = next;
+    }
+
     /// THE IDLE BUFF (status.IDLE_BUFF = off_after_hit_while_attacking; card.rs `IdleBuffDef`), at the end of Resolve,
     /// once this tick's damage has landed, for every live unit whose card carries one:
     ///   1. THE RETURN MOVES (entity.rs `idle_back`): a unit whose hit landed this tick (its attack phase is Cooldown),
@@ -40593,6 +40666,10 @@ impl BattleState {
             }
             let card = self.ents.card[i];
             let Some(ib) = cards.get(card).idle_buff else { continue };
+            // status.IDLE_BUFF = client16635_off_with_the_hit: a unit's own buff has had its turn with its attack (`idle_guard_visit`).
+            if ib.own.is_some() && self.cfg.calib.idle_buff == IdleBuffLaw::Client16635OffWithTheHit {
+                continue;
+            }
             let phase = self.ents.attack_phase[i];
             let on_now = combat::idle_on(&self.ents, &cards, &self.cfg.calib, tick, i);
             if phase == AttackPhase::Cooldown || (phase != AttackPhase::Idle && !on_now) {
@@ -51444,6 +51521,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///       0.1.73): two arms, no new field and no new state. A blob names the arms it ran.
 /// 20, unchanged, targeting.CENTRE_LANE_FRAME = client16635_least_dx_first_created (RoyaleSim 0.1.73): an arm, no new field and no
 ///       new state. A blob names the arm it ran.
+/// 20, unchanged, status.IDLE_BUFF = client16635_off_with_the_hit (RoyaleSim 0.1.73): an arm; under it entity.rs `idle_back` of a
+///       unit whose idle buff is its own holds a state in place of a tick (IDLE_GUARD_*), saved and hashed as before.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
