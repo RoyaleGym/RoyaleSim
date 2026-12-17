@@ -133,10 +133,11 @@ type Frame = ((i32, i32), (i32, i32), i32, i32);
 /// A red Battle Ram held on (4811, 11927) at a blue Goblin Hut on (6500, 10500) of 1 hitpoint, on `table` under its client's
 /// arms with targeting.NEWBORN_FIRST_TARGET = `arm`: the hut's Spear Goblin on its first 7 frames.
 fn broken_hut(table: CardTable, arm: NewbornFirstTarget) -> Vec<Frame> {
-    broken_hut_cloned(table, arm, None).frames
+    broken_hut_cloned(table, arm, 0, None).frames
 }
 
-/// `broken_hut` with a red Clone cast on the Ram before tick `cast`: the goblin's frames, the tick the Ram broke the hut on, how
+/// `broken_hut` with the Ram held out of its reach for `wait` ticks first (on (4000, 14000), inside the Clone's circle) and a red
+/// Clone cast on it before tick `cast`: the goblin's frames, the tick the Ram broke the hut on, how
 /// many Battle Rams stood after that tick, and the first tick after which two did.
 struct BrokenHut {
     frames: Vec<Frame>,
@@ -145,7 +146,7 @@ struct BrokenHut {
     two_rams: Option<usize>,
 }
 
-fn broken_hut_cloned(table: CardTable, arm: NewbornFirstTarget, cast: Option<usize>) -> BrokenHut {
+fn broken_hut_cloned(table: CardTable, arm: NewbornFirstTarget, wait: usize, cast: Option<usize>) -> BrokenHut {
     let db = CardDb::load_table(table).expect("the table");
     let calib = calib_for_table(&db);
     let mut cfg = BattleConfig::with_cards(db);
@@ -164,7 +165,8 @@ fn broken_hut_cloned(table: CardTable, arm: NewbornFirstTarget, cast: Option<usi
         if cast == Some(k) {
             s.spawn_unit(Team::Red, "Clone", at((4811, 11927)), None).expect("a red Clone");
         }
-        assert!(s.debug_set_hp(hut, 20) && s.debug_set_hp(ram, top) && s.debug_set_pos(ram, at((4811, 11927))));
+        let on = if k < wait { (4000, 14000) } else { (4811, 11927) };
+        assert!(s.debug_set_hp(hut, 20) && s.debug_set_hp(ram, top) && s.debug_set_pos(ram, at(on)));
         let before: Vec<EntityId> = s.entities().map(|e| e.id).collect();
         s.tick();
         let rams = s.entities().filter(|e| e.card == "BattleRam").count();
@@ -192,18 +194,16 @@ fn broken_hut_cloned(table: CardTable, arm: NewbornFirstTarget, cast: Option<usi
 fn a_clone_on_the_tick_the_ram_breaks_the_hut_copies_no_ram() {
     let table = CardTable::Client172612006;
     for arm in [NewbornFirstTarget::Client172612006KamikazeSeen, NewbornFirstTarget::Client15535TickSurvivors] {
-        let plain = broken_hut_cloned(table, arm, None);
-        assert_eq!((plain.rams, plain.two_rams), (0, None), "{arm:?}: no Ram without a Clone");
-        // How long after its cast a Clone makes its copies, read on one cast before the first tick: then the cast whose copies
-        // are due on the break's own tick.
-        let delay = broken_hut_cloned(table, arm, Some(0)).two_rams.unwrap_or_else(|| panic!("vacuous: {arm:?}: no Clone copied the Ram"));
-        assert!(plain.broke > delay, "the scene drifted: the Ram breaks the hut on tick {} and a Clone takes {delay}", plain.broke);
-        let on_it = broken_hut_cloned(table, arm, Some(plain.broke - delay));
-        assert_eq!((on_it.broke, on_it.rams, on_it.two_rams), (plain.broke, 0, None), "{arm:?}: a Clone due on the break's own tick");
+        const WAIT: usize = 5;
+        let plain = broken_hut_cloned(table, arm, WAIT, None);
+        assert_eq!((plain.broke, plain.rams, plain.two_rams), (WAIT, 0, None), "{arm:?}: the Ram breaks the hut as it comes in reach");
+        // A Clone makes its copies on the tick it is cast for: this one on the break's own.
+        let on_it = broken_hut_cloned(table, arm, WAIT, Some(WAIT));
+        assert_eq!((on_it.broke, on_it.rams, on_it.two_rams), (WAIT, 0, None), "{arm:?}: a Clone on the break's own tick");
         assert_eq!(on_it.frames, plain.frames, "{arm:?}: the goblin meets the same board");
         // NOT VACUOUS: a tick earlier the Ram still lives, and is copied.
-        let before = broken_hut_cloned(table, arm, Some(plain.broke - delay - 1));
-        assert_eq!(before.two_rams, Some(plain.broke - 1), "{arm:?}: a Clone due a tick before the break");
+        let before = broken_hut_cloned(table, arm, WAIT, Some(WAIT - 1));
+        assert_eq!(before.two_rams, Some(WAIT - 1), "{arm:?}: a Clone a tick before the break");
     }
 }
 
