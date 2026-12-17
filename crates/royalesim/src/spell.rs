@@ -79,6 +79,18 @@ pub struct Captive {
     pub id: EntityId,
     pub d0: i32,
     pub joined: bool,
+    /// The ball's age on the capture (spells.CAPTURE_ON_STRIKE). CAPTURE_DELAY_TICKS under second_tick_alone and in older
+    /// snapshots; hashed only when it is another.
+    #[serde(default = "captive_at_default", skip_serializing_if = "captive_at_second")]
+    pub at: u32,
+}
+
+fn captive_at_default() -> u32 {
+    crate::card::CAPTURE_DELAY_TICKS
+}
+
+fn captive_at_second(at: &u32) -> bool {
+    *at == crate::card::CAPTURE_DELAY_TICKS
 }
 
 /// Where a spell is in its life.
@@ -107,6 +119,14 @@ pub enum SpellMotion {
         /// other arm; absent in older snapshots; hashed only when non-empty.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pending: Vec<Hit>,
+        /// spells.CAPTURE_ON_STRIKE = client16635_every_victim: the units it takes next tick, nearest first. Empty under the
+        /// other arm; absent in older snapshots; hashed only when non-empty.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        claimed: Vec<EntityId>,
+        /// spells.CAPTURE_DRAG = client16635_eased_share: the capture distances, which a dead captive does not leave. Empty
+        /// under the other arm; absent in older snapshots; hashed only when non-empty.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        lengths: Vec<i32>,
     },
     /// A one-shot area effect at `pos`, applied on its first update.
     Area { pos: Vec2 },
@@ -2412,6 +2432,11 @@ pub fn delay_ticks(calib: &Calib, ms: i32) -> u32 {
 /// (within `hide_distance`, or after the drag's last tick); on the tick after the ball's last step every captive is let
 /// go with the release buff and the ball is gone. The captives' points come out in `out.carried`. Each capture hangs
 /// the hold until the release's tick, so a captive stands (held: no walk, no attack) until then.
+///
+/// spells.CAPTURE_ON_STRIKE, spells.CAPTURE_DRAG and spells.CAPTURE_RELEASE_SPREAD: on client 16.635 it takes units all the
+/// roll long, drags them by an eased share and sets nobody apart.
+// Ported from crforge core/src/main/java/org/crforge/core/battle/projectile/CaptureRun.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+// (CaptureRun.claims, capture and drag, the three client16635 arms; Apache-2.0, see THIRD_PARTY_NOTICES.md)
 #[allow(clippy::too_many_arguments)]
 fn capture_roll(
     ctx: &SpellCtx,
@@ -2426,12 +2451,14 @@ fn capture_roll(
     captives: &mut Vec<Captive>,
     struck: &mut Vec<EntityId>,
     pending: &mut Vec<Hit>,
+    claimed: &mut Vec<EntityId>,
+    lengths: &mut Vec<i32>,
     dmg: &mut DamageBuffer,
     fx: &mut EffectBuffer,
     out: &mut SpellOut,
     nb: &mut Vec<u32>,
 ) -> bool {
-    use crate::card::{CAPTURE_DELAY_TICKS, CAPTURE_DRAG_PER_10000, RELEASE_SPREAD};
+    use crate::card::{CAPTURE_DELAY_TICKS, CAPTURE_DRAG_MS, CAPTURE_DRAG_PER_10000, RELEASE_SPREAD};
     // spells.CAPTURE_ROLL_STRIKES = client16402_rolling_strikes: the ball strikes on every tick from the capture, each enemy
     // once. Measured on client 16.402 (parity r75, live13): 13 of 13 reachable enemies struck after the capture, the engine's
     // none. PLANT (regression) rolling_strikes_dropped: the new arm still strikes on the capture tick alone.
@@ -2439,6 +2466,11 @@ fn capture_roll(
     let rolling = ctx.calib.capture_roll_strikes == crate::state::CaptureRollStrikes::Client16402RollingStrikes;
     #[cfg(clash_plant = "rolling_strikes_dropped")]
     let rolling = false;
+    // PLANTS (regression): capture_drag_fitted, release_spread_150, capture_second_tick_only -- the new arm of its key plays
+    // as the old one.
+    let eased = ctx.calib.capture_drag == crate::state::CaptureDrag::Client16635EasedShare && cfg!(not(clash_plant = "capture_drag_fitted"));
+    let spread = ctx.calib.capture_release_spread == crate::state::CaptureReleaseSpread::PairApart150 || cfg!(clash_plant = "release_spread_150");
+    let all_along = ctx.calib.capture_on_strike == crate::state::CaptureOnStrike::Client16635EveryVictim && cfg!(not(clash_plant = "capture_second_tick_only"));
     let e = ctx.ents;
     let fwd = forward_dy(team);
     let step = d.roll_speed.max(1);
@@ -2456,7 +2488,7 @@ fn capture_roll(
             live.sort_unstable();
             let n = live.len();
             for (k, (_, id)) in live.into_iter().enumerate() {
-                let off = if n >= 2 && k < 2 { if k == 0 { RELEASE_SPREAD } else { -RELEASE_SPREAD } } else { 0 };
+                let off = if spread && n >= 2 && k < 2 { if k == 0 { RELEASE_SPREAD } else { -RELEASE_SPREAD } } else { 0 };
                 out.carried.push((id, Vec2::new(pos.x, pos.y + fwd * off * K)));
                 fx.buffs.push(BuffHit::plain(id, d.release.buff, d.release.time_ms, 0));
             }
@@ -2486,7 +2518,39 @@ fn capture_roll(
             }
         }
     }
-    if *age == CAPTURE_DELAY_TICKS {
+    if eased {
+        // A captive that died leaves the list, its distance does not (`lengths`).
+        captives.retain(|c| e.is_alive(c.id));
+    }
+    // The whole distance from the ball's point now to a unit.
+    let from_ball = |at: Vec2, id: EntityId| {
+        let p = e.pos[id.index as usize];
+        isqrt(((p.x / K - at.x / K) as i64).pow(2) + ((p.y / K - at.y / K) as i64).pow(2)) as i32
+    };
+    if all_along {
+        // THE CAPTURES, after the step: last tick's finds are taken, the farthest first, and held to the release's tick; then
+        // the new finds, each enemy troop within the ball's reach that it does not hold, the nearest first.
+        for id in std::mem::take(claimed).into_iter().rev().filter(|id| e.is_alive(*id)) {
+            let d0 = from_ball(*pos, id);
+            fx.buffs.push(BuffHit::plain(id, d.hold, (last + 1 - *age) as i32 * ctx.calib.tick_ms, 0));
+            captives.push(Captive { id, d0, joined: false, at: *age });
+            if eased {
+                lengths.push(d0);
+            }
+        }
+        let (mut cd, mut cf) = (DamageBuffer::default(), EffectBuffer::default());
+        impact(ctx, team, card, level, *pos, &d.hit, damage, 0, &mut cd, &mut cf, nb, None, Named::All);
+        let mut found: Vec<(i64, u32, EntityId)> = Vec::new();
+        for h in cd.hits {
+            let v = h.target.index as usize;
+            if e.kind[v] == EntityKind::Troop && !captives.iter().any(|c| c.id == h.target) && !found.iter().any(|f| f.2 == h.target) {
+                found.push((e.pos[v].dist2(*pos), e.creation_seq[v], h.target));
+            }
+        }
+        found.sort_unstable_by_key(|f| (f.0, f.1));
+        claimed.extend(found.into_iter().map(|f| f.2).take((d.max_units - captives.len() as i32).max(0) as usize));
+    }
+    if *age == CAPTURE_DELAY_TICKS && !all_along {
         // THE CAPTURE: the hit, and every troop it struck taken, held to the release's tick.
         let (from, fx_from, knocks_from) = (dmg.hits.len(), fx.buffs.len(), fx.knocks.len());
         impact(ctx, team, card, level, *pos, &d.hit, damage, 0, dmg, fx, nb, None, Named::All);
@@ -2509,7 +2573,10 @@ fn capture_roll(
             let v = id.index as usize;
             let d0 = isqrt(((e.pos[v].x / K - pos.x / K) as i64).pow(2) + ((e.pos[v].y / K - pos.y / K) as i64).pow(2)) as i32;
             fx.buffs.push(BuffHit::plain(id, d.hold, hold_ms, 0));
-            captives.push(Captive { id, d0, joined: false });
+            captives.push(Captive { id, d0, joined: false, at: CAPTURE_DELAY_TICKS });
+            if eased {
+                lengths.push(d0);
+            }
         }
         if buffs_first {
             // the capture only takes: its hit and buffs are the finds' above
@@ -2536,11 +2603,15 @@ fn capture_roll(
         fx.buffs.extend(buffs);
     }
     // THE DRAG, then the ride.
-    let k = age.saturating_sub(CAPTURE_DELAY_TICKS) as usize;
-    for c in captives.iter_mut().filter(|c| e.is_alive(c.id)) {
+    for (slot, c) in captives.iter_mut().enumerate().filter(|(_, c)| e.is_alive(c.id)) {
+        let k = age.saturating_sub(c.at) as usize;
         let v = c.id.index as usize;
         #[cfg(not(clash_plant = "capture_snaps_at_once"))]
-        let snapped = c.joined || k > CAPTURE_DRAG_PER_10000.len();
+        let snapped = if eased {
+            k as i32 * ctx.calib.tick_ms >= CAPTURE_DRAG_MS || from_ball(*pos, c.id) < d.hide_distance / K
+        } else {
+            c.joined || k > CAPTURE_DRAG_PER_10000.len()
+        };
         #[cfg(clash_plant = "capture_snaps_at_once")]
         let snapped = true; // PLANT (regression): the captive rides on the ball from the tick after the capture.
         if snapped {
@@ -2554,8 +2625,15 @@ fn capture_roll(
         let (cx, cy) = (e.pos[v].x / K, e.pos[v].y / K);
         let (dx, dy) = ((pos.x / K - cx) as i64, (pos.y / K - cy) as i64);
         let dist = isqrt(dx * dx + dy * dy);
-        let len = (c.d0 as i64 * CAPTURE_DRAG_PER_10000[k - 1] as i64 / 10_000) as i32;
-        let at = if dist <= len as i64 {
+        let len = if eased {
+            let angle = k as i32 * ctx.calib.tick_ms * 100_000 / CAPTURE_DRAG_MS * 90 / 100_000;
+            let d0 = lengths.get(slot).copied().unwrap_or(c.d0);
+            let eased = i64::from(d0 - d.hide_distance / K) * i64::from(crate::formation::sin1024(angle)) * i64::from(ctx.calib.tick_ms);
+            (eased / 1048 / i64::from(CAPTURE_DRAG_MS)) as i32
+        } else {
+            (c.d0 as i64 * k.checked_sub(1).map_or(0, |j| CAPTURE_DRAG_PER_10000[j]) as i64 / 10_000) as i32
+        };
+        let at = if dist <= len as i64 && !eased {
             *pos
         } else {
             Vec2::new((cx + (dx * len as i64 / dist) as i32) * K, (cy + (dy * len as i64 / dist) as i32) * K)
@@ -2573,7 +2651,7 @@ fn capture_roll(
                 out.faced.push((c.id, Vec2::new(f.0, f.1)));
             }
         }
-        if at.dist(*pos) <= d.hide_distance {
+        if !eased && at.dist(*pos) <= d.hide_distance {
             out.joined.push(c.id);
             c.joined = true;
             out.carried.push((c.id, *pos));
@@ -2849,12 +2927,12 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                 let np = crate::combat::projectile_advance(ctx.calib.projectile_step, *pos, *aim, d.flight_speed * mult, frac, s.team);
                 *pos = np;
                 if np == *aim {
-                    s.motion = SpellMotion::CaptureRoll { pos: np, travelled: 0, age: 0, captives: Vec::new(), struck: Vec::new(), pending: Vec::new() };
+                    s.motion = SpellMotion::CaptureRoll { pos: np, travelled: 0, age: 0, captives: Vec::new(), struck: Vec::new(), pending: Vec::new(), claimed: Vec::new(), lengths: Vec::new() };
                 }
                 true
             }
-            (SpellMotion::CaptureRoll { pos, travelled, age, captives, struck, pending }, SpellShape::CaptureRoll(d)) => {
-                capture_roll(ctx, s.team, s.card, s.level, s.damage, d, pos, travelled, age, captives, struck, pending, dmg, fx, out, nb)
+            (SpellMotion::CaptureRoll { pos, travelled, age, captives, struck, pending, claimed, lengths }, SpellShape::CaptureRoll(d)) => {
+                capture_roll(ctx, s.team, s.card, s.level, s.damage, d, pos, travelled, age, captives, struck, pending, claimed, lengths, dmg, fx, out, nb)
             }
             (SpellMotion::Area { pos }, SpellShape::AreaEffect { hit } | SpellShape::Echo { hit, .. }) => {
                 let first_new = fx.buffs.len();

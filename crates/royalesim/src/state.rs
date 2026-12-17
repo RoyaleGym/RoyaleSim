@@ -769,6 +769,18 @@ pub struct Calib {
     pub warp_law: WarpLaw,
     /// spells.ATTACHED_AREA_TIMING (a hero's ability area with no HitSpeedOffset: its first hit and its life, spell.rs `attached_area`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub attached_area_timing: AttachedAreaTiming,
+    /// spells.CAPTURE_DRAG (spell.rs `capture_roll`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a
+    /// battle saved before it ran.
+    #[serde(default = "capture_drag_default")]
+    pub capture_drag: CaptureDrag,
+    /// spells.CAPTURE_RELEASE_SPREAD (spell.rs `capture_roll`). Added after SNAPSHOT_FORMAT 20; the default is the old
+    /// arm, what a battle saved before it ran.
+    #[serde(default = "capture_release_spread_default")]
+    pub capture_release_spread: CaptureReleaseSpread,
+    /// spells.CAPTURE_ON_STRIKE (spell.rs `capture_roll`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
+    /// what a battle saved before it ran.
+    #[serde(default = "capture_on_strike_default")]
+    pub capture_on_strike: CaptureOnStrike,
     /// spells.WIND_END (state.rs `wind_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle
     /// saved before it ran.
     #[serde(default = "wind_end_default")]
@@ -2924,6 +2936,9 @@ impl Calib {
         keep(&mut self.cage_captive_shots, CageCaptiveShots::Client16635HiddenTwoAfterSnap, CageCaptiveShots::Client15535BeforeShotsHiddenAfterSnap);
         keep(&mut self.deploying_child_facing, DeployingChildFacing::Client16635Parents, DeployingChildFacing::OwnForward);
         keep(&mut self.evo_barrel_blow_tick, EvoBarrelBlowTick::Client16635WithTheUnits, EvoBarrelBlowTick::TickAfterTheUnits);
+        keep(&mut self.capture_drag, CaptureDrag::Client16635EasedShare, CaptureDrag::FittedShares);
+        keep(&mut self.capture_release_spread, CaptureReleaseSpread::Client16635None, CaptureReleaseSpread::PairApart150);
+        keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
         keep(&mut self.wind_box, WindBox::Client16635StrictRound, WindBox::InclusiveSquare);
     }
@@ -3916,6 +3931,18 @@ fn deploying_child_facing_default() -> DeployingChildFacing {
 
 fn evo_barrel_blow_tick_default() -> EvoBarrelBlowTick {
     EvoBarrelBlowTick::TickAfterTheUnits
+}
+
+fn capture_drag_default() -> CaptureDrag {
+    CaptureDrag::FittedShares
+}
+
+fn capture_release_spread_default() -> CaptureReleaseSpread {
+    CaptureReleaseSpread::PairApart150
+}
+
+fn capture_on_strike_default() -> CaptureOnStrike {
+    CaptureOnStrike::SecondTickAlone
 }
 
 fn wind_end_default() -> WindEnd {
@@ -12631,6 +12658,42 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// spells.CAPTURE_DRAG -- how far an Evo Giant Snowball's captive is dragged a tick (spell.rs `capture_roll`)
+    CaptureDrag {
+        /// The engine's: the capture distance times CAPTURE_DRAG_PER_10000, a fit of client 15.535.29's drags.
+        FittedShares = "fitted_shares",
+        /// Client 16.635 (48 of 57 recorded captives within 2, the others pushed by a neighbour): the capture distance
+        /// less the hide distance, by the sine of the drag's share of a quarter turn in whole degrees; nearer than the
+        /// hide distance, or once the drag's 300 ms have passed, on the ball's point. A captive that dies leaves its
+        /// distance behind, so those after it read the one before theirs. On the tables of clients before 16.635 it plays
+        /// as fitted_shares.
+        Client16635EasedShare = "client16635_eased_share",
+    }
+);
+calib_enum!(
+    /// spells.CAPTURE_RELEASE_SPREAD -- where an Evo Giant Snowball sets two captives down together (spell.rs
+    /// `capture_roll`)
+    CaptureReleaseSpread {
+        /// The engine's: 150 ahead of and behind the ball's end point, the first made ahead (two scenes of client
+        /// 15.535.29).
+        PairApart150 = "pair_apart_150",
+        /// Client 16.635: every captive on the end point; bodies on one point part by the ordinary contact push. On the
+        /// tables of clients before 16.635 it plays as pair_apart_150.
+        Client16635None = "client16635_none",
+    }
+);
+calib_enum!(
+    /// spells.CAPTURE_ON_STRIKE -- which units an Evo Giant Snowball takes along (spell.rs `capture_roll`)
+    CaptureOnStrike {
+        /// The engine's: those within its reach on its second tick.
+        SecondTickAlone = "second_tick_alone",
+        /// Client 16.635 (4 of 4 in scenes, and 34 captures after a ball's second tick in 46 recorded rolls): the whole
+        /// roll long, every enemy troop within reach of the ball's point at a tick's end is taken on the tick after. On
+        /// the tables of clients before 16.635 it plays as second_tick_alone.
+        Client16635EveryVictim = "client16635_every_victim",
+    }
+);
+calib_enum!(
     /// spells.WIND_END -- the last update an Evo Baby Dragon's wind hands out its buffs on (state.rs `wind_pass`)
     WindEnd {
         /// The engine's: the last one within its span, the 2000 ms after its dragon's death or its own 6000.
@@ -14399,6 +14462,9 @@ impl Calib {
             deflect_buff_landing: pick(&v, &["status", "DEFLECT_BUFF_LANDING", "value"], DeflectBuffLanding::from_calibration_name)?,
             warp_law: pick(&v, &["combat", "WARP_LAW", "value"], WarpLaw::from_calibration_name)?,
             attached_area_timing: pick(&v, &["spells", "ATTACHED_AREA_TIMING", "value"], AttachedAreaTiming::from_calibration_name)?,
+            capture_drag: pick(&v, &["spells", "CAPTURE_DRAG", "value"], CaptureDrag::from_calibration_name)?,
+            capture_release_spread: pick(&v, &["spells", "CAPTURE_RELEASE_SPREAD", "value"], CaptureReleaseSpread::from_calibration_name)?,
+            capture_on_strike: pick(&v, &["spells", "CAPTURE_ON_STRIKE", "value"], CaptureOnStrike::from_calibration_name)?,
             wind_end: pick(&v, &["spells", "WIND_END", "value"], WindEnd::from_calibration_name)?,
             wind_box: pick(&v, &["spells", "WIND_BOX", "value"], WindBox::from_calibration_name)?,
             evo_barrel_drop_tick: pick(&v, &["spawner", "EVO_BARREL_DROP_TICK", "value"], EvoBarrelDropTick::from_calibration_name)?,
@@ -48647,7 +48713,7 @@ impl BattleState {
                         h.u32(7);
                         h.vec(*pos);
                     }
-                    spell::SpellMotion::CaptureRoll { pos, travelled, age, captives, struck, pending } => {
+                    spell::SpellMotion::CaptureRoll { pos, travelled, age, captives, struck, pending, claimed, lengths } => {
                         h.u32(9);
                         h.vec(*pos);
                         h.i32(*travelled);
@@ -48657,6 +48723,9 @@ impl BattleState {
                             h.id(c.id);
                             h.i32(c.d0);
                             h.bool(c.joined);
+                            if c.at != crate::card::CAPTURE_DELAY_TICKS {
+                                h.u32(c.at);
+                            }
                         }
                         if !struck.is_empty() {
                             h.u32(struck.len() as u32);
@@ -48669,6 +48738,18 @@ impl BattleState {
                             for p in pending {
                                 h.id(p.target);
                                 h.i32(p.amount);
+                            }
+                        }
+                        if !claimed.is_empty() {
+                            h.u32(claimed.len() as u32);
+                            for id in claimed {
+                                h.id(*id);
+                            }
+                        }
+                        if !lengths.is_empty() {
+                            h.u32(lengths.len() as u32);
+                            for l in lengths {
+                                h.i32(*l);
                             }
                         }
                     }
@@ -52824,6 +52905,9 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("circle_reach".into(), serde_json::to_value(circle_reach_default()).map_err(|e| e.to_string())?);
     sh.insert("deploying_child_facing".into(), serde_json::to_value(deploying_child_facing_default()).map_err(|e| e.to_string())?);
     sh.insert("evo_barrel_blow_tick".into(), serde_json::to_value(evo_barrel_blow_tick_default()).map_err(|e| e.to_string())?);
+    sh.insert("capture_drag".into(), serde_json::to_value(capture_drag_default()).map_err(|e| e.to_string())?);
+    sh.insert("capture_release_spread".into(), serde_json::to_value(capture_release_spread_default()).map_err(|e| e.to_string())?);
+    sh.insert("capture_on_strike".into(), serde_json::to_value(capture_on_strike_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
     sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);

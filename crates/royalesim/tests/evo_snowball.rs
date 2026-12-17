@@ -21,7 +21,10 @@
 //!   - rolling_strikes_dropped -> `under_client16402_rolling_strikes_the_ball_strikes_a_unit_it_reaches_after_the_capture` red;
 //!   - roll_strikes_at_contact -> `under_client172612006_buffs_then_strikes_the_damage_lands_the_tick_after_the_find` red;
 //!   - capture_crown_by_percent -> `the_balls_hit_takes_its_buffs_own_crown_tower_figure_off_a_crown_tower` red (a crown
-//!     tower takes 45 at level 11, the roll's 25 %, for the hit buff's 46).
+//!     tower takes 45 at level 11, the roll's 25 %, for the hit buff's 46);
+//!   - capture_drag_fitted -> `under_client16635_eased_share_the_drag_leaves_the_hide_distance_out` red;
+//!   - release_spread_150 -> `under_client16635_none_a_pair_is_let_go_on_one_point` red;
+//!   - capture_second_tick_only -> `under_client16635_every_victim_the_ball_takes_a_unit_it_rolls_onto` red.
 //!
 //! spells.CAPTURE_ROLL_STRIKES = client16402_rolling_strikes (client 16.402, parity r75, live13: 13 of 13 reachable enemies
 //! struck after the capture, on the first tick inside, the engine's none): the ball strikes each enemy it reaches once.
@@ -31,7 +34,7 @@ mod common;
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::spell::SpellMotion;
-use royalesim::state::{BattleConfig, BattleState, CaptureDragFacing, CaptureRollStrikes, CaptureRoute};
+use royalesim::state::{BattleConfig, BattleState, CaptureDrag, CaptureDragFacing, CaptureOnStrike, CaptureReleaseSpread, CaptureRollStrikes, CaptureRoute};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -42,7 +45,13 @@ const TAP: (i32, i32) = (9500, 18500);
 
 /// A battle whose Blue deck is the Snowball, evolved, and a Knight; both sides at level 11, past the opening lockout.
 fn battle() -> BattleState {
+    battle_with(|_| {})
+}
+
+/// `battle` with `arms` set on its configuration.
+fn battle_with(arms: impl Fn(&mut BattleConfig)) -> BattleState {
     let mut cfg: BattleConfig = config();
+    arms(&mut cfg);
     cfg.decks = [vec!["Snowball".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];
@@ -62,7 +71,11 @@ struct Frame {
 /// Two basic plays far away, red Knights put at `offsets` from the tap (and held there until the ball takes them), the
 /// evolved play on the tap, and `frames` frames from the play's tick. Returns the Knights' ids and the frames.
 fn scene(offsets: &[(i32, i32)], frames: usize) -> (Vec<EntityId>, Vec<Frame>) {
-    let mut s = battle();
+    scene_in(battle(), offsets, frames)
+}
+
+/// `scene` in the battle `s`.
+fn scene_in(mut s: BattleState, offsets: &[(i32, i32)], frames: usize) -> (Vec<EntityId>, Vec<Frame>) {
     for _ in 0..2 {
         s.scenario_set_elixir_milli(Team::Blue, 10_000);
         s.deploy(Team::Blue, "Snowball", n(3000, 28000)).expect("a basic play");
@@ -477,4 +490,95 @@ fn the_balls_hit_takes_its_buffs_own_crown_tower_figure_off_a_crown_tower() {
             assert_eq!(knights, vec![troop], "{table:?} level {level}: the Knight's drops");
         }
     }
+}
+
+/// spells.CAPTURE_DRAG = client16635_eased_share (client 16.635): a Knight L from the ball at the capture steps
+/// (L - 100) x sin1024(14, 29, 45, 59, 74 degrees) x 50 / 1048 / 300 on the five ticks after it, near the ball too, and is on
+/// its point from the sixth on. The fitted shares drag a near one too far. Plant: capture_drag_fitted.
+#[test]
+fn under_client16635_eased_share_the_drag_leaves_the_hide_distance_out() {
+    let steps = |arm: CaptureDrag, up: i32| -> (i32, Vec<i32>) {
+        let s = battle_with(|cfg| {
+            under_16635(cfg);
+            cfg.calib.capture_drag = arm;
+        });
+        let (_, f) = scene_in(s, &[(0, up)], 60);
+        let r = landing(&f);
+        let at = |k: usize| f[r + k].units[0].unwrap().0;
+        assert_eq!(at(8), f[r + 8].ball.unwrap().0, "on the ball's point on the sixth tick");
+        (at(2).dist(f[r + 2].ball.unwrap().0) / K, (3..=7).map(|k| at(k).dist(at(k - 1)) / K).collect())
+    };
+    for up in [-1000, -286, 300] {
+        let (l, got) = steps(CaptureDrag::Client16635EasedShare, up);
+        let want: Vec<i32> = [248, 496, 724, 878, 984].iter().map(|s| (l - 100) * s * 50 / 1048 / 300).collect();
+        assert_eq!(got, want, "{l} from the ball at the capture");
+    }
+    let (l, got) = steps(CaptureDrag::FittedShares, 300);
+    assert_eq!(got, [367, 735, 1070, 1300, 1460].map(|s| l * s / 10_000).to_vec(), "the old arm");
+    assert_eq!(config().calib.capture_drag, CaptureDrag::Client16635EasedShare, "shipped");
+}
+
+/// spells.CAPTURE_RELEASE_SPREAD = client16635_none (client 16.635): two Knights are both let go on the ball's end point; the
+/// old arm sets them 150 either side of it. Plant: release_spread_150.
+#[test]
+fn under_client16635_none_a_pair_is_let_go_on_one_point() {
+    let let_go = |arm: CaptureReleaseSpread| -> Vec<Vec2> {
+        let s = battle_with(|cfg| {
+            under_16635(cfg);
+            cfg.calib.capture_release_spread = arm;
+        });
+        let (_, f) = scene_in(s, &[(0, -1000), (1000, 0)], 40);
+        let r = landing(&f);
+        f[r + 15].units.iter().map(|u| u.unwrap().0).collect()
+    };
+    let end = n(TAP.0, TAP.1 + 4000);
+    assert_eq!(let_go(CaptureReleaseSpread::Client16635None), vec![end, end], "client16635_none");
+    assert_eq!(let_go(CaptureReleaseSpread::PairApart150), vec![end.add(n(0, 150)), end.add(n(0, -150))], "the old arm");
+    assert_eq!(config().calib.capture_release_spread, CaptureReleaseSpread::Client16635None, "shipped");
+}
+
+/// spells.CAPTURE_ON_STRIKE = client16635_every_victim (both clients): a Knight held 4100 up the roll, out of the ball's reach
+/// on its second tick, is in it after the fourth step (2900 from the ball), taken on the fifth tick, dragged from the sixth and
+/// set down on the end point; the old arm strikes him and leaves him. Plant: capture_second_tick_only.
+#[test]
+fn under_client16635_every_victim_the_ball_takes_a_unit_it_rolls_onto() {
+    let taken = |arm: CaptureOnStrike| -> (Option<u32>, Vec2) {
+        let mut s = battle_with(|cfg| {
+            under_16635(cfg);
+            cfg.calib.capture_on_strike = arm;
+        });
+        for _ in 0..2 {
+            s.scenario_set_elixir_milli(Team::Blue, 10_000);
+            s.deploy(Team::Blue, "Snowball", n(3000, 28000)).expect("a basic play");
+            for _ in 0..30 {
+                s.tick();
+            }
+        }
+        let home = n(TAP.0, TAP.1 + 4100);
+        let kn = s.scenario_spawn_now(Team::Red, "Knight", home, None).expect("a red Knight");
+        s.scenario_set_elixir_milli(Team::Blue, 10_000);
+        s.deploy(Team::Blue, "Snowball", n(TAP.0, TAP.1)).expect("the evolved play");
+        let (mut at, mut rolled) = (None, false);
+        for _ in 0..80 {
+            if at.is_none() {
+                assert!(s.debug_set_pos(kn, home));
+            }
+            s.tick();
+            let ball = s.spells().iter().find_map(|sp| match &sp.motion {
+                SpellMotion::CaptureRoll { age, captives, .. } => Some((*age, captives.iter().any(|c| c.id == kn))),
+                _ => None,
+            });
+            if at.is_none() {
+                at = ball.filter(|b| b.1).map(|b| b.0);
+            }
+            if rolled && ball.is_none() {
+                break;
+            }
+            rolled |= ball.is_some();
+        }
+        (at, s.entity(kn).expect("the Knight").pos)
+    };
+    assert_eq!(taken(CaptureOnStrike::Client16635EveryVictim), (Some(5), n(TAP.0, TAP.1 + 4000)), "client16635_every_victim");
+    assert_eq!(taken(CaptureOnStrike::SecondTickAlone).0, None, "the old arm");
+    assert_eq!(config().calib.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, "shipped");
 }

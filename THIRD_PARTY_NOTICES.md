@@ -12,7 +12,7 @@ Version 2.0. Each ported function or block carries a comment naming the crforge 
 Files ported from, and where the adapted code lives in this repository:
 
 - `core/src/main/java/org/crforge/core/battle/action/Taunt.java`: `crates/royalesim/src/state.rs`
-- `core/src/main/java/org/crforge/core/battle/projectile/CaptureRun.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/battle/projectile/CaptureRun.java`: `crates/royalesim/src/spell.rs`, `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/projectile/ProjectileChain.java`: `crates/royalesim/src/spell.rs`
 - `core/src/main/java/org/crforge/core/battle/projectile/ProjectileFlight.java`: `crates/royalesim/src/spell.rs`
 - `core/src/main/java/org/crforge/core/battle/spawn/SpawnPassable.java`: `crates/royalesim/src/state.rs`

@@ -4744,6 +4744,39 @@
       "open": "The exact reach on a late victim (the ball's point is modelled); whether a late-struck troop is captured too (the late victims seen were killed or uncapturable heroes); fliers at the capture's edge (033637). Under client172612006_buffs_then_strikes: an enemy captured on R + 2 that the ball did not reach from its first point (its damage would come a tick or two after its capture) and a victim that leaves the reach between the find and the damage: no roll read has either.",
       "engine": "spell.rs capture_roll (SpellMotion::CaptureRoll's struck), selected by Calib::capture_roll_strikes; tests/evo_snowball.rs (plant roll_strikes_at_contact). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs; shipped for the tables of client 16.635 and newer, tests/shipped_on_16635.rs (plants older_tables_take_the_16635_arms)."
     },
+    "CAPTURE_DRAG": {
+      "value": "client16635_eased_share",
+      "status": "measured",
+      "candidates": ["fitted_shares", "client16635_eased_share"],
+      "confidence": "HIGH on client 16.635: 48 of 57 recorded captives stand within 2 of it on every drag tick, the other nine in contact with a neighbour, and the engine's fitted shares are wrong on all 57 (886 from the ball at the capture: 63 on the second drag tick, the fit's 67).",
+      "provenance": "Recorded battles of client 16.635 and the reference engine's drag, which plays them exactly.",
+      "meaning": "fitted_shares: a captive steps at the ball by its distance at the capture times .0367, .0735, .107, .13 and .146, and joins it once within the hide distance. client16635_eased_share: step j (1 to 5) is (L - 100) x sin1024(14, 29, 45, 59, 74 degrees) x 50 / 1048 / 300 in integers, L the whole distance to the ball at the capture; a captive nearer than 100, or past the fifth step, is put on the ball's point. The distances are a list of their own that a dead captive does not leave.",
+      "open": "The shifted distances after a captive's death are the reference engine's; no recorded roll was looked up for them.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "spell.rs `capture_roll`, selected by Calib::capture_drag; tests/evo_snowball.rs (plant capture_drag_fitted)."
+    },
+    "CAPTURE_RELEASE_SPREAD": {
+      "value": "client16635_none",
+      "status": "measured",
+      "candidates": ["pair_apart_150", "client16635_none"],
+      "confidence": "HIGH on client 16.635: 21 of 47 recorded releases of two or more captives stood wrong with the 150 (one by 124 the other way), and the reference engine sets nobody apart.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine.",
+      "meaning": "pair_apart_150: the first two captives in creation order stand 150 ahead of and 150 behind the ball's last point along its owner's forward, the others on it. client16635_none: all stand on it, and the tick's contact pass parts them.",
+      "open": "None.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "spell.rs `capture_roll`, selected by Calib::capture_release_spread; tests/evo_snowball.rs (plant release_spread_150)."
+    },
+    "CAPTURE_ON_STRIKE": {
+      "value": "client16635_every_victim",
+      "status": "measured",
+      "candidates": ["second_tick_alone", "client16635_every_victim"],
+      "confidence": "HIGH on both clients: 4 of 4 enemies a ball rolled onto in scenes of client 17.456 were taken with its hit and first dragged on the tick after; in recorded 16.635 battles 11 of 27 rolls take somebody on the third to the fourteenth tick, which the reference engine plays exactly.",
+      "provenance": "Scenes of client 17.456, recorded battles of client 16.635, and the reference engine's capture.",
+      "meaning": "second_tick_alone: the ball captures once, on its second tick. client16635_every_victim: on every tick, after its step, it takes the units it found on the tick before (their capture distance from its point now) and looks for new ones, nearest first; a unit taken is held to the roll's end, and one taken on the last step is let go on the tick after with the others.",
+      "open": "Two balls, or a ball and an Evo Goblin Cage, that claim one unit: the client asks a lock by distance.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "spell.rs `capture_roll` (SpellMotion::CaptureRoll's claimed), selected by Calib::capture_on_strike; tests/evo_snowball.rs (plant capture_second_tick_only)."
+    },
     "DEPLOY_AREA_BIRTH_CONTACT": {
       "value": "client16402_unpushed_creation_tick",
       "status": "measured",
