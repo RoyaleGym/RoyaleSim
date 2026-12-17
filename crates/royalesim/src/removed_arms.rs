@@ -234,7 +234,7 @@ pub const REMOVED_ARMS: &[RemovedArm] = &[
     RemovedArm { key: "status.BUFF_DEATH_SPAWN_FACING", arm: "own_side_forward", field: "buff_death_spawn_facing", variant: "OwnSideForward", remaining: "client16402_victim_facing" },
     RemovedArm { key: "status.BUFF_DEATH_SPAWN_FIRST_UPDATE", arm: "client15535_doomed_parent", field: "buff_death_spawn_first_update", variant: "Client15535DoomedParent", remaining: "client16635_parent_blocker_always" },
     RemovedArm { key: "status.CROWN_PULSE_SHARE", arm: "pulse_percent", field: "crown_pulse_share", variant: "PulsePercent", remaining: "client16635_per_second_percent" },
-    RemovedArm { key: "status.DASH_IMMUNE_BUFFS", arm: "landed", field: "dash_immune_buffs", variant: "Landed", remaining: "client16402_guard_charge_unslowed" },
+    RemovedArm { key: "status.DASH_IMMUNE_BUFFS", arm: "landed", field: "dash_immune_buffs", variant: "Landed", remaining: "client16635_every_dasher_unbuffed" },
     RemovedArm { key: "status.GUARD_PRESS_ATTRACT", arm: "pulled", field: "guard_press_attract", variant: "Pulled", remaining: "client16402_unpulled_through_hold" },
     RemovedArm { key: "status.HIT_STUN_SPAN", arm: "from_landing_tick", field: "hit_stun_span", variant: "FromLandingTick", remaining: "client16402_full_span_landed_reflect" },
     RemovedArm { key: "status.ICE_CUBE_ATTRACT", arm: "unpulled", field: "ice_cube_attract", variant: "Unpulled", remaining: "client16635_row_speed" },

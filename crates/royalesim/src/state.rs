@@ -2950,6 +2950,7 @@ impl Calib {
         keep(&mut self.far_shot_select_moment, FarShotSelectMoment::Client16635StartHitAndNewTarget, FarShotSelectMoment::Client15535AtLoadStart);
         keep(&mut self.centre_lane_frame, CentreLaneFrame::Client16635LeastDxFirstCreated, CentreLaneFrame::OwnFrameTieLeft);
         keep(&mut self.idle_buff, IdleBuffLaw::Client16635OffWithTheHit, IdleBuffLaw::Client16402OnThroughDeploy);
+        keep(&mut self.dash_immune_buffs, DashImmuneBuffs::Client16635EveryDasherUnbuffed, DashImmuneBuffs::Client16402GuardChargeUnslowed);
         keep(&mut self.chain_hop_dead_target, ChainHopDeadTarget::Client16635FiredShotToo, ChainHopDeadTarget::Client16402HopsOnFromLastPoint);
         keep(&mut self.chase_hold_backwards, ChaseHoldBackwards::Client16635EveryWalker, ChaseHoldBackwards::Client16402BackwardsPathStoredAll);
         keep(&mut self.chase_drop_range, ChaseDropRange::Client16635BehindOnly, ChaseDropRange::ClientSightMinus1000);
@@ -13400,6 +13401,11 @@ calib_enum!(
         Client16402AreaBuffsUnheld = "client16402_area_buffs_unheld",
         /// Both: client16402_guard_charge_unslowed and client16402_area_buffs_unheld.
         Client16402AreaBuffsUnslowed = "client16402_area_buffs_unslowed",
+        /// Client 16.635 (22 shots landing on 18 dashing Bandits, Boss Bandits and Golden Knights of recorded battles, one area a
+        /// tick after a dash, and the reference engine): client16402_area_buffs_unslowed, and no buff or stun of a hit's or an
+        /// area's lands on a unit its dash makes immune, the immunity left after the dash included. A buff that lands before its
+        /// hit's damage asks for the dash alone.
+        Client16635EveryDasherUnbuffed = "client16635_every_dasher_unbuffed",
     }
 );
 calib_enum!(
@@ -39825,6 +39831,7 @@ impl BattleState {
                 | DashImmuneBuffs::Client16402GuardChargeUnslowed
                 | DashImmuneBuffs::Client16402AreaBuffsUnheld
                 | DashImmuneBuffs::Client16402AreaBuffsUnslowed
+                | DashImmuneBuffs::Client16635EveryDasherUnbuffed
         );
         #[cfg(clash_plant = "charge_holds_land")]
         let drop_holds = false;
@@ -39832,7 +39839,7 @@ impl BattleState {
         // live13): 5 of 5 guards whose slows all landed in the charge walked at full speed after it (the engine slowed 3 of 3).
         // PLANT (regression) guard_charge_slows_land: the new arm's slow still lands.
         #[cfg(not(clash_plant = "guard_charge_slows_land"))]
-        let drop_slows = drop_holds && matches!(c.dash_immune_buffs, DashImmuneBuffs::Client16402GuardChargeUnslowed | DashImmuneBuffs::Client16402AreaBuffsUnslowed);
+        let drop_slows = drop_holds && matches!(c.dash_immune_buffs, DashImmuneBuffs::Client16402GuardChargeUnslowed | DashImmuneBuffs::Client16402AreaBuffsUnslowed | DashImmuneBuffs::Client16635EveryDasherUnbuffed);
         #[cfg(clash_plant = "guard_charge_slows_land")]
         let drop_slows = false;
         // status.DASH_IMMUNE_BUFFS = client16402_area_buffs_unheld: no area buff on a dash-immune unit, nor on a guard on its
@@ -39840,7 +39847,7 @@ impl BattleState {
         // Knight's chain or a Boss Bandit's dash were followed by no pulse, 14 of 14; the engine pulsed 6 of 6. PLANT
         // (regression) area_buff_lands_on_dash: the new arm's area buff still lands.
         #[cfg(not(clash_plant = "area_buff_lands_on_dash"))]
-        let drop_area = drop_holds && matches!(c.dash_immune_buffs, DashImmuneBuffs::Client16402AreaBuffsUnheld | DashImmuneBuffs::Client16402AreaBuffsUnslowed);
+        let drop_area = drop_holds && matches!(c.dash_immune_buffs, DashImmuneBuffs::Client16402AreaBuffsUnheld | DashImmuneBuffs::Client16402AreaBuffsUnslowed | DashImmuneBuffs::Client16635EveryDasherUnbuffed);
         #[cfg(clash_plant = "area_buff_lands_on_dash")]
         let drop_area = false;
         let guard_rows: Vec<u16> = if drop_holds {
@@ -39858,6 +39865,17 @@ impl BattleState {
         };
         let tick = self.tick;
         let unheld = |e: &Entities, i: usize| drop_holds && e.dash_immune(i, tick) && guard_rows.contains(&e.card[i]);
+        // status.DASH_IMMUNE_BUFFS = client16635_every_dasher_unbuffed: nothing lands on a dasher's immune ticks, its damage being
+        // dropped on the same ones (combat::resolve). A Little Prince guard's charge keeps the reading above.
+        // PLANT (regression) dashing_bandit_slowed: the new arm's hit still slows a dashing unit.
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/HitQueue.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // (HitQueue.buffOnDamage and the drain of a projectile hit; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/AreaEffectEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // (AreaEffectEntity.buffReaches; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        let dasher_unbuffed = c.dash_immune_buffs == DashImmuneBuffs::Client16635EveryDasherUnbuffed && cfg!(not(clash_plant = "dashing_bandit_slowed"));
+        let dash_drops = |e: &Entities, i: usize, before_damage: bool| {
+            dasher_unbuffed && e.dash_immune(i, tick) && (!before_damage || e.dash_immune_until[i] == u32::MAX) && !guard_rows.contains(&e.card[i])
+        };
         // BUFFS (status.rs), before the stun merge, because a FULL-STOP buff feeds
         // it. ONE SLOT PER BUFF ROW (status.BUFF_STACKING): an application either
         // refreshes the slot that already holds that row or takes a free one, and
@@ -39930,6 +39948,9 @@ impl BattleState {
             }
             // status.DASH_IMMUNE_BUFFS = client16402_guard_charge_unheld: a hold on a charging guard does not land.
             if unheld(&self.ents, i) && self.cfg.cards.buffs.get(b.buff as usize).is_some_and(|d| buff_full_stop(d, &c)) {
+                continue;
+            }
+            if dash_drops(&self.ents, i, b.before_damage) {
                 continue;
             }
             // status.DASH_IMMUNE_BUFFS = client16402_guard_charge_unslowed: nor a slow on a charging guard.
@@ -40034,7 +40055,7 @@ impl BattleState {
         // status.STUN_CLEARS_TARGET = client16402_hit_hold_next_tick: these are areas' holds (a Zap's), which clear on landing.
         let mut stun_area = vec![false; cap];
         for &(id, ms) in &fx.stuns {
-            if survivor(&self.ents, id) && !unheld(&self.ents, id.index as usize) {
+            if survivor(&self.ents, id) && !unheld(&self.ents, id.index as usize) && !dash_drops(&self.ents, id.index as usize, false) {
                 let i = id.index as usize;
                 stun_new[i] = stun_new[i].max(ms);
                 stun_area[i] = true;
@@ -51599,6 +51620,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, status.AFTER_HIT_BUFF_ON_MISS and status.EVO_BARBARIAN_RAGE_LENGTH (RoyaleSim 0.1.73): Calib gained
 ///       after_hit_buff_on_miss and evo_barbarian_rage_length (serde default the old arms, counts and from_the_hit), no new state, so a
 ///       blob saved before them deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arms.
+/// 20, unchanged, status.DASH_IMMUNE_BUFFS = client16635_every_dasher_unbuffed (RoyaleSim 0.1.73): an arm, no new field and no new
+///       state. A blob names the arm it ran.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
