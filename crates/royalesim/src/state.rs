@@ -33283,12 +33283,17 @@ impl BattleState {
         let mut g = self.scratch.grid16402.take().unwrap_or_else(|| Grid16402::new(&self.cfg.arena, &self.cfg.calib));
         // The grid's refresh key: the two friendly-occluder epochs, the red one mixed with the fused bombs' hash (0 when
         // there are none, so under pathfinding.DEATH_BOMB_OBSTACLE = none the key is the epochs themselves).
-        let grid_key = [self.scratch.occluder_epoch[0], self.scratch.occluder_epoch[1] ^ self.scratch.bomb_key];
         // pathfinding.OCCLUDER_BODIES = client16635_buildings_table: the listed bodies that are no building join the boxes, and a
-        // building the tick's list does not hold yet stays out (`note_occluder_bodies`).
+        // building the tick's list does not hold yet stays out (`note_occluder_bodies`). The fused bombs are such bodies: their
+        // boxes come and go with the list, so that the walkers' search finds them new on the tick it is armed.
+        // PLANT (regression) bomb_box_before_the_list: a bomb an ability drops is stamped on that tick already.
         let from_table = self.cfg.calib.occluders_from_the_table();
+        let by_list = from_table && !cfg!(clash_plant = "bomb_box_before_the_list");
+        let bomb_key = if by_list { 0 } else { self.scratch.bomb_key };
+        let grid_key = [self.scratch.occluder_epoch[0], self.scratch.occluder_epoch[1] ^ bomb_key];
         if from_table && g.epochs != grid_key {
-            let listed: Vec<Obstacle> = self.scratch.obstacles[0].iter().filter(|o| !self.scratch.unlisted.contains(&o.id)).copied().collect();
+            let listed: Vec<Obstacle> =
+                self.scratch.obstacles[0].iter().filter(|o| !self.scratch.unlisted.contains(&o.id) && (!by_list || self.ents.is_alive(o.id))).copied().collect();
             let boxes: Vec<path16402::Occluder> = self.scratch.cube_occluders.iter().chain(&self.scratch.body_occluders).copied().collect();
             g.refresh(grid_key, &listed, &boxes);
         } else if !from_table {

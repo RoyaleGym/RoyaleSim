@@ -19,7 +19,11 @@
 //!   4. the arm's ledger name, the shipped value, and that the older tables play the old arm;
 //!   5. a battle saved while a bottle and a bomb are on the list plays on as it did.
 //!
+//!   6. a Mighty Miner's bomb dropped on the route of a Knight of his side: on its first frame + 1 the Knight's search finds its
+//!      box new and gives him another list of nodes.
+//!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test occluder_bodies`):
+//!   * `bomb_box_before_the_list` -- an ability's bomb is stamped on the tick it drops, so a tick later nothing is new: (6) goes red.
 //!   * `bomb_arms_no_replan` -- the fused bombs are out of the list: (1) goes red.
 //!   * `missed_change_replans` -- a unit that asked for no path on the tick searches when it next walks: (3) goes red.
 #![allow(unexpected_cfgs)]
@@ -170,6 +174,47 @@ fn a_walker_held_on_the_tick_the_list_changes_misses_it() {
     let ((route, seg), control) = frozen(false);
     assert!(!route.is_empty() && control.last().is_some_and(|a| a.1 == seg), "vacuous: he takes a new segment as the ice ends: {seg:?} {control:?}");
     assert_eq!(frozen(true), ((route, seg), control));
+}
+
+/// A blue Mighty Miner held on the right bridge drops his bomb there, on the route of a blue Knight held at (14250, 9000): the
+/// tick the bomb is there first, and the ticks on which the Knight's list of nodes becomes another one.
+fn lane_bomb() -> (u32, Vec<u32>) {
+    let mut cfg = config_16635();
+    let deck: Vec<String> = ["MightyMiner", "Knight", "Archers", "Giant", "Musketeer", "Minions", "Fireball", "Zap"].iter().map(|c| c.to_string()).collect();
+    cfg.decks = [deck.clone(), deck];
+    let mut s = BattleState::try_new(0, cfg).expect("the decks load");
+    past_deploy_lockout(&mut s);
+    s.scenario_set_elixir_milli(Team::Blue, 10_000);
+    let (bridge, below) = (n(14142, 15805), n(14250, 9000));
+    let miner = s.scenario_spawn_now(Team::Blue, "MightyMiner", bridge, None).expect("the Mighty Miner");
+    let knight = s.scenario_spawn_now(Team::Blue, "Knight", below, None).expect("the Knight");
+    let (mut first, mut changed) = (None, Vec::new());
+    for k in 0..60u32 {
+        if k == 30 {
+            s.press_ability_button(Team::Blue, 0).expect("the press");
+        }
+        if first.is_none() {
+            assert!(s.debug_set_pos(miner, bridge));
+        }
+        assert!(s.debug_set_pos(knight, below));
+        let old = s.entity(knight).expect("the Knight").route.to_vec();
+        s.tick();
+        let new = s.entity(knight).expect("the Knight").route.to_vec();
+        if first.is_none() && s.entity(miner).is_some_and(|m| m.tunnel_dest.is_some()) {
+            first = Some(k);
+        }
+        if k > 5 && !old.starts_with(&new) && !new.starts_with(&old) {
+            changed.push(k);
+        }
+    }
+    (first.expect("the scene drifted: he never went under"), changed)
+}
+
+/// (6) Plant: bomb_box_before_the_list.
+#[test]
+fn a_bomb_dropped_on_a_walkers_route_gives_him_a_new_one_a_tick_later() {
+    let (first, changed) = lane_bomb();
+    assert!(changed.contains(&(first + 1)) && !changed.contains(&first), "the bomb's first tick {first}, a new list on {changed:?}");
 }
 
 /// (4)
