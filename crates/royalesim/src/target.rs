@@ -831,7 +831,7 @@ fn drops_when_doomed(ctx: &TargetCtx, a: usize, c: usize, keeping: bool) -> bool
     // victim 6 of 6; sp-form-AngryBarbarians-evo-s0 t885).
     // PLANT (regression) spear_members_scan_as_melee: the new arm's members take doomed units as melee units do.
     #[cfg(not(clash_plant = "spear_members_scan_as_melee"))]
-    let spear = ctx.calib.doomed_drop_spear_members == crate::state::DoomedDropSpearMembers::Client15535Projectile
+    let spear = ctx.calib.doomed_drop_spear_members != crate::state::DoomedDropSpearMembers::Melee
         && card.evo.as_ref().is_some_and(|v| v.spear.is_some());
     #[cfg(clash_plant = "spear_members_scan_as_melee")]
     let spear = false;

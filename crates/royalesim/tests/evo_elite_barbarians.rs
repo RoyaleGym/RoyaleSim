@@ -26,7 +26,8 @@
 //!   - spear_trail_dropped -> `the_thrower_walks_raged_from_11_frames_after_its_throw` red (no area near it);
 //!   - spear_area_pulses_at_once -> `the_thrower_walks_raged_from_11_frames_after_its_throw` red (raged too early);
 //!   - spear_window_every_tick -> `a_throw_under_way_is_thrown_though_its_target_leaves_the_window` red (no throw);
-//!   - spear_members_scan_as_melee -> `the_rescan_after_a_throw_passes_its_doomed_victim_under_client15535_projectile` red.
+//!   - spear_members_scan_as_melee -> `the_rescan_after_a_throw_passes_its_doomed_victim_under_client15535_projectile` red;
+//!   - spear_blow_unseen -> `a_member_keeps_the_doomed_target_it_has_struck` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -238,4 +239,47 @@ fn the_rescan_after_a_throw_passes_its_doomed_victim_under_client15535_projectil
     // NOT VACUOUS: as a melee unit (the shipped arm) it takes the nearest, its doomed victim, back.
     let (t, x) = rescan_after_throw(royalesim::state::DoomedDropSpearMembers::Melee);
     assert_eq!(t, Some(x), "melee: the member did not take its victim back");
+}
+
+/// On the 16.635 table under targeting.DOOMED_DROP_SPEAR_MEMBERS = `arm`: a member that has struck a Knight held in its melee reach,
+/// the Knight put to 20 hitpoints once a blue Musketeer's shot is in flight at him: does the member still hold him on the next tick?
+fn keeps_the_struck(arm: royalesim::state::DoomedDropSpearMembers) -> bool {
+    let mut cfg = level11(BattleConfig::with_cards(royalesim::card::CardDb::load_table(royalesim::state::CardTable::Client160635007Nov03).expect("the 16.635 table")));
+    cfg.calib.doomed_drop_spear_members = arm;
+    cfg.decks = [vec!["AngryBarbarians".into(), "Musketeer".into()], vec!["Knight".into()]];
+    cfg.forms = [vec![1, 0], Vec::new()];
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    for k in [1, 2] {
+        s.scenario_set_tower_hp(Team::Blue, k, 0).expect("a princess tower down");
+    }
+    s.tick();
+    let (mp, kp, qp) = (n(9000, 12000), n(9000, 13200), n(9000, 8000));
+    let m = s.scenario_spawn_now(Team::Blue, "AngryBarbarians_EV1", mp, None).expect("a member");
+    let k = s.scenario_spawn_now(Team::Red, "Knight", kp, None).expect("the Knight");
+    let q = s.scenario_spawn_now(Team::Blue, "Musketeer", qp, None).expect("the Musketeer");
+    let top = s.entity(k).expect("the Knight").max_hp;
+    let mut struck = false;
+    for _ in 0..200 {
+        assert!(s.debug_set_pos(m, mp) && s.debug_set_pos(k, kp) && s.debug_set_pos(q, qp) && s.debug_set_hp(k, top));
+        s.tick();
+        let e = s.entity(m).expect("the member");
+        struck |= e.target == Some(k) && e.attack_phase == royalesim::entity::AttackPhase::Cooldown;
+        if struck && e.attack_phase == royalesim::entity::AttackPhase::Windup && s.projectiles().iter().any(|p| p.firer == Some(q) && p.target == k) {
+            assert!(s.debug_set_pos(k, kp) && s.debug_set_hp(k, 20));
+            s.tick();
+            assert!(s.entity(k).is_some(), "the scene drifted: the Knight died at once");
+            return s.entity(m).expect("the member").target == Some(k);
+        }
+    }
+    panic!("the scene drifted: no shot in flight after a blow");
+}
+
+/// Plant: spear_blow_unseen.
+#[test]
+fn a_member_keeps_the_doomed_target_it_has_struck() {
+    use royalesim::state::{Calib, DoomedDropSpearMembers as D};
+    assert!(keeps_the_struck(D::Client16635MeleeHitCounts), "client16635_melee_hit_counts");
+    assert!(!keeps_the_struck(D::Client15535Projectile), "client15535_projectile: it lets him go");
+    assert_eq!(Calib::shipped().doomed_drop_spear_members, D::Client16635MeleeHitCounts);
 }

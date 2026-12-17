@@ -3071,6 +3071,7 @@ impl Calib {
         keep(&mut self.centre_lane_frame, CentreLaneFrame::Client16635LeastDxFirstCreated, CentreLaneFrame::OwnFrameTieLeft);
         keep(&mut self.idle_buff, IdleBuffLaw::Client16635OffWithTheHit, IdleBuffLaw::Client16402OnThroughDeploy);
         keep(&mut self.dash_immune_buffs, DashImmuneBuffs::Client16635EveryDasherUnbuffed, DashImmuneBuffs::Client16402GuardChargeUnslowed);
+        keep(&mut self.doomed_drop_spear_members, DoomedDropSpearMembers::Client16635MeleeHitCounts, DoomedDropSpearMembers::Client15535Projectile);
         keep(&mut self.chain_hop_dead_target, ChainHopDeadTarget::Client16635FiredShotToo, ChainHopDeadTarget::Client16402HopsOnFromLastPoint);
         keep(&mut self.chase_hold_backwards, ChaseHoldBackwards::Client16635EveryWalker, ChaseHoldBackwards::Client16402BackwardsPathStoredAll);
         keep(&mut self.chase_drop_range, ChaseDropRange::Client16635BehindOnly, ChaseDropRange::ClientSightMinus1000);
@@ -10473,6 +10474,9 @@ calib_enum!(
         /// 15.535.29: post-throw rescans passed the spear's doomed victim 6 of 6 and retook an undoomed one 13 of 13;
         /// sp-form-AngryBarbarians-evo-s0 t885's post-wait scan passed a doomed Skeleton for a Musketeer 4,452 off.
         Client15535Projectile = "client15535_projectile",
+        /// Client 16.635 (one recorded pair, and the reference engine): as client15535_projectile, and a member's melee hit counts
+        /// as its having hit its target, so it keeps one the shots in flight doom, as it keeps one it has thrown its spear at.
+        Client16635MeleeHitCounts = "client16635_melee_hit_counts",
     }
 );
 calib_enum!(
@@ -26636,7 +26640,9 @@ impl BattleState {
             // leaves the last phase's answer.
             if clock {
                 if !e.target[i].is_some_and(|t| !e.is_alive(t)) {
-                    e.target_doomed[i] = cards.get(e.card[i]).projectile.is_some()
+                    let spear = calib.doomed_drop_spear_members == DoomedDropSpearMembers::Client16635MeleeHitCounts
+                        && cards.get(e.card[i]).evo.as_ref().is_some_and(|v| v.spear.is_some());
+                    e.target_doomed[i] = (cards.get(e.card[i]).projectile.is_some() || spear)
                         && d.target == e.target[i]
                         && e.target[i].is_some_and(|t| {
                             let ti = t.index as usize;
@@ -38395,7 +38401,14 @@ impl BattleState {
                 self.note_parry(i, strike_from);
                 // targeting.DOOMED_TARGET_DROP = projectile_attackers: a projectile attacker has now
                 // launched at its target, so it keeps that target even once it is doomed.
-                if self.cfg.calib.doomed_target_drop.drops() && shot {
+                // targeting.DOOMED_DROP_SPEAR_MEMBERS = client16635_melee_hit_counts: an Evo Elite Barbarian's blow counts too.
+                // PLANT (regression) spear_blow_unseen: the new arm reads its throws alone.
+                // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/HitApplication.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+                // (HitApplication.apply; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+                let blow = self.cfg.calib.doomed_drop_spear_members == DoomedDropSpearMembers::Client16635MeleeHitCounts
+                    && cfg!(not(clash_plant = "spear_blow_unseen"))
+                    && self.cfg.cards.get(self.ents.card[i]).evo.as_ref().is_some_and(|v| v.spear.is_some());
+                if self.cfg.calib.doomed_target_drop.drops() && (shot || blow) {
                     self.ents.fired_at[i] = Some(t);
                 }
                 // targeting.LOGIC_PRESERVE_TARGET_IF_HIT_STARTED = "projectile_attackers_only": a projectile
@@ -47731,7 +47744,7 @@ impl BattleState {
     /// targeting.DOOMED_DROP_SPEAR_MEMBERS = client15535_projectile: an Evo Elite Barbarian's spear in flight counts in the
     /// doomed set (combat.rs `shots_in_flight_at`).
     fn spears_doom(&self) -> bool {
-        self.cfg.calib.doomed_drop_spear_members == DoomedDropSpearMembers::Client15535Projectile
+        self.cfg.calib.doomed_drop_spear_members != DoomedDropSpearMembers::Melee
     }
 
     /// targeting.DOOMED_ENCHANT_BONUS: does a homing shot's enchant bonus count in the doomed sums? False under
@@ -52105,6 +52118,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, combat.ZERO_DISTANCE_LAUNCH (RoyaleSim 0.1.73): Calib gained zero_distance_launch (serde default the old arm,
 ///    forward_offset), no new state, so a blob saved before it deserializes and runs as it did. migrate_v3 runs a migrated battle at
 ///    the old arm.
+/// 20, unchanged, targeting.DOOMED_DROP_SPEAR_MEMBERS = client16635_melee_hit_counts (RoyaleSim 0.1.73): an arm, no new field and no
+///    new state. A blob names the arm it ran.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
