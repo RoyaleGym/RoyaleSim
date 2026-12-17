@@ -2592,6 +2592,10 @@ pub struct Calib {
     /// SNAPSHOT_FORMAT 20; the default is the old arm, forward_offset, what a battle saved before it ran.
     #[serde(default = "zero_distance_launch_default")]
     pub zero_distance_launch: ZeroDistanceLaunch,
+    /// combat.COMBO_STUN_RESTART (what a hold does to a Monk's swing). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
+    /// paused, what a battle saved before it ran.
+    #[serde(default = "combo_stun_restart_default")]
+    pub combo_stun_restart: ComboStunRestart,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -3013,6 +3017,17 @@ impl Calib {
         let on = self.zero_distance_launch == ZeroDistanceLaunch::Client16635OnThePoint && self.card_table.follows_client_16635();
         #[cfg(clash_plant = "zero_vector_offset")]
         let on = false; // PLANT (regression): the new arm's shot still starts in front of the attacker.
+        on
+    }
+
+    /// Does a hold that takes a Monk's target end his swing (combat.COMBO_STUN_RESTART = client16635_with_the_target on a table of
+    /// client 16.635 or a newer one; `combo_swing_lost`)?
+    #[inline]
+    pub fn combo_restarts(&self) -> bool {
+        #[cfg(not(clash_plant = "combo_stun_paused"))]
+        let on = self.combo_stun_restart == ComboStunRestart::Client16635WithTheTarget && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "combo_stun_paused")]
+        let on = false; // PLANT (regression): the new arm's Monk still runs his swing on.
         on
     }
 
@@ -4215,6 +4230,10 @@ fn attack_counters_shown_default() -> AttackCountersShown {
 
 fn zero_distance_launch_default() -> ZeroDistanceLaunch {
     ZeroDistanceLaunch::ForwardOffset
+}
+
+fn combo_stun_restart_default() -> ComboStunRestart {
+    ComboStunRestart::Paused
 }
 
 fn instant_hit_default() -> InstantHit {
@@ -14126,6 +14145,16 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.COMBO_STUN_RESTART -- what a stun or a freeze does to the swing of a row with a combo (card.rs `ComboDef`: the Monk).
+    ComboStunRestart {
+        /// The engine's to RoyaleSim 0.1.72: his swing stands through the hold and runs on at the release.
+        Paused = "paused",
+        /// Client 16.635 (one recorded Monk, and the reference engine, whose rule covers every row with an attack sequence): his
+        /// swing is over as the hold takes his target from him, and he enters afresh after it. His count of blows runs on.
+        Client16635WithTheTarget = "client16635_with_the_target",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -15048,6 +15077,7 @@ impl Calib {
             taunter_death_step: pick(&v, &["targeting", "TAUNTER_DEATH_STEP", "value"], TaunterDeathStep::from_calibration_name)?,
             attack_counters_shown: pick(&v, &["combat", "ATTACK_COUNTERS_SHOWN", "value"], AttackCountersShown::from_calibration_name)?,
             zero_distance_launch: pick(&v, &["combat", "ZERO_DISTANCE_LAUNCH", "value"], ZeroDistanceLaunch::from_calibration_name)?,
+            combo_stun_restart: pick(&v, &["combat", "COMBO_STUN_RESTART", "value"], ComboStunRestart::from_calibration_name)?,
             instant_hit: pick(&v, &["combat", "INSTANT_HIT", "value"], InstantHit::from_calibration_name)?,
             special_lost_target: pick(&v, &["combat", "SPECIAL_LOST_TARGET", "value"], SpecialLostTarget::from_calibration_name)?,
             hook_drag_aim: pick(&v, &["combat", "HOOK_DRAG_AIM", "value"], HookDragAim::from_calibration_name)?,
@@ -18795,6 +18825,9 @@ fn land_stun(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, ms: i32, by_
         } else {
             e.target[i] = None;
             e.target_locked[i] = false;
+            if !outlives {
+                combo_swing_lost(e, cards, c, i);
+            }
         }
     }
     #[cfg(clash_plant = "stun_keeps_target")]
@@ -18875,6 +18908,18 @@ fn land_stun(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, ms: i32, by_
         if by_hit {
             e.load_hold[i] = 3;
         }
+    }
+}
+
+/// combat.COMBO_STUN_RESTART = client16635_with_the_target: a hold has just taken unit `i`'s target: a row with a combo loses its
+/// swing with it, but for one that serves or is about to serve a post-kill wait.
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/ReferenceSetter.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+// (ReferenceSetter.setReference; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+fn combo_swing_lost(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize) {
+    if c.combo_restarts() && cards.get(e.card[i]).combo.is_some() && e.retarget_wait[i] == 0 {
+        e.attack_phase[i] = AttackPhase::Idle;
+        e.attack_ms[i] = 0;
+        e.target_locked[i] = false;
     }
 }
 
@@ -26207,6 +26252,7 @@ impl BattleState {
                 };
                 if !(kill_first && self.ents.target[i].is_some_and(|t| !self.ents.is_alive(t))) {
                     self.ents.target[i] = None;
+                    combo_swing_lost(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i);
                 }
             }
         }
@@ -27097,6 +27143,7 @@ impl BattleState {
             }
             e.target[i] = None;
             e.target_locked[i] = false;
+            combo_swing_lost(e, cards, calib, i);
         }
         self.scratch.decisions = decisions;
         self.scratch.nb = nb;
@@ -52160,6 +52207,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    the old arm.
 /// 20, unchanged, targeting.DOOMED_DROP_SPEAR_MEMBERS = client16635_melee_hit_counts (RoyaleSim 0.1.73): an arm, no new field and no
 ///    new state. A blob names the arm it ran.
+/// 20, unchanged, combat.COMBO_STUN_RESTART (RoyaleSim 0.1.73): Calib gained combo_stun_restart (serde default the old arm, paused),
+///    no new state, so a blob saved before it deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
@@ -52906,6 +52955,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("attack_counters_shown".into(), serde_json::to_value(AttackCountersShown::EngineClocks).map_err(|e| e.to_string())?);
     // combat.ZERO_DISTANCE_LAUNCH: a format-3 battle ran its old arm.
     sh.insert("zero_distance_launch".into(), serde_json::to_value(ZeroDistanceLaunch::ForwardOffset).map_err(|e| e.to_string())?);
+    // combat.COMBO_STUN_RESTART: a format-3 battle ran its old arm.
+    sh.insert("combo_stun_restart".into(), serde_json::to_value(ComboStunRestart::Paused).map_err(|e| e.to_string())?);
     // combat.INSTANT_HIT: a format-3 battle ran its old arm.
     sh.insert("instant_hit".into(), serde_json::to_value(InstantHit::OneTickShort).map_err(|e| e.to_string())?);
     // combat.SPECIAL_LOST_TARGET: a format-3 battle ran its old arm.
