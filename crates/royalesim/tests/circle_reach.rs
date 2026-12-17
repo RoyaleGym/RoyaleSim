@@ -18,6 +18,7 @@ use royalesim::combat::{splash_passing_sq, DamageBuffer};
 use royalesim::entity::{Entities, EntityKind, SpatialHash, SpawnInit};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{BattleConfig, BattleState, CircleReach, DeathBlastCrownReach};
+use royalesim::spell::SpellMotion;
 use royalesim::Team;
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -36,19 +37,21 @@ fn battle(circle: CircleReach, blast: DeathBlastCrownReach) -> BattleState {
 
 /// What a deploying red Knight `short` (native) inside the edge of a blue Fireball's circle loses.
 fn lost(circle: CircleReach, short: i32) -> i32 {
-    // a tile's centre, where a spell lands as tapped, out of every blue tower's reach
+    // out of every blue tower's reach
     let at = n(9500, 20500);
     let mut s = battle(circle, DeathBlastCrownReach::Client16635SquareStrict);
     let radius = match &card_stat(&s, "Fireball").spell.as_ref().expect("a spell").shape {
         royalesim::card::SpellShape::Projectile { hit: Some(h), .. } => h.radius,
         _ => panic!("the Fireball's shape"),
     };
-    let p = Vec2::new(at.x + radius + card_stat(&s, "Knight").collision_radius - short * K, at.y);
     s.spawn_unit(Team::Blue, "Fireball", at, None).expect("the Fireball");
     // It flies some 28 ticks: the Knight, put down 12 in, still deploys (20 ticks) as it lands.
     for _ in 0..12 {
         s.tick();
     }
+    // the point it comes down on, the tap snapped
+    let aim = s.spells().iter().find_map(|x| if let SpellMotion::Flight { aim, .. } = x.motion { Some(aim) } else { None }).expect("in flight");
+    let p = Vec2::new(aim.x + radius + card_stat(&s, "Knight").collision_radius - short * K, aim.y);
     let k = s.scenario_spawn_now(Team::Red, "Knight", p, None).expect("the Knight");
     for _ in 0..30 {
         assert!(s.debug_set_pos(k, p));
