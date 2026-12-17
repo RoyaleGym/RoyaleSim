@@ -34,12 +34,21 @@ WHAT COUNTS AS A BOUNDARY
     stops matching. A name that no longer exists is reported as stale instead of failing:
     a row may legitimately not select it (learn runs `-m engine`).
 
+WHAT MAY SKIP FOR A WHILE
+    A consumer's release can carry tests of something the engine on main does not have yet,
+    when it has to be published first. UNTIL_THE_ENGINE_HAS declares such a test beside the
+    name the engine will export, and accepts its skip only while the installed royalesim has
+    no attribute of that name. The wheel that brings it ends the exception by itself: from
+    then on the same skip is refused. An engine that cannot be imported is no answer, so
+    nothing is accepted under it.
+
 USAGE
     python tools/cross_repo_skips.py <report.xml> <RepoName>
 """
 
 from __future__ import annotations
 
+import importlib
 import sys
 import xml.etree.ElementTree as ET
 
@@ -112,6 +121,40 @@ ALLOWED: dict[str, dict[str, str]] = {
     "RoyaleSim": {},
 }
 
+#: repo -> {attribute of the royalesim module: the tests that may skip while it is absent}
+UNTIL_THE_ENGINE_HAS: dict[str, dict[str, tuple[str, ...]]] = {
+    "RoyaleGym": {
+        # The whole state export (`state_json(extra=True)` on every row) comes with royalesim
+        # 0.1.73, which waits for the royalegym release that reads it.
+        "AREA_FIELDS": (
+            "test_the_engines_lists_are_the_ones_this_package_reads",
+            "test_the_whole_export_is_the_plain_state_and_more",
+            "test_a_loaded_battle_says_the_same_as_the_one_it_was_saved_from",
+            "test_a_trace_of_the_engine_is_the_one_the_eight_values_give",
+            "test_asking_changes_neither_the_battle_nor_an_observation",
+        ),
+    },
+}
+
+
+def waiting(repo: str) -> dict[str, str]:
+    """``{test name: reason}`` of the skips accepted only because the installed engine lacks a name."""
+    table = UNTIL_THE_ENGINE_HAS.get(repo)
+    if not table:
+        return {}
+    try:
+        engine = importlib.import_module("royalesim")
+    except Exception as exc:  # whatever an unusable engine raises
+        print(f"royalesim cannot be imported ({exc!r}): no skip is accepted as waiting for it")
+        return {}
+    out: dict[str, str] = {}
+    for attribute, tests in table.items():
+        if hasattr(engine, attribute):
+            print(f"ENDED: the installed royalesim has {attribute}; delete its UNTIL_THE_ENGINE_HAS entry")
+        else:
+            out.update(dict.fromkeys(tests, f"waits for a royalesim that has {attribute}; refused from then on"))
+    return out
+
 
 def base(name: str) -> str:
     """``test_x[midgame]`` -> ``test_x``.
@@ -161,7 +204,7 @@ def main(argv: list[str]) -> int:
         print(f"could not read the JUnit report at {path}: {exc}")
         return 1
 
-    allowed = ALLOWED[repo]
+    allowed = {**ALLOWED[repo], **waiting(repo)}
     undeclared = [(n, r) for n, r in found if base(n) not in allowed]
     seen = {base(n) for n, _ in found}
     stale = [n for n in allowed if n not in seen]
