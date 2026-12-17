@@ -163,7 +163,7 @@ deploy stops it. Positions are in the same units and the same frame as the plain
 | `attack_ms`, `attack_load_ms` | the game's two attack counters; a hit falls each time `attack_ms` passes a multiple of `hit_speed_ms` |
 | `hit_speed_ms`, `load_time_ms` | the unit's attack cycle and load time as they stand now, without its buffs |
 | `attack_step_ms` | what `attack_ms` gains on a tick it runs: 50, through its buffs (0 frozen) |
-| `hit_ticks` | ticks until the swing under way hits; 0 with none under way |
+| `hit_ticks` | ticks until the swing under way hits; 0 with none under way and when its target is gone |
 | `buff_rows` | one `BUFF_ROW_FIELDS` list per entry of `buffs`: the buff's own name, never joined with another's, its milliseconds left (0 for a buff with no clock), and for a buff that pulses the milliseconds to its next pulse and the hitpoints that pulse takes (gives, when negative) |
 | `next_unit_ms` | until it next puts a unit or a wave down, its deploy included, for every unit that spawns (a Goblin Hut and an Evo Witch too) |
 | `spawner_state` | `SPAWNER_STATES`, a Goblin Hut's: its clock runs to a first look, it sleeps until an enemy comes, or it is awake |
@@ -183,10 +183,10 @@ deploy stops it. Positions are in the same units and the same frame as the plain
 | `speed` | its step a tick as it stands now, in the units of `x` |
 | `deploy_total_ms` | the whole deploy time it came out with, while it deploys |
 | `land_ticks`, `land_x`, `land_y` | when and where a leap, a dash, a throw, a pull or a falling Royal Hog lands; -1 where nothing fixes the point |
-| `taunted_by_uid`, `taunt_ticks` | the Hero Knight whose taunt holds it, and for how long |
+| `taunted_by_uid`, `taunt_ticks` | the Hero Knight whose taunt turns it on him, and for how long; -1 and 0 for a unit no taunt turns, such as one that targets only buildings |
 | `parry_ms` | until a Ronin's counter is ready |
 | `special_ms`, `special_count` | the unit's own second clock (an Evo Hunter's net, a Goblin Machine's rocket, an Evo Electro Giant's pulse, a Royal Chef's pancake...), and how many attacks off its special one is (an Evo Mega Knight's uppercut, an Evo Princess's freezing volley, a Monk's third blow) |
-| `untargetable_ticks` | ticks until an enemy may target a unit a death or an action has just made |
+| `untargetable_ticks` | for how many ticks to come no enemy may target a unit a death or an action has just made |
 | `z`, `vz` | how high it stands, 1000 a tile and 0 on the ground, and what that gains over the next tick |
 
 **More per projectile, per spell, and areas.** With `extra=True` a projectile row goes on with `PROJECTILE_EXTRA_FIELDS`: its
@@ -218,8 +218,8 @@ flier a net lets go is back at its height at once, where the game takes four tic
 the ground. A unit a Barbarian King pulls keeps its own height, since how it rises is not known. A bomb or a blow that stands
 where it lands reads 0.
 
-**What an opponent could not see.** The export gives both sides everything. If your reader plays one side, leave out these
-values of the other: its hand, queue, next card, elixir, waiting plays, evolution counts, buttons and their windows; where a
+**What an opponent could not see.** The export gives both sides everything, and what a reader hides is the reader's
+choice. A person playing one side does not see these values of the other: its hand, queue, next card, elixir, waiting plays, evolution counts, buttons and their windows; where a
 Miner or a Goblin Drill under ground will come up (`dest_x`, `dest_y`); the row of a hidden building; and the counters nobody
 sees on the board (`souls`, `quest_count`, `charges`, `special_ms`, `special_count`, `next_unit_ms` and their like), `effect_ticks`,
 and the `queued`, `scheduled` and `split` areas.

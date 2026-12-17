@@ -184,7 +184,8 @@ row! {
     /// Duchess's burst. 0 when frozen, and for a unit that does not attack.
     attack_step_ms: i64,
     /// Ticks until the swing under way hits (a blow lands, a shot leaves), if it keeps its target and nothing holds it; 0
-    /// with no swing under way. Stands while it is held; with `attack_step_ms` 0 it is read at tick_ms a tick.
+    /// with no swing under way and when its target is gone (a swing goes on if it takes another at once). Stands while it is
+    /// held; with `attack_step_ms` 0 it is read at tick_ms a tick.
     hit_ticks: i64,
     /// One BUFF_ROW_FIELDS entry per entry of `buffs`, in the same order.
     buff_rows: Vec<BuffRow>,
@@ -198,8 +199,8 @@ row! {
     /// Ms until its next elixir payout (an Elixir Collector), its deploy in it; at least 1 while a due payout waits for room
     /// in its owner's bar. 0 for a unit that pays nothing.
     payout_ms: i64,
-    /// Ticks a hero or a champion is still held by the cast of its own ability (its `stun_ticks` counts them too). 0 out of
-    /// a cast.
+    /// Ticks a hero or a champion is still held by the cast of its own ability (its `stun_ticks` counts them too). A stun that
+    /// lands during the cast and outlasts it is counted in. 0 out of a cast.
     cast_ticks: i64,
     /// Ticks until a pressed ability takes effect. While the press waits for a unit that deploys or is held, the whole wait,
     /// standing. 0 with no press pending.
@@ -252,7 +253,8 @@ row! {
     /// HELD_STATES.
     held_state: i64,
     /// Ticks until that state ends, where a clock ends it: the grab, the end of a Barbarian King's pull or of a ball's ride,
-    /// the last tick it stands after a cage broke. 0 for a hook's drag and inside a cage, which end on an event.
+    /// the last tick it stands after a cage broke. In a ball it runs to the ride's end in both its states, drawn and inside. 0
+    /// for a hook's drag and inside a cage, which end on an event.
     held_ticks: i64,
     /// The step it takes on a tick it walks now, subtiles: its speed through its buffs and its charge. 0 for a building and
     /// for a unit that cannot walk.
@@ -266,22 +268,24 @@ row! {
     land_x: i64,
     /// Its y.
     land_y: i64,
-    /// The Hero Knight whose taunt holds it, -1 for none.
+    /// The Hero Knight whose taunt turns it on him, -1 for none and for a unit no taunt turns: one that targets only
+    /// buildings or cannot strike him. A crown tower it turns only while he is in its reach.
     taunted_by_uid: i64,
     /// Ticks the taunt still holds it.
     taunt_ticks: i64,
     /// Ms until a Ronin's counter is ready again; 0 when it is.
     parry_ms: i64,
     /// Ms of the unit's own second clock, where it has one: until an Evo Elite Barbarian holds its spear again, an Evo
-    /// Hunter's net or a Goblin Machine's rocket is ready, an Evo Electro Giant's next pulse, an Evo Giant's next rage area,
-    /// the hook a loading Fisherman throws, a Rune Giant's next look or launch, a Royal Chef's pancake at the present
-    /// rate. 0 when it is ready and for every other unit.
+    /// Hunter's net or a Goblin Machine's rocket is ready, an Evo Electro Giant's next pulse, an Evo Giant's next rage
+    /// area, the hook a loading Fisherman throws, a Rune Giant's next look or launch, a Royal Chef's pancake at the
+    /// present rate. 0 when it is ready and for every other unit. An Evo Elite Barbarian's runs by `attack_step_ms`, and
+    /// a Fisherman's stands while he cannot act.
     special_ms: i64,
     /// How many attacks off a unit's special one is (1: the next attack is it): an Evo Mega Knight's uppercut, an Evo
     /// Princess's freezing volley, the last blow of a Monk's combo. 0 for every other unit.
     special_count: i64,
-    /// Ticks until an enemy may take it as a target at all (a unit a death or an action just made, a formation's late
-    /// member); 0 when one may.
+    /// The ticks to come on which no enemy may take it as a target (a unit a death or an action just made, a formation's
+    /// late member); 0 when one may on the next tick.
     untargetable_ticks: i64,
     /// HEIGHT (state/extras/heights.rs), native units, 0 on the ground: a flier's FlyingHeight, less while something holds it down, and
     /// what a leap, a dash, a throw or a lift puts under any unit. A unit a Barbarian King pulls keeps its own.
@@ -368,7 +372,7 @@ row! {
     uid: i64,
     /// The unit an area rides on (a hero's storm, a unit's own area), where the engine keeps it; -1 elsewhere.
     owner_uid: i64,
-    /// Ticks until the object is gone: a flight's or a roll's arrival, an area's life, a fuse.
+    /// Ticks until the object is gone: a flight's or a roll's arrival, an area's life, a fuse. 0 when no clock ends it.
     left_ticks: i64,
     /// Ticks until it next does something: a flight lands or lets its units go, an area applies its hit, a strike falls, a
     /// Graveyard puts its next Skeleton down, a bottle breaks. 1 for a roll, which hits what it passes on every tick. 0 when
@@ -457,6 +461,8 @@ row! {
 
 /// A buff with no clock is hung for a time no battle lasts (i32::MAX / 4 ms): from here on a time left is none.
 const NO_CLOCK_MS: i32 = i32::MAX / 8;
+/// An area that something else ends is given a life of 999999 ms: from here on a life is none.
+const NO_LIFE_MS: i64 = 900_000;
 
 impl BattleState {
     fn dt(&self) -> i32 {
@@ -512,7 +518,9 @@ impl BattleState {
         let (quest_count, quest_ms) = self.quest_read(id);
         let (held_by_uid, held_state, held_ticks) = self.held_read(id);
         let (land_ticks, land) = self.landing(id);
-        let taunt = self.taunt_hold(id);
+        // a taunt turns no unit that targets only buildings, nor one that cannot strike the hero (`taunt_override`)
+        let turns = |by: EntityId| !c.target_only_buildings && if e.in_air(by.index as usize) { c.attacks_air } else { c.attacks_ground };
+        let taunt = self.taunt_hold(id).filter(|t| turns(t.0));
         let (special_ms, special_count) = self.special_read(i);
         let (z, vz) = self.unit_heights(i);
         Some(UnitExtras {
@@ -575,14 +583,16 @@ impl BattleState {
             .iter()
             .filter(|s| !s.is_empty())
             .map(|s| {
-                let pulses = s.pulse_amount != 0;
+                // a buff without effect on crown towers never pulses on one (`buff_pulse_pass`)
+                let idle = self.ents.kind[i].is_crown_tower() && cards.buffs.get(s.id as usize - 1).is_some_and(|b| b.no_effect_to_crown_towers);
+                let pulses = s.pulse_amount != 0 && !idle;
                 // PLANT (tests/export_extras.rs) no_clock_buff_shown: a buff with no clock shows the time it was hung for.
                 let clock = s.ms < NO_CLOCK_MS || cfg!(clash_plant = "no_clock_buff_shown");
                 BuffRow {
                     row: cards.buff_row_name(s.id - 1, s.row).map(str::to_string),
                     ms: if clock { i64::from(s.ms) } else { 0 },
                     pulse_ms: if pulses { i64::from(s.pulse_ms.max(1)) } else { 0 },
-                    pulse: i64::from(s.pulse_amount),
+                    pulse: if pulses { i64::from(s.pulse_amount) } else { 0 },
                 }
             })
             .collect();
@@ -797,7 +807,7 @@ impl BattleState {
                 // its clock waits for its unit's health line
                 (Some(_), None) => {}
                 (Some(_), Some((_, from))) => comes(ms((self.ticks_to(*from) - 1).max(0)) + i64::from(e.spawn_ms[i].max(1))),
-                (None, _) if deploy > 0 => comes(deploy + (i64::from(sp.start_time_ms.unwrap_or(0)) - i64::from(dt)).max(0)),
+                (None, _) if deploy > 0 => comes(deploy + (i64::from(self.spawn_clock_at_deploy(i, &sp)) - i64::from(dt)).max(0)),
                 (None, _) => comes(hold + i64::from(e.spawn_ms[i].max(1))),
             }
         }
@@ -824,6 +834,29 @@ impl BattleState {
         (best, 0)
     }
 
+    /// The time the spawn clock of entity `i`, which still deploys, is loaded with at its deploy's end (`spawner_activate`).
+    fn spawn_clock_at_deploy(&self, i: usize, sp: &SpawnerDef) -> i32 {
+        let (c, deploy) = (&self.cfg.calib, self.cfg.cards.get(self.ents.card[i]).deploy_time_ms);
+        if sp.source == SpawnerSource::ActionInterval {
+            return match c.interval_start_origin {
+                IntervalStart::PlacementCounter => {
+                    let last = i64::from(self.tick) + self.ticks_of(self.ents.deploy_ms[i]) - 1;
+                    let lived = (last - i64::from(self.ents.spawn_tick[i])).max(0) as i32;
+                    (sp.start_time_ms.unwrap_or(0) - lived * self.dt()).max(0)
+                }
+                IntervalStart::ActivationDeployTime => deploy,
+            };
+        }
+        match (sp.start_time_ms, c.spawner_first_wave) {
+            (Some(t), _) => match c.spawner_start_time_origin {
+                StartTimeOrigin::FromActivation => t,
+                StartTimeOrigin::FromPlacement => (t - deploy).max(0),
+            },
+            (None, FirstWave::AfterStartTimeOrImmediately) => 0,
+            (None, FirstWave::AfterOnePause) => sp.pause_time_ms,
+        }
+    }
+
     /// `UnitExtras::payout_ms` (`mana_pass`: the clock is loaded at the deploy's end and runs from that tick).
     fn payout_ms(&self, i: usize) -> i64 {
         let Some((_, every)) = self.cfg.cards.get(self.ents.card[i]).mana.and_then(|m| m.collect) else { return 0 };
@@ -836,6 +869,10 @@ impl BattleState {
     /// THE RUN OF ENTITY `i`'S ABILITY: (ability_phase, ability_phase_ticks, ability_left), read off the boards the runs
     /// live on, each clock as the pass that ends it reads it.
     fn ability_run(&self, i: usize) -> (i64, i64, i64) {
+        // a Mighty Miner on his way under ground to the other lane, where he comes up on an event
+        if self.ents.underground(i) && matches!(self.effect_of(self.ents.card[i]), Some(AbilityEffect::LaneSwitch(_))) {
+            return (MOVES, 0, 0);
+        }
         let (e, dt) = (&self.ents, self.dt());
         let id = e.id_of(i);
         let (team, card) = (e.team[i], e.card[i]);
@@ -1131,9 +1168,8 @@ impl BattleState {
     /// Where and when unit `id` lands (`UnitExtras::land_ticks`).
     fn landing(&self, id: EntityId) -> (i64, Option<Vec2>) {
         let i = id.index as usize;
-        if let Some(n) = self.leap_ticks_left(i) {
-            let at = if self.ents.jumping[i] { self.ents.route[i].last().copied() } else { self.ents.dash_goal.get(i).copied() };
-            return (i64::from(n), at);
+        if let Some((n, at)) = self.leap_landing(i) {
+            return (i64::from(n), Some(at));
         }
         if let Some((_, at, p)) = self.slap_landings().into_iter().find(|l| l.0 == id) {
             return (self.ticks_to(at), Some(p));
@@ -1208,8 +1244,8 @@ impl BattleState {
 
     /// `UnitExtras::untargetable_ticks` (entity.rs `acquirable_from`, `stagger_ms`).
     fn untargetable_ticks(&self, i: usize) -> i64 {
-        let born = if self.ents.acquire_delayed(i, self.tick) { self.ticks_to(self.ents.acquirable_from[i]) } else { 0 };
-        let wait = if self.cfg.calib.formation_stagger_wait.waits() && self.ents.stagger_ms[i] > 0 { self.ticks_of(self.ents.stagger_ms[i]) + 1 } else { 0 };
+        let born = if self.ents.acquire_delayed(i, self.tick) { i64::from(self.ents.acquirable_from[i].saturating_sub(self.tick)) } else { 0 };
+        let wait = if self.cfg.calib.formation_stagger_wait.waits() && self.ents.stagger_ms[i] > 0 { self.ticks_of(self.ents.stagger_ms[i]) } else { 0 };
         born.max(wait)
     }
 
@@ -1358,8 +1394,22 @@ impl BattleState {
                 let left = self.capture_left(s, *age);
                 (left, if *age < crate::card::CAPTURE_DELAY_TICKS { i64::from(crate::card::CAPTURE_DELAY_TICKS - age) } else { left })
             }
+            // an Evo Giant Snowball on its way: its flight, then its ball's clocks from the ball's first point
+            SpellMotion::Flight { pos, aim, frac, .. } if matches!(shape, Some(SpellShape::CaptureRoll(_))) => {
+                let speed = if let Some(SpellShape::CaptureRoll(d)) = shape { d.flight_speed * c.projectile_speed_to_subtiles_per_tick } else { 1 };
+                let air = i64::from(steps_to(c.projectile_step, *pos, *aim, speed, *frac, s.team));
+                (air + self.capture_left(s, 0), air + i64::from(crate::card::CAPTURE_DELAY_TICKS))
+            }
             SpellMotion::Rolling { .. } | SpellMotion::Area { .. } => (t.left.map_or(0, i64::from), 1),
             _ => (t.left.map_or(0, i64::from), t.effect.map_or(0, i64::from)),
+        };
+        // a life no battle lasts is no clock: the object goes with its unit (the freeze round a Hero Ice Wizard's cube)
+        let left_ticks = if left_ticks * i64::from(self.dt()) < NO_LIFE_MS {
+            left_ticks
+        } else {
+            // the unit it rides on
+            let on = if let SpellMotion::Attached { parent, .. } = &s.motion { Some(*parent).filter(|p| self.ents.is_alive(*p)) } else { None };
+            on.map_or(0, |p| self.life_ticks(p.index as usize))
         };
         let (buff_row, buff_ms) = self.buff_said(hit.and_then(|h| h.buff.or(h.buff2)));
         Some(SpellExtras {

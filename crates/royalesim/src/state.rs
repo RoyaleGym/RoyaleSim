@@ -23373,6 +23373,12 @@ impl BattleState {
     /// landing test of jump16402.rs `landed` after each JumpSpeed step), a dash's to its goal (`dash_goal`, at the dash's
     /// JumpSpeed). For a reader (`progress_json`); None for a slot that is not a live unit in one.
     pub fn leap_ticks_left(&self, i: usize) -> Option<u32> {
+        self.leap_landing(i).map(|l| l.0)
+    }
+
+    /// `leap_ticks_left`, and where the leap or the dash ends: the landing node, a timed dash's goal, or the point a Bandit's
+    /// dash stops at.
+    pub(crate) fn leap_landing(&self, i: usize) -> Option<(u32, Vec2)> {
         if !*self.ents.alive.get(i)? {
             return None;
         }
@@ -23391,10 +23397,10 @@ impl BattleState {
             for n in 1..=10_000u32 {
                 d = (d - jump.speed).max(0);
                 if crate::jump16402::landed((d, 0), (0, 0), jump.speed) {
-                    return Some(n);
+                    return Some((n, node));
                 }
             }
-            return Some(10_000);
+            return Some((10_000, node));
         }
         if self.ents.dash_state.get(i) == Some(&DashState::Dashing) {
             let dash = def.dash.as_ref()?;
@@ -23402,7 +23408,7 @@ impl BattleState {
             // a timed dash (the Mega Knight's) ends DASH_BLOW_TO_END_TICKS after its blow, DashConstantTime after it started
             if let Some(ct) = dash.constant_time_ms {
                 let end = self.ents.dash_mark.get(i)? + (ct / c.tick_ms.max(1)) as u32 + DASH_BLOW_TO_END_TICKS;
-                return Some(end.max(self.tick) - self.tick + 1);
+                return Some((end.max(self.tick) - self.tick + 1, *self.ents.dash_goal.get(i)?));
             }
             // the Bandit's: two half steps a tick toward its goal, until its target stands in its range (where it stands
             // now: an estimate while it moves) or the goal is reached
@@ -23419,11 +23425,11 @@ impl BattleState {
                         target::in_attack_range(c, Vec2::new(p.0 * k, p.1 * k), def.range, self.ents.radius[i], self.ents.pos[ti], self.ents.radius[ti])
                     });
                     if reached || arrived {
-                        return Some(n);
+                        return Some((n, Vec2::new(p.0 * k, p.1 * k)));
                     }
                 }
             }
-            return Some(10_000);
+            return Some((10_000, Vec2::new(goal.0 * k, goal.1 * k)));
         }
         None
     }
