@@ -925,6 +925,10 @@ pub struct Calib {
     pub capture_roll_strikes: CaptureRollStrikes,
     /// combat.DEATH_BLOW_VICTIM_POINT (the tick whose positions a death blow's disc is tested against). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub death_blow_victim_point: DeathBlowVictimPoint,
+    /// combat.DEATH_BLAST_CROWN_REACH (state.rs `blow_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
+    /// what a battle saved before it ran.
+    #[serde(default = "death_blast_crown_reach_default")]
+    pub death_blast_crown_reach: DeathBlastCrownReach,
     /// status.AFTER_HITS_HEAL_PULSE (when a heal after hits (the Evo Bats') first pulses). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub after_hits_heal_pulse: AfterHitsHealPulse,
     /// hide.HIDING_DAMAGE_WINDOW (how long a Tesla going under still takes damage). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
@@ -2445,6 +2449,11 @@ pub struct Calib {
     /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "area_newborn_default")]
     pub area_newborn: AreaNewborn,
+    /// spells.CIRCLE_REACH (spell.rs `impact`, combat.rs `splash_passing_sq` through entity.rs SpatialHash::strict,
+    /// state.rs `ring_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it
+    /// ran.
+    #[serde(default = "circle_reach_default")]
+    pub circle_reach: CircleReach,
     /// status.ARC_PULL_CLOCK, status.ARC_PULL_LANDING and collision.ARC_PULL_CONTACT (the Barbarian King's pull, `pull_heads`,
     /// `pull_pass`, `pull_landing`, the move pass's `pulled`). Added after SNAPSHOT_FORMAT 20; each default is the old arm,
     /// what a battle saved before it ran.
@@ -2876,6 +2885,14 @@ impl Calib {
         self.release_water_point == ReleaseWaterPoint::Client16635XPlus1 && self.card_table.follows_client_16635()
     }
 
+    /// spells.CIRCLE_REACH = client16635_strict: a circle takes no unit whose edge it just touches. Measured on client 16.635
+    /// (recorded battles): 5 of 5 units standing exactly on an edge kept their hitpoints. PLANT (regression)
+    /// circle_edge_inside: the new arm still takes them.
+    #[inline]
+    pub fn circles_are_strict(&self) -> bool {
+        self.circle_reach == CircleReach::Client16635Strict && cfg!(not(clash_plant = "circle_edge_inside"))
+    }
+
     /// The spawner and area arms shipped from client 16.635's battles, on an older table: each plays as the arm its key shipped
     /// before, as `older_tables_keep_their_arms` has it for the others, so those tables' battles do not move.
     pub fn older_tables_keep_their_area_arms(&mut self) {
@@ -2890,6 +2907,9 @@ impl Calib {
         keep(&mut self.spawn_speed_read, SpawnSpeedRead::Client16635IntervalStartOfTick, SpawnSpeedRead::Client16635EndOfTick);
         keep(&mut self.spawner_hit_hold_start, SpawnerHitHoldStart::Client16635OneMoreStep, SpawnerHitHoldStart::HoldsAtOnce);
         keep(&mut self.ice_release_spawner, IceReleaseSpawner::Client16635RowsHeld, IceReleaseSpawner::Runs);
+        keep(&mut self.circle_reach, CircleReach::Client16635Strict, CircleReach::EdgeTaken);
+        keep(&mut self.death_blast_crown_reach, DeathBlastCrownReach::Client16635SquareStrict, DeathBlastCrownReach::Disc);
+        keep(&mut self.throw_landing_blow, ThrowLandingBlow::Client16635WhereItStands, ThrowLandingBlow::Client16635LandingPlus2);
         keep(&mut self.area_newborn, AreaNewborn::Client16635UnseenUntilNext, AreaNewborn::LiveSpawnsPassedByPulses);
         keep(&mut self.evo_rage_pulses, EvoRagePulses::Client16635AfterTheMoves, EvoRagePulses::ATickShort);
         keep(&mut self.evo_rage_clock, EvoRageClock::Client16635FreeTickPlus2, EvoRageClock::StandsWhileHeld);
@@ -3863,6 +3883,10 @@ fn damage_multiplier_last_tick_default() -> DamageMultiplierLastTick {
     DamageMultiplierLastTick::Counts
 }
 
+fn death_blast_crown_reach_default() -> DeathBlastCrownReach {
+    DeathBlastCrownReach::Disc
+}
+
 fn evo_rage_pulses_default() -> EvoRagePulses {
     EvoRagePulses::ATickShort
 }
@@ -3873,6 +3897,10 @@ fn evo_rage_clock_default() -> EvoRageClock {
 
 fn area_newborn_default() -> AreaNewborn {
     AreaNewborn::LiveSpawnsPassedByPulses
+}
+
+fn circle_reach_default() -> CircleReach {
+    CircleReach::EdgeTaken
 }
 
 fn deploying_child_facing_default() -> DeployingChildFacing {
@@ -5302,6 +5330,19 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// spells.CIRCLE_REACH -- whether a spell's, an area's, a splash's, a ring's or a blast's circle takes a unit whose
+    /// edge it just touches (spell.rs `impact`, combat.rs `splash_passing_sq`, state.rs `ring_pass`)
+    CircleReach {
+        /// The engine's: a centre distance of exactly the circle's radius and the unit's own is inside (a pulsing area's
+        /// applications aside, spells.PULSE_EDGE).
+        EdgeTaken = "edge_taken",
+        /// Client 16.635 (5 of 5 recorded units standing exactly on an edge: none taken): the centre distance is below the
+        /// two radii. A crown tower or a building reached by its square was strict already. On the tables of clients before
+        /// 16.635 it plays as edge_taken.
+        Client16635Strict = "client16635_strict",
+    }
+);
+calib_enum!(
     /// status.CROWN_PULSE_SHARE -- what one pulse of a spell's damage-over-time buff deals a crown tower when its row sets
     /// no CrownTowerDamagePerHit (spell.rs `crown_pulse`, `crown_per_second_share`; state.rs `buff_pulse_pass`). A row that
     /// pulses once a second (the Poison, the Earthquake) deals the same under both arms; the Tornado's 550 ms pulse is
@@ -5633,6 +5674,11 @@ calib_enum!(
         /// landing point at the head of `throw_pass` THROW_LANDING_BLOW_TICKS ticks later, striking in that tick's spells
         /// step on the enemies where they stand then.
         Client16635LandingPlus2 = "client16635_landing_plus_2",
+        /// Client 16.635 (a recorded trooper landing at (641, 4760) and pushed to (641, 4910) on that tick: its blow of 2000
+        /// took 40 off the princess tower whose square is 1,950 from the second point and 2,001 from the first): as
+        /// client16635_landing_plus_2, cast from where the trooper stands after its landing tick's update, as the area its
+        /// own starting action makes is. On the tables of clients before 16.635 it plays as client16635_landing_plus_2.
+        Client16635WhereItStands = "client16635_landing_plus_2_where_it_stands",
     }
 );
 calib_enum!(
@@ -13242,6 +13288,19 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.DEATH_BLAST_CROWN_REACH -- how a troop's death blast reaches a crown tower or a building (state.rs
+    /// `blow_pass`)
+    DeathBlastCrownReach {
+        /// The engine's: by its circle, as a troop.
+        Disc = "disc",
+        /// Client 16.635 (a recorded Golem dying 3,048 from a princess tower, past 2000 + 1000, and 1,633 from its square,
+        /// took its 359 off it; 17 other deaths near that band agree under both): by the square a spell and a splash read,
+        /// half-side 1000 for a crown tower (spells.CROWN_SQUARE_HALF_SIDE) and the collision radius for a building,
+        /// strictly. On the tables of clients before 16.635 it plays as disc.
+        Client16635SquareStrict = "client16635_square_strict",
+    }
+);
+calib_enum!(
     /// status.AFTER_HITS_HEAL_PULSE -- the first pulse of a heal after hits (card.rs `HitRageDef`; state.rs
     /// `evo_after_fire`).
     AfterHitsHealPulse {
@@ -14383,6 +14442,7 @@ impl Calib {
             deploy_area_birth_contact: pick(&v, &["spells", "DEPLOY_AREA_BIRTH_CONTACT", "value"], DeployAreaBirthContact::from_calibration_name)?,
             capture_roll_strikes: pick(&v, &["spells", "CAPTURE_ROLL_STRIKES", "value"], CaptureRollStrikes::from_calibration_name)?,
             death_blow_victim_point: pick(&v, &["combat", "DEATH_BLOW_VICTIM_POINT", "value"], DeathBlowVictimPoint::from_calibration_name)?,
+            death_blast_crown_reach: pick(&v, &["combat", "DEATH_BLAST_CROWN_REACH", "value"], DeathBlastCrownReach::from_calibration_name)?,
             after_hits_heal_pulse: pick(&v, &["status", "AFTER_HITS_HEAL_PULSE", "value"], AfterHitsHealPulse::from_calibration_name)?,
             hide_hiding_damage_window: pick(&v, &["hide", "HIDING_DAMAGE_WINDOW", "value"], HidingDamageWindow::from_calibration_name)?,
             tower_hold_hit_started: pick(&v, &["targeting", "TOWER_HOLD_HIT_STARTED", "value"], TowerHoldHitStarted::from_calibration_name)?,
@@ -14827,6 +14887,7 @@ impl Calib {
             evo_rage_pulses: pick(&v, &["spells", "EVO_RAGE_PULSES", "value"], EvoRagePulses::from_calibration_name)?,
             evo_rage_clock: pick(&v, &["spells", "EVO_RAGE_CLOCK", "value"], EvoRageClock::from_calibration_name)?,
             area_newborn: pick(&v, &["spells", "AREA_NEWBORN", "value"], AreaNewborn::from_calibration_name)?,
+            circle_reach: pick(&v, &["spells", "CIRCLE_REACH", "value"], CircleReach::from_calibration_name)?,
             crown_pulse_share: pick(&v, &["status", "CROWN_PULSE_SHARE", "value"], CrownPulseShare::from_calibration_name)?,
             kill_heal_size_level: pick(&v, &["combat", "KILL_HEAL_SIZE_LEVEL", "value"], KillHealSizeLevel::from_calibration_name)?,
             enchant_launch_targets: pick(&v, &["enchant", "LAUNCH_TARGETS", "value"], EnchantLaunchTargets::from_calibration_name)?,
@@ -18779,7 +18840,7 @@ impl BattleState {
 
         let arena = config.arena.clone();
         let mut s = BattleState {
-            hash: SpatialHash::new(arena.width, arena.height, config.bucket_subtiles),
+            hash: SpatialHash::new(arena.width, arena.height, config.bucket_subtiles).with_strict_circles(config.calib.circles_are_strict()),
             cfg: config,
             ents: Entities::new(),
             rng,
@@ -26987,13 +27048,15 @@ impl BattleState {
         let mut landed = false;
         // spawner.THROWN_UNIT_FIRST_UPDATE: the slots of the troopers landed in this pass.
         let mut fresh: Vec<usize> = Vec::new();
+        // Their held blows: (the trooper's slot, the blow's place in `throw_blows`).
+        let mut blows: Vec<(usize, usize)> = Vec::new();
         // combat.THROW_LANDING_BLOW = client16635_landing_plus_2: the landing blow is held to the landing tick plus
         // THROW_LANDING_BLOW_TICKS. Measured on client 16.635 (parity r99, the oracle's il-mg-16635 set: 14 of 14 landings
         // with an enemy in the blow lost it two ticks after the landing, Ice Wizards 368, a Knight, a Barbarian, Cannons
         // 370 and 371; 7089df85's Cannon 22 stood to the landing plus 1). PLANT (regression) throw_blow_on_landing: the new
         // arm still casts the blow as the trooper appears.
         #[cfg(not(clash_plant = "throw_blow_on_landing"))]
-        let late_blow = self.cfg.calib.throw_landing_blow == ThrowLandingBlow::Client16635LandingPlus2;
+        let late_blow = matches!(self.cfg.calib.throw_landing_blow, ThrowLandingBlow::Client16635LandingPlus2 | ThrowLandingBlow::Client16635WhereItStands);
         #[cfg(clash_plant = "throw_blow_on_landing")]
         let late_blow = false;
         runs.retain_mut(|r| {
@@ -27055,6 +27118,7 @@ impl BattleState {
                 landed = true;
                 // The blow `spawn_with` would have cast at the creation (spawner.SPAWN_AREA_OBJECT_SCOPE = every_row), held.
                 if late_blow && self.cfg.calib.spawn_area_object_scope == SpawnAreaObjectScope::EveryRow && self.cfg.cards.get(unit).spawn_area_effect.is_some() {
+                    blows.push((id.index as usize, self.throw_blows.len()));
                     self.throw_blows.push(ThrowBlow { due: tick + THROW_LANDING_BLOW_TICKS, team: r.team, unit, level: lvl, at });
                 }
             }
@@ -27087,6 +27151,17 @@ impl BattleState {
             self.scratch.walk_step = walk_step;
             self.scratch.pushed = pushed;
             self.scratch.jumped = jumped;
+        }
+        // spawner.RELEASE_WATER_POINT = client16635_x_plus_1: a thrown trooper is a shot's child (`shot_child_land`).
+        self.shot_child_land(&fresh);
+        // combat.THROW_LANDING_BLOW = client16635_landing_plus_2_where_it_stands: the held blows of this pass go where their
+        // troopers stand now. PLANT (regression) throw_blow_on_the_aim: the new arm's stay on the landing point.
+        if self.cfg.calib.throw_landing_blow == ThrowLandingBlow::Client16635WhereItStands && cfg!(not(clash_plant = "throw_blow_on_the_aim")) {
+            for (i, k) in blows {
+                if self.ents.alive[i] {
+                    self.throw_blows[k].at = self.ents.pos[i];
+                }
+            }
         }
     }
 
@@ -31265,6 +31340,7 @@ impl BattleState {
         let building_square = self.cfg.calib.ring_building_reach == RingBuildingReach::Client16635BuildingSquareStrict;
         #[cfg(clash_plant = "ring_building_disc")]
         let building_square = false;
+        let strict = self.cfg.calib.circles_are_strict();
         let late_births = self.cfg.calib.area_newborn == AreaNewborn::Client16635UnseenUntilNext && cfg!(not(clash_plant = "ring_takes_newborn"));
         for r in rings.iter_mut().filter(|r| tick > r.made) {
             let d = cards.get(r.card).evo.as_ref().and_then(|v| v.ring).expect("kept above");
@@ -31298,6 +31374,8 @@ impl BattleState {
                     let (half, rad) = ((e.radius[j] / K) as i64, radius / K as i64);
                     let (qx, qy) = ((dx.abs() - half).max(0), (dy.abs() - half).max(0));
                     qx * qx + qy * qy >= rad * rad
+                } else if strict {
+                    dx * dx + dy * dy >= reach * reach
                 } else {
                     dx * dx + dy * dy > reach * reach
                 };
@@ -41107,9 +41185,13 @@ impl BattleState {
     fn blow_pass(&mut self) {
         let blows = std::mem::take(&mut self.warps.blows);
         self.hash.rebuild(&self.ents);
+        // combat.DEATH_BLAST_CROWN_REACH = client16635_square_strict: a crown tower and a building by their squares, as a
+        // splash. Measured on client 16.635 (recorded battles): a Golem dying 3,048 from a princess tower and 1,633 from its
+        // square took its 359 off it. PLANT (regression) golem_blast_disc: the new arm still reaches them by the disc.
+        let square = self.cfg.calib.death_blast_crown_reach == DeathBlastCrownReach::Client16635SquareStrict && cfg!(not(clash_plant = "golem_blast_disc"));
         for b in blows {
             let from = self.dmg.hits.len();
-            combat::splash_passing(
+            combat::splash_passing_sq(
                 &self.ents,
                 &self.hash,
                 b.team,
@@ -41123,6 +41205,8 @@ impl BattleState {
                 &mut self.dmg,
                 &mut self.scratch.nb,
                 Some((self.tick, false, None)),
+                square.then_some(self.cfg.calib.crown_square_half_side),
+                square,
             );
             if !b.exclude.is_empty() {
                 let kept: Vec<_> = self.dmg.hits.drain(from..).filter(|h| !b.exclude.contains(&h.target)).collect();
@@ -51545,12 +51629,13 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///
 /// 20, unchanged, spawn points, spawn clocks and areas of client 16.635 (RoyaleSim 0.1.73): Calib gained
 ///    spawn_point_inset, spawner_hit_hold_start, wind_end, wind_box, evo_barrel_blow_tick, deploying_child_facing,
-///    cage_strike_clock, evo_rage_pulses, evo_rage_clock and area_newborn (serde defaults the old arms);
-///    spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ, spawner.ICE_RELEASE_SPAWNER and combat.CAGE_CAPTIVE_SHOTS an
-///    arm each. EvoBoard gained hold_lags (serde default empty, skipped when empty, hashed only when not empty). CageRun
-///    gained hit_ms (serde default 0, hashed only when not 0). RageAreaRun gained held (serde default false, hashed only
-///    when set). Entities gained indexed_from (serde default empty, skipped when empty, hashed only while an Evo Tesla's
-///    ring stands). A blob saved before these keeps its arms and an empty list.
+///    cage_strike_clock, evo_rage_pulses, evo_rage_clock, area_newborn, circle_reach and death_blast_crown_reach (serde
+///    defaults the old arms); spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ, spawner.ICE_RELEASE_SPAWNER,
+///    combat.CAGE_CAPTIVE_SHOTS and combat.THROW_LANDING_BLOW an arm each. EvoBoard gained hold_lags (serde default empty,
+///    skipped when empty, hashed only when not empty). CageRun gained hit_ms (serde default 0, hashed only when not 0).
+///    RageAreaRun gained held (serde default false, hashed only when set). Entities gained indexed_from (serde default
+///    empty, skipped when empty, hashed only while an Evo Tesla's ring stands). A blob saved before these keeps its arms and
+///    an empty list.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -52691,9 +52776,11 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("squad_member_cast".into(), serde_json::to_value(squad_member_cast_default()).map_err(|e| e.to_string())?);
     sh.insert("siege_entry_pick".into(), serde_json::to_value(siege_entry_pick_default()).map_err(|e| e.to_string())?);
     sh.insert("damage_multiplier_last_tick".into(), serde_json::to_value(damage_multiplier_last_tick_default()).map_err(|e| e.to_string())?);
+    sh.insert("death_blast_crown_reach".into(), serde_json::to_value(death_blast_crown_reach_default()).map_err(|e| e.to_string())?);
     sh.insert("evo_rage_pulses".into(), serde_json::to_value(evo_rage_pulses_default()).map_err(|e| e.to_string())?);
     sh.insert("evo_rage_clock".into(), serde_json::to_value(evo_rage_clock_default()).map_err(|e| e.to_string())?);
     sh.insert("area_newborn".into(), serde_json::to_value(area_newborn_default()).map_err(|e| e.to_string())?);
+    sh.insert("circle_reach".into(), serde_json::to_value(circle_reach_default()).map_err(|e| e.to_string())?);
     sh.insert("deploying_child_facing".into(), serde_json::to_value(deploying_child_facing_default()).map_err(|e| e.to_string())?);
     sh.insert("evo_barrel_blow_tick".into(), serde_json::to_value(evo_barrel_blow_tick_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
@@ -53240,7 +53327,7 @@ impl BattleState {
         {
             return Err("snapshot entity tables are inconsistent".into());
         }
-        let hash = SpatialHash::new(arena.width, arena.height, snap.bucket_subtiles);
+        let hash = SpatialHash::new(arena.width, arena.height, snap.bucket_subtiles).with_strict_circles(snap.calib.circles_are_strict());
         let cfg = BattleConfig {
             calib: snap.calib,
             arena,

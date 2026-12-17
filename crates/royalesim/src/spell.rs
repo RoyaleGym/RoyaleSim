@@ -1425,6 +1425,15 @@ impl Named<'_> {
     }
 }
 
+/// Is a unit at `at`, `edge` its radius, inside the circle of `radius` around `centre` (spells.CIRCLE_REACH)?
+fn in_circle(ctx: &SpellCtx, centre: Vec2, at: Vec2, radius: i32, edge: i32) -> bool {
+    if ctx.calib.circles_are_strict() {
+        crate::fixed::in_range_edge_strict(centre, at, radius, edge)
+    } else {
+        in_range_edge(centre, at, radius, edge)
+    }
+}
+
 /// Apply one circular impact of `hit` at `centre` for `team`, of card `card` cast at unified `level`. `damage` is
 /// level-scaled. `area`: the clock of the pulsing area this impact is one application of (`area_bound`), None for every
 /// other impact. Each buff the impact hangs (`buff`, then `buff2`) carries `level` (`BuffHit::src_level`) and its
@@ -1571,6 +1580,8 @@ fn impact(ctx: &SpellCtx, team: Team, card: u16, level: i32, centre: Vec2, hit: 
         let strict = area.is_some() && ctx.calib.pulse_edge == crate::state::PulseEdge::Client16402Exclusive;
         #[cfg(clash_plant = "pulse_edge_inclusive")]
         let strict = false;
+        // spells.CIRCLE_REACH = client16635_strict: every impact's circle is strict.
+        let strict = strict || ctx.calib.circles_are_strict();
         let reached = if tower_square {
             in_crown_square_half(centre, e.pos[v], crown_square_half(ctx.calib.crown_square_half_side, e, v), hit.radius)
         } else if on_building_square {
@@ -2914,7 +2925,7 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                             let _ = edge; // PLANT: centre-in-radius whatever the registry says.
                             0
                         };
-                        in_range_edge(*pos, e.pos[v], hit.radius, edge)
+                        in_circle(ctx, *pos, e.pos[v], hit.radius, edge)
                     })
                     .collect();
                 picked.sort_by_key(|&v| e.team_seq[v]);
@@ -2930,7 +2941,7 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                     let mut passed: Vec<usize> = nb
                         .iter()
                         .map(|&v| v as usize)
-                        .filter(|&v| !picked.contains(&v) && eligible(e, v, s.team, hit, ctx.calib) && in_range_edge(*pos, e.pos[v], hit.radius, edge_of(v)))
+                        .filter(|&v| !picked.contains(&v) && eligible(e, v, s.team, hit, ctx.calib) && in_circle(ctx, *pos, e.pos[v], hit.radius, edge_of(v)))
                         .collect();
                     passed.sort_by_key(|&v| e.team_seq[v]);
                     for v in passed {

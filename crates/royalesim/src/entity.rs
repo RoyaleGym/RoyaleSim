@@ -1615,6 +1615,9 @@ pub struct SpatialHash {
     starts: Vec<u32>,
     items: Vec<u32>,
     max_radius: i32,
+    /// spells.CIRCLE_REACH = client16635_strict: a splash queried here takes no unit whose edge it just touches (combat.rs
+    /// `splash_passing_sq`). Set once as the battle is built or loaded, from its calibration.
+    strict: bool,
 }
 
 impl SpatialHash {
@@ -1631,7 +1634,20 @@ impl SpatialHash {
             starts: vec![0; (cols * rows + 1) as usize],
             items: Vec::new(),
             max_radius: 0,
+            strict: false,
         }
+    }
+
+    /// This hash with spells.CIRCLE_REACH's strict edge on or off.
+    pub fn with_strict_circles(mut self, on: bool) -> Self {
+        self.strict = on;
+        self
+    }
+
+    /// Do the circles queried here leave out a unit whose edge they just touch?
+    #[inline]
+    pub fn strict_circles(&self) -> bool {
+        self.strict
     }
 
     #[inline]

@@ -1112,6 +1112,8 @@ pub fn splash_passing_sq(
             crate::spell::in_crown_square_half(center, ents.pos[v], crate::spell::crown_square_half(r, ents, v), radius)
         } else if building_square && ents.kind[v] == EntityKind::Building {
             crate::spell::in_square(center, ents.pos[v], ents.radius[v], radius)
+        } else if hash.strict_circles() {
+            crate::fixed::in_range_edge_strict(center, ents.pos[v], radius, ents.radius[v])
         } else {
             in_range_edge(center, ents.pos[v], radius, ents.radius[v])
         };

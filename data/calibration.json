@@ -2458,6 +2458,17 @@
       "open": "Small sample (4 discriminating events: edge cases near the radius are rare); the blow's centre one step on is extrapolated; under client15535_death_tick the key is not read.",
       "engine": "state.rs phase_reap (the death blow, WarpBoard::blows) and blow_pass (phase_resolve's head), selected by Calib::death_blow_victim_point; tests/death_damage_tick.rs."
     },
+    "DEATH_BLAST_CROWN_REACH": {
+      "value": "client16635_square_strict",
+      "status": "measured",
+      "candidates": ["disc", "client16635_square_strict"],
+      "confidence": "MEDIUM on client 16.635: one recorded case that tells them apart (a Golem dead at (5655, 8655), its 359 on the princess tower at (3500, 6500)), 17 that do not; the reference engine runs a death's damage through the area test every splash uses, which clamps the centre into a building's square.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine, which plays them exactly.",
+      "meaning": "disc: the centre distance at most the blast's radius and the tower's. client16635_square_strict: the distance to the tower's or the building's square below the blast's radius, as spells.CROWN_TOWER_SPELL_REACH and combat.TROOP_SPLASH_BUILDING_REACH read it.",
+      "open": "An ordinary building on a recording (the reference engine's rule).",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `blow_pass`, selected by Calib::death_blast_crown_reach; tests/circle_reach.rs."
+    },
     "RAMP_LEVEL_DROP": {
       "value": "client16402_after_the_attack",
       "status": "measured",
@@ -4090,15 +4101,15 @@
       "engine": "state.rs spin_pass (`SpinRun::step_at`), the move pass's in-reach branch (`spin_steps_once`), selected by Calib::spin_reach_step; tests/spin_reach_step.rs. client16635_one_more_chase_step: the move pass's `spin_chase` (state.rs phase_path16402_for); tests/spin_reach_step.rs under_client16635_one_more_chase_step_her_step_walks_her_route_to_the_goal_cell; shipped for the tables of client 16.635 and newer, tests/shipped_on_16635.rs (plants older_tables_take_the_16635_arms)."
     },
     "THROW_LANDING_BLOW": {
-      "value": "client16635_landing_plus_2",
+      "value": "client16635_landing_plus_2_where_it_stands",
       "status": "measured",
-      "candidates": ["client16635_landing_plus_2"],
-      "confidence": "client16635_landing_plus_2 SHIPPED for clients 16.402 and 16.635 by parity r99 (2026-11-23), scored by override on parity r99's candidates head (r98's gated head 7a51e5be, RoyaleSim 0.1.55 + r98, with r99's candidates at their old values); ob15: live15n = Live's 79 playable battles on client 16.635, content 160635007-20261103; ob16's live16n, the same battles; ob14: live14 = Live's 612 on the 160402017-20261006 table; same-end subsets; the oracle's il-mg-16635 set under harness v3, against landing_tick (an arm removed in RoyaleSim 0.1.62): live15n within +0 on the same-end battles (0 up, 0 down), no first divergence moved; live16n the same; live14 within +118 (2 up, 0 down), no first divergence moved. The oracle's il-mg-16635 set (450 battles): the first divergence later in 1, earlier in none, the share of each battle before it +0.15 points, within_250 -55. Before r99: HIGH on the tick for client16635_landing_plus_2 on client 16.635 (parity r99): the oracle's il-mg-16635 set, 14 of 14 landings with an enemy in the blow; MEDIUM on the centre (the landing point; no victim near the blow's edge in the set). A candidate until scored.",
+      "candidates": ["client16635_landing_plus_2", "client16635_landing_plus_2_where_it_stands"],
+      "confidence": "MEDIUM for client16635_landing_plus_2_where_it_stands on client 16.635: one recorded landing tells it apart (a trooper set down at (641, 4760) and standing at (641, 4910) after that tick: 40 off the princess tower at (3500, 6500), whose square is 1,950 from the second point and 2,001 from the first), and the reference engine, whose trooper makes the area by its own starting action, on the point it stands on. client16635_landing_plus_2 SHIPPED for clients 16.402 and 16.635 by parity r99 (2026-11-23), scored by override on parity r99's candidates head (r98's gated head 7a51e5be, RoyaleSim 0.1.55 + r98, with r99's candidates at their old values); ob15: live15n = Live's 79 playable battles on client 16.635, content 160635007-20261103; ob16's live16n, the same battles; ob14: live14 = Live's 612 on the 160402017-20261006 table; same-end subsets; the oracle's il-mg-16635 set under harness v3, against landing_tick (an arm removed in RoyaleSim 0.1.62): live15n within +0 on the same-end battles (0 up, 0 down), no first divergence moved; live16n the same; live14 within +118 (2 up, 0 down), no first divergence moved. The oracle's il-mg-16635 set (450 battles): the first divergence later in 1, earlier in none, the share of each battle before it +0.15 points, within_250 -55. Before r99: HIGH on the tick for client16635_landing_plus_2 on client 16.635 (parity r99): the oracle's il-mg-16635 set, 14 of 14 landings with an enemy in the blow; MEDIUM on the centre (the landing point; no victim near the blow's edge in the set). A candidate until scored.",
       "provenance": "MEASURED by parity (r99, 2026-11-23) on client 16.635, the oracle's il-mg-16635 set (all 17 Hero Balloon throws, the r98 traces): in 14 of 14 landings with an enemy in the blow the client's hitpoint loss came two ticks after the landing: Ice Wizards 368 (3770b7a0 t816 and t2200, 437fc4c5 t1350 and t2641, 6bd1b5b5 t2868, 7547cdb8 t2996, 9769675e t2911, 9f2e58c9 t2120, d6accfbd t3641), a Knight 368 (1b1ab528 t3131), a Barbarian 368 (db7b477a t3669), Cannons 370 and 371 (9f2e58c9 t2893, db7b477a t3669, 7089df85 t2147); 7089df85's Cannon 22 at 58 hitpoints stood to the landing plus 1 and was gone after the blow. The engine landed it on the landing tick in every landing in sync. 7089df85's first divergence (t791, the trooper) follows from its Cannon dying two ticks early in the engine. Against: 0.",
-      "meaning": "client16635_landing_plus_2: the trooper appears on its landing tick without it; the blow is held (BattleState::throw_blows) and cast from the landing point two ticks later (THROW_LANDING_BLOW_TICKS), striking in that tick's spells step on the enemies where they stand then.",
+      "meaning": "client16635_landing_plus_2: the trooper appears on its landing tick without it; the blow is held (BattleState::throw_blows) and cast from the landing point two ticks later (THROW_LANDING_BLOW_TICKS), striking in that tick's spells step on the enemies where they stand then. client16635_landing_plus_2_where_it_stands (tables of client 16.635 and newer; the older ones play client16635_landing_plus_2): the held blow is cast from where the trooper stands after its first update, the push of that update included.",
       "open": "The blow's centre two ticks after the landing (the landing point here; the trooper stands off it by then; no victim near the 2000 edge in the set); client 16.402 unread.",
-      "promotion_rules": "client16635_landing_plus_2 SHIPS for clients 16.402 and 16.635 since parity r99 (2026-11-23). Before: Score on il-mg-16635 together with spawner.THROWN_UNIT_FIRST_UPDATE (7089df85 needs both; each alone is right on its own rows) and on Live.",
-      "engine": "state.rs throw_pass (the landing's `spawn_with` without its area, the held blows cast at the pass's head), ThrowBlow, BattleState::throw_blows, THROW_LANDING_BLOW_TICKS, selected by Calib::throw_landing_blow; tests/hero_balloon.rs."
+      "promotion_rules": "client16635_landing_plus_2_where_it_stands SHIPS for client 16.635 and newer. client16635_landing_plus_2 SHIPS for clients 16.402 and 16.635 since parity r99 (2026-11-23). Before: Score on il-mg-16635 together with spawner.THROWN_UNIT_FIRST_UPDATE (7089df85 needs both; each alone is right on its own rows) and on Live.",
+      "engine": "state.rs `throw_pass`, `ThrowBlow` and BattleState::throw_blows, selected by Calib::throw_landing_blow; tests/hero_balloon.rs."
     },
     "DEFLECT_RETURN_TOWER_SHARE": {
       "value": "client16635_tower_quarter",
@@ -4943,6 +4954,17 @@
       "engine": "spell.rs impact and the step_spells area picks (the reach e.radius[v] under EdgeInclusive), selected by Calib::aoe_hit_test; tests/spells.rs aoe_radius_edge_is_inclusive_to_the_subtile_under_the_registry (plant aoe_centre_to_centre).",
       "globals_role": "context",
       "open": "Projectile-spell impacts (Fireball, Arrows), pulsing areas, client 15.535.29."
+    },
+    "CIRCLE_REACH": {
+      "value": "client16635_strict",
+      "status": "measured",
+      "candidates": ["edge_taken", "client16635_strict"],
+      "confidence": "HIGH on client 16.635: a Skeleton exactly 3500 from a Hero Ice Wizard's landing and a Witch's victim exactly 2000 from her shot kept their hitpoints, and 3 of 3 units on a deploy area's edge; none against. The reference engine compares the squares strictly everywhere.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine, which plays them exactly.",
+      "meaning": "edge_taken: distance squared at most (radius + the unit's radius) squared. client16635_strict: below it.",
+      "open": "Hunter's pellets, an Executioner's axe and the other straight shots keep their own tests.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "spell.rs `impact` and the Clone's copies, combat.rs `splash_passing_sq` (SpatialHash::strict), state.rs `ring_pass`, selected by Calib::circle_reach; tests/circle_reach.rs."
     },
     "BUILDING_SPELL_REACH": {
       "value": "client_square_radius_strict",
