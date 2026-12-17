@@ -329,7 +329,7 @@ fn pushed_hit(table: CardTable, dir: DeathRingDirection) -> ((i32, i32), Vec<(i3
 /// Plant: death_ring_from_moved_point.
 #[test]
 fn a_ram_pushed_on_its_hit_keeps_its_attacks_heading_under_client172612006_start_of_tick() {
-    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006, CardTable::Client172612006Dec07] {
         let (mid, new) = pushed_hit(table, DeathRingDirection::Client172612006StartOfTick);
         assert_eq!(new, [(193, -167); 2], "{table:?}: the direction from where it stood as the tick began");
         // NOT VACUOUS: pushed on that tick, it dies on another point, and client15535_facing reads the direction from there.
@@ -337,6 +337,10 @@ fn a_ram_pushed_on_its_hit_keeps_its_attacks_heading_under_client172612006_start
         let (_, old) = pushed_hit(table, DeathRingDirection::Client15535Facing);
         assert!(old.iter().all(|f| *f != (193, -167)), "client15535_facing: {old:?}");
     }
-    let t16 = CardTable::Client160635007Nov03;
-    assert_eq!(pushed_hit(t16, DeathRingDirection::Client172612006StartOfTick), pushed_hit(t16, DeathRingDirection::Client15535Facing), "the 16.635 table");
+    let mut c = royalesim::state::Calib::shipped();
+    assert!(c.ring_keeps_attack_heading(), "the shipped arm on the shipped table");
+    for older in [CardTable::Client15535, CardTable::Client160402017Install] {
+        c.card_table = older;
+        assert!(!c.ring_keeps_attack_heading(), "{older:?} plays it as client15535_facing");
+    }
 }

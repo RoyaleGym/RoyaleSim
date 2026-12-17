@@ -64,7 +64,7 @@ fn at(p: (i32, i32)) -> Vec2 {
 /// The shipped config, asserting the arms this file pins.
 fn shipped() -> BattleConfig {
     let c = config();
-    assert_eq!(c.calib.area_spawned_area_start, AreaSpawnedAreaStart::OnParentFirstUpdate, "the shipped spells.AREA_SPAWNED_AREA_START");
+    assert_eq!(c.calib.area_spawned_area_start, AreaSpawnedAreaStart::Client172612006LifeFromNextTick, "the shipped spells.AREA_SPAWNED_AREA_START, which this file's 15.535.29 cards play as on_parent_first_update");
     assert_eq!(c.calib.crown_per_hit_scaling, CrownPerHitScaling::LevelScaled, "the shipped status.CROWN_TOWER_DAMAGE_PER_HIT_SCALING");
     c
 }
@@ -279,6 +279,7 @@ fn under_client172612006_life_from_next_tick_the_circle_applies_once_more() {
     let run = |arm: AreaSpawnedAreaStart| {
         let mut cfg = shipped();
         cfg.calib.area_spawned_area_start = arm;
+        under_16635(&mut cfg);
         let (mut s, g) = standing_giant(cfg);
         let (damage_buff, _) = curse_buffs(&s);
         s.spawn_unit(Team::Blue, "GoblinCurse", s.entity(g).unwrap().pos, None).expect("cast the curse");

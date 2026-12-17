@@ -30,11 +30,11 @@
 //! WHAT IS PINNED:
 //!   1. under client172612006_hold_first_at_loss the Knight's attack progress holds its kill-tick value through H + 13,
 //!      reads 0 on H + 14, and his first step is on H + 15: the set's Knight;
-//!   2. under client16402_first_held_counts (the shipped arm) it reads 0 on H + 13 and he steps on H + 14;
+//!   2. under client16402_first_held_counts (the arm before it) it reads 0 on H + 13 and he steps on H + 14;
 //!   3. a zap landing inside the wait pauses it, and both arms give the same ticks;
-//!   4. the arm reads by its ledger name and the shipped value is unchanged;
+//!   4. the arm reads by its ledger name and the ledger ships it;
 //!   5. the second scene: under the candidate the Firecracker's wait counts its start, S + 1, as the hold's first phase
-//!      and she takes her next target on S + 15, the Knight's H + 15; under the shipped arm on S + 14. Not measured on a
+//!      and she takes her next target on S + 15, the Knight's H + 15; under client16402_first_held_counts on S + 14. Not measured on a
 //!      client: the arm's own law at the third place a wait starts.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
@@ -53,6 +53,7 @@ use royalesim::entity::AttackPhase;
 use royalesim::state::{BattleConfig, BattleState, CardTable, LostTargetShot, RetargetWaitWhileHeld};
 use royalesim::Team;
 
+/// The arm every client's battles ran to RoyaleSim 0.1.72.
 const SHIPPED: RetargetWaitWhileHeld = RetargetWaitWhileHeld::Client16402FirstHeldCounts;
 const CANDIDATE: RetargetWaitWhileHeld = RetargetWaitWhileHeld::Client172612006HoldFirstAtLoss;
 
@@ -181,14 +182,14 @@ fn a_stun_landing_inside_the_wait_is_counted_as_before() {
     assert_eq!(new, old, "client172612006_hold_first_at_loss: a hold landing inside the wait moved");
 }
 
-/// (4): the ledger's own names, and the shipped value untouched.
+/// (4): the ledger's own names, and the shipped value.
 #[test]
-fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
+fn the_arm_reads_by_its_ledger_name_and_the_ledger_ships_it() {
     assert_eq!(RetargetWaitWhileHeld::from_calibration_name("client172612006_hold_first_at_loss"), Some(CANDIDATE));
     assert_eq!(
         royalesim::state::Calib::shipped().retarget_wait_while_held,
-        SHIPPED,
-        "the shipped value is client16402_first_held_counts; the candidate is selectable by override alone"
+        CANDIDATE,
+        "the shipped value since RoyaleSim 0.1.73"
     );
     let o: std::collections::BTreeMap<String, String> =
         [("combat.RETARGET_WAIT_WHILE_HELD".to_string(), "\"client172612006_hold_first_at_loss\"".to_string())].into_iter().collect();

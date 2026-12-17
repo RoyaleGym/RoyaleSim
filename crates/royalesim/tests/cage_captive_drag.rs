@@ -59,6 +59,7 @@ fn at(s: &BattleState, id: EntityId) -> (i32, i32) {
 fn capture(arm: CageCaptiveDrag, side: Team, cage: (i32, i32), inside: Option<i32>) -> (Vec<(i32, i32)>, usize) {
     let mut cfg = config();
     cfg.calib.cage_captive_drag = arm;
+    under_16635(&mut cfg);
     let (with, without) = (vec!["GoblinCage".to_string(), "Knight".to_string()], vec!["Knight".to_string()]);
     let blue = side == Team::Blue;
     cfg.decks = if blue { [with, without] } else { [without, with] };
@@ -139,10 +140,10 @@ fn contact_moves_a_captive_in_the_hold() {
 
 /// (3)
 #[test]
-fn the_arm_reads_by_its_ledger_name_and_is_not_shipped() {
+fn the_arm_reads_by_its_ledger_name_and_the_ledger_ships_it() {
     assert_eq!(CageCaptiveDrag::from_calibration_name("client172612006_pull_centre"), Some(NEW));
     assert_eq!(CageCaptiveDrag::from_calibration_name("pinned_fitted_shares"), Some(OLD));
-    assert_eq!(Calib::shipped().cage_captive_drag, OLD);
+    assert_eq!(Calib::shipped().cage_captive_drag, NEW);
 }
 
 /// A native point, or a step.
@@ -153,6 +154,7 @@ type P = (i32, i32);
 fn drag_from(side: Team, cage: P, at_point: P) -> (P, Vec<P>, P) {
     let mut cfg = config();
     cfg.calib.cage_captive_drag = NEW;
+    under_16635(&mut cfg);
     let (with, without) = (vec!["GoblinCage".to_string(), "Knight".to_string()], vec!["Knight".to_string()]);
     let blue = side == Team::Blue;
     cfg.decks = if blue { [with, without] } else { [without, with] };

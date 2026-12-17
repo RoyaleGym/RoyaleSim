@@ -262,6 +262,7 @@ fn primed_run_with(
 ) -> (Option<usize>, Option<usize>, Option<usize>, Option<usize>) {
     let mut cfg: BattleConfig = config();
     cfg.calib.keep_target_cast_search = search;
+    under_16635(&mut cfg);
     cfg.calib.attract_onset = AttractOnset::Client16402AreaPlus1;
     cfg.calib.lift_cast_end_shot = arm;
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();

@@ -214,6 +214,6 @@ fn a_troop_in_its_attack_holds_a_leaving_target() {
 }
 
 #[test]
-fn the_shipped_value_is_client_troop_in_attack() {
-    assert_eq!(Calib::shipped().projectile_hold_scope, NEW);
+fn the_shipped_value_is_client172612006_hit_started_buildings_too() {
+    assert_eq!(Calib::shipped().projectile_hold_scope, ProjectileHoldScope::Client172612006HitStartedBuildingsToo);
 }

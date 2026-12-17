@@ -35,6 +35,7 @@ fn n(x: i32, y: i32) -> Vec2 {
 fn battle(arm: LevelSetPhase) -> BattleState {
     let mut cfg: BattleConfig = config();
     cfg.calib.level_set_phase = arm;
+    under_16635(&mut cfg);
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
@@ -130,6 +131,6 @@ fn under_client16635_after_hits_a_blow_on_the_level_tick_lands_before_the_level_
 }
 
 #[test]
-fn the_shipped_arm_is_status_phase() {
-    assert_eq!(Calib::shipped().level_set_phase, LevelSetPhase::StatusPhase);
+fn the_shipped_arm_is_client16635_after_hits() {
+    assert_eq!(Calib::shipped().level_set_phase, LevelSetPhase::Client16635AfterHits);
 }

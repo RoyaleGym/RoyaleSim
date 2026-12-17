@@ -152,8 +152,8 @@ fn a_933_ms_deflect_lands_on_p_plus_18_under_both_arms() {
 }
 
 #[test]
-fn the_shipped_arm_is_whole_ticks() {
-    assert_eq!(Calib::shipped().deflect_trigger_tick, DeflectTriggerTick::WholeTicks);
+fn the_shipped_arm_is_client16635_last_partial_tick() {
+    assert_eq!(Calib::shipped().deflect_trigger_tick, DeflectTriggerTick::Client16635LastPartialTick);
 }
 
 /// A red Musketeer's point, 5,000 up the lane from AT (inside her range), held there before every tick.
