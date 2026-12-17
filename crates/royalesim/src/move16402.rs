@@ -271,6 +271,23 @@ pub struct Contact {
 /// least two nodes (a static obstacle whose circle contains it drops that node --
 /// the returned bool asks the caller to pop it).
 pub fn avoidance_scan(index: &Index, bodies: &[Body], me: usize, con: &mut Contact, waypoint: Option<(i32, i32)>, charged: bool, scratch: &mut Vec<usize>) -> bool {
+    avoidance_scan_route(index, bodies, me, con, |k| waypoint.filter(|_| k == 0), charged, scratch) > 0
+}
+
+/// `avoidance_scan` over a route: `node(k)` is the waypoint that comes next once `k` nodes are dropped, None when fewer than two
+/// nodes are left then. Returns how many the scan drops: each body without motion, in the scan's order, drops the one that is next
+/// when its turn comes, if its circle holds it (pathfinding.AVOIDANCE_DROPS = client16635_one_an_obstacle; the caller's `node`
+/// gives one_a_scan none past the first).
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/AvoidanceHandler.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+pub fn avoidance_scan_route(
+    index: &Index,
+    bodies: &[Body],
+    me: usize,
+    con: &mut Contact,
+    node: impl Fn(usize) -> Option<(i32, i32)>,
+    charged: bool,
+    scratch: &mut Vec<usize>,
+) -> usize {
     let u = bodies[me];
     let (look_x, look_y) = (u.x + u.dir.0, u.y + u.dir.1);
     let radius = u.r.min(500);
@@ -279,7 +296,7 @@ pub fn avoidance_scan(index: &Index, bodies: &[Body], me: usize, con: &mut Conta
     let mut dyn_count = 0;
     let mut static_flag = true;
     let mut dyn_flag = true;
-    let mut pop_waypoint = false;
+    let mut drops = 0;
     for &j in scratch.iter() {
         if j == me {
             continue;
@@ -296,9 +313,9 @@ pub fn avoidance_scan(index: &Index, bodies: &[Body], me: usize, con: &mut Conta
         if !e.mover || e.avoid_static {
             // a static neighbour (a building, a tower, or a member waiting out its stagger
             // under movement.WAITING_HEADING = static_obstacle)
-            if let Some((wx, wy)) = waypoint {
+            if let Some((wx, wy)) = node(drops) {
                 if len_sq(wx - e.x, wy - e.y) < e.r * e.r {
-                    pop_waypoint = true;
+                    drops += 1;
                 }
             }
             static_count += 1;
@@ -335,7 +352,7 @@ pub fn avoidance_scan(index: &Index, bodies: &[Body], me: usize, con: &mut Conta
             con.offset = c.clamp(-200, 200);
         }
     }
-    pop_waypoint
+    drops
 }
 
 /// |offset| shrinks by 10 toward zero, every walk tick, right
@@ -1088,6 +1105,25 @@ mod tests {
         assert_eq!(con.count, 3);
         let m = move_towards((9500, 8500), 9500, 8500, 0, false, &mut con, (0, 0), false, |_, _| false, 36, 64);
         assert!((m.x - 9500).abs() <= 1 && (m.y - 8500).abs() <= 1, "the Knight's three pushes cancel: {:?}", (m.x, m.y));
+    }
+
+    #[test]
+    fn each_static_body_drops_the_waypoint_that_is_next_when_its_turn_comes() {
+        let index = Index::new(36, 64);
+        let me = Body { dir: (0, 256), ..body(9000, 12000, 500, 1, true, 0) };
+        // both beside its look circle, the left one met first (a column before the other)
+        let (left, right) = (body(8300, 12500, 500, 1, false, 0), body(9700, 12500, 500, 1, false, 0));
+        let drops = |nodes: &[(i32, i32)]| {
+            let (mut con, mut scratch) = (Contact::default(), Vec::new());
+            // (the route's next node is its last; two must be left for a drop)
+            let node = |k: usize| (nodes.len() >= 2 + k).then(|| nodes[nodes.len() - 1 - k]);
+            avoidance_scan_route(&index, &[me, left, right], 0, &mut con, node, false, &mut scratch)
+        };
+        let (in_left, in_right, clear) = ((8250, 12250), (9750, 12250), (9250, 14250));
+        assert_eq!(drops(&[clear, in_right, in_left]), 2, "the left one's, then the right one's");
+        assert_eq!(drops(&[clear, in_left, in_right]), 1, "the left one covers the second node alone when its turn comes");
+        assert_eq!(drops(&[in_right, in_left]), 1, "the last node stays");
+        assert_eq!(drops(&[clear, clear, clear]), 0);
     }
 
     /// Plant: aligned_push_one_axis.

@@ -1096,7 +1096,7 @@
       "meaning": "What a push from a static body becomes when the unit stands in line with two of them. one_axis: the sum of the neighbours' pushes, as anywhere. client16635_copied (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as one_axis): at the end of a separation scan that met a body without motion, when two such bodies of the unit's layer, listed within 1000 of it (plus their radius), stand on exactly its x or exactly its y, and one axis of the summed push is 0, that axis takes the other's value, sign and all; then the mean and its cap. The two need neither touch the unit nor push it: a hero's dummy counts. Crown towers count. A battle that runs it runs no spawner.HERO_TOMB_EMISSION_NUDGE.",
       "promotion_rules": "",
       "open": "",
-      "engine": "move16402.rs align_static_push, called by state.rs phase_path16402_for, selected by Calib::aligned_static_push_copied; tests/aligned_static_push.rs."
+      "engine": "move16402.rs align_static_push, called by state.rs phase_path16402_for, selected by Calib::aligned_static_push_copied; tests/aligned_static_push.rs. A Hero Tombstone's dummy joins the bodies there (WarpBoard::still_bodies)."
     },
     "GUARD_PRESS_CONTACT": {
       "value": "client16402_unpushed_attacking",
@@ -2095,6 +2095,17 @@
       "open": "The frame-planned path models (PATH_SEARCH other than client16402) keep their own stomp handling and do not read this key. A walker slowed to zero by a buff is not in the measurement.",
       "promotion_rules": "The test file passes. The flip moves every stomp card's heading by a few units after a replan that lands on its pause, and the node timing of any walker that stands with a route; register the prediction before the flip.",
       "engine": "state.rs phase_path16402, the segment freeze and the reached-test pop of the walk step"
+    },
+    "AVOIDANCE_DROPS": {
+      "value": "client16635_one_an_obstacle",
+      "status": "measured",
+      "candidates": ["one_a_scan", "client16635_one_an_obstacle"],
+      "confidence": "MEDIUM-HIGH for client16635_one_an_obstacle on client 16.635 (2026-12-17, recorded battles): 1 of 1 scan that met two bodies without motion over two nodes of its route, and the reference engine, exact on 440 of 450 of those battles, reads it so.",
+      "provenance": "client16635_one_an_obstacle: MEASURED on client 16.635. Six soldiers of an Evo Skeleton Army died on one tick; the Spectral born on (17031, 17930) had its parent's body over its route's first node and another soldier's, at (16066, 17661), over the second, (16250, 17750). Its first frame faced (-253, -35), at the third node, (15750, 17750), and stood on (17017, 17872); with one drop it faces the second, (-249, -57), and stands on (17023, 17870).",
+      "meaning": "How many nodes one avoidance scan takes off the unit's route. one_a_scan: the next node alone, if any body without motion the scan meets covers it. client16635_one_an_obstacle (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as one_a_scan): each such body, in the scan's order, drops the node that is next when its turn comes, if its circle holds it and two nodes are left. What a drop does to the frozen segment is pathfinding.AVOIDANCE_DROP_SEGMENT's.",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "move16402.rs avoidance_scan_route, called by state.rs phase_path16402_for, selected by Calib::each_obstacle_drops; tests/births_in_hit_order.rs."
     },
     "AVOIDANCE_DROP_SEGMENT": {
       "value": "client16402_kept",

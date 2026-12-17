@@ -256,7 +256,8 @@ fn walk_up(arm: EvoSpearLatch) -> Vec<(i32, usize, i32)> {
     past_deploy_lockout(&mut s);
     let (x, mut y) = (3500, 10800);
     let knight = s.scenario_spawn_now(Team::Red, "Knight", n(x, y), None).expect("the Knight");
-    let him = s.scenario_spawn_now(Team::Blue, "AngryBarbarians_EV1", n(x, 4000), None).expect("the member");
+    // (a copy stands with its form's state: his spear in his hand)
+    let him = s.scenario_spawn_copy(&[(Team::Blue, "AngryBarbarians_EV1", n(x, 4000), None, None)]).expect("the member")[0];
     let gap = |a: Vec2, b: Vec2| isqrt(((a.x - b.x) / K) as i64 * ((a.x - b.x) / K) as i64 + ((a.y - b.y) / K) as i64 * ((a.y - b.y) / K) as i64) as i32;
     let (mut out, mut near) = (Vec::new(), 0);
     for _ in 0..24 {
@@ -282,11 +283,13 @@ fn the_raised_spear_ends_his_route_in_the_throws_reach_and_stays_raised() {
     let (new, old) = (walk_up(EvoSpearLatch::Client16635SwitchRangeLatched), walk_up(EvoSpearLatch::EveryTickWithinTheThrow));
     let k = new.iter().position(|r| r.0 <= 6000).unwrap_or_else(|| panic!("the scene drifted: {new:?}"));
     assert!(k > 0 && new[k - 1].0 > 6000 && new[k].1 > 5, "he walks a melee route up to the tick he comes within 5000 plus the radii: {new:?}");
-    assert!(new[k + 1].1 <= 1, "the next tick his route is one node or none: {new:?}");
+    assert!(new[k + 1].1 <= 2, "the next tick his route is the few nodes to the throw's reach: {new:?}");
     assert!(new[k + 1..].iter().all(|r| r.2 >= 4400), "every goal from there on stands in the throw's reach, the Knight gone farther or not: {new:?}");
     assert!(new[k + 3..].iter().any(|r| r.0 > 6000), "the scene drifted: the Knight never stood past the switch range again: {new:?}");
     assert_eq!(new[..=k], old[..=k], "the two arms walk alike up to it");
     assert!(old[k + 1].1 > 5 && old[k + 1].2 < 2000, "every_tick_within_the_throw: he walks on to his melee reach: {old:?}");
+    // (the Knight out of his sight, he walks at a tower, under the raised spear to the throw's reach of it)
+    assert!(new[k + 3].1 + 5 <= old[k + 3].1, "the spear stays raised: {new:?} {old:?}");
 }
 
 #[test]

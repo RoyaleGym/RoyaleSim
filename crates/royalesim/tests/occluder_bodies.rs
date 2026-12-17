@@ -80,20 +80,23 @@ fn reaims(arm: OccluderBodies, body: Body, start: u32) -> Vec<u32> {
     let mut out = Vec::new();
     for k in 0..start + 90 {
         let e = s.entity(knight).expect("the Knight lives");
-        let (route, seg, y) = (e.route.to_vec(), e.seg_dir, e.pos.y);
-        assert!(s.debug_set_pos(knight, Vec2::new((14500 + if k % 2 == 0 { 30 } else { -30 }) * K, y)));
+        let (route, seg, p) = (e.route.to_vec(), e.seg_dir, e.pos);
+        assert!(s.debug_set_pos(knight, Vec2::new(p.x + (if k % 2 == 0 { 30 } else { -30 }) * K, p.y)));
         if let Some(d) = dies.filter(|d| s.entity(*d).is_some()) {
             if k < start {
                 let top = s.entity(d).expect("it lives").max_hp;
                 assert!(s.debug_set_hp(d, top));
             } else {
-                assert!(s.debug_set_hp(d, 0));
+                // (a building's own drain takes its last hitpoint)
+                let building = s.entity(d).expect("it lives").kind.is_building();
+                assert!(s.debug_set_hp(d, i32::from(building)));
             }
         }
         if k == start && dies.is_none() {
             s.spawn_unit(Team::Blue, "Rage", n(3500, 9000), None).expect("the Rage");
         }
         s.tick();
+        assert!(k < start || !dies.is_some_and(|d| s.entity(d).is_some()), "the scene drifted: the parent outlived its tick");
         let e = s.entity(knight).expect("the Knight lives");
         if k >= start && !route.is_empty() && e.route == &route[..] && e.seg_dir != seg {
             out.push(k - start);
@@ -143,7 +146,7 @@ fn frozen(kill: bool) -> (Aim, Vec<Aim>) {
             assert!(s.debug_set_pos(knight, Vec2::new(14560 * K, y)));
             if held <= 300 && at_death.is_none() {
                 at_death = Some(aim);
-                assert!(!kill || s.debug_set_hp(dies, 0));
+                assert!(!kill || s.debug_set_hp(dies, 1));
             }
         } else if at_death.is_some() {
             free += 1;
@@ -189,7 +192,7 @@ fn a_battle_saved_while_the_bodies_are_listed_plays_on() {
     for _ in 0..20 {
         s.tick();
     }
-    assert!(s.debug_set_hp(dies.expect("the tower"), 0));
+    assert!(s.debug_set_hp(dies.expect("the tower"), 1));
     s.spawn_unit(Team::Blue, "Rage", n(3500, 9000), None).expect("the Rage");
     for _ in 0..10 {
         s.tick();

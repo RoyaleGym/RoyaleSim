@@ -9,9 +9,8 @@
 //! WHAT IS PINNED:
 //!   1. a red Battle Ram frozen on its walk, its heading off the axis, and killed in the ice: both Barbarians face exactly as the
 //!      Ram did and stand in line with that heading; target_unless_walking lays them along the side's forward;
-//!   2. a blue Night Witch killed as she strikes at a red Giant up to her right, a red Mega Minion held ahead of her Bat to the
-//!      right or to the left: the Bat turns away from it as one that looks straight ahead does; parent_heading turns it the same
-//!      way for both;
+//!   2. a blue Night Witch killed on her way up to her right, a blue Mega Minion striking ahead of her Bat, to its right: the Bat
+//!      turns to its left, as one that looks straight ahead does; parent_heading turns it to its right;
 //!   3. a blue Goblin Giant killed 900 from a red Knight: its Spear Goblins stand where they do with no Knight by, without an
 //!      offset; creation_tick pushes them off him;
 //!   4. the ledger's values and the tables they act on.
@@ -90,27 +89,27 @@ fn a_ram_that_dies_in_the_ice_lays_its_barbarians_along_its_own_heading() {
     assert!(old.iter().all(|k| k.1 != faced), "target_unless_walking: {old:?} faces as the Ram did, {faced:?}");
 }
 
-/// A blue Night Witch killed as she strikes at a red Giant up to her right, a red Mega Minion (if any) at `fly`: her Bat's point
-/// and avoidance offset on its first frame.
+/// A blue Night Witch killed on her way to a red Giant up to her right, out of her Bat's reach too; a blue Mega Minion striking at
+/// him (if any) at `fly`: her Bat's point and avoidance offset on its first frame.
 fn bat(arm: DeathChildFacing, fly: Option<(i32, i32)>) -> ((i32, i32), i32) {
     let mut cfg = config_16635();
     cfg.calib.death_child_facing = arm;
     let mut s = battle(cfg);
-    let (at, to) = (n(9000, 12000), n(10300, 13000));
+    let (at, to) = (n(9000, 10000), n(11330, 12330));
     let witch = s.scenario_spawn_now(Team::Blue, "DarkWitch", at, None).expect("the Night Witch");
     let giant = s.scenario_spawn_now(Team::Red, "Giant", to, None).expect("the Giant");
-    let minion = fly.map(|p| (s.scenario_spawn_now(Team::Red, "MegaMinion", n(p.0, p.1), None).expect("the Mega Minion"), n(p.0, p.1)));
-    for k in 0..30 {
+    let minion = fly.map(|p| (s.scenario_spawn_now(Team::Blue, "MegaMinion", n(p.0, p.1), None).expect("the Mega Minion"), n(p.0, p.1)));
+    for k in 0..13 {
         for (id, p) in [(witch, at), (giant, to)].into_iter().chain(minion) {
             let top = s.entity(id).expect("it lives").max_hp;
             assert!(s.debug_set_pos(id, p) && s.debug_set_hp(id, top));
         }
-        if k == 29 {
+        if k == 12 {
             let f = s.entity(witch).expect("the Night Witch").facing;
-            assert!(f.x > 100 && f.y > 100, "the scene drifted: she strikes up to her right: {f:?}");
+            assert!(f.x > 100 && f.y > 100, "the scene drifted: she walks up to her right: {f:?}");
             assert!(s.debug_set_hp(witch, 0));
             let b = born(&mut s, Team::Blue);
-            assert!(!b.is_empty(), "the scene drifted: no Bat");
+            assert_eq!(b.len(), 1, "the scene drifted: one Bat");
             return (b[0].0, b[0].2);
         }
         s.tick();
@@ -122,15 +121,13 @@ fn bat(arm: DeathChildFacing, fly: Option<(i32, i32)>) -> ((i32, i32), i32) {
 #[test]
 fn a_night_witchs_bat_looks_straight_ahead_as_it_is_made() {
     let (new, old) = (DeathChildFacing::Client16635ForwardWithoutDeploy, DeathChildFacing::ParentHeading);
-    // the Mega Minion 500 ahead of where it stands and 300 to its left or right: both are to the left of the Witch's own heading
-    let offsets = |arm| {
+    // the Mega Minion 500 ahead of where the Bat stands and 300 to its right: to the left of the way the Witch walked
+    let offset = |arm| {
         let (p, alone) = bat(arm, None);
         assert_eq!(alone, 0, "the scene drifted: alone it turns from nobody");
-        [-300, 300].map(|dx| bat(arm, Some((p.0 + dx, p.1 + 500))).1)
+        bat(arm, Some((p.0 + 300, p.1 + 500))).1
     };
-    let (n, o) = (offsets(new), offsets(old));
-    assert!(n[0] != 0 && n[0] == -n[1], "client16635_forward_without_deploy: away from it, whichever side it is on: {n:?}");
-    assert!(o[0] != 0 && o[0] == o[1], "parent_heading: it looks up to the right, and both stand to its left: {o:?}");
+    assert_eq!((offset(new), offset(old)), (-190, 190), "the Bat turns to its left, away from a neighbour on its right; parent_heading: to the right");
 }
 
 /// (3) Plant: freed_rider_pushed.
@@ -160,11 +157,11 @@ fn the_spear_goblins_a_dead_goblin_giant_frees_stand_on_their_riders_points() {
         assert_eq!(b.len(), 2, "the scene drifted: two Spear Goblins: {b:?}");
         b
     };
-    let new = freed(DismountFirstUpdate::Client16635None, true);
+    let (new, alone) = (freed(DismountFirstUpdate::Client16635None, true), freed(DismountFirstUpdate::Client16635None, false));
     assert!(new.iter().all(|g| g.2 == 0), "no turn: {new:?}");
-    assert_eq!(new[0].0 .1, new[1].0 .1, "both on their riders' line: {new:?}");
+    assert_eq!(new, alone, "each on its rider's point, the Knight beside them or not");
     let old = freed(DismountFirstUpdate::CreationTick, true);
-    assert!(old.iter().zip(&new).any(|(a, b)| a.0 != b.0), "creation_tick: they step or are pushed: {old:?} {new:?}");
+    assert!(old.iter().zip(&new).all(|(a, b)| a.0 != b.0 && a.2 != 0), "creation_tick: he pushes and turns them: {old:?} {new:?}");
 }
 
 /// (4)

@@ -87,7 +87,7 @@ use common::*;
 use royalesim::arena::Lane;
 use royalesim::card::{CardDb, CardKind, CardSource, SpellDef, SpellShape};
 use royalesim::entity::{AttackPhase, EntityKind};
-use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
+use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{
     BattleConfig, BattleState, DeathSpawnProjectile, ScheduledAction, SwitchTickWalk, TickOrder, TransformAttackState, TransformCompare,
     TransformRedeploy, TransformTiming,
@@ -1006,7 +1006,10 @@ fn breaking_cart(arm: SwitchTickWalk, held: bool) -> (Vec<(String, (i32, i32), i
 /// Plant: cart_stands_at_once.
 #[test]
 fn under_client16635_cart_steps_a_walking_cart_takes_one_more_step_as_it_breaks() {
-    let step = |f: &[(String, (i32, i32), i32)], k: usize| f[k - 1].1 .1 - f[k].1 .1;
+    let step = |f: &[(String, (i32, i32), i32)], k: usize| {
+        let (dx, dy) = (i64::from(f[k].1 .0 - f[k - 1].1 .0), i64::from(f[k].1 .1 - f[k - 1].1 .1));
+        isqrt(dx * dx + dy * dy) as i32
+    };
     let (f, speed) = breaking_cart(SwitchTickWalk::Client16635CartSteps, false);
     assert_eq!((f[0].0.as_str(), f[1].0.as_str()), ("MovingCannon", "BrokenCannon"), "{f:?}");
     assert!((speed - 2..=speed).contains(&step(&f, 1)), "H + 1: a whole step of {speed}: {f:?}");

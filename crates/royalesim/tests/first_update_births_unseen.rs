@@ -16,8 +16,9 @@
 //!
 //! THE SCENES (the 17.456 table under its client's arms, levels 16):
 //!   A. A Red Tombstone put down at (8500, 21500), as in the recorded battle. A first run finds the tick E of its third
-//!      emission (its second wave's first Skeleton). The scene runs again to E - 1, the Tombstone is set to 1 hitpoint,
-//!      and tick E runs: its drain kills the Tombstone in that tick's damage pass, after the Move phase's emission.
+//!      emission (its second wave's first Skeleton). The scene runs again to E - 1, the Tombstone is set to 10 hitpoints
+//!      and tick E runs: a shot kills the Tombstone in that tick's damage pass, after the Move phase's emission. (One whose
+//!      own drain ended on the tick would be dead before its wave, and push nothing: tests/births_in_hit_order.rs.)
 //!   B. Two Blue Evo Skeletons of one group, put down deployed and held 400 apart at (8800, 8000) and (9200, 8000), each
 //!      1,487 from a Red Giant held beside it at (7400, 8500) and (10600, 8500): in reach, not in contact. The two hit
 //!      on one tick, and on the next their copies are made 1,000 ahead of where each then stands (the copies overlap
@@ -143,11 +144,13 @@ fn emit_and_die(table: CardTable, arm: SpawnedFirstStep) -> ((i32, i32), Vec<(i3
         s.tick();
     }
     assert!(s.entity(tomb).is_some(), "{arm:?}: the scene drifted: the Tombstone died before its third emission");
-    assert!(s.debug_set_hp(tomb, 1));
+    assert!(s.debug_set_hp(tomb, 10));
+    let shooter = s.scenario_spawn_now(Team::Blue, "Musketeer", n((2000, 4000)), None).expect("a shooter far off");
+    s.scenario_projectile_in_flight(shooter, Some(tomb), n(TOMB), n(TOMB)).expect("the shot");
     let before: Vec<EntityId> = s.entities().map(|e| e.id).collect();
     s.tick();
     assert_eq!(s.tick_count(), e);
-    assert!(s.entity(tomb).is_none(), "{arm:?}: the scene drifted: the Tombstone at 1 hitpoint lived through the tick");
+    assert!(s.entity(tomb).is_none(), "{arm:?}: the scene drifted: the Tombstone lived through the shot");
     let (periodic, death) = newborns(&s, &before);
     assert_eq!(periodic.len(), 1, "{arm:?}: the scene drifted: the Tombstone did not emit on its death tick");
     assert_eq!(death.len(), 4, "{arm:?}: the scene drifted: not the Tombstone's four death Skeletons");

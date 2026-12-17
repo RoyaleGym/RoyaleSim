@@ -2465,6 +2465,10 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "aligned_static_push_default")]
     pub aligned_static_push: AlignedStaticPush,
+    /// pathfinding.AVOIDANCE_DROPS (how many nodes one avoidance scan drops). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "avoidance_drops_default")]
+    pub avoidance_drops: AvoidanceDrops,
     /// movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE (a surfacing tunneller's avoidance scan). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "spawn_pathfind_surface_avoidance_default")]
@@ -2927,6 +2931,13 @@ impl Calib {
     #[inline]
     pub fn knocked_bodies_move(&self) -> bool {
         self.creation_knock_body == CreationKnockBody::Client172612006KnockedPoint && self.card_table.follows_client_16635()
+    }
+
+    /// Does each body without motion that an avoidance scan meets drop the waypoint it covers (pathfinding.AVOIDANCE_DROPS =
+    /// client16635_one_an_obstacle)? PLANT (regression) second_drop_kept: one a scan, as before.
+    #[inline]
+    pub fn each_obstacle_drops(&self) -> bool {
+        self.avoidance_drops == AvoidanceDrops::Client16635OneAnObstacle && self.card_table.follows_client_16635() && !cfg!(clash_plant = "second_drop_kept")
     }
 
     /// Is a push along one axis copied to the other between two static bodies in line with the unit
@@ -3968,6 +3979,9 @@ fn dismount_first_update_default() -> DismountFirstUpdate {
 }
 fn aligned_static_push_default() -> AlignedStaticPush {
     AlignedStaticPush::OneAxis
+}
+fn avoidance_drops_default() -> AvoidanceDrops {
+    AvoidanceDrops::OneAScan
 }
 fn spawn_pathfind_surface_avoidance_default() -> SpawnPathfindSurfaceAvoidance {
     SpawnPathfindSurfaceAvoidance::FromSurfaceTick
@@ -5282,6 +5296,16 @@ calib_enum!(
         /// far along the other axis too. Measured on client 16.635 (recorded battles): 8 of 8, and 16 of 16 Skeletons a Hero
         /// Tombstone emitted to its side, whose dummy stands on its own point.
         Client16635Copied = "client16635_copied",
+    }
+);
+calib_enum!(
+    /// pathfinding.AVOIDANCE_DROPS -- how many nodes one avoidance scan takes off a route (move16402.rs `avoidance_scan_route`).
+    AvoidanceDrops {
+        /// The engine before 0.1.73: one node at the most, however many bodies cover a node of the route.
+        OneAScan = "one_a_scan",
+        /// Each body without motion, in the scan's order, drops the node that is next when its turn comes, while two are left.
+        /// Measured on client 16.635 (recorded battles): a Spectral born among the dead of its Evo Skeleton Army drops two.
+        Client16635OneAnObstacle = "client16635_one_an_obstacle",
     }
 );
 calib_enum!(
@@ -14862,6 +14886,7 @@ impl Calib {
             death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
             dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
             aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
+            avoidance_drops: pick(&v, &["pathfinding", "AVOIDANCE_DROPS", "value"], AvoidanceDrops::from_calibration_name)?,
             spawn_pathfind_surface_avoidance: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_AVOIDANCE", "value"], SpawnPathfindSurfaceAvoidance::from_calibration_name)?,
             spawn_pathfind_surface_facing: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_FACING", "value"], SpawnPathfindSurfaceFacing::from_calibration_name)?,
             stunned_dasher_avoidance: pick(&v, &["collision", "STUNNED_DASHER_AVOIDANCE", "value"], StunnedDasherAvoidance::from_calibration_name)?,
@@ -34491,6 +34516,35 @@ impl BattleState {
                     });
                 }
             }
+            // collision.ALIGNED_STATIC_PUSH = client16635_copied: a Hero Tombstone's dummy, no unit of the engine's, stands on its
+            // tomb's point (`StillKind::TombDummy`): met by no scan, in line with whatever the tomb pushes.
+            // PLANT (regression) tomb_dummy_out_of_line: it is no second body.
+            #[cfg(not(clash_plant = "tomb_dummy_out_of_line"))]
+            if calib.aligned_static_push_copied() {
+                for b in self.warps.still_bodies.iter().filter(|b| b.kind == StillKind::TombDummy && b.r > 0) {
+                    let (x, y) = b.at;
+                    bodies.push(move16402::Body {
+                        x,
+                        y,
+                        start_x: x,
+                        start_y: y,
+                        side: b.team as u8,
+                        r: b.r,
+                        mass: 0,
+                        air: false,
+                        mover: false,
+                        alive: false,
+                        collidable: false,
+                        offset: 0,
+                        dir: (0, 0),
+                        heading_counts: false,
+                        avoid_static: false,
+                        group_walker: false,
+                        seq: u32::MAX,
+                        separation_only: false,
+                    });
+                }
+            }
             // movement.DEATH_BOMB_AVOIDANCE = client15535_static_blocker: each death bomb on its fuse (the spell list's, as
             // `build_obstacles` reads them) joins the board as a static blocker of its row's CollisionRadius where it lies:
             // collidable, not alive, so the avoidance scan meets it and the separation scan does not. It is put on the
@@ -34571,6 +34625,7 @@ impl BattleState {
             #[cfg(clash_plant = "spear_route_to_melee")]
             let spears = false;
             let aligned = calib.aligned_static_push_copied();
+            let each_drops = calib.each_obstacle_drops();
             let reach_of = |i: usize, card: &CardDef| match card.evo.as_ref().and_then(|v| v.spear) {
                 Some(sp) if spears && e.attack_seq[i] == 1 => sp.max,
                 _ => card.range,
@@ -36026,8 +36081,10 @@ impl BattleState {
                     // `charged` is exactly that flag (charge_pass sets it at 10000
                     // permille) and is false for life on every card without a charge
                     // block.
-                    let pop = move16402::avoidance_scan(&index, &bodies, i, &mut con, waypoint, e.charged[i], &mut scratch);
-                    if pop {
+                    // pathfinding.AVOIDANCE_DROPS: past the first, under client16635_one_an_obstacle alone.
+                    let route = &routes[i];
+                    let node = |k: usize| (route.len() >= 2 + k && (k == 0 || each_drops)).then(|| node_centre(route[route.len() - 1 - k]));
+                    for _ in 0..move16402::avoidance_scan_route(&index, &bodies, i, &mut con, node, e.charged[i], &mut scratch) {
                         routes[i].pop();
                         // pathfinding.AVOIDANCE_DROP_SEGMENT = client16402_kept: the drop leaves the
                         // frozen segment as it is -- the direction toward the node just dropped --
@@ -51778,6 +51835,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, collision.ALIGNED_STATIC_PUSH (RoyaleSim 0.1.73): Calib gained aligned_static_push (serde default the old arm,
 ///    one_axis), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, pathfinding.AVOIDANCE_DROPS (RoyaleSim 0.1.73): Calib gained avoidance_drops (serde default the old arm,
+///    one_a_scan), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spawner.FIRST_STEP_DYING_CONTACT and targeting.NEWBORN_FIRST_TARGET = client16635_hit_order,
 ///    spawner.SPECTRAL_FIRST_UPDATE = client16635_all_dead_static (RoyaleSim 0.1.73): new arms, no new field and no new state: what
 ///    a Reap holds of its dead, and the order of a tick's hits (DamageBuffer's parts and lethal), is gone with the tick.
@@ -53002,6 +53061,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // collision.ALIGNED_STATIC_PUSH: a format-3 battle ran its old arm.
     sh.insert("aligned_static_push".into(), serde_json::to_value(AlignedStaticPush::OneAxis).map_err(|e| e.to_string())?);
+    // pathfinding.AVOIDANCE_DROPS: a format-3 battle ran its old arm.
+    sh.insert("avoidance_drops".into(), serde_json::to_value(AvoidanceDrops::OneAScan).map_err(|e| e.to_string())?);
     // movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE: a format-3 battle ran its old arm.
     sh.insert("spawn_pathfind_surface_avoidance".into(), serde_json::to_value(SpawnPathfindSurfaceAvoidance::FromSurfaceTick).map_err(|e| e.to_string())?);
     // movement.SPAWN_PATHFIND_SURFACE_FACING: a format-3 battle ran its old arm.

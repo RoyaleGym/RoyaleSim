@@ -4409,7 +4409,7 @@ mod tests {
         areas_of(&hits, &[(0, HitPart::Shots, 0)], |t| t.index == 4, &mut areas);
         assert_eq!(areas, [0, 0, 0, 3, 3, 5, 6]);
         areas_of(&hits, &[(0, HitPart::Attacks, 1), (2, HitPart::Attacks, 2)], |t| t.index == 4, &mut areas);
-        assert_eq!(areas, [0, 0, 2, 3, 3, 5, 6], "two attackers' areas");
+        assert_eq!(areas, [0, 0, 2, 2, 2, 5, 6], "two attackers' areas: the second's shares begin with its turn");
         // the unit in slot 6 was made before the one in slot 3
         let mut d = DamageBuffer::default();
         d.begin_part(HitPart::Shots);

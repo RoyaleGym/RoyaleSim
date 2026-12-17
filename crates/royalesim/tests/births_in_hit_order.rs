@@ -9,7 +9,8 @@
 //!
 //! WHAT IS PINNED:
 //!   1. the recorded case: the sixteen of a red Evo Skeleton Army on their recorded points, ten ticks into their deploy, six
-//!      soldiers dying on one tick beside a blue Ice Wizard. Five of the six Spectrals stand on their recorded first points (the
+//!      soldiers dying on one tick beside a blue Ice Wizard. Five of the six Spectrals stand on their recorded first points, one of
+//!      them past two nodes of its route that two of the dead cover (pathfinding.AVOIDANCE_DROPS; one drop puts it 6 off) (the
 //!      sixth, its soldier on the arena's edge, is placed by another rule). Under the older arms two of the five stand elsewhere;
 //!   2. a blue Tombstone and a red Knight 1,500 from it, both at 1 hitpoint, shot dead on one tick: the Tombstone first, its
 //!      Skeletons take the Knight and are pushed by him; the Knight first, they take him in neither way, and he turns them;
@@ -19,6 +20,7 @@
 //!   4. the arms' ledger names, the shipped values, and that the 16.402 table plays the older arms.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test births_in_hit_order`):
+//!   * `second_drop_kept` -- an avoidance scan drops one node at the most: (1) goes red.
 //!   * `spectral_dead_movers` -- the dead are walkers to the avoidance vote: (1) goes red.
 //!   * `newborn_ignores_hit_order` -- every one of the tick's dead is dead to every newborn: (2) goes red.
 //!   * `drain_lands_with_the_hits` -- a building's own drain kills it after the tick's attacks, and after its wave: (6) goes red.
@@ -128,10 +130,24 @@ fn five_spectrals_stand_on_their_recorded_points_beside_the_ticks_dead() {
     assert_eq!(old.iter().zip(BORN).filter(|(a, b)| *a != b).count(), 2, "the older arms: {old:?}");
 }
 
+/// pathfinding.AVOIDANCE_DROPS = client16635_one_an_obstacle: its name, the shipped value and the tables it acts on.
+#[test]
+fn each_dead_soldier_drops_the_node_it_covers_on_the_tables_of_client_16635_and_newer() {
+    use royalesim::state::AvoidanceDrops;
+    assert_eq!(AvoidanceDrops::from_calibration_name("client16635_one_an_obstacle"), Some(AvoidanceDrops::Client16635OneAnObstacle));
+    assert_eq!(AvoidanceDrops::from_calibration_name("one_a_scan"), Some(AvoidanceDrops::OneAScan));
+    let mut c = Calib::shipped();
+    assert!(c.avoidance_drops == AvoidanceDrops::Client16635OneAnObstacle && c.each_obstacle_drops());
+    for older in [CardTable::Client15535, CardTable::Client160402017Install] {
+        c.card_table = older;
+        assert!(!c.each_obstacle_drops(), "{older:?}");
+    }
+}
+
 /// One Skeleton of the Tombstone on its first frame: its point, the way it faces and its avoidance offset.
 type Born = ((i32, i32), Vec2, i32);
 
-/// A blue Tombstone at (9000, 12000) and a red Knight at (9000, 13500), each shot dead on the next tick, the first shot first.
+/// A blue Tombstone at (9000, 12000) and a red Knight at (9600, 13500), each shot dead on the next tick, the first shot first.
 fn tombstone_and_knight(new: bool, tombstone_first: bool) -> Vec<Born> {
     let mut s = BattleState::new(3, cfg_with(new));
     past_deploy_lockout(&mut s);
@@ -152,19 +168,22 @@ fn tombstone_and_knight(new: bool, tombstone_first: bool) -> Vec<Born> {
     s.tick();
     assert!(s.entity(tomb).is_none() && s.entity(knight).is_none(), "the scene drifted: both die on the tick");
     let born: Vec<Born> = s.entities().filter(|e| e.card == "Skeleton" && !before.contains(&e.id)).map(|e| ((e.pos.x / K, e.pos.y / K), e.facing, e.avoid_offset)).collect();
-    assert_eq!(born.len(), 4, "the scene drifted: four Skeletons");
+    assert_eq!(born.len(), 5, "the scene drifted: a wave's Skeleton and the death's four");
     born
 }
 
 /// (2), (3) Plant: newborn_ignores_hit_order.
 #[test]
 fn a_death_spawn_meets_the_living_that_a_later_hit_kills_and_the_dead_of_an_earlier_one() {
-    let first = tombstone_and_knight(true, true);
-    let after = tombstone_and_knight(true, false);
-    assert!(first != after, "the Tombstone first: {first:?}; the Knight first: {after:?}");
-    // alive, he is their target and pushes them; dead, he is neither
-    assert!(first.iter().all(|b| b.1.y > 0) && after.iter().any(|b| b.2 != 0), "the Tombstone first: {first:?}; the Knight first: {after:?}");
-    assert_eq!(tombstone_and_knight(false, true), tombstone_and_knight(false, false), "the older arms read no order");
+    let seen = |new: bool, tombstone_first: bool| -> Vec<((i32, i32), i32)> { tombstone_and_knight(new, tombstone_first).iter().map(|b| (b.0, b.2)).collect() };
+    // The Skeleton of the Tombstone's wave, made before the two hits, then the four its death leaves. Alive, the Knight is their
+    // target and pushes them; dead, he is neither, and turns them.
+    let (met, turned) = (((8850, 13500), 0), ((8960, 13580), -190));
+    assert_eq!(seen(true, true), vec![met; 5], "the Tombstone's hit first");
+    assert_eq!(seen(true, false), [vec![met], vec![turned; 4]].concat(), "the Knight's hit first");
+    let old = seen(false, true);
+    assert_eq!(old[1..], vec![turned; 4], "the older arms");
+    assert_eq!(old, seen(false, false), "the older arms read no order");
 }
 
 /// A blue Tombstone at (9000, 12000) and a blue Knight put down after it, 700 from it, both killed by one red Zap: the
