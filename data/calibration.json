@@ -5628,6 +5628,17 @@
     }
   },
   "knockback": {
+    "RELOCATION": {
+      "value": "client16635_one_routine",
+      "status": "measured",
+      "candidates": ["per_site", "client16635_one_routine"],
+      "confidence": "HIGH for client16635_one_routine on client 16.635 (2026-12-17, recorded battles): 9 of 9 knockbacks that ran past x 250 or 17750 on the corner cells, the older reading wrong on all of them; the two dash ends on water where the two rules part; and the reference engine, exact on 440 of 450 of those battles.",
+      "provenance": "client16635_one_routine: MEASURED on client 16.635. A Firecracker thrown back by her own shot along the river's bank read x 250 where the engine had 105; a Bandit whose dash ended on the river at (5451, 15875) stood on (5201, 14625), not (4201, 15625), her heading still the dash's. The corner cells are the ones no card may be put down on (arena.json's NO_DEPLOY bit, which marks the King's block too); a unit knocked along them is held 250 inside on every tick of the knock while its speed is above 0.",
+      "meaning": "Where a unit is put back. per_site: a ladder tick moves a ground unit off water by the octagonal rule; a dash's end, a dash chain's hop and a Skeleton King's copy go by arena.rs nearest_land_grid. client16635_one_routine (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as per_site): all go through move16402.rs nearest_land. A ladder tick asks it, after its contact scan, on water, on a NO_DEPLOY cell and off the arena; a dash's end (a hop's, a timed jump's blow) on a water cell; a copy's drawn point always. A dash's heading is then the one toward its goal.",
+      "promotion_rules": "",
+      "open": "A hovering unit on a ladder over water (the one rule is taken: it is left there).",
+      "engine": "arena.rs relocated; state.rs phase_path16402_for (the ladder, the dash, the dash chain) and soul_landing, selected by Calib::one_relocation; tests/relocation.rs."
+    },
     "PINGPONG_WAIT_RESET": {
       "value": "client16402_wait_kept",
       "status": "measured",

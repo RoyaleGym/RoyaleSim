@@ -22,6 +22,7 @@ Files ported from, and where the adapted code lives in this repository:
 - `core/src/main/java/org/crforge/core/battle/unit/GroundToAirRun.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/TauntRun.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/combat/AreaDamage.java`: `crates/royalesim/src/spell.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/grid/Relocation.java`: `crates/royalesim/src/arena.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/index/SegmentTests.java`: `crates/royalesim/src/combat.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/math/FixedMath.java`: `crates/royalesim/src/spell.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/move/AlignedStaticCheck.java`: `crates/royalesim/src/move16402.rs`

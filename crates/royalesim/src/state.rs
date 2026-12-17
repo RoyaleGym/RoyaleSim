@@ -2465,6 +2465,10 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "aligned_static_push_default")]
     pub aligned_static_push: AlignedStaticPush,
+    /// knockback.RELOCATION (where a unit is put that a knockback, a dash or a Skeleton King's draw leaves on a cell it
+    /// may not stand on). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "relocation_default")]
+    pub relocation: Relocation,
     /// pathfinding.PLAN_ON_NEW_TARGET (when a unit that takes a new target plans its route to it). Added after
     /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "plan_on_new_target_default")]
@@ -3031,6 +3035,12 @@ impl Calib {
     #[inline]
     pub fn plans_at_the_take(&self) -> bool {
         self.plan_on_new_target == PlanOnNewTarget::Client16635AtTheTake && self.card_table.follows_client_16635()
+    }
+
+    /// Is every unit off its ground put back by one routine (knockback.RELOCATION = client16635_one_routine)?
+    #[inline]
+    pub fn one_relocation(&self) -> bool {
+        self.relocation == Relocation::Client16635OneRoutine && self.card_table.follows_client_16635()
     }
 
     /// spawner.HERO_TOMB_EMISSION_NUDGE is that push fitted on one case: a Hero Tombstone and its dummy stand on one point, in line
@@ -4065,6 +4075,9 @@ fn dismount_first_update_default() -> DismountFirstUpdate {
 }
 fn aligned_static_push_default() -> AlignedStaticPush {
     AlignedStaticPush::OneAxis
+}
+fn relocation_default() -> Relocation {
+    Relocation::PerSite
 }
 fn plan_on_new_target_default() -> PlanOnNewTarget {
     PlanOnNewTarget::InTheMove
@@ -5501,6 +5514,21 @@ calib_enum!(
         /// Measured on client 16.635 (recorded battles): a first goal equal to the held one kept the segment in 32 of 32,
         /// another one in 0 of 11.
         Client16635AtTheTake = "client16635_at_the_take",
+    }
+);
+calib_enum!(
+    /// knockback.RELOCATION -- where a unit is put that a knockback, a dash or a Skeleton King's draw leaves on a cell it
+    /// may not stand on.
+    Relocation {
+        /// The engine before 0.1.73: a knocked unit is moved off water alone; a dash's end, and a Skeleton King's copy,
+        /// to the nearest point of their own offset in the cell by straight distance, ties toward -x.
+        PerSite = "per_site",
+        /// One routine (move16402.rs `nearest_land`): held to 250 inside the arena, then, off water, the point + (250 +
+        /// 500 i, 250 + 500 k) of the least octagonal length, rows from the lowest, columns from the left, the first on a
+        /// tie. A knocked unit goes through it on every cell it may not stand on, the arena's corner cells included; a
+        /// dash's end on water alone, and it keeps the dash's heading. Measured on client 16.635 (recorded battles): 9 of
+        /// 9 knockbacks at the edge, and the dash ends that tell.
+        Client16635OneRoutine = "client16635_one_routine",
     }
 );
 calib_enum!(
@@ -15093,6 +15121,7 @@ impl Calib {
             death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
             dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
             aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
+            relocation: pick(&v, &["knockback", "RELOCATION", "value"], Relocation::from_calibration_name)?,
             plan_on_new_target: pick(&v, &["pathfinding", "PLAN_ON_NEW_TARGET", "value"], PlanOnNewTarget::from_calibration_name)?,
             held_first_tick_route: pick(&v, &["movement", "HELD_FIRST_TICK_ROUTE", "value"], HeldFirstTickRoute::from_calibration_name)?,
             blocker_states: pick(&v, &["movement", "BLOCKER_STATES", "value"], BlockerStates::from_calibration_name)?,
@@ -31412,7 +31441,9 @@ impl BattleState {
         let grid = !flying && !self.cfg.arena.is_passable_ground(q);
         #[cfg(clash_plant = "souls_axis_eject")]
         let grid = false; // PLANT (regression): the scheduled spawn rule (shipped: kept on the water).
-        if grid {
+        if grid && self.cfg.calib.one_relocation() {
+            self.cfg.arena.relocated(q) // knockback.RELOCATION = client16635_one_routine
+        } else if grid {
             self.cfg.arena.nearest_land_grid(q, team).unwrap_or(q)
         } else {
             self.scheduled_point(team, to, crate::card::SpawnOffset::Relative { x: 0, y: 0 }, flying)
@@ -34858,7 +34889,21 @@ impl BattleState {
             // arena.json marks LANE_LEFT, LANE_RIGHT, NO_DEPLOY and WATER, and none of
             // them blocks a unit from STANDING where it already is; only the water bit is
             // tested here (knockback.WATER_RESOLUTION not_modelled)
-            let blocked_mask: u8 = 0;
+            // knockback.RELOCATION = client16635_one_routine: the cells no card may be put down on are none a knocked unit stands on.
+            // PLANT (regression) pushback_end_unclamped: the new arm still tests water alone.
+            let one_routine = calib.one_relocation();
+            let blocked_mask: u8 = if one_routine && !cfg!(clash_plant = "pushback_end_unclamped") { arena.bit_no_deploy } else { 0 };
+            // Where a dash that ends on `p` (native) leaves its ground unit.
+            // PLANT (regression) dash_water_straight: the new arm still takes the nearest point by straight distance.
+            let dash_lands = |p: (i32, i32), team: Team| -> (i32, i32) {
+                let at = Vec2::new(p.0 * K, p.1 * K);
+                let q = if one_routine && !cfg!(clash_plant = "dash_water_straight") {
+                    if arena.on_water_cell(at) { arena.relocated(at) } else { at }
+                } else {
+                    arena.nearest_land_grid(at, team).unwrap_or(at)
+                };
+                (q.x / K, q.y / K)
+            };
             let mut scratch: Vec<usize> = Vec::new();
             // THE UPDATE ORDER IS CREATION ORDER: on every frame pair of the live
             // corpus the units move in the order they were spawned (calibration
@@ -35253,7 +35298,7 @@ impl BattleState {
                         // the nearest land first (knockback.WATER_RESOLUTION =
                         // eject_to_nearest_land)
                         let (x, y) = (bodies[i].x, bodies[i].y);
-                        if !flying && move16402::blocked_or_water(x, y, arena.cols, arena.rows, arena.bit_water, blocked_mask, cell_bits) {
+                        if !flying && !(one_routine && self.cfg.cards.get(e.card[i]).hovering) && move16402::blocked_or_water(x, y, arena.cols, arena.rows, arena.bit_water, blocked_mask, cell_bits) {
                             let (nx, ny) = move16402::nearest_land(x, y, arena.cols, arena.rows, is_water);
                             bodies[i].x = nx;
                             bodies[i].y = ny;
@@ -35772,6 +35817,8 @@ impl BattleState {
                         let ti = t.index as usize;
                         let dash_offset = run_down(&mut offsets[i], &mut bodies[i]);
                         let mut p = actor;
+                        // where the hop itself ended, before it was put on land
+                        let mut flown = actor;
                         let mut left = speed;
                         let mut landed = false;
                         while left > 0 {
@@ -35803,13 +35850,14 @@ impl BattleState {
                         // -delay40-s0 t225, a step ending on land, kept).
                         #[cfg(not(clash_plant = "chain_hop_ends_on_water"))]
                         if (landed || chain_target_doomed[i]) && !e.flying[i] {
-                            if let Some(q) = self.cfg.arena.nearest_land_grid(Vec2::new(p.0 * K, p.1 * K), e.team[i]) {
-                                p = (q.x / K, q.y / K);
-                            }
+                            flown = p;
+                            p = dash_lands(p, e.team[i]);
                         }
                         #[cfg(clash_plant = "chain_hop_ends_on_water")]
-                        let _ = (landed, &chain_target_doomed); // PLANT (regression): the hop's end stays over the water.
-                        let mut v = (p.0 - actor.0, p.1 - actor.1);
+                        let _ = (landed, &chain_target_doomed, &mut flown); // PLANT (regression): the hop's end stays over the water.
+                        // (knockback.RELOCATION = client16635_one_routine: the heading of the hop, not of where it was put)
+                        let end = if one_routine && flown != actor { flown } else { p };
+                        let mut v = (end.0 - actor.0, end.1 - actor.1);
                         if move16402::normalize_to(&mut v, 256) != 0 {
                             facing[i] = Vec2::new(v.0, v.1);
                             bodies[i].dir = v;
@@ -36105,17 +36153,17 @@ impl BattleState {
                         // from there.
                         // Under combat.TIMED_JUMP_BLOW_STOP = client15535_stops_at_blow the blow's tick ends the motion, and
                         // puts it on land then (sp-form-MegaKnight-evo-s0 t1041).
+                        // Under knockback.RELOCATION = client16635_one_routine it keeps the dash's heading.
+                        let flown = p;
                         #[cfg(not(clash_plant = "dash_ends_on_water"))]
                         if (ended || blow_stop) && !flying {
-                            let at = Vec2::new(p.0 * K, p.1 * K);
-                            if let Some(q) = self.cfg.arena.nearest_land_grid(at, e.team[i]) {
-                                p = (q.x / K, q.y / K);
-                                if blow_stop {
-                                    dash_goal[i] = q;
-                                }
+                            p = dash_lands(p, e.team[i]);
+                            if blow_stop {
+                                dash_goal[i] = Vec2::new(p.0 * K, p.1 * K);
                             }
                         }
-                        let mut v = (p.0 - actor.0, p.1 - actor.1);
+                        let end = if one_routine { flown } else { p };
+                        let mut v = (end.0 - actor.0, end.1 - actor.1);
                         if move16402::normalize_to(&mut v, 256) != 0 {
                             facing[i] = Vec2::new(v.0, v.1);
                             bodies[i].dir = v;
@@ -52387,6 +52435,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, collision.ALIGNED_STATIC_PUSH (RoyaleSim 0.1.73): Calib gained aligned_static_push (serde default the old arm,
 ///    one_axis), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, knockback.RELOCATION (RoyaleSim 0.1.73): Calib gained relocation (serde default the old arm,
+///    per_site), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, pathfinding.PLAN_ON_NEW_TARGET (RoyaleSim 0.1.73): Calib gained plan_on_new_target (serde default the old arm,
 ///    in_the_move), WarpBoard gained attack_routes (serde default empty, saved and hashed only when not empty, which only the new
 ///    arm fills). migrate_v3 runs a migrated battle at the old arm.
@@ -53629,6 +53679,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // collision.ALIGNED_STATIC_PUSH: a format-3 battle ran its old arm.
     sh.insert("aligned_static_push".into(), serde_json::to_value(AlignedStaticPush::OneAxis).map_err(|e| e.to_string())?);
+    // knockback.RELOCATION: a format-3 battle ran its old arm.
+    sh.insert("relocation".into(), serde_json::to_value(Relocation::PerSite).map_err(|e| e.to_string())?);
     // pathfinding.PLAN_ON_NEW_TARGET: a format-3 battle ran its old arm.
     sh.insert("plan_on_new_target".into(), serde_json::to_value(PlanOnNewTarget::InTheMove).map_err(|e| e.to_string())?);
     // movement.HELD_FIRST_TICK_ROUTE: a format-3 battle ran its old arm.
