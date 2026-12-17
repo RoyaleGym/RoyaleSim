@@ -2904,6 +2904,8 @@ impl Calib {
                 *arm = before;
             }
         }
+        keep(&mut self.release_water_point, ReleaseWaterPoint::Client16635XPlus1, ReleaseWaterPoint::Client16635KeptOnWater);
+        keep(&mut self.spawn_point_inset, SpawnPointInset::Client16635Inset250, SpawnPointInset::EachPathsOwn);
         keep(&mut self.spawn_speed_read, SpawnSpeedRead::Client16635IntervalStartOfTick, SpawnSpeedRead::Client16635EndOfTick);
         keep(&mut self.spawner_hit_hold_start, SpawnerHitHoldStart::Client16635OneMoreStep, SpawnerHitHoldStart::HoldsAtOnce);
         keep(&mut self.ice_release_spawner, IceReleaseSpawner::Client16635RowsHeld, IceReleaseSpawner::Runs);
