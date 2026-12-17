@@ -2572,6 +2572,10 @@ pub struct Calib {
     /// the default is the old arm, progress_and_load_sum, what a battle saved before it ran.
     #[serde(default = "lost_target_shot_entry_default")]
     pub lost_target_shot_entry: LostTargetShotEntry,
+    /// rider.MOUNT_HOLD (what a stun on a mount does to its attached riders). Added after SNAPSHOT_FORMAT 20; the default is the old
+    /// arm, mount_alone, what a battle saved before it ran.
+    #[serde(default = "mount_hold_default")]
+    pub mount_hold: MountHold,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2938,6 +2942,17 @@ impl Calib {
         let on = self.lost_target_shot_entry == LostTargetShotEntry::Client16635FlagAtEntry && self.card_table.follows_client_16635();
         #[cfg(clash_plant = "lost_shot_by_sum")]
         let on = false; // PLANT (regression): the new arm still reads the sum on the loss frame.
+        on
+    }
+
+    /// Does a stun that lands on a mount land on its attached riders too (rider.MOUNT_HOLD = client16635_held_with_mount on a table of
+    /// client 16.635 or a newer one; `BattleState::apply_effects`, `land_reflect_stun`)?
+    #[inline]
+    pub fn riders_held_with_mount(&self) -> bool {
+        #[cfg(not(clash_plant = "rider_clock_runs_on"))]
+        let on = self.mount_hold == MountHold::Client16635HeldWithMount && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "rider_clock_runs_on")]
+        let on = false; // PLANT (regression): the new arm still holds the mount alone.
         on
     }
 
@@ -4119,6 +4134,10 @@ fn doomed_lethal_test_default() -> DoomedLethalTest {
 
 fn lost_target_shot_entry_default() -> LostTargetShotEntry {
     LostTargetShotEntry::ProgressAndLoadSum
+}
+
+fn mount_hold_default() -> MountHold {
+    MountHold::MountAlone
 }
 
 fn instant_hit_default() -> InstantHit {
@@ -13965,6 +13984,20 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// rider.MOUNT_HOLD -- what a stun on a mount does to its attached riders (entity.rs `attached_to`; state.rs `apply_effects`,
+    /// `land_reflect_stun`).
+    MountHold {
+        /// The engine's to RoyaleSim 0.1.72: a stun on the mount stops an attached rider's progress (rider.MOUNT_BUFFS_ON_CLOCK) and
+        /// nothing else of it.
+        MountAlone = "mount_alone",
+        /// Clients 16.635 and 17.456 (seven recorded mounts held with a rider on them, and the reference engine, which hands every
+        /// buff on a mount to its riders): the rider is stunned with its mount, as a unit the same stun struck would be: one more
+        /// step of its load timer on the tick after a hit, then its timer, its progress and its post-kill wait stand and it holds no
+        /// target to the release.
+        Client16635HeldWithMount = "client16635_held_with_mount",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -14882,6 +14915,7 @@ impl Calib {
             dash_end_load: pick(&v, &["combat", "DASH_END_LOAD", "value"], DashEndLoad::from_calibration_name)?,
             doomed_lethal_test: pick(&v, &["targeting", "DOOMED_LETHAL_TEST", "value"], DoomedLethalTest::from_calibration_name)?,
             lost_target_shot_entry: pick(&v, &["combat", "LOST_TARGET_SHOT_ENTRY", "value"], LostTargetShotEntry::from_calibration_name)?,
+            mount_hold: pick(&v, &["rider", "MOUNT_HOLD", "value"], MountHold::from_calibration_name)?,
             instant_hit: pick(&v, &["combat", "INSTANT_HIT", "value"], InstantHit::from_calibration_name)?,
             special_lost_target: pick(&v, &["combat", "SPECIAL_LOST_TARGET", "value"], SpecialLostTarget::from_calibration_name)?,
             hook_drag_aim: pick(&v, &["combat", "HOOK_DRAG_AIM", "value"], HookDragAim::from_calibration_name)?,
@@ -18709,6 +18743,18 @@ fn land_reflect_stun(e: &mut Entities, cards: &CardDb, c: &Calib, a: usize, ms: 
     if visits {
         e.load_hold[a] = 3;
     }
+    // rider.MOUNT_HOLD = client16635_held_with_mount: and on the riders it carries.
+    if c.riders_held_with_mount() {
+        for r in riders_of(e, a) {
+            land_reflect_stun(e, cards, c, r, ms);
+        }
+    }
+}
+
+/// The attached riders of the unit in slot `m` (entity.rs `attached_to`), in slot order; empty for a unit that carries none.
+fn riders_of(e: &Entities, m: usize) -> Vec<usize> {
+    let id = e.id_of(m);
+    (0..e.capacity()).filter(|&r| e.alive[r] && e.attached_to[r] == Some(id)).collect()
 }
 
 /// spawner.LIFE_STATE_WAKE_REACH = range_plus_radii_buildings_plus_228: how much further than a troop an enemy building
@@ -40183,6 +40229,22 @@ impl BattleState {
                 stun_area[i] = true;
             }
         }
+        // rider.MOUNT_HOLD = client16635_held_with_mount: a stun on a mount lands on its attached riders too, a hit's as a hit's.
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/BuffComponent.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // (BuffComponent.handOver; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        if c.riders_held_with_mount() && stun_new.iter().any(|&ms| ms > 0) {
+            for r in 0..cap {
+                let Some(m) = self.ents.attached_to[r].filter(|m| self.ents.alive[r] && self.ents.is_alive(*m)).map(|m| m.index as usize) else { continue };
+                if stun_new[m] > stun_new[r] {
+                    stun_new[r] = stun_new[m];
+                    stun_area[r] = stun_area[m];
+                    if track {
+                        hit_hold[r] = hit_hold[m];
+                        area_hold[r] = area_hold[m];
+                    }
+                }
+            }
+        }
         for (i, &ms) in stun_new.iter().enumerate() {
             if ms <= 0 {
                 continue;
@@ -51762,6 +51824,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, combat.LOST_TARGET_SHOT_ENTRY (RoyaleSim 0.1.73): Calib gained lost_target_shot_entry (serde default the old arm,
 ///    progress_and_load_sum), Entities gained entry_loaded (serde default empty, sized on load, set only under the new arm, hashed only
 ///    when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, rider.MOUNT_HOLD (RoyaleSim 0.1.73): Calib gained mount_hold (serde default the old arm, mount_alone), no new state
+///    (a held rider carries the hold's own columns), so a blob saved before it deserializes and runs as it did. migrate_v3 runs a
+///    migrated battle at the old arm.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
@@ -52494,6 +52559,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("doomed_lethal_test".into(), serde_json::to_value(DoomedLethalTest::HitpointsAndShield).map_err(|e| e.to_string())?);
     // combat.LOST_TARGET_SHOT_ENTRY: a format-3 battle ran its old arm.
     sh.insert("lost_target_shot_entry".into(), serde_json::to_value(LostTargetShotEntry::ProgressAndLoadSum).map_err(|e| e.to_string())?);
+    // rider.MOUNT_HOLD: a format-3 battle ran its old arm.
+    sh.insert("mount_hold".into(), serde_json::to_value(MountHold::MountAlone).map_err(|e| e.to_string())?);
     // combat.INSTANT_HIT: a format-3 battle ran its old arm.
     sh.insert("instant_hit".into(), serde_json::to_value(InstantHit::OneTickShort).map_err(|e| e.to_string())?);
     // combat.SPECIAL_LOST_TARGET: a format-3 battle ran its old arm.

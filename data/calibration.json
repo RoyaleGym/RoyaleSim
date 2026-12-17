@@ -9330,6 +9330,16 @@
       "promotion_rules": "client16635_mount_buffs SHIPS for clients 16.402 and 16.635 since parity r96 (2026-11-18).",
       "engine": "combat.rs attack_step_progress, entity.rs clock_buffed, selected by Calib::mount_buffs_on_clock; tests/rider.rs."
     },
+    "MOUNT_HOLD": {
+      "value": "client16635_held_with_mount",
+      "candidates": ["mount_alone", "client16635_held_with_mount"],
+      "status": "measured",
+      "confidence": "HIGH for client16635_held_with_mount on clients 16.635 and 17.456: every one of seven recorded Ram Riders and Goblin Giants whose mount was stunned or frozen with a timer of its rider running reads it (the rider's load timer one step further on the tick after a hit's stun and then the same value to the release; its wait after a kill resumed where it stood; no target through the hold), and the reference engine hands a mount's buffs to its riders. Shipped in RoyaleSim 0.1.73 for the tables of client 16.635 and newer.",
+      "provenance": "MEASURED on recorded battles: a Ram Rider's rider kept a load timer of 550 through her ram's stun, where the engine ran it out and threw at once on the release; another kept a load timer of 150 at a progress of 2590; two Goblin Giants' Spear Goblins the same; a rider in her wait after a kill took her next target only after the rest of the wait. The reference engine applies each buff that lands on a unit with riders to each of them, for the same time and from the same source.",
+      "meaning": "mount_alone: a stunned mount's rider steps its progress by nothing, its load timer and its post-kill wait run on and it keeps or takes a target. client16635_held_with_mount: the stun lands on the attached rider as well, for the same time and as a hit's or an area's as it is the mount's; everything a stun does to a unit it does to the rider. It acts on the tables of client 16.635 and newer (Calib::riders_held_with_mount).",
+      "open": "A mount a Hero Ice Wizard's cube holds: its rider's clocks are the cube's, unread.",
+      "engine": "state.rs apply_effects, land_reflect_stun, riders_of, selected by Calib::riders_held_with_mount (plant rider_clock_runs_on); tests/rider.rs."
+    },
     "OFFSET_FACING": {
       "value": "client16635_after_attack",
       "status": "measured",

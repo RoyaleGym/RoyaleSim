@@ -50,6 +50,8 @@
 //!   * `save_drops_rider_link` -- a save loses the rider's mount: (10) goes red.
 //!   * `rider_mount_buffs_unread` -- rider.MOUNT_BUFFS_ON_CLOCK = client16635_mount_buffs reads the rider's own buffs alone:
 //!     `under_client16635_mount_buffs_a_slow_on_the_ram_slows_the_riders_clock` goes red.
+//!   * `rider_clock_runs_on` -- rider.MOUNT_HOLD = client16635_held_with_mount holds the Ram alone:
+//!     `a_stunned_rams_rider_is_held_with_it` goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -57,7 +59,7 @@ use common::*;
 use royalesim::card::{CardDb, CardSource};
 use royalesim::entity::AttackPhase;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, DeprioritizedTargetBuff, EntityView, MountBuffsOnClock, RiderDeploy, RiderTargetable};
+use royalesim::state::{BattleConfig, BattleState, DeprioritizedTargetBuff, EntityView, MountBuffsOnClock, RiderDeploy, RiderTargetable, MountHold};
 use royalesim::{EntityId, Team};
 
 /// The level of the measured battle.
@@ -552,4 +554,54 @@ fn the_shipped_arm_is_client16635_mount_buffs() {
         royalesim::state::MountBuffsOnClock::Client16635MountBuffs
     );
     assert_eq!(config().calib.mount_buffs_on_clock, royalesim::state::MountBuffsOnClock::Client16635MountBuffs);
+}
+
+/// The standing scene under rider.MOUNT_HOLD = `arm` with the 16.635 table's arms, a red Zappy far away: once the rider has thrown a
+/// bola and her load timer reads 550, the Zappy's shot lands on the Ram. From the tick it lands on: the rider's (load timer, attack
+/// progress, whether she holds a target), and how many ticks the Ram stood stunned.
+fn held_ram(arm: MountHold) -> (Vec<(i32, i32, bool)>, usize) {
+    let mut c = cfg();
+    c.calib.mount_hold = arm;
+    under_16635(&mut c);
+    let (mut s, ram, rider) = standing(c, &[("Musketeer", (900, 2400))]);
+    let zappy = s.scenario_spawn_now(Team::Red, "MiniSparkys", Vec2::new(17000 * K, 31000 * K), None).expect("a red Zappy");
+    let mut thrown = false;
+    for _ in 0..300 {
+        s.tick();
+        let e = s.entity(rider).expect("the rider lives");
+        thrown |= e.attack_phase == AttackPhase::Cooldown;
+        if thrown && e.attack_load_ms == 550 {
+            let p = s.entity(ram).expect("the Ram").pos;
+            s.scenario_projectile_in_flight(zappy, Some(ram), p, p).expect("its shot");
+            for _ in 0..4 {
+                s.tick();
+                if s.entity(ram).expect("the Ram").stun_ms > 0 {
+                    break;
+                }
+            }
+            let (mut out, mut held) = (Vec::new(), 0);
+            for _ in 0..20 {
+                let e = s.entity(rider).expect("the rider lives");
+                out.push((e.attack_load_ms, e.attack_ms, e.target.is_some()));
+                held += usize::from(s.entity(ram).expect("the Ram").stun_ms > 0);
+                s.tick();
+            }
+            assert!(held >= 8, "the scene drifted: the Ram was not stunned");
+            return (out, held);
+        }
+    }
+    panic!("the scene drifted: the rider never threw");
+}
+
+/// rider.MOUNT_HOLD = client16635_held_with_mount (recorded battles of clients 16.635 and 17.456): the rider's load timer steps once
+/// more on the tick after the hit, then it and her progress stand with the Ram and she holds no target. Plant: rider_clock_runs_on.
+#[test]
+fn a_stunned_rams_rider_is_held_with_it() {
+    let (new, held) = held_ram(MountHold::Client16635HeldWithMount);
+    let (load, ms, _) = new[0];
+    assert!(new[1..held].iter().all(|x| *x == (load - 50, ms, false)), "held {held} ticks: {new:?}");
+    let (old, _) = held_ram(MountHold::MountAlone);
+    assert!(old[held - 1].0 <= load - 50 * (held as i32 - 1) || old[held - 1].0 == 0, "mount_alone: her timer runs on: {old:?}");
+    assert!(old[1..held].iter().any(|x| x.2), "mount_alone: she keeps or takes a target: {old:?}");
+    assert_eq!(royalesim::state::Calib::shipped().mount_hold, MountHold::Client16635HeldWithMount);
 }
