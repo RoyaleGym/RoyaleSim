@@ -40,6 +40,14 @@ pub fn config() -> BattleConfig {
     BattleConfig::with_cards(cards())
 }
 
+/// CLIENT 16.635'S ARMS ON `cfg`'S OWN CARDS: cards.CARD_TABLE names the 16.635 table, which the arms shipped from that
+/// client's battles ask for (`CardTable::follows_client_16635`; on the 15.535.29 table, `config`'s, they play as the arms
+/// before them), while the battle runs the cards it was given. For a scene written on `config`'s cards whose subject is one
+/// of those arms. Such a battle must not be saved and loaded: the save would name a table it did not run.
+pub fn under_16635(cfg: &mut BattleConfig) {
+    cfg.calib.card_table = royalesim::state::CardTable::Client160635007Nov03;
+}
+
 /// THE 17.456 CLIENT'S CALIBRATION: the shipped ledger under `client_arms("17.456")`, its table (cards.CARD_TABLE =
 /// client172612006) and the pulse arm its per-hit buffs need (status.BUFF_PULSE_AMOUNT = per_pulse).
 pub fn calib_17456() -> royalesim::state::Calib {

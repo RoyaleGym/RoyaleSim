@@ -81,6 +81,7 @@ struct Run {
 fn scene(arm: LostTargetShot) -> Run {
     let mut cfg = config();
     cfg.calib.lost_target_shot = arm;
+    under_16635(&mut cfg);
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
     let mut s = BattleState::new(7, cfg);
@@ -173,13 +174,13 @@ fn client172612006_kept_point_fires_at_the_corpse_through_a_reused_slot() {
     let _ = old.knight;
 }
 
-/// (4) the arm reads by its ledger name, the old one still loads, and the shipped value is the old arm.
+/// (4) the arm reads by its ledger name, the old one still loads, and the ledger ships the new one.
 #[test]
-fn the_new_arm_reads_by_its_ledger_name_and_the_shipped_value_is_the_old_arm() {
+fn the_new_arm_reads_by_its_ledger_name_and_the_ledger_ships_it() {
     use royalesim::state::Calib;
     assert_eq!(LostTargetShot::from_calibration_name("client172612006_kept_point"), Some(NEW));
     assert_eq!(LostTargetShot::from_calibration_name("client16402_point_first_attack_fires"), Some(OLD));
-    assert_eq!(Calib::shipped().lost_target_shot, OLD, "the shipped value moved: this round adds an arm, it does not flip one");
+    assert_eq!(Calib::shipped().lost_target_shot, NEW, "the shipped value");
     let o: std::collections::BTreeMap<String, String> =
         [("combat.LOST_TARGET_SHOT".to_string(), "\"client172612006_kept_point\"".to_string())].into_iter().collect();
     let (c, _) = Calib::shipped_with_overrides(&o).expect("the new arm loads by override");

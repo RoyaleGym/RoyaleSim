@@ -2655,7 +2655,7 @@ impl Calib {
     /// Does the creation-tick update of a released unit (a death spawn, a scheduled area's, a spell's or a Skeleton
     /// King's released unit, the Hero Dark Prince's mount), a periodic emission and an Evo Skeletons copy leave out the
     /// units made during the tick after its walk began (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen on
-    /// the 17.456 client's tables, `CardTable::is_client_17456`)? Then `BattleState::first_update` hides them from its
+    /// a table of client 16.635 or a newer one, `CardTable::shares_17456_arms`)? Then `BattleState::first_update` hides them from its
     /// target pass and from both scans of its move step, and the tick's copies step apart: the reference engine
     /// registers a unit made inside a pass with its visit at once over the tick's index as its pre-pass built it, which
     /// holds none of the tick's newborns. Otherwise the update meets every unit on the board. On the older tables the
@@ -2663,7 +2663,7 @@ impl Calib {
     #[inline]
     pub fn first_update_hides_births(&self) -> bool {
         #[cfg(not(clash_plant = "first_update_sees_births"))]
-        let on = self.spawned_first_step == SpawnedFirstStep::Client172612006BirthsUnseen && self.card_table.is_client_17456();
+        let on = self.spawned_first_step == SpawnedFirstStep::Client172612006BirthsUnseen && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "first_update_sees_births")]
         let on = {
             let _ = self.spawned_first_step;
@@ -2673,8 +2673,8 @@ impl Calib {
     }
 
     /// Does a projectile troop in its attack hold its target past its keep reach only once its hit has started
-    /// (targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started on a table of the 17.456 client,
-    /// `CardTable::is_client_17456`)? Then, while its cycle has not passed its first tick (attack progress mod HitSpeed
+    /// (targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started on a table of client 16.635 or a newer one,
+    /// `CardTable::shares_17456_arms`)? Then, while its cycle has not passed its first tick (attack progress mod HitSpeed
     /// at most one tick), it keeps its target only within its keep reach and past it rescans (target.rs
     /// `holds_past_reach`), as targeting.TOWER_HOLD_HIT_STARTED lets a crown tower. Otherwise it holds to + 500 at
     /// every cycle position. On the older tables the arm plays as client_troop_in_attack.
@@ -2684,7 +2684,7 @@ impl Calib {
         let on = matches!(
             self.projectile_hold_scope,
             ProjectileHoldScope::Client172612006HitStarted | ProjectileHoldScope::Client172612006HitStartedBuildingsToo
-        ) && self.card_table.is_client_17456();
+        ) && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "troop_hold_ignores_hit_started")]
         let on = {
             let _ = self.projectile_hold_scope;
@@ -2694,90 +2694,140 @@ impl Calib {
     }
 
     /// Does a building that shoots hold its target past its keep reach only while it is in its attack with its hit started
-    /// (targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started_buildings_too on a table of the 17.456 client)? Idle,
+    /// (targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started_buildings_too on a table of client 16.635 or a newer one)? Idle,
     /// or on its cycle's first tick, it then rescans past its keep reach (target.rs `holds_past_reach`). Otherwise, and on
     /// the older tables, a building holds to + 500 on every tick. The crown towers keep targeting.TOWER_HOLD_HIT_STARTED.
     #[inline]
     pub fn building_hold_needs_hit_started(&self) -> bool {
         #[cfg(not(clash_plant = "building_holds_idle"))]
-        let on = self.projectile_hold_scope == ProjectileHoldScope::Client172612006HitStartedBuildingsToo && self.card_table.is_client_17456();
+        let on = self.projectile_hold_scope == ProjectileHoldScope::Client172612006HitStartedBuildingsToo && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "building_holds_idle")]
         let on = false; // PLANT (regression): the new arm's building still holds to + 500 on every tick.
         on
     }
 
     /// Does a Goblin Hut's pass leave out an enemy no attacker could take (spawner.LIFE_STATE_AIM_FILTER =
-    /// client172612006_acquirable on a table of the 17.456 client; `life_waker_edge`)?
+    /// client172612006_acquirable on a table of client 16.635 or a newer one; `life_waker_edge`)?
     #[inline]
     pub fn life_aim_acquirable_only(&self) -> bool {
-        self.life_state_aim_filter == LifeStateAimFilter::Client172612006Acquirable && self.card_table.is_client_17456()
+        self.life_state_aim_filter == LifeStateAimFilter::Client172612006Acquirable && self.card_table.shares_17456_arms()
     }
 
     /// Does a unit's splash reach an ordinary building by its square (combat.TROOP_SPLASH_BUILDING_REACH =
-    /// client172612006_square_strict on a table of the 17.456 client; combat.rs `splash_passing_sq`)?
+    /// client172612006_square_strict on a table of client 16.635 or a newer one; combat.rs `splash_passing_sq`)?
     #[inline]
     pub fn splash_building_square(&self) -> bool {
         #[cfg(not(clash_plant = "troop_splash_building_disc"))]
-        let on = self.troop_splash_building_reach == TroopSplashBuildingReach::Client172612006SquareStrict && self.card_table.is_client_17456();
+        let on = self.troop_splash_building_reach == TroopSplashBuildingReach::Client172612006SquareStrict && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "troop_splash_building_disc")]
         let on = false; // PLANT (regression): the new arm still reaches a building by the disc.
         on
     }
 
     /// Does an Evo Goblin Drill's building test its line on the shots flying at it too (hide.DRILL_PENDING_LINE =
-    /// client172612006_pending_damage_too on a table of the 17.456 client; `drill_pass`)?
+    /// client172612006_pending_damage_too on a table of client 16.635 or a newer one; `drill_pass`)?
     #[inline]
     pub fn drill_reads_pending(&self) -> bool {
         #[cfg(not(clash_plant = "drill_pending_unread"))]
-        let on = self.drill_pending_line == DrillPendingLine::Client172612006PendingDamageToo && self.card_table.is_client_17456();
+        let on = self.drill_pending_line == DrillPendingLine::Client172612006PendingDamageToo && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "drill_pending_unread")]
         let on = false; // PLANT (regression): the new arm's building is held until its hitpoints reach the line.
         on
     }
 
     /// Does a troop's scan pass over an ordinary building far behind it (targeting.SIGHT_CLIP_BEHIND =
-    /// client172612006_buildings_too on a table of the 17.456 client; target.rs `scan_with`)?
+    /// client172612006_buildings_too on a table of client 16.635 or a newer one; target.rs `scan_with`)?
     #[inline]
     pub fn sight_clips_buildings(&self) -> bool {
         #[cfg(not(clash_plant = "sight_clip_takes_buildings"))]
-        let on = self.sight_clip_behind == SightClipBehind::Client172612006BuildingsToo && self.card_table.is_client_17456();
+        let on = self.sight_clip_behind == SightClipBehind::Client172612006BuildingsToo && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "sight_clip_takes_buildings")]
         let on = false; // PLANT (regression): the new arm's troop still turns back for a building past the clip.
         on
     }
 
     /// Does the hit that ends a swing leave none under way, however far its step ran past it (combat.HIT_STARTED_FLAG =
-    /// client172612006_cleared_by_hit on a table of the 17.456 client; combat.rs `attack_step_progress`)?
+    /// client172612006_cleared_by_hit on a table of client 16.635 or a newer one; combat.rs `attack_step_progress`)?
     #[inline]
     pub fn hit_clears_started(&self) -> bool {
         #[cfg(not(clash_plant = "hit_overshoot_starts_swing"))]
-        let on = self.hit_started_flag == HitStartedFlag::Client172612006ClearedByHit && self.card_table.is_client_17456();
+        let on = self.hit_started_flag == HitStartedFlag::Client172612006ClearedByHit && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "hit_overshoot_starts_swing")]
         let on = false; // PLANT (regression): the new arm still reads a raged hit's overshoot as a swing under way.
         on
     }
 
     /// Does a unit in its attack lay its death ring along the heading its last attack tick turned it to
-    /// (spawner.DEATH_RING_DIRECTION = client172612006_start_of_tick on a table of the 17.456 client; `phase_reap`)?
+    /// (spawner.DEATH_RING_DIRECTION = client172612006_start_of_tick on a table of client 16.635 or a newer one; `phase_reap`)?
     #[inline]
     pub fn ring_keeps_attack_heading(&self) -> bool {
         #[cfg(not(clash_plant = "death_ring_from_moved_point"))]
-        let on = self.death_ring_direction == DeathRingDirection::Client172612006StartOfTick && self.card_table.is_client_17456();
+        let on = self.death_ring_direction == DeathRingDirection::Client172612006StartOfTick && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "death_ring_from_moved_point")]
         let on = false; // PLANT (regression): the new arm still reads the direction from the point the move left it on.
         on
     }
 
     /// Do the units left by a death a kamikaze's own hit caused see that kamikaze in their creation-tick target pass
-    /// (targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen on a table of the 17.456 client; `phase_reap`,
+    /// (targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen on a table of client 16.635 or a newer one; `phase_reap`,
     /// `materialise_released`)?
     #[inline]
     pub fn newborn_sees_kamikaze(&self) -> bool {
         #[cfg(not(clash_plant = "newborn_misses_kamikaze"))]
-        let on = self.newborn_first_target == NewbornFirstTarget::Client172612006KamikazeSeen && self.card_table.is_client_17456();
+        let on = self.newborn_first_target == NewbornFirstTarget::Client172612006KamikazeSeen && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "newborn_misses_kamikaze")]
         let on = false; // PLANT (regression): the new arm's newborn finds the kamikaze gone.
         on
+    }
+
+    /// THE ARMS SHIPPED FROM CLIENT 16.635'S BATTLES, ON AN OLDER TABLE (RoyaleSim 0.1.73): on the 15.535.29 and 16.402
+    /// tables (`CardTable::follows_client_16635` false) each of them plays as the arm its key shipped before, with the new
+    /// arm forced there by an override too, so those tables' battles do not move. Those clients were measured for the old
+    /// arms and showed nothing of the new ones. A battle is built with the result (`BattleState::try_new`), so every reader
+    /// of one of these fields sees the arm in force and asks for no table itself; the arms that keep a method of their own
+    /// (`first_update_hides_births` and those after it, through `CardTable::shares_17456_arms`) are gated there instead.
+    /// Any other value of a key is left as it is. A save keeps the calibration it was written with.
+    pub fn older_tables_keep_their_arms(&mut self) {
+        if self.card_table.follows_client_16635() {
+            return;
+        }
+        fn keep<T: PartialEq>(arm: &mut T, shipped: T, before: T) {
+            if *arm == shipped {
+                *arm = before;
+            }
+        }
+        keep(&mut self.replan_drop_segment, ReplanDropSegment::Client172612006FrozenAtPlan, ReplanDropSegment::FrozenAtStep);
+        keep(&mut self.scheduled_unit_first_update, ScheduledUnitFirstUpdate::Client172612006StartOfTick, ScheduledUnitFirstUpdate::ClientCreationTick);
+        keep(&mut self.first_step_dying_contact, FirstStepDyingContact::Client172612006ReapDeadPush, FirstStepDyingContact::Client15535AvoidanceOnly);
+        keep(&mut self.life_state_aim_on_hold, LifeStateAimOnHold::Client172612006Lost, LifeStateAimOnHold::Kept);
+        keep(&mut self.ice_release_load_timer, IceReleaseLoadTimer::Client16635HeldNextTick, IceReleaseLoadTimer::Runs);
+        keep(&mut self.ice_release_walk, IceReleaseWalk::Client16635RouteKeptFliersToo, IceReleaseWalk::Client16635RouteKept);
+        keep(&mut self.level_set_phase, LevelSetPhase::Client16635AfterHits, LevelSetPhase::StatusPhase);
+        keep(&mut self.damage_multiplier_last_tick, DamageMultiplierLastTick::Client172612006Off, DamageMultiplierLastTick::Counts);
+        keep(&mut self.hit_stun_press_start, HitStunPressStart::Client172612006BeforeTheHold, HitStunPressStart::WaitsForTheHold);
+        keep(&mut self.deflect_trigger_tick, DeflectTriggerTick::Client16635LastPartialTick, DeflectTriggerTick::WholeTicks);
+        keep(&mut self.keep_target_cast_search, KeepTargetCastSearch::Client172612006NoSearch, KeepTargetCastSearch::Searches);
+        keep(&mut self.warp_walk_step, WarpWalkStep::Client172612006OrdinaryWalk, WarpWalkStep::Client16402WalkToScannedTarget);
+        keep(&mut self.warp_return_free, WarpReturnFree::Client172612006OrdinaryWalk, WarpReturnFree::Held);
+        keep(&mut self.chain_hop_reach, ChainHopReach::Client16635Strict, ChainHopReach::Inclusive);
+        keep(&mut self.retarget_wait_while_held, RetargetWaitWhileHeld::Client172612006HoldFirstAtLoss, RetargetWaitWhileHeld::Client16402FirstHeldCounts);
+        keep(&mut self.cage_captive_drag, CageCaptiveDrag::Client172612006PullCentre, CageCaptiveDrag::PinnedFittedShares);
+        keep(&mut self.collision_hits, CollisionHits::Client16635FirstUnit, CollisionHits::EveryUnitInReach);
+        keep(&mut self.deflect_return_tower_share, DeflectReturnTowerShare::Client16635TowerQuarter, DeflectReturnTowerShare::Whole);
+        keep(&mut self.siege_entry_pick, SiegeEntryPick::Client172612006AgainOnNewTarget, SiegeEntryPick::AtSwingStart);
+        keep(&mut self.dash_stand_knock, DashStandKnock::Client172612006CountRuns, DashStandKnock::StandEnds);
+        keep(&mut self.spin_reach_step, SpinReachStep::Client16635OneMoreChaseStep, SpinReachStep::Client16635OneMoreStep);
+        keep(&mut self.lost_target_shot, LostTargetShot::Client172612006KeptPoint, LostTargetShot::Client16402PointFirstAttackFires);
+        keep(&mut self.guard_charge_attract, GuardChargeAttract::Client16635UnpulledInCharge, GuardChargeAttract::Pulled);
+        keep(&mut self.capture_roll_strikes, CaptureRollStrikes::Client172612006BuffsThenStrikes, CaptureRollStrikes::Client16402RollingStrikes);
+        keep(&mut self.reroll_hold_end, RerollHoldEnd::Client16635CastEndClock, RerollHoldEnd::HeldToLanding);
+        keep(&mut self.area_spawned_area_start, AreaSpawnedAreaStart::Client172612006LifeFromNextTick, AreaSpawnedAreaStart::OnParentFirstUpdate);
+        keep(&mut self.attached_area_timing, AttachedAreaTiming::Client172612006EveryTickToo, AttachedAreaTiming::Client16402OffsetlessFirstUpdate);
+        keep(&mut self.spawn_area_first_pulse, SpawnAreaFirstPulse::Client16402TwoTicksLater, SpawnAreaFirstPulse::FrequencyLessTick);
+        keep(&mut self.barrage_landing_phase, BarrageLandingPhase::Client172612006NewbornUnseen, BarrageLandingPhase::Client16635BeforeAttack);
+        keep(&mut self.rider_offset_facing, RiderOffsetFacing::Client16635AfterAttack, RiderOffsetFacing::TickStart);
+        keep(&mut self.rider_dismount_point, RiderDismountPoint::RiderPosition, RiderDismountPoint::MountPositionPlusOffset);
+        keep(&mut self.line_side_margin, LineSideMargin::Client172612006RowMargin, LineSideMargin::HalfTileOff);
     }
 }
 
@@ -5889,7 +5939,7 @@ calib_enum!(
     DrillPendingLine {
         /// The engine's: it tests its hitpoints alone.
         HitpointsAlone = "hitpoints_alone",
-        /// Client 17.456, on its tables alone (`Calib::drill_reads_pending`): while those hitpoints would reach the line it
+        /// Clients 16.635 and 17.456, on their tables (`Calib::drill_reads_pending`): while those hitpoints would reach the line it
         /// stays up and nobody may take or keep it as a target, from the second tick after the launch.
         Client172612006PendingDamageToo = "client172612006_pending_damage_too",
     }
@@ -6505,7 +6555,8 @@ calib_enum!(
         /// 225.3 past its reach takes a wave member on its 8th frame, 5,304.3 from it); in its attack it kept the
         /// target on 13 of 14 (the 14th had launched at it from beyond its reach).
         ClientTroopInAttack = "client_troop_in_attack",
-        /// Client 17.456 (parity r117, 42 recorded 17.456 battles): as client_troop_in_attack, and on the 17.456 table
+        /// Client 17.456 (parity r117, 42 recorded 17.456 battles): as client_troop_in_attack, and on the tables of
+        /// client 16.635 and newer
         /// (`Calib::troop_hold_needs_hit_started`) a troop in its attack holds past its keep reach only once its hit has
         /// started: while its cycle has not passed its first tick (attack progress mod HitSpeed at most one tick, the
         /// launch's next Target phase and the one after) it keeps its target only within Range + both radii +
@@ -6515,7 +6566,7 @@ calib_enum!(
         /// reach 3,775, took a Knight 2,793 off), kept 421 of 423 later in the cycle. On the older tables it plays as
         /// client_troop_in_attack.
         Client172612006HitStarted = "client172612006_hit_started",
-        /// client172612006_hit_started, with buildings: on the 17.456 table (`Calib::building_hold_needs_hit_started`) a
+        /// client172612006_hit_started, with buildings: on the same tables (`Calib::building_hold_needs_hit_started`) a
         /// building that shoots holds past its keep reach only while it is in its attack with its hit started. Idle, or on
         /// its cycle's first tick, it rescans, so an X-Bow whose tower stands past its reach takes the first enemy that
         /// comes into it.
@@ -7388,8 +7439,7 @@ impl CardTable {
     }
 
     /// Is this a table of the 17.456 client (build 172612006)? The arms measured on that client's battles and gated on
-    /// its table (`Calib::made_clock_lag`, `level_set_rescales_first`, `first_update_hides_births`,
-    /// `troop_hold_needs_hit_started`) act on every table of that client and on no other: a content push of the client
+    /// its table (`Calib::made_clock_lag`, `level_set_rescales_first`) act on every table of that client and on no other: a content push of the client
     /// carries the same rows: the 17.456 table (cards-172612006) and the Season 90 table (cards-172612006-20261207),
     /// both on content 17.456.261210. The match names every table and has no catch-all, so a table added to
     /// `CardTable` must be placed here before the crate builds.
@@ -7405,7 +7455,8 @@ impl CardTable {
 
     /// Is this a table of client 16.635 or of a newer client: the 16.635 table and both 17.456 tables? The shipped arms
     /// measured on those clients' battles alone are gated on it (`Calib::spark_aim_tested`,
-    /// `Calib::spell_no_deploy_cells_open`, `Calib::catch_ground_onset_ms`): they act on these tables and on neither older one (15.535.29 and the 16.402
+    /// `Calib::spell_no_deploy_cells_open`, `Calib::catch_ground_onset_ms`, the arms of `Calib::older_tables_keep_their_arms`
+    /// and those of `shares_17456_arms`): they act on these tables and on neither older one (15.535.29 and the 16.402
     /// install table), whose clients showed nothing of the kind, so those play as they did before the arms shipped. The
     /// match names every table and has no catch-all, so a table added to `CardTable` must be placed here before the crate
     /// builds.
@@ -7416,6 +7467,20 @@ impl CardTable {
             // (a Firecracker's spark tested on its aim step, a Barbarian Barrel taken on its own NO_DEPLOY cells).
             CardTable::Client15535 | CardTable::Client160402017Install => cfg!(clash_plant = "older_tables_take_the_16635_arms"),
         }
+    }
+
+    /// Do the arms first measured on client 17.456 and read on client 16.635's battles too act on this table (RoyaleSim
+    /// 0.1.73): `follows_client_16635`. Asked by `Calib::first_update_hides_births`, `troop_hold_needs_hit_started`,
+    /// `building_hold_needs_hit_started`, `life_aim_acquirable_only`, `splash_building_square`, `drill_reads_pending`,
+    /// `sight_clips_buildings`, `hit_clears_started`, `ring_keeps_attack_heading` and `newborn_sees_kamikaze`, which to
+    /// RoyaleSim 0.1.72 acted on the 17.456 tables alone.
+    #[inline]
+    pub fn shares_17456_arms(self) -> bool {
+        #[cfg(not(clash_plant = "gate_still_17456"))]
+        let on = self.follows_client_16635();
+        #[cfg(clash_plant = "gate_still_17456")]
+        let on = self.is_client_17456(); // PLANT (tests/shipped_on_16635.rs): the arms stay shut on the 16.635 table.
+        on
     }
 }
 
@@ -9325,7 +9390,7 @@ calib_enum!(
     SightClipBehind {
         /// The engine's: troops alone (targeting.CHASE_RESCAN_PASS_OVER); a building in sight is taken wherever it stands.
         TroopsOnly = "troops_only",
-        /// Client 17.456, on its tables alone (`Calib::sight_clips_buildings`): an ordinary building too.
+        /// Clients 16.635 and 17.456, on their tables (`Calib::sight_clips_buildings`): an ordinary building too.
         Client172612006BuildingsToo = "client172612006_buildings_too",
     }
 );
@@ -9714,7 +9779,7 @@ calib_enum!(
         /// recorded tick 114.1 and its target 116 (`Client15535WalkStep` lost 232 hp there); the 12 other walking deaths
         /// stepped along their heading, each ring within 1 degree of its death tick's step.
         Client15535Facing = "client15535_facing",
-        /// Client 17.456, on its tables alone (`Calib::ring_keeps_attack_heading`): as client15535_facing, and a unit in its attack
+        /// Clients 16.635 and 17.456, on their tables (`Calib::ring_keeps_attack_heading`): as client15535_facing, and a unit in its attack
         /// on its death tick lays it along the heading that tick's attack turned it to, from the points both stood on before
         /// the tick's move, not from where the move's push left it. The ring's centre stays its point after the move.
         Client172612006StartOfTick = "client172612006_start_of_tick",
@@ -10806,7 +10871,7 @@ calib_enum!(
     LifeStateAimFilter {
         /// The engine's: every enemy troop and building in reach but one under ground, a rider and a crown tower.
         EveryEnemy = "every_enemy",
-        /// Client 17.456, on its tables alone (`Calib::life_aim_acquirable_only`): not one no attacker could take, a unit
+        /// Clients 16.635 and 17.456, on their tables (`Calib::life_aim_acquirable_only`): not one no attacker could take, a unit
         /// still inside targeting.SPAWNED_UNIT_ACQUIRE_DELAY (a death's newborn before its 8th frame) or an invisible one
         /// (target.rs `invisible_at`).
         Client172612006Acquirable = "client172612006_acquirable",
@@ -11273,7 +11338,7 @@ calib_enum!(
     TroopSplashBuildingReach {
         /// The engine's: by the disc, the centre distance at most the splash's radius plus the building's.
         Disc = "disc",
-        /// Client 17.456, on its tables alone (`Calib::splash_building_square`): by the square of half-side its collision radius,
+        /// Clients 16.635 and 17.456, on their tables (`Calib::splash_building_square`): by the square of half-side its collision radius,
         /// the distance from the splash's centre to it strictly below the splash's radius, as spells.BUILDING_SPELL_REACH
         /// reaches it. A troop keeps the disc.
         Client172612006SquareStrict = "client172612006_square_strict",
@@ -12064,7 +12129,8 @@ calib_enum!(
         /// from the emission point on its first frame, and a dying Tombstone's four Skeletons
         /// stand together on one point one step past it.
         SameTick = "client16402_same_tick",
-        /// Client 17.456 (parity r118, 42 recorded 17.456 battles): as client16402_same_tick, and on the 17.456 table
+        /// Client 17.456 (parity r118, 42 recorded 17.456 battles): as client16402_same_tick, and on the tables
+        /// of client 16.635 and newer
         /// (`Calib::first_update_hides_births`) the update of a released unit (a death spawn, a scheduled area's, a
         /// spell's or a Skeleton King's released unit, the mount), a periodic emission and an Evo Skeletons copy does
         /// not meet the units made during the tick after its walk began (`BattleState::first_update`): they
@@ -13533,7 +13599,7 @@ calib_enum!(
     HitStartedFlag {
         /// The engine's: while its progress mod HitSpeed is past one tick, whatever its last step did.
         ProgressAlone = "progress_alone",
-        /// Client 17.456, on its tables alone (`Calib::hit_clears_started`): not on the step after one that landed its hit, however
+        /// Clients 16.635 and 17.456, on their tables (`Calib::hit_clears_started`): not on the step after one that landed its hit, however
         /// far that step ran past the hit.
         Client172612006ClearedByHit = "client172612006_cleared_by_hit",
     }
@@ -18287,6 +18353,8 @@ impl BattleState {
         config.calib.validate()?;
         // cards.CLIENT16402_VALUES: the card data this battle runs (`with_card_values`).
         let mut config = config;
+        // The arms shipped from client 16.635's battles play as the old arms on the two older tables.
+        config.calib.older_tables_keep_their_arms();
         config.cards = with_card_values(&config.calib, config.cards.clone())?;
         let cards = config.cards.clone();
         let c = &config.calib;
@@ -19735,7 +19803,7 @@ impl BattleState {
     /// its whole first update on this tick (`first_update`, spawner.SPAWNED_FIRST_STEP): it acquires, enters its attack
     /// on a target in reach or else takes one walk step, and the contact law pushes it out of what it overlaps. The
     /// copies of one tick meet each other in it, except under spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen
-    /// on the 17.456 table, where each steps apart and meets none of the tick's newborns.
+    /// on a table of client 16.635 or newer, where each steps apart and meets none of the tick's newborns.
     /// Measured on client 15.535.29: the copy exists on the hit's own frame, with a target, at full hp. A copy is made
     /// while the group holds fewer than GroupMaxSize living skeletons (8 alive: measured that copying stopped at 8;
     /// whether dead members still count is not separated) and, under SpawnerAliveRequired, while its hitter lives.
@@ -22496,7 +22564,7 @@ impl BattleState {
     /// out) joins the board: both scans meet them at their current positions. Measured on client 16.402 on
     /// the two corpus births beside such a unit, each to the native unit.
     ///
-    /// THE TICK'S OTHER NEWBORNS (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen, on the 17.456 table):
+    /// THE TICK'S OTHER NEWBORNS (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen, on a table of client 16.635 or newer):
     /// `hide_births` (under that arm: every released unit's update in `materialise_released`, a periodic emission's and
     /// an Evo Skeletons copy's; the Spectrals and a thrown unit's landing pass false) leaves out
     /// every unit made during the tick after its walk began, other than `fresh` (`births_unseen`): at 0 hitpoints for the
@@ -51546,7 +51614,12 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     // 1. Calib.
     let calib = o.get_mut("calib").and_then(Value::as_object_mut).ok_or_else(|| bad("no calib"))?;
     let troop_speed = calib.get("speed_to_subtiles_per_tick").cloned().ok_or_else(|| bad("no speed_to_subtiles_per_tick"))?;
-    let mut shipped = serde_json::to_value(Calib::shipped()).map_err(|e| e.to_string())?;
+    // A format-3 battle ran the 15.535.29 table (`card_table_default`), where the arms shipped from client 16.635's battles
+    // play as the ones before them: it takes those.
+    let mut old_table = Calib::shipped();
+    old_table.card_table = card_table_default();
+    old_table.older_tables_keep_their_arms();
+    let mut shipped = serde_json::to_value(old_table).map_err(|e| e.to_string())?;
     let sh = shipped.as_object_mut().expect("Calib serializes to an object");
     sh.insert("projectile_speed_to_subtiles_per_tick".into(), troop_speed);
     sh.insert("crown_rounding".into(), serde_json::to_value(CrownRounding::Floor).map_err(|e| e.to_string())?);

@@ -40,6 +40,7 @@ struct First {
 fn first(arm: ReplanDropSegment, x: i32, y: i32, wait: usize) -> Option<First> {
     let mut cfg = config();
     cfg.calib.replan_drop_segment = arm;
+    under_16635(&mut cfg);
     let mut s = BattleState::new(2, cfg);
     s.spawn_unit(Team::Blue, "Goblins", t(375, 1125), None).expect("play the Goblins");
     for _ in 0..wait {
@@ -92,5 +93,5 @@ fn a_drop_on_the_planning_tick_keeps_the_segment_toward_the_dropped_node() {
 fn the_arms_read_by_their_ledger_names() {
     assert_eq!(ReplanDropSegment::from_calibration_name("client172612006_frozen_at_plan"), Some(NEW));
     assert_eq!(ReplanDropSegment::from_calibration_name("frozen_at_step"), Some(OLD));
-    assert_eq!(Calib::shipped().replan_drop_segment, OLD);
+    assert_eq!(Calib::shipped().replan_drop_segment, NEW);
 }

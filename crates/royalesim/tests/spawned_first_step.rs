@@ -318,6 +318,6 @@ fn a_snapshot_under_the_new_value_resumes_hash_for_hash() {
 }
 
 #[test]
-fn the_shipped_value_is_same_tick() {
-    assert_eq!(Calib::shipped().spawned_first_step, SpawnedFirstStep::SameTick);
+fn the_shipped_value_is_client172612006_births_unseen() {
+    assert_eq!(Calib::shipped().spawned_first_step, SpawnedFirstStep::Client172612006BirthsUnseen);
 }

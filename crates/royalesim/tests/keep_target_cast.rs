@@ -176,8 +176,8 @@ fn a_ranger_whose_target_dies_in_her_cast_takes_the_next_after_it_and_her_post_k
 
 /// (3)
 #[test]
-fn the_arm_reads_by_its_ledger_name_and_is_not_shipped() {
+fn the_arm_reads_by_its_ledger_name_and_the_ledger_ships_it() {
     assert_eq!(KeepTargetCastSearch::from_calibration_name("client172612006_no_search"), Some(NEW));
     assert_eq!(KeepTargetCastSearch::from_calibration_name("searches"), Some(OLD));
-    assert_eq!(Calib::shipped().keep_target_cast_search, OLD);
+    assert_eq!(Calib::shipped().keep_target_cast_search, NEW);
 }

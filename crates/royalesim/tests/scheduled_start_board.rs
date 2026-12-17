@@ -310,14 +310,14 @@ fn a_standing_body_still_pushes_on_the_first_frame() {
     }
 }
 
-/// (4): the ledger's own names, and the shipped value untouched.
+/// (4): the ledger's own names, and the shipped value.
 #[test]
-fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
+fn the_arm_reads_by_its_ledger_name_and_the_ledger_ships_it() {
     assert_eq!(ScheduledUnitFirstUpdate::from_calibration_name("client172612006_start_of_tick"), Some(NEW));
     assert_eq!(
         royalesim::state::Calib::shipped().scheduled_unit_first_update,
-        SHIPPED,
-        "the shipped value is client_creation_tick; the candidate is selectable by override alone"
+        NEW,
+        "the shipped value since RoyaleSim 0.1.73"
     );
     let o: std::collections::BTreeMap<String, String> =
         [("spawner.SCHEDULED_UNIT_FIRST_UPDATE".to_string(), "\"client172612006_start_of_tick\"".to_string())].into_iter().collect();

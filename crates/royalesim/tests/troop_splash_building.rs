@@ -1,4 +1,4 @@
-//! combat.TROOP_SPLASH_BUILDING_REACH = client172612006_square_strict: on the 17.456 tables a unit's splash reaches an ordinary
+//! combat.TROOP_SPLASH_BUILDING_REACH = client172612006_square_strict: on the tables of client 16.635 and newer a unit's splash reaches an ordinary
 //! building by its square, half-side its collision radius, strictly inside the splash's radius (combat.rs
 //! `splash_passing_sq`), as a spell's area does (spells.BUILDING_SPELL_REACH).
 //!
@@ -12,7 +12,7 @@
 //!   1. at (11465, 8503) the Cannon loses the shot's damage under the new arm and only its own drain under disc;
 //!   2. at (4318, 10306) it loses nothing but its drain under either;
 //!   3. a blue Giant past the disc, and inside the square he would be were he a building, is spared: a troop keeps the disc;
-//!   4. on the 16.635 table the arm plays as disc, which the ledger ships.
+//!   4. the ledger ships the new arm (RoyaleSim 0.1.73), and the older tables play it as disc.
 //!
 //! PLANT (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! troop_splash_building`): troop_splash_building_disc -> (1) red.
@@ -74,7 +74,7 @@ fn splash(table: CardTable, arm: TroopSplashBuildingReach, at: (i32, i32), from:
 /// (1) Plant: troop_splash_building_disc.
 #[test]
 fn a_splash_inside_a_buildings_square_takes_it_under_client172612006_square_strict() {
-    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006, CardTable::Client172612006Dec07] {
         let (hit, cannon) = splash(table, NEW, (11465, 8503), RIGHT, "Cannon", (10500, 6500));
         assert!(hit > 4 * DRAIN && (hit..=hit + DRAIN).contains(&cannon), "{table:?}: the Knight lost {hit}, the Cannon {cannon}");
         let (hit, cannon) = splash(table, OLD, (11465, 8503), RIGHT, "Cannon", (10500, 6500));
@@ -101,9 +101,13 @@ fn a_troop_keeps_the_disc() {
 
 /// (4)
 #[test]
-fn on_the_16635_table_the_arm_plays_as_disc_and_the_ledger_ships_disc() {
-    let t16 = CardTable::Client160635007Nov03;
-    assert!(splash(t16, NEW, (11465, 8503), RIGHT, "Cannon", (10500, 6500)).1 <= DRAIN);
-    assert_eq!(Calib::shipped().troop_splash_building_reach, OLD);
+fn the_ledger_ships_the_arm_and_the_older_tables_play_it_as_disc() {
+    let mut c = Calib::shipped();
+    assert_eq!(c.troop_splash_building_reach, NEW);
+    assert!(c.splash_building_square());
+    for older in [CardTable::Client15535, CardTable::Client160402017Install] {
+        c.card_table = older;
+        assert!(!c.splash_building_square(), "{older:?}");
+    }
     assert_eq!(TroopSplashBuildingReach::from_calibration_name("client172612006_square_strict"), Some(NEW));
 }

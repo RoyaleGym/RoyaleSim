@@ -60,6 +60,7 @@ fn battle() -> BattleState {
 fn battle_under(arm: DamageMultiplierLastTick) -> BattleState {
     let mut cfg: BattleConfig = config();
     cfg.calib.damage_multiplier_last_tick = arm;
+    under_16635(&mut cfg);
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
@@ -240,8 +241,8 @@ fn on_the_rages_last_tick_a_hit_deals_the_plain_damage() {
         on[0]
     };
     assert_eq!(last(DamageMultiplierLastTick::Client172612006Off), (102, 150), "the plain damage, the clock at the raged rate");
-    assert_eq!(last(DamageMultiplierLastTick::Counts), (167, 150), "the shipped arm");
-    assert_eq!(royalesim::state::Calib::shipped().damage_multiplier_last_tick, DamageMultiplierLastTick::Counts);
+    assert_eq!(last(DamageMultiplierLastTick::Counts), (167, 150), "counts");
+    assert_eq!(royalesim::state::Calib::shipped().damage_multiplier_last_tick, DamageMultiplierLastTick::Client172612006Off);
 }
 
 /// The frames on which the watched enemy lost hp, and how much.

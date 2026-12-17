@@ -1,4 +1,4 @@
-//! spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen: on the 17.456 table the creation-tick update of a death
+//! spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen: on the tables of client 16.635 and newer the creation-tick update of a death
 //! spawn, a periodic emission and an Evo Skeletons copy does not meet the units made during the tick after its walk
 //! began (state.rs `first_update` / `births_unseen`, `Calib::first_update_hides_births`), and the tick's copies step
 //! apart.
@@ -31,15 +31,15 @@
 //!      (8542, 20044), the engine's reading in the recorded battle;
 //!   3. scene B under the candidate: each copy stands within 1 of the point it was made on (its own hitter's touch);
 //!      under client16402_same_tick (the vacuity check) the two copies push each other apart;
-//!   4. on the 16.635 table the candidate plays as client16402_same_tick (scene A, the four death Skeletons where
-//!      client16402_same_tick puts them);
-//!   5. the arm reads by its ledger name, the shipped value is client16402_same_tick, and the arm hides births only on
-//!      the 17.456 table.
+//!   4. on the 16.635 table the candidate hides the births too (scene A, the four death Skeletons on top of the emitted
+//!      one), and client16402_same_tick pushes them apart;
+//!   5. the arm reads by its ledger name, the ledger ships it (RoyaleSim 0.1.73), and it hides births on no table older
+//!      than the 16.635 one.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! first_update_births_unseen`):
-//!   * `first_update_sees_births` -- the candidate's creation-tick update meets the tick's newborns: (1), (3) and (5) go
-//!     red; (2) and (4) stay green.
+//!   * `first_update_sees_births` -- the candidate's creation-tick update meets the tick's newborns: (1), (3), (4) and (5)
+//!     go red; (2) stays green.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -49,6 +49,7 @@ use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{BattleConfig, BattleState, CardTable, SpawnedFirstStep};
 use royalesim::{EntityId, Team};
 
+/// The arm every client's battles ran to RoyaleSim 0.1.72.
 const SHIPPED: SpawnedFirstStep = SpawnedFirstStep::SameTick;
 const CANDIDATE: SpawnedFirstStep = SpawnedFirstStep::Client172612006BirthsUnseen;
 const T17: CardTable = CardTable::Client172612006;
@@ -242,28 +243,29 @@ fn the_copies_of_one_tick_do_not_push_each_other() {
 
 /// (4)
 #[test]
-fn on_the_16635_table_the_candidate_plays_as_client16402_same_tick() {
+fn on_the_16635_table_the_candidate_hides_the_births_too() {
+    let near = |r: &((i32, i32), Vec<(i32, i32)>)| r.1.iter().all(|m| (m.0 - r.0 .0).abs() + (m.1 - r.0 .1).abs() <= 2);
     let new = emit_and_die(T16, CANDIDATE);
+    assert!(near(&new), "client172612006_births_unseen on the 16.635 table: a death Skeleton stands off the emitted one: {new:?}");
     let old = emit_and_die(T16, SHIPPED);
-    assert_eq!(new, old, "client172612006_births_unseen on the 16.635 table: not client16402_same_tick's first frames");
-    assert!(new.1.iter().all(|m| *m != new.0 && (m.0 - new.0 .0).abs() + (m.1 - new.0 .1).abs() >= 100), "scene: on the 16.635 table the death Skeletons were not pushed off the emitted one: {new:?}");
+    assert!(old.1.iter().all(|m| (m.0 - old.0 .0).abs() + (m.1 - old.0 .1).abs() >= 100), "client16402_same_tick: the death Skeletons were not pushed off the emitted one: {old:?}");
 }
 
 /// (5) Plant: first_update_sees_births.
 #[test]
-fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
+fn the_arm_reads_by_its_ledger_name_and_the_older_tables_play_the_old_one() {
     assert_eq!(SpawnedFirstStep::from_calibration_name("client172612006_births_unseen"), Some(CANDIDATE));
-    assert_eq!(royalesim::state::Calib::shipped().spawned_first_step, SHIPPED, "the shipped value is client16402_same_tick");
+    assert_eq!(royalesim::state::Calib::shipped().spawned_first_step, CANDIDATE, "the shipped value");
     let o: std::collections::BTreeMap<String, String> =
         [("spawner.SPAWNED_FIRST_STEP".to_string(), "\"client172612006_births_unseen\"".to_string())].into_iter().collect();
     let (c, _) = royalesim::state::Calib::shipped_with_overrides(&o).expect("the candidate is in the ledger");
     assert_eq!(c.spawned_first_step, CANDIDATE);
     assert!(c.spawned_first_step_now(), "the candidate takes the first update on the creation tick");
-    assert!(!c.first_update_hides_births(), "on the shipped table (16.635) the births are not hidden");
-    for older in [CardTable::Client15535, CardTable::Client160402017Install, T16] {
+    assert!(c.first_update_hides_births(), "on the shipped table (16.635) the births are hidden");
+    for older in [CardTable::Client15535, CardTable::Client160402017Install] {
         let mut o = c.clone();
         o.card_table = older;
-        assert!(!o.first_update_hides_births(), "{older:?}: the births are hidden only on the 17.456 table");
+        assert!(!o.first_update_hides_births(), "{older:?}: the births are hidden on no table older than the 16.635 one");
     }
     let mut c17 = c.clone();
     c17.card_table = T17;
