@@ -2874,6 +2874,13 @@ impl Calib {
         self.occluder_bodies == OccluderBodies::Client16635BuildingsTable && self.card_table.follows_client_16635()
     }
 
+    /// Is the character a card's deploy area makes still to come on its creation tick (spells.DEPLOY_AREA_BIRTH_CONTACT =
+    /// client16635_waiting_static)?
+    #[inline]
+    pub fn area_character_waits(&self) -> bool {
+        self.deploy_area_birth_contact == DeployAreaBirthContact::Client16635WaitingStatic && self.card_table.follows_client_16635()
+    }
+
     /// Does a Reap keep its dead's slots to its end (`Scratch::tick_dead`), for one of the three above?
     #[inline]
     pub fn holds_the_dead(&self) -> bool {
@@ -13075,6 +13082,12 @@ calib_enum!(
     DeployAreaBirthContact {
         /// Client 16.402: no separation scan of its own on its creation tick; a body to its neighbours; pushed from the next.
         Client16402UnpushedCreationTick = "client16402_unpushed_creation_tick",
+        /// Client 16.635 (`Calib::area_character_waits`): the area has yet to put it down, so on that tick it runs no avoidance
+        /// scan either (its offset stays 0), and to the units that walk past it is an obstacle without motion, whatever it
+        /// faces: one that walks its way turns all the same, and drops a waypoint under it. A unit made later on the tick can
+        /// take it as its target. From the next tick it is an ordinary deploying unit. Measured on client 16.635 (recorded
+        /// battles): offset 0 on 2,841 of 2,841 first frames, 30 of 30 walkers of its own way beside it.
+        Client16635WaitingStatic = "client16635_waiting_static",
     }
 );
 calib_enum!(
@@ -22825,6 +22838,16 @@ impl BattleState {
         let contact_order = if self.scratch.dead_cut == Some(u32::MAX) { self.cfg.calib.spectrals_meet_the_dead() } else { self.cfg.calib.births_meet_hit_order() };
         let cut = self.scratch.dead_cut.filter(|_| contact_order || self.cfg.calib.newborns_aim_in_hit_order());
         let raised: Vec<usize> = cut.map_or_else(Vec::new, |c| self.raise_dead(c));
+        // spells.DEPLOY_AREA_BIRTH_CONTACT = client16635_waiting_static: the tick's deploy-area characters, which no unit of the
+        // tick's start takes before the next tick, can be these units' first target.
+        let placed: Vec<(usize, u32)> = if self.cfg.calib.area_character_waits() {
+            self.scratch.area_born.iter().filter(|id| self.ents.is_alive(**id)).map(|id| (id.index as usize, self.ents.acquirable_from[id.index as usize])).collect()
+        } else {
+            Vec::new()
+        };
+        for &(j, _) in &placed {
+            self.ents.acquirable_from[j] = self.ents.acquirable_from[j].min(self.tick);
+        }
         // targeting.NEWBORN_FIRST_TARGET at an older arm: no target pass takes one of them.
         let unaimed: Vec<(usize, i32)> =
             if self.cfg.calib.newborns_aim_in_hit_order() { Vec::new() } else { raised.iter().map(|&j| (j, self.ents.hp[j])).collect() };
@@ -22876,6 +22899,9 @@ impl BattleState {
         }
         for &(j, hp) in tick_deaths.iter().chain(&unaimed) {
             self.ents.hp[j] = hp;
+        }
+        for &(j, from) in &placed {
+            self.ents.acquirable_from[j] = from;
         }
         // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the dead of the hits before, bodies without motion, take the
         // place of `dying` and `blockers`. Under an older arm the raised ones are met by no walk.
@@ -25051,7 +25077,7 @@ impl BattleState {
                 // Wizards unmoved on C in 28 of 29 overlapping plays, the engine's pushed 4 of 4. PLANT (regression)
                 // deploy_area_birth_pushed: the new arm still pushes it on C.
                 #[cfg(not(clash_plant = "deploy_area_birth_pushed"))]
-                if self.cfg.calib.deploy_area_birth_contact == DeployAreaBirthContact::Client16402UnpushedCreationTick {
+                if matches!(self.cfg.calib.deploy_area_birth_contact, DeployAreaBirthContact::Client16402UnpushedCreationTick | DeployAreaBirthContact::Client16635WaitingStatic) {
                     self.scratch.area_born.push(id);
                 }
                 // spells.DEPLOY_AREA_CHARACTER_FIRST_FRAME = client16635_unseen_on_creation_tick: for the same reason no unit
@@ -33206,6 +33232,11 @@ impl BattleState {
             }
             v
         };
+        // spells.DEPLOY_AREA_BIRTH_CONTACT = client16635_waiting_static: on that tick each is also an obstacle without motion to
+        // every avoidance scan and to the neighbour index, and runs none of its own.
+        // PLANT (regression) landing_wizard_is_a_mover: the new arm's scans still meet it as a unit that faces a way.
+        let area_waits = self.cfg.calib.area_character_waits();
+        let area_static = area_waits && !cfg!(clash_plant = "landing_wizard_is_a_mover");
         // Measured on client 16.402 (parity r74): the attacking prince moved on 3 of 282 hold ticks; the engine pushed him on 35
         // of 67. PLANT (regression) press_attacking_pushed: the new arm still scans him while he attacks.
         #[cfg(not(clash_plant = "press_attacking_pushed"))]
@@ -34104,7 +34135,8 @@ impl BattleState {
                             // a deflecting Monk is a static obstacle to every avoidance scan (`deflect_off`), and so
                             // is a carrier of the AVOIDANCE_AS_OBSTACLE tag (`tag_off`)
                             || deflect_off[i]
-                            || tag_off[i],
+                            || tag_off[i]
+                            || (area_static && area_born[i]),
                         group_walker: false,
                         // creation order breaks a tie inside one group (`move16402::Index::query`): a slot is
                         // reused, a creation order is not
@@ -35721,7 +35753,7 @@ impl BattleState {
                 // from the tick after its log's through the tick after its landing (`reroll_bodiless_at`; on the ride
                 // `held_masked` masks it already); the decay below still runs.
                 let reroll_masked = reroll_off[i];
-                let surface_masked = surfacing[i] && surface_unscanned;
+                let surface_masked = (surfacing[i] && surface_unscanned) || (area_waits && area_born[i]);
                 if ((!attacking && !held_masked) || dasher_scans[i]) && !cage_masked && !landing_masked && !reroll_masked && !pulled[i].scans_nobody && !surface_masked {
                     // The scan runs for walking and deploying units, not for an
                     // attacking one: an attacking unit is masked out of it (and a held
@@ -51438,6 +51470,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    already did in this release. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes: SpellMotion::CaptureRoll
 ///    gained pending (serde default empty, skipped and unhashed when empty, written only under the new arm).
+/// 20, unchanged, spells.DEPLOY_AREA_BIRTH_CONTACT = client16635_waiting_static (RoyaleSim 0.1.73): a new arm, no new field and no
+///    new state.
 /// 20, unchanged, pathfinding.OCCLUDER_BODIES (RoyaleSim 0.1.73): Calib gained occluder_bodies (serde default the old arm,
 ///    buildings_on_the_board), WarpBoard gained still_bodies (serde default empty,
 ///    saved and hashed only when not empty, which only the new arm fills). migrate_v3 runs a migrated battle at the old arm.

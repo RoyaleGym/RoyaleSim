@@ -11,6 +11,14 @@
 //!
 //! PLANT (`RUSTFLAGS='--cfg clash_plant="deploy_area_birth_pushed"' CARGO_TARGET_DIR=target/plant cargo test --profile gate
 //! --test deploy_area_birth_contact`): the new arm still pushes it on its creation tick: the test goes red.
+//!
+//! client16635_waiting_static (client 16.635, 450 recorded battles): besides, on that tick it runs no avoidance scan, is an
+//! obstacle without motion to every walker's, and can be taken by a unit made later on it.
+//!
+//! THE SCENE: a red Knight walking down, a red Electro Wizard (Ice Wizard) played 900 ahead of him, a little to his side, so both
+//! face down. Read: the Knight's avoidance offset, and the Wizard's, after the Wizard's creation tick.
+//!
+//! PLANT landing_wizard_is_a_mover: the Knight meets it as a unit facing his own way: the test goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -143,4 +151,51 @@ fn the_shipped_parity_r90_keys() {
     assert_eq!(c.selector_reach, SelectorReach::Client16635CrownSquareStrict);
     // enchant.ON_BUFF_HOLD_ATTRACT ships client16635_unpulled_while_standing since parity r93 (pulled before it).
     assert_eq!(c.on_buff_hold_attract, OnBuffHoldAttract::Client16635UnpulledWhileStanding);
+}
+
+/// A red Knight walking down the right lane and a red `card` played beside his way: his avoidance offset after the tick before the
+/// card's creation tick and after it, and the card's own offset then.
+fn walker_beside(arm: DeployAreaBirthContact, card: &str) -> (i32, i32, i32) {
+    let mut s = BattleState::new(7, cfg(arm));
+    past_deploy_lockout(&mut s);
+    s.scenario_set_elixir_milli(Team::Red, 10_000);
+    let kn = s.scenario_spawn_now(Team::Red, "Knight", at((14100, 24500)), None).expect("the Knight");
+    for _ in 0..5 {
+        s.tick();
+    }
+    s.deploy(Team::Red, card, at((14500, 22500))).unwrap_or_else(|e| panic!("scene: the {card} play was refused: {e:?}"));
+    for _ in 0..60 {
+        // held 900 above it, walking its way: down
+        assert!(s.debug_set_pos(kn, at((14100, 23400))) && s.debug_set_avoid_offset(kn, 0));
+        let before = s.entity(kn).expect("the Knight").avoid_offset;
+        s.tick();
+        if let Some(e) = s.entities().find(|e| e.card == card) {
+            return (before, s.entity(kn).expect("the Knight").avoid_offset, e.avoid_offset);
+        }
+    }
+    panic!("scene: the {card} never appeared");
+}
+
+/// Plant: landing_wizard_is_a_mover.
+#[test]
+fn a_walker_going_its_way_turns_round_a_deploy_areas_character_on_its_creation_tick() {
+    let (new, old) = (DeployAreaBirthContact::Client16635WaitingStatic, DeployAreaBirthContact::Client16402UnpushedCreationTick);
+    for card in ["ElectroWizard", "IceWizard"] {
+        let (_, turn, own) = walker_beside(new, card);
+        assert_eq!((turn.abs(), own), (190, 0), "client16635_waiting_static: the {card}");
+        assert_eq!(walker_beside(old, card).1, 0, "client16402_unpushed_creation_tick: the {card} faces the Knight's way and is passed over");
+    }
+    // a card without a deploy area is passed over under both
+    assert_eq!(walker_beside(new, "Musketeer").1, 0, "the Musketeer");
+}
+
+/// It takes the arm of before on the older tables.
+#[test]
+fn the_shipped_value_is_client16635_waiting_static_and_acts_on_the_tables_of_client_16635_and_newer() {
+    use royalesim::state::{Calib, CardTable};
+    assert_eq!(DeployAreaBirthContact::from_calibration_name("client16635_waiting_static"), Some(DeployAreaBirthContact::Client16635WaitingStatic));
+    let mut c = Calib::shipped();
+    assert!(c.deploy_area_birth_contact == DeployAreaBirthContact::Client16635WaitingStatic && c.area_character_waits());
+    c.card_table = CardTable::Client160402017Install;
+    assert!(!c.area_character_waits());
 }
