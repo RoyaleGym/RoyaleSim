@@ -175,7 +175,7 @@ fn shape_buffs(shape: &SpellShape, out: &mut Vec<u16>) {
         SpellShape::Strikes(d) => d.selector.as_ref().map_or(Vec::new(), |s| s.buffs.iter().map(|b| b.buff).collect()),
         SpellShape::Clone { hold, .. } => vec![hold.buff],
         // The captive's hold and its buff at the release.
-        SpellShape::CaptureRoll(d) => vec![d.hold, d.release.buff],
+        SpellShape::CaptureRoll(d) => vec![d.hold.buff, d.release.buff],
         _ => Vec::new(),
     };
     for b in extra {

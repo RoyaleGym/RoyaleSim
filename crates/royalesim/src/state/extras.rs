@@ -32,6 +32,8 @@ const AIMS: i64 = 2;
 const MOVES: i64 = 3;
 const ACTS: i64 = 4;
 const RECOVERS: i64 = 5;
+/// HELD_STATES' inside.
+const HELD_INSIDE: i64 = 3;
 
 /// HOW A UNIT IS HELD BY ANOTHER, by code (`UnitExtras::held_state`): none; taken (picked, still walking); drawn (held, or
 /// pulled in); inside (in an Evo Goblin Cage, or carried by an Evo Giant Snowball's ball); let_go (a broken cage let it
@@ -82,6 +84,14 @@ trait Cell {
 impl Cell for i64 {
     fn cell(&self, o: &mut String) {
         let _ = write!(o, "{self}");
+    }
+}
+impl Cell for Option<i64> {
+    fn cell(&self, o: &mut String) {
+        match self {
+            Some(v) => v.cell(o),
+            None => o.push_str("null"),
+        }
     }
 }
 impl Cell for Option<String> {
@@ -288,7 +298,8 @@ row! {
     /// late member); 0 when one may on the next tick.
     untargetable_ticks: i64,
     /// HEIGHT (state/extras/heights.rs), native units, 0 on the ground: a flier's FlyingHeight, less while something holds it down, and
-    /// what a leap, a dash, a throw or a lift puts under any unit. A unit a Barbarian King pulls keeps its own.
+    /// what a leap, a dash, a throw or a lift puts under any unit. Below 0 for a knocked
+    /// ground unit's last steps. A unit a Barbarian King pulls keeps its own height.
     z: i64,
     /// What `z` gains over the next tick by the same law.
     vz: i64,
@@ -336,10 +347,10 @@ row! {
     /// For how long, ms.
     buff_ms: i64,
     /// HEIGHT (state/extras/heights.rs), native units, 0 on the ground: from where it left, on its arc, to its target's height or
-    /// the ground.
-    z: i64,
+    /// the ground. null on the 15.535 and 16.402 card tables, which do not say how their shots fly.
+    z: Option<i64>,
     /// What `z` gains over the next tick by the same law.
-    vz: i64,
+    vz: Option<i64>,
 }
 
 row! {
@@ -358,9 +369,9 @@ row! {
     /// Ticks until it lands.
     ticks_left: i64,
     /// HEIGHT (state/extras/heights.rs), native units, 0 on the ground: as a projectile's.
-    z: i64,
+    z: Option<i64>,
     /// What `z` gains over the next tick by the same law.
-    vz: i64,
+    vz: Option<i64>,
 }
 
 row! {
@@ -401,9 +412,9 @@ row! {
     arrows: Vec<ArrowRow>,
     /// HEIGHT (state/extras/heights.rs), native units, 0 on the ground: of a flight (a volley: its first arrow's) and of a roll;
     /// 0 for an area and for a bomb or a blow that stands where it lands.
-    z: i64,
+    z: Option<i64>,
     /// What `z` gains over the next tick by the same law.
-    vz: i64,
+    vz: Option<i64>,
 }
 
 row! {
@@ -518,11 +529,18 @@ impl BattleState {
         let (quest_count, quest_ms) = self.quest_read(id);
         let (held_by_uid, held_state, held_ticks) = self.held_read(id);
         let (land_ticks, land) = self.landing(id);
-        // a taunt turns no unit that targets only buildings, nor one that cannot strike the hero (`taunt_override`)
-        let turns = |by: EntityId| !c.target_only_buildings && if e.in_air(by.index as usize) { c.attacks_air } else { c.attacks_ground };
-        let taunt = self.taunt_hold(id).filter(|t| turns(t.0));
+        let taunt = self.taunt_hold(id);
         let (special_ms, special_count) = self.special_read(i);
         let (z, vz) = self.unit_heights(i);
+        // PLANTS (tests/export_extras.rs) ability_run_unread, holder_unread, landing_unread: the board is not read.
+        let (ability_phase, ability_phase_ticks, ability_left) = if cfg!(clash_plant = "ability_run_unread") { (0, 0, 0) } else { (ability_phase, ability_phase_ticks, ability_left) };
+        let (held_by_uid, held_state, held_ticks) = if cfg!(clash_plant = "holder_unread") { (-1, 0, 0) } else { (held_by_uid, held_state, held_ticks) };
+        let (land_ticks, land) = if cfg!(clash_plant = "landing_unread") { (0, None) } else { (land_ticks, land) };
+        // PLANTS (tests/export_extras.rs) special_unread: a unit's second clock, its special attack and a taunt are not read;
+        // counters_unread: nor are its shots, souls, daggers and bars.
+        let (special_ms, special_count, taunt) = if cfg!(clash_plant = "special_unread") { (0, 0, None) } else { (special_ms, special_count, taunt) };
+        let counted = !cfg!(clash_plant = "counters_unread");
+        let held = !cfg!(clash_plant = "hold_clocks_unread");
         Some(UnitExtras {
             life_ms: self.life_ticks(i) * i64::from(dt),
             attack_ms: i64::from(e.attack_ms[i]),
@@ -535,7 +553,8 @@ impl BattleState {
             next_unit_ms,
             spawner_state,
             payout_ms: self.payout_ms(i),
-            cast_ticks: if casting { self.ticks_of(e.stun_ms[i]) } else { 0 },
+            // PLANT (tests/export_extras.rs) cast_unread: a hero's own cast is not told from a stun.
+            cast_ticks: if casting && !cfg!(clash_plant = "cast_unread") { self.ticks_of(e.stun_ms[i]) } else { 0 },
             effect_ticks: pressed.map_or(0, |ms| self.ticks_of(ms).max(1)),
             ability_phase,
             ability_phase_ticks,
@@ -543,18 +562,20 @@ impl BattleState {
             stage,
             stage_left,
             hide_state: e.hide[i] as i64,
-            hide_ms: if c.hide.is_some() { i64::from(e.hide_ms[i]) } else { self.dig_ms(i) },
+            // PLANT (tests/export_extras.rs) hide_clock_unread: the clock is a tick behind.
+            hide_ms: if c.hide.is_some() { i64::from(e.hide_ms[i]) + if cfg!(clash_plant = "hide_clock_unread") { i64::from(dt) } else { 0 } } else { self.dig_ms(i) },
             enchant_uid,
             enchant_count,
             enchant_next,
             enchant_ms,
-            snipes_left: self.evo.snipers.iter().find(|s| s.0 == id).map_or(0, |s| i64::from(s.1)),
-            grounded_ms: i64::from(e.grounded_ms[i]),
-            souls: self.warps.souls.iter().find(|k| k.id == id).map_or(0, |k| i64::from(k.souls) + k.landing.iter().filter(|t| **t < self.tick).count() as i64),
-            charges: burst.map_or(0, |b| b.0),
+            snipes_left: self.evo.snipers.iter().find(|s| s.0 == id && counted).map_or(0, |s| i64::from(s.1)),
+            // PLANT (tests/export_extras.rs) hold_clocks_unread: a net's, a counter's and a deploy's clocks are not read.
+            grounded_ms: if held { i64::from(e.grounded_ms[i]) } else { 0 },
+            souls: self.warps.souls.iter().find(|k| k.id == id && counted).map_or(0, |k| i64::from(k.souls) + k.landing.iter().filter(|t| **t < self.tick).count() as i64),
+            charges: burst.filter(|_| counted).map_or(0, |b| b.0),
             recharge_ms: burst.map_or(0, |b| b.1),
-            quest_count,
-            quest_ms,
+            quest_count: if counted { quest_count } else { 0 },
+            quest_ms: if counted { quest_ms } else { 0 },
             held_by_uid,
             held_state,
             held_ticks,
@@ -565,7 +586,7 @@ impl BattleState {
             land_y: land.map_or(-1, |p| i64::from(p.y)),
             taunted_by_uid: self.uid_or_none(taunt.map(|t| t.0)),
             taunt_ticks: taunt.map_or(0, |t| i64::from(t.1)),
-            parry_ms: i64::from(e.parry_ms[i]),
+            parry_ms: if held { i64::from(e.parry_ms[i]) } else { 0 },
             special_ms,
             special_count,
             untargetable_ticks: self.untargetable_ticks(i),
@@ -591,7 +612,8 @@ impl BattleState {
                 BuffRow {
                     row: cards.buff_row_name(s.id - 1, s.row).map(str::to_string),
                     ms: if clock { i64::from(s.ms) } else { 0 },
-                    pulse_ms: if pulses { i64::from(s.pulse_ms.max(1)) } else { 0 },
+                    // PLANT (tests/export_extras.rs) pulse_clock_unread: every pulse is said to be due.
+                    pulse_ms: if pulses { i64::from(if cfg!(clash_plant = "pulse_clock_unread") { 1 } else { s.pulse_ms.max(1) }) } else { 0 },
                     pulse: if pulses { i64::from(s.pulse_amount) } else { 0 },
                 }
             })
@@ -863,6 +885,10 @@ impl BattleState {
         if self.ents.deploy_ms[i] > 0 {
             return i64::from(self.ents.deploy_ms[i]) + i64::from(every - self.dt()).max(0);
         }
+        // PLANT (tests/export_extras.rs) payout_unread: the whole period in place of what is left of it.
+        if cfg!(clash_plant = "payout_unread") {
+            return i64::from(every);
+        }
         i64::from(self.ents.mana_ms[i].max(1))
     }
 
@@ -1063,7 +1089,8 @@ impl BattleState {
     /// `UnitExtras::stage` and `stage_left` (combat.rs `attack_damage`).
     fn stage(&self, i: usize) -> (i64, i64) {
         let card = self.cfg.cards.get(self.ents.card[i]);
-        if let Some(st) = card.evo.as_ref().and_then(|v| v.stages) {
+        // PLANT (tests/export_extras.rs) stage_by_ramp: an Evo Inferno Dragon reads the plain dragon's ramp.
+        if let Some(st) = card.evo.as_ref().and_then(|v| v.stages).filter(|_| !cfg!(clash_plant = "stage_by_ramp")) {
             let count = self.ents.combo_ix[i];
             let k = st.entry(count);
             return (k as i64 + 1, st.below.get(k).map_or(0, |b| i64::from(*b) - i64::from(count)));
@@ -1086,7 +1113,8 @@ impl BattleState {
         let Some(d) = self.cfg.cards.get(s.card).enchant.as_ref() else { return (-1, 0, 0, 0) };
         // an attack counts first and pays where the count is then a multiple of the period
         let period = i64::from(d.period.max(1));
-        let next = period - i64::from(s.count) % period;
+        // PLANT (tests/export_extras.rs) enchant_next_off: the bonus is said for the attack after it.
+        let next = period - i64::from(s.count) % period + i64::from(cfg!(clash_plant = "enchant_next_off"));
         // the timer is loaded on the first tick after the giver's death: until then it has the whole time and that tick
         let ms = if s.finish_ms >= 0 {
             s.finish_ms
@@ -1252,7 +1280,8 @@ impl BattleState {
     /// Shot `k`'s ticks until it lands (or, straight, is gone), and whether they are fixed (`ShotExtras`).
     fn shot_ticks(&self, k: usize) -> (i64, bool) {
         let p = &self.projectiles[k];
-        let steps = i64::from(self.shot_steps_left(k).unwrap_or(0));
+        // PLANT (tests/export_extras.rs) shot_ticks_short: the step that lands it is left out.
+        let steps = i64::from(self.shot_steps_left(k).unwrap_or(0)) - i64::from(cfg!(clash_plant = "shot_ticks_short"));
         if let Some(s) = &p.straight {
             return if s.period > 0 { (up(i64::from(s.period - s.t), i64::from(s.rate_ms.max(1))) + 1, true) } else { (i64::from(s.hold.max(0)) + steps, true) };
         }
@@ -1300,12 +1329,14 @@ impl BattleState {
         let target = Some(p.target).filter(|t| self.ents.is_alive(*t)).map(|t| self.ents.kind[t.index as usize]);
         let (ticks_left, exact) = self.shot_ticks(k);
         let (buff_row, buff_ms) = self.buff_said(p.buff);
-        let (z, vz) = self.shot_heights(p, f);
+        let (_, z, vz) = self.shot_heights(p, f);
+        let known = !f.absent;
         Some(ShotExtras {
             uid: i64::from(p.tag.uid),
             firer_uid: if p.tag.uid != 0 { p.tag.firer_uid.map_or(-1, i64::from) } else { self.uid_or_none(p.firer) },
             parent_uid: p.tag.parent_uid.map_or(0, i64::from),
-            level: i64::from(if p.src_level > 0 { p.src_level } else { p.firer.filter(|f| self.ents.holds(*f)).map_or(0, |f| self.ents.level[f.index as usize]) }),
+            // PLANT (tests/export_extras.rs) shot_level_unread: no shot says its level.
+            level: if cfg!(clash_plant = "shot_level_unread") { 0 } else { i64::from(if p.src_level > 0 { p.src_level } else { p.firer.filter(|f| self.ents.holds(*f)).map_or(0, |f| self.ents.level[f.index as usize]) }) },
             kind: self.shot_kind_code(p),
             // PLANT (tests/export_extras.rs) shot_damage_no_tower_share: a crown tower's share is left out.
             damage: match target {
@@ -1315,16 +1346,18 @@ impl BattleState {
             },
             unit_damage: i64::from(unit_damage),
             crown_damage: i64::from(crown_damage),
-            reach: p.straight.as_ref().map_or(0, |s| i64::from(s.reach)),
+            // PLANT (tests/export_extras.rs) shot_reach_off: a tile more than it reaches.
+            reach: p.straight.as_ref().map_or(0, |s| i64::from(s.reach + if cfg!(clash_plant = "shot_reach_off") { 18_000 } else { 0 })),
             speed: if p.straight.as_ref().is_some_and(|s| s.period > 0) { 0 } else { i64::from(p.speed) },
             ticks_flown: i64::from(p.tag.flown),
             ticks_left,
             exact: i64::from(exact),
-            hops_left: p.chain.as_ref().map(|c| i64::from(c.left)).or(p.bounce.as_ref().map(|b| i64::from(b.left))).unwrap_or(0),
+            // PLANT (tests/export_extras.rs) hops_unread: every hop is said to be the last.
+            hops_left: p.chain.as_ref().filter(|_| !cfg!(clash_plant = "hops_unread")).map(|c| i64::from(c.left)).or(p.bounce.as_ref().map(|b| i64::from(b.left))).unwrap_or(0),
             buff_row,
             buff_ms,
-            z,
-            vz,
+            z: known.then_some(z),
+            vz: known.then_some(vz),
         })
     }
 
@@ -1367,8 +1400,11 @@ impl BattleState {
             _ => hit.map_or(0, |h| h.radius),
         };
         let ((z, vz), each) = self.spell_heights(s, f);
+        // an area and what stands where it lands need no column
+        let known = !f.absent || z == 0 && vz == 0;
         let arrows: Vec<ArrowRow> = match (&s.motion, shape) {
-            (SpellMotion::Volley { arrows, delay_ms, .. }, Some(SpellShape::Projectile { speed, .. })) => arrows
+            // PLANT (tests/export_extras.rs) arrows_unlisted: the first arrow alone.
+            (SpellMotion::Volley { arrows, delay_ms, .. }, Some(SpellShape::Projectile { speed, .. })) => arrows[..if cfg!(clash_plant = "arrows_unlisted") { arrows.len().min(1) } else { arrows.len() }]
                 .iter()
                 .zip(each)
                 .map(|(a, (z, vz))| ArrowRow {
@@ -1377,13 +1413,15 @@ impl BattleState {
                     aim_x: i64::from(a.aim.x),
                     aim_y: i64::from(a.aim.y),
                     ticks_left: self.ticks_of(*delay_ms) + i64::from(steps_to(c.projectile_step, a.pos, a.aim, speed * c.projectile_speed_to_subtiles_per_tick, a.frac, s.team)),
-                    z,
-                    vz,
+                    z: known.then_some(z),
+                    vz: known.then_some(vz),
                 })
                 .collect(),
             _ => Vec::new(),
         };
+        // PLANT (tests/export_extras.rs) strikes_unread: what a strike leaves to come is not read.
         let hits_left = match (&s.motion, shape) {
+            _ if cfg!(clash_plant = "strikes_unread") => 0,
             (SpellMotion::Strikes { k, .. }, Some(SpellShape::Strikes(d))) => d.gaps_ms.len() as i64 - i64::from(*k),
             (SpellMotion::Scheduled { fired, .. }, Some(SpellShape::ScheduledArea { schedule, .. })) => schedule.len() as i64 - i64::from(fired.count_ones()),
             (SpellMotion::Volley { arrows, .. }, _) => arrows.len() as i64,
@@ -1401,6 +1439,8 @@ impl BattleState {
                 (air + self.capture_left(s, 0), air + i64::from(crate::card::CAPTURE_DELAY_TICKS))
             }
             SpellMotion::Rolling { .. } | SpellMotion::Area { .. } => (t.left.map_or(0, i64::from), 1),
+            // PLANT (tests/export_extras.rs) spell_effect_unread: an object's next effect is said for its end.
+            _ if cfg!(clash_plant = "spell_effect_unread") => (t.left.map_or(0, i64::from), t.left.map_or(0, i64::from)),
             _ => (t.left.map_or(0, i64::from), t.effect.map_or(0, i64::from)),
         };
         // a life no battle lasts is no clock: the object goes with its unit (the freeze round a Hero Ice Wizard's cube)
@@ -1417,9 +1457,10 @@ impl BattleState {
             owner_uid: if let SpellMotion::Attached { parent, .. } = &s.motion { self.uid_or_none(Some(*parent)) } else { -1 },
             left_ticks,
             effect_ticks,
-            radius: i64::from(radius),
+            // PLANTS (tests/export_extras.rs) spell_radius_off: a tile more than it hits; roll_box_square: as deep as it is wide.
+            radius: i64::from(radius + if cfg!(clash_plant = "spell_radius_off") { 18_000 } else { 0 }),
             half_w: i64::from(half_w),
-            half_h: i64::from(half_h),
+            half_h: i64::from(if cfg!(clash_plant = "roll_box_square") { half_w } else { half_h }),
             damage: i64::from(damage),
             crown_damage: i64::from(crown),
             pulse: i64::from(s.pulse),
@@ -1427,13 +1468,17 @@ impl BattleState {
             buff_row,
             buff_ms,
             arrows,
-            z,
-            vz,
+            z: known.then_some(z),
+            vz: known.then_some(vz),
         })
     }
 
     /// Ms until `team`'s next empty hand slot fills (`refill_hands`); 0 when the next one fills at once.
     pub fn refill_ms(&self, team: Team) -> i32 {
+        // PLANT (tests/export_extras.rs) refill_unread: the slot is said to fill at once.
+        if cfg!(clash_plant = "refill_unread") {
+            return 0;
+        }
         self.players[team as usize].refill_ms.max(0)
     }
 
@@ -1474,7 +1519,8 @@ impl BattleState {
     /// TIEBREAK_STATES, as the next tick runs (`tiebreak_frozen`, `tiebreak_drain`).
     pub fn tiebreak_state(&self) -> usize {
         let c = &self.cfg.calib;
-        if !self.tiebreak_frozen() {
+        // PLANT (tests/export_extras.rs) tiebreak_unread: a level battle reads as any other.
+        if !self.tiebreak_frozen() || cfg!(clash_plant = "tiebreak_unread") {
             return 0;
         }
         let start = (i64::from(c.regular_time_s) + i64::from(c.overtime_s)) * 1000 + TIEBREAK_DRAIN_START_MS;
@@ -1612,6 +1658,19 @@ impl BattleState {
             let source = if p.source == NO_CARD { p.card } else { p.source };
             let r = row("queued", p.owner, p.team, source, p.pos, 1);
             out.push(if cards.get(p.card).kind == CardKind::Spell { r } else { comes(r, p.card, 1) });
+        }
+        // PLANTS (tests/export_extras.rs) area_shape_unread: no area says how far it reaches; area_owner_unread: nor whose it is.
+        for r in out.iter_mut() {
+            if cfg!(clash_plant = "area_shape_unread") {
+                (r.radius, r.half_w, r.half_h) = (0, 0, 0);
+            }
+            if cfg!(clash_plant = "area_owner_unread") {
+                (r.owner_uid, r.card_id) = (-1, 0);
+            }
+        }
+        // PLANT (tests/export_extras.rs) area_unlisted: what is coming down is not listed.
+        if cfg!(clash_plant = "area_unlisted") {
+            out.retain(|r| r.becomes < 0);
         }
         out
     }

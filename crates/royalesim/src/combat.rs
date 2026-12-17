@@ -361,6 +361,34 @@ pub struct ObjTag {
     pub custom: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub spark: bool,
+    /// What a reader is shown of its height (`ShotShown`), noted where it is tagged. None on a shot of a save made before
+    /// RoyaleSim 0.1.73, for which the height is then estimated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<ShotShown>,
+}
+
+/// WHAT A READER IS SHOWN OF A SHOT'S HEIGHT, AND NO RULE MAY READ (state/extras/heights.rs alone does): where it was
+/// launched, and how high what it left from stood then, native units. Like the rest of `ObjTag` it is in no state hash.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct ShotShown {
+    pub from: Vec2,
+    pub up: i32,
+    /// On a shot a Deflect sent back: the flight it was caught on, which gives the height it starts back from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub caught: Option<CaughtFlight>,
+}
+
+/// THE FLIGHT A DEFLECT CAUGHT (`ShotShown::caught`): where it was launched and how high its firer stood, the point it was
+/// aimed at where it was caught, and the row it flew on (its firer's card, `ObjTag::seq`, `ObjTag::custom`). The shot sent
+/// back flies on the same row.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct CaughtFlight {
+    pub from: Vec2,
+    pub up: i32,
+    pub aim: Vec2,
+    pub card: u16,
+    pub seq: u8,
+    pub custom: bool,
 }
 
 fn is_zero_u8(v: &u8) -> bool {
@@ -369,7 +397,7 @@ fn is_zero_u8(v: &u8) -> bool {
 
 impl ObjTag {
     /// A shot made from another row than its firer's own attack (`other_row`).
-    pub const OTHER: ObjTag = ObjTag { uid: 0, flown: 0, other_row: true, firer_uid: None, parent_uid: None, seq: 0, custom: false, spark: false };
+    pub const OTHER: ObjTag = ObjTag { uid: 0, flown: 0, other_row: true, firer_uid: None, parent_uid: None, seq: 0, custom: false, spark: false, shown: None };
 
     /// The tag of a shot its firer fires from attack sequence entry `seq`, on the entry's CustomFirstProjectile when
     /// `custom` (`fire`).
@@ -3522,7 +3550,15 @@ pub fn step_projectiles(
                     no_deflect: false,
                     bonus: 0,
                     bonus_crown: 0,
-                    tag: ObjTag::OTHER,
+                    // for a reader of its height alone
+                    tag: ObjTag {
+                        shown: p.tag.shown.zip(p.firer_card).map(|(s, card)| ShotShown {
+                            from: back_from,
+                            up: 0,
+                            caught: Some(CaughtFlight { from: s.from, up: s.up, aim: p.aim, card, seq: p.tag.seq, custom: p.tag.custom }),
+                        }),
+                        ..ObjTag::OTHER
+                    },
                     ..p.clone()
                 });
             }

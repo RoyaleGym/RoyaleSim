@@ -148,6 +148,7 @@ fn a_shot_keeps_one_id_counts_its_ticks_and_lands_when_its_steps_run_out() {
     let mut last: BTreeMap<u64, u32> = BTreeMap::new();
     let mut landings: Vec<(u64, u32, u32)> = Vec::new();
     let mut max_uid = 0;
+    let mut from: BTreeMap<u64, royalesim::fixed::Vec2> = BTreeMap::new();
     for _ in 0..300 {
         s.tick();
         let t = s.tick_count();
@@ -174,9 +175,17 @@ fn a_shot_keeps_one_id_counts_its_ticks_and_lands_when_its_steps_run_out() {
             let total = p["total_ticks"].as_u64().unwrap() as u32;
             landings.push((uid, t, total - flown));
             last.insert(uid, t);
-            // its height is the arc law read off its row
+            // its height is the arc law read off its row, its time counted as the game counts it: the distance from where it
+            // was launched over its speed, in whole ticks
+            let shot = s.projectiles().iter().find(|q| u64::from(q.tag.uid) == uid).expect("the shot itself");
+            let start = *from.entry(uid).or_insert(shot.pos);
+            let ticks = |to: royalesim::fixed::Vec2| {
+                let k = royalesim::fixed::SUBTILE_PER_MILLITILE;
+                let (dx, dy) = (i64::from((to.x - start.x) / k), i64::from((to.y - start.y) / k));
+                royalesim::fixed::isqrt(dx * dx + dy * dy) / i64::from(shot.speed / k)
+            };
             let (z0, g) = (p["start_z"].as_i64().unwrap(), p["gravity"].as_i64().unwrap());
-            assert_eq!(p["z"].as_i64().unwrap(), royalesim::combat::arc_height(z0, g, flown.into(), total.into()), "t{t}: shot {uid}");
+            assert_eq!(p["z"].as_i64().unwrap(), royalesim::combat::arc_height(z0, g, ticks(shot.pos), ticks(shot.aim)), "t{t}: shot {uid}");
             if flown == 0 {
                 assert_eq!(p["z"].as_i64().unwrap(), z0, "t{t}: shot {uid} leaves from its start height");
             }

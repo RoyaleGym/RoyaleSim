@@ -1,20 +1,17 @@
 //! HOW HIGH A UNIT, A SHOT AND A FLYING SPELL STAND (`z` and `vz` of `Battle.state_json(extra=True)`, state/extras.rs), in
-//! native units (1000 a tile), 0 on the ground. The battle is played on the ground plane: it keeps no height, and NO RULE
-//! READS ONE OF THESE. Each is worked out from what the battle keeps anyway, by the client's own law for it, and compared
-//! with recorded battles' heights tick by tick.
+//! native units (1000 a tile), 0 on the ground. The battle is played on the ground plane, and NO RULE READS ONE OF THESE.
+//! Each is worked out by the client's own law for it, and compared with recorded battles' heights tick by tick.
 //!
-//! `vz` is what `z` gains over the next tick by the same law.
+//! `vz` is what `z` gains over the next tick by the same law. `z` goes below 0 for the last steps of a knocked ground unit.
 //!
-//! WHERE THE VALUE IS NOT THE CLIENT'S OWN:
-//!   - a shot keeps no point it was fired from, so its time in flight is counted in its steps: its height is one step of its
-//!     arc off now and then (95 in 100 readings within 50, 98 in 100 within 350 of the client's);
-//!   - a shot a Deflect sent back is taken to leave the ground, though it leaves the height it was caught at;
-//!   - a unit that lands (a leap, a falling Royal Hog, a unit a ball lets into it) is on the ground on its landing tick,
-//!     where the client keeps its last height one tick more;
-//!   - a flier a net lets go is at its height again at once, where the client takes four ticks to climb back;
-//!   - a knock's last step, which the client takes below the ground, stops at it;
-//!   - a unit a Barbarian King pulls keeps its own height: how it rises is not known;
-//!   - a death's bomb, a deploy's or a landing's blow and a Phoenix's fireball, which stand where they land, read 0.
+//! WHAT IS KEPT FOR IT, and for it alone (in no state hash, saved as optional fields): where a shot was launched and how high
+//! its firer stood (combat.rs `ShotShown`), the same of a thrown trooper (state.rs `ThrowShown`), and the height a unit shows while it is off its own (state.rs `UnitShown`): the
+//! client shows a step's height one tick after the step. A battle loaded from a save made before RoyaleSim 0.1.73 has
+//! neither for what was under way: a unit shows its own height until a tick has run, and a shot's time in flight is counted
+//! in its steps until it is gone.
+//!
+//! WHERE THE VALUE IS NOT KNOWN TO BE THE CLIENT'S: a unit a Barbarian King pulls keeps its own height, since how it rises is
+//! not known.
 use super::*;
 use crate::fixed::SUBTILE_PER_MILLITILE as K;
 
@@ -30,6 +27,8 @@ pub struct FlightRow {
     pub aim: i64,
     /// Gravity.
     pub gravity: i64,
+    /// The card table's client carries no such columns: the height is not available.
+    pub absent: bool,
 }
 
 /// The JumpHeight of every unit whose dash runs a fixed time (DashConstantTime: the Mega Knight and his evolution).
@@ -46,8 +45,13 @@ const THROWN_RADII: i64 = 5;
 /// A Goblin Machine's rocket: goblin_machine_rocket's ProjectileStartZ and GoblinMachineRocketProjectile's Gravity.
 const ROCKET_START_Z: i64 = 5000;
 const ROCKET_GRAVITY: i64 = 44;
-/// ChefTower_pancake_projectile's Gravity.
+/// ChefTower_pancake_projectile's Gravity; it leaves from the ground.
 const PANCAKE_GRAVITY: i64 = 125;
+/// An Evo Hunter's net: the height it is thrown from and Hunter_EV1_bear_trap_projectile's Gravity.
+const NET_START_Z: i64 = 1000;
+const NET_GRAVITY: i64 = 20;
+/// A troop card's deploy projectile comes down from CAST_RADII over this many CollisionRadii of the King Tower.
+const DEPLOY_FALL_RADII: i64 = 5;
 /// An Evo Cannon's bombs: how high each drops from (BombZOffset) by its area's fall (LifeDuration, ms), and the steps it
 /// takes (the projectile's Speed).
 const BOMB_DROP_Z: i64 = 80_000;
@@ -129,24 +133,101 @@ fn native(a: Vec2, b: Vec2) -> i64 {
 impl BattleState {
     /// A unit's `z` and `vz`.
     pub(super) fn unit_heights(&self, i: usize) -> (i64, i64) {
-        let z = self.unit_height(i, 0);
-        (z, self.unit_height(i, 1) - z)
+        let shown = self.shown_of(self.ents.id_of(i));
+        let z = shown.map_or_else(|| self.own_height(i), |s| i64::from(s.z));
+        (z, self.next_height(i, shown) - z)
     }
 
-    /// The height of the unit in slot `i` after the last tick that ran (`ahead` 0) or after the next one (1).
-    fn unit_height(&self, i: usize, ahead: u32) -> i64 {
+    fn shown_of(&self, id: EntityId) -> Option<&UnitShown> {
+        self.read_tags.shown.iter().find(|s| s.id == id)
+    }
+
+    /// Its height with nothing acting on it: a flier's FlyingHeight, else the ground.
+    fn own_height(&self, i: usize) -> i64 {
+        if self.ents.flying[i] { i64::from(self.cfg.cards.get(self.ents.card[i]).flying_height) } else { 0 }
+    }
+
+    /// The length of the timed dash the unit in slot `i` is on, ms.
+    fn timed_dash_ms(&self, i: usize) -> Option<i64> {
+        (self.ents.dash_state.get(i) == Some(&DashState::Dashing)).then(|| self.cfg.cards.get(self.ents.card[i]).dash.as_ref()?.constant_time_ms.map(i64::from)).flatten()
+    }
+
+    /// The distance left on the river leap of the unit in slot `i`, native units.
+    fn leap_left(&self, i: usize) -> Option<i64> {
+        if !self.ents.jumping[i] {
+            return None;
+        }
+        self.ents.route[i].last().map(|node| native(self.ents.pos[i], *node))
+    }
+
+    /// The whole distance of that leap: as it started, or as far as a push has put the unit since.
+    fn leap_whole(&self, i: usize, left: i64, shown: Option<&UnitShown>) -> i64 {
+        let start = shown.map_or(0, |s| i64::from(s.leap));
+        if start > 0 && self.ents.push_active[i] { start.max(left) } else { start }
+    }
+
+    /// A TICK'S START: the height every unit will show after it, for those that are off their own height or may be
+    /// (`ReadTags::shown`).
+    pub(in crate::state) fn note_heights(&mut self) {
+        let old = std::mem::take(&mut self.read_tags.shown);
+        let runs = !self.lifts.is_empty() || !self.falls.is_empty() || !self.evo.uppercuts.is_empty() || !self.slaps.runs.is_empty();
+        let holds = !self.evo.cages.is_empty() || self.spells.iter().any(|s| matches!(s.motion, SpellMotion::CaptureRoll { .. }));
+        let mut shown = Vec::new();
+        for i in 0..self.ents.capacity() {
+            let e = &self.ents;
+            if !e.alive[i] {
+                continue;
+            }
+            let id = e.id_of(i);
+            let off = e.jumping[i]
+                || (e.flying[i] && (e.grounded_ms[i] > 0 || holds && self.held_read(id).1 == HELD_INSIDE))
+                || self.timed_dash_ms(i).is_some()
+                || runs && self.carried(id);
+            let before = old.iter().find(|s| s.id == id);
+            if !off && before.is_none() {
+                continue;
+            }
+            let own = self.own_height(i);
+            let mut s = before.copied().unwrap_or(UnitShown { id, z: own as i32, leap: 0, climbs: false });
+            s.leap = match (self.leap_left(i), self.cfg.cards.get(self.ents.card[i]).jump) {
+                (Some(left), _) if s.leap > 0 => self.leap_whole(i, left, Some(&s)) as i32,
+                // it took off last tick; on a battle loaded from an older save it may have been on its way for longer
+                (Some(left), Some(jump)) => left as i32 + (i32::from(self.read_tags.of(i, id.generation).1) - 1).max(0) * jump.speed,
+                _ => 0,
+            };
+            let z = self.next_height(i, Some(&s));
+            let let_go = own > 0 && e.grounded_ms[i] > 0 && e.grounded_ms[i] <= self.dt();
+            s.climbs = (let_go || s.climbs) && z < own;
+            s.z = z as i32;
+            if off || z != own {
+                shown.push(s);
+            }
+        }
+        self.read_tags.shown = shown;
+    }
+
+    /// Is unit `id` on one of the runs that lift, throw or drop it?
+    fn carried(&self, id: EntityId) -> bool {
+        self.lifts.iter().any(|l| l.id == id)
+            || self.falls.iter().any(|f| f.id == id && f.land_at.is_some())
+            || self.evo.uppercuts.iter().any(|r| r.id == id)
+            || self.slaps.runs.iter().any(|r| r.phase == 2 && r.target == Some(id))
+    }
+
+    /// The height the unit in slot `i` shows after the next tick, `shown` what is kept of it.
+    fn next_height(&self, i: usize, shown: Option<&UnitShown>) -> i64 {
         let (e, cards, id, dt) = (&self.ents, &self.cfg.cards, self.ents.id_of(i), i64::from(self.dt()));
         let card = cards.get(e.card[i]);
-        let now = i64::from(self.tick) - 1 + i64::from(ahead);
+        let next = i64::from(self.tick);
+        let own = self.own_height(i);
         // PLANT (tests/export_extras.rs) heights_of_rows_alone: a unit stands at its row's height whatever carries it.
-        let own = if e.flying[i] { i64::from(card.flying_height) } else { 0 };
         if cfg!(clash_plant = "heights_of_rows_alone") {
             return own;
         }
         // a Hero Wizard's lift: up over its transition from the second tick after the press, down over the same
         if let Some(l) = self.lifts.iter().find(|l| l.id == id) {
             if let Some(AbilityEffect::GroundToAir { unit, transition_ms, total_ms, .. }) = self.effect_of(l.ground) {
-                let (top, t, n) = (i64::from(cards.get(*unit).flying_height), (i64::from(*transition_ms) / dt).max(1), now - i64::from(l.fired));
+                let (top, t, n) = (i64::from(cards.get(*unit).flying_height), (i64::from(*transition_ms) / dt).max(1), next - i64::from(l.fired));
                 return top * ((n - 1).clamp(0, t) - (n - i64::from(*total_ms) / dt + 2).clamp(0, t)) / t;
             }
         }
@@ -155,51 +236,51 @@ impl BattleState {
             if let Some(d) = cards.get(f.card).evo.as_ref().and_then(|v| v.fall.as_ref()) {
                 let grounded = land + i64::from(self.cfg.calib.fall_grounding == FallGrounding::Client15535LateKeptWalk);
                 let steps = (i64::from(d.transition_ms) / dt).max(1);
-                let left = if now >= grounded { 0 } else { (grounded + 1 - now).clamp(0, steps) };
-                return i64::from(cards.get(f.card).flying_height) * left / steps;
+                return i64::from(cards.get(f.card).flying_height) * (grounded + 1 - next).clamp(0, steps) / steps;
             }
         }
-        // thrown: an uppercut, a slap
-        let uppercut = self.evo.uppercuts.iter().find(|r| r.id == id).and_then(|r| knock(UPPERCUT_HEIGHT, UPPERCUT_MS, dt, now - i64::from(r.mark) - 2));
+        // thrown, an uppercut or a slap: over the ground or its own height, whichever is higher, and under it on the last steps
+        let uppercut = self.evo.uppercuts.iter().find(|r| r.id == id).and_then(|r| knock(UPPERCUT_HEIGHT, UPPERCUT_MS, dt, next - i64::from(r.mark) - 2));
         let slap = self.slaps.runs.iter().find(|r| r.phase == 2 && r.target == Some(id)).and_then(|r| {
             let Some(AbilityEffect::Slap(d)) = self.effect_of(e.card[r.id.index as usize]) else { return None };
-            knock(SLAP_HEIGHT, i64::from(d.flight_ms), dt, now - i64::from(r.mark) - 1)
+            knock(SLAP_HEIGHT, i64::from(d.flight_ms), dt, next - i64::from(r.mark) - 1)
         });
         if let Some(z) = uppercut.or(slap) {
-            return z.max(own);
+            return if z < 0 { own + z } else { z.max(own) };
         }
-        // in an Evo Goblin Cage or an Evo Giant Snowball's ball: on the ground
-        if own > 0 && (!self.evo.cages.is_empty() || self.spells.iter().any(|s| matches!(s.motion, SpellMotion::CaptureRoll { .. }))) {
-            let (_, state, left) = self.held_read(id);
-            if state == 3 && !(ahead > 0 && left == 1) {
+        if own > 0 {
+            // in an Evo Goblin Cage or an Evo Giant Snowball's ball: on the ground
+            let holds = !self.evo.cages.is_empty() || self.spells.iter().any(|s| matches!(s.motion, SpellMotion::CaptureRoll { .. }));
+            if holds && self.held_read(id).1 == HELD_INSIDE {
                 return 0;
             }
-        }
-        // a flier the Vines or a net pulled down: down over the catch's transition, then on the ground a tick before it is a
-        // ground unit (card.rs `GroundDef::onset_ms`)
-        let held = i64::from(e.grounded_ms[i]) - i64::from(ahead) * dt;
-        if own > 0 && held > 0 {
-            let t = self.catch_transition_ms(i);
-            let down = (i64::from(e.ground_onset_ms[i]) - (1 + i64::from(ahead)) * dt).clamp(0, t);
-            return own * down / t;
-        }
-        // a timed dash and a river leap show each step's height a tick after it
-        let stood = i64::from(self.read_tags.of(i, id.generation).1) + i64::from(ahead);
-        if e.dash_state.get(i) == Some(&DashState::Dashing) {
-            if let Some(whole) = card.dash.as_ref().and_then(|d| d.constant_time_ms) {
-                return own + timed_dash((stood - 1).max(0) * dt, i64::from(whole), TIMED_DASH_HEIGHT);
+            // a flier the Vines or a net pulled down: down over the catch's transition, on the ground a tick before it is a
+            // ground unit (card.rs `GroundDef::onset_ms`), and up again over the same once the window ends
+            if e.grounded_ms[i] > 0 {
+                let t = self.catch_transition_ms(i);
+                if i64::from(e.grounded_ms[i]) <= dt {
+                    return own * dt / t;
+                }
+                return own * (i64::from(e.ground_onset_ms[i]) - 2 * dt).clamp(0, t) / t;
+            }
+            if let Some(s) = shown.filter(|s| s.climbs) {
+                return (i64::from(s.z) + own * dt / self.net_transition_ms()).min(own);
             }
         }
-        if let (true, Some(jump), Some(node)) = (e.jumping[i], card.jump, e.route[i].last()) {
+        // the tick ends it has stood through in the dash or the leap it is on
+        let stood = i64::from(self.read_tags.of(i, id.generation).1);
+        if let Some(whole) = self.timed_dash_ms(i) {
+            return own + timed_dash(stood * dt, whole, TIMED_DASH_HEIGHT);
+        }
+        if let (Some(left), Some(jump)) = (self.leap_left(i), card.jump) {
+            // the height of the step it took this tick: none on the tick it took off
             let step = i64::from(jump.speed).max(1);
-            let left = native(e.pos[i], *node);
-            let whole = left + (stood - i64::from(ahead) - 1).max(0) * step;
-            // the step before the one that ends the tick read; the leap is over on the tick whose step lands it
-            let lands = ahead > 0 && (left - step).max(0) / step <= 1;
-            if stood < 3 || lands {
+            if stood < 2 {
                 return own;
             }
-            return own + leap((left + (1 - i64::from(ahead)) * step) / step, whole / step, i64::from(jump.height_raw));
+            let whole = self.leap_whole(i, left, shown);
+            let whole = if whole > 0 { whole } else { left + (stood - 1) * step };
+            return own + leap(left / step, whole / step, i64::from(jump.height_raw));
         }
         own
     }
@@ -212,40 +293,98 @@ impl BattleState {
         net.map_or(dt, |n| i64::from(n.ground.transition_ms).max(dt))
     }
 
+    /// The TransitionDuration, ms, of an Evo Hunter's net.
+    fn net_transition_ms(&self) -> i64 {
+        let net = self.cfg.cards.cards.iter().find_map(|c| c.evo.as_ref().and_then(|v| v.net));
+        net.map_or(1, |n| i64::from(n.ground.transition_ms)).max(i64::from(self.dt()))
+    }
+
+    /// The FlyingHeight of CardDb card `card`'s row, which a landed Royal Hog's row keeps.
+    fn row_height(&self, card: u16) -> i64 {
+        let flier = self.cfg.cards.cards.iter().find(|c| c.evo.as_ref().and_then(|v| v.fall.as_ref()).is_some_and(|f| f.grounded.unit == card));
+        i64::from(flier.unwrap_or(self.cfg.cards.get(card)).flying_height)
+    }
+
+    /// WHERE THE SHOTS MADE SINCE THE LAST CALL WERE LAUNCHED (`ShotShown`), before any of them moves: at the head of the
+    /// Projectile phase and where a tick ends. `up` is how high its firer stands, or for a chain's hop the unit it leaves.
+    pub(in crate::state) fn note_launches(&mut self) {
+        for k in 0..self.projectiles.len() {
+            let p = &self.projectiles[k];
+            if p.tag.uid != 0 || p.tag.shown.is_some() {
+                continue;
+            }
+            let by = if p.tag.parent_uid.is_some() { p.chain.as_ref().and_then(|c| c.hit.iter().rev().find(|h| **h != p.target)).copied() } else { p.firer };
+            let up = by.filter(|b| self.ents.holds(*b)).map_or(0, |b| self.stands(b));
+            let shown = combat::ShotShown { from: p.pos, up: up as i32, caught: None };
+            self.projectiles[k].tag.shown = Some(shown);
+        }
+        // a trooper on the tick it leaves its hero
+        if !self.throws.is_empty() || !self.read_tags.throws_shown.is_empty() {
+            let mut kept = std::mem::take(&mut self.read_tags.throws_shown);
+            kept.retain(|t| self.throws.iter().any(|r| r.flying && r.hero == t.hero));
+            for r in self.throws.iter().filter(|r| r.flying && r.moves == 0) {
+                if !kept.iter().any(|t| t.hero == r.hero) {
+                    let up = if self.ents.holds(r.hero) { self.stands(r.hero) } else { i64::from(self.cfg.cards.get(r.card).flying_height) };
+                    kept.push(ThrowShown { hero: r.hero, from: r.pos, up: up as i32 });
+                }
+            }
+            self.read_tags.throws_shown = kept;
+        }
+    }
+
+    /// The height unit `id` shows now, dead or alive, while its slot holds it.
+    fn stands(&self, id: EntityId) -> i64 {
+        self.shown_of(id).map_or_else(|| self.own_height(id.index as usize), |s| i64::from(s.z))
+    }
+
     /// The height a shot flies at for unit `id`: its own, its row's once it is gone, the ground once its slot is another's.
     fn aimed_height(&self, id: EntityId) -> i64 {
-        let i = id.index as usize;
         if self.ents.is_alive(id) {
-            self.unit_height(i, 0)
+            self.stands(id)
         } else if self.ents.holds(id) {
-            i64::from(self.cfg.cards.get(self.ents.card[i]).flying_height)
+            self.row_height(self.ents.card[id.index as usize])
         } else {
             0
         }
     }
 
-    /// Shot `p`'s `z` and `vz`, its row's columns `f`.
-    pub(super) fn shot_heights(&self, p: &Projectile, f: &FlightRow) -> (i64, i64) {
-        let firer = p.firer_card.filter(|c| (*c as usize) < self.cfg.cards.cards.len()).map(|c| self.cfg.cards.get(c));
-        let own = firer.map_or(0, |c| i64::from(c.flying_height));
-        let rocket = p.fixed && p.tag.other_row && p.straight.is_none() && p.firer.is_some_and(|id| self.evo.rockets.iter().any(|r| r.id == id));
-        let hop = p.tag.parent_uid.is_some() && p.chain.is_some();
+    /// The height shot `p` left from, its `z` and its `vz`, its row's columns `f` (a returned shot's: those of the flight it
+    /// was caught on).
+    pub fn shot_heights(&self, p: &Projectile, f: &FlightRow) -> (i64, i64, i64) {
+        let cards = &self.cfg.cards;
+        let firer = p.firer_card.filter(|c| (*c as usize) < cards.cards.len()).map(|c| cards.get(c));
+        // PLANT (tests/progress_exports.rs) launch_point_unread: a shot's time in flight is counted in its steps, as before.
+        let shown = p.tag.shown.filter(|_| !cfg!(clash_plant = "launch_point_unread"));
+        let up = shown.map_or_else(|| firer.map_or(0, |c| i64::from(c.flying_height)), |s| i64::from(s.up));
+        // the two thrown by an action of the unit's, whose heights are the action's own
+        let rocket = p.fixed && p.tag.other_row && firer.is_some_and(|c| c.name == "GoblinMachine");
+        let net = p.tag.other_row && !p.deflected && p.ground_ms > 0;
+        let speed = i64::from(p.speed / K).max(1);
+        let flown = |from: Vec2, at: Vec2, aim: Vec2| (native(at, from) / speed, native(aim, from) / speed);
         let start = if f.constant > 0 {
             f.constant
         } else if p.pancake {
             0
         } else if rocket {
             ROCKET_START_Z
-        } else if hop {
-            // a chain goes on from the unit it last hit
-            p.chain.as_ref().and_then(|c| c.hit.iter().rev().find(|h| **h != p.target)).map_or(0, |h| self.aimed_height(*h))
-        } else if p.deflected || p.tag.parent_uid.is_some() {
-            0
+        } else if net {
+            NET_START_Z
+        } else if p.deflected {
+            // it starts back at the height the caught flight had where it was caught
+            shown.and_then(|s| s.caught.map(|c| (s.from, c))).map_or(0, |(at, c)| {
+                let (t, total) = flown(c.from, at, c.aim);
+                arc(f.start + i64::from(c.up), 0, f.gravity, t, total)
+            })
+        } else if p.tag.parent_uid.is_some() {
+            // a chain goes on from the unit it last hit, a bounce from the ground
+            if p.chain.is_some() { up } else { 0 }
         } else {
-            f.start + own
+            f.start + up
         };
         let gravity = if rocket {
             ROCKET_GRAVITY
+        } else if net {
+            NET_GRAVITY
         } else if p.pancake {
             PANCAKE_GRAVITY
         } else {
@@ -262,17 +401,24 @@ impl BattleState {
         };
         let waits = p.chain.as_ref().is_some_and(|c| c.wait > 0) || p.straight.as_ref().is_some_and(|s| s.hold > 0);
         if waits || p.straight.as_ref().is_some_and(|s| s.period > 0) {
-            return (start, 0);
+            return (start, start, 0);
         }
-        // whole ticks of flight, as the client counts them: the distance from the start over its speed, each step off the
-        // axes a little short of its speed
-        let speed = i64::from(p.speed / K).max(1);
-        let (k, left) = (i64::from(p.tag.flown), native(p.aim, p.pos));
-        let along = p.pos.x == p.aim.x || p.pos.y == p.aim.y;
-        let (t, total) = if along || k == 0 { (k, k + left / speed) } else { (k - 1, k - 1 + ((left - k / 2).max(0) + speed) / speed) };
-        let z = arc(start, aim, gravity, t, total);
-        let lands = p.straight.is_none() && left <= speed;
-        (z, if lands { aim } else { arc(start, aim, gravity, t + 1, total) } - z)
+        let left = native(p.aim, p.pos);
+        let mut frac = p.frac;
+        let on = combat::projectile_advance(self.cfg.calib.projectile_step, p.pos, p.aim, p.speed.max(1), &mut frac, p.team);
+        // whole ticks of flight as the client counts them: the distance from the launch point over the speed
+        let (now, then) = match shown {
+            Some(s) => (flown(s.from, p.pos, p.aim), flown(s.from, on, p.aim)),
+            None => {
+                // a shot of an older save: in its steps, each off the axes a little short of the speed
+                let k = i64::from(p.tag.flown);
+                let along = p.pos.x == p.aim.x || p.pos.y == p.aim.y || k == 0;
+                let (t, total) = if along { (k, k + left / speed) } else { (k - 1, k - 1 + ((left - k / 2).max(0) + speed) / speed) };
+                ((t, total), (t + 1, total))
+            }
+        };
+        let z = arc(start, aim, gravity, now.0, now.1);
+        (start, z, if on == p.aim && p.straight.is_none() { aim } else { arc(start, aim, gravity, then.0, then.1) } - z)
     }
 
     /// Spell object `s`'s `z` and `vz`, and each of its arrows' where it is a volley, its row's columns `f`.
@@ -289,16 +435,17 @@ impl BattleState {
         })
         .max(1);
         // a flight from `from` at `pos` to `aim`: whole ticks over the ground at its speed
-        let flight = |from: Vec2, pos: Vec2, aim: Vec2| -> (i64, i64) {
-            let (t, total, left) = (native(pos, from) / speed, native(aim, from) / speed, native(aim, pos));
-            let z = arc(CAST_RADII * king, 0, f.gravity, t, total);
-            (z, if left <= speed { 0 } else { arc(CAST_RADII * king, 0, f.gravity, t + 1, total) } - z)
+        let flight = |from: Vec2, pos: Vec2, aim: Vec2, mut frac: Vec2| -> (i64, i64) {
+            let c = &self.cfg.calib;
+            let on = combat::projectile_advance(c.projectile_step, pos, aim, (speed as i32 * c.projectile_speed_to_subtiles_per_tick).max(1), &mut frac, s.team);
+            let at = |p: Vec2| arc(CAST_RADII * king, 0, f.gravity, native(p, from) / speed, native(aim, from) / speed);
+            (at(pos), if on == aim { 0 } else { at(on) } - at(pos))
         };
         let cast = s.depth == 0 && (def.kind == CardKind::Spell || cards.cards.iter().any(|c| c.evo.as_ref().and_then(|v| v.mirror) == Some(s.card)));
         let barrage = def.evo.as_ref().and_then(|v| v.barrage.as_ref());
         let z = match &s.motion {
             SpellMotion::Flight { delay_ms, .. } if cast && *delay_ms > 0 => (CAST_RADII * king, 0),
-            SpellMotion::Flight { pos, aim, .. } if cast => flight(launch, *pos, *aim),
+            SpellMotion::Flight { pos, aim, frac, .. } if cast => flight(launch, *pos, *aim, *frac),
             // an Evo Cannon's bomb: it falls by its speed, its wait above before that at the height it drops from
             SpellMotion::Flight { pos, delay_ms, .. } if barrage.is_some() => {
                 let bomb = barrage.and_then(|b| b.bombs.iter().find(|b| b.x == pos.x && b.fall_ms() == 1200));
@@ -308,6 +455,16 @@ impl BattleState {
                 let z = at(n);
                 (z, if n <= 1 { -z } else { at(n - 1) - z })
             }
+            // a troop card's deploy projectile (a Mega Knight's) comes down at its point over the last ticks of its wait
+            SpellMotion::Flight { delay_ms, .. } if s.depth == 0 && !def.summon_only && def.deploy_projectile.is_some() => {
+                let Some(SpellShape::Projectile { speed, .. }) = def.deploy_projectile.as_ref().map(|d| &d.shape) else { return ((0, 0), Vec::new()) };
+                let total = (DEPLOY_FALL_RADII * king / i64::from(*speed).max(1)).max(1);
+                let at = |n: i64| CAST_RADII * king * n.clamp(0, total) / total;
+                let n = up(i64::from(*delay_ms), dt) + 1;
+                (at(n), at(n - 1) - at(n))
+            }
+            // a Phoenix's fireball leaves from the height it flew at, the tick before it lands
+            SpellMotion::Flight { .. } if s.depth == 0 && def.death_projectile.is_some() => (i64::from(def.flying_height), -i64::from(def.flying_height)),
             // a thrown spell comes straight at its point from its least distance behind it
             SpellMotion::Airborne { pos, aim, .. } => match shape {
                 Some(SpellShape::Rolling { airborne_speed, airborne_min_distance, .. }) => {
@@ -327,23 +484,31 @@ impl BattleState {
             .iter()
             .map(|a| {
                 let from = Vec2::new(launch.x + (((a.aim.x - tap.x) / K) >> 2) * K, launch.y + (((a.aim.y - tap.y) / K) >> 2) * K);
-                if *delay_ms > 0 { (CAST_RADII * king, 0) } else { flight(from, a.pos, a.aim) }
+                if *delay_ms > 0 { (CAST_RADII * king, 0) } else { flight(from, a.pos, a.aim, a.frac) }
             })
             .collect();
         (each.first().copied().unwrap_or((0, 0)), each)
     }
 
-    /// The `z` and `vz` of a Hero Balloon's trooper: straight down at its target from over the hero as it covers the ground.
+    /// The `z` and `vz` of a Hero Balloon's trooper: straight down at its target from over the hero, as it covers the ground
+    /// from where it left him.
     pub(super) fn trooper_heights(&self, r: &ThrowRun, speeds: &[i32], at: Vec2, aim: Vec2) -> (i64, i64) {
-        let top = i64::from(self.cfg.cards.get(r.card).flying_height) + TROOPER_START_Z;
+        let shown = self.read_tags.throws_shown.iter().find(|t| t.hero == r.hero);
+        let top = TROOPER_START_Z + shown.map_or_else(|| i64::from(self.cfg.cards.get(r.card).flying_height), |t| i64::from(t.up));
         if !r.flying {
             return (top, 0);
         }
-        let speed = |n: u32| i64::from(speeds.get((n / THROW_SPEED_BLOCK_TICKS) as usize).or(speeds.last()).copied().unwrap_or(1));
-        let gone: i64 = (0..r.moves).map(speed).sum();
-        let left = native(aim, at);
-        let z = |left: i64| top * left / (gone + native(aim, at)).max(1);
-        (z(left), z((left - speed(r.moves)).max(0)) - z(left))
+        let speed = |n: u32| speeds.get((n / THROW_SPEED_BLOCK_TICKS) as usize).or(speeds.last()).copied().unwrap_or(1).max(1);
+        // the ground covered and the whole of it: from the launch point, or on a battle loaded from an older save by its steps
+        let gone: i64 = (0..r.moves).map(|n| i64::from(speed(n))).sum();
+        let z = |p: Vec2| {
+            let (done, whole) = shown.map_or((gone, gone + native(aim, p)), |t| (native(p, t.from), native(aim, t.from)));
+            top - top * done / whole.max(1)
+        };
+        let mut frac = r.frac;
+        let c = &self.cfg.calib;
+        let on = combat::projectile_advance(c.projectile_step, at, aim, speed(r.moves) * c.projectile_speed_to_subtiles_per_tick, &mut frac, r.team);
+        (z(at), if on == aim { 0 } else if shown.is_some() { z(on) } else { (z(at) - top * i64::from(speed(r.moves)) / (gone + native(aim, at)).max(1)).max(0) } - z(at))
     }
 
     /// The `z` and `vz` of an Evo Furnace's spirit `left` ticks before it lands.

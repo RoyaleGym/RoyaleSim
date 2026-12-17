@@ -187,7 +187,7 @@ deploy stops it. Positions are in the same units and the same frame as the plain
 | `parry_ms` | until a Ronin's counter is ready |
 | `special_ms`, `special_count` | the unit's own second clock (an Evo Hunter's net, a Goblin Machine's rocket, an Evo Electro Giant's pulse, a Royal Chef's pancake...), and how many attacks off its special one is (an Evo Mega Knight's uppercut, an Evo Princess's freezing volley, a Monk's third blow) |
 | `untargetable_ticks` | for how many ticks to come no enemy may target a unit a death or an action has just made |
-| `z`, `vz` | how high it stands, 1000 a tile and 0 on the ground, and what that gains over the next tick |
+| `z`, `vz` | how high it stands, 1000 a tile and 0 on the ground (below 0 for a knocked ground unit's last steps), and what that gains over the next tick |
 
 **More per projectile, per spell, and areas.** With `extra=True` a projectile row goes on with `PROJECTILE_EXTRA_FIELDS`: its
 `uid`, its firer's (`firer_uid`, kept once the firer is gone) and the shot it was made from (`parent_uid`), its `level` and
@@ -212,11 +212,13 @@ of, or itself. An evolution's and a hero form's unit name the plain card's, and 
 hero puts beside itself (a turret, a mount, a flag) is a unit of its own.
 
 **Heights.** The battle is played on the ground plane, and no rule reads a height. `z` is worked out from what is under way, by
-the game's own arcs. It is not exact everywhere. A shot's is one step of its arc off now and then (within a twentieth of a
-tile in 19 readings of 20). A unit's is 0 on the tick it lands, where the game keeps its last height one tick more. A
-flier a net lets go is back at its height at once, where the game takes four ticks. A shot a Monk sent back is taken to leave
-the ground. A unit a Barbarian King pulls keeps its own height, since how it rises is not known. A bomb or a blow that stands
-where it lands reads 0.
+the game's own laws, which were checked against recorded battles tick by tick. A flier stands at its own height. A leap, a
+Mega Knight's dash, an uppercut, a slap, a Hero Wizard's lift, a falling Royal Hog and a flier the Vines or a net hold down
+each move a unit as they do in the game. 0 is the ground, and a knocked ground unit's last steps go below it, so a negative
+`z` is a height like any other. A shot flies from its firer's height to its target's. One case is not known: a unit a
+Barbarian King pulls keeps its own height, since how it rises has not been measured. On the 15.535 and 16.402 card tables a
+shot's `z` and `vz` are null, and so are a thrown spell's and a roll's (and on 16.402 a cast spell's), because those tables do
+not say how they fly.
 
 **What an opponent could not see.** The export gives both sides everything, and what a reader hides is the reader's
 choice. A person playing one side does not see these values of the other: its hand, queue, next card, elixir, waiting plays, evolution counts, buttons and their windows; where a
@@ -233,9 +235,6 @@ and the `queued`, `scheduled` and `split` areas.
   `held_state` and `buff_rows`;
 - `stun_ticks` counts a hero's own cast as a stun: `cast_ticks` is the part of it that is.
 
-The `z` of `progress_json()` follows the arc from the shot's own start alone; the `z` above also counts the height of the
-firer and of the target.
-
 RoyaleGym 0.1.30 and later check every column the engine names when a `RustEngine` is built, with the extra columns on or
 off, so a RoyaleGym release runs on a RoyaleSim release only if it lists that release's columns.
 
@@ -245,7 +244,7 @@ and spell object has a stable `uid`. A shot gives its firer's `firer_uid` (kept 
 fires), the projectile `row` it was made from (its firer's attack entry, so the Princess's real arrow, an Evo Musketeer's
 snipe or a Hero Bowler's siege shell reads its own row; a spark its spark row), the height it left from (`start_z`:
 its attack entry's `CustomProjectileStartZ` where the entry sets one, so a Hero Bowler's far siege shell leaves from
-4000, else its firer's `ProjectileStartZ`), `ticks_flown`, `total_ticks`, its height `z`, the shot it was made from
+4000, else its firer's `ProjectileStartZ`, above the height the firer stands at, so a Baby Dragon's shot leaves from 5400), `ticks_flown`, `total_ticks`, its height `z`, the shot it was made from
 (`parent_uid`: a chain hop's, a spark's rocket) and its place in a chain (`hop`).
 A spell object gives its `row`, including the areas a unit or a hero's ability puts down and the objects further down
 a spell's chain (the Rage's area, the Royal Delivery's crate) where the card table names them, and `left_ticks` until
@@ -254,14 +253,14 @@ unit the Hero Giant has thrown gives the tick and the point it lands on (`thrown
 holds gives the hero, the ticks left and the buff row (`taunted`). `areas` lists what the engine runs without a spell
 object: the Evo Tesla's ring, the Evo Electro Giant's pulse, the Evo Baby Dragon's wind and the Hero Knight's taunt,
 and the 16.635 Earthquake's hidden split (`split`), each with its row, owner, centre, reach and the ticks it has left.
-The height follows an arc law measured for three firers only (the Princess Tower, the Ice Wizard and the Cannon), so
-for other shots it is an estimate. `cycle_queue(team)` lists a side's cycle queue as card ids, front
+The height is the one `state_json(extra=True)` gives; on the 15.535 and 16.402 tables it is an estimate. `cycle_queue(team)` lists a side's cycle queue as card ids, front
 first. Neither changes the battle or its hash.
 
 **Saving.** `save()` returns bytes, and `load(blob)` restores them into a Battle with the same cards. The loaded battle goes
-on as the saved one would have, its extra rows included. A save made before RoyaleSim 0.1.73 does not say which row a buff came
-from, so after loading one `buff_rows` gives a buff that was on at the save its joined name, as `buffs` does, until it is
-applied again. A save made on
+on as the saved one would have, its extra rows included. A save made before RoyaleSim 0.1.73 lacks three things the extra rows
+read, so for what was under way at the save they are worked out as well as they can be, until it is over: a buff reads its
+joined name, as in `buffs`, until it is applied again; a shot's height is estimated from its steps; and a unit off its own
+height shows its own until a tick has run. A save made on
 another card table raises ValueError naming both tables and the override that loads it. A save made by RoyaleSim 0.1.64
 or older with no table chosen ran the 15.535.29 table, so it loads in a Battle built with
 `calibration_overrides={"cards.CARD_TABLE": '"client15535"'}`. When the save's own table refuses it too (a save from an

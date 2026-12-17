@@ -768,23 +768,29 @@ impl ReadNames {
         own
     }
 
-    /// Projectile row `row`'s height columns (extras/heights.rs), all 0 for none and on a table without them.
+    /// Projectile row `row`'s height columns (extras/heights.rs), all 0 for none.
     fn flight_row(&self, row: Option<&str>) -> FlightRow {
         let of = |m: &Option<HashMap<String, i64>>| m.as_ref().zip(row).and_then(|(m, r)| m.get(r).copied()).unwrap_or(0);
-        FlightRow { start: 0, constant: of(&self.constant_z), aim: of(&self.aim_z), gravity: of(&self.gravity) }
+        FlightRow { start: 0, constant: of(&self.constant_z), aim: of(&self.aim_z), gravity: of(&self.gravity), absent: self.constant_z.is_none() }
     }
 
     /// THE HEIGHT COLUMNS OF SHOT `p`: its row's (`shot_row_of`) and the height it leaves from above its firer
-    /// (`shot_start_z`). A Hero Magic Archer's power shots, whose rows no tag names, stand at his own arrow's height.
+    /// (`shot_start_z`); of a shot a Deflect sent back, those of the flight it was caught on, whose row it flies on. A Hero
+    /// Magic Archer's power shots, whose rows no tag names, stand at his own arrow's height.
     pub fn shot_flight(&self, p: &crate::combat::Projectile) -> FlightRow {
-        let Some(c) = p.firer_card else { return FlightRow::default() };
+        let of = |c: u16, tag: &crate::combat::ObjTag, row: Option<&str>| FlightRow { start: self.shot_start_z(c, tag).unwrap_or(0), ..self.flight_row(row) };
+        if let Some(c) = p.tag.shown.and_then(|s| s.caught) {
+            let tag = crate::combat::ObjTag { seq: c.seq, custom: c.custom, ..Default::default() };
+            return of(c.card, &tag, self.shot_row_ref(c.card, &tag, None));
+        }
+        let Some(c) = p.firer_card else { return self.flight_row(None) };
         let own = p.tag.other_row && p.straight.is_some();
         let row = if p.tag.other_row && !own { None } else { self.shot_row_ref(c, &p.tag, p.chain.as_ref()) };
-        FlightRow { start: self.shot_start_z(c, &p.tag).unwrap_or(0), ..self.flight_row(row) }
+        of(c, &p.tag, row)
     }
 
     /// THE HEIGHT COLUMNS OF SPELL OBJECT `sp`'s flight: its card's projectile row's, an Evo Goblin Barrel's decoy's, or the
-    /// row it stands for down its chain.
+    /// row it stands for down its chain. A cast flight needs its Gravity alone, a thrown one and a roll what they aim at too.
     pub fn spell_flight(&self, sp: &crate::spell::Spell) -> FlightRow {
         let card = self.spell_rows.get(sp.card as usize).and_then(Option::as_ref).filter(|_| sp.depth == 0);
         let row = match card {
@@ -792,7 +798,8 @@ impl ReadNames {
             None if sp.depth == 0 && self.decoy_flight.contains_key(&sp.card) => self.decoy_flight.get(&sp.card).map(String::as_str),
             None => self.chain_row(sp.card, sp.depth),
         };
-        self.flight_row(row)
+        let rolls = matches!(sp.motion, SpellMotion::Airborne { .. } | SpellMotion::Rolling { .. });
+        FlightRow { absent: self.gravity.is_none() || rolls && self.aim_z.is_none(), ..self.flight_row(row) }
     }
 
     /// The row the object `depth` steps down CardDb card `card`'s spell chain stands for (`chain_rows_of`), if the walk
@@ -1111,11 +1118,14 @@ pub fn progress_json_text(s: &BattleState, reads: &ReadNames) -> String {
         // the row it was made from (`ReadNames::shot_row_of`), null for a shot of another row than its firer's
         let row = firer.filter(|_| !p.tag.other_row).and_then(|c| reads.shot_row_of(c, &p.tag, p.chain.as_ref()));
         // the height it left from (`ReadNames::shot_start_z`: its attack entry's CustomProjectileStartZ, else its unit row's)
-        let start_z = firer.and_then(|c| reads.shot_start_z(c, &p.tag));
+        // and above its firer, as the extra rows give it (extras/heights.rs), where the table's columns say how it flies
+        let flight = reads.shot_flight(p);
+        let heights = (!flight.absent).then(|| s.shot_heights(p, &flight));
+        let start_z = heights.map(|h| h.0).or_else(|| firer.and_then(|c| reads.shot_start_z(c, &p.tag)));
         let gravity = reads.gravity.as_ref().zip(row.as_ref()).map(|(m, r)| m.get(r).copied().unwrap_or(0));
         let flown = u32::from(p.tag.flown);
         let total = flown + s.shot_steps_left(k).unwrap_or(0);
-        let z = start_z.zip(gravity).map(|(z0, g)| crate::combat::arc_height(z0, g, i64::from(flown), i64::from(total)));
+        let z = heights.map(|h| h.1).or_else(|| start_z.zip(gravity).map(|(z0, g)| crate::combat::arc_height(z0, g, i64::from(flown), i64::from(total))));
         shots.push(json!({
             "uid": p.tag.uid,
             // the uid noted when the shot was tagged, kept after the firer is gone; a shot put down since the last tick
@@ -3463,11 +3473,11 @@ impl Battle {
     /// hook, a pancake, an enchant, a net...), `start_z` the height it left from, the CustomProjectileStartZ of the
     /// attack sequence entry it was fired from where the entry sets one (the Hero Bowler's far siege shell 4000 and near
     /// one 0, the Evo Elite Barbarian's spear 1400), else the firer's ProjectileStartZ (a Hero Bowler's siege form reads
-    /// his row's), and `gravity` the row's Gravity (null where the card table carries no flight columns),
+    /// his row's), above the height the firer stands at, and `gravity` the row's Gravity (null where the card table carries no
+    /// flight columns),
     /// `ticks_flown`, `total_ticks` (flown plus the steps left to its aim: for a homing shot, to where its target stood
-    /// at its last step) and `z`, its height, native units, by the arc law combat.rs `arc_height`. That law is measured
-    /// on the client's deflect catches for three firers only (the Princess Tower, the Ice Wizard, the Cannon); for every
-    /// other shot, and most of all a spell's high arc, it is the table's columns read through it, not measured.
+    /// at its last step) and `z`, its height, native units, as the extra rows of `state_json` give it (state/extras/heights.rs);
+    /// on a table that does not say how its shots fly (15.535, 16.402) the arc combat.rs `arc_height` makes of its steps.
     /// `parent_uid` the shot it was made from (a chain hop's last shot, a spark's rocket, a bounce's last flight; null
     /// for a shot its firer made), `hop` a chained shot's place in its chain (0 the fired shot, 1 the first hop; null
     /// for a shot of no chain).

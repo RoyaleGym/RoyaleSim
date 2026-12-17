@@ -18,10 +18,18 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
     `ABILITY_WINDOW_FIELDS`, `ABILITY_PHASES`, `HELD_STATES`, `SPAWNER_STATES`, `HIDE_STATES`, `DASH_STATES`,
     `PROJECTILE_KINDS`, `AREA_KINDS` and `TIEBREAK_STATES`.
 
-  A RoyaleGym release that does not list the new columns refuses this release when it builds a `RustEngine`.
+  On the 15.535 and 16.402 card tables `z` and `vz` of a projectile are null, as are those of a thrown spell and of a roll
+  (and of a cast spell on 16.402): those tables do not say how they fly. Everywhere else they are numbers, and a height can be
+  negative. A RoyaleGym release that does not list the new columns refuses this release when it builds a `RustEngine`.
 - New `Battle.unit_bases_json()`: for each name of `unit_types_json()`, the unit it is a version of.
-- A save now keeps which of the card table's rows each buff came from. The save format does not change: an older save loads,
-  and reports a buff that was on at the save by its joined name until it is applied again.
+- Fixed: `progress_json()`'s `start_z` and `z` of a shot left out the height of a flying firer and of a flying target, so a
+  Baby Dragon's shot left from 1900 in place of 5400. Both now count them, and follow the arc the game flies on the 16.635
+  and 17.456 tables. On the 15.535 and 16.402 tables they read as before.
+- Fixed: `progress_json()`'s `taunted` named the Hero Knight for a unit his taunt does not turn, one that targets only
+  buildings or cannot strike him. It reads null for them now.
+- A save now keeps which of the card table's rows each buff came from, where each shot was launched, and the height of a unit
+  off its own. The save format does not change and no state hash does: an older save loads, and what was under way at the save
+  is estimated until it is over (`docs/api.md`, Saving).
 
 ## 0.1.72 (unreleased)
 

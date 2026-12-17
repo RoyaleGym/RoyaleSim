@@ -22888,6 +22888,8 @@ impl BattleState {
         self.scratch.attract_seen = false;
         // The last tick's report of presses given back (`refunds_run`).
         self.refunds_run.clear();
+        // What a reader is shown of the units' heights after this tick, before anything moves (extras/heights.rs).
+        self.note_heights();
         // What was put down since the last tick (a scenario's unit, shot or cast) is tagged before anything moves.
         self.tag_for_readers(false);
         self.run_due_commands();
@@ -23025,6 +23027,7 @@ impl BattleState {
     /// deploy total follows its deploy timer; at the end a shot already tagged counts one more tick in flight and a unit's
     /// leap ticks count on. Writes only what no phase reads and the state hash leaves out.
     fn tag_for_readers(&mut self, advance: bool) {
+        self.note_launches();
         let r = &mut self.read_tags;
         let mut next = r.next_uid.max(1);
         for p in self.projectiles.iter_mut() {
@@ -23122,7 +23125,18 @@ impl BattleState {
             return None;
         }
         let t = self.taunts.taunted.iter().find(|t| t.victim == id && t.until > self.tick && self.ents.is_alive(t.by) && self.ents.is_alive(id))?;
+        // PLANT (tests/progress_exports.rs) taunt_holds_everyone: a unit no taunt turns is said to be held, as before.
+        if !cfg!(clash_plant = "taunt_holds_everyone") && !self.taunt_turns(id.index as usize, t.by.index as usize) {
+            return None;
+        }
         Some((t.by, t.until - self.tick))
+    }
+
+    /// Can a taunt turn the unit in slot `i` on the hero in slot `by` at all (`taunt_override`): not one that targets only
+    /// buildings, nor one that cannot strike him.
+    fn taunt_turns(&self, i: usize, by: usize) -> bool {
+        let c = self.cfg.cards.get(self.ents.card[i]);
+        !c.target_only_buildings && if self.ents.in_air(by) { c.attacks_air } else { c.attacks_ground }
     }
 
     /// The card index of the unit in slot `id` (alive or not, while the slot holds it): the card whose taunt names its
@@ -38271,6 +38285,8 @@ impl BattleState {
     }
 
     fn phase_projectile(&mut self) {
+        // where this tick's shots leave from, for a reader of their heights (extras/heights.rs), before one moves
+        self.note_launches();
         // spawner.BARREL_DROP_POINT = client15535_after_move: the drops held this tick, from their barrels' points after the move.
         self.barrel_settle();
         // No early return on an empty spell list: stepping no spell is a no-op, and what
@@ -51078,6 +51094,37 @@ pub struct ReadTags {
     pub deploy_total_ms: Vec<i32>,
     #[serde(default)]
     pub leap_ticks: Vec<u16>,
+    /// The units off their own height (`UnitShown`), empty in most ticks. Absent in a save made before RoyaleSim 0.1.73.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shown: Vec<UnitShown>,
+    /// The troopers in the air (`ThrowShown`). Absent in a save made before RoyaleSim 0.1.73.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub throws_shown: Vec<ThrowShown>,
+}
+
+/// WHAT A READER IS SHOWN OF A THROWN TROOPER'S HEIGHT, AND NO RULE MAY READ (state/extras/heights.rs alone does): the hero
+/// that threw it, where it left from and how high he stood then, native units. In no state hash.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ThrowShown {
+    pub hero: EntityId,
+    pub from: Vec2,
+    pub up: i32,
+}
+
+/// WHAT A READER IS SHOWN OF A UNIT'S HEIGHT, AND NO RULE MAY READ (state/extras/heights.rs alone does): kept while a unit
+/// is, or may next be, off its own height. The client shows a step's height one tick after the step, so the height a unit
+/// shows on the tick it lands cannot be read off the battle any more. Like the rest of `ReadTags` it is in no state hash.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct UnitShown {
+    pub id: EntityId,
+    /// The height it shows now, native units.
+    pub z: i32,
+    /// On a river leap, the whole distance to its landing point as it started, native units; 0 off one.
+    #[serde(default)]
+    pub leap: i32,
+    /// A net has let it go and it climbs back to its height.
+    #[serde(default)]
+    pub climbs: bool,
 }
 
 /// A SPELL OBJECT'S CLOCKS FOR A READER (`BattleState::spell_timing`), each in ticks still to run, counting the tick its
