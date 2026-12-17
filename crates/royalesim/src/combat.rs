@@ -112,7 +112,7 @@ pub struct DamageBuffer {
     #[serde(skip)]
     pub parts: Vec<(u32, HitPart, u32)>,
     /// spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the units this tick's hits killed, each with its lethal hit's
-    /// place in the tick's order (from 1) and the hitpoints it had left before that hit (`resolve`). The same tick's Reap
+    /// place in the tick's order (from 1; 0 for one its own drain ended) and the hitpoints it had left before that hit (`resolve`). The same tick's Reap
     /// empties it.
     #[serde(skip)]
     pub lethal: Vec<(EntityId, u32, i32)>,
@@ -128,8 +128,8 @@ pub struct DamageBuffer {
 /// amount.
 type LandedHit = (HitPlace, usize, i64);
 
-/// A hit's place in the tick's order (`DamageBuffer::place`), compared from the left: its part, whether it is a buff's pulse (after
-/// the units' own drains), the turn inside the part, its area, its victim's creation, then the order written.
+/// A hit's place in the tick's order (`DamageBuffer::place`), compared from the left: its part, whether it is a buff's pulse, the
+/// turn inside the part, its area, its victim's creation, then the order written.
 type HitPlace = (HitPart, bool, u32, u32, u32, usize);
 
 /// WHICH AREA EACH HIT IS A SHARE OF, as the number of the area's first hit: a splash writes its victims' shares one after the
@@ -160,11 +160,13 @@ fn areas_of(hits: &[Hit], parts: &[(u32, HitPart, u32)], tower: impl Fn(EntityId
 }
 
 /// THE PARTS OF A TICK A HIT IS WRITTEN IN, in the order client 16.635 lands them: what waited since the last tick; the attacks, one
-/// attacker after the other by creation (`DamageBuffer::begin_turn`); the dashes' blows and the moves' hits; the units' own
-/// drains, then the buffs' pulses; the runs' hits (a tether's); the areas'; and the shots' and the flying spells'. The engine
+/// attacker after the other by creation (`DamageBuffer::begin_turn`); the dashes' blows and the moves' hits; the buffs' pulses; the runs' hits (a tether's); the areas'; and the shots' and the flying spells'. The engine
 /// writes the pulses first (its Status phase runs before its Attack phase), so the order is kept beside the hits.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum HitPart {
+    /// A building's own drain, its last hitpoint taken in its hit-points visit, before anything written is dealt. The engine
+    /// writes it with the pulses (`Hit::own`).
+    Drains,
     Waiting,
     Attacks,
     Moves,
@@ -190,12 +192,27 @@ impl DamageBuffer {
         }
     }
 
+    /// The slots of the buildings whose own drain of this tick takes their last hitpoint (`HitPart::Drains`), while it is still
+    /// to be dealt: dead already to what a spawner or an area makes on the tick.
+    pub fn drained_out(&self, ents: &Entities) -> Vec<usize> {
+        let pulses = |k: usize| self.parts.iter().rev().find(|p| p.0 as usize <= k).is_some_and(|p| p.1 == HitPart::Pulses);
+        let out = |h: &Hit| {
+            let i = h.target.index as usize;
+            h.own && ents.is_alive(h.target) && ents.shield[i] <= 0 && h.amount >= ents.hp[i]
+        };
+        if cfg!(clash_plant = "drain_lands_with_the_hits") {
+            return Vec::new();
+        }
+        self.hits.iter().enumerate().filter(|(k, h)| out(h) && pulses(*k)).map(|(_, h)| h.target.index as usize).collect()
+    }
+
     /// Where hit `k` of `hits` on a unit made `seq`-th, a share of the area `area` (`areas_of`), falls in the tick's order. In
-    /// `HitPart::Pulses` a unit's own drains (`own`) come before the buffs' pulses, each by the creation order of the unit they
-    /// strike.
+    /// `HitPart::Pulses` a unit's own drain (`own`) is a hit of `HitPart::Drains`; both go by the creation of the unit they strike.
     fn place(&self, k: usize, area: u32, own: bool, seq: u32) -> HitPlace {
         let (_, part, turn) = self.parts.iter().rev().find(|p| p.0 as usize <= k).copied().unwrap_or((0, HitPart::Waiting, 0));
         match part {
+            // PLANT (regression) drain_lands_with_the_hits: a building that runs out dies after the tick's attacks land.
+            HitPart::Pulses if own && !cfg!(clash_plant = "drain_lands_with_the_hits") => (HitPart::Drains, false, seq, 0, 0, k),
             HitPart::Pulses => (part, !own, seq, 0, 0, k),
             _ => (part, false, turn, area, seq, k),
         }
@@ -4222,7 +4239,9 @@ fn lethal_hits(landed: &mut [LandedHit], deaths: &[EntityId], before: &[(usize, 
                 continue;
             }
             if hp - amount <= 0 {
-                out.push((*id, k as u32 + 1, hp.max(1) as i32));
+                // (its own drain kills a building before anything else of the tick: place 0)
+                let place = if landed[k].0 .0 == HitPart::Drains { 0 } else { k as u32 + 1 };
+                out.push((*id, place, hp.max(1) as i32));
                 break;
             }
             hp -= amount;
@@ -4376,7 +4395,7 @@ mod tests {
         let shot = hit(&mut d, false);
         let mut order = [waited, pulse, drain, late, later, early, shot];
         order.sort_by_key(|&k| d.place(k, k as u32, d.hits[k].own, 5));
-        assert_eq!(order, [waited, early, late, later, drain, pulse, shot]);
+        assert_eq!(order, [drain, waited, early, late, later, pulse, shot]);
     }
 
     /// Plant: area_lands_by_slot.

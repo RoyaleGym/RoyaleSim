@@ -22994,6 +22994,17 @@ impl BattleState {
         let contact_order = if self.scratch.dead_cut == Some(u32::MAX) { self.cfg.calib.spectrals_meet_the_dead() } else { self.cfg.calib.births_meet_hit_order() };
         let cut = self.scratch.dead_cut.filter(|_| contact_order || self.cfg.calib.newborns_aim_in_hit_order());
         let raised: Vec<usize> = cut.map_or_else(Vec::new, |c| self.raise_dead(c));
+        // The same arm, for a unit made before the tick's hits are dealt: a building whose own drain ends on this tick is dead
+        // already, nobody's target and a body without a push (combat.rs `HitPart::Drains`).
+        let drained = if contact_order && self.scratch.dead_cut.is_none() { self.dmg.drained_out(&self.ents) } else { Vec::new() };
+        let doomed = (!drained.is_empty()).then(|| {
+            let kept = self.scratch.doomed.clone();
+            self.scratch.doomed.resize(self.ents.capacity(), false);
+            for &j in &drained {
+                self.scratch.doomed[j] = true;
+            }
+            kept
+        });
         // spells.DEPLOY_AREA_BIRTH_CONTACT = client16635_waiting_static: the tick's deploy-area characters, which no unit of the
         // tick's start takes before the next tick, can be these units' first target.
         let placed: Vec<(usize, u32)> = if self.cfg.calib.area_character_waits() {
@@ -23012,7 +23023,7 @@ impl BattleState {
         }
         // targeting.NEWBORN_FIRST_TARGET = client15535_tick_survivors: the tick's landing-shot deaths stand at 0 hitpoints for
         // this target pass alone (`Scratch::birth_tick_deaths`, set by `create_emissions`).
-        let tick_deaths: Vec<(usize, i32)> = self.scratch.birth_tick_deaths.iter().map(|&j| (j, self.ents.hp[j])).collect();
+        let tick_deaths: Vec<(usize, i32)> = self.scratch.birth_tick_deaths.iter().chain(&drained).map(|&j| (j, self.ents.hp[j])).collect();
         for &(j, _) in &tick_deaths {
             self.ents.hp[j] = 0;
         }
@@ -23113,6 +23124,9 @@ impl BattleState {
                     self.ents.pos[i] = Vec2::new((old.x + d.x).clamp(0, w), (old.y + d.y).clamp(0, h));
                 }
             }
+        }
+        if let Some(kept) = doomed {
+            self.scratch.doomed = kept;
         }
         self.lay_dead(&raised);
         self.hash.rebuild(&self.ents);

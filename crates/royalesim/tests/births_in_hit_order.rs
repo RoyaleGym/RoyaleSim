@@ -15,11 +15,13 @@
 //!      Skeletons take the Knight and are pushed by him; the Knight first, they take him in neither way, and he turns them;
 //!   3. the older arms read both orders alike;
 //!   5. one Zap that kills a Tombstone and a Knight made after it: the Skeletons are his to push, also when he holds an older slot;
+//!   6. a Tombstone that runs out on the tick of a wave: the wave's Skeleton is pushed by it no more than its death's four;
 //!   4. the arms' ledger names, the shipped values, and that the 16.402 table plays the older arms.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test births_in_hit_order`):
 //!   * `spectral_dead_movers` -- the dead are walkers to the avoidance vote: (1) goes red.
 //!   * `newborn_ignores_hit_order` -- every one of the tick's dead is dead to every newborn: (2) goes red.
+//!   * `drain_lands_with_the_hits` -- a building's own drain kills it after the tick's attacks, and after its wave: (6) goes red.
 //!   * `area_lands_by_slot` -- one area's hits land in the order the engine found its victims in: (5) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
@@ -204,6 +206,46 @@ fn one_areas_victims_die_in_the_order_they_were_made_whatever_slot_they_hold() {
     let in_order = one_zap(false, true);
     assert!(!in_order.is_empty() && in_order != one_zap(false, false), "vacuous: the Knight moves no Skeleton: {in_order:?}");
     assert_eq!(one_zap(true, true), in_order);
+}
+
+/// A blue Tombstone at (9000, 12000) of level 16, alone: the first-frame points of the Skeletons that come on the tick of its
+/// second wave, its hitpoints run out on that tick (`out`) or not.
+fn wave(out: bool) -> Vec<(i32, i32)> {
+    let run = |drained_at: Option<u32>| {
+        let mut cfg = cfg_with(true);
+        cfg.card_level = [16, 16];
+        let mut s = BattleState::new(3, cfg);
+        past_deploy_lockout(&mut s);
+        let tomb = s.scenario_spawn_now(Team::Blue, "Tombstone", n(9000, 12000), None).expect("the Tombstone");
+        for k in 0..400 {
+            if drained_at == Some(k) {
+                assert!(s.debug_set_hp(tomb, 1));
+            }
+            let before: Vec<EntityId> = s.entities().map(|e| e.id).collect();
+            s.tick();
+            let born: Vec<(i32, i32)> = s.entities().filter(|e| e.card == "Skeleton" && !before.contains(&e.id)).map(|e| (e.pos.x / K, e.pos.y / K)).collect();
+            if !born.is_empty() && (drained_at.is_none() || drained_at == Some(k)) {
+                assert_eq!(s.entity(tomb).is_none(), drained_at.is_some(), "the scene drifted");
+                return (k, born);
+            }
+        }
+        panic!("the scene drifted: no wave");
+    };
+    let (at, born) = run(None);
+    if out {
+        run(Some(at)).1
+    } else {
+        born
+    }
+}
+
+/// (6) Plant: drain_lands_with_the_hits.
+#[test]
+fn a_tombstone_that_runs_out_on_its_waves_tick_pushes_none_of_its_skeletons() {
+    let (pushed, out) = (wave(false), wave(true));
+    assert_eq!((pushed.len(), out.len()), (1, 5), "the scene drifted: {pushed:?} {out:?}");
+    assert!(out.iter().all(|p| *p == out[0]), "all five on one point: {out:?}");
+    assert_eq!((pushed[0].0 - out[0].0, pushed[0].1 - out[0].1), (0, 1), "a living one, at both radii, pushes by 1");
 }
 
 /// (4)
