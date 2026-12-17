@@ -52,7 +52,10 @@ fn lost(circle: CircleReach, short: i32) -> i32 {
     // the point it comes down on, the tap snapped
     let aim = s.spells().iter().find_map(|x| if let SpellMotion::Flight { aim, .. } = x.motion { Some(aim) } else { None }).expect("in flight");
     let p = Vec2::new(aim.x + radius + card_stat(&s, "Knight").collision_radius - short * K, aim.y);
-    let k = s.scenario_spawn_now(Team::Red, "Knight", p, None).expect("the Knight");
+    s.spawn_unit(Team::Red, "Knight", p, None).expect("the Knight");
+    s.tick();
+    let k = find_live(&s, Team::Red, "Knight")[0].id;
+    assert!(s.entity(k).expect("the Knight").deploying, "he deploys, so he stands where he is put");
     for _ in 0..30 {
         assert!(s.debug_set_pos(k, p));
         s.tick();
