@@ -2465,6 +2465,14 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "aligned_static_push_default")]
     pub aligned_static_push: AlignedStaticPush,
+    /// combat.DASH_GOAL_END (where a dash without a DashConstantTime ends short of its target). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "dash_goal_end_default")]
+    pub dash_goal_end: DashGoalEnd,
+    /// combat.DASH_MIN_RANGE_TEST (when a Bandit's or a Mega Knight's least dash range is asked). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "dash_min_range_test_default")]
+    pub dash_min_range_test: DashMinRangeTest,
     /// combat.DASH_CHAIN_PRESS (a Golden Knight's press on the tick he first holds a target again). Added after
     /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "dash_chain_press_default")]
@@ -3149,6 +3157,18 @@ impl Calib {
     #[inline]
     pub fn chain_press_waits(&self) -> bool {
         self.dash_chain_press == DashChainPress::Client16635WaitsForTarget && self.card_table.follows_client_16635()
+    }
+
+    /// Is the least dash range asked on every tick (combat.DASH_MIN_RANGE_TEST = client16635_every_tick)?
+    #[inline]
+    pub fn dash_min_range_every_tick(&self) -> bool {
+        self.dash_min_range_test == DashMinRangeTest::Client16635EveryTick && self.card_table.follows_client_16635()
+    }
+
+    /// Does a dash end once its goal is less than a step off (combat.DASH_GOAL_END = client16635_less_than_a_step)?
+    #[inline]
+    pub fn dash_ends_short_of_goal(&self) -> bool {
+        self.dash_goal_end == DashGoalEnd::Client16635LessThanAStep && self.card_table.follows_client_16635()
     }
 
     /// spawner.HERO_TOMB_EMISSION_NUDGE is that push fitted on one case: a Hero Tombstone and its dummy stand on one point, in line
@@ -4183,6 +4203,12 @@ fn dismount_first_update_default() -> DismountFirstUpdate {
 }
 fn aligned_static_push_default() -> AlignedStaticPush {
     AlignedStaticPush::OneAxis
+}
+fn dash_goal_end_default() -> DashGoalEnd {
+    DashGoalEnd::OnTheGoal
+}
+fn dash_min_range_test_default() -> DashMinRangeTest {
+    DashMinRangeTest::FirstSight
 }
 fn dash_chain_press_default() -> DashChainPress {
     DashChainPress::DashesNextTick
@@ -5771,6 +5797,27 @@ calib_enum!(
         /// Pressed with no target as the tick began, he dashes a tick later. Measured on client 16.635 (recorded
         /// battles): 3 of 3 such presses, and 19 of 19 with a target before them as ever.
         Client16635WaitsForTarget = "client16635_waits_for_target",
+    }
+);
+calib_enum!(
+    /// combat.DASH_MIN_RANGE_TEST -- when a Bandit's or a Mega Knight's least dash range is asked.
+    DashMinRangeTest {
+        /// The engine before 0.1.73: once, as the unit first sees its target; one seen nearer than that is walked into.
+        FirstSight = "first_sight",
+        /// On every tick it walks after the target: one whose target was too near at first sight begins its stand on the
+        /// first tick it no longer is. Measured on client 16.635 (one recorded battle).
+        Client16635EveryTick = "client16635_every_tick",
+    }
+);
+calib_enum!(
+    /// combat.DASH_GOAL_END -- where a dash without a DashConstantTime ends short of its target.
+    DashGoalEnd {
+        /// The engine before 0.1.73: on its goal, after the part step onto it, with no blow.
+        OnTheGoal = "on_the_goal",
+        /// After the half step that leaves the goal less than a whole step off, as a dash whose target is gone does
+        /// (combat.DASH_TARGET_DEATH), and the blow lands on a target within 500 of her reach. Measured on client 16.635
+        /// (one recorded battle).
+        Client16635LessThanAStep = "client16635_less_than_a_step",
     }
 );
 calib_enum!(
@@ -15369,6 +15416,8 @@ impl Calib {
             death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
             dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
             aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
+            dash_goal_end: pick(&v, &["combat", "DASH_GOAL_END", "value"], DashGoalEnd::from_calibration_name)?,
+            dash_min_range_test: pick(&v, &["combat", "DASH_MIN_RANGE_TEST", "value"], DashMinRangeTest::from_calibration_name)?,
             dash_chain_press: pick(&v, &["combat", "DASH_CHAIN_PRESS", "value"], DashChainPress::from_calibration_name)?,
             no_push_tag_end: pick(&v, &["status", "NO_PUSH_TAG_END", "value"], NoPushTagEnd::from_calibration_name)?,
             leap_goal_point: pick(&v, &["movement", "LEAP_GOAL_POINT", "value"], LeapGoalPoint::from_calibration_name)?,
@@ -19260,6 +19309,10 @@ fn dash_short_of_goal(p: (i32, i32), goal: (i32, i32), speed: i32) -> bool {
     #[cfg(clash_plant = "dash_target_death_part_step")]
     return false;
 }
+
+/// combat.DASH_GOAL_END = client16635_less_than_a_step: how far past her attack range a dasher who has stopped still strikes, native.
+// Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+const DASH_HIT_EXTENSION: i32 = 500;
 
 /// combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: the `dash_goal` of a timed jump a knockback has thrown off its route,
 /// until its blow: no point of the arena, read by the dash block alone.
@@ -33864,7 +33917,8 @@ impl BattleState {
                     let (q, arrived) = move16402::dash_half_step_turned(p, goal, d.speed / 2, turn);
                     p = q;
                     let at = Vec2::new(p.0 * k, p.1 * k);
-                    if arrived || target::in_attack_range(&self.cfg.calib, at, card.range, e.radius[i], e.pos[ti], e.radius[ti]) {
+                    let short = self.cfg.calib.dash_ends_short_of_goal() && dash_short_of_goal(p, goal, d.speed);
+                    if arrived || short || target::in_attack_range(&self.cfg.calib, at, card.range, e.radius[i], e.pos[ti], e.radius[ti]) {
                         return true;
                     }
                 }
@@ -35502,6 +35556,12 @@ impl BattleState {
             // PLANT (regression) dash_holds_offset: the new arm still holds it.
             // combat.DASH_CHAIN_AIM = client16635_moved_point.
             // PLANT (regression) chain_aims_at_unmoved: the new arm still aims at his own turn.
+            // combat.DASH_MIN_RANGE_TEST = client16635_every_tick.
+            // PLANT (regression) dash_min_range_once: the new arm still asks it at first sight alone.
+            let min_every_tick = calib.dash_min_range_every_tick() && !cfg!(clash_plant = "dash_min_range_once");
+            // combat.DASH_GOAL_END = client16635_less_than_a_step.
+            // PLANT (regression) dash_runs_onto_goal: the new arm still takes the part step.
+            let short_ends = calib.dash_ends_short_of_goal() && !cfg!(clash_plant = "dash_runs_onto_goal");
             let late_aims = calib.dash_chain_aim == DashChainAim::Client16635MovedPoint && !cfg!(clash_plant = "chain_aims_at_unmoved");
             let dash_decays = calib.dash_offset_decays() && !cfg!(clash_plant = "dash_holds_offset");
             let run_down = |offset: &mut i32, body: &mut move16402::Body| -> i32 {
@@ -36330,7 +36390,7 @@ impl BattleState {
                                         stand_began = true;
                                     }
                                 }
-                            } else if !dash_blocked[i] && within && !held {
+                            } else if (if min_every_tick { d2(ti) >= near * near } else { !dash_blocked[i] }) && within && !held {
                                 dash_state[i] = DashState::Standing;
                                 dash_mark[i] = self.tick + ((d.cooldown_ms / tk).max(1) - 1) as u32;
                                 if stand_scaled {
@@ -36507,7 +36567,10 @@ impl BattleState {
                                             ended = true;
                                             break;
                                         }
-                                        if arrived {
+                                        if arrived || (short_ends && dash_short_of_goal(p, goal, d.speed)) {
+                                            if short_ends && target::in_attack_range(calib, at, card.range + DASH_HIT_EXTENSION * K, e.radius[i], tp, e.radius[ti]) {
+                                                dash_blows.push((i, Some(t), at));
+                                            }
                                             ended = true;
                                             break;
                                         }
@@ -52917,6 +52980,10 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, collision.ALIGNED_STATIC_PUSH (RoyaleSim 0.1.73): Calib gained aligned_static_push (serde default the old arm,
 ///    one_axis), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.DASH_GOAL_END (RoyaleSim 0.1.73): Calib gained dash_goal_end (serde default the old arm,
+///    on_the_goal), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.DASH_MIN_RANGE_TEST (RoyaleSim 0.1.73): Calib gained dash_min_range_test (serde default the
+///    old arm, first_sight), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.DASH_CHAIN_PRESS (RoyaleSim 0.1.73): Calib gained dash_chain_press (serde default the old
 ///    arm, dashes_next_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, status.NO_PUSH_TAG_END (RoyaleSim 0.1.73): Calib gained no_push_tag_end (serde default the old arm, with_buff),
@@ -54182,6 +54249,10 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // collision.ALIGNED_STATIC_PUSH: a format-3 battle ran its old arm.
     sh.insert("aligned_static_push".into(), serde_json::to_value(AlignedStaticPush::OneAxis).map_err(|e| e.to_string())?);
+    // combat.DASH_GOAL_END: a format-3 battle ran its old arm.
+    sh.insert("dash_goal_end".into(), serde_json::to_value(DashGoalEnd::OnTheGoal).map_err(|e| e.to_string())?);
+    // combat.DASH_MIN_RANGE_TEST: a format-3 battle ran its old arm.
+    sh.insert("dash_min_range_test".into(), serde_json::to_value(DashMinRangeTest::FirstSight).map_err(|e| e.to_string())?);
     // combat.DASH_CHAIN_PRESS: a format-3 battle ran its old arm.
     sh.insert("dash_chain_press".into(), serde_json::to_value(DashChainPress::DashesNextTick).map_err(|e| e.to_string())?);
     // status.NO_PUSH_TAG_END: a format-3 battle ran its old arm.

@@ -2188,6 +2188,28 @@
     }
   },
   "combat": {
+    "DASH_GOAL_END": {
+      "value": "client16635_less_than_a_step",
+      "status": "measured",
+      "candidates": ["on_the_goal", "client16635_less_than_a_step"],
+      "confidence": "MEDIUM for client16635_less_than_a_step on client 16.635 (2026-12-17): one recorded Bandit, a battle's first parting, and the reference engine, exact on 440 of 450 of those battles.",
+      "provenance": "client16635_less_than_a_step: MEASURED on client 16.635. A Bandit 1881 from her Skeleton, 31 past her reach, with 479 left to her goal's cell centre, stopped after the first half step of her tick and struck it, where the engine took the second and struck nothing until it stood in her reach.",
+      "meaning": "The end of a dash whose target lives. on_the_goal: the first half step that ends within her attack range and both radii of it (the blow), or the one that reaches the goal (none). client16635_less_than_a_step (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as on_the_goal): the first of those within range, or that leave the goal less than JumpSpeed off; the blow lands if the target is then within the range and 500.",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "state.rs phase_path16402_for (the dash) and dash_ends_now, selected by Calib::dash_ends_short_of_goal; tests/dash_ranges.rs."
+    },
+    "DASH_MIN_RANGE_TEST": {
+      "value": "client16635_every_tick",
+      "status": "measured",
+      "candidates": ["first_sight", "client16635_every_tick"],
+      "confidence": "MEDIUM for client16635_every_tick on client 16.635 (2026-12-17): one recorded Bandit, a battle's first parting, and the reference engine, exact on 440 of 450 of those battles.",
+      "provenance": "client16635_every_tick: MEASURED on client 16.635. A Bandit took a Skeleton 4585 off, 15 inside DashMinRange and both radii, walked 90 toward her route's next node, stood 4612 from it and began her stand there; the engine walked her all the way. The reference engine tests both ranges wherever no stand runs.",
+      "meaning": "Which of a dasher's ticks may begin the stand before its dash. first_sight: those after a target first seen at least DashMinRange (plus both radii) off. client16635_every_tick (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as first_sight): those on which the target stands at least that far, and at most DashMaxRange plus its radius, at the tick's start. A stand that runs is ended by neither.",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "state.rs phase_path16402_for (the dash's trigger), selected by Calib::dash_min_range_every_tick; tests/dash_ranges.rs."
+    },
     "DASH_CHAIN_PRESS": {
       "value": "client16635_waits_for_target",
       "status": "measured",
