@@ -69,7 +69,7 @@ def test_the_public_description_names_every_value_and_list():
 def battle():
     b = royalesim.Battle(None, [[0, 1, 2], [0, 2, 1]], level=11)
     names = [c[0] for c in json.loads(b.catalogue_json())]
-    ids = [names.index(n) for n in ("Musketeer", "Arrows", "Tombstone", "Giant", "Witch", "Poison", "Knight", "Zap")]
+    ids = [names.index(n) for n in ("Musketeer", "Arrows", "Tombstone", "Poison", "Witch", "Giant", "Knight", "Zap")]
     b.reset(5, [ids, ids], 0, 90, [10000, 10000], None, [], [[0] * 8, [0] * 8])
     return b
 
@@ -80,6 +80,11 @@ def test_the_rows_are_as_long_as_their_lists_and_begin_with_the_plain_ones():
     plans = [(0, 0, 3500, 13500), (1, 2, 3500, 18500), (0, 1, 3500, 18500), (1, 1, 3500, 13500), (0, 2, 9000, 9000)]
     for k in range(400):
         cmds = [(t, s, x * K, y * K) for t, s, x, y in plans[k // 30 : k // 30 + 1]] if k % 30 == 0 else []
+        if k == 300:
+            # a Poison hangs its buff on what stands in it, blue's elixir back by then
+            names = [c[0] for c in json.loads(b.catalogue_json())]
+            hand = json.loads(b.state_json())["players"][0]["hand"]
+            cmds = [(0, hand.index(names.index("Poison")), 3500 * K, 25500 * K)]
         b.step(cmds, 1)
         digest = b.state_hash()
         plain, extra = json.loads(b.state_json()), json.loads(b.state_json(extra=True))

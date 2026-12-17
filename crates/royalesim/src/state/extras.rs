@@ -195,7 +195,9 @@ row! {
     attack_step_ms: i64,
     /// Ticks until the swing under way hits (a blow lands, a shot leaves), if it keeps its target and nothing holds it; 0
     /// with no swing under way and when its target is gone (a swing goes on if it takes another at once). Stands while it is
-    /// held; with `attack_step_ms` 0 it is read at tick_ms a tick.
+    /// held; with `attack_step_ms` 0 it is read at tick_ms a tick. It goes by the attack step of now, as if it lasted: under
+    /// a strong slow it can be far longer than the slow itself (with a step of 2 ms, a unit 399 ms short of its hit reads
+    /// about 200). To tell, compare it with `ms` of the slowing entry in `buff_rows`.
     hit_ticks: i64,
     /// One BUFF_ROW_FIELDS entry per entry of `buffs`, in the same order.
     buff_rows: Vec<BuffRow>,
@@ -207,7 +209,7 @@ row! {
     /// SPAWNER_STATES: what a Goblin Hut's clock is for. 0 for every other unit.
     spawner_state: i64,
     /// Ms until its next elixir payout (an Elixir Collector), its deploy in it; at least 1 while a due payout waits for room
-    /// in its owner's bar. 0 for a unit that pays nothing.
+    /// in its owner's bar. At the clock's plain rate, as `next_unit_ms`. 0 for a unit that pays nothing.
     payout_ms: i64,
     /// Ticks a hero or a champion is still held by the cast of its own ability (its `stun_ticks` counts them too). A stun that
     /// lands during the cast and outlasts it is counted in. 0 out of a cast.
@@ -227,7 +229,7 @@ row! {
     /// unit without stages. For an Evo Inferno Dragon `charge` shows the plain dragon's ramp, which its damage does not
     /// follow; this does.
     stage: i64,
-    /// What is left to the next stage: ms of `attack_ms` for an Inferno, hits for an Evo Inferno Dragon. 0 at the last.
+    /// What is left to the next stage: ms of `attack_ms` for an Inferno (it runs by `attack_step_ms`), hits for an Evo Inferno Dragon. 0 at the last.
     stage_left: i64,
     /// HIDE_STATES.
     hide_state: i64,
@@ -1400,8 +1402,8 @@ impl BattleState {
             _ => hit.map_or(0, |h| h.radius),
         };
         let ((z, vz), each) = self.spell_heights(s, f);
-        // an area and what stands where it lands need no column
-        let known = !f.absent || z == 0 && vz == 0;
+        // what flies or rolls needs its row's columns, an area none
+        let known = !f.absent || !matches!(s.motion, SpellMotion::Flight { .. } | SpellMotion::Airborne { .. } | SpellMotion::Volley { .. } | SpellMotion::Rolling { .. } | SpellMotion::CaptureRoll { .. });
         let arrows: Vec<ArrowRow> = match (&s.motion, shape) {
             // PLANT (tests/export_extras.rs) arrows_unlisted: the first arrow alone.
             (SpellMotion::Volley { arrows, delay_ms, .. }, Some(SpellShape::Projectile { speed, .. })) => arrows[..if cfg!(clash_plant = "arrows_unlisted") { arrows.len().min(1) } else { arrows.len() }]

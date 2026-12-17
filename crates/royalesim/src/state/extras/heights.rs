@@ -52,11 +52,12 @@ const NET_START_Z: i64 = 1000;
 const NET_GRAVITY: i64 = 20;
 /// A troop card's deploy projectile comes down from CAST_RADII over this many CollisionRadii of the King Tower.
 const DEPLOY_FALL_RADII: i64 = 5;
-/// An Evo Cannon's bombs: how high each drops from (BombZOffset) by its area's fall (LifeDuration, ms), and the steps it
-/// takes (the projectile's Speed).
+/// An Evo Cannon's bombs: how high each drops from (BombZOffset) by its area's fall (LifeDuration, ms). Each falls that far
+/// in its fall's ticks, whole units a tick.
 const BOMB_DROP_Z: i64 = 80_000;
 const BOMB_DROP_Z_1200: i64 = 70_000;
-const BOMB_FALL: i64 = 3076;
+/// A Lightning's bolt stands this high for the one tick it takes to land.
+const BOLT_START_Z: i64 = 10;
 /// A Hero Balloon's trooper leaves this far above the hero (StartPositionZOffset).
 const TROOPER_START_Z: i64 = 1000;
 /// An Evo Furnace's spirit: its StartPositionZOffset, its projectile's Gravity and the whole ticks of its flight.
@@ -363,6 +364,8 @@ impl BattleState {
         let flown = |from: Vec2, at: Vec2, aim: Vec2| (native(at, from) / speed, native(aim, from) / speed);
         let start = if f.constant > 0 {
             f.constant
+        } else if firer.is_some_and(|c| c.kind == CardKind::Spell) {
+            BOLT_START_Z
         } else if p.pancake {
             0
         } else if rocket {
@@ -446,14 +449,13 @@ impl BattleState {
         let z = match &s.motion {
             SpellMotion::Flight { delay_ms, .. } if cast && *delay_ms > 0 => (CAST_RADII * king, 0),
             SpellMotion::Flight { pos, aim, frac, .. } if cast => flight(launch, *pos, *aim, *frac),
-            // an Evo Cannon's bomb: it falls by its speed, its wait above before that at the height it drops from
+            // an Evo Cannon's bomb: at the height it drops from until its fall starts, and down on the tick before its blow
             SpellMotion::Flight { pos, delay_ms, .. } if barrage.is_some() => {
-                let bomb = barrage.and_then(|b| b.bombs.iter().find(|b| b.x == pos.x && b.fall_ms() == 1200));
-                let drop = if bomb.is_some() { BOMB_DROP_Z_1200 } else { BOMB_DROP_Z };
-                let at = |n: i64| (drop - BOMB_FALL * (drop / BOMB_FALL + 1 - n).max(0)).max(0);
+                let fall_ms = barrage.and_then(|b| b.bombs.iter().find(|b| b.x == pos.x)).map_or(1200, |b| i64::from(b.fall_ms()));
+                let (drop, ticks) = (if fall_ms == 1200 { BOMB_DROP_Z_1200 } else { BOMB_DROP_Z }, (fall_ms / dt).max(1));
+                let at = |n: i64| if n <= 1 { 0 } else { drop - drop / ticks * (ticks + 2 - n).max(0) };
                 let n = up(i64::from(*delay_ms), dt) + 1;
-                let z = at(n);
-                (z, if n <= 1 { -z } else { at(n - 1) - z })
+                (at(n), at(n - 1) - at(n))
             }
             // a troop card's deploy projectile (a Mega Knight's) comes down at its point over the last ticks of its wait
             SpellMotion::Flight { delay_ms, .. } if s.depth == 0 && !def.summon_only && def.deploy_projectile.is_some() => {
@@ -479,11 +481,11 @@ impl BattleState {
             _ => (0, 0),
         };
         let SpellMotion::Volley { tap, delay_ms, arrows, .. } = &s.motion else { return (z, Vec::new()) };
-        // an arrow leaves a quarter of its offset from the point beside the King Tower's centre
+        // an arrow leaves from the King Tower's centre plus its offset from the point, a quarter of it sideways (spell.rs `ring_volley`)
         let each: Vec<(i64, i64)> = arrows
             .iter()
             .map(|a| {
-                let from = Vec2::new(launch.x + (((a.aim.x - tap.x) / K) >> 2) * K, launch.y + (((a.aim.y - tap.y) / K) >> 2) * K);
+                let from = Vec2::new(launch.x + (((a.aim.x - tap.x) / K) >> 2) * K, launch.y + a.aim.y - tap.y);
                 if *delay_ms > 0 { (CAST_RADII * king, 0) } else { flight(from, a.pos, a.aim, a.frac) }
             })
             .collect();

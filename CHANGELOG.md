@@ -24,7 +24,8 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 - New `Battle.unit_bases_json()`: for each name of `unit_types_json()`, the unit it is a version of.
 - Fixed: `progress_json()`'s `start_z` and `z` of a shot left out the height of a flying firer and of a flying target, so a
   Baby Dragon's shot left from 1900 in place of 5400. Both now count them, and follow the arc the game flies on the 16.635
-  and 17.456 tables. On the 15.535 and 16.402 tables they read as before.
+  and 17.456 tables. A shot whose row sets a ConstantHeight leaves from that, so a Hero Bowler's near siege shell reads 2000
+  in place of 0. On the 15.535 and 16.402 tables they read as before.
 - Fixed: `progress_json()`'s `taunted` named the Hero Knight for a unit his taunt does not turn, one that targets only
   buildings or cannot strike him. It reads null for them now.
 - A save now keeps which of the card table's rows each buff came from, where each shot was launched, and the height of a unit

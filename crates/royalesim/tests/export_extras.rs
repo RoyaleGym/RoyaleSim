@@ -36,7 +36,9 @@
 //!  18. refill_ms and ability_windows -- refill_unread;
 //!  19. the base of every unit type -- bases_by_forms_alone;
 //!  20. z and vz: a flier at its height, a leap and a dash by the recorded heights of theirs, a thrown unit, a flier the Vines
-//!      and a net hold down, a Fireball and its arc; z always goes where vz said -- heights_of_rows_alone;
+//!      and a net hold down, a Fireball and its arc, a volley's arrows and an Evo Cannon's bombs by their recorded heights;
+//!      z always goes where vz said -- heights_of_rows_alone; a table that does not say how its shots fly
+//!      gives null for them -- missing_heights_read;
 //!  21. what is kept for a reader alone moves nothing: a battle with it and one without it play on to the same hashes;
 //!  22. reach, radius and a roll's box against what is hit and what is not, a chain's hops, an object's strikes left and the
 //!      unit it rides on, and the tiebreak through its states -- shot_reach_off, spell_radius_off, roll_box_square, hops_unread,
@@ -1376,6 +1378,89 @@ fn a_fireball_flies_the_arc_it_says() {
     assert!(z.len() > 25 && z[0] >= 4200, "{z:?}");
     let t = z.iter().enumerate().max_by_key(|q| q.1).unwrap().0;
     assert!((z.len() / 3..z.len() * 2 / 3).contains(&t), "its top is in the middle: {z:?}");
+}
+
+#[test]
+fn heights_are_null_only_where_the_table_does_not_say_how_a_thing_flies() {
+    // (table, a shot's height is a number, a cast spell's is, a thrown spell's is)
+    for (table, shot, cast, thrown) in [
+        (CardTable::Client15535, false, true, false),
+        (CardTable::Client160402017Install, false, false, false),
+        (T635, true, true, true),
+        (T456, true, true, true),
+    ] {
+        let mut s = scene(table, &[("Musketeer", 0), ("Fireball", 0), ("Log", 0)]);
+        let reads = royalesim::py::read_names(s.cards(), &CardDb::table_text(table).expect("the table").0, table).expect("the reads");
+        let id = put(&mut s, Team::Blue, "Musketeer", 9000, 9000);
+        put(&mut s, Team::Red, "Giant", 9000, 14000);
+        s.spawn_unit(Team::Blue, "Fireball", n(9000, 20000), None).unwrap();
+        s.spawn_unit(Team::Blue, "Log", n(5000, 12000), None).unwrap();
+        let mut seen = [0; 3];
+        for _ in 0..60 {
+            s.tick();
+            for (k, p) in s.projectiles().iter().enumerate().filter(|(_, p)| p.firer == Some(id)) {
+                let e = s.shot_extras(k, &reads.shot_flight(p)).unwrap();
+                assert_eq!((e.z.is_some(), e.vz.is_some()), (shot, shot), "{table:?}: a shot");
+                seen[0] += 1;
+            }
+            for (k, q) in s.spells().iter().enumerate() {
+                let e = s.spell_extras(k, &reads.spell_flight(q)).unwrap();
+                let (log, want) = if s.cards().get(q.card).name == "Log" { (2, thrown) } else { (1, cast) };
+                assert_eq!((e.z.is_some(), e.vz.is_some()), (want, want), "{table:?}: {}", s.cards().get(q.card).name);
+                seen[log] += 1;
+            }
+        }
+        assert!(seen.iter().all(|k| *k > 0), "{table:?}: {seen:?}");
+    }
+}
+
+#[test]
+fn arrows_bombs_and_bolts_stand_as_high_as_recorded_ones() {
+    // client 16.635: a red volley at (5500, 12500), every arrow of a wave at one height; ArrowsSpell's Gravity is 50
+    let f = FlightRow { gravity: 50, ..FlightRow::default() };
+    let mut s = scene(T635, &[("Arrows", 0)]);
+    s.spawn_unit(Team::Red, "Arrows", n(5500, 12500), None).unwrap();
+    let mut seen = Vec::new();
+    for _ in 0..40 {
+        s.tick();
+        if let Some(e) = s.spells().iter().position(|q| q.team == Team::Red).and_then(|j| s.spell_extras(j, &f)) {
+            let z: Vec<i64> = e.arrows.iter().map(|a| a.z.unwrap()).collect();
+            assert!(z.windows(2).all(|w| w[0] == w[1]), "{z:?}");
+            seen.extend(z.first().copied());
+        }
+    }
+    let first = seen.iter().position(|z| *z != 4200).expect("it flies");
+    assert_eq!(seen[first..first + 4], [4270, 4290, 4260, 4180], "{seen:?}");
+    // an Evo Cannon's bombs, by what each drops a tick and from where
+    let mut s = scene(T635, &[("Cannon", FORM_EVOLUTION)]);
+    s.spawn_unit(Team::Blue, "Cannon_EV1", n(9000, 9000), None).unwrap();
+    let mut falls: std::collections::BTreeMap<i32, Vec<i64>> = Default::default();
+    for _ in 0..120 {
+        s.tick();
+        for j in 0..s.spells().len() {
+            if let royalesim::spell::SpellMotion::Flight { pos, .. } = &s.spells()[j].motion {
+                let (x, e) = (pos.x / K, s.spell_extras(j, &f).unwrap());
+                falls.entry(x).or_default().push(e.z.unwrap());
+            }
+        }
+    }
+    for (x, top, a_tick, ticks) in [(1500, 80_000, 3076, 26), (6500, 80_000, 3636, 22), (5000, 70_000, 2916, 24)] {
+        let z = falls.get(&x).unwrap_or_else(|| panic!("no bomb at {x}: {falls:?}"));
+        let from = z.iter().rposition(|v| *v == top).expect("it starts up there");
+        let mut want: Vec<i64> = (0..=ticks).map(|k| top - a_tick * k).collect();
+        want.push(0);
+        assert_eq!(z[from..], want[..], "the bomb at {x}");
+    }
+    // a Lightning's bolt, for the one tick it stands
+    let mut s = scene(T635, &[("Lightning", 0), ("Giant", 0)]);
+    put(&mut s, Team::Red, "Giant", 9000, 19000);
+    s.spawn_unit(Team::Blue, "Lightning", n(9000, 19000), None).unwrap();
+    let mut bolts = Vec::new();
+    for _ in 0..40 {
+        s.tick();
+        bolts.extend((0..s.projectiles().len()).map(|j| s.shot_extras(j, &FlightRow::default()).unwrap()).map(|e| (e.z, e.vz)));
+    }
+    assert_eq!(bolts, [(Some(10), Some(-10))]);
 }
 
 #[test]

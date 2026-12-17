@@ -163,11 +163,11 @@ deploy stops it. Positions are in the same units and the same frame as the plain
 | `attack_ms`, `attack_load_ms` | the game's two attack counters; a hit falls each time `attack_ms` passes a multiple of `hit_speed_ms` |
 | `hit_speed_ms`, `load_time_ms` | the unit's attack cycle and load time as they stand now, without its buffs |
 | `attack_step_ms` | what `attack_ms` gains on a tick it runs: 50, through its buffs (0 frozen) |
-| `hit_ticks` | ticks until the swing under way hits; 0 with none under way and when its target is gone |
+| `hit_ticks` | ticks until the swing under way hits; 0 with none under way and when its target is gone. It goes by the attack step of now, so a strong slow can make it far longer than the slow lasts: compare it with the time left on the slowing entry in `buff_rows` |
 | `buff_rows` | one `BUFF_ROW_FIELDS` list per entry of `buffs`: the buff's own name, never joined with another's, its milliseconds left (0 for a buff with no clock), and for a buff that pulses the milliseconds to its next pulse and the hitpoints that pulse takes (gives, when negative) |
-| `next_unit_ms` | until it next puts a unit or a wave down, its deploy included, for every unit that spawns (a Goblin Hut and an Evo Witch too) |
+| `next_unit_ms` | until it next puts a unit or a wave down, its deploy included, for every unit that spawns (a Goblin Hut and an Evo Witch too); the clock takes `spawn_speed_pct` percent of a tick's 50 ms off it a tick |
 | `spawner_state` | `SPAWNER_STATES`, a Goblin Hut's: its clock runs to a first look, it sleeps until an enemy comes, or it is awake |
-| `payout_ms` | until an Elixir Collector pays |
+| `payout_ms` | until an Elixir Collector pays, its clock running as `next_unit_ms`'s does |
 | `cast_ticks` | ticks a hero or champion still stands in its own cast |
 | `effect_ticks` | ticks until a pressed ability takes effect |
 | `ability_phase`, `ability_phase_ticks`, `ability_left` | `ABILITY_PHASES`: what the ability is doing from its effect on, the ticks until that ends where a clock ends it, and what it still has to do (dashes, blows, copies) |

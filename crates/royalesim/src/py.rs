@@ -1099,8 +1099,11 @@ pub fn read_names(db: &CardDb, text: &str, table: crate::state::CardTable) -> Re
         };
         out.start_z = Some(column("start_z"));
         out.gravity = Some(column("gravity"));
-        out.constant_z = Some(column("constant_z"));
-        out.aim_z = Some(column("aim_z"));
+        // absent from the 15.535 table's file, whose heights are then null in the extra rows
+        // PLANT (tests/export_extras.rs) missing_heights_read: a column the file lacks reads as an empty one.
+        let has = |k: &str| f.get(k).is_some() || cfg!(clash_plant = "missing_heights_read");
+        out.constant_z = has("constant_z").then(|| column("constant_z"));
+        out.aim_z = has("aim_z").then(|| column("aim_z"));
     }
     Ok(out)
 }
