@@ -110,7 +110,7 @@ pub struct DamageBuffer {
     /// The parts of this tick in `hits`: (the index the part begins at, the part) (state.rs `tick`, `begin_part`). `resolve`
     /// orders the tick's hits by them (`hit_order`) and empties the list; empty between ticks.
     #[serde(skip)]
-    pub parts: Vec<(u32, HitPart)>,
+    pub parts: Vec<(u32, HitPart, u32)>,
     /// spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the units this tick's hits killed, each with its lethal hit's
     /// place in the tick's order (from 1) and the hitpoints it had left before that hit (`resolve`). The same tick's Reap
     /// empties it.
@@ -118,32 +118,45 @@ pub struct DamageBuffer {
     pub lethal: Vec<(EntityId, u32, i32)>,
 }
 
-/// THE PARTS OF A TICK A HIT IS WRITTEN IN, in the order client 16.635 lands them: what waited since the last tick, the attacks
-/// and the dashes' blows, the units' own drains and the buffs' pulses, the runs' hits (a tether's), and the shots and spells.
-/// The engine writes the second before the first two passes' hits (its Status phase runs before its Attack phase).
+/// THE PARTS OF A TICK A HIT IS WRITTEN IN, in the order client 16.635 lands them: what waited since the last tick; the attacks, one
+/// attacker after the other by creation (`DamageBuffer::begin_turn`); the dashes' blows and the moves' hits; the units' own
+/// drains, then the buffs' pulses; the runs' hits (a tether's); the areas'; and the shots' and the flying spells'. The engine
+/// writes the pulses first (its Status phase runs before its Attack phase), so the order is kept beside the hits.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum HitPart {
     Waiting,
     Attacks,
+    Moves,
     Pulses,
     Runs,
+    Areas,
     Shots,
 }
 
 impl DamageBuffer {
     /// The hits written from here on belong to `part` (until the next call).
     pub fn begin_part(&mut self, part: HitPart) {
-        self.parts.push((self.hits.len() as u32, part));
+        self.parts.push((self.hits.len() as u32, part, 0));
     }
 
-    /// Where hit `k` of `hits` on a unit made `seq`-th falls in the tick's order: its part, then the order written. In
-    /// `HitPart::Pulses` a unit's own drains (`own`) come before the buffs' pulses, each by the creation order of the unit
-    /// they strike.
+    /// The hits written from here on are, inside the part under way, those of the unit made `seq`-th (entities `creation_seq`):
+    /// the attacks land in their attackers' creation order, whatever order the pass takes the slots in.
+    pub fn begin_turn(&mut self, seq: u32) {
+        let part = self.parts.last().map_or(HitPart::Waiting, |p| p.1);
+        match self.parts.last_mut() {
+            Some(p) if p.0 as usize == self.hits.len() => p.2 = seq,
+            _ => self.parts.push((self.hits.len() as u32, part, seq)),
+        }
+    }
+
+    /// Where hit `k` of `hits` on a unit made `seq`-th falls in the tick's order: its part, the turn in it, then the order
+    /// written. In `HitPart::Pulses` a unit's own drains (`own`) come before the buffs' pulses, each by the creation order of
+    /// the unit they strike.
     fn place(&self, k: usize, own: bool, seq: u32) -> (HitPart, bool, u32, usize) {
-        let part = self.parts.iter().rev().find(|(from, _)| *from as usize <= k).map_or(HitPart::Waiting, |p| p.1);
+        let (_, part, turn) = self.parts.iter().rev().find(|p| p.0 as usize <= k).copied().unwrap_or((0, HitPart::Waiting, 0));
         match part {
             HitPart::Pulses => (part, !own, seq, k),
-            _ => (part, false, 0, k),
+            _ => (part, false, turn, k),
         }
     }
 }
@@ -4283,6 +4296,39 @@ mod tests {
         assert_eq!(damage_against(EntityKind::PrincessTower, 688, 30, CeilKeptShare), 207);
         assert_eq!(damage_against(EntityKind::PrincessTower, 688, 30, Floor), 206);
         assert_eq!(damage_against(EntityKind::PrincessTower, 192, 30, CeilKeptShare), 58);
+    }
+
+    #[test]
+    fn the_hits_of_a_tick_land_by_part_then_by_turn_then_as_written() {
+        let mut d = DamageBuffer::default();
+        let hit = |d: &mut DamageBuffer, own: bool| {
+            d.hits.push(Hit { target: GONE_TARGET, amount: 1, ignores_hide: false, shot: false, own });
+            d.hits.len() - 1
+        };
+        let waited = hit(&mut d, false);
+        d.begin_part(HitPart::Pulses);
+        let (pulse, drain) = (hit(&mut d, false), hit(&mut d, true));
+        d.begin_part(HitPart::Attacks);
+        d.begin_turn(9);
+        let (late, later) = (hit(&mut d, false), hit(&mut d, false));
+        d.begin_turn(7); // strikes nobody
+        d.begin_turn(4);
+        let early = hit(&mut d, false);
+        d.begin_part(HitPart::Shots);
+        let shot = hit(&mut d, false);
+        let mut order = [waited, pulse, drain, late, later, early, shot];
+        order.sort_by_key(|&k| d.place(k, d.hits[k].own, 5));
+        assert_eq!(order, [waited, early, late, later, drain, pulse, shot]);
+    }
+
+    #[test]
+    fn a_unit_dies_of_the_first_hit_that_leaves_it_nothing_its_shield_taking_the_breaking_hit_whole() {
+        let id = |index: u32| EntityId { index, generation: 0 };
+        let at = |k: usize| (HitPart::Shots, false, 0, k);
+        // unit 0: 100 hitpoints; unit 1: 50 and a shield of 30; unit 2 dies of no hit
+        let mut landed = [(at(3), 0, 60), (at(1), 0, 60), (at(0), 1, 200), (at(2), 1, 50)];
+        let out = lethal_hits(&mut landed, &[id(0), id(1), id(2)], &[(100, 0), (50, 30), (10, 0)]);
+        assert_eq!(out, [(id(0), 4, 40), (id(1), 3, 50)]);
     }
 
     #[test]

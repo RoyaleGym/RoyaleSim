@@ -23430,6 +23430,7 @@ impl BattleState {
                 Phase::Status => self.dmg.begin_part(combat::HitPart::Pulses),
                 Phase::Spawn => self.dmg.begin_part(combat::HitPart::Waiting),
                 Phase::Attack => self.dmg.begin_part(combat::HitPart::Attacks),
+                Phase::Path => self.dmg.begin_part(combat::HitPart::Moves),
                 Phase::Projectile => self.dmg.begin_part(combat::HitPart::Shots),
                 Phase::Resolve => self.dmg.begin_part(combat::HitPart::Runs),
                 _ => {}
@@ -26969,7 +26970,8 @@ impl BattleState {
         for sp in &self.spells {
             let card = cards.get(sp.card);
             match &sp.motion {
-                spell::SpellMotion::Flight { pos, .. } if card.death_bomb_fuse_ms().is_some() => {
+                // A death bomb, or a container, which has no radius and leaves units.
+                spell::SpellMotion::Flight { pos, .. } if card.death_bomb_fuse_ms().is_some() && (card.collision_radius > 0 || card.death_spawn.is_some()) => {
                     // An Evo Skeleton Barrel's two drops are areas, not bodies.
                     let evo_drop = card.death_spawn.is_some()
                         && cards.cards.iter().any(|c| {
