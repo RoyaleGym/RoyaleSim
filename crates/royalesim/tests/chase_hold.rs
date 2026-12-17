@@ -243,8 +243,9 @@ fn under_client16402_backwards_path_stored_troops_and_all_a_knight_holds_a_canno
     }
 }
 
-/// Since parity r87 (chase_limit before it; client 15.535.29 keeps chase_limit).
+/// Since RoyaleSim 0.1.73 (tests/chase_behind_only.rs); the 15.535.29 cards these scenes run play
+/// client16402_backwards_path_stored_all, shipped before it.
 #[test]
-fn the_shipped_chase_hold_backwards_is_client16402_backwards_path_stored_all() {
-    assert_eq!(royalesim::state::Calib::shipped().chase_hold_backwards, ChaseHoldBackwards::Client16402BackwardsPathStoredAll);
+fn the_shipped_chase_hold_backwards_is_client16635_every_walker() {
+    assert_eq!(royalesim::state::Calib::shipped().chase_hold_backwards, ChaseHoldBackwards::Client16635EveryWalker);
 }

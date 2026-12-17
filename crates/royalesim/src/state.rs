@@ -26593,7 +26593,9 @@ impl BattleState {
                 Some(t) => combat::swing_goes_on(e, cards, calib, i, t),
                 None => e.kind[i].is_building(),
             };
-            if !goes_on && e.retarget_wait[i] == 0 && e.lost_target[i].is_none() && e.attack_phase[i] != AttackPhase::Idle {
+            // Nor does a thrower whose throw is out, or a hook's, whose phase decides nothing.
+            let out = waiting.get(i).copied().unwrap_or(false) || e.special_on[i].is_some() || e.lost_target[i].is_some();
+            if !goes_on && !out && e.retarget_wait[i] == 0 && e.attack_phase[i] != AttackPhase::Idle {
                 e.attack_phase[i] = AttackPhase::Idle;
                 e.attack_ms[i] = 0;
             }
