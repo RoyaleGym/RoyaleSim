@@ -183,3 +183,49 @@ def test_every_declaration_says_why(repo: str) -> None:
     for name, why in C.ALLOWED[repo].items():
         assert len(why) > 40, (repo, name, why)
         assert name.startswith("test_"), (repo, name)
+
+
+def run_with_engine(tmp_path: Path, engine: str, xml: Path, repo: str) -> subprocess.CompletedProcess[str]:
+    """The tool beside a stand-in ``royalesim`` module with this source, first on the path."""
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "royalesim.py").write_text(engine, encoding="utf-8")
+    code = (
+        f"import sys, runpy; sys.path.insert(0, {str(site)!r}); sys.argv = {['tool', str(xml), repo]!r}; "
+        f"runpy.run_path({str(TOOL)!r}, run_name='__main__')"
+    )
+    return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT)
+
+
+@pytest.mark.parametrize(("repo", "attribute"), [(r, a) for r, t in C.UNTIL_THE_ENGINE_HAS.items() for a in t])
+def test_a_skip_that_waits_for_the_engine_ends_with_the_engine_that_has_it(
+    tmp_path: Path, repo: str, attribute: str
+) -> None:
+    tests = C.UNTIL_THE_ENGINE_HAS[repo][attribute]
+    xml = report(tmp_path / "r.xml", [(name, "the engine is too old") for name in tests])
+    (tmp_path / "old").mkdir()
+    (tmp_path / "new").mkdir()
+    (tmp_path / "none").mkdir()
+    old = run_with_engine(tmp_path / "old", "", xml, repo)
+    assert old.returncode == 0, old.stdout + old.stderr
+    assert old.stdout.count(f"waits for a royalesim that has {attribute}") == len(tests)
+    new = run_with_engine(tmp_path / "new", f"{attribute} = ()", xml, repo)
+    assert new.returncode == 1, new.stdout + new.stderr
+    assert f"ENDED: the installed royalesim has {attribute}" in new.stdout
+    assert all(name in new.stdout.split("DOES NOT ACCEPT")[1] for name in tests)
+    none = run_with_engine(tmp_path / "none", "raise ImportError('no engine')", xml, repo)
+    assert none.returncode == 1, none.stdout + none.stderr
+    assert "cannot be imported" in none.stdout
+
+
+def test_an_old_engine_excuses_no_other_skip(tmp_path: Path) -> None:
+    xml = report(tmp_path / "r.xml", [("test_something_new", "the engine is too old")])
+    r = run_with_engine(tmp_path, "", xml, "RoyaleGym")
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "test_something_new" in r.stdout
+
+
+def test_no_test_is_declared_in_both_tables() -> None:
+    for repo, table in C.UNTIL_THE_ENGINE_HAS.items():
+        both = {name for tests in table.values() for name in tests} & set(C.ALLOWED[repo])
+        assert not both, f"{repo}: {both}"
