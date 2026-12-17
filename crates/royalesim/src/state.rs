@@ -2903,6 +2903,8 @@ impl Calib {
         keep(&mut self.line_side_margin, LineSideMargin::Client172612006RowMargin, LineSideMargin::HalfTileOff);
         keep(&mut self.launch_beyond_keep, LaunchBeyondKeep::Client16635ProgressAlone, LaunchBeyondKeep::Client15535PlainKeep);
         keep(&mut self.launch_beyond_cancel_range, LaunchBeyondCancelRange::Client16635NoRecoilEither, LaunchBeyondCancelRange::NotLaunched);
+        keep(&mut self.attack_select_moment, AttackSelectMoment::Client16635StartHitAndNewTarget, AttackSelectMoment::AtSwingStart);
+        keep(&mut self.far_shot_select_moment, FarShotSelectMoment::Client16635StartHitAndNewTarget, FarShotSelectMoment::Client15535AtLoadStart);
         keep(&mut self.chain_hop_dead_target, ChainHopDeadTarget::Client16635FiredShotToo, ChainHopDeadTarget::Client16402HopsOnFromLastPoint);
         keep(&mut self.chase_hold_backwards, ChaseHoldBackwards::Client16635EveryWalker, ChaseHoldBackwards::Client16402BackwardsPathStoredAll);
         keep(&mut self.chase_drop_range, ChaseDropRange::Client16635BehindOnly, ChaseDropRange::ClientSightMinus1000);
@@ -8435,6 +8437,9 @@ calib_enum!(
         AtSwingStart = "at_swing_start",
         /// At the hit itself.
         AtFire = "at_fire",
+        /// Clients 16.635 and 17.456 (recorded battles, and the reference engine, which replays the first client's): at the
+        /// swing's start as above, and again when a swing under way passes to a new target already in the attack's reach.
+        Client16635StartHitAndNewTarget = "client16635_start_hit_and_new_target",
     }
 );
 calib_enum!(
@@ -9219,6 +9224,10 @@ calib_enum!(
         /// (her target since t1067) where the engine's took 112 (the Knight 2,925 off at the hit before); archer 25's of
         /// t1021 took 140 (5,735 at t1013) though its launch saw 5,250.
         Client15535AtLoadStart = "client15535_at_load_start",
+        /// Clients 16.635 and 17.456 (205 of 205 arrows of nine recorded battles, where the load start gives 183): on the tick
+        /// her attack starts, on each tick a hit of hers completes, for the next arrow, and when a swing under way passes to a
+        /// new target already in her reach; each time on that tick's start positions.
+        Client16635StartHitAndNewTarget = "client16635_start_hit_and_new_target",
     }
 );
 calib_enum!(
@@ -26028,6 +26037,14 @@ impl BattleState {
         let siege_repicks = self.cfg.calib.siege_entry_pick == SiegeEntryPick::Client172612006AgainOnNewTarget;
         #[cfg(clash_plant = "siege_entry_kept")]
         let siege_repicks = false;
+        // combat.ATTACK_SELECT_MOMENT and combat.FAR_SHOT_SELECT_MOMENT = client16635_start_hit_and_new_target: a Three Musketeers'
+        // member, an Evo Archer and an Evo Inferno Dragon run their rows' starting-attack action again too (`select_attack`,
+        // `stage_restart`).
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/ReferenceSetter.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // (ReferenceSetter.setReference; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        let select_repicks = self.cfg.calib.attack_select_moment == AttackSelectMoment::Client16635StartHitAndNewTarget;
+        let far_repicks = self.cfg.calib.far_shot_select_moment == FarShotSelectMoment::Client16635StartHitAndNewTarget;
+        let mut entries_repicked: Vec<usize> = Vec::new();
         let mut sieges_repicked: Vec<usize> = Vec::new();
         for &(i, d) in &decisions {
             let e = &mut self.ents;
@@ -26561,13 +26578,22 @@ impl BattleState {
             // The launch beyond reach has had its re-evaluation (target.rs `decide`).
             e.launched_beyond[i] = false;
             e.target[i] = d.target;
-            if siege_repicks && changed && e.attack_phase[i] != AttackPhase::Idle && e.attack_ms[i] > 0 && cards.siege_of(e.card[i]).is_some() {
+            let sieges = siege_repicks && cards.siege_of(e.card[i]).is_some();
+            let selects = (select_repicks || far_repicks) && {
+                let c = cards.get(e.card[i]);
+                let evo = c.evo.as_ref();
+                (select_repicks && (c.attack_select.is_some() || evo.is_some_and(|v| v.stages.is_some()))) || (far_repicks && evo.is_some_and(|v| v.far_shot.is_some()))
+            };
+            if (sieges || selects) && changed && e.attack_phase[i] != AttackPhase::Idle && e.attack_ms[i] > 0 {
                 let in_reach = d.target.filter(|t| e.is_alive(*t)).is_some_and(|t| {
                     let ti = t.index as usize;
                     target::in_attack_range(calib, e.pos[i], cards.get(e.card[i]).range, e.radius[i], e.pos[ti], e.radius[ti])
                 });
-                if in_reach {
+                if in_reach && sieges {
                     sieges_repicked.push(i);
+                }
+                if in_reach && selects {
+                    entries_repicked.push(i);
                 }
             }
             // targeting.CHASE_DROP_RANGE = client_sight_minus_1000: remember the troop the chase drop let go of, which the
@@ -26617,6 +26643,14 @@ impl BattleState {
         self.scratch.nb = nb;
         for i in sieges_repicked {
             self.siege_entry(i);
+        }
+        for i in entries_repicked {
+            let c = self.cfg.cards.get(self.ents.card[i]);
+            if c.attack_select.is_some() || c.evo.as_ref().is_some_and(|v| v.far_shot.is_some()) {
+                self.ents.attack_seq[i] = self.select_attack(i);
+            } else {
+                self.stage_restart(self.ents.id_of(i));
+            }
         }
     }
 
@@ -37641,7 +37675,9 @@ impl BattleState {
             // PLANT (regression) far_shot_at_swing_start: the new arm still picks as ATTACK_SELECT_MOMENT does.
             #[cfg(not(clash_plant = "far_shot_at_swing_start"))]
             let far_at_load = card_i.evo.as_ref().is_some_and(|v| v.far_shot.is_some())
-                && self.cfg.calib.far_shot_select_moment == FarShotSelectMoment::Client15535AtLoadStart;
+                && (self.cfg.calib.far_shot_select_moment == FarShotSelectMoment::Client15535AtLoadStart
+                    // PLANT (regression) far_shot_at_load_start: client16635_start_hit_and_new_target still picks at the load start.
+                    || cfg!(clash_plant = "far_shot_at_load_start"));
             #[cfg(clash_plant = "far_shot_at_swing_start")]
             let far_at_load = false;
             if select {
@@ -37653,7 +37689,7 @@ impl BattleState {
                     step.phase != AttackPhase::Idle && is >= mark && was < mark
                 } else {
                     match self.cfg.calib.attack_select_moment {
-                        AttackSelectMoment::AtSwingStart => fresh,
+                        AttackSelectMoment::AtSwingStart | AttackSelectMoment::Client16635StartHitAndNewTarget => fresh,
                         AttackSelectMoment::AtFire => step.fired_at.is_some(),
                     }
                 };
@@ -37988,7 +38024,7 @@ impl BattleState {
                 }
                 // combat.ATTACK_SELECT_MOMENT = at_swing_start: the hit ends this swing and starts the next, whose entry is
                 // chosen now, on the start-of-tick positions.
-                if select && !far_at_load && self.cfg.calib.attack_select_moment == AttackSelectMoment::AtSwingStart {
+                if select && !far_at_load && self.cfg.calib.attack_select_moment != AttackSelectMoment::AtFire {
                     self.ents.attack_seq[i] = self.select_attack(i);
                 }
                 #[cfg(clash_plant = "inline_damage")]
@@ -51377,6 +51413,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    default empty, sized on load, written and hashed only under the new arm), and under the second key's new arm special_ms
 ///    reads -1 for the tick a thrown hook's loss holds its thrower. A blob saved before them deserializes and hashes as it
 ///    did. migrate_v3 runs a migrated battle at the old arms.
+/// 20, unchanged, combat.ATTACK_SELECT_MOMENT and combat.FAR_SHOT_SELECT_MOMENT = client16635_start_hit_and_new_target (RoyaleSim
+///       0.1.73): two arms, no new field and no new state. A blob names the arms it ran.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the

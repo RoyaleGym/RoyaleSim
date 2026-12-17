@@ -24,6 +24,8 @@
 //!   6. a Minion well inside the reach takes the shot;
 //!   7. a Giant walking into the reach during the windup takes the shot under at_swing_start and the bayonet under
 //!      at_fire;
+//!   7b. under client16635_start_hit_and_new_target, on the 16.635 table, a member whose target leaves its reach in the middle of a
+//!      swing and who takes a Giant in its melee reach strikes with the bayonet; at_swing_start still shoots;
 //!   8. the entry of a swing under way survives a save and load: the two battles strike alike;
 //!   9. the loader takes the selector and the members only in their one shape (synthetic file).
 //!
@@ -298,6 +300,45 @@ fn the_entry_is_chosen_when_the_swing_starts() {
     let at_fire = first_strike(cfg, "Giant", r + 100);
     assert!(!at_fire.shot && at_fire.dropped >= BAYONET_L11, "at_fire: the bayonet at the hit: {at_fire:?}");
     assert_eq!(at_fire.k, shipped.k, "the arms part on the entry, not on the swing's timing");
+}
+
+/// On the 16.635 table under `arm`: the entry of a swing begun at a Giant beyond the melee reach and ended at another in it.
+fn entry_after_a_switch(arm: AttackSelectMoment) -> Option<u8> {
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(royalesim::state::CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    cfg.calib.attack_select_moment = arm;
+    cfg.card_level = [11, 11];
+    let mut s = BattleState::new(0, cfg);
+    past_deploy_lockout(&mut s);
+    let m = s.scenario_spawn_now(Team::Blue, CARD, at(MUSKETEER_AT), None).expect("set the musketeer down");
+    let far = s.scenario_spawn_now(Team::Red, "Giant", at((9000, 16000)), None).expect("the far Giant");
+    let near = s.scenario_spawn_now(Team::Red, "Giant", at((17000, 30000)), None).expect("the other Giant");
+    let (mut begun, mut entry) = (0, None);
+    for _ in 0..80 {
+        let switched = begun >= 4;
+        let (f, b) = if switched { ((1000, 30000), (9000, 13000)) } else { ((9000, 16000), (17000, 30000)) };
+        assert!(s.debug_set_pos(m, at(MUSKETEER_AT)) && s.debug_set_pos(far, at(f)) && s.debug_set_pos(near, at(b)));
+        s.tick();
+        let e = s.entity(m).expect("the musketeer");
+        match e.attack_phase {
+            royalesim::entity::AttackPhase::Windup => begun += 1,
+            royalesim::entity::AttackPhase::Cooldown => {
+                assert!(switched, "the scene drifted: the swing ended before the switch");
+                return entry;
+            }
+            royalesim::entity::AttackPhase::Idle => assert_eq!(begun, 0, "the scene drifted: the swing was dropped"),
+        }
+        entry = s.attack_entry(m);
+    }
+    panic!("the scene drifted: the musketeer never struck");
+}
+
+/// Plant: bayonet_never.
+#[test]
+fn a_target_taken_in_the_middle_of_a_swing_picks_the_entry_again() {
+    assert_eq!(entry_after_a_switch(AttackSelectMoment::Client16635StartHitAndNewTarget), Some(1), "the bayonet for the Giant it took");
+    assert_eq!(entry_after_a_switch(AttackSelectMoment::AtSwingStart), Some(0), "the shot the swing began with");
+    assert_eq!(royalesim::state::Calib::shipped().attack_select_moment, AttackSelectMoment::Client16635StartHitAndNewTarget);
+    assert_eq!(BattleState::new(0, config()).config().calib.attack_select_moment, AttackSelectMoment::AtSwingStart);
 }
 
 /// Plants: save_drops_attack_seq, bayonet_never.
