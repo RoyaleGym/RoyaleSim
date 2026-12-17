@@ -1470,7 +1470,7 @@ pub fn enemy_in_wake_range(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) ->
 /// Hog Rider and a nearer Cannon, most of them; 1 took the Cannon after a launch beyond reach, 1 Ram Rider dropped to
 /// no target).
 ///
-/// Under client172612006_hit_started (on the 17.456 table, `Calib::troop_hold_needs_hit_started`) a troop in its attack
+/// Under client172612006_hit_started (on a table of client 16.635 or newer, `Calib::troop_hold_needs_hit_started`) a troop in its attack
 /// holds only once its hit has started (`troop_cycle_start`): on its cycle's first tick it keeps its target within its
 /// keep reach and past it rescans. On the older tables the arm plays as client_troop_in_attack.
 /// client172612006_hit_started_buildings_too reads the same for a building that shoots (not a crown tower).
@@ -1497,8 +1497,8 @@ fn holds_past_reach(ctx: &TargetCtx, a: usize) -> bool {
     !scoped || !(e.kind[a] == EntityKind::Troop || building) || (ctx.calib.attack_holds(e.attack_phase[a]) && !troop_cycle_start(ctx, a))
 }
 
-/// targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started (`Calib::troop_hold_needs_hit_started`, the 17.456 table
-/// only): has projectile troop `a`'s attack cycle not passed its first tick (attack progress mod HitSpeed at most one tick
+/// targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started (`Calib::troop_hold_needs_hit_started`, the tables of
+/// client 16.635 and newer): has projectile troop `a`'s attack cycle not passed its first tick (attack progress mod HitSpeed at most one tick
 /// at this Target phase: the launch's next tick, 0, and the one after, 50)? Its hit has not started, so it holds nothing
 /// past its keep reach (`holds_past_reach`): the client's hit-started test (LOGIC_PRESERVE_TARGET_IF_HIT_STARTED), which
 /// targeting.TOWER_HOLD_HIT_STARTED reads for the crown towers, on the troop's own attack timer. An idle timer (progress
