@@ -17441,6 +17441,14 @@ impl CardDb {
         self.by_name.get(name).copied()
     }
 
+    /// Is `card` the container one of an Evo Skeleton Barrel's two drops falls as: its health line's (`BarrelDef::extra`) or its
+    /// death's (the form's death spawn)?
+    pub fn evo_barrel_drop(&self, card: u16) -> bool {
+        self.cards
+            .iter()
+            .any(|c| c.evo.as_ref().and_then(|e| e.barrel.as_ref()).is_some_and(|b| b.extra.unit == card || c.death_spawn.is_some_and(|d| d.unit == card)))
+    }
+
     #[inline]
     pub fn get(&self, idx: u16) -> &CardDef {
         &self.cards[idx as usize]

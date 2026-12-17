@@ -4844,6 +4844,28 @@
       "promotion_rules": "",
       "engine": "spell.rs attached_area, card.rs push_hero_area (`AttachedArea::offsetless_first_update`), selected by Calib::attached_area_timing; tests/hero_forms.rs; shipped for the tables of client 16.635 and newer, tests/shipped_on_16635.rs (plants older_tables_take_the_16635_arms)."
     },
+    "WIND_END": {
+      "value": "client16635_last_update_too",
+      "status": "measured",
+      "candidates": ["span_alone", "client16635_last_update_too"],
+      "confidence": "HIGH on client 16.635: 26 of 26 winds whose dragon died let their units go 45 ticks after its last frame (allies from 1.3 to 1, enemies from 0.7 to 1) where the engine's did on 44, and 4 of 4 that ran out with the dragon alive a tick later too; 63 of 63 units that walked out of a wind earlier agreed already.",
+      "provenance": "Recorded battles of client 16.635, the step lengths of every unit in a wind before anything else in its battle had parted. An area's last update still runs its hits in the reference engine, and the Goblin Curse has the same rule.",
+      "meaning": "span_alone: the wind's last pulse is the last one within its span. client16635_last_update_too: it pulses once more, on the update that ends it, and its 100 ms buffs run on from there.",
+      "open": "Client 17.456 plays the same content; no wind of its recordings ended in step.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `wind_pass`, selected by Calib::wind_end; tests/evo_baby_dragon.rs."
+    },
+    "WIND_BOX": {
+      "value": "client16635_strict_round",
+      "status": "measured",
+      "candidates": ["inclusive_square", "client16635_strict_round"],
+      "confidence": "HIGH on client 16.635: one recorded case on the edge (a unit 5000 past the box's centre along its length, 4500 + its radius of 500, not slowed; 2 nearer, slowed), and the reference engine's test of a circle against a rectangle.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine, which plays those battles exactly.",
+      "meaning": "inclusive_square: |dx| at most 4000 + r and |dy| at most 4500 + r. client16635_strict_round: the squared distance from the unit's centre to the box is below r squared.",
+      "open": "The round corner on a recording.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `wind_pass`, selected by Calib::wind_box; tests/evo_baby_dragon.rs."
+    },
     "$comment": [
       "Spell mechanics that NO shipped column settles (docs/spell-spec.md, PARTIALLY VERIFIED).",
       "Card STATS for spells (damage, radius, pushback distance, crown percent, waves, roll",
@@ -6831,6 +6853,17 @@
       "open": "The 160402017 area objects' own timing (HitSpeedOffset 600) read as the fuse plus a tick; the drops' blow; the base container on 16.402 (T + 12 here).",
       "promotion_rules": "",
       "engine": "state.rs barrel_pass, phase_reap (the evo barrel's death bomb), selected by Calib::evo_barrel_drop_tick; tests/evo_skeleton_barrel.rs."
+    },
+    "EVO_BARREL_BLOW_TICK": {
+      "value": "client16635_with_the_units",
+      "status": "measured",
+      "candidates": ["tick_after_the_units", "client16635_with_the_units"],
+      "confidence": "HIGH on both clients: 16.635, 79 of 79 victims of 28 recorded battles took the blow on the first frame of the drop's Skeletons, where the engine's came a tick later; 17.456, 7 of 7. The base Skeleton Barrel's blow agreed with the engine in 184 of 184.",
+      "provenance": "Recorded battles of clients 16.635 and 17.456, every unit that lost the blow's damage with its battle in step until then. The table makes the evolved barrel's drops areas whose hit and whose spawn are one action; the base barrel's is a container with a death spawn.",
+      "meaning": "tick_after_the_units: the container's units come out as its fuse ends and its hit lands on the tick after (spawner.DEATH_BOMB_SPAWN_TIMING). client16635_with_the_units: an evolved barrel's drop (the one at its health line and the one at its death) lands its hit and its push on the fuse's end, with its units.",
+      "open": "None.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "spell.rs `step_spells` (a container whose fuse ends), card.rs `CardDb::evo_barrel_drop`, selected by Calib::evo_barrel_blow_tick; tests/evo_skeleton_barrel.rs."
     },
     "EVO_BARREL_OFFSET_FRAME": {
       "value": "client16635_x_as_written",

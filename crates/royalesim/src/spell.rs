@@ -2720,7 +2720,17 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
                                 out.fuse_ends.push(FuseEnd { team: s.team, card: s.card, level: s.level, pos: *aim });
                             }
                             *delay_ms = FUSE_RELEASED;
-                            return true;
+                            // spawner.EVO_BARREL_BLOW_TICK = client16635_with_the_units: an Evo Skeleton Barrel's drop lands its hit
+                            // and its push now, on the tick its Skeletons come out. Measured on clients 16.635 and 17.456 (recorded
+                            // battles): 86 of 86 victims; the base barrel's blow a tick after its Skeletons, 184 of 184.
+                            // PLANT (regression) evo_blow_a_tick_late: the new arm's blow still waits for the next tick.
+                            let with_units = container
+                                && ctx.calib.evo_barrel_blow_tick == crate::state::EvoBarrelBlowTick::Client16635WithTheUnits
+                                && cfg!(not(clash_plant = "evo_blow_a_tick_late"))
+                                && ctx.cards.evo_barrel_drop(s.card);
+                            if !with_units {
+                                return true;
+                            }
                         }
                     }
                 }

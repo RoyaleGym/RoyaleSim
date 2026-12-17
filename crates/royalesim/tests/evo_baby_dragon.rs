@@ -16,13 +16,16 @@
 //! evo_baby_dragon`):
 //!   - wind_never -> `the_wind_slows_enemies_in_its_rectangle_from_the_tick_after_the_attack` red;
 //!   - wind_pulses_at_once -> `the_wind_slows_enemies_in_its_rectangle_from_the_tick_after_the_attack` red (a tick early);
-//!   - wind_ally_unbuffed -> `it_speeds_its_own_side_but_not_itself` red.
+//!   - wind_ally_unbuffed -> `it_speeds_its_own_side_but_not_itself` red;
+//!   - wind_ends_early -> `the_winds_last_update_still_hands_out_its_buffs` red (44 ticks after the dragon, not 45);
+//!   - wind_box_inclusive -> `the_box_takes_a_unit_nearer_than_its_radius_and_rounds_its_corners` red (the edge and the corner
+//!     are taken).
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState};
+use royalesim::state::{BattleConfig, BattleState, CardTable, WindBox, WindEnd};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -36,7 +39,15 @@ fn level11(mut cfg: BattleConfig) -> BattleConfig {
 }
 
 fn battle() -> BattleState {
+    battle_under(config().calib.wind_end, config().calib.wind_box, config().calib.card_table)
+}
+
+/// `battle` under spells.WIND_END = `end` and spells.WIND_BOX = `shape`, on `table`.
+fn battle_under(end: WindEnd, shape: WindBox, table: CardTable) -> BattleState {
     let mut cfg = config();
+    cfg.calib.wind_end = end;
+    cfg.calib.wind_box = shape;
+    cfg.calib.card_table = table;
     cfg.decks = [vec!["BabyDragon".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     let mut s = BattleState::new(7, level11(cfg));
@@ -49,7 +60,11 @@ fn battle() -> BattleState {
 /// `speed_now` in the Speed column's units and whether the dragon fired on that frame (its attack progress passed a multiple of HitSpeed).
 /// `kill_at`: the frame before whose tick the dragon is struck to 0.
 fn scene(knights: &[(Team, (i32, i32))], frames: u32, kill_at: Option<u32>) -> (Vec<Vec<i32>>, Vec<bool>, i32) {
-    let mut s = battle();
+    scene_in(battle(), knights, frames, kill_at)
+}
+
+/// `scene` in the battle `s`.
+fn scene_in(mut s: BattleState, knights: &[(Team, (i32, i32))], frames: u32, kill_at: Option<u32>) -> (Vec<Vec<i32>>, Vec<bool>, i32) {
     let at = n(9000, 8000);
     s.spawn_unit_resolved(Team::Blue, "BabyDragon_EV1", at, None).expect("the form");
     for (team, (dx, dy)) in knights {
@@ -153,4 +168,38 @@ fn the_wind_outlives_its_dragon_by_2000_ms() {
     let sp = &speeds[0];
     assert!(sp[62..95].iter().all(|v| *v == 42), "slowed for the wind's stay: {:?}", &sp[60..110]);
     assert!(sp[110..].iter().all(|v| *v == 60), "free once the wind is gone: {:?}", &sp[95..]);
+}
+
+/// spells.WIND_END (client 16.635, recorded battles: 30 of 30 winds): a red and a blue Knight inside are free again on the
+/// 45th frame after the dragon's last one, under the old arm (and on an older table) on the 44th. Plant: wind_ends_early.
+#[test]
+fn the_winds_last_update_still_hands_out_its_buffs() {
+    let free = |end: WindEnd, table: CardTable| {
+        let s = battle_under(end, config().calib.wind_box, table);
+        let (speeds, _, _) = scene_in(s, &[(Team::Red, (-2500, 0)), (Team::Blue, (2500, 0))], 130, Some(60));
+        let first = |sp: &[i32]| (60..130).find(|k| sp[*k as usize] == 60).expect("free before the scene ends");
+        (first(&speeds[0]), first(&speeds[1]))
+    };
+    let now = CardTable::Client160635007Nov03;
+    let last = 59; // the dragon's last frame: struck to 0 before frame 60's tick
+    assert_eq!(free(WindEnd::Client16635LastUpdateToo, now), (last + 45, last + 45), "the new arm");
+    assert_eq!(free(WindEnd::SpanAlone, now), (last + 44, last + 44), "the old arm");
+    assert_eq!(free(WindEnd::Client16635LastUpdateToo, CardTable::Client160402017Install), (last + 44, last + 44), "a table before 16.635");
+    assert_eq!(config().calib.wind_end, WindEnd::Client16635LastUpdateToo, "shipped");
+}
+
+/// spells.WIND_BOX (client 16.635): a Knight (radius 500) exactly 5000 ahead of the wind's point is not taken and one 2 nearer
+/// is; nor is one past the grown box's corner, 400 past the side and 400 past the end. The old arm takes all three. Plant:
+/// wind_box_inclusive.
+#[test]
+fn the_box_takes_a_unit_nearer_than_its_radius_and_rounds_its_corners() {
+    let knights = [(Team::Red, (-2000, 5000)), (Team::Red, (2000, 4998)), (Team::Red, (4400, 4900))];
+    let on = |shape: WindBox| {
+        let (speeds, fired, _) = scene_in(battle_under(config().calib.wind_end, shape, config().calib.card_table), &knights, 120, None);
+        let f = fired.iter().position(|x| *x).expect("the dragon attacks");
+        [0, 1, 2].map(|m: usize| speeds[m][f + 1])
+    };
+    assert_eq!(on(WindBox::Client16635StrictRound), [60, 42, 60], "strict, round at the corner");
+    assert_eq!(on(WindBox::InclusiveSquare), [42, 42, 42], "the old arm");
+    assert_eq!(config().calib.wind_box, WindBox::Client16635StrictRound, "shipped");
 }

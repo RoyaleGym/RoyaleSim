@@ -769,8 +769,20 @@ pub struct Calib {
     pub warp_law: WarpLaw,
     /// spells.ATTACHED_AREA_TIMING (a hero's ability area with no HitSpeedOffset: its first hit and its life, spell.rs `attached_area`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub attached_area_timing: AttachedAreaTiming,
+    /// spells.WIND_END (state.rs `wind_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle
+    /// saved before it ran.
+    #[serde(default = "wind_end_default")]
+    pub wind_end: WindEnd,
+    /// spells.WIND_BOX (state.rs `wind_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle
+    /// saved before it ran.
+    #[serde(default = "wind_box_default")]
+    pub wind_box: WindBox,
     /// spawner.EVO_BARREL_DROP_TICK (when the Evo Skeleton Barrel's drops land, `barrel_pass`, `phase_reap`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub evo_barrel_drop_tick: EvoBarrelDropTick,
+    /// spawner.EVO_BARREL_BLOW_TICK (spell.rs `step_spells`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
+    /// what a battle saved before it ran.
+    #[serde(default = "evo_barrel_blow_tick_default")]
+    pub evo_barrel_blow_tick: EvoBarrelBlowTick,
     /// status.LIFT_TIMING (the Hero Wizard's lift: its onset in the air and its descent, `lift_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `EngineReading`, what a battle saved before it ran.
     #[serde(default = "lift_timing_default")]
@@ -2858,6 +2870,9 @@ impl Calib {
         keep(&mut self.spawn_speed_read, SpawnSpeedRead::Client16635IntervalStartOfTick, SpawnSpeedRead::Client16635EndOfTick);
         keep(&mut self.spawner_hit_hold_start, SpawnerHitHoldStart::Client16635OneMoreStep, SpawnerHitHoldStart::HoldsAtOnce);
         keep(&mut self.ice_release_spawner, IceReleaseSpawner::Client16635RowsHeld, IceReleaseSpawner::Runs);
+        keep(&mut self.evo_barrel_blow_tick, EvoBarrelBlowTick::Client16635WithTheUnits, EvoBarrelBlowTick::TickAfterTheUnits);
+        keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
+        keep(&mut self.wind_box, WindBox::Client16635StrictRound, WindBox::InclusiveSquare);
     }
 
     /// spawner.SPAWN_POINT_INSET = client16635_250 on a table of client 16.635 or a newer one: every spawned unit is held
@@ -3820,6 +3835,18 @@ fn siege_entry_pick_default() -> SiegeEntryPick {
 
 fn damage_multiplier_last_tick_default() -> DamageMultiplierLastTick {
     DamageMultiplierLastTick::Counts
+}
+
+fn evo_barrel_blow_tick_default() -> EvoBarrelBlowTick {
+    EvoBarrelBlowTick::TickAfterTheUnits
+}
+
+fn wind_end_default() -> WindEnd {
+    WindEnd::SpanAlone
+}
+
+fn wind_box_default() -> WindBox {
+    WindBox::InclusiveSquare
 }
 
 fn spawner_hit_hold_start_default() -> SpawnerHitHoldStart {
@@ -12416,6 +12443,28 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// spells.WIND_END -- the last update an Evo Baby Dragon's wind hands out its buffs on (state.rs `wind_pass`)
+    WindEnd {
+        /// The engine's: the last one within its span, the 2000 ms after its dragon's death or its own 6000.
+        SpanAlone = "span_alone",
+        /// Client 16.635 (30 of 30 recorded winds): one update more, so the units inside keep its slow or its speed one
+        /// tick longer, whether the dragon has died or only stopped attacking. On the tables of clients before 16.635 it
+        /// plays as span_alone.
+        Client16635LastUpdateToo = "client16635_last_update_too",
+    }
+);
+calib_enum!(
+    /// spells.WIND_BOX -- which units an Evo Baby Dragon's wind's 8000 by 9000 box takes (state.rs `wind_pass`)
+    WindBox {
+        /// The engine's: the box grown by the unit's radius on each axis, its edge and its square corners included.
+        InclusiveSquare = "inclusive_square",
+        /// Client 16.635: a unit whose radius is longer than the distance from its centre to the box's nearest point, so
+        /// one exactly its radius outside is not taken and the grown box's corners are round. On the tables of clients
+        /// before 16.635 it plays as inclusive_square.
+        Client16635StrictRound = "client16635_strict_round",
+    }
+);
+calib_enum!(
     /// spawner.EVO_BARREL_DROP_TICK -- see `barrel_pass` and `phase_reap`'s death bomb (card.rs `BarrelDef`): when the
     /// Evo Skeleton Barrel's two drops (at its health line, at its death) land.
     EvoBarrelDropTick {
@@ -12423,6 +12472,18 @@ calib_enum!(
         /// line crossed on t974, its Skeletons on t988; the barrel gone on t1033, its Skeletons on t1046; the base
         /// Skeleton Barrel's container unchanged (12 frames).
         Client16402TickLater = "client16402_tick_later",
+    }
+);
+calib_enum!(
+    /// spawner.EVO_BARREL_BLOW_TICK -- when the blow of an Evo Skeleton Barrel's two drops lands (spell.rs `step_spells`, a
+    /// container's fuse end; card.rs `BarrelDef`)
+    EvoBarrelBlowTick {
+        /// The engine's: on the tick after its seven Skeletons come out, as the base barrel's container lands its own.
+        TickAfterTheUnits = "tick_after_the_units",
+        /// Clients 16.635 and 17.456 (86 of 86 recorded victims, in 29 battles and one on 17.456): damage and push land on
+        /// the tick the Skeletons appear, the drop's 13th. The base barrel's blow stays a tick after its Skeletons (184 of
+        /// 184). On the tables of clients before 16.635 it plays as tick_after_the_units.
+        Client16635WithTheUnits = "client16635_with_the_units",
     }
 );
 calib_enum!(
@@ -14137,7 +14198,10 @@ impl Calib {
             deflect_buff_landing: pick(&v, &["status", "DEFLECT_BUFF_LANDING", "value"], DeflectBuffLanding::from_calibration_name)?,
             warp_law: pick(&v, &["combat", "WARP_LAW", "value"], WarpLaw::from_calibration_name)?,
             attached_area_timing: pick(&v, &["spells", "ATTACHED_AREA_TIMING", "value"], AttachedAreaTiming::from_calibration_name)?,
+            wind_end: pick(&v, &["spells", "WIND_END", "value"], WindEnd::from_calibration_name)?,
+            wind_box: pick(&v, &["spells", "WIND_BOX", "value"], WindBox::from_calibration_name)?,
             evo_barrel_drop_tick: pick(&v, &["spawner", "EVO_BARREL_DROP_TICK", "value"], EvoBarrelDropTick::from_calibration_name)?,
+            evo_barrel_blow_tick: pick(&v, &["spawner", "EVO_BARREL_BLOW_TICK", "value"], EvoBarrelBlowTick::from_calibration_name)?,
             lift_timing: pick(&v, &["status", "LIFT_TIMING", "value"], LiftTiming::from_calibration_name)?,
             tower_troop_damage_ladder: pick(&v, &["combat", "TOWER_TROOP_DAMAGE_LADDER", "value"], TowerTroopDamageLadder::from_calibration_name)?,
             spawn_pathfind_morph_area: pick(&v, &["movement", "SPAWN_PATHFIND_MORPH_AREA", "value"], SpawnPathfindMorphArea::from_calibration_name)?,
@@ -20188,9 +20252,19 @@ impl BattleState {
     ///   - the rectangle keeps the arena's axes: a dragon facing 37 degrees off the axis slows the same Knight on the
     ///     tick the axis-aligned rectangle says.
     ///
-    /// Unmeasured: the x edge's exact tick, the 2000 ms after the dragon's death, the pulse clock across attacks.
+    /// Unmeasured: the x edge's exact tick, the pulse clock across attacks.
+    ///
+    /// spells.WIND_END = client16635_last_update_too: it pulses once more past its span. Measured on client 16.635 (recorded
+    /// battles): 30 of 30 winds let their units go a tick later. PLANT (regression) wind_ends_early: the new arm's wind still
+    /// ends with its span.
+    ///
+    /// spells.WIND_BOX = client16635_strict_round: it takes a unit whose centre is nearer the box than its radius. Measured on
+    /// client 16.635: a unit exactly 4500 + 500 off along y not taken, one 2 nearer taken. PLANT (regression)
+    /// wind_box_inclusive: the new arm's box still takes its edge and its square corners.
     fn wind_pass(&mut self) {
         let tick = self.cfg.calib.tick_ms;
+        let extra = if self.cfg.calib.wind_end == WindEnd::Client16635LastUpdateToo && cfg!(not(clash_plant = "wind_ends_early")) { tick } else { 0 };
+        let round = self.cfg.calib.wind_box == WindBox::Client16635StrictRound && cfg!(not(clash_plant = "wind_box_inclusive"));
         let mut winds = std::mem::take(&mut self.evo.winds);
         winds.retain_mut(|w| {
             let Some(def) = self.cfg.cards.get(w.card).evo.as_ref().and_then(|v| v.wind) else { return false };
@@ -20207,7 +20281,12 @@ impl BattleState {
                         continue;
                     }
                     let (dx, dy) = ((e.pos[v].x - c.x).abs(), (e.pos[v].y - c.y).abs());
-                    if dx > def.half_w + e.radius[v] || dy > def.half_h + e.radius[v] {
+                    if round {
+                        let (ox, oy, r) = (i64::from((dx - def.half_w).max(0)), i64::from((dy - def.half_h).max(0)), i64::from(e.radius[v]));
+                        if ox * ox + oy * oy >= r * r {
+                            continue;
+                        }
+                    } else if dx > def.half_w + e.radius[v] || dy > def.half_h + e.radius[v] {
                         continue;
                     }
                     #[cfg(not(clash_plant = "wind_ally_unbuffed"))]
@@ -20225,11 +20304,11 @@ impl BattleState {
             w.life_ms -= tick;
             if let Some(s) = w.stay_ms.as_mut() {
                 *s -= tick;
-                if *s <= 0 {
+                if *s + extra <= 0 {
                     return false;
                 }
             }
-            w.life_ms > 0
+            w.life_ms + extra > 0
         });
         self.evo.winds = winds;
     }
@@ -38985,9 +39064,7 @@ impl BattleState {
     fn release_fuse_end(&mut self, f: spell::FuseEnd) {
         // spawner.AREA_SPAWN_FACING = client16635_unit_forward: is this container one of an Evo Skeleton Barrel's two drops (the
         // health line's, `BarrelDef::extra`, or the death's, the form's death spawn)?
-        let evo_drop = self.cfg.cards.cards.iter().any(|c| {
-            c.evo.as_ref().and_then(|e| e.barrel.as_ref()).is_some_and(|b| b.extra.unit == f.card || c.death_spawn.is_some_and(|d| d.unit == f.card))
-        });
+        let evo_drop = self.cfg.cards.evo_barrel_drop(f.card);
         let evo_drop_facing = self.unit_forward(f.team, evo_drop);
         let cards = &self.cfg.cards;
         let bomb = cards.get(f.card);
@@ -51220,10 +51297,11 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    catch_tick), no new state (a caught flier's descent is Entities ground_onset_ms), so a blob saved before it plays on as
 ///    it did. migrate_v3 runs a migrated battle at the old arm.
 ///
-/// 20, unchanged, spawn points, spawn clocks and areas of client 16.635 (RoyaleSim 0.1.73): Calib gained spawn_point_inset and
-///    spawner_hit_hold_start (serde defaults the old arms); spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ and
-///    spawner.ICE_RELEASE_SPAWNER an arm each. EvoBoard gained hold_lags (serde default empty, skipped when empty, hashed only
-///    when not empty). A blob saved before these keeps its arms and an empty list.
+/// 20, unchanged, spawn points, spawn clocks and areas of client 16.635 (RoyaleSim 0.1.73): Calib gained
+///    spawn_point_inset, spawner_hit_hold_start, wind_end, wind_box and evo_barrel_blow_tick (serde defaults the old arms);
+///    spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ and spawner.ICE_RELEASE_SPAWNER an arm each. EvoBoard gained
+///    hold_lags (serde default empty, skipped when empty, hashed only when not empty). A blob saved before these keeps its
+///    arms and an empty list.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -52364,6 +52442,9 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("squad_member_cast".into(), serde_json::to_value(squad_member_cast_default()).map_err(|e| e.to_string())?);
     sh.insert("siege_entry_pick".into(), serde_json::to_value(siege_entry_pick_default()).map_err(|e| e.to_string())?);
     sh.insert("damage_multiplier_last_tick".into(), serde_json::to_value(damage_multiplier_last_tick_default()).map_err(|e| e.to_string())?);
+    sh.insert("evo_barrel_blow_tick".into(), serde_json::to_value(evo_barrel_blow_tick_default()).map_err(|e| e.to_string())?);
+    sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
+    sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
     sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);
     sh.insert("spawn_point_inset".into(), serde_json::to_value(spawn_point_inset_default()).map_err(|e| e.to_string())?);
     sh.insert("surge_end_without_recovery".into(), serde_json::to_value(surge_end_without_recovery_default()).map_err(|e| e.to_string())?);
