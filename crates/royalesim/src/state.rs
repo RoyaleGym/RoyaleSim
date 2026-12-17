@@ -2938,6 +2938,19 @@ impl Calib {
         self.dismount_first_update == DismountFirstUpdate::Client16635None && self.card_table.follows_client_16635()
     }
 
+    /// Does a tunneller that has come up scan for neighbours to steer round from the second tick after
+    /// (movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE = client172612006_from_surface_plus_2)?
+    #[inline]
+    pub fn surfacing_scans_late(&self) -> bool {
+        self.spawn_pathfind_surface_avoidance == SpawnPathfindSurfaceAvoidance::Client172612006FromSurfacePlus2 && self.card_table.follows_client_16635()
+    }
+
+    /// Does it come up facing its side's forward (movement.SPAWN_PATHFIND_SURFACE_FACING = client172612006_faces_forward)?
+    #[inline]
+    pub fn tunnellers_surface_facing_forward(&self) -> bool {
+        self.spawn_pathfind_surface_facing == SpawnPathfindSurfaceFacing::Client172612006FacesForward && self.card_table.follows_client_16635()
+    }
+
     /// Does a Reap keep its dead's slots to its end (`Scratch::tick_dead`), for one of the three above?
     #[inline]
     pub fn holds_the_dead(&self) -> bool {
@@ -25574,7 +25587,7 @@ impl BattleState {
                 // as a unit just made does; a lane switcher (the Mighty Miner) keeps his tunnel's heading.
                 // PLANT (regression) surface_facing_kept: the new arm still leaves him on his tunnel's heading.
                 #[cfg(not(clash_plant = "surface_facing_kept"))]
-                if self.cfg.calib.spawn_pathfind_surface_facing == SpawnPathfindSurfaceFacing::Client172612006FacesForward
+                if self.cfg.calib.tunnellers_surface_facing_forward()
                     && !matches!(card.ability.as_ref().map(|a| &a.effect), Some(crate::card::AbilityEffect::LaneSwitch(_)))
                 {
                     self.ents.facing[i] = crate::entity::initial_facing(self.ents.team[i]);
@@ -26955,16 +26968,16 @@ impl BattleState {
                 None => still.push(StillBody { team, at, r, kind, until }),
             }
         };
-        for i in e.live_indices().filter(|&i| e.kind[i].is_building()) {
-            let id = e.id_of(i);
-            if self.scratch.action_born.contains(&id) {
-                // The turret a hero's button put down on this tick, beside the dummy building that did.
+        // The turret a hero's button put down on this tick, beside the dummy building that did.
+        for &id in &self.scratch.action_born {
+            let i = id.index as usize;
+            if e.is_alive(id) && e.kind[i].is_building() {
                 self.scratch.unlisted.push(id);
                 keep(e.team[i], native(e.pos[i]), 0, StillKind::TurretDummy, tick + TURRET_DUMMY_TICKS);
-            } else if self.scratch.became_building.contains(&id) {
-                self.scratch.unlisted.push(id); // a Cannon Cart on the tick it breaks: still a cart as the tick began
             }
         }
+        // A unit that became a building on this tick was none as it began.
+        self.scratch.unlisted.extend(self.scratch.became_building.iter().copied());
         // (its side, its point, its radius, what it is) of every body but the `StillBody`s.
         let mut bodies: Vec<(Team, (i32, i32), i32, u32)> = Vec::new();
         for sp in &self.spells {
@@ -33187,11 +33200,11 @@ impl BattleState {
         // pathfinding.OCCLUDER_BODIES = client16635_buildings_table: the listed bodies that are no building join the boxes, and a
         // building the tick's list does not hold yet stays out (`note_occluder_bodies`).
         let from_table = self.cfg.calib.occluders_from_the_table();
-        if from_table {
+        if from_table && g.epochs != grid_key {
             let listed: Vec<Obstacle> = self.scratch.obstacles[0].iter().filter(|o| !self.scratch.unlisted.contains(&o.id)).copied().collect();
             let boxes: Vec<path16402::Occluder> = self.scratch.cube_occluders.iter().chain(&self.scratch.body_occluders).copied().collect();
             g.refresh(grid_key, &listed, &boxes);
-        } else {
+        } else if !from_table {
             g.refresh(grid_key, &self.scratch.obstacles[0], &self.scratch.cube_occluders);
         }
         let cap = self.ents.capacity();
@@ -33359,7 +33372,7 @@ impl BattleState {
         // movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE = client172612006_from_surface_plus_2: nor does it run an avoidance scan.
         // PLANT (regression) surface_avoidance_at_once: the new arm still scans on the surfacing tick.
         #[cfg(not(clash_plant = "surface_avoidance_at_once"))]
-        let surface_unscanned = self.cfg.calib.spawn_pathfind_surface_avoidance == SpawnPathfindSurfaceAvoidance::Client172612006FromSurfacePlus2;
+        let surface_unscanned = self.cfg.calib.surfacing_scans_late();
         #[cfg(clash_plant = "surface_avoidance_at_once")]
         let surface_unscanned = false;
         // collision.STUNNED_DASHER_AVOIDANCE = client172612006_scans_from_second_held_tick: the units whose dash has no

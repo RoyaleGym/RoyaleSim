@@ -116,7 +116,14 @@ pub struct DamageBuffer {
     /// empties it.
     #[serde(skip)]
     pub lethal: Vec<(EntityId, u32, i32)>,
+    /// Room `resolve` reuses: each hit that lands, as (its place in the tick's order, the slot it strikes, what it takes).
+    #[serde(skip)]
+    landing: Vec<LandedHit>,
 }
+
+/// One hit that lands (`DamageBuffer::landing`): its place in the tick's order (`DamageBuffer::place`), its victim's slot, its
+/// amount.
+type LandedHit = ((HitPart, bool, u32, usize), usize, i64);
 
 /// THE PARTS OF A TICK A HIT IS WRITTEN IN, in the order client 16.635 lands them: what waited since the last tick; the attacks, one
 /// attacker after the other by creation (`DamageBuffer::begin_turn`); the dashes' blows and the moves' hits; the units' own
@@ -4017,7 +4024,8 @@ pub fn resolve(
     // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: every hit that lands, with its place in the tick's order
     // (`DamageBuffer::place`), its victim and its amount, for `lethal_hits`.
     let ordered = calib.holds_the_dead();
-    let mut landed_hits: Vec<((HitPart, bool, u32, usize), usize, i64)> = Vec::new();
+    let mut landing = std::mem::take(&mut dmg.landing);
+    landing.clear();
     let mut hits = std::mem::take(&mut dmg.hits);
     for (k, h) in hits.drain(..).enumerate() {
         if !ents.is_alive(h.target) || h.amount <= 0 {
@@ -4077,7 +4085,7 @@ pub fn resolve(
         let t = h.target.index as usize;
         let amount = landed(&h, r, calib.damage_reduction) as i64;
         if ordered {
-            landed_hits.push((dmg.place(k, h.own, ents.creation_seq[t]), t, amount));
+            landing.push((dmg.place(k, h.own, ents.creation_seq[t]), t, amount));
         }
         if each_hit && ents.shield[t] > 0 {
             if shield_left[t] < 0 {
@@ -4094,7 +4102,14 @@ pub fn resolve(
     }
     dmg.hits = hits; // emptied, its room kept
     dmg.parts.clear();
-    let before: Vec<(i32, i32)> = if ordered && !landed_hits.is_empty() { (0..cap).map(|i| (ents.hp[i], ents.shield[i])).collect() } else { Vec::new() };
+    // The hitpoints and the shield of each unit whose hits can take it to 0, before they do.
+    let mut before: Vec<(usize, i32, i32)> = Vec::new();
+    for &(_, t, _) in &landing {
+        let hp = i64::from(ents.hp[t]);
+        if (sums[t] >= hp || (each_hit && overflow[t] >= hp)) && !before.iter().any(|b| b.0 == t) {
+            before.push((t, ents.hp[t], ents.shield[t]));
+        }
+    }
     let mut out = ResolveOut::default();
     if each_hit {
         for i in 0..cap {
@@ -4143,20 +4158,24 @@ pub fn resolve(
             out.deaths.push(ents.id_of(i));
         }
     }
-    dmg.lethal = if ordered && !out.deaths.is_empty() { lethal_hits(&mut landed_hits, &out.deaths, &before) } else { Vec::new() };
+    dmg.lethal.clear();
+    if !before.is_empty() && !out.deaths.is_empty() {
+        dmg.lethal = lethal_hits(&mut landing, &out.deaths, &before);
+    }
+    dmg.landing = landing;
     out
 }
 
 /// THE LETHAL HIT OF EACH OF THE TICK'S DEAD (`DamageBuffer::lethal`): `landed` sorted into the tick's order and counted from 1,
 /// each unit of `deaths` is killed by the first hit that leaves it nothing, its shield taking whole every hit up to the one
-/// that breaks it (combat.SHIELD_TICK_SUM = client16402_each_hit). `before` is each slot's hitpoints and shield before the
-/// tick's hits. A unit no hit of the tick took to 0 is left out.
-fn lethal_hits(landed: &mut [((HitPart, bool, u32, usize), usize, i64)], deaths: &[EntityId], before: &[(i32, i32)]) -> Vec<(EntityId, u32, i32)> {
+/// that breaks it (combat.SHIELD_TICK_SUM = client16402_each_hit). `before`: (a slot, its hitpoints, its shield) before the tick's
+/// hits, for every unit they can have killed. A unit no hit of the tick took to 0 is left out.
+fn lethal_hits(landed: &mut [LandedHit], deaths: &[EntityId], before: &[(usize, i32, i32)]) -> Vec<(EntityId, u32, i32)> {
     landed.sort_unstable_by_key(|h| h.0);
     let mut out = Vec::new();
     for id in deaths {
         let i = id.index as usize;
-        let Some(&(hp, shield)) = before.get(i) else { continue };
+        let Some(&(_, hp, shield)) = before.iter().find(|b| b.0 == i) else { continue };
         let (mut hp, mut shield) = (i64::from(hp), i64::from(shield));
         for (k, (_, _, amount)) in landed.iter().enumerate().filter(|(_, h)| h.1 == i) {
             if shield > 0 {
@@ -4327,7 +4346,7 @@ mod tests {
         let at = |k: usize| (HitPart::Shots, false, 0, k);
         // unit 0: 100 hitpoints; unit 1: 50 and a shield of 30; unit 2 dies of no hit
         let mut landed = [(at(3), 0, 60), (at(1), 0, 60), (at(0), 1, 200), (at(2), 1, 50)];
-        let out = lethal_hits(&mut landed, &[id(0), id(1), id(2)], &[(100, 0), (50, 30), (10, 0)]);
+        let out = lethal_hits(&mut landed, &[id(0), id(1), id(2)], &[(0, 100, 0), (1, 50, 30)]);
         assert_eq!(out, [(id(0), 4, 40), (id(1), 3, 50)]);
     }
 
