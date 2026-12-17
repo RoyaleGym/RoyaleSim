@@ -2166,6 +2166,17 @@
     }
   },
   "combat": {
+    "DASH_OFFSET_DECAY": {
+      "value": "client16635_decays",
+      "status": "measured",
+      "candidates": ["held", "client16635_decays"],
+      "confidence": "MEDIUM for client16635_decays (2026-12-17): one recorded dash on client 17.456 that began with an offset running, exact on each of its ticks, and the reference engine of client 16.635.",
+      "provenance": "client16635_decays: MEASURED on client 17.456. A Bandit who had just turned round a unit dashed with her offset at 20, 10 and 0 on three ticks in a row and stepped to its side, where the engine kept 30 and went straight. A dasher starts no new offset (her scan is off), so the one she enters with is gone within 19 ticks.",
+      "meaning": "What an avoidance offset still running does when a dash begins. held: it keeps its value to the dash's end and the dash goes straight at its goal. client16635_decays (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as held): it shrinks by 10 a tick, before the tick's steps, and turns each of them by the walk's rotation. A dash chain's dashes and a timed jump (the Mega Knight's) are dashes too.",
+      "promotion_rules": "",
+      "open": "A timed jump with an offset running (the one rule is taken).",
+      "engine": "state.rs phase_path16402_for (the dash and the dash chain), move16402.rs dash_half_step_turned; tests/dash_offset_decay.rs."
+    },
     "GOBLIN_MACHINE_ROCKET": {
       "value": "client16402_indicator_attack",
       "status": "measured",
@@ -6888,6 +6899,17 @@
     }
   },
   "spawner": {
+    "TUNNEL_REACHED": {
+      "value": "client16635_by_projection",
+      "status": "measured",
+      "candidates": ["by_distance", "client16635_by_projection"],
+      "confidence": "HIGH for client16635_by_projection (2026-12-17): 2,585 of 2,585 recorded tunnel frames of client 17.456, where the distance test missed 2, and the reference engine of client 16.635.",
+      "provenance": "client16635_by_projection: MEASURED on client 17.456. On two frames of a tunnel a node 651 off straight ahead stayed on the route, which the distance test (650 + 1) had dropped. The threshold is the pathfinding speed (pathfinding.LOGIC_SPAWN_PATHFIND_REACHED_RADIUS_FROM_SPEED) where the walk's is 1000.",
+      "meaning": "When a Miner, a Goblin Drill's dig or a Mighty Miner on his lane switch drops the next node of his route, tested after each sub-step of at most 250. by_distance: at most the reach + 1 from it. client16635_by_projection (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as by_distance): trunc(sx x rx / 256) + trunc(sy x ry / 256) at most the reach, r what is left to the node and s the direction toward it, frozen where the segment began. Read under movement.SPAWN_PATHFIND_STEP = client_250_substeps alone.",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "state.rs tunnel_step, move16402.rs tunnel_node_reached; tests/tunnel_reached.rs and move16402.rs's unit tests."
+    },
     "EVO_BARREL_DROP_TICK": {
       "value": "client16402_tick_later",
       "status": "measured",

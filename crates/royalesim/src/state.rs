@@ -2465,6 +2465,14 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "aligned_static_push_default")]
     pub aligned_static_push: AlignedStaticPush,
+    /// spawner.TUNNEL_REACHED (when a unit under ground has reached the next node of its route). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "tunnel_reached_default")]
+    pub tunnel_reached: TunnelReached,
+    /// combat.DASH_OFFSET_DECAY (what a running avoidance offset does through a dash). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "dash_offset_decay_default")]
+    pub dash_offset_decay: DashOffsetDecay,
     /// pathfinding.GOAL_BOXES_FLYING_TARGET (whether a ground chaser's goal cell keeps out of the building boxes while
     /// its target flies). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "goal_boxes_flying_target_default")]
@@ -2966,6 +2974,20 @@ impl Calib {
     #[inline]
     pub fn goal_avoids_boxes_always(&self) -> bool {
         self.goal_boxes_flying_target == GoalBoxesFlyingTarget::Client16635StillAvoided && self.card_table.follows_client_16635()
+    }
+
+    /// Does an avoidance offset run down through a dash, and turn its steps (combat.DASH_OFFSET_DECAY =
+    /// client16635_decays)?
+    #[inline]
+    pub fn dash_offset_decays(&self) -> bool {
+        self.dash_offset_decay == DashOffsetDecay::Client16635Decays && self.card_table.follows_client_16635()
+    }
+
+    /// Is a tunnel's node reached by what is left along the frozen segment (spawner.TUNNEL_REACHED =
+    /// client16635_by_projection)?
+    #[inline]
+    pub fn tunnel_reached_projected(&self) -> bool {
+        self.tunnel_reached == TunnelReached::Client16635ByProjection && self.card_table.follows_client_16635()
     }
 
     /// spawner.HERO_TOMB_EMISSION_NUDGE is that push fitted on one case: a Hero Tombstone and its dummy stand on one point, in line
@@ -4000,6 +4022,12 @@ fn dismount_first_update_default() -> DismountFirstUpdate {
 }
 fn aligned_static_push_default() -> AlignedStaticPush {
     AlignedStaticPush::OneAxis
+}
+fn tunnel_reached_default() -> TunnelReached {
+    TunnelReached::ByDistance
+}
+fn dash_offset_decay_default() -> DashOffsetDecay {
+    DashOffsetDecay::Held
 }
 fn goal_boxes_flying_target_default() -> GoalBoxesFlyingTarget {
     GoalBoxesFlyingTarget::TargetFlyingOpen
@@ -5343,6 +5371,28 @@ calib_enum!(
         /// flying chaser's never does (pathfinding.FLYER_GOAL_BUILDINGS). Measured on client 16.635 (recorded battles, 7
         /// of 7) and client 17.456 (6 of 6 walking ticks that can tell).
         Client16635StillAvoided = "client16635_still_avoided",
+    }
+);
+calib_enum!(
+    /// combat.DASH_OFFSET_DECAY -- what a running avoidance offset does through a dash.
+    DashOffsetDecay {
+        /// The engine before 0.1.73: the offset waits out the dash as it was, and turns none of its steps.
+        Held = "held",
+        /// It goes 10 toward 0 on every tick of the dash, its still first one included, before the tick's steps, and
+        /// turns each of them, as a walker's does. Measured on client 17.456 (a recorded Bandit: 20, 10, 0 on her dash's
+        /// first moving ticks); the reference engine of client 16.635 does the same.
+        Client16635Decays = "client16635_decays",
+    }
+);
+calib_enum!(
+    /// spawner.TUNNEL_REACHED -- when a unit under ground has reached the next node of its route.
+    TunnelReached {
+        /// The engine before 0.1.73: within its reach plus 1 of it, by distance.
+        ByDistance = "by_distance",
+        /// When what is left to the node, along the segment as it was frozen, is at most its reach: the walk's reached
+        /// test, each axis truncated. Measured on client 17.456 (2,585 of 2,585 recorded tunnel frames, the distance
+        /// missing 2); the reference engine of client 16.635 tests the same.
+        Client16635ByProjection = "client16635_by_projection",
     }
 );
 calib_enum!(
@@ -14930,6 +14980,8 @@ impl Calib {
             death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
             dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
             aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
+            tunnel_reached: pick(&v, &["spawner", "TUNNEL_REACHED", "value"], TunnelReached::from_calibration_name)?,
+            dash_offset_decay: pick(&v, &["combat", "DASH_OFFSET_DECAY", "value"], DashOffsetDecay::from_calibration_name)?,
             goal_boxes_flying_target: pick(&v, &["pathfinding", "GOAL_BOXES_FLYING_TARGET", "value"], GoalBoxesFlyingTarget::from_calibration_name)?,
             avoidance_drops: pick(&v, &["pathfinding", "AVOIDANCE_DROPS", "value"], AvoidanceDrops::from_calibration_name)?,
             spawn_pathfind_surface_avoidance: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_AVOIDANCE", "value"], SpawnPathfindSurfaceAvoidance::from_calibration_name)?,
@@ -25608,6 +25660,7 @@ impl BattleState {
             }
             self.ents.route[i] = route;
             self.ents.route_goal[i] = Some(goal_v);
+            self.ents.seg_dir[i] = Vec2::default();
         }
         #[cfg(not(clash_plant = "tunnel_at_card_speed"))]
         let speed = pace;
@@ -25620,13 +25673,20 @@ impl BattleState {
         if self.cfg.calib.spawn_pathfind_step == SpawnPathfindStep::Client250Substeps {
             // movement.SPAWN_PATHFIND_STEP = client_250_substeps: the step is taken in sub-steps of at most 250, each
             // straight at the route's next node (shortened to it when it is nearer), and after each sub-step that one
-            // node is dropped when it is within the reach + 1. Measured on client 16.402 and client 15.535.29: every
+            // node is dropped when it is within the reach + 1 (or by spawner.TUNNEL_REACHED's test). Measured on client 16.402 and client 15.535.29: every
             // recorded tunnel position (1955 of 1955 frames), both creation offsets of the Miner by heading (611.7 west
             // and south, 646.2 north and east) and of the dig (289.4, 299.2), and every surfacing tick (37 of 37).
             let (mut x, mut y) = (ax, ay);
             let mut left = speed;
+            // spawner.TUNNEL_REACHED = client16635_by_projection: the segment's direction, frozen where it began (`seg_dir`).
+            // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/Displacement.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+            let projected = self.cfg.calib.tunnel_reached_projected();
             while left > 0 {
                 let Some(&next) = self.ents.route[i].last() else { break };
+                if projected && self.ents.seg_dir[i] == Vec2::default() {
+                    let seg = move16402::segment_dir(x, y, (next.x / K, next.y / K));
+                    self.ents.seg_dir[i] = Vec2::new(seg.0, seg.1);
+                }
                 #[cfg(not(clash_plant = "tunnel_substep_whole_speed"))]
                 let sub = left.min(move16402::TUNNEL_SUBSTEP);
                 #[cfg(clash_plant = "tunnel_substep_whole_speed")]
@@ -25637,8 +25697,12 @@ impl BattleState {
                     self.ents.facing[i] = Vec2::new(d.0, d.1);
                 }
                 left -= sub;
-                if move16402::distance(x, y, next.x / K, next.y / K) <= reach + 1 {
+                let seg = (self.ents.seg_dir[i].x, self.ents.seg_dir[i].y);
+                if move16402::tunnel_node_reached((x, y), (next.x / K, next.y / K), seg, reach, projected) {
                     self.ents.route[i].pop();
+                    if projected {
+                        self.ents.seg_dir[i] = Vec2::default();
+                    }
                 }
             }
             self.ents.pos[i] = Vec2::new(x * K, y * K);
@@ -33228,6 +33292,14 @@ impl BattleState {
         let k = crate::fixed::SUBTILE_PER_MILLITILE;
         let goal = (e.dash_goal[i].x / k, e.dash_goal[i].y / k);
         let mut p = (e.pos[i].x / k, e.pos[i].y / k);
+        // combat.DASH_OFFSET_DECAY = client16635_decays: the offset the move's steps are turned by.
+        let turn = if self.cfg.calib.dash_offset_decays() {
+            let mut con = move16402::Contact { offset: e.avoid_offset[i], ..Default::default() };
+            move16402::decay_offset(&mut con);
+            con.offset
+        } else {
+            0
+        };
         match d.constant_time_ms {
             None => {
                 let Some(t) = e.dash_target[i].filter(|t| e.is_alive(*t)) else {
@@ -33239,7 +33311,7 @@ impl BattleState {
                         }
                         // client16635_half_step_end: the end test after each half-step (`dash_half_step_end`).
                         for _ in 0..2 {
-                            let (q, arrived) = move16402::dash_half_step(p, goal, d.speed / 2);
+                            let (q, arrived) = move16402::dash_half_step_turned(p, goal, d.speed / 2, turn);
                             p = q;
                             if arrived || (self.dash_half_step_end() && dash_short_of_goal(p, goal, d.speed)) {
                                 return true;
@@ -33251,7 +33323,7 @@ impl BattleState {
                 };
                 let ti = t.index as usize;
                 for _ in 0..2 {
-                    let (q, arrived) = move16402::dash_half_step(p, goal, d.speed / 2);
+                    let (q, arrived) = move16402::dash_half_step_turned(p, goal, d.speed / 2, turn);
                     p = q;
                     let at = Vec2::new(p.0 * k, p.1 * k);
                     if arrived || target::in_attack_range(&self.cfg.calib, at, card.range, e.radius[i], e.pos[ti], e.radius[ti]) {
@@ -34689,6 +34761,19 @@ impl BattleState {
                 Some(sp) if spears && e.attack_seq[i] == 1 => sp.max,
                 _ => card.range,
             };
+            // combat.DASH_OFFSET_DECAY = client16635_decays: a dasher's running offset, 10 nearer 0, which its steps are turned by.
+            // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/RouteFollower.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+            // PLANT (regression) dash_holds_offset: the new arm still holds it.
+            let dash_decays = calib.dash_offset_decays() && !cfg!(clash_plant = "dash_holds_offset");
+            let run_down = |offset: &mut i32, body: &mut move16402::Body| -> i32 {
+                if !dash_decays {
+                    return 0;
+                }
+                let mut con = move16402::Contact { acc: (0, 0), count: 0, offset: *offset, uncapped: false };
+                move16402::decay_offset(&mut con);
+                (*offset, body.offset) = (con.offset, con.offset);
+                con.offset
+            };
             for i in order {
                 // the knocked victim updated last: the units after it meet it on its knocked point
                 if let Some((v, p)) = updated.take() {
@@ -35366,6 +35451,7 @@ impl BattleState {
                 match chain_at[i] {
                     Some((ChainPhase::Dash, Some(t), speed)) if e.is_alive(t) => {
                         let ti = t.index as usize;
+                        let dash_offset = run_down(&mut offsets[i], &mut bodies[i]);
                         let mut p = actor;
                         let mut left = speed;
                         let mut landed = false;
@@ -35378,7 +35464,7 @@ impl BattleState {
                             let aim = chain_aim[i].map_or(tp, |a| (a.x / K, a.y / K));
                             #[cfg(clash_plant = "dash_aims_target_centre")]
                             let aim = tp;
-                            let (q, _) = move16402::dash_half_step(p, aim, len);
+                            let (q, _) = move16402::dash_half_step_turned(p, aim, len, dash_offset);
                             p = q;
                             left -= len;
                             #[cfg(not(clash_plant = "chain_whole_step"))]
@@ -35554,6 +35640,7 @@ impl BattleState {
                         #[cfg(clash_plant = "dash_first_tick_moves")]
                         let still = false; // PLANT: the Bandit moves on its entry tick.
                         if still {
+                            run_down(&mut offsets[i], &mut bodies[i]);
                             walk_step[i] = 0;
                             continue;
                         }
@@ -35591,6 +35678,7 @@ impl BattleState {
                         // combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: after the push, straight at the target while it is out
                         // of Range, standing while it is in it (or gone: not measured).
                         let thrown = dash_goal[i] == JUMP_KNOCKED_GOAL;
+                        let dash_offset = run_down(&mut offsets[i], &mut bodies[i]);
                         let goal = if thrown {
                             match live(dash_target[i]).map(|t| t.index as usize) {
                                 Some(ti) if !target::in_attack_range(calib, e.pos[i], card.range, e.radius[i], e.pos[ti], e.radius[ti]) => (e.pos[ti].x / K, e.pos[ti].y / K),
@@ -35628,7 +35716,7 @@ impl BattleState {
                                     // client16635_half_step_end: it ends on the first half-step that leaves its goal
                                     // less than a whole step off (a last tick that began 500 to 749 off moves 250).
                                     for _ in 0..2 {
-                                        let (q, arrived) = move16402::dash_half_step(p, goal, d.speed / 2);
+                                        let (q, arrived) = move16402::dash_half_step_turned(p, goal, d.speed / 2, dash_offset);
                                         p = q;
                                         if arrived || (half_end && dash_short_of_goal(p, goal, d.speed)) {
                                             ended = true;
@@ -35656,7 +35744,7 @@ impl BattleState {
                                     let pass_point = false;
                                     let tp = if pass_point { Vec2::new(bodies[ti].x * K, bodies[ti].y * K) } else { e.pos[ti] };
                                     for _ in 0..parts {
-                                        let (q, arrived) = move16402::dash_half_step(p, goal, len);
+                                        let (q, arrived) = move16402::dash_half_step_turned(p, goal, len, dash_offset);
                                         p = q;
                                         let at = Vec2::new(p.0 * K, p.1 * K);
                                         if target::in_attack_range(calib, at, card.range, e.radius[i], tp, e.radius[ti]) {
@@ -35674,7 +35762,7 @@ impl BattleState {
                             Some(ct) => {
                                 // The arrival step ends the jump's motion: the goal becomes where it came to rest, so the
                                 // later ticks hold there (measured: both jumps stay a native short of the cell centre).
-                                let (q, arrived) = move16402::dash_half_step(p, goal, d.speed);
+                                let (q, arrived) = move16402::dash_half_step_turned(p, goal, d.speed, dash_offset);
                                 p = q;
                                 if arrived && !thrown {
                                     dash_goal[i] = Vec2::new(q.0 * K, q.1 * K);
@@ -51894,6 +51982,10 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, collision.ALIGNED_STATIC_PUSH (RoyaleSim 0.1.73): Calib gained aligned_static_push (serde default the old arm,
 ///    one_axis), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spawner.TUNNEL_REACHED (RoyaleSim 0.1.73): Calib gained tunnel_reached (serde default the old arm,
+///    by_distance), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.DASH_OFFSET_DECAY (RoyaleSim 0.1.73): Calib gained dash_offset_decay (serde default the old
+///    arm, held), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, pathfinding.GOAL_BOXES_FLYING_TARGET (RoyaleSim 0.1.73): Calib gained goal_boxes_flying_target
 ///    (serde default the old arm, target_flying_open), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, pathfinding.AVOIDANCE_DROPS (RoyaleSim 0.1.73): Calib gained avoidance_drops (serde default the old arm,
@@ -53122,6 +53214,10 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // collision.ALIGNED_STATIC_PUSH: a format-3 battle ran its old arm.
     sh.insert("aligned_static_push".into(), serde_json::to_value(AlignedStaticPush::OneAxis).map_err(|e| e.to_string())?);
+    // spawner.TUNNEL_REACHED: a format-3 battle ran its old arm.
+    sh.insert("tunnel_reached".into(), serde_json::to_value(TunnelReached::ByDistance).map_err(|e| e.to_string())?);
+    // combat.DASH_OFFSET_DECAY: a format-3 battle ran its old arm.
+    sh.insert("dash_offset_decay".into(), serde_json::to_value(DashOffsetDecay::Held).map_err(|e| e.to_string())?);
     // pathfinding.GOAL_BOXES_FLYING_TARGET: a format-3 battle ran its old arm.
     sh.insert("goal_boxes_flying_target".into(), serde_json::to_value(GoalBoxesFlyingTarget::TargetFlyingOpen).map_err(|e| e.to_string())?);
     // pathfinding.AVOIDANCE_DROPS: a format-3 battle ran its old arm.

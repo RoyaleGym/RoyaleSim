@@ -479,6 +479,18 @@ pub struct Moved {
     pub push_count: i32,
 }
 
+/// THE AVOIDANCE ROTATION: the step `(sx, sy)` of length `step` turned by an avoidance offset, back at its length.
+#[inline]
+fn turned((sx, sy): (i32, i32), offset: i32, step: i32) -> (i32, i32) {
+    let a = offset.clamp(-256, 256);
+    let k = 256 - a.abs();
+    let vx = ((sx * k) >> 8) + ((a * sy) >> 8);
+    let vy = ((k * sy) >> 8) + ((-(sx * a)) >> 8);
+    let mut t = (vx, vy);
+    normalize_to(&mut t, step);
+    t
+}
+
 /// The step toward `(tx, ty)` for an ordinary walking unit (no external hit
 /// displacement): heading, step, the avoidance rotation, the collision mean, the
 /// position write, the reached test. `seg` is the frozen segment direction;
@@ -541,15 +553,7 @@ pub fn move_towards_extra(
         }
     }
     if con.offset != 0 {
-        // the avoidance rotation
-        let a = con.offset.clamp(-256, 256);
-        let k = 256 - a.abs();
-        let vx = ((sx * k) >> 8) + ((a * sy) >> 8);
-        let vy = ((k * sy) >> 8) + ((-(sx * a)) >> 8);
-        let mut t = (vx, vy);
-        normalize_to(&mut t, step);
-        sx = t.0;
-        sy = t.1;
+        (sx, sy) = turned((sx, sy), con.offset, step);
     }
     let (push, push_count) = collision_mean(con);
     sx += push.0;
@@ -610,6 +614,29 @@ pub fn dash_half_step(p: (i32, i32), goal: (i32, i32), len: i32) -> ((i32, i32),
         }
     };
     (q, arrived)
+}
+
+/// `dash_half_step` turned by the avoidance offset still running through the dash (combat.DASH_OFFSET_DECAY =
+/// client16635_decays), 0 for none.
+pub fn dash_half_step_turned(p: (i32, i32), goal: (i32, i32), len: i32, offset: i32) -> ((i32, i32), bool) {
+    let (q, arrived) = dash_half_step(p, goal, len);
+    if offset == 0 {
+        return (q, arrived);
+    }
+    let step = len.min(distance(p.0, p.1, goal.0, goal.1).max(1));
+    let t = turned((q.0 - p.0, q.1 - p.1), offset, step);
+    ((p.0 + t.0, p.1 + t.1), arrived)
+}
+
+/// Has a unit under ground at `p` reached `node` (spawner.TUNNEL_REACHED)? `by_projection`, `seg` the direction frozen toward it:
+/// what is left along that segment, each axis truncated, is at most `reach`; else its distance is at most `reach` + 1.
+/// PLANT (regression) tunnel_reached_by_distance: the new arm tests the distance too.
+pub fn tunnel_node_reached(p: (i32, i32), node: (i32, i32), seg: (i32, i32), reach: i32, by_projection: bool) -> bool {
+    if by_projection && !cfg!(clash_plant = "tunnel_reached_by_distance") {
+        let (rx, ry) = (node.0 - p.0, node.1 - p.1);
+        return trunc_shr8(rx.wrapping_mul(seg.0)) + trunc_shr8(ry.wrapping_mul(seg.1)) <= reach;
+    }
+    distance(p.0, p.1, node.0, node.1) <= reach + 1
 }
 
 /// THE COLLISION MEAN a separation scan left in `con`: the accumulator over its count,
@@ -1152,6 +1179,24 @@ mod tests {
         let troop = Body { mover: true, ..touching };
         assert_eq!(push(&[troop, beside, Body { x: 7100, start_x: 7100, ..beside }], no), (0, -101));
         assert_eq!(push(&[touching, beside], (true, false)), (0, 0), "a static body that may not push it");
+    }
+
+    /// Plant: tunnel_reached_by_distance.
+    #[test]
+    fn a_tunnels_node_is_reached_by_what_is_left_along_its_segment() {
+        let at = |r: (i32, i32), seg: (i32, i32), projected: bool| tunnel_node_reached((5000, 5000), (5000 + r.0, 5000 + r.1), seg, 650, projected);
+        assert!(at((0, 650), (0, 256), true) && at((0, 650), (0, 256), false));
+        assert!(!at((0, 651), (0, 256), true) && at((0, 651), (0, 256), false), "651 straight ahead");
+        assert!(at((0, -650), (0, -256), true) && !at((0, -651), (0, -256), true), "down the arena");
+        assert!(at((461, 461), (181, 181), true) && !at((462, 462), (181, 181), true), "each axis truncated: 325 + 325, 326 + 326");
+    }
+
+    #[test]
+    fn a_dashs_step_is_turned_by_the_offset_still_running() {
+        assert_eq!(dash_half_step_turned((9000, 9000), (9000, 14000), 250, 0), dash_half_step((9000, 9000), (9000, 14000), 250));
+        // (0, 250) by 40: (39, 210), back at 250
+        assert_eq!(dash_half_step_turned((9000, 9000), (9000, 14000), 250, 40), ((9045, 9246), false));
+        assert_eq!(dash_half_step_turned((9000, 9000), (9000, 14000), 250, -40).0, (8954, 9246));
     }
 
     #[test]
