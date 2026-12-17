@@ -6546,6 +6546,16 @@
       "promotion_rules": "Shipped in RoyaleSim 0.1.73 on its score on recorded 16.635 battles (see confidence).",
       "engine": "state.rs apply_effects (WarpBoard::hit_held, the by_hit split), fire_scheduled and hero_free (`hold_unseen`), selected by Calib::hit_stun_press_start through press_before_hold (plant hit_stun_press_waits); tests/hit_stun_press.rs; shipped for the tables of client 16.635 and newer, tests/shipped_on_16635.rs (plants older_tables_take_the_16635_arms)."
     },
+    "HELD_PRESS_START": {
+      "value": "client16635_a_tick_later",
+      "candidates": ["first_free_tick", "client16635_a_tick_later"],
+      "status": "measured",
+      "confidence": "MEDIUM-HIGH for client16635_a_tick_later: the three recorded presses that waited through a hit's stun (a Hero Ice Wizard on client 16.635, two on client 17.456) read it, none against, and two staged presses under a Zap read the first free tick; MEDIUM for the Golden Knight let go by an ice cube (one press). Shipped in RoyaleSim 0.1.73 for the tables of client 16.635 and newer.",
+      "provenance": "MEASURED on recorded battles: Hero Ice Wizards pressed under a hit's stun and free on ticks 2422 and 2181 cast on 2423 and 2182, their statues 5 ticks on, where the engine was a tick early; one of client 16.635 pressed at 3611, free on 3613, fired on 3614. A Golden Knight pressed inside an ice cube was free on 1740, fired on 1741 and dashed on 1742, the engine's a tick sooner. Staged on client 17.456: a Hero Mini P.E.K.K.A. pressed under a Zap cast on his first free tick, 2 of 2.",
+      "meaning": "first_free_tick: a press that waited while its hero was held starts on the first tick nothing holds him. client16635_a_tick_later: when the hold was a stun a hit's buff delivered, on the tick after; and a press whose ability has no CastTime that waited through a Hero Ice Wizard's cube starts one tick after the one status.ICE_RELEASE_PRESS names. A press made on a free hero, one that waits for a deploy, a leap or a dash, and one under an area's stun start as before. It acts on the tables of client 16.635 and newer (Calib::held_press_later).",
+      "open": "An Electro Giant's reflect holding a pressed hero (a hit's stun in the reference engine's books, unread here). A freeze spell's hold.",
+      "engine": "state.rs fire_scheduled, apply_effects, WarpBoard::hit_holds, selected by Calib::held_press_later (plant held_press_on_release); tests/hit_stun_press.rs."
+    },
     "ICE_RELEASE_PRESS": {
       "value": "client16635_press_next_tick",
       "status": "measured",

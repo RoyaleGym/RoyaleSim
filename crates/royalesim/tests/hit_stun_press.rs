@@ -15,13 +15,17 @@
 //!      both arms;
 //!   3. the note of the hit is saved, loaded and hashed, and gone two ticks later;
 //!   4. both arms by their ledger names.
+//!
+//! status.HELD_PRESS_START = client16635_a_tick_later (recorded battles of clients 16.635 and 17.456): a press that waited through a
+//! hit's stun starts on the hero's second free tick, one that waited through a Zap's on his first. Plant: held_press_on_release ->
+//! `a_press_that_waited_through_a_hits_stun_starts_a_tick_later` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::card::{CardDb, FORM_HERO};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CardTable, HitStunPressStart};
+use royalesim::state::{BattleConfig, BattleState, CardTable, HeldPressStart, HitStunPressStart};
 use royalesim::{EntityId, Team};
 
 const NEW: HitStunPressStart = HitStunPressStart::Client172612006BeforeTheHold;
@@ -42,9 +46,15 @@ struct Scene {
 impl Scene {
     /// The hero deployed and held on his point; the Zappy on its own when `shots`.
     fn new(arm: HitStunPressStart, shots: bool) -> Scene {
+        Scene::under(arm, HeldPressStart::Client16635ATickLater, shots)
+    }
+
+    /// `new` with status.HELD_PRESS_START = `held`.
+    fn under(arm: HitStunPressStart, held: HeldPressStart, shots: bool) -> Scene {
         let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table"));
         cfg.set_calib(calib_17456());
         cfg.calib.hit_stun_press_start = arm;
+        cfg.calib.held_press_start = held;
         let deck: Vec<String> = ["MiniPekka", "Knight", "Archer", "Giant", "Musketeer", "HogRider", "Fireball", "Zap"].iter().map(|n| n.to_string()).collect();
         cfg.decks = [deck.clone(), deck];
         cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
@@ -197,4 +207,26 @@ fn the_arms_are_read_by_their_ledger_names() {
     assert_eq!(HitStunPressStart::from_calibration_name("client172612006_before_the_hold"), Some(NEW));
     assert_eq!(HitStunPressStart::from_calibration_name("waits_for_the_hold"), Some(OLD));
     assert_eq!(royalesim::state::Calib::shipped().hit_stun_press_start, NEW);
+}
+
+/// Ticks from a press made two ticks after the stun lands to his level, under status.HELD_PRESS_START = `arm`, the stun a Zappy's
+/// shot's or (`zap`) a Zap's.
+fn waited(arm: HeldPressStart, zap: bool) -> u32 {
+    let mut x = Scene::under(NEW, arm, !zap);
+    if zap {
+        x.s.spawn_unit(Team::Red, "Zap", n(HERO_AT), None).expect("a red Zap");
+    }
+    x.until_stunned();
+    x.step();
+    x.step();
+    x.press()
+}
+
+/// Plant: held_press_on_release.
+#[test]
+fn a_press_that_waited_through_a_hits_stun_starts_a_tick_later() {
+    let (new, old) = (HeldPressStart::Client16635ATickLater, HeldPressStart::FirstFreeTick);
+    assert_eq!(waited(new, false), waited(old, false) + 1, "a hit's stun");
+    assert_eq!(waited(new, true), waited(old, true), "an area's stun");
+    assert_eq!(royalesim::state::Calib::shipped().held_press_start, new);
 }

@@ -2576,6 +2576,10 @@ pub struct Calib {
     /// arm, mount_alone, what a battle saved before it ran.
     #[serde(default = "mount_hold_default")]
     pub mount_hold: MountHold,
+    /// status.HELD_PRESS_START (when a press that waited through a hold starts, `fire_scheduled`). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, first_free_tick, what a battle saved before it ran.
+    #[serde(default = "held_press_start_default")]
+    pub held_press_start: HeldPressStart,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2953,6 +2957,17 @@ impl Calib {
         let on = self.mount_hold == MountHold::Client16635HeldWithMount && self.card_table.follows_client_16635();
         #[cfg(clash_plant = "rider_clock_runs_on")]
         let on = false; // PLANT (regression): the new arm still holds the mount alone.
+        on
+    }
+
+    /// Does a press that waited through a hit's stun start on the hero's second free tick (status.HELD_PRESS_START =
+    /// client16635_a_tick_later on a table of client 16.635 or a newer one; `BattleState::fire_scheduled`)?
+    #[inline]
+    pub fn held_press_later(&self) -> bool {
+        #[cfg(not(clash_plant = "held_press_on_release"))]
+        let on = self.held_press_start == HeldPressStart::Client16635ATickLater && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "held_press_on_release")]
+        let on = false; // PLANT (regression): the new arm's press still starts on the first free tick.
         on
     }
 
@@ -4138,6 +4153,10 @@ fn lost_target_shot_entry_default() -> LostTargetShotEntry {
 
 fn mount_hold_default() -> MountHold {
     MountHold::MountAlone
+}
+
+fn held_press_start_default() -> HeldPressStart {
+    HeldPressStart::FirstFreeTick
 }
 
 fn instant_hit_default() -> InstantHit {
@@ -13998,6 +14017,17 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// status.HELD_PRESS_START -- on which tick a hero's press that waited through a hold starts (state.rs `fire_scheduled`).
+    HeldPressStart {
+        /// The engine's to RoyaleSim 0.1.72: on the hero's first free tick.
+        FirstFreeTick = "first_free_tick",
+        /// Clients 16.635 and 17.456 (three recorded presses, one on the first client and two on the second): a tick later when the hold
+        /// was a hit's stun. A press with no cast of its own (the Golden Knight's) that waited through a Hero Ice Wizard's cube starts a
+        /// tick after status.ICE_RELEASE_PRESS has it too (one recorded press of client 16.635). An area's stun is as before.
+        Client16635ATickLater = "client16635_a_tick_later",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -14916,6 +14946,7 @@ impl Calib {
             doomed_lethal_test: pick(&v, &["targeting", "DOOMED_LETHAL_TEST", "value"], DoomedLethalTest::from_calibration_name)?,
             lost_target_shot_entry: pick(&v, &["combat", "LOST_TARGET_SHOT_ENTRY", "value"], LostTargetShotEntry::from_calibration_name)?,
             mount_hold: pick(&v, &["rider", "MOUNT_HOLD", "value"], MountHold::from_calibration_name)?,
+            held_press_start: pick(&v, &["status", "HELD_PRESS_START", "value"], HeldPressStart::from_calibration_name)?,
             instant_hit: pick(&v, &["combat", "INSTANT_HIT", "value"], InstantHit::from_calibration_name)?,
             special_lost_target: pick(&v, &["combat", "SPECIAL_LOST_TARGET", "value"], SpecialLostTarget::from_calibration_name)?,
             hook_drag_aim: pick(&v, &["combat", "HOOK_DRAG_AIM", "value"], HookDragAim::from_calibration_name)?,
@@ -16463,6 +16494,12 @@ pub struct WarpBoard {
     /// Written under that arm alone; absent in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hit_held: Vec<(EntityId, u32)>,
+    /// status.HELD_PRESS_START = client16635_a_tick_later: the heroes a hit's stun holds (`apply_effects`), and those without a cast
+    /// an ice cube let go on the last tick: a press that waited through the hold starts a tick after the first free one
+    /// (`fire_scheduled`, which takes each out on that first tick). Written under that arm alone; absent in older snapshots, and
+    /// hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hit_holds: Vec<EntityId>,
     /// status.ICE_FIND_OWN_MARK = client16635_own_shot: each (Hero Ice Wizard, enemy its shot slowed, the tick the slow's
     /// BuffTime ends) (`ice_mark_own`), read by that hero's find (`ice_pick`). Written under that arm alone; absent in older
     /// snapshots, and hashed only when not empty.
@@ -16694,6 +16731,8 @@ impl WarpBoard {
             && self.marks.is_empty()
             // status.HIT_STUN_PRESS_START = client172612006_before_the_hold: a hero a hit's stun has just reached, too.
             && self.hit_held.is_empty()
+            // status.HELD_PRESS_START = client16635_a_tick_later: a hero a hit's stun holds, too.
+            && self.hit_holds.is_empty()
     }
 
     /// A surge's recovery holds its hero's attack (card.rs `SurgeDef::no_attack_ms`; `surge_pass` sets `hold_until`): from
@@ -24521,6 +24560,19 @@ impl BattleState {
             let tick = self.tick;
             self.warps.hit_held.retain(|(_, t)| *t + 1 == tick);
         }
+        // status.HELD_PRESS_START = client16635_a_tick_later: the heroes whose hit's stun is over on this tick.
+        let later = self.cfg.calib.held_press_later();
+        let mut just_freed: Vec<EntityId> = Vec::new();
+        if !self.warps.hit_holds.is_empty() {
+            let (ents, buffs, arm) = (&self.ents, &self.cfg.cards.buffs, self.cfg.calib.full_stop_buff_is_stun);
+            self.warps.hit_holds.retain(|id| {
+                let held = ents.is_alive(*id) && ents.held(buffs, id.index as usize, arm);
+                if !held {
+                    just_freed.push(*id);
+                }
+                held
+            });
+        }
         if self.scheduled.is_empty() {
             return;
         }
@@ -24552,6 +24604,7 @@ impl BattleState {
         } else {
             Vec::new()
         };
+        let mut cube_freed: Vec<EntityId> = Vec::new();
         let (ents, cards, hit_held) = (&self.ents, &self.cfg.cards, &self.warps.hit_held);
         self.scheduled.retain_mut(|s| {
             if let ScheduledAction::Ability { hero, team, cost, started, waited, card } = &mut s.action {
@@ -24563,7 +24616,15 @@ impl BattleState {
                 if !*started {
                     let hold_unseen = hit_held.iter().any(|(id, _)| id == hero);
                     if !hero_free(ents, cards, hero.index as usize, dash_ends.contains(hero), hold_unseen) || let_go.contains(hero) {
+                        // A press with no cast that an ice cube held waits one tick more (status.HELD_PRESS_START).
+                        let uncast = cards.get(ents.card[hero.index as usize]).ability.as_ref().is_some_and(|a| a.cast_ms <= 0);
+                        if later && *waited && uncast && let_go.contains(hero) {
+                            cube_freed.push(*hero);
+                        }
                         *waited |= after_move;
+                        return true;
+                    }
+                    if *waited && just_freed.contains(hero) {
                         return true;
                     }
                     *started = true;
@@ -24578,6 +24639,7 @@ impl BattleState {
                 true
             }
         });
+        self.warps.hit_holds.extend(cube_freed);
         for (hero, waited) in starts {
             // PLANT (regression): a waited press starts its hold here, as a free one does, whatever the arm.
             #[cfg(clash_plant = "waited_press_casts_before_move")]
@@ -40257,6 +40319,15 @@ impl BattleState {
                 let (id, tick) = (self.ents.id_of(i), self.tick);
                 self.warps.hit_held.push((id, tick));
             }
+            // status.HELD_PRESS_START = client16635_a_tick_later: whether the stun that holds a hero is a hit's.
+            if c.held_press_later() && self.cfg.cards.get(self.ents.card[i]).ability.is_some() {
+                let id = self.ents.id_of(i);
+                if !by_hit {
+                    self.warps.hit_holds.retain(|h| *h != id);
+                } else if !pre_held[i] && !self.warps.hit_holds.contains(&id) {
+                    self.warps.hit_holds.push(id);
+                }
+            }
             // combat.LOAD_TIMER_TARGET_LOSS = client16402_hit_hold_lag: a hold a hit's buff alone landed on an unheld unit
             // lets its timer run on the next tick (combat.rs `attack_step_progress`; cleared after that step).
             // PLANT (regression) hit_hold_lag_unread: the new arm's hit-delivered hold stands at once.
@@ -49422,6 +49493,13 @@ impl BattleState {
                     h.u32(*t);
                 }
             }
+            if !self.warps.hit_holds.is_empty() {
+                h.u32(0x4849_5450);
+                h.u32(self.warps.hit_holds.len() as u32);
+                for id in &self.warps.hit_holds {
+                    h.id(*id);
+                }
+            }
             // The Barbarian Kings' arc pulls and rage quests (client 17.456), only when there are some.
             if !self.warps.pulls.is_empty() {
                 h.u32(0x5055_4c4c);
@@ -51827,6 +51905,10 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, rider.MOUNT_HOLD (RoyaleSim 0.1.73): Calib gained mount_hold (serde default the old arm, mount_alone), no new state
 ///    (a held rider carries the hold's own columns), so a blob saved before it deserializes and runs as it did. migrate_v3 runs a
 ///    migrated battle at the old arm.
+/// 20, unchanged, status.HELD_PRESS_START (RoyaleSim 0.1.73): Calib gained held_press_start (serde default the old arm,
+///    first_free_tick), WarpBoard gained hit_holds (serde default empty, skipped when empty, written under the new arm alone, hashed
+///    only when not empty), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old
+///    arm.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
@@ -52561,6 +52643,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("lost_target_shot_entry".into(), serde_json::to_value(LostTargetShotEntry::ProgressAndLoadSum).map_err(|e| e.to_string())?);
     // rider.MOUNT_HOLD: a format-3 battle ran its old arm.
     sh.insert("mount_hold".into(), serde_json::to_value(MountHold::MountAlone).map_err(|e| e.to_string())?);
+    // status.HELD_PRESS_START: a format-3 battle ran its old arm.
+    sh.insert("held_press_start".into(), serde_json::to_value(HeldPressStart::FirstFreeTick).map_err(|e| e.to_string())?);
     // combat.INSTANT_HIT: a format-3 battle ran its old arm.
     sh.insert("instant_hit".into(), serde_json::to_value(InstantHit::OneTickShort).map_err(|e| e.to_string())?);
     // combat.SPECIAL_LOST_TARGET: a format-3 battle ran its old arm.
