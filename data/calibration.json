@@ -7060,6 +7060,28 @@
       "promotion_rules": "Shipped: both clients agree on every recorded pair.",
       "engine": "state.rs death_spawn_points (`ring_step_on`), selected by Calib::death_spawn_ring_order; tests/death_ring_order.rs."
     },
+    "RAM_HEADING": {
+      "value": "client16635_own_heading",
+      "status": "measured",
+      "candidates": ["target_unless_walking", "client16635_own_heading"],
+      "confidence": "HIGH for client16635_own_heading on client 16.635 (2026-12-16, recorded battles): 4 of 4 Battle Rams dying in a Hero Ice Wizard's cube, and the reference engine, exact on 440 of 450 of those battles, copies the dying unit's facing to its children as it stands.",
+      "provenance": "client16635_own_heading: MEASURED on client 16.635. Four Battle Rams died frozen, without a target, facing (-13, -255), (-134, -218), (-2, -256) and (3, -256). Each one's Barbarians faced exactly that way and stood at the octant degree of it, the first at (14782, 13876) and (14844, 15074) from a Ram on (14813, 14475). The engine laid them along the side's forward, its heading cut to 14 units before it was normalised.",
+      "meaning": "The direction a dying unit's facing ring (spawner.DEATH_SPAWN_LAYOUT = facing_ring_rounded) lies along, and the way its members face. target_unless_walking: spawner.DEATH_RING_DIRECTION's: a walker's or an attacker's heading, else the direction to its live target, else its facing, normalised to 256 again. client16635_own_heading (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as target_unless_walking): its facing as its last update left it, whatever it was doing, held or without a target too, and to the unit.",
+      "promotion_rules": "",
+      "open": "A ring whose unit faces nowhere keeps the older reading.",
+      "engine": "state.rs phase_reap (`own_heading`), selected by Calib::rings_lie_on_own_heading; tests/death_child_facing.rs."
+    },
+    "DEATH_CHILD_FACING": {
+      "value": "client16635_forward_without_deploy",
+      "status": "measured",
+      "candidates": ["parent_heading", "client16635_forward_without_deploy"],
+      "confidence": "HIGH for client16635_forward_without_deploy on client 16.635 (2026-12-16, recorded battles): 4 of 4 Night Witches' Bats, and the Evo Skeleton Army's Spectrals (spawner.SPECTRAL_FIRST_UPDATE) say the same in 71 of 72.",
+      "provenance": "client16635_forward_without_deploy: MEASURED on client 16.635. The first avoidance offset of four Bats, each born on its Night Witch's death tick beside her body and another flier or none, was +190, +190, 0 and +190. The scan run along the side's forward gives all four; along the dead Witch's heading, the engine's, it gives -190, -190, +190 and +190.",
+      "meaning": "The way a facing ring's members face as they are made, along which the avoidance scan of their creation tick looks. parent_heading: as the ring lies. client16635_forward_without_deploy (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as parent_heading): a member whose row gives it no deploy time (DeathSpawnDeployTime: the Night Witch's Bat) faces its side's forward, (0, 256) or (0, -256); one that deploys (the Battle Ram's Barbarians) faces as the ring lies.",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "state.rs phase_reap (`member_facing`), selected by Calib::undeployed_children_face_forward; tests/death_child_facing.rs."
+    },
     "DEATH_RING_AXIS": {
       "value": "client16402_heading_octant128",
       "status": "measured",
@@ -9260,6 +9282,17 @@
       "open": "The arc formula for another SpawnNumber is inferred: only the Goblin Giant carries such a block. The client creates the Giant's riders before the Giant; the engine creates them right after it, in the same order, which gives the same rank k.",
       "promotion_rules": "Settled for the Goblin Giant. A mount with another SpawnNumber would test the formula.",
       "engine": "formation.rs rider_arc_offset; state.rs arc_offset, rider_arc_offset, note_mount_facings, spawn_riders, carry_riders"
+    },
+    "DISMOUNT_FIRST_UPDATE": {
+      "value": "client16635_none",
+      "status": "measured",
+      "candidates": ["creation_tick", "client16635_none"],
+      "confidence": "HIGH for client16635_none on client 16.635 (2026-12-16, recorded battles): 38 of 38 Spear Goblins a Goblin Giant's death freed show no avoidance offset on their first frame, and 18 of 18 that overlapped another unit stood unpushed.",
+      "provenance": "client16635_none: MEASURED on client 16.635. Every Spear Goblin freed by its Goblin Giant's death stood exactly on its rider's point on its first frame (rider.DISMOUNT_POINT = rider_position). Of the 18 that overlapped another ground unit there the engine pushed 8, one of them by (-87, -122).",
+      "meaning": "Whether the unit the death of a mount's rider leaves (the Goblin Giant's Spear Goblins) takes its first update on the tick it is made (spawner.SPAWNED_FIRST_STEP). creation_tick: as any death spawn. client16635_none (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as creation_tick): it takes none: no target, no step, no avoidance scan, and no neighbour pushes it. Its updates begin with the next tick.",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "state.rs phase_reap (`freed`), selected by Calib::freed_riders_stand; tests/death_child_facing.rs."
     },
     "DISMOUNT_POINT": {
       "value": "rider_position",

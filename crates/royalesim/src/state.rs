@@ -2449,6 +2449,18 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "evo_spear_latch_default")]
     pub evo_spear_latch: EvoSpearLatch,
+    /// spawner.RAM_HEADING (the heading a death ring lies along). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "ram_heading_default")]
+    pub ram_heading: RamHeading,
+    /// spawner.DEATH_CHILD_FACING (the way a death spawn faces). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "death_child_facing_default")]
+    pub death_child_facing: DeathChildFacing,
+    /// rider.DISMOUNT_FIRST_UPDATE (a freed rider's creation tick). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "dismount_first_update_default")]
+    pub dismount_first_update: DismountFirstUpdate,
     /// movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE (a surfacing tunneller's avoidance scan). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "spawn_pathfind_surface_avoidance_default")]
@@ -2904,6 +2916,26 @@ impl Calib {
         #[cfg(clash_plant = "cart_stands_at_once")]
         let on = false; // PLANT (regression): the new arm's Cart is its cannon before it has stepped.
         on
+    }
+
+    /// Does a dying unit's facing ring lie along the way it faces, whatever it was doing (spawner.RAM_HEADING =
+    /// client16635_own_heading)?
+    #[inline]
+    pub fn rings_lie_on_own_heading(&self) -> bool {
+        self.ram_heading == RamHeading::Client16635OwnHeading && self.card_table.follows_client_16635()
+    }
+
+    /// Does a death spawn made without a deploy time face its side's forward (spawner.DEATH_CHILD_FACING =
+    /// client16635_forward_without_deploy)?
+    #[inline]
+    pub fn undeployed_children_face_forward(&self) -> bool {
+        self.death_child_facing == DeathChildFacing::Client16635ForwardWithoutDeploy && self.card_table.follows_client_16635()
+    }
+
+    /// Does the unit a dead mount's rider leaves stand out its creation tick (rider.DISMOUNT_FIRST_UPDATE = client16635_none)?
+    #[inline]
+    pub fn freed_riders_stand(&self) -> bool {
+        self.dismount_first_update == DismountFirstUpdate::Client16635None && self.card_table.follows_client_16635()
     }
 
     /// Does a Reap keep its dead's slots to its end (`Scratch::tick_dead`), for one of the three above?
@@ -3884,6 +3916,15 @@ fn occluder_bodies_default() -> OccluderBodies {
 }
 fn evo_spear_latch_default() -> EvoSpearLatch {
     EvoSpearLatch::EveryTickWithinTheThrow
+}
+fn ram_heading_default() -> RamHeading {
+    RamHeading::TargetUnlessWalking
+}
+fn death_child_facing_default() -> DeathChildFacing {
+    DeathChildFacing::ParentHeading
+}
+fn dismount_first_update_default() -> DismountFirstUpdate {
+    DismountFirstUpdate::CreationTick
 }
 fn spawn_pathfind_surface_avoidance_default() -> SpawnPathfindSurfaceAvoidance {
     SpawnPathfindSurfaceAvoidance::FromSurfaceTick
@@ -5154,6 +5195,39 @@ calib_enum!(
         /// it until the target comes inside the minimum or the spear is thrown; from the next tick he walks to the throw's own reach
         /// (card.rs `SpearDef::max`). Measured on client 16.635 (recorded battles): 42 of 42 switches.
         Client16635SwitchRangeLatched = "client16635_5000_latched",
+    }
+);
+calib_enum!(
+    /// spawner.RAM_HEADING -- the direction a dying unit lays its facing ring along, and the way its members face (state.rs
+    /// `phase_reap`).
+    RamHeading {
+        /// The engine before 0.1.73: spawner.DEATH_RING_DIRECTION's reading: a unit that neither walked nor attacked on its death
+        /// tick lays it toward its target, and one without a target along a heading too short to keep its degree.
+        TargetUnlessWalking = "target_unless_walking",
+        /// Along the way it faced, whatever it was doing, and the members face exactly that way. Measured on client 16.635
+        /// (recorded battles): 4 of 4 Battle Rams frozen as they died, their Barbarians at the Ram's own heading to the unit.
+        Client16635OwnHeading = "client16635_own_heading",
+    }
+);
+calib_enum!(
+    /// spawner.DEATH_CHILD_FACING -- the way a facing ring's members face as they are made (state.rs `phase_reap`).
+    DeathChildFacing {
+        /// The engine before 0.1.73: every member of a facing ring faces as the ring lies.
+        ParentHeading = "parent_heading",
+        /// A member made without a deploy time (a Night Witch's Bat) faces its side's forward, and takes the avoidance scan of its
+        /// creation tick along it; one that deploys (a Battle Ram's Barbarian) faces as the ring lies. Measured on client 16.635
+        /// (recorded battles): the first offset of 4 of 4 Bats born beside another unit.
+        Client16635ForwardWithoutDeploy = "client16635_forward_without_deploy",
+    }
+);
+calib_enum!(
+    /// rider.DISMOUNT_FIRST_UPDATE -- the unit a dead mount's rider leaves, on the tick it is made (state.rs `phase_reap`).
+    DismountFirstUpdate {
+        /// The engine before 0.1.73: a freed rider takes its first update on that tick, as any death spawn does.
+        CreationTick = "creation_tick",
+        /// None: it stands on its rider's point, unpushed, and turns round nobody. Measured on client 16.635 (recorded battles):
+        /// 38 of 38 without an offset, 18 of 18 unpushed beside another unit.
+        Client16635None = "client16635_none",
     }
 );
 calib_enum!(
@@ -14730,6 +14804,9 @@ impl Calib {
             occluder_bodies: pick(&v, &["pathfinding", "OCCLUDER_BODIES", "value"], OccluderBodies::from_calibration_name)?,
             evo_spear_switch_range: m(int(&v, &["targeting", "EVO_SPEAR_LATCH", "switch_range_milli"])?),
             evo_spear_latch: pick(&v, &["targeting", "EVO_SPEAR_LATCH", "value"], EvoSpearLatch::from_calibration_name)?,
+            ram_heading: pick(&v, &["spawner", "RAM_HEADING", "value"], RamHeading::from_calibration_name)?,
+            death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
+            dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
             spawn_pathfind_surface_avoidance: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_AVOIDANCE", "value"], SpawnPathfindSurfaceAvoidance::from_calibration_name)?,
             spawn_pathfind_surface_facing: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_FACING", "value"], SpawnPathfindSurfaceFacing::from_calibration_name)?,
             stunned_dasher_avoidance: pick(&v, &["collision", "STUNNED_DASHER_AVOIDANCE", "value"], StunnedDasherAvoidance::from_calibration_name)?,
@@ -41880,7 +41957,15 @@ impl BattleState {
                 } else {
                     None
                 };
-                let facing = match (walk_step.or(walk_heading), self.ents.target[i].filter(|t| self.ents.is_alive(*t))) {
+                // spawner.RAM_HEADING = client16635_own_heading: the way it faces, whatever it was doing.
+                // PLANT (regression) held_ram_along_side: the new arm's frozen Ram still lays them as before.
+                #[cfg(not(clash_plant = "held_ram_along_side"))]
+                let own_heading = Some(self.ents.facing[i]).filter(|f| self.cfg.calib.rings_lie_on_own_heading() && *f != Vec2::default());
+                #[cfg(clash_plant = "held_ram_along_side")]
+                let own_heading: Option<Vec2> = None;
+                let attack_heading = own_heading.or(attack_heading);
+                let walk_step = walk_step.or(walk_heading).filter(|_| own_heading.is_none());
+                let facing = match (walk_step, self.ents.target[i].filter(|t| self.ents.is_alive(*t))) {
                     (Some(d), _) => d,
                     (None, _) if attack_heading.is_some() => {
                         use crate::fixed::SUBTILE_PER_MILLITILE as K;
@@ -42009,10 +42094,16 @@ impl BattleState {
                 // measured on client 16.402, a Golem's Golemites exist on the death frame and are inert
                 // there, whatever this key says. Read off the row, not the slide's arm, so a Golemite
                 // laid by DEATH_SPAWN_LAYOUT under not_read is not stepped either.
+                // rider.DISMOUNT_FIRST_UPDATE = client16635_none: the unit a dead mount's rider leaves takes none either.
+                // PLANT (regression) freed_rider_pushed: the new arm's freed rider still takes it.
+                #[cfg(not(clash_plant = "freed_rider_pushed"))]
+                let freed = self.ents.attached_to[i].is_some() && self.cfg.calib.freed_riders_stand();
+                #[cfg(clash_plant = "freed_rider_pushed")]
+                let freed = false;
                 #[cfg(not(clash_plant = "first_step_moves_pushback_spawns"))]
-                let first_update = !card.death_spawn_pushback;
+                let first_update = !card.death_spawn_pushback && !freed;
                 #[cfg(clash_plant = "first_step_moves_pushback_spawns")]
-                let first_update = true; // PLANT (regression): a Golemite steps on its death frame.
+                let first_update = !freed; // PLANT (regression): a Golemite steps on its death frame.
                 // THE DYING PARENT STAYS IN ITS MEMBERS' FIRST AVOIDANCE SCAN, as a static blocker, and out of
                 // their separation push (`first_update`): a building and a troop alike, on the parent's own layer
                 // (the scan skips a body of the other one). Measured on client 15.535.29 (the members' first-frame
@@ -42060,7 +42151,16 @@ impl BattleState {
                 let listed_faces = listed && self.ents.kind[i].is_building() && self.cfg.calib.fixed_ring_facing == FixedRingFacing::Client16635BuildingTarget;
                 #[cfg(clash_plant = "fixed_ring_members_face_forward")]
                 let listed_faces = false;
-                let member_facing = if keeps_heading {
+                // spawner.DEATH_CHILD_FACING = client16635_forward_without_deploy: a member that does not deploy faces its side's
+                // forward (the way `spawn_now` gives it).
+                // PLANT (regression) bat_keeps_witch_heading: the new arm's Bat still faces as its dead parent did.
+                #[cfg(not(clash_plant = "bat_keeps_witch_heading"))]
+                let forward = self.cfg.calib.undeployed_children_face_forward() && ds.deploy_time_ms.unwrap_or(0) <= 0;
+                #[cfg(clash_plant = "bat_keeps_witch_heading")]
+                let forward = false;
+                let member_facing = if keeps_heading && forward {
+                    None
+                } else if keeps_heading {
                     heading256
                 } else if listed_faces {
                     Some(self.ents.facing[i]).filter(|f| *f != Vec2::default())
@@ -51582,6 +51682,12 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, targeting.EVO_SPEAR_LATCH (RoyaleSim 0.1.73): Calib gained evo_spear_latch (serde default the old arm,
 ///    every_tick_within_the_throw), and
 ///    evo_spear_switch_range (its range, default 0, unread by the old arm). migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spawner.RAM_HEADING (RoyaleSim 0.1.73): Calib gained ram_heading (serde default the old arm,
+///    target_unless_walking), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spawner.DEATH_CHILD_FACING (RoyaleSim 0.1.73): Calib gained death_child_facing (serde default the old arm,
+///    parent_heading), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, rider.DISMOUNT_FIRST_UPDATE (RoyaleSim 0.1.73): Calib gained dismount_first_update (serde default the old arm,
+///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spawner.FIRST_STEP_DYING_CONTACT and targeting.NEWBORN_FIRST_TARGET = client16635_hit_order,
 ///    spawner.SPECTRAL_FIRST_UPDATE = client16635_all_dead_static (RoyaleSim 0.1.73): new arms, no new field and no new state: what
 ///    a Reap holds of its dead, and the order of a tick's hits (DamageBuffer's parts and lethal), is gone with the tick.
@@ -52798,6 +52904,12 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     // targeting.EVO_SPEAR_LATCH: a format-3 battle ran its old arm.
     sh.insert("evo_spear_switch_range".into(), serde_json::Value::from(0));
     sh.insert("evo_spear_latch".into(), serde_json::to_value(EvoSpearLatch::EveryTickWithinTheThrow).map_err(|e| e.to_string())?);
+    // spawner.RAM_HEADING: a format-3 battle ran its old arm.
+    sh.insert("ram_heading".into(), serde_json::to_value(RamHeading::TargetUnlessWalking).map_err(|e| e.to_string())?);
+    // spawner.DEATH_CHILD_FACING: a format-3 battle ran its old arm.
+    sh.insert("death_child_facing".into(), serde_json::to_value(DeathChildFacing::ParentHeading).map_err(|e| e.to_string())?);
+    // rider.DISMOUNT_FIRST_UPDATE: a format-3 battle ran its old arm.
+    sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE: a format-3 battle ran its old arm.
     sh.insert("spawn_pathfind_surface_avoidance".into(), serde_json::to_value(SpawnPathfindSurfaceAvoidance::FromSurfaceTick).map_err(|e| e.to_string())?);
     // movement.SPAWN_PATHFIND_SURFACE_FACING: a format-3 battle ran its old arm.
