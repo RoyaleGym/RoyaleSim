@@ -6,7 +6,7 @@ Version 2.0. Each ported function or block carries a comment naming the crforge 
 ## crforge
 
 - Source: https://github.com/voonhous/crforge
-- Commit read: f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de
+- Commits read: f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de and 1f4243c4aec474199ba83edc329b651686c350c6 (each ported block names its own)
 - Licence: Apache License, Version 2.0 (full text below)
 
 Files ported from, and where the adapted code lives in this repository:
@@ -23,7 +23,9 @@ Files ported from, and where the adapted code lives in this repository:
 - `core/src/main/java/org/crforge/core/pathfinding/combat/AreaDamage.java`: `crates/royalesim/src/spell.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/index/SegmentTests.java`: `crates/royalesim/src/combat.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/math/FixedMath.java`: `crates/royalesim/src/spell.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/move/AlignedStaticCheck.java`: `crates/royalesim/src/move16402.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/move/MovementVisit.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/move/PushPass.java`: `crates/royalesim/src/move16402.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/move/RouteFollower.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/state/HideHandler.java`: `crates/royalesim/src/target.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/target/AttackTimerAdvance.java`: `crates/royalesim/src/state.rs`

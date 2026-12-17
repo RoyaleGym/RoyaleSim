@@ -407,8 +407,42 @@ pub fn separation_scan_with(index: &Index, bodies: &[Body], me: usize, con: &mut
         con.acc.1 += tdiv(dy * mag, dist);
         con.count += 1;
     }
-    // LIMIT: no tick of the corpus has a unit sharing its exact x or y with two
-    // static neighbours at once, so what happens then is unmeasured here.
+    // (a unit sharing its exact x or y with two static bodies: `align_static_push`)
+}
+
+/// How far from the unit `align_static_push` looks for the two static bodies, native (collision.ALIGNED_STATIC_PUSH, named in the
+/// key's meaning).
+pub const ALIGNED_STATIC_REACH: i32 = 1000;
+
+/// collision.ALIGNED_STATIC_PUSH = client16635_copied, at the end of a separation scan (`separation_scan_with`, the same `skip`)
+/// that met a static neighbour: when two bodies without motion of the unit's own layer, listed within `ALIGNED_STATIC_REACH` of
+/// it, stand on exactly its x or exactly its y, and one axis of the summed push is 0, that axis takes the other's value, sign and
+/// all. The bodies need not touch it, nor push at all: a dummy, or a building that died on the tick, counts.
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/AlignedStaticCheck.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/PushPass.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+pub fn align_static_push(index: &Index, bodies: &[Body], me: usize, con: &mut Contact, scratch: &mut Vec<usize>, skip: (bool, bool)) {
+    let u = bodies[me];
+    if u.r == 0 || !u.collidable || (con.acc.0 != 0) == (con.acc.1 != 0) {
+        return; // (a push along both axes, or none, stays as it is)
+    }
+    // a walker that died on the tick has no motion left, but a walker's body (`group_walker`)
+    let still = |e: &Body| !e.mover && !e.group_walker && e.air == u.air;
+    index.query(bodies, u.x, u.y, u.r + 20, scratch);
+    let met = |e: &Body| still(e) && e.collidable && e.alive && !(if e.side == u.side { skip.0 } else { skip.1 });
+    if !scratch.iter().any(|&j| j != me && met(&bodies[j])) {
+        return;
+    }
+    index.query(bodies, u.x, u.y, ALIGNED_STATIC_REACH, scratch);
+    let in_line = scratch.iter().filter(|&&j| j != me && still(&bodies[j]) && (bodies[j].x == u.x || bodies[j].y == u.y)).count();
+    // PLANT (regression) aligned_push_one_axis: the push keeps to its one axis.
+    if in_line < 2 || cfg!(clash_plant = "aligned_push_one_axis") {
+        return;
+    }
+    if con.acc.0 != 0 {
+        con.acc.1 = con.acc.0;
+    } else {
+        con.acc.0 = con.acc.1;
+    }
 }
 
 /// What `move_towards` did.
@@ -1054,6 +1088,34 @@ mod tests {
         assert_eq!(con.count, 3);
         let m = move_towards((9500, 8500), 9500, 8500, 0, false, &mut con, (0, 0), false, |_, _| false, 36, 64);
         assert!((m.x - 9500).abs() <= 1 && (m.y - 8500).abs() <= 1, "the Knight's three pushes cancel: {:?}", (m.x, m.y));
+    }
+
+    /// Plant: aligned_push_one_axis.
+    #[test]
+    fn a_push_along_one_axis_is_copied_to_the_other_between_two_static_bodies_in_line() {
+        let index = Index::new(36, 64);
+        let me = body(9000, 12000, 500, 1, true, 0);
+        let touching = body(9000, 13400, 1000, 1, false, 0); // above it, overlapping by 100
+        let beside = body(10900, 12000, 1000, 1, false, 0); // on its row, 400 clear of it
+        let push = |others: &[Body], skip: (bool, bool)| {
+            let bodies: Vec<Body> = [me].into_iter().chain(others.iter().copied()).collect();
+            let (mut con, mut scratch) = (Contact::default(), Vec::new());
+            separation_scan_with(&index, &bodies, 0, &mut con, &mut scratch, skip);
+            align_static_push(&index, &bodies, 0, &mut con, &mut scratch, skip);
+            con.acc
+        };
+        let no = (false, false);
+        assert_eq!(push(&[touching, beside], no), (-101, -101), "sign and all");
+        assert_eq!(push(&[touching], no), (0, -101), "one body in line");
+        assert_eq!(push(&[touching, Body { mover: true, ..beside }], no), (0, -101), "a troop in line is none");
+        assert_eq!(push(&[touching, Body { y: 12001, start_y: 12001, ..beside }], no), (0, -101), "1 off the line");
+        assert_eq!(push(&[touching, Body { x: 11000, start_x: 11000, ..beside }], no), (0, -101), "at 1000 plus its radius it is out");
+        assert_eq!(push(&[touching, Body { collidable: false, alive: false, ..beside }], no), (-101, -101), "a dummy counts");
+        assert_eq!(push(&[touching, touching], no), (-202, -202), "two on one point");
+        // pushed by a troop alone it stays on its axis, whatever stands in line out of its reach
+        let troop = Body { mover: true, ..touching };
+        assert_eq!(push(&[troop, beside, Body { x: 7100, start_x: 7100, ..beside }], no), (0, -101));
+        assert_eq!(push(&[touching, beside], (true, false)), (0, 0), "a static body that may not push it");
     }
 
     #[test]

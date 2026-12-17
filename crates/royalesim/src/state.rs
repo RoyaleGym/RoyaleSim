@@ -2461,6 +2461,10 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "dismount_first_update_default")]
     pub dismount_first_update: DismountFirstUpdate,
+    /// collision.ALIGNED_STATIC_PUSH (the push on a unit in line with two static bodies). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "aligned_static_push_default")]
+    pub aligned_static_push: AlignedStaticPush,
     /// movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE (a surfacing tunneller's avoidance scan). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "spawn_pathfind_surface_avoidance_default")]
@@ -2916,6 +2920,22 @@ impl Calib {
         #[cfg(clash_plant = "cart_stands_at_once")]
         let on = false; // PLANT (regression): the new arm's Cart is its cannon before it has stepped.
         on
+    }
+
+    /// Is a push along one axis copied to the other between two static bodies in line with the unit
+    /// (collision.ALIGNED_STATIC_PUSH = client16635_copied)?
+    #[inline]
+    pub fn aligned_static_push_copied(&self) -> bool {
+        self.aligned_static_push == AlignedStaticPush::Client16635Copied && self.card_table.follows_client_16635()
+    }
+
+    /// spawner.HERO_TOMB_EMISSION_NUDGE is that push fitted on one case: a Hero Tombstone and its dummy stand on one point, in line
+    /// with the Skeletons it emits. A battle that runs the push itself (`BattleState::try_new`) runs no nudge. PLANT
+    /// (regression) hero_tomb_nudged_twice: it runs both.
+    pub fn aligned_push_replaces_its_nudge(&mut self) {
+        if self.aligned_static_push_copied() && !cfg!(clash_plant = "hero_tomb_nudged_twice") {
+            self.hero_tomb_emission_nudge = HeroTombEmissionNudge::None;
+        }
     }
 
     /// Does a dying unit's facing ring lie along the way it faces, whatever it was doing (spawner.RAM_HEADING =
@@ -3938,6 +3958,9 @@ fn death_child_facing_default() -> DeathChildFacing {
 }
 fn dismount_first_update_default() -> DismountFirstUpdate {
     DismountFirstUpdate::CreationTick
+}
+fn aligned_static_push_default() -> AlignedStaticPush {
+    AlignedStaticPush::OneAxis
 }
 fn spawn_pathfind_surface_avoidance_default() -> SpawnPathfindSurfaceAvoidance {
     SpawnPathfindSurfaceAvoidance::FromSurfaceTick
@@ -5241,6 +5264,17 @@ calib_enum!(
         /// None: it stands on its rider's point, unpushed, and turns round nobody. Measured on client 16.635 (recorded battles):
         /// 38 of 38 without an offset, 18 of 18 unpushed beside another unit.
         Client16635None = "client16635_none",
+    }
+);
+calib_enum!(
+    /// collision.ALIGNED_STATIC_PUSH -- the push on a unit in line with two static bodies (move16402.rs `align_static_push`).
+    AlignedStaticPush {
+        /// The engine before 0.1.73: the push is the sum of the neighbours' pushes, whatever stands in line with the unit.
+        OneAxis = "one_axis",
+        /// A unit a static body pushes along one axis alone, with two static bodies near it on exactly its x or its y, is pushed as
+        /// far along the other axis too. Measured on client 16.635 (recorded battles): 8 of 8, and 16 of 16 Skeletons a Hero
+        /// Tombstone emitted to its side, whose dummy stands on its own point.
+        Client16635Copied = "client16635_copied",
     }
 );
 calib_enum!(
@@ -14820,6 +14854,7 @@ impl Calib {
             ram_heading: pick(&v, &["spawner", "RAM_HEADING", "value"], RamHeading::from_calibration_name)?,
             death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
             dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
+            aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
             spawn_pathfind_surface_avoidance: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_AVOIDANCE", "value"], SpawnPathfindSurfaceAvoidance::from_calibration_name)?,
             spawn_pathfind_surface_facing: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_FACING", "value"], SpawnPathfindSurfaceFacing::from_calibration_name)?,
             stunned_dasher_avoidance: pick(&v, &["collision", "STUNNED_DASHER_AVOIDANCE", "value"], StunnedDasherAvoidance::from_calibration_name)?,
@@ -18665,6 +18700,8 @@ impl BattleState {
         let mut config = config;
         // The arms shipped from client 16.635's battles play as the old arms on the two older tables.
         config.calib.older_tables_keep_their_arms();
+        // Those that stand for the push between two static bodies give way to it.
+        config.calib.aligned_push_replaces_its_nudge();
         config.cards = with_card_values(&config.calib, config.cards.clone())?;
         let cards = config.cards.clone();
         let c = &config.calib;
@@ -34526,6 +34563,7 @@ impl BattleState {
             let spears = calib.spear_latches();
             #[cfg(clash_plant = "spear_route_to_melee")]
             let spears = false;
+            let aligned = calib.aligned_static_push_copied();
             let reach_of = |i: usize, card: &CardDef| match card.evo.as_ref().and_then(|v| v.spear) {
                 Some(sp) if spears && e.attack_seq[i] == 1 => sp.max,
                 _ => card.range,
@@ -34686,6 +34724,9 @@ impl BattleState {
                         // NO_CHECKCOLLISIONS tag is not modelled: no card here carries it)
                         if !tag_off[i] {
                             move16402::separation_scan_with(&index, &bodies, i, &mut con, &mut scratch, no_ally[i]);
+                            if aligned {
+                                move16402::align_static_push(&index, &bodies, i, &mut con, &mut scratch, no_ally[i]);
+                            }
                         }
                         // a GROUND unit standing on a blocked or water cell is put on
                         // the nearest land first (knockback.WATER_RESOLUTION =
@@ -34830,6 +34871,9 @@ impl BattleState {
                     let mut con = move16402::Contact { acc: (0, 0), count: 0, offset: offsets[i], uncapped: false };
                     if !tag_off[i] {
                         move16402::separation_scan_with(&index, &bodies, i, &mut con, &mut scratch, no_ally[i]);
+                        if aligned {
+                            move16402::align_static_push(&index, &bodies, i, &mut con, &mut scratch, no_ally[i]);
+                        }
                     }
                     let c = slide_c[i];
                     // spawner.DEATH_SLIDE_AIM: the shipped fixed_end_point steps toward the end point fixed at birth
@@ -36012,6 +36056,9 @@ impl BattleState {
                     || (buff_hold_off && e.enchant_hold[i] > 0 && self.tick <= e.enchant_hold[i] && e.attack_phase[i] != AttackPhase::Idle);
                 if !tag_off[i] && !own_scan_off {
                     move16402::separation_scan_with(&index, &bodies, i, &mut con, &mut scratch, no_ally[i]);
+                    if aligned {
+                        move16402::align_static_push(&index, &bodies, i, &mut con, &mut scratch, no_ally[i]);
+                    }
                 }
                 // ---- 4. the step (move16402::move_towards)
                 let paused = if !deploying && !attacking && !held_walk && !routes[i].is_empty() {
@@ -51719,6 +51766,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    parent_heading), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, rider.DISMOUNT_FIRST_UPDATE (RoyaleSim 0.1.73): Calib gained dismount_first_update (serde default the old arm,
 ///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, collision.ALIGNED_STATIC_PUSH (RoyaleSim 0.1.73): Calib gained aligned_static_push (serde default the old arm,
+///    one_axis), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spawner.FIRST_STEP_DYING_CONTACT and targeting.NEWBORN_FIRST_TARGET = client16635_hit_order,
 ///    spawner.SPECTRAL_FIRST_UPDATE = client16635_all_dead_static (RoyaleSim 0.1.73): new arms, no new field and no new state: what
 ///    a Reap holds of its dead, and the order of a tick's hits (DamageBuffer's parts and lethal), is gone with the tick.
@@ -52941,6 +52990,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("death_child_facing".into(), serde_json::to_value(DeathChildFacing::ParentHeading).map_err(|e| e.to_string())?);
     // rider.DISMOUNT_FIRST_UPDATE: a format-3 battle ran its old arm.
     sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
+    // collision.ALIGNED_STATIC_PUSH: a format-3 battle ran its old arm.
+    sh.insert("aligned_static_push".into(), serde_json::to_value(AlignedStaticPush::OneAxis).map_err(|e| e.to_string())?);
     // movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE: a format-3 battle ran its old arm.
     sh.insert("spawn_pathfind_surface_avoidance".into(), serde_json::to_value(SpawnPathfindSurfaceAvoidance::FromSurfaceTick).map_err(|e| e.to_string())?);
     // movement.SPAWN_PATHFIND_SURFACE_FACING: a format-3 battle ran its old arm.

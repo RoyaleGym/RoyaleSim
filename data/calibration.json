@@ -1087,6 +1087,17 @@
     }
   },
   "collision": {
+    "ALIGNED_STATIC_PUSH": {
+      "value": "client16635_copied",
+      "status": "measured",
+      "candidates": ["one_axis", "client16635_copied"],
+      "confidence": "HIGH for client16635_copied on client 16.635 (2026-12-16, recorded battles): 8 of 8 pushes between two static bodies in line, 16 of 16 Skeletons a Hero Tombstone emitted to its side, and the reference engine, exact on 440 of 450 of those battles.",
+      "provenance": "client16635_copied: MEASURED on client 16.635. A unit overlapping a building straight above or beside it, a second building on its exact column or row, moved (-106, -106) and (106, 106) where the engine's push was (0, -150) and (0, 150); between a crown tower on (3500, 6500) and a Cannon on (6500, 6500), each at exactly both radii, (1, 1). A Hero Tombstone stands with its visual dummy on one point: its first Skeletons, touching it at exactly both radii, are pushed (1, 1) or (-1, -1) whether they come out ahead or to its side, which spawner.HERO_TOMB_EMISSION_NUDGE had fitted for those ahead alone. The step of its pressed Monster beside the standing Tombstone, (-106, -106) (transform.TOMB_MONSTER_STEP_SCOPE), is the same push from that point.",
+      "meaning": "What a push from a static body becomes when the unit stands in line with two of them. one_axis: the sum of the neighbours' pushes, as anywhere. client16635_copied (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as one_axis): at the end of a separation scan that met a body without motion, when two such bodies of the unit's layer, listed within 1000 of it (plus their radius), stand on exactly its x or exactly its y, and one axis of the summed push is 0, that axis takes the other's value, sign and all; then the mean and its cap. The two need neither touch the unit nor push it: a hero's dummy counts. Crown towers count. A battle that runs it runs no spawner.HERO_TOMB_EMISSION_NUDGE.",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "move16402.rs align_static_push, called by state.rs phase_path16402_for, selected by Calib::aligned_static_push_copied; tests/aligned_static_push.rs."
+    },
     "GUARD_PRESS_CONTACT": {
       "value": "client16402_unpushed_attacking",
       "status": "measured",
