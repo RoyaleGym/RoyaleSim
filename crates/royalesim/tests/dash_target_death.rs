@@ -20,16 +20,22 @@
 //! 500 to 749 off moves 245 to 255; under client16635_runs_to_goal (the vacuity check) such a run moves 490 or more on its
 //! last tick and ends within 250 of the goal; under both every move before the last is a whole step.
 //!
+//! combat.DASH_END_LOAD = client16635_only_if_struck, on the 16.635 table (recorded battles: 8 of 8 dashes that struck nobody, 177
+//! of 177 that struck): the dash whose Knight is gone leaves the Bandit's load timer at 0, the one that struck him at LoadTime;
+//! always_reloads leaves LoadTime after both.
+//!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! dash_target_death`):
 //!   * `dash_half_step_end_whole_tick` -- the new arm tests the end after both half-steps only:
-//!     `under_client16635_half_step_end_a_bandit_whose_target_dies_ends_on_the_half_step` red (its runs end within 250).
+//!     `under_client16635_half_step_end_a_bandit_whose_target_dies_ends_on_the_half_step` red (its runs end within 250);
+//!   * `dash_always_reloads` -- client16635_only_if_struck still reloads: `a_dash_that_struck_nobody_leaves_no_reload` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, DashAttack, DashTargetDeath};
+use royalesim::card::CardDb;
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, DashAttack, DashEndLoad, DashTargetDeath};
 use royalesim::Team;
 
 /// tests/dash_attack.rs's scene: a red Knight that walks to the blue right princess tower, a blue Bandit after it.
@@ -169,4 +175,46 @@ fn the_shipped_arm_is_client16635_half_step_end() {
         royalesim::state::DashTargetDeath::Client16635HalfStepEnd
     );
     assert_eq!(config().calib.dash_target_death, royalesim::state::DashTargetDeath::Client16635HalfStepEnd);
+}
+
+/// On the 16.635 table under combat.DASH_END_LOAD = `arm`: the Bandit's load timer on the first frame after her dash at a Knight
+/// held still, who is put to 0 hitpoints after her first dash move if `dies`.
+fn load_after_the_dash(arm: DashEndLoad, dies: bool) -> i32 {
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    cfg.calib.dash_end_load = arm;
+    let mut s = BattleState::new(0, cfg);
+    past_deploy_lockout(&mut s);
+    let spot = at((9000, 13500));
+    let knight = s.scenario_spawn_now(Team::Red, "Knight", spot, None).expect("the Knight");
+    let bandit = s.scenario_spawn_now(Team::Blue, "Assassin", at((9000, 7500)), None).expect("the Bandit");
+    let top = s.entity(knight).expect("the Knight").max_hp;
+    let (mut from, mut dashing) = (s.entity(bandit).expect("the Bandit").pos, false);
+    for _ in 0..120 {
+        if s.entity(knight).is_some() {
+            assert!(s.debug_set_pos(knight, spot));
+            assert!(s.debug_set_hp(knight, if dies && dashing { 0 } else { top }));
+        }
+        s.tick();
+        let e = s.entity(bandit).expect("the Bandit");
+        let moved = dist(native(from), native(e.pos));
+        from = e.pos;
+        if dashing && moved < 240 {
+            assert_eq!(s.entity(knight).is_none(), dies, "the scene drifted");
+            return e.attack_load_ms;
+        }
+        dashing |= moved > 400;
+    }
+    panic!("the scene drifted: the Bandit never dashed");
+}
+
+/// Plant: dash_always_reloads.
+#[test]
+fn a_dash_that_struck_nobody_leaves_no_reload() {
+    let load = 600;
+    let (new, old) = (DashEndLoad::Client16635OnlyIfStruck, DashEndLoad::AlwaysReloads);
+    let struck = load_after_the_dash(new, false);
+    assert!(struck <= load && struck >= load - 100, "a dash that struck reloads: {struck}");
+    assert_eq!(load_after_the_dash(new, true), 0, "client16635_only_if_struck: nobody struck, no reload");
+    assert!(load_after_the_dash(old, true) >= load - 100, "always_reloads");
+    assert_eq!(Calib::shipped().dash_end_load, new);
 }

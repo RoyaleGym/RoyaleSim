@@ -2560,6 +2560,10 @@ pub struct Calib {
     /// default is the old arm, from_the_hit, what a battle saved before it ran.
     #[serde(default = "evo_barbarian_rage_length_default")]
     pub evo_barbarian_rage_length: EvoBarbarianRageLength,
+    /// combat.DASH_END_LOAD (the load timer a dash leaves its unit with, `end_dashes`). Added after SNAPSHOT_FORMAT 20; the default
+    /// is the old arm, always_reloads, what a battle saved before it ran.
+    #[serde(default = "dash_end_load_default")]
+    pub dash_end_load: DashEndLoad,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2893,6 +2897,17 @@ impl Calib {
         let on = self.evo_barbarian_rage_length == EvoBarbarianRageLength::Client16635TickLonger && self.card_table.follows_client_16635();
         #[cfg(clash_plant = "barbarian_rage_99")]
         let on = false; // PLANT (regression): the new arm's rage still ends a tick early.
+        on
+    }
+
+    /// Does a dash at one target that struck nobody leave its unit's load timer as it was (combat.DASH_END_LOAD =
+    /// client16635_only_if_struck on a table of client 16.635 or a newer one; `BattleState::end_dashes`)?
+    #[inline]
+    pub fn dash_loads_if_struck(&self) -> bool {
+        #[cfg(not(clash_plant = "dash_always_reloads"))]
+        let on = self.dash_end_load == DashEndLoad::Client16635OnlyIfStruck && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "dash_always_reloads")]
+        let on = false; // PLANT (regression): the new arm's empty dash still reloads.
         on
     }
 
@@ -4062,6 +4077,10 @@ fn after_hit_buff_on_miss_default() -> AfterHitBuffOnMiss {
 
 fn evo_barbarian_rage_length_default() -> EvoBarbarianRageLength {
     EvoBarbarianRageLength::FromTheHit
+}
+
+fn dash_end_load_default() -> DashEndLoad {
+    DashEndLoad::AlwaysReloads
 }
 
 fn instant_hit_default() -> InstantHit {
@@ -13871,6 +13890,17 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.DASH_END_LOAD -- the load timer a dash leaves its unit with (state.rs `end_dashes`).
+    DashEndLoad {
+        /// The engine's to RoyaleSim 0.1.72: every dash's end sets the load timer to LoadTime.
+        AlwaysReloads = "always_reloads",
+        /// Client 16.635 (8 of 8 recorded dashes that struck nobody, 177 of 177 that did): the end of a dash at one target (a
+        /// Bandit's, a Boss Bandit's) sets it only when the dash dealt its blow; otherwise the timer runs on as it stood. A timed jump
+        /// (the Mega Knight's) always reloads.
+        Client16635OnlyIfStruck = "client16635_only_if_struck",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -14785,6 +14815,7 @@ impl Calib {
             hit_started_flag: pick(&v, &["combat", "HIT_STARTED_FLAG", "value"], HitStartedFlag::from_calibration_name)?,
             after_hit_buff_on_miss: pick(&v, &["status", "AFTER_HIT_BUFF_ON_MISS", "value"], AfterHitBuffOnMiss::from_calibration_name)?,
             evo_barbarian_rage_length: pick(&v, &["status", "EVO_BARBARIAN_RAGE_LENGTH", "value"], EvoBarbarianRageLength::from_calibration_name)?,
+            dash_end_load: pick(&v, &["combat", "DASH_END_LOAD", "value"], DashEndLoad::from_calibration_name)?,
             instant_hit: pick(&v, &["combat", "INSTANT_HIT", "value"], InstantHit::from_calibration_name)?,
             special_lost_target: pick(&v, &["combat", "SPECIAL_LOST_TARGET", "value"], SpecialLostTarget::from_calibration_name)?,
             hook_drag_aim: pick(&v, &["combat", "HOOK_DRAG_AIM", "value"], HookDragAim::from_calibration_name)?,
@@ -17580,6 +17611,9 @@ struct Scratch {
     /// spells.BARRAGE_LANDING_PHASE = client16635_before_attack: the units an Evo Cannon bomb's damage strikes down on the tick
     /// noted (`land_barrage_before_attack`), held out of that tick's attack pass.
     barrage_down: Vec<(EntityId, u32)>,
+    /// combat.DASH_END_LOAD = client16635_only_if_struck: the dashers whose blow at one target `land_dash_blows` dealt in this
+    /// move pass, taken by `end_dashes` at its end. Empty between ticks.
+    dash_struck: Vec<usize>,
     /// spells.ROLL_RELEASE_WATER_POINT = client16635_end_point_first_push: the roll units `materialise_released` made on the
     /// roll's end this call, moved off the water by `first_update`'s position write (`roll_release_water_fix`) or, with no
     /// creation-tick update, at the end of `materialise_released`. Empty between calls.
@@ -32915,6 +32949,7 @@ impl BattleState {
                         let kind = self.ents.kind[t.index as usize];
                         let amount = combat::damage_against(kind, amount, pct, self.cfg.calib.crown_rounding);
                         self.dmg.hits.push(Hit { target: t, amount, ignores_hide: false, own: false, shot: false });
+                        self.scratch.dash_struck.push(a);
                     }
                 }
                 Some(r) => {
@@ -33045,14 +33080,22 @@ impl BattleState {
 
     fn end_dashes(&mut self, ended: Vec<usize>) {
         let tk = self.cfg.calib.tick_ms.max(1);
+        let only_if_struck = self.cfg.calib.dash_loads_if_struck();
+        let struck = std::mem::take(&mut self.scratch.dash_struck);
         for i in ended {
             let card = self.cfg.cards.get(self.ents.card[i]);
             self.ents.attack_phase[i] = AttackPhase::Idle;
             self.ents.attack_ms[i] = 0;
+            // combat.DASH_END_LOAD = client16635_only_if_struck: a dash that dealt no blow leaves the timer as it stands.
+            // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+            // (CharacterEntity.landDash, landingEnd; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+            let reloads = !only_if_struck || struck.contains(&i) || card.dash.is_some_and(|d| d.constant_time_ms.is_some());
             #[cfg(not(clash_plant = "dash_keeps_the_cycle"))]
-            {
+            if reloads {
                 self.ents.attack_load_ms[i] = card.load_time_ms.max(0);
             }
+            #[cfg(clash_plant = "dash_keeps_the_cycle")]
+            let _ = reloads;
             self.ents.target_locked[i] = false;
             self.ents.dash_immune_until[i] = match card.dash.and_then(|d| d.immune_ms) {
                 Some(ms) => self.tick + (ms / tk) as u32,
@@ -51622,6 +51665,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///       blob saved before them deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arms.
 /// 20, unchanged, status.DASH_IMMUNE_BUFFS = client16635_every_dasher_unbuffed (RoyaleSim 0.1.73): an arm, no new field and no new
 ///       state. A blob names the arm it ran.
+/// 20, unchanged, combat.DASH_END_LOAD (RoyaleSim 0.1.73): Calib gained dash_end_load (serde default the old arm, always_reloads), no
+///       new state, so a blob saved before it deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
@@ -52348,6 +52393,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("after_hit_buff_on_miss".into(), serde_json::to_value(AfterHitBuffOnMiss::Counts).map_err(|e| e.to_string())?);
     // status.EVO_BARBARIAN_RAGE_LENGTH: a format-3 battle ran its old arm.
     sh.insert("evo_barbarian_rage_length".into(), serde_json::to_value(EvoBarbarianRageLength::FromTheHit).map_err(|e| e.to_string())?);
+    // combat.DASH_END_LOAD: a format-3 battle ran its old arm.
+    sh.insert("dash_end_load".into(), serde_json::to_value(DashEndLoad::AlwaysReloads).map_err(|e| e.to_string())?);
     // combat.INSTANT_HIT: a format-3 battle ran its old arm.
     sh.insert("instant_hit".into(), serde_json::to_value(InstantHit::OneTickShort).map_err(|e| e.to_string())?);
     // combat.SPECIAL_LOST_TARGET: a format-3 battle ran its old arm.
