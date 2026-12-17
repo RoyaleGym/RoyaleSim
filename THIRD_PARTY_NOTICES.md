@@ -19,6 +19,7 @@ Files ported from, and where the adapted code lives in this repository:
 - `core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java`: `crates/royalesim/src/state.rs`, `crates/royalesim/src/target.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/CharacterSpawns.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/CombatGate.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/battle/unit/DashingAttackChainRun.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/GroundToAirRun.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/TauntRun.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/combat/AreaDamage.java`: `crates/royalesim/src/spell.rs`

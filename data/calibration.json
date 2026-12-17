@@ -1505,6 +1505,17 @@
     }
   },
   "pathfinding": {
+    "SLAP_RELEASE": {
+      "value": "client16635_dropped",
+      "status": "measured",
+      "candidates": ["route_kept", "client16635_dropped"],
+      "confidence": "HIGH for client16635_dropped on client 16.635 (2026-12-17, recorded battles): 3 of 3 slaps pressed on a walk, each the first parting of its battle, and the reference engine, exact on 440 of 450 of those battles.",
+      "provenance": "client16635_dropped: MEASURED on client 16.635. Released on (17136, 20908) he stepped (-18, -31) toward the node his walk had dropped on the press's tick, where the engine went on toward the next one, (-21, -28). In the reference engine the state he stands in empties the route.",
+      "meaning": "What becomes of the route a Hero Giant walked as his slap finds its victim. route_kept: it waits out the hold (held, he turns toward its next waypoint). client16635_dropped (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as route_kept): it is dropped as the hold begins, after that tick's move.",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "state.rs slap_pass, selected by Calib::slap_drops_route; tests/hero_first_steps.rs."
+    },
     "PLAN_ON_NEW_TARGET": {
       "value": "client16635_at_the_take",
       "status": "measured",
@@ -2177,6 +2188,50 @@
     }
   },
   "combat": {
+    "SPIN_DEAD_TARGET_STEP": {
+      "value": "client16635_walks_on",
+      "status": "measured",
+      "candidates": ["next_target", "client16635_walks_on"],
+      "confidence": "HIGH for client16635_walks_on on client 16.635 (2026-12-17, recorded battles): 20 of 23 such ticks stepped along the held route, the other three held or standing, and the reference engine, exact on 440 of 450 of those battles.",
+      "provenance": "client16635_walks_on: MEASURED on client 16.635. Her Skeleton died on D; on D + 1 she stepped (-148, 19) toward the node she had been heading for, and on D + 2 along a fresh route to her next target, where the engine had turned to it on D + 1.",
+      "meaning": "The order of her walk and her next pick after her target's death. next_target: the pick, then the step toward it. client16635_walks_on (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as next_target): a step along the route she holds, with no goal of its own, then the pick on the points the move left, or the chain's end when there is none or no link is left. The next tick plans to it afresh.",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "state.rs spin_seek (Scratch::spin_coasts) and spin_pass, selected by Calib::spin_walks_on; tests/spin_first_steps.rs."
+    },
+    "SPIN_PRESS_STEP": {
+      "value": "client16635_chase_step",
+      "status": "measured",
+      "candidates": ["stands", "client16635_chase_step"],
+      "confidence": "HIGH for client16635_chase_step on client 16.635 (2026-12-17, recorded battles): 8 of 8 presses made in an attack stepped on the spin's first tick, where the engine stood and ran every later step a tick late; 22 of 22 presses on a walk are as before.",
+      "provenance": "client16635_chase_step: MEASURED on client 16.635. Pressed as she struck a Knight on her flank she stepped (-65, -134) round him on the next tick, the first node of a fresh route to him, took the next target after it and went on to that. The reference engine ends her attack (the NO_ATTACK tag), so she is a walker and plans to the target she holds.",
+      "meaning": "How a spin's chain goes about a target already in her Range plus both radii at the tick's start. stands: no step. client16635_chase_step (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as stands): she takes the walking branch toward her goal cell around it, and stands only once she is in that cell. The reach test after the move (`spin_pass`) is the same.",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "state.rs phase_path16402_for (`spin_chase`), selected by Calib::spin_chases_in_reach; tests/spin_first_steps.rs."
+    },
+    "SPIN_PICK_NEWBORN": {
+      "value": "client16635_second_frame",
+      "status": "measured",
+      "candidates": ["first_frame", "client16635_second_frame"],
+      "confidence": "HIGH for client16635_second_frame on client 16.635 (2026-12-17, recorded battles): four plays, two of them the first partings of their battles, and the reference engine, exact on 440 of 450 of those battles.",
+      "provenance": "client16635_second_frame: MEASURED on client 16.635. A Knight put down behind a Hero Valkyrie whose chain had run out appeared on t: she walked on up the lane on t, turned to him with a step of 120 on t + 1 and ran 150 from t + 2, where the engine turned and ran on t.",
+      "meaning": "The first tick a spin's picks (its first target, a chain's next and a chain begun again) may take a unit put down beside her. first_frame: the one it appears on. client16635_second_frame (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as first_frame): the next; a target taken before the move on its second frame gives her the chain's speed from the tick after.",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "state.rs spin_pick, spin_seek and spin_pass (Scratch::spin_late), selected by Calib::spin_skips_newborns; tests/spin_first_steps.rs."
+    },
+    "SIEGE_END_STEP": {
+      "value": "client16635_stands",
+      "status": "measured",
+      "candidates": ["walks", "client16635_stands"],
+      "confidence": "HIGH for client16635_stands on client 16.635 (2026-12-17, recorded battles): 3 of 3 sieges that ended on a walk, each the first parting of its battle, and the reference engine, exact on 440 of 450 of those battles.",
+      "provenance": "client16635_stands: MEASURED on client 16.635. The buff's end resets his target after the tick's target search, and the tag that slows him lasts that tick: no target, no step; on the next his row's own reach names another goal cell and he walks off at his own speed.",
+      "meaning": "What a Hero Bowler who walks does on the tick his siege ends (combat.SIEGE_END_TICK's). walks: he takes a target and steps. client16635_stands (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as walks): he holds no target and no route and stands; one in his attack is as before.",
+      "promotion_rules": "",
+      "open": "A siege that ends in his swing.",
+      "engine": "state.rs siege_pass (Scratch::switched_reset, the tick's units without a decision), selected by Calib::siege_end_stands; tests/hero_first_steps.rs."
+    },
     "DASH_OFFSET_DECAY": {
       "value": "client16635_decays",
       "status": "measured",
@@ -3057,16 +3112,16 @@
       "engine": "state.rs phase_path16402 (the dash half-steps' `tp`), selected by Calib::dash_range_target_point; tests/dash_range_target_point.rs."
     },
     "DASH_CHAIN_END": {
-      "value": "client15535_no_target_two_ticks",
-      "candidates": ["keep_last_target", "client15535_no_target_two_ticks"],
+      "value": "client16635_one_tick_less",
+      "candidates": ["keep_last_target", "client15535_no_target_two_ticks", "client16635_one_tick_less"],
       "status": "measured",
-      "confidence": "LOW for the old arm keep_last_target, the engine before this flip: at the chain's end the Golden Knight kept the last target he dashed at and meleed it from the next tick, where the client holds none for two ticks and then takes the nearest. HIGH for client15535_no_target_two_ticks: three measured chain ends fit it, and scored on client 15.535.29's Golden Knight scenes it moves 10 of them, every one up in reach but one by 8 hp.",
-      "provenance": "MEASURED on client 15.535.29 (the Golden Knight scenes gk1, gk2 and gk3): after the chain's last blow on H he stands on H + 1, and on H + 2 and H + 3 his target pointer names nothing; on H + 4 he takes a target by the ordinary rule, the nearest enemy. In gk2 and gk3 that is the Giant at 1,566, not the Knight he had just hit at 2,504. Under keep_last_target the engine melees the Knight, which costs 99 unit-ticks within 250 in gk2 and in gk3. Not yet scored against the recordings. Switched on at the 2026-09-29 round-10 ship (scored by override on RoyaleSim 7aac2c3, every other key at its shipped arm): client 15.535.29's single-card scenes +1,820 unit-ticks within 250 and +1,760 hp exact, 10 Golden Knight scenes moving, the only loss -8 hp on GK-empty-knight40; together with combat.DASH_CHAIN_PENDING +2,792 within 250, +2,015 hp exact, 12 scenes moving, none losing within 250. No other scored population holds a Golden Knight. Not closed by it: the 13-tick lead of his first ordinary hit after the chain in gk1-3000, 4500 and 5400 (t186 against t199).",
+      "confidence": "HIGH for client16635_one_tick_less on client 16.635 (2026-12-17, recorded battles; shipped): 16 of 16 chains whose Golden Knight attacked next and 4 of 4 whose walked, 0 against. LOW for the old arm keep_last_target, the engine before this flip: at the chain's end the Golden Knight kept the last target he dashed at and meleed it from the next tick, where the client holds none for two ticks and then takes the nearest. HIGH for client15535_no_target_two_ticks: three measured chain ends fit it, and scored on client 15.535.29's Golden Knight scenes it moves 10 of them, every one up in reach but one by 8 hp.",
+      "provenance": "MEASURED on client 15.535.29 (the Golden Knight scenes gk1, gk2 and gk3): after the chain's last blow on H he stands on H + 1, and on H + 2 and H + 3 his target pointer names nothing; on H + 4 he takes a target by the ordinary rule, the nearest enemy. In gk2 and gk3 that is the Giant at 1,566, not the Knight he had just hit at 2,504. Under keep_last_target the engine melees the Knight, which costs 99 unit-ticks within 250 in gk2 and in gk3. Not yet scored against the recordings. Switched on at the 2026-09-29 round-10 ship (scored by override on RoyaleSim 7aac2c3, every other key at its shipped arm): client 15.535.29's single-card scenes +1,820 unit-ticks within 250 and +1,760 hp exact, 10 Golden Knight scenes moving, the only loss -8 hp on GK-empty-knight40; together with combat.DASH_CHAIN_PENDING +2,792 within 250, +2,015 hp exact, 12 scenes moving, none losing within 250. No other scored population holds a Golden Knight. Not closed by it: the 13-tick lead of his first ordinary hit after the chain in gk1-3000, 4500 and 5400 (t186 against t199). client16635_one_tick_less: MEASURED on client 16.635. With E the last frame of his chain, he stands on E + 1 with his load timer full, and on E + 2 he attacks (progress 100) or takes his first step along a fresh route, where the engine did either on E + 3.",
       "supersedes": ["\"keep_last_target\", status hypothesis, shipped until the 2026-09-29 round-10 ship. Its confidence: 'LOW for the shipped arm keep_last_target, which is today's engine: at the chain's end the Golden Knight keeps the last target he dashed at and attacks it from the next tick. MEDIUM for client15535_no_target_two_ticks: three measured chain ends fit it, two of them where the nearest enemy was not the one he last hit.'. Its provenance: 'MEASURED on client 15.535.29 (the Golden Knight scenes gk1, gk2 and gk3): after the chain's last blow on H he stands on H + 1, and on H + 2 and H + 3 his target pointer names nothing; on H + 4 he takes a target by the ordinary rule, the nearest enemy. In gk2 and gk3 that is the Giant at 1,566, not the Knight he had just hit at 2,504. Under keep_last_target the engine melees the Knight, which costs 99 unit-ticks within 250 in gk2 and in gk3. Not yet scored against the recordings.'"],
-      "meaning": "client15535_no_target_two_ticks: when a champion's dash chain ends (H + 2 after the last blow, with no target left to take or no dash left), it drops its target and holds with none through the next Target phase; the one after takes the ordinary decision. It runs through the post-kill wait's counter; under combat.POST_KILL_WAIT = none, which counts nothing, the target is only dropped and the next Target phase decides. keep_last_target: it keeps the last target it dashed at and attacks it from H + 3.",
+      "meaning": "client15535_no_target_two_ticks: when a champion's dash chain ends (H + 2 after the last blow, with no target left to take or no dash left), it drops its target and holds with none through the next Target phase; the one after takes the ordinary decision. It runs through the post-kill wait's counter; under combat.POST_KILL_WAIT = none, which counts nothing, the target is only dropped and the next Target phase decides. keep_last_target: it keeps the last target it dashed at and attacks it from H + 3. client16635_one_tick_less (client 16.635 and newer; the older tables play client15535_no_target_two_ticks): as client15535_no_target_two_ticks, but the Target phase of H + 3 takes the ordinary decision already, and he attacks or walks on it.",
       "open": "Whether the two ticks are the post-kill wait itself (the counter the engine borrows) or a chain rule of their own; a chain that ends on a target already dead; the other champions' chains (the Golden Knight's is the only one the engine runs).",
       "promotion_rules": "The test file (crates/royalesim/tests/golden_knight.rs) passes. Then score with this arm switched on alone; the registered prediction: only scenes with a pressed Golden Knight move, gk2, gk3 and the champion scene up.",
-      "engine": "state.rs chain_pass (the chain's end), phase_target (the post-kill wait's counter)"
+      "engine": "state.rs chain_pass (the chain's end), phase_target (the post-kill wait's counter) client16635_one_tick_less: the same counter at 1; tests/hero_first_steps.rs."
     },
     "DASH_CHAIN_ATTACK_CYCLE": {
       "value": "client15535_restart_from_load",
@@ -4146,13 +4201,13 @@
       "engine": "state.rs spin_seek (the blows under the new arm), spin_pass (the old arm's blows, the end), selected by Calib::spin_blows; tests/spin_blows.rs."
     },
     "SPIN_GUARD_START": {
-      "value": "with_spin",
+      "value": "client172612006_on_pick",
       "candidates": ["with_spin", "client172612006_on_pick"],
       "status": "measured",
-      "confidence": "HIGH for client172612006_on_pick on client 17.456: 3 of 3 hits on B - 1 cut, in two scenes made for it and one live battle, and the one hit on B - 2 whole; with_spin 0 of 3. Not read on the older clients.",
+      "confidence": "SHIPPED for client 16.635 and newer since RoyaleSim 0.1.73 (2026-12-17): the first partings of recorded 16.635 battles read it too (a hit on the tick she finds her target cut to 274, where the engine took 323), once combat.SPIN_PICK_NEWBORN keeps her from taking a unit on its first frame; the older tables play with_spin. HIGH for client172612006_on_pick on client 17.456: 3 of 3 hits on B - 1 cut, in two scenes made for it and one live battle, and the one hit on B - 2 whole; with_spin 0 of 3. Not read on the older clients.",
       "provenance": "client172612006_on_pick: MEASURED on recordings of client 17.456, content 17.456.261210, B the spin's first tick and E = B + 65 its last blow's. A Hero Valkyrie pressed with a Giant in her circle, bitten by Bats and Minions: 61 lost on B - 2 (a Minion's whole hit), 41 on B - 1 (a Bat's 46 cut by the guard's 10 %), 54 on B; 61 and 46 whole on E and E + 1. Pressed with nobody in her circle: 41 on B - 1, 61 whole on E and E + 1. A live battle's Bat took 117 for 130 on B - 1. The spin's own ticks, its steps and its blows are the engine's in all three.",
       "meaning": "The tick a Hero Valkyrie's guard buff (its damage reduction) lands. with_spin: with the spin's begin B, so a hit on B - 1 is whole. client172612006_on_pick: on the tick she finds her target, once that tick's units have moved, so every hit of B - 1 is cut; the spin begins on that target on B as before. The begin, the walk, the blows and the tick the guard comes off (the last blow's, whose own hits are whole) are the same under both.",
-      "open": "A hit on E - 1. A target that dies between the pick and the begin (the engine: she has begun, guarded, and takes the next that comes). Clients 16.402 and 16.635.",
+      "open": "A hit on E - 1. A target that dies between the pick and the begin (the engine: she has begun, guarded, and takes the next that comes). Client 16.402.",
       "promotion_rules": "Score by override on the 17.456 sets: the live battle's first parting (t1469) and the two scenes' (the Minions and Bats round her) should go; nothing earlier.",
       "engine": "state.rs spin_pass (the pick and the guard, SpinRun::picked) and spin_seek (the begin), selected by Calib::spin_guard_start through spin_guard_on_pick (plant spin_guard_with_spin); tests/spin_guard_start.rs."
     },

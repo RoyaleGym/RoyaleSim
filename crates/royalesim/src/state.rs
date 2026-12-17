@@ -2465,6 +2465,26 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "aligned_static_push_default")]
     pub aligned_static_push: AlignedStaticPush,
+    /// combat.SPIN_DEAD_TARGET_STEP (a Hero Valkyrie's step on the tick after her chain's target died). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spin_dead_target_step_default")]
+    pub spin_dead_target_step: SpinDeadTargetStep,
+    /// combat.SPIN_PRESS_STEP (what a Hero Valkyrie does whose spin's target stands in her attack reach as she moves).
+    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spin_press_step_default")]
+    pub spin_press_step: SpinPressStep,
+    /// combat.SPIN_PICK_NEWBORN (when a Hero Valkyrie's spin sees a unit that has just appeared). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spin_pick_newborn_default")]
+    pub spin_pick_newborn: SpinPickNewborn,
+    /// pathfinding.SLAP_RELEASE (the route of a Hero Giant through his slap's hold). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "slap_release_default")]
+    pub slap_release: SlapRelease,
+    /// combat.SIEGE_END_STEP (the step of a Hero Bowler on the tick his siege ends). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "siege_end_step_default")]
+    pub siege_end_step: SiegeEndStep,
     /// knockback.RELOCATION (where a unit is put that a knockback, a dash or a Skeleton King's draw leaves on a cell it
     /// may not stand on). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "relocation_default")]
@@ -2899,6 +2919,8 @@ impl Calib {
         keep(&mut self.rider_offset_facing, RiderOffsetFacing::Client16635AfterAttack, RiderOffsetFacing::TickStart);
         keep(&mut self.rider_dismount_point, RiderDismountPoint::RiderPosition, RiderDismountPoint::MountPositionPlusOffset);
         keep(&mut self.line_side_margin, LineSideMargin::Client172612006RowMargin, LineSideMargin::HalfTileOff);
+        keep(&mut self.spin_guard_start, SpinGuardStart::Client172612006OnPick, SpinGuardStart::WithSpin);
+        keep(&mut self.dash_chain_end, DashChainEnd::Client16635OneTickLess, DashChainEnd::ClientNoTargetTwoTicks);
         keep(&mut self.held_unit_avoidance, HeldUnitAvoidance::Client16635WalkersScan, HeldUnitAvoidance::Client16635CubeScanned);
         keep(&mut self.death_bomb_avoidance, DeathBombAvoidance::Client16635BodyMass5, DeathBombAvoidance::Client15535StaticBlocker);
         keep(&mut self.avoidance_obstacle_tag, AvoidanceObstacleTag::Client16635NoScans, AvoidanceObstacleTag::Client15535UnpushedObstacle);
@@ -3041,6 +3063,38 @@ impl Calib {
     #[inline]
     pub fn one_relocation(&self) -> bool {
         self.relocation == Relocation::Client16635OneRoutine && self.card_table.follows_client_16635()
+    }
+
+    /// Does a walking Hero Bowler stand on the tick his siege ends (combat.SIEGE_END_STEP = client16635_stands)?
+    #[inline]
+    pub fn siege_end_stands(&self) -> bool {
+        self.siege_end_step == SiegeEndStep::Client16635Stands && self.card_table.follows_client_16635()
+    }
+
+    /// Does a Hero Giant's slap drop his route (pathfinding.SLAP_RELEASE = client16635_dropped)?
+    #[inline]
+    pub fn slap_drops_route(&self) -> bool {
+        self.slap_release == SlapRelease::Client16635Dropped && self.card_table.follows_client_16635()
+    }
+
+    /// Does a Hero Valkyrie's spin see no unit on its first frame (combat.SPIN_PICK_NEWBORN = client16635_second_frame)?
+    #[inline]
+    pub fn spin_skips_newborns(&self) -> bool {
+        self.spin_pick_newborn == SpinPickNewborn::Client16635SecondFrame && self.card_table.follows_client_16635()
+    }
+
+    /// Does a spinning Hero Valkyrie walk on toward a target in her reach (combat.SPIN_PRESS_STEP =
+    /// client16635_chase_step)?
+    #[inline]
+    pub fn spin_chases_in_reach(&self) -> bool {
+        self.spin_press_step == SpinPressStep::Client16635ChaseStep && self.card_table.follows_client_16635()
+    }
+
+    /// Does a Hero Valkyrie whose chain's target died walk on before she takes the next (combat.SPIN_DEAD_TARGET_STEP =
+    /// client16635_walks_on)?
+    #[inline]
+    pub fn spin_walks_on(&self) -> bool {
+        self.spin_dead_target_step == SpinDeadTargetStep::Client16635WalksOn && self.card_table.follows_client_16635()
     }
 
     /// spawner.HERO_TOMB_EMISSION_NUDGE is that push fitted on one case: a Hero Tombstone and its dummy stand on one point, in line
@@ -4075,6 +4129,21 @@ fn dismount_first_update_default() -> DismountFirstUpdate {
 }
 fn aligned_static_push_default() -> AlignedStaticPush {
     AlignedStaticPush::OneAxis
+}
+fn spin_dead_target_step_default() -> SpinDeadTargetStep {
+    SpinDeadTargetStep::NextTarget
+}
+fn spin_press_step_default() -> SpinPressStep {
+    SpinPressStep::Stands
+}
+fn spin_pick_newborn_default() -> SpinPickNewborn {
+    SpinPickNewborn::FirstFrame
+}
+fn slap_release_default() -> SlapRelease {
+    SlapRelease::RouteKept
+}
+fn siege_end_step_default() -> SiegeEndStep {
+    SiegeEndStep::Walks
 }
 fn relocation_default() -> Relocation {
     Relocation::PerSite
@@ -5529,6 +5598,57 @@ calib_enum!(
         /// dash's end on water alone, and it keeps the dash's heading. Measured on client 16.635 (recorded battles): 9 of
         /// 9 knockbacks at the edge, and the dash ends that tell.
         Client16635OneRoutine = "client16635_one_routine",
+    }
+);
+calib_enum!(
+    /// combat.SIEGE_END_STEP -- the step of a Hero Bowler on the tick his siege ends.
+    SiegeEndStep {
+        /// The engine before 0.1.73: his target goes, he takes the next one at once and steps at his own speed.
+        Walks = "walks",
+        /// One that walked drops his target and stands that tick, and takes his next target and plans afresh on the one
+        /// after. Measured on client 16.635 (recorded battles): 3 of 3.
+        Client16635Stands = "client16635_stands",
+    }
+);
+calib_enum!(
+    /// pathfinding.SLAP_RELEASE -- the route of a Hero Giant through his slap's hold.
+    SlapRelease {
+        /// The engine before 0.1.73: it waits the hold out, and he goes on along it.
+        RouteKept = "route_kept",
+        /// The hold drops it: he stands, his heading kept, and plans afresh on the first tick he walks again, so the
+        /// waypoint he had just passed leads him again. Measured on client 16.635 (recorded battles): 3 of 3.
+        Client16635Dropped = "client16635_dropped",
+    }
+);
+calib_enum!(
+    /// combat.SPIN_PICK_NEWBORN -- when a Hero Valkyrie's spin sees a unit that has just appeared.
+    SpinPickNewborn {
+        /// The engine before 0.1.73: on the unit's first frame.
+        FirstFrame = "first_frame",
+        /// From its second frame on, and what she takes there she is after at her old speed for that tick: the chain's
+        /// speed lands after the tick's moves. Measured on client 16.635 (recorded battles): four plays beside her.
+        Client16635SecondFrame = "client16635_second_frame",
+    }
+);
+calib_enum!(
+    /// combat.SPIN_PRESS_STEP -- what a Hero Valkyrie does whose spin's target stands in her attack reach as she moves.
+    SpinPressStep {
+        /// The engine before 0.1.73: she stands there, as in an attack; her spin reaches it after the move.
+        Stands = "stands",
+        /// She may not attack while she spins, so she walks: a chaser's step toward her goal cell round it at the spin's
+        /// speed, and none once she stands in that cell. Measured on client 16.635 (recorded battles): 8 of 8 presses
+        /// made in an attack.
+        Client16635ChaseStep = "client16635_chase_step",
+    }
+);
+calib_enum!(
+    /// combat.SPIN_DEAD_TARGET_STEP -- a Hero Valkyrie's step on the tick after her chain's target died.
+    SpinDeadTargetStep {
+        /// The engine before 0.1.73: she takes the next target first and steps toward it.
+        NextTarget = "next_target",
+        /// She walks on along the route she held, a whole step at the spin's speed, and takes the next target after it.
+        /// Measured on client 16.635 (recorded battles): 20 of 23, the other three held or standing.
+        Client16635WalksOn = "client16635_walks_on",
     }
 );
 calib_enum!(
@@ -8124,6 +8244,9 @@ calib_enum!(
         /// (entity.rs `retarget_wait`); under combat.POST_KILL_WAIT = none, which counts nothing, the target is only
         /// dropped and the next Target phase decides.
         ClientNoTargetTwoTicks = "client15535_no_target_two_ticks",
+        /// That, one tick shorter: no target on H + 2, and on H + 3 the ordinary decision, so he attacks or walks on H +
+        /// 3. Measured on client 16.635 (recorded battles): 16 of 16 attacks and 4 of 4 walks.
+        Client16635OneTickLess = "client16635_one_tick_less",
     }
 );
 calib_enum!(
@@ -15121,6 +15244,11 @@ impl Calib {
             death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
             dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
             aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
+            spin_dead_target_step: pick(&v, &["combat", "SPIN_DEAD_TARGET_STEP", "value"], SpinDeadTargetStep::from_calibration_name)?,
+            spin_press_step: pick(&v, &["combat", "SPIN_PRESS_STEP", "value"], SpinPressStep::from_calibration_name)?,
+            spin_pick_newborn: pick(&v, &["combat", "SPIN_PICK_NEWBORN", "value"], SpinPickNewborn::from_calibration_name)?,
+            slap_release: pick(&v, &["pathfinding", "SLAP_RELEASE", "value"], SlapRelease::from_calibration_name)?,
+            siege_end_step: pick(&v, &["combat", "SIEGE_END_STEP", "value"], SiegeEndStep::from_calibration_name)?,
             relocation: pick(&v, &["knockback", "RELOCATION", "value"], Relocation::from_calibration_name)?,
             plan_on_new_target: pick(&v, &["pathfinding", "PLAN_ON_NEW_TARGET", "value"], PlanOnNewTarget::from_calibration_name)?,
             held_first_tick_route: pick(&v, &["movement", "HELD_FIRST_TICK_ROUTE", "value"], HeldFirstTickRoute::from_calibration_name)?,
@@ -18112,6 +18240,12 @@ struct Scratch {
     /// Every unit's target as this tick's Target phase found it (`note_targets`), which `phase_path16402_for` tells a new one by.
     /// This tick's alone: not saved, not hashed.
     targets_before: Vec<Option<EntityId>>,
+    /// combat.SPIN_PICK_NEWBORN = client16635_second_frame: the Hero Valkyries whose chain's speed lands after this tick's moves
+    /// (`spin_seek`, `spin_pass`). This tick's alone: not saved, not hashed.
+    spin_late: Vec<EntityId>,
+    /// combat.SPIN_DEAD_TARGET_STEP = client16635_walks_on: the Hero Valkyries (slots) who walk on along their route on this tick with no
+    /// target (`spin_seek`, the move pass, `spin_pass`). This tick's alone: not saved, not hashed.
+    spin_coasts: Vec<usize>,
     /// spells.DEPLOY_AREA_BIRTH_CONTACT = client16402_unpushed_creation_tick: the characters a played card's deploy area
     /// effect made in THIS tick's Spawn phase, which run no separation scan of their own in its move pass
     /// (`phase_path16402_for`). Emptied at the top of every Spawn phase and read only by the move pass after it: not saved,
@@ -28097,6 +28231,13 @@ impl BattleState {
                         r.target = Some(t);
                         r.phase = 1;
                         r.mark = tick;
+                        // pathfinding.SLAP_RELEASE = client16635_dropped: the hold drops his route.
+                        // PLANT (regression) slap_keeps_route: the new arm's still waits the hold out.
+                        if self.cfg.calib.slap_drops_route() && !cfg!(clash_plant = "slap_keeps_route") {
+                            self.ents.route[g].clear();
+                            self.ents.route_goal[g] = None;
+                            self.ents.seg_dir[g] = Vec2::default();
+                        }
                     }
                     true
                 }
@@ -30789,6 +30930,11 @@ impl BattleState {
                 self.ents.stun_ms[i] = self.ents.stun_ms[i].max((crate::card::SIEGE_RESET_HOLD_TICKS + 1) * tick_ms);
             }
             if self.tick >= end {
+                // combat.SIEGE_END_STEP = client16635_stands: one that walks takes no decision on this tick (`switched_reset`), so he
+                // has no goal and stands. PLANT (regression) siege_end_walks: the new arm's still takes his target and steps.
+                if self.cfg.calib.siege_end_stands() && self.ents.attack_phase[i] == AttackPhase::Idle && self.ents.route_goal[i].is_some() && !cfg!(clash_plant = "siege_end_walks") {
+                    self.scratch.switched_reset.push(r.id);
+                }
                 #[cfg(not(clash_plant = "siege_never_ends"))]
                 {
                     self.rebind_unit(i, r.form, false);
@@ -32819,9 +32965,13 @@ impl BattleState {
         // combat.SPIN_TARGETS = client16635_ground_characters: any enemy ground character (`spin_takes_any_ground`).
         let any_ground = self.spin_takes_any_ground();
         let calib = &self.cfg.calib;
+        // combat.SPIN_PICK_NEWBORN = client16635_second_frame: no unit on its first frame.
+        // PLANT (regression) spin_sees_newborn: the new arm still sees it.
+        let skips = calib.spin_skips_newborns() && !cfg!(clash_plant = "spin_sees_newborn");
         (0..e.capacity())
             .filter(|&j| {
                 e.alive[j]
+                    && !(skips && e.spawn_tick[j] >= self.tick)
                     && e.hp[j] > 0
                     && e.team[j] != e.team[i]
                     && (e.kind[j] == EntityKind::Troop
@@ -32872,6 +33022,17 @@ impl BattleState {
     /// reached, on t214. Unmeasured: a press with nothing in the circle (the table waits, WaitForTarget).
     fn spin_seek(&mut self) {
         let tick_ms = self.cfg.calib.tick_ms.max(1);
+        self.scratch.spin_late.clear();
+        self.scratch.spin_coasts.clear();
+        // combat.SPIN_PICK_NEWBORN = client16635_second_frame: a target on its second frame, taken here, gives her the chain's speed
+        // after this tick's moves (`spin_pass`).
+        let skips = self.cfg.calib.spin_skips_newborns() && !cfg!(clash_plant = "spin_sees_newborn");
+        let tick = self.tick;
+        let late = |e: &Entities, t: EntityId| skips && e.spawn_tick[t.index as usize] + 1 == tick;
+        // combat.SPIN_DEAD_TARGET_STEP = client16635_walks_on.
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/DashingAttackChainRun.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // PLANT (regression) spin_pick_before_move: the new arm still takes the next target before the move.
+        let walks_on = self.cfg.calib.spin_walks_on() && !cfg!(clash_plant = "spin_pick_before_move");
         let mut runs = std::mem::take(&mut self.spins);
         runs.retain(|r| self.ents.is_alive(r.id));
         for r in runs.iter_mut() {
@@ -32909,12 +33070,20 @@ impl BattleState {
                 r.left = count;
                 // PLANT (regression) spin_unguarded: the guard buff never lands; every hit on her is whole.
                 let guard = (!guarded && cfg!(not(clash_plant = "spin_unguarded"))).then_some(guard_buff);
-                for b in guard.into_iter().chain(found.map(|_| chain_buff)) {
+                let slow_start = !guarded && found.is_some_and(|t| late(&self.ents, t));
+                if slow_start {
+                    self.scratch.spin_late.push(r.id);
+                }
+                for b in guard.into_iter().chain(found.filter(|_| !slow_start).map(|_| chain_buff)) {
                     let h = crate::status::BuffHit::plain(r.id, b.buff, b.time_ms, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 }
                 self.ents.attack_phase[i] = AttackPhase::Idle;
                 self.ents.attack_ms[i] = 0;
+            } else if walks_on && r.chaining && !r.target.is_some_and(|t| self.ents.is_alive(t)) {
+                // she walks on along her route, and `spin_pass` takes the next
+                r.target = None;
+                self.scratch.spin_coasts.push(i);
             } else if r.chaining && !r.target.is_some_and(|t| self.ents.is_alive(t)) {
                 r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick) } else { None };
                 if r.target.is_none() {
@@ -32930,8 +33099,12 @@ impl BattleState {
                 if let Some(t) = self.spin_pick(i, radius, &r.reached, self.tick) {
                     r.chaining = true;
                     r.target = Some(t);
-                    let h = crate::status::BuffHit::plain(r.id, chain_buff.buff, chain_buff.time_ms, 0);
-                    land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
+                    if late(&self.ents, t) {
+                        self.scratch.spin_late.push(r.id);
+                    } else {
+                        let h = crate::status::BuffHit::plain(r.id, chain_buff.buff, chain_buff.time_ms, 0);
+                        land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
+                    }
                 }
             }
             if r.chaining {
@@ -33005,7 +33178,20 @@ impl BattleState {
                 }
                 continue;
             };
-            if let Some(t) = r.target.filter(|t| r.chaining && self.ents.is_alive(*t)) {
+            if self.scratch.spin_late.contains(&r.id) {
+                let h = crate::status::BuffHit::plain(r.id, chain_buff.buff, chain_buff.time_ms, 0);
+                land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
+            }
+            if r.chaining && self.scratch.spin_coasts.contains(&i) {
+                // combat.SPIN_DEAD_TARGET_STEP = client16635_walks_on: the next target, after the step along the old route
+                r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick + 1) } else { None };
+                self.ents.target[i] = r.target;
+                self.ents.route[i].clear();
+                if r.target.is_none() {
+                    r.chaining = false;
+                    self.drop_buff(i, chain_buff.buff);
+                }
+            } else if let Some(t) = r.target.filter(|t| r.chaining && self.ents.is_alive(*t)) {
                 let ti = t.index as usize;
                 let range = self.cfg.cards.get(card).range;
                 if target::in_attack_range(&self.cfg.calib, self.ents.pos[i], range, self.ents.radius[i], self.ents.pos[ti], self.ents.radius[ti]) {
@@ -33357,20 +33543,23 @@ impl BattleState {
         // wait's counter holds the champion with none through the next Target phase (H + 3); the one after (H + 4)
         // takes the ordinary decision. Under keep_last_target he keeps the last dash target and attacks it.
         #[cfg(not(clash_plant = "chain_end_keeps_target"))]
-        let drop = self.cfg.calib.dash_chain_end == DashChainEnd::ClientNoTargetTwoTicks;
+        let drop = matches!(self.cfg.calib.dash_chain_end, DashChainEnd::ClientNoTargetTwoTicks | DashChainEnd::Client16635OneTickLess);
         #[cfg(clash_plant = "chain_end_keeps_target")]
         let drop = false; // PLANT (regression): the new arm keeps the last dash target.
         if drop {
             // The hold runs on the post-kill wait's counter; combat.POST_KILL_WAIT = none counts nothing, so there the
             // target is only dropped and the next Target phase (H + 3) decides.
             let hold = self.cfg.calib.post_kill_wait != PostKillWait::None;
+            // client16635_one_tick_less: the next Target phase decides already.
+            // PLANT (regression) chain_rests_two: the new arm still holds him through it.
+            let one_less = self.cfg.calib.dash_chain_end == DashChainEnd::Client16635OneTickLess && !cfg!(clash_plant = "chain_rests_two");
             for id in &ended {
                 if self.ents.is_alive(*id) {
                     let i = id.index as usize;
                     self.ents.target[i] = None;
                     self.ents.target_locked[i] = false;
                     if hold {
-                        self.ents.retarget_wait[i] = 2;
+                        self.ents.retarget_wait[i] = if one_less { 1 } else { 2 };
                     }
                 }
             }
@@ -35607,7 +35796,8 @@ impl BattleState {
                 // status.ICE_RELEASE_WALK = client16635_route_kept: on its let-go tick a unit has no goal and asks for no path; it
                 // walks the route it held (its next waypoint) or stands with none (the route is kept, not cleared); a flier with a
                 // route keeps the engine's walk unless the arm is client16635_route_kept_fliers_too.
-                let letgo = letgo_kept[i] && (!e.flying[i] || routes[i].is_empty() || fliers_kept);
+                // (so does a Hero Valkyrie whose chain's target has died: `Scratch::spin_coasts`)
+                let letgo = (letgo_kept[i] && (!e.flying[i] || routes[i].is_empty() || fliers_kept)) || self.scratch.spin_coasts.contains(&i);
                 let goal_id = if held_moves[i].plans {
                     // movement.HELD_FIRST_TICK_ROUTE = client16635_plans: the target the stun has just taken
                     held_moves[i].target.or_else(|| target::default_tower(&ctx, i))
@@ -36381,6 +36571,13 @@ impl BattleState {
                     #[cfg(clash_plant = "spin_reach_step_straight")]
                     let spin_chase = false;
                     let spin_once = spin_once && !spin_chase;
+                    // combat.SPIN_PRESS_STEP = client16635_chase_step: a spin's target in her reach is chased all the same.
+                    // PLANT (regression) spin_press_stands: the new arm still stands there.
+                    let spin_walks = in_reach
+                        && calib.spin_chases_in_reach()
+                        && !cfg!(clash_plant = "spin_press_stands")
+                        && self.spins.iter().any(|r| r.id == e.id_of(i) && r.chaining && r.target == Some(gid));
+                    let spin_chase = spin_chase || spin_walks;
                     let in_reach = in_reach && !spin_chase && !lift_rewalk;
                     // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/TargetingVisit.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
                     // (TargetingVisit.attack; Apache-2.0, see THIRD_PARTY_NOTICES.md)
@@ -36559,6 +36756,10 @@ impl BattleState {
                             }
                             goals[i] = cell_v;
                             planned[i] = epoch;
+                        }
+                        // in the goal cell, its target in her reach, a spinning Hero Valkyrie stands
+                        if spin_walks && routes[i].is_empty() {
+                            target_abs = None;
                         }
                     }
                 }
@@ -52435,6 +52636,16 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, collision.ALIGNED_STATIC_PUSH (RoyaleSim 0.1.73): Calib gained aligned_static_push (serde default the old arm,
 ///    one_axis), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.73): Calib gained spin_dead_target_step (serde default
+///    the old arm, next_target), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.SPIN_PRESS_STEP (RoyaleSim 0.1.73): Calib gained spin_press_step (serde default the old arm,
+///    stands), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.SPIN_PICK_NEWBORN (RoyaleSim 0.1.73): Calib gained spin_pick_newborn (serde default the old
+///    arm, first_frame), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, pathfinding.SLAP_RELEASE (RoyaleSim 0.1.73): Calib gained slap_release (serde default the old arm,
+///    route_kept), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.SIEGE_END_STEP (RoyaleSim 0.1.73): Calib gained siege_end_step (serde default the old arm,
+///    walks), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, knockback.RELOCATION (RoyaleSim 0.1.73): Calib gained relocation (serde default the old arm,
 ///    per_site), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, pathfinding.PLAN_ON_NEW_TARGET (RoyaleSim 0.1.73): Calib gained plan_on_new_target (serde default the old arm,
@@ -53679,6 +53890,16 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // collision.ALIGNED_STATIC_PUSH: a format-3 battle ran its old arm.
     sh.insert("aligned_static_push".into(), serde_json::to_value(AlignedStaticPush::OneAxis).map_err(|e| e.to_string())?);
+    // combat.SPIN_DEAD_TARGET_STEP: a format-3 battle ran its old arm.
+    sh.insert("spin_dead_target_step".into(), serde_json::to_value(SpinDeadTargetStep::NextTarget).map_err(|e| e.to_string())?);
+    // combat.SPIN_PRESS_STEP: a format-3 battle ran its old arm.
+    sh.insert("spin_press_step".into(), serde_json::to_value(SpinPressStep::Stands).map_err(|e| e.to_string())?);
+    // combat.SPIN_PICK_NEWBORN: a format-3 battle ran its old arm.
+    sh.insert("spin_pick_newborn".into(), serde_json::to_value(SpinPickNewborn::FirstFrame).map_err(|e| e.to_string())?);
+    // pathfinding.SLAP_RELEASE: a format-3 battle ran its old arm.
+    sh.insert("slap_release".into(), serde_json::to_value(SlapRelease::RouteKept).map_err(|e| e.to_string())?);
+    // combat.SIEGE_END_STEP: a format-3 battle ran its old arm.
+    sh.insert("siege_end_step".into(), serde_json::to_value(SiegeEndStep::Walks).map_err(|e| e.to_string())?);
     // knockback.RELOCATION: a format-3 battle ran its old arm.
     sh.insert("relocation".into(), serde_json::to_value(Relocation::PerSite).map_err(|e| e.to_string())?);
     // pathfinding.PLAN_ON_NEW_TARGET: a format-3 battle ran its old arm.
