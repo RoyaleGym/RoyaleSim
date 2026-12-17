@@ -2588,6 +2588,10 @@ pub struct Calib {
     /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, engine_clocks, what a battle saved before it ran.
     #[serde(default = "attack_counters_shown_default")]
     pub attack_counters_shown: AttackCountersShown,
+    /// combat.ZERO_DISTANCE_LAUNCH (where a shot at a target on the attacker's own point starts, combat.rs `launch_point`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, forward_offset, what a battle saved before it ran.
+    #[serde(default = "zero_distance_launch_default")]
+    pub zero_distance_launch: ZeroDistanceLaunch,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2998,6 +3002,17 @@ impl Calib {
         let on = self.attack_counters_shown == AttackCountersShown::Client16635RowClocks && self.card_table.follows_client_16635();
         #[cfg(clash_plant = "sparky_deploys_unloaded")]
         let on = false; // PLANT (regression): the new arm shows the engine's own clocks.
+        on
+    }
+
+    /// Does a shot at a target on the attacker's own point start there (combat.ZERO_DISTANCE_LAUNCH = client16635_on_the_point on a
+    /// table of client 16.635 or a newer one; combat.rs `launch_point`)?
+    #[inline]
+    pub fn zero_launch_on_point(&self) -> bool {
+        #[cfg(not(clash_plant = "zero_vector_offset"))]
+        let on = self.zero_distance_launch == ZeroDistanceLaunch::Client16635OnThePoint && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "zero_vector_offset")]
+        let on = false; // PLANT (regression): the new arm's shot still starts in front of the attacker.
         on
     }
 
@@ -4195,6 +4210,10 @@ fn taunter_death_step_default() -> TaunterDeathStep {
 
 fn attack_counters_shown_default() -> AttackCountersShown {
     AttackCountersShown::EngineClocks
+}
+
+fn zero_distance_launch_default() -> ZeroDistanceLaunch {
+    ZeroDistanceLaunch::ForwardOffset
 }
 
 fn instant_hit_default() -> InstantHit {
@@ -14092,6 +14111,17 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.ZERO_DISTANCE_LAUNCH -- where the shot of an attacker standing on its target's own point starts (combat.rs
+    /// `launch_point`).
+    ZeroDistanceLaunch {
+        /// The engine's to RoyaleSim 0.1.72: a homing shot starts its radius out along its side's forward and flies back.
+        ForwardOffset = "forward_offset",
+        /// Client 17.456 (2 of 2 recorded shots) and the reference engine's code, read on client 16.635's battles: it starts on the
+        /// point itself and lands on the next tick.
+        Client16635OnThePoint = "client16635_on_the_point",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -15013,6 +15043,7 @@ impl Calib {
             held_press_start: pick(&v, &["status", "HELD_PRESS_START", "value"], HeldPressStart::from_calibration_name)?,
             taunter_death_step: pick(&v, &["targeting", "TAUNTER_DEATH_STEP", "value"], TaunterDeathStep::from_calibration_name)?,
             attack_counters_shown: pick(&v, &["combat", "ATTACK_COUNTERS_SHOWN", "value"], AttackCountersShown::from_calibration_name)?,
+            zero_distance_launch: pick(&v, &["combat", "ZERO_DISTANCE_LAUNCH", "value"], ZeroDistanceLaunch::from_calibration_name)?,
             instant_hit: pick(&v, &["combat", "INSTANT_HIT", "value"], InstantHit::from_calibration_name)?,
             special_lost_target: pick(&v, &["combat", "SPECIAL_LOST_TARGET", "value"], SpecialLostTarget::from_calibration_name)?,
             hook_drag_aim: pick(&v, &["combat", "HOOK_DRAG_AIM", "value"], HookDragAim::from_calibration_name)?,
@@ -52071,6 +52102,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, combat.ATTACK_COUNTERS_SHOWN (RoyaleSim 0.1.73): Calib gained attack_counters_shown (serde default the old arm,
 ///    engine_clocks), ReadTags gained ended_ms (serde default and skipped when empty, no phase reads it, not hashed), so a blob saved
 ///    before it deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.ZERO_DISTANCE_LAUNCH (RoyaleSim 0.1.73): Calib gained zero_distance_launch (serde default the old arm,
+///    forward_offset), no new state, so a blob saved before it deserializes and runs as it did. migrate_v3 runs a migrated battle at
+///    the old arm.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
@@ -52815,6 +52849,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("taunter_death_step".into(), serde_json::to_value(TaunterDeathStep::AtOnce).map_err(|e| e.to_string())?);
     // combat.ATTACK_COUNTERS_SHOWN: a format-3 battle ran its old arm.
     sh.insert("attack_counters_shown".into(), serde_json::to_value(AttackCountersShown::EngineClocks).map_err(|e| e.to_string())?);
+    // combat.ZERO_DISTANCE_LAUNCH: a format-3 battle ran its old arm.
+    sh.insert("zero_distance_launch".into(), serde_json::to_value(ZeroDistanceLaunch::ForwardOffset).map_err(|e| e.to_string())?);
     // combat.INSTANT_HIT: a format-3 battle ran its old arm.
     sh.insert("instant_hit".into(), serde_json::to_value(InstantHit::OneTickShort).map_err(|e| e.to_string())?);
     // combat.SPECIAL_LOST_TARGET: a format-3 battle ran its old arm.

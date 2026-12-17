@@ -2428,6 +2428,10 @@ fn launch_point(ents: &Entities, calib: &Calib, start_radius: i32, y_offset: i32
                 false // PLANT (regression): the new arm's shot still starts no farther than its target.
             };
             let r = if unclamped { start_radius.max(0) } else { start_radius.min(len.max(0)) };
+            // combat.ZERO_DISTANCE_LAUNCH = client16635_on_the_point: on the target's own point there is no line to start out on.
+            // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/math/FixedMath.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+            // (FixedMath.normalize; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+            let r = if calib.zero_launch_on_point() && at.x / K == ents.pos[a].x / K && at.y / K == ents.pos[a].y / K { 0 } else { r };
             // combat.PROJECTILE_STEP = client_native_truncated: the same point by the
             // client's arithmetic, src + trunc0(v * R / isqrt(v.v)) in NATIVE units
             // (measured on client 15.535.29: 6,695 of 6,813 launches), so the shot sits
