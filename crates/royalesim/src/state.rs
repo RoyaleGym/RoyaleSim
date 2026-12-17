@@ -2789,6 +2789,37 @@ impl Calib {
     }
 }
 
+/// THE CREATION TICK IN THE ORDER OF ITS HITS (client 16.635; `BattleState::first_update`). Each acts on the tables of client
+/// 16.635 and newer (`CardTable::follows_client_16635`); on the older ones the arm plays as the key's client15535 arm.
+impl Calib {
+    /// Does a unit made on a tick meet the tick's dead by the order of their hits (spawner.FIRST_STEP_DYING_CONTACT =
+    /// client16635_hit_order)?
+    #[inline]
+    pub fn births_meet_hit_order(&self) -> bool {
+        self.first_step_dying_contact == FirstStepDyingContact::Client16635HitOrder && self.card_table.follows_client_16635()
+    }
+
+    /// Can it take as its first target an enemy a later hit of its tick kills (targeting.NEWBORN_FIRST_TARGET =
+    /// client16635_hit_order)?
+    #[inline]
+    pub fn newborns_aim_in_hit_order(&self) -> bool {
+        self.newborn_first_target == NewbornFirstTarget::Client16635HitOrder && self.card_table.follows_client_16635()
+    }
+
+    /// Are all of the tick's dead bodies without motion to an Evo Skeleton Army's new Spectral (spawner.SPECTRAL_FIRST_UPDATE =
+    /// client16635_all_dead_static)?
+    #[inline]
+    pub fn spectrals_meet_the_dead(&self) -> bool {
+        self.spectral_first_update == SpectralFirstUpdate::Client16635AllDeadStatic && self.card_table.follows_client_16635()
+    }
+
+    /// Does a Reap keep its dead's slots to its end (`Scratch::tick_dead`), for one of the three above?
+    #[inline]
+    pub fn holds_the_dead(&self) -> bool {
+        self.births_meet_hit_order() || self.newborns_aim_in_hit_order() || self.spectrals_meet_the_dead()
+    }
+}
+
 /// The three per-level percents of one tower stat (combat.TOWER_HITPOINT_LADDER).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TowerPercents {
@@ -9353,6 +9384,13 @@ calib_enum!(
         /// newborn's own Reap push it (`dying`); one a hit before the move pass doomed still only turns it, as under
         /// client15535_avoidance_only, which was measured on such a unit.
         Client172612006ReapDeadPush = "client172612006_reap_dead_push",
+        /// THE TICK'S HITS LAND ONE BY ONE, AND A DEATH RUNS INSIDE ITS HIT (`Calib::births_meet_hit_order`,
+        /// `BattleState::raise_dead`). A unit made before the damage lands (a spawner's, an area's, a landed barrel's, a copy)
+        /// meets every unit this tick's damage kills as the ordinary living one it still is; a unit a death leaves meets those a
+        /// later hit kills so, and those an earlier hit killed, its parent among them, as bodies without motion: they turn it
+        /// and drop its waypoint as any obstacle does, and push it nowhere. A dead unit keeps its place in the neighbour index,
+        /// a walker's the wider one of a walker. Measured on client 16.635 (recorded battles): 8 of 8 first frames that tell.
+        Client16635HitOrder = "client16635_hit_order",
     }
 );
 calib_enum!(
@@ -10052,6 +10090,9 @@ calib_enum!(
         /// death a kamikaze's own hit caused (a Goblin Hut a Battle Ram broke) still see that kamikaze in their creation-tick
         /// target pass: it dies of its hit after what it struck.
         Client172612006KamikazeSeen = "client172612006_kamikaze_seen",
+        /// The same order for the first target (`Calib::newborns_aim_in_hit_order`): a newborn can take an enemy a later hit of
+        /// its tick kills, and loses it with the tick; one an earlier hit killed is gone. Measured on client 16.635: 4 of 4.
+        Client16635HitOrder = "client16635_hit_order",
     }
 );
 calib_enum!(
@@ -10377,6 +10418,11 @@ calib_enum!(
         /// the separation, 6 of 17 with them seen (the engine's: the earlier-made on their frame-F points, the later on
         /// their birth points); the avoidance sign the same either way.
         Client15535SameTickApart = "client15535_same_tick_apart",
+        /// client15535_same_tick_apart, after ALL of the tick's damage (`Calib::spectrals_meet_the_dead`): every unit the tick
+        /// killed, on either side and of any card, is a body without motion to its first avoidance scan, and no unit made on
+        /// the tick is met. It takes the place of spawner.SPECTRAL_PARENT_BLOCKER, which names the dying soldiers alone.
+        /// Measured on client 16.635 (recorded battles): 71 of 72 turns, the step that is left one Spectral step in 72 of 72.
+        Client16635AllDeadStatic = "client16635_all_dead_static",
     }
 );
 calib_enum!(
@@ -17209,6 +17255,23 @@ impl EntityView<'_> {
 /// Measured on client 15.535.29: 7 Graveyard slots off the arena came down at x 250.
 pub const SCHEDULED_EDGE_MARGIN: i32 = 250;
 
+/// spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: one unit this Reap takes, as the tick's newborns still meet it
+/// (`BattleState::raise_dead`, `still_dead`).
+#[derive(Clone, Debug)]
+struct TickDead {
+    id: EntityId,
+    /// The place of the hit that killed it in the tick's order (combat.rs `DamageBuffer::lethal`); `AFTER_THE_HITS` for one no hit
+    /// took to 0 (an action's kill, at the end of Resolve).
+    hit: u32,
+    /// The hitpoints it had before that hit.
+    left: i32,
+    /// Its body where the tick left it, its place in the neighbour index that of the tick's start.
+    body: move16402::Body,
+}
+
+/// `TickDead::hit` of a unit that died after the tick's hits. A Spectral's update runs later still (`Scratch::dead_cut` u32::MAX).
+const AFTER_THE_HITS: u32 = u32::MAX - 1;
+
 #[derive(Default, Clone, Debug)]
 struct Scratch {
     /// spawner.DEATH_SPAWN_BIRTH_TARGET = client16635_parent_target: per slide ring a dying parent laid this tick (`phase_reap`),
@@ -17228,6 +17291,17 @@ struct Scratch {
     /// The same arm: the dead kamikazes those units see, whose despawn waits for the end of `materialise_released`. At 0
     /// hitpoints and hidden from every walk (`first_update`), so nothing else meets them.
     kamikaze_held: Vec<EntityId>,
+    /// spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order (`Calib::holds_the_dead`): this Reap's dead, whose slots are kept
+    /// to its end (`TickDead`). Emptied there: not saved, not hashed.
+    tick_dead: Vec<TickDead>,
+    /// The same arm: the units this Reap retired, in the order they died; their slots are given up at its end.
+    retired: Vec<EntityId>,
+    /// The same arm: (the index in `released`, the place of the hit that made it) of each unit a death left this tick
+    /// (`phase_reap`, `materialise_released`).
+    hit_births: Vec<(usize, u32)>,
+    /// The same arm: the place in the tick's hits at which the creation-tick update under way runs: the dead of a later hit live
+    /// for it. None outside such an update.
+    dead_cut: Option<u32>,
     /// transform.BECAME_BUILDING_TARGET = client16635_next_tick: the units that turned into a building row this tick (the
     /// transformation in `health_triggers`), which a buildings-only attacker's decision passes over (target.rs `can_target`).
     /// Emptied with `switched_reset`.
@@ -19024,6 +19098,10 @@ impl BattleState {
         // targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen: the members that see the kamikaze whose hit made them.
         let kamikaze_births = std::mem::take(&mut self.scratch.kamikaze_births);
         let mut sees: Vec<(usize, EntityId, i32)> = Vec::new();
+        // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the place in the tick's hits each unit was made at (0, ahead of
+        // them all, for one no death left).
+        let holds = self.cfg.calib.holds_the_dead();
+        let mut made_at: Vec<(usize, u32)> = Vec::new();
         for (k, p) in std::mem::take(&mut self.released).into_iter().enumerate() {
             let kind = match self.cfg.cards.get(p.card).kind {
                 CardKind::Building => EntityKind::Building,
@@ -19055,6 +19133,9 @@ impl BattleState {
                     self.on_deployed(id.index as usize);
                 }
             }
+            if holds {
+                made_at.push((id.index as usize, self.scratch.hit_births.iter().find(|h| h.0 == k).map_or(0, |h| h.1)));
+            }
             let seen = kamikaze_births.iter().find(|b| b.0 == p.team && b.1 == p.card && b.2 == p.pos).map(|b| (b.3, b.4));
             if let (true, Some((r, hp))) = (p.first_update, seen) {
                 sees.push((id.index as usize, r, hp));
@@ -19085,7 +19166,7 @@ impl BattleState {
             }
         }
         if !scan_now.is_empty() {
-            self.birth_scan(&scan_now);
+            self.birth_scan_in_order(&scan_now, &made_at);
         }
         // spawner.SPAWNED_FIRST_STEP: the death spawns take their first update now.
         #[cfg(not(clash_plant = "first_step_siblings_push"))]
@@ -19113,11 +19194,11 @@ impl BattleState {
         // spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen: the update meets none of the tick's other newborns.
         let hide = self.cfg.calib.first_update_hides_births();
         if press.is_empty() {
-            self.first_update(&fresh, apart, &blockers, &dying, hide);
+            self.first_update_in_order(&fresh, &made_at, apart, &blockers, &dying, hide);
         } else {
             let rest: Vec<usize> = fresh.iter().copied().filter(|j| !press.contains(j)).collect();
             if !rest.is_empty() {
-                self.first_update(&rest, apart, &blockers, &dying, hide);
+                self.first_update_in_order(&rest, &made_at, apart, &blockers, &dying, hide);
             }
             let moved = self.ents.pos.clone();
             for j in 0..self.ents.capacity() {
@@ -19128,7 +19209,7 @@ impl BattleState {
                 }
             }
             self.hash.rebuild(&self.ents);
-            self.first_update(&press, apart, &blockers, &dying, hide);
+            self.first_update_in_order(&press, &made_at, apart, &blockers, &dying, hide);
             for (j, p) in moved.into_iter().enumerate().take(self.ents.capacity()) {
                 if !press.contains(&j) {
                     self.ents.pos[j] = p;
@@ -19174,6 +19255,25 @@ impl BattleState {
             }
             self.hash.rebuild(&self.ents);
         }
+    }
+
+    /// `first_update` for this Reap's newborns `fresh`. Under spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order one update per
+    /// place in the tick's hits, in their order, each meeting the tick's dead as they stand at that place (`Scratch::dead_cut`).
+    /// `made_at`: a unit, the place of the hit that made it, 0 for one made before any of them lands; empty under the older arms.
+    fn first_update_in_order(&mut self, fresh: &[usize], made_at: &[(usize, u32)], apart: bool, blockers: &[(i32, i32, i32, u8, bool, bool)], dying: &[move16402::Body], hide_births: bool) {
+        if made_at.is_empty() {
+            self.first_update(fresh, apart, blockers, dying, hide_births);
+            return;
+        }
+        let mut places: Vec<u32> = made_at.iter().filter(|m| fresh.contains(&m.0)).map(|m| m.1).collect();
+        places.sort_unstable();
+        places.dedup();
+        for at in places {
+            let now: Vec<usize> = fresh.iter().copied().filter(|i| made_at.contains(&(*i, at))).collect();
+            self.scratch.dead_cut = Some(at);
+            self.first_update(&now, apart, blockers, dying, hide_births);
+        }
+        self.scratch.dead_cut = None;
     }
 
     /// spawner.FIRST_STEP_DYING_BODIES = client16402_seen: entity `i`, dying in this Reap, as the contact law of a first
@@ -19821,7 +19921,10 @@ impl BattleState {
                 // spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen: the tick's copies step apart, and none meets the
                 // tick's other newborns.
                 let hide = self.cfg.calib.first_update_hides_births();
+                // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: made before any of the tick's damage lands.
+                self.scratch.dead_cut = self.cfg.calib.holds_the_dead().then_some(0);
                 self.first_update(&fresh, hide, &[], &[], hide);
+                self.scratch.dead_cut = None;
             } else {
                 self.phase_target_for(Some(&fresh));
             }
@@ -22134,7 +22237,7 @@ impl BattleState {
             // birth tick; sp-form-Tombstone-hero-nopress-s0 t242).
             // PLANT (regression) newborn_takes_tick_deaths: the new arm's newborn scans the board as found.
             #[cfg(not(clash_plant = "newborn_takes_tick_deaths"))]
-            let survivors = self.cfg.calib.newborn_first_target != NewbornFirstTarget::ScanAtEmission;
+            let survivors = self.cfg.calib.newborn_first_target != NewbornFirstTarget::ScanAtEmission && !self.cfg.calib.newborns_aim_in_hit_order();
             #[cfg(clash_plant = "newborn_takes_tick_deaths")]
             let survivors = false;
             if survivors {
@@ -22445,6 +22548,46 @@ impl BattleState {
         (0..self.ents.capacity()).filter(|&j| self.ents.alive[j] && !keep.contains(&j) && self.ents.creation_seq[j] >= self.scratch.pre_seq).collect()
     }
 
+    /// spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the tick's dead a later hit than `cut` killed stand on the board
+    /// again for one creation-tick update, with the hitpoints that hit found. `lay_dead` takes them off. Their slots.
+    fn raise_dead(&mut self, cut: u32) -> Vec<usize> {
+        // PLANT (regression) newborn_ignores_hit_order: every one of the tick's dead is dead to every newborn.
+        let cut = if cfg!(clash_plant = "newborn_ignores_hit_order") { u32::MAX } else { cut };
+        let mut raised = Vec::new();
+        for d in self.scratch.tick_dead.iter().filter(|d| d.hit > cut && !self.ents.is_alive(d.id)) {
+            let i = d.id.index as usize;
+            self.ents.alive[i] = true;
+            self.ents.hp[i] = d.left;
+            raised.push(i);
+        }
+        if !raised.is_empty() {
+            self.hash.rebuild(&self.ents);
+        }
+        raised
+    }
+
+    /// Takes off the board what `raise_dead` put back on it. The caller rebuilds the hash.
+    fn lay_dead(&mut self, raised: &[usize]) {
+        for &i in raised {
+            self.ents.alive[i] = false;
+            self.ents.hp[i] = 0;
+        }
+    }
+
+    /// The same arm: the bodies of the tick's dead a hit up to `cut` killed, as a newborn's scans meet them: no motion, so an
+    /// obstacle of the avoidance scan whatever they faced, no push, and the place in the index each had as the tick began.
+    fn still_dead(&self, cut: u32) -> Vec<move16402::Body> {
+        // PLANT (regression) spectral_dead_movers: the dead are still walkers to the avoidance vote, their heading read.
+        let still = !cfg!(clash_plant = "spectral_dead_movers");
+        let dead = |d: &&TickDead| d.hit <= cut || cfg!(clash_plant = "newborn_ignores_hit_order");
+        self.scratch
+            .tick_dead
+            .iter()
+            .filter(dead)
+            .map(|d| move16402::Body { alive: false, mover: d.body.mover && !still, group_walker: d.body.mover && !d.body.avoid_static, ..d.body })
+            .collect()
+    }
+
     /// THE FIRST UPDATE OF A UNIT CREATED AFTER THE TICK'S PASSES (spawner.SPAWNED_FIRST_STEP =
     /// client16402_same_tick): a periodic emission at the end of Move (`create_emissions`, under
     /// spawner.EMISSION_TIMING = move_phase_immediate) and a death spawn at the end of Reap
@@ -22535,6 +22678,17 @@ impl BattleState {
                 *d = false;
             }
         }
+        // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the dead of a later hit than the one that made these units
+        // (`Scratch::dead_cut`) live through this update; the others, below, are bodies without motion to its move step.
+        let contact_order = if self.scratch.dead_cut == Some(u32::MAX) { self.cfg.calib.spectrals_meet_the_dead() } else { self.cfg.calib.births_meet_hit_order() };
+        let cut = self.scratch.dead_cut.filter(|_| contact_order || self.cfg.calib.newborns_aim_in_hit_order());
+        let raised: Vec<usize> = cut.map_or_else(Vec::new, |c| self.raise_dead(c));
+        // targeting.NEWBORN_FIRST_TARGET at an older arm: no target pass takes one of them.
+        let unaimed: Vec<(usize, i32)> =
+            if self.cfg.calib.newborns_aim_in_hit_order() { Vec::new() } else { raised.iter().map(|&j| (j, self.ents.hp[j])).collect() };
+        for &(j, _) in &unaimed {
+            self.ents.hp[j] = 0;
+        }
         // targeting.NEWBORN_FIRST_TARGET = client15535_tick_survivors: the tick's landing-shot deaths stand at 0 hitpoints for
         // this target pass alone (`Scratch::birth_tick_deaths`, set by `create_emissions`).
         let tick_deaths: Vec<(usize, i32)> = self.scratch.birth_tick_deaths.iter().map(|&j| (j, self.ents.hp[j])).collect();
@@ -22578,9 +22732,17 @@ impl BattleState {
         for &(j, hp) in &births_hp {
             self.ents.hp[j] = hp;
         }
-        for &(j, hp) in &tick_deaths {
+        for &(j, hp) in tick_deaths.iter().chain(&unaimed) {
             self.ents.hp[j] = hp;
         }
+        // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the dead of the hits before, bodies without motion, take the
+        // place of `dying` and `blockers`. Under an older arm the raised ones are met by no walk.
+        let still: Vec<move16402::Body> = match cut {
+            Some(c) if contact_order => self.still_dead(c),
+            _ => Vec::new(),
+        };
+        let (blockers, dying) = if cut.is_some() && contact_order { (&[][..], &still[..]) } else { (blockers, dying) };
+        let births: Vec<usize> = if contact_order { births } else { births.into_iter().chain(raised.iter().copied()).collect() };
         // targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen: the dead kamikazes held back for a newborn's target
         // pass are met by no walk, as they were not when the Reap had taken them.
         let held: Vec<usize> = self.scratch.kamikaze_held.iter().map(|r| r.index as usize).collect();
@@ -22597,8 +22759,10 @@ impl BattleState {
             if movers.iter().any(|i| start.contains(i)) {
                 let (moved, late) = self.start_board_lay(&movers);
                 let unseen: Vec<usize> = unseen.iter().copied().chain(late.into_iter().filter(|j| !unseen.contains(j))).chain(held.iter().copied()).collect();
-                let dying = self.start_board_dying(dying);
-                let blockers = self.start_board_blockers(blockers);
+                // (client16635_hit_order: every one of the tick's dead lives for such a unit, `dead_cut` 0, and
+                // `start_board_lay` has put them there)
+                let dying = if cut.is_some() && contact_order { dying.to_vec() } else { self.start_board_dying(dying) };
+                let blockers = if cut.is_some() && contact_order { Vec::new() } else { self.start_board_blockers(blockers) };
                 self.phase_path16402_for(Some(&movers), &unseen, &blockers, &dying);
                 self.start_board_restore(moved, &movers);
             } else if !births.is_empty() {
@@ -22626,6 +22790,7 @@ impl BattleState {
                 }
             }
         }
+        self.lay_dead(&raised);
         self.hash.rebuild(&self.ents);
     }
 
@@ -22949,6 +23114,15 @@ impl BattleState {
             }
             #[cfg(clash_profile)]
             let t0 = std::time::Instant::now();
+            // The part of the tick's hits each phase writes (`DamageBuffer::begin_part`), which `resolve` orders them by.
+            match phase {
+                Phase::Status => self.dmg.begin_part(combat::HitPart::Pulses),
+                Phase::Spawn => self.dmg.begin_part(combat::HitPart::Waiting),
+                Phase::Attack => self.dmg.begin_part(combat::HitPart::Attacks),
+                Phase::Projectile => self.dmg.begin_part(combat::HitPart::Shots),
+                Phase::Resolve => self.dmg.begin_part(combat::HitPart::Runs),
+                _ => {}
+            }
             match phase {
                 Phase::Upkeep => self.phase_upkeep(),
                 Phase::Status => self.phase_status(),
@@ -33734,6 +33908,17 @@ impl BattleState {
                         b.alive = false;
                     }
                 }
+                // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the neighbour index is the tick's own, each unit's place
+                // in it fixed as the tick began (`start_point`), whatever the walk did since; the geometry reads where they are.
+                // PLANT (regression) newborn_index_moved: the new arm groups them by where the walk left them.
+                #[cfg(not(clash_plant = "newborn_index_moved"))]
+                if calib.births_meet_hit_order() || (self.scratch.dead_cut == Some(u32::MAX) && calib.spectrals_meet_the_dead()) {
+                    for (j, b) in bodies.iter_mut().enumerate() {
+                        if let Some(p) = self.start_point(j) {
+                            (b.start_x, b.start_y) = (p.x / K, p.y / K);
+                        }
+                    }
+                }
                 if sees_dying {
                     let from = bodies.len();
                     bodies.extend_from_slice(dying);
@@ -41123,7 +41308,30 @@ impl BattleState {
             // area that carries a slow and no damage of its own) and the Super Ice Golem
             // ships them with different radii, different damage and different crown
             // percents -- two columns, one death, neither one the other's carrier.
-            let mut spawned: Vec<(Team, u32, u32, PendingSpawn)> = Vec::new();
+            // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the tick's dead by the order of the hits that killed them,
+            // kept through this Reap for the units made on the tick (`raise_dead`, `still_dead`). A rider goes with its mount.
+            let lethal = std::mem::take(&mut self.dmg.lethal);
+            let holds = self.cfg.calib.holds_the_dead();
+            if holds {
+                for id in &deaths {
+                    let i = id.index as usize;
+                    if !self.ents.is_alive(*id) {
+                        continue;
+                    }
+                    let of = |id: EntityId| lethal.iter().find(|l| l.0 == id).map(|l| (l.1, l.2));
+                    let (hit, left) = of(*id).or_else(|| self.ents.attached_to[i].and_then(of).map(|(h, _)| (h, 1))).unwrap_or((AFTER_THE_HITS, 1));
+                    let mut body = self.dying_body(i);
+                    if let Some(p) = self.start_point(i) {
+                        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+                        (body.start_x, body.start_y) = (p.x / K, p.y / K);
+                    }
+                    self.scratch.tick_dead.push(TickDead { id: *id, hit, left, body });
+                }
+            }
+            let hit_of: Vec<(usize, u32)> = self.scratch.tick_dead.iter().map(|d| (d.id.index as usize, d.hit)).collect();
+            // The place of the hit that killed unit `i` (0 under the older arms, which make the tick's units by side and age).
+            let hit_of = |i: usize| hit_of.iter().find(|h| h.0 == i).map_or(0, |h| h.1);
+            let mut spawned: Vec<(u32, Team, u32, u32, PendingSpawn)> = Vec::new();
             // The dying units that release a unit this tick (their own death spawn or a buff's): the parents, which
             // spawner.FIRST_STEP_DYING_BODIES leaves out of the released units' first update.
             let mut parents: Vec<usize> = Vec::new();
@@ -41490,7 +41698,7 @@ impl BattleState {
                     if let (Some((r, hp)), true) = (striker, first_update) {
                         self.scratch.kamikaze_births.push((team, card, p, r, hp));
                     }
-                    spawned.push((team, self.ents.team_seq[i], k as u32, PendingSpawn { team, card, level, pos: p, deploy_ms, owner: None, stagger_ms: 0, slide_centre, slide_radius, slide_ticks, slide_end, acquire_delay: true, first_update, facing: member_facing, summon_x: None, morph_birth: false, cloned: copy_spawns, action_made: false, ring_rank: 0, source: self.ents.producer(i) }));
+                    spawned.push((hit_of(i), team, self.ents.team_seq[i], k as u32, PendingSpawn { team, card, level, pos: p, deploy_ms, owner: None, stagger_ms: 0, slide_centre, slide_radius, slide_ticks, slide_end, acquire_delay: true, first_update, facing: member_facing, summon_x: None, morph_birth: false, cloned: copy_spawns, action_made: false, ring_rank: 0, source: self.ents.producer(i) }));
                 }
             }
             // THE DEATH SPAWN OF A BUFF THE DYING UNIT CARRIES (status.rs `BuffDeathSpawn`: the Mother Witch's VoodooCurse
@@ -41626,6 +41834,7 @@ impl BattleState {
                     let facing = None;
                     parents.push(i);
                     spawned.push((
+                        hit_of(i),
                         team,
                         self.ents.team_seq[i],
                         256 + k as u32,
@@ -41633,8 +41842,12 @@ impl BattleState {
                     ));
                 }
             }
-            spawned.sort_by_key(|(t, seq, k, _)| (*t as u8, *seq, *k));
-            for (_, _, _, p) in spawned {
+            // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: they are made in the order of the hits that made them.
+            spawned.sort_by_key(|(hit, t, seq, k, _)| (*hit, *t as u8, *seq, *k));
+            for (hit, _, _, _, p) in spawned {
+                if holds {
+                    self.scratch.hit_births.push((self.released.len(), hit));
+                }
                 self.release(p);
             }
             // THE HERO GOBLINS' FLAG (card.rs `FlagSpawnsDef`): an untagged unit of a flag form dying with no untagged unit of
@@ -42004,6 +42217,13 @@ impl BattleState {
                 if self.scratch.kamikaze_held.contains(&id) {
                     continue;
                 }
+                // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: off the board, its slot kept to the end of this Reap.
+                if holds {
+                    if self.ents.retire(id) {
+                        self.scratch.retired.push(id);
+                    }
+                    continue;
+                }
                 self.ents.despawn(id);
             }
             all_spectrals.extend(spectrals);
@@ -42051,6 +42271,12 @@ impl BattleState {
         // THE SPECTRALS this tick's dead soldiers left, after the copies (`army_deaths`).
         if !all_spectrals.is_empty() {
             self.army_spectrals(all_spectrals);
+        }
+        // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: every newborn has met them: the dead give up their slots.
+        self.scratch.tick_dead.clear();
+        self.scratch.hit_births.clear();
+        for id in std::mem::take(&mut self.scratch.retired) {
+            self.ents.free_slot(id);
         }
         self.hash.rebuild(&self.ents);
     }
@@ -42160,17 +42386,22 @@ impl BattleState {
         // spawner.SPECTRAL_FIRST_UPDATE = client15535_same_tick: their whole first update now.
         // PLANT (regression) spectral_stands_first_tick: the new arm still stands them on their first tick.
         #[cfg(not(clash_plant = "spectral_stands_first_tick"))]
-        let steps = matches!(self.cfg.calib.spectral_first_update, SpectralFirstUpdate::Client15535SameTick | SpectralFirstUpdate::Client15535SameTickApart);
+        let steps = matches!(self.cfg.calib.spectral_first_update, SpectralFirstUpdate::Client15535SameTick | SpectralFirstUpdate::Client15535SameTickApart | SpectralFirstUpdate::Client16635AllDeadStatic);
         #[cfg(clash_plant = "spectral_stands_first_tick")]
         let steps = false;
         // spawner.SPECTRAL_FIRST_UPDATE = client15535_same_tick_apart: each steps with the tick's other Spectrals hidden.
         // PLANT (regression) spectral_newborns_seen: the new arm's Spectrals meet each other, as client15535_same_tick's.
         #[cfg(not(clash_plant = "spectral_newborns_seen"))]
-        let apart = self.cfg.calib.spectral_first_update == SpectralFirstUpdate::Client15535SameTickApart;
+        let apart = matches!(self.cfg.calib.spectral_first_update, SpectralFirstUpdate::Client15535SameTickApart | SpectralFirstUpdate::Client16635AllDeadStatic);
         #[cfg(clash_plant = "spectral_newborns_seen")]
         let apart = false;
+        // spawner.SPECTRAL_FIRST_UPDATE = client16635_all_dead_static: after every hit of the tick (`dead_cut` past the last), the
+        // tick's other newborns unmet.
+        let all_dead = self.cfg.calib.spectrals_meet_the_dead();
         if steps && !fresh.is_empty() {
-            self.first_update(&fresh, apart, &blockers, &[], false);
+            self.scratch.dead_cut = all_dead.then_some(u32::MAX);
+            self.first_update(&fresh, apart || all_dead, &blockers, &[], all_dead);
+            self.scratch.dead_cut = None;
         }
         let ents = &self.ents;
         self.evo.armies.retain(|m| ents.is_alive(m.id));
@@ -42751,6 +42982,25 @@ impl BattleState {
         #[cfg(clash_plant = "golemite_birth_scan_dropped")]
         let on = false;
         on
+    }
+
+    /// `birth_scan` for this Reap's `members`, under targeting.NEWBORN_FIRST_TARGET = client16635_hit_order those each hit made
+    /// apart (`made_at`: a member, the place of its hit), with the dead of the later hits still standing (`raise_dead`).
+    fn birth_scan_in_order(&mut self, members: &[(usize, Vec2)], made_at: &[(usize, u32)]) {
+        if !self.cfg.calib.newborns_aim_in_hit_order() {
+            self.birth_scan(members);
+            return;
+        }
+        let mut places: Vec<u32> = made_at.iter().filter(|m| members.iter().any(|b| b.0 == m.0)).map(|m| m.1).collect();
+        places.sort_unstable();
+        places.dedup();
+        for at in places {
+            let now: Vec<(usize, Vec2)> = members.iter().copied().filter(|b| made_at.contains(&(b.0, at))).collect();
+            let raised = self.raise_dead(at);
+            self.birth_scan(&now);
+            self.lay_dead(&raised);
+        }
+        self.hash.rebuild(&self.ents);
     }
 
     /// spawner.DEATH_SPAWN_BIRTH_TARGET = client16635_birth_scan: each member (`members`: its index, its ring's death point) takes
@@ -50908,6 +51158,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    already did in this release. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes: SpellMotion::CaptureRoll
 ///    gained pending (serde default empty, skipped and unhashed when empty, written only under the new arm).
+/// 20, unchanged, spawner.FIRST_STEP_DYING_CONTACT and targeting.NEWBORN_FIRST_TARGET = client16635_hit_order,
+///    spawner.SPECTRAL_FIRST_UPDATE = client16635_all_dead_static (RoyaleSim 0.1.73): new arms, no new field and no new state: what
+///    a Reap holds of its dead, and the order of a tick's hits (DamageBuffer's parts and lethal), is gone with the tick.
 /// 20, unchanged, movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE (RoyaleSim 0.1.73): Calib gained spawn_pathfind_surface_avoidance (serde
 ///    default the old arm, from_surface_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, movement.SPAWN_PATHFIND_SURFACE_FACING (RoyaleSim 0.1.73): Calib gained spawn_pathfind_surface_facing (serde

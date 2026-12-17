@@ -107,6 +107,45 @@ pub struct DamageBuffer {
     /// `ice_kills`, which empties it each Resolve). Empty in every saved buffer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub firers: Vec<(EntityId, EntityId)>,
+    /// The parts of this tick in `hits`: (the index the part begins at, the part) (state.rs `tick`, `begin_part`). `resolve`
+    /// orders the tick's hits by them (`hit_order`) and empties the list; empty between ticks.
+    #[serde(skip)]
+    pub parts: Vec<(u32, HitPart)>,
+    /// spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the units this tick's hits killed, each with its lethal hit's
+    /// place in the tick's order (from 1) and the hitpoints it had left before that hit (`resolve`). The same tick's Reap
+    /// empties it.
+    #[serde(skip)]
+    pub lethal: Vec<(EntityId, u32, i32)>,
+}
+
+/// THE PARTS OF A TICK A HIT IS WRITTEN IN, in the order client 16.635 lands them: what waited since the last tick, the attacks
+/// and the dashes' blows, the units' own drains and the buffs' pulses, the runs' hits (a tether's), and the shots and spells.
+/// The engine writes the second before the first two passes' hits (its Status phase runs before its Attack phase).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum HitPart {
+    Waiting,
+    Attacks,
+    Pulses,
+    Runs,
+    Shots,
+}
+
+impl DamageBuffer {
+    /// The hits written from here on belong to `part` (until the next call).
+    pub fn begin_part(&mut self, part: HitPart) {
+        self.parts.push((self.hits.len() as u32, part));
+    }
+
+    /// Where hit `k` of `hits` on a unit made `seq`-th falls in the tick's order: its part, then the order written. In
+    /// `HitPart::Pulses` a unit's own drains (`own`) come before the buffs' pulses, each by the creation order of the unit
+    /// they strike.
+    fn place(&self, k: usize, own: bool, seq: u32) -> (HitPart, bool, u32, usize) {
+        let part = self.parts.iter().rev().find(|(from, _)| *from as usize <= k).map_or(HitPart::Waiting, |p| p.1);
+        match part {
+            HitPart::Pulses => (part, !own, seq, k),
+            _ => (part, false, 0, k),
+        }
+    }
 }
 
 /// Is `firer_card` a Hero Ice Wizard (card.rs `AbilityEffect::IceCube`), whose kills its button reads?
@@ -3962,7 +4001,12 @@ pub fn resolve(
     #[cfg(clash_plant = "shield_takes_the_tick_sum")]
     let each_hit = false;
     let (mut shield_left, mut overflow) = if each_hit { (vec![-1i64; cap], vec![0i64; cap]) } else { (Vec::new(), Vec::new()) };
-    for h in dmg.hits.drain(..) {
+    // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: every hit that lands, with its place in the tick's order
+    // (`DamageBuffer::place`), its victim and its amount, for `lethal_hits`.
+    let ordered = calib.holds_the_dead();
+    let mut landed_hits: Vec<((HitPart, bool, u32, usize), usize, i64)> = Vec::new();
+    let mut hits = std::mem::take(&mut dmg.hits);
+    for (k, h) in hits.drain(..).enumerate() {
         if !ents.is_alive(h.target) || h.amount <= 0 {
             continue;
         }
@@ -4019,6 +4063,9 @@ pub fn resolve(
         let r = damage_reduction_of(ents, cards, calib, tick, h.target.index as usize);
         let t = h.target.index as usize;
         let amount = landed(&h, r, calib.damage_reduction) as i64;
+        if ordered {
+            landed_hits.push((dmg.place(k, h.own, ents.creation_seq[t]), t, amount));
+        }
         if each_hit && ents.shield[t] > 0 {
             if shield_left[t] < 0 {
                 shield_left[t] = ents.shield[t] as i64;
@@ -4032,6 +4079,9 @@ pub fn resolve(
         }
         sums[t] += amount;
     }
+    dmg.hits = hits; // emptied, its room kept
+    dmg.parts.clear();
+    let before: Vec<(i32, i32)> = if ordered && !landed_hits.is_empty() { (0..cap).map(|i| (ents.hp[i], ents.shield[i])).collect() } else { Vec::new() };
     let mut out = ResolveOut::default();
     if each_hit {
         for i in 0..cap {
@@ -4078,6 +4128,33 @@ pub fn resolve(
     for i in 0..cap {
         if ents.alive[i] && ents.hp[i] <= 0 {
             out.deaths.push(ents.id_of(i));
+        }
+    }
+    dmg.lethal = if ordered && !out.deaths.is_empty() { lethal_hits(&mut landed_hits, &out.deaths, &before) } else { Vec::new() };
+    out
+}
+
+/// THE LETHAL HIT OF EACH OF THE TICK'S DEAD (`DamageBuffer::lethal`): `landed` sorted into the tick's order and counted from 1,
+/// each unit of `deaths` is killed by the first hit that leaves it nothing, its shield taking whole every hit up to the one
+/// that breaks it (combat.SHIELD_TICK_SUM = client16402_each_hit). `before` is each slot's hitpoints and shield before the
+/// tick's hits. A unit no hit of the tick took to 0 is left out.
+fn lethal_hits(landed: &mut [((HitPart, bool, u32, usize), usize, i64)], deaths: &[EntityId], before: &[(i32, i32)]) -> Vec<(EntityId, u32, i32)> {
+    landed.sort_unstable_by_key(|h| h.0);
+    let mut out = Vec::new();
+    for id in deaths {
+        let i = id.index as usize;
+        let Some(&(hp, shield)) = before.get(i) else { continue };
+        let (mut hp, mut shield) = (i64::from(hp), i64::from(shield));
+        for (k, (_, _, amount)) in landed.iter().enumerate().filter(|(_, h)| h.1 == i) {
+            if shield > 0 {
+                shield = (shield - amount).max(0);
+                continue;
+            }
+            if hp - amount <= 0 {
+                out.push((*id, k as u32 + 1, hp.max(1) as i32));
+                break;
+            }
+            hp -= amount;
         }
     }
     out

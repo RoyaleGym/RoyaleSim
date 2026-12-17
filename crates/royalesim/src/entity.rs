@@ -1437,6 +1437,26 @@ impl Entities {
         true
     }
 
+    /// Entity `id` leaves the board and keeps its slot and its row: no pass meets it, `is_alive` is false, and no spawn takes the
+    /// slot until `free_slot` gives it up. spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order holds the tick's dead so,
+    /// through the creation-tick updates that still meet them (state.rs `phase_reap`).
+    pub fn retire(&mut self, id: EntityId) -> bool {
+        let on = self.is_alive(id);
+        if on {
+            self.alive[id.index as usize] = false;
+        }
+        on
+    }
+
+    /// Gives up the slot `retire` kept: the rest of `despawn`.
+    pub fn free_slot(&mut self, id: EntityId) {
+        let i = id.index as usize;
+        debug_assert!(self.holds(id) && !self.alive[i], "a slot given up twice, or taken again");
+        self.target[i] = None;
+        self.route[i].clear();
+        self.free.push(id.index);
+    }
+
     /// THE IN-PLACE TRANSFORMATION (state.rs `rebind_unit`): entity `i` takes the new row's columns (`RebindInit`) and
     /// stays the same entity. Every column is on one of three lists, and a column added to `Entities` must join one:
     ///   KEPT, what makes it the same entity: generation, alive, team, level, team_seq, spawn_tick, creation_seq, pos,
