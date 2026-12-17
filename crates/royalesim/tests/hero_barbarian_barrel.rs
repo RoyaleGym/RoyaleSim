@@ -412,6 +412,10 @@ fn pressed_on_a_knight(arm: RerollHoldEnd, loaded: bool) -> (BattleState, Entity
     let (mut s, b) = barbarian_with(|c| {
         c.reroll_hold_end = arm;
         c.card_table = royalesim::state::CardTable::Client160635007Nov03; // tests/common `under_16635`
+        if arm == RerollHoldEnd::HeldToLanding {
+            // the arm of before ran beside a cast that searched on (targeting.KEEP_TARGET_CAST_SEARCH)
+            c.keep_target_cast_search = royalesim::state::KeepTargetCastSearch::Searches;
+        }
     });
     let (at, kn_at) = (n(3500, 9500), n(3500, 10700));
     let kn = s.scenario_spawn_now(Team::Red, "Knight", kn_at, Some(5000)).expect("the Knight");

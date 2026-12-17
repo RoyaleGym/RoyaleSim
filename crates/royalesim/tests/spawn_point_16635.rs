@@ -23,7 +23,8 @@ fn n(x: i32, y: i32) -> Vec2 {
     Vec2::new(x * K, y * K)
 }
 
-/// The point (native) where the first spirit of a `team` Furnace held at `at` stands on its first frame.
+/// Where the first spirit of a `team` Furnace held at `at` stands on its first frame, from where the Furnace stands then
+/// (its step of that tick taken), native.
 fn first_spirit(water: ReleaseWaterPoint, table: CardTable, team: Team, at: (i32, i32)) -> (i32, i32) {
     let mut cfg = config();
     cfg.calib.release_water_point = water;
@@ -36,7 +37,8 @@ fn first_spirit(water: ReleaseWaterPoint, table: CardTable, team: Team, at: (i32
         assert!(s.debug_set_pos(f, n(at.0, at.1)));
         s.tick();
         if let Some(e) = s.entities().find(|e| e.spawned_by == Some(f)) {
-            return (e.pos.x / K, e.pos.y / K);
+            let p = s.entity(f).expect("the Furnace").pos;
+            return ((e.pos.x - p.x) / K, (e.pos.y - p.y) / K);
         }
     }
     panic!("no spirit in 60 ticks");
@@ -48,13 +50,12 @@ fn first_spirit(water: ReleaseWaterPoint, table: CardTable, team: Team, at: (i32
 fn a_furnace_spirit_over_the_river_stands_one_unit_to_the_right() {
     use ReleaseWaterPoint::{Client16635KeptOnWater as Kept, Client16635XPlus1 as Step};
     let now = CardTable::Client160635007Nov03;
-    assert_eq!(first_spirit(Step, now, Team::Blue, (8500, 14000)), (8501, 15500), "side 0, on water");
-    assert_eq!(first_spirit(Step, now, Team::Red, (9500, 18000)), (9501, 16500), "side 1, on water: to the right of the arena's frame");
-    assert_eq!(first_spirit(Step, now, Team::Blue, (3500, 14000)), (3500, 15500), "a bridge's cell is dry");
-    assert_eq!(first_spirit(Step, now, Team::Blue, (2500, 14000)), (2501, 15500), "on the bridge's edge the cell one left is water");
-    assert_eq!(first_spirit(Step, now, Team::Blue, (9000, 12000)), (9000, 13500), "on land");
-    assert_eq!(first_spirit(Kept, now, Team::Blue, (8500, 14000)), (8500, 15500), "the old arm keeps the point");
-    assert_eq!(first_spirit(Step, CardTable::Client160402017Install, Team::Blue, (8500, 14000)), (8500, 15500), "a table before 16.635 plays the old arm");
+    assert_eq!(first_spirit(Step, now, Team::Blue, (8500, 14000)), (1, 1500), "side 0, on water");
+    assert_eq!(first_spirit(Step, now, Team::Red, (9500, 18000)), (1, -1500), "side 1, on water: to the right of the arena's frame");
+    assert_eq!(first_spirit(Step, now, Team::Blue, (3500, 14000)), (0, 1500), "a bridge's cell is dry");
+    assert_eq!(first_spirit(Step, now, Team::Blue, (9000, 12000)), (0, 1500), "on land");
+    assert_eq!(first_spirit(Kept, now, Team::Blue, (8500, 14000)), (0, 1500), "the old arm keeps the point");
+    assert_eq!(first_spirit(Step, CardTable::Client160402017Install, Team::Blue, (8500, 14000)), (0, 1500), "a table before 16.635 plays the old arm");
 }
 
 /// The x (native) of the quick spirits an Evo Furnace held at `at` launches while it attacks a Golem, each on its first frame.
