@@ -563,12 +563,16 @@ fn pending_holders(table: royalesim::state::CardTable, arm: royalesim::state::Dr
 #[test]
 fn a_shot_that_will_take_it_over_its_line_loses_the_building_its_holders_two_ticks_after_the_launch() {
     use royalesim::state::{CardTable, DrillPendingLine as P};
-    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006, CardTable::Client172612006Dec07] {
         let new = pending_holders(table, P::Client172612006PendingDamageToo);
         assert_eq!(new, [(true, true, true, true), (true, true, true, true), (false, false, true, true)], "{table:?}: on L, L + 1 and L + 2");
         assert_eq!(pending_holders(table, P::HitpointsAlone), [(true, true, true, true); 3], "hitpoints_alone");
     }
-    assert_eq!(pending_holders(CardTable::Client160635007Nov03, P::Client172612006PendingDamageToo), [(true, true, true, true); 3], "the 16.635 table");
-    assert_eq!(royalesim::state::Calib::shipped().drill_pending_line, P::HitpointsAlone);
+    let mut c = royalesim::state::Calib::shipped();
+    assert!(c.drill_pending_line == P::Client172612006PendingDamageToo && c.drill_reads_pending(), "the shipped arm");
+    for older in [CardTable::Client15535, CardTable::Client160402017Install] {
+        c.card_table = older;
+        assert!(!c.drill_reads_pending(), "{older:?} plays it as hitpoints_alone");
+    }
     assert_eq!(P::from_calibration_name("client172612006_pending_damage_too"), Some(P::Client172612006PendingDamageToo));
 }

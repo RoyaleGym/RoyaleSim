@@ -52,7 +52,7 @@ const BEHIND: (i32, i32) = (3000, 23000);
 /// (1) Plant: sight_clip_takes_buildings.
 #[test]
 fn a_knight_walks_on_past_a_building_5543_behind_it() {
-    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006, CardTable::Client172612006Dec07] {
         assert!(!takes(table, NEW, Team::Red, "Knight", KNIGHT, BEHIND), "{table:?}");
         assert!(takes(table, OLD, Team::Red, "Knight", KNIGHT, BEHIND), "troops_only: the engine's Knight turns back");
     }
@@ -69,8 +69,13 @@ fn a_building_nearer_behind_or_as_far_ahead_is_taken() {
 
 /// (3)
 #[test]
-fn on_the_16635_table_the_arm_plays_as_troops_only_which_the_ledger_ships() {
-    assert!(takes(CardTable::Client160635007Nov03, NEW, Team::Red, "Knight", KNIGHT, BEHIND));
-    assert_eq!(Calib::shipped().sight_clip_behind, OLD);
+fn the_ledger_ships_the_arm_and_the_older_tables_play_it_as_troops_only() {
+    let mut c = Calib::shipped();
+    assert_eq!(c.sight_clip_behind, NEW);
+    assert!(c.sight_clips_buildings());
+    for older in [CardTable::Client15535, CardTable::Client160402017Install] {
+        c.card_table = older;
+        assert!(!c.sight_clips_buildings(), "{older:?}");
+    }
     assert_eq!(SightClipBehind::from_calibration_name("client172612006_buildings_too"), Some(NEW));
 }

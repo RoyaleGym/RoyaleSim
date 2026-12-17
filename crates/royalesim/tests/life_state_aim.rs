@@ -25,13 +25,13 @@
 //!   9. the same key: a hut zapped while it sleeps runs a whole interval out before it can spawn again; kept: it wakes at
 //!      once for an enemy set down after the stun.
 //!
-//! spawner.LIFE_STATE_AIM_FILTER = client172612006_acquirable (the 17.456 tables; state.rs `life_waker_edge`), on recorded
+//! spawner.LIFE_STATE_AIM_FILTER = client172612006_acquirable (the tables of client 16.635 and newer; state.rs `life_waker_edge`), on recorded
 //! scenes of client 17.456 (the ledger has the counts): a hut counts no enemy an attacker could not take.
 //!   5. a hut on (7500, 9500) whose aim, a Battle Ram, dies: its two Barbarians stand nearer than a Bandit on (3823, 12207);
 //!      the client's next waves are the Bandit's, one of them on (6836, 10498); under every_enemy they are a Barbarian's;
 //!   6. a Royal Ghost that has struck nothing, alone in reach, wakes no hut; a Knight walked in farther off does, and the wave
 //!      is his; under every_enemy the first look's wave is the Ghost's;
-//!   7. on the 16.635 table the arm plays as every_enemy, and the ledger ships every_enemy.
+//!   7. the ledger ships the new arm (RoyaleSim 0.1.73), and the older tables play it as every_enemy.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test life_state_aim`):
 //!   * `life_first_look_post_move` -- the new arm reads the post-move position too: (1) goes red.
@@ -281,8 +281,8 @@ fn after_the_ram(table: CardTable, arm: LifeStateAimFilter) -> (BattleState, Vec
 
 /// (5) Plant: life_aim_takes_newborn.
 #[test]
-fn a_hut_passes_over_the_units_its_dead_aim_left_on_the_17456_tables() {
-    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+fn a_hut_passes_over_the_units_its_dead_aim_left() {
+    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006, CardTable::Client172612006Dec07] {
         let (s, waves) = after_the_ram(table, LifeStateAimFilter::Client172612006Acquirable);
         let hut = (i64::from(RAM_HUT.0), i64::from(RAM_HUT.1));
         let client = candidates(&s, hut, (i64::from(BANDIT.0), i64::from(BANDIT.1)));
@@ -317,19 +317,21 @@ fn an_invisible_enemy_neither_wakes_the_hut_nor_is_its_aim() {
 
 /// (7)
 #[test]
-fn on_the_16635_table_the_filter_plays_as_every_enemy() {
-    let t16 = CardTable::Client160635007Nov03;
-    let (_, new) = after_the_ram(t16, LifeStateAimFilter::Client172612006Acquirable);
-    let (_, old) = after_the_ram(t16, LifeStateAimFilter::EveryEnemy);
-    let key = |w: &[Wave]| w.iter().map(|w| (w.k, w.at)).collect::<Vec<_>>();
-    assert_eq!(key(&new), key(&old));
-    assert_eq!(Calib::shipped().life_state_aim_filter, LifeStateAimFilter::EveryEnemy);
+fn the_ledger_ships_the_filter_and_the_older_tables_play_it_as_every_enemy() {
+    let mut c = Calib::shipped();
+    assert_eq!(c.life_state_aim_filter, LifeStateAimFilter::Client172612006Acquirable);
+    assert!(c.life_aim_acquirable_only());
+    for older in [CardTable::Client15535, CardTable::Client160402017Install] {
+        c.card_table = older;
+        assert!(!c.life_aim_acquirable_only(), "{older:?}");
+    }
     assert_eq!(LifeStateAimFilter::from_calibration_name("client172612006_acquirable"), Some(LifeStateAimFilter::Client172612006Acquirable));
 }
 
 fn held_hut(arm: LifeStateAimOnHold) -> BattleConfig {
     let mut cfg = with_arms(LifeStateFirstLookAim::PostMove, LifeStateAimRepick::OnAimLost);
     cfg.calib.life_state_aim_on_hold = arm;
+    under_16635(&mut cfg);
     cfg
 }
 
@@ -397,5 +399,5 @@ fn a_hut_stunned_asleep_runs_an_interval_out_before_it_wakes() {
 fn the_hold_arms_are_read_by_their_ledger_names() {
     assert_eq!(LifeStateAimOnHold::from_calibration_name("client172612006_lost"), Some(LifeStateAimOnHold::Client172612006Lost));
     assert_eq!(LifeStateAimOnHold::from_calibration_name("kept"), Some(LifeStateAimOnHold::Kept));
-    assert_eq!(Calib::shipped().life_state_aim_on_hold, LifeStateAimOnHold::Kept);
+    assert_eq!(Calib::shipped().life_state_aim_on_hold, LifeStateAimOnHold::Client172612006Lost);
 }

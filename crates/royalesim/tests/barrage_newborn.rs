@@ -148,15 +148,15 @@ fn the_shipped_arm_reaches_the_newborn() {
 /// (3): the ledger's own names, and the shipped value untouched. A flip of spells.BARRAGE_LANDING_PHASE's shipped value
 /// moves the shipped-value pin below with it.
 #[test]
-fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
+fn the_arm_reads_by_its_ledger_name_and_the_ledger_ships_it() {
     assert_eq!(
         BarrageLandingPhase::from_calibration_name("client172612006_newborn_unseen"),
         Some(BarrageLandingPhase::Client172612006NewbornUnseen)
     );
     assert_eq!(
         royalesim::state::Calib::shipped().barrage_landing_phase,
-        BarrageLandingPhase::Client16635BeforeAttack,
-        "the shipped value is client16635_before_attack; the candidate is selectable by override alone"
+        BarrageLandingPhase::Client172612006NewbornUnseen,
+        "the shipped value since RoyaleSim 0.1.73"
     );
     let o: std::collections::BTreeMap<String, String> =
         [("spells.BARRAGE_LANDING_PHASE".to_string(), "\"client172612006_newborn_unseen\"".to_string())].into_iter().collect();

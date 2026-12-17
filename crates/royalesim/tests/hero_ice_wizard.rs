@@ -969,6 +969,7 @@ fn let_go(arm: IceReleaseWalk, gat: (i32, i32), kill_giant: bool) -> (Vec<Vec2>,
         c.calib.ice_release_attack = IceReleaseAttack::Client16635AttackNextTick;
         c.calib.ice_release_target = IceReleaseTarget::Client16635TargetNextTick;
         c.calib.ice_release_walk = arm;
+        under_16635(c);
     });
     let (kat, gat) = (n(AT.0, AT.1 + 4000), n(gat.0, gat.1));
     let knight = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight");
@@ -1028,12 +1029,11 @@ fn under_client16635_route_kept_a_let_go_knight_walks_its_held_route() {
 
 /// Since parity r98 for clients 16.402 and 16.635.
 #[test]
-fn the_shipped_arm_is_client16635_route_kept() {
+fn the_shipped_arm_is_client16635_route_kept_fliers_too() {
     assert_eq!(
         royalesim::state::Calib::shipped().ice_release_walk,
-        royalesim::state::IceReleaseWalk::Client16635RouteKept
+        royalesim::state::IceReleaseWalk::Client16635RouteKeptFliersToo
     );
-    assert_eq!(config().calib.ice_release_walk, royalesim::state::IceReleaseWalk::Client16635RouteKept);
 }
 
 /// Per tick: (tick, a unit's point, an i32 column of it).
@@ -1274,6 +1274,7 @@ fn released_load(arm: IceReleaseLoadTimer) -> (u32, ClockRows) {
         c.calib.ice_release_attack = IceReleaseAttack::Client16635AttackNextTick;
         c.calib.ice_release_target = IceReleaseTarget::Client16635TargetNextTick;
         c.calib.ice_release_load_timer = arm;
+        under_16635(c);
     });
     let (kat, gat) = (n(AT.0, AT.1 + 4000), n(AT.0, AT.1 + 3000));
     let knight = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight");
@@ -1450,13 +1451,11 @@ fn under_client16635_held_next_tick_a_let_go_witch_keeps_her_spawn_clock_on_the_
     assert_eq!(ms0 - clocks_on(&new, g + 1).0, step, "client16635_held_next_tick: her clock steps on G + 1 at the let-go slow's rate");
 }
 
-/// status.ICE_RELEASE_LOAD_TIMER and spawner.ICE_RELEASE_SPAWNER ship at runs (client16635_held_next_tick is a candidate
-/// until scored).
+/// status.ICE_RELEASE_LOAD_TIMER ships at client16635_held_next_tick (RoyaleSim 0.1.73), spawner.ICE_RELEASE_SPAWNER at runs.
 #[test]
-fn the_shipped_arm_is_runs() {
+fn the_shipped_arms_hold_the_load_timer_and_run_the_spawner() {
     let c = royalesim::state::Calib::shipped();
-    assert_eq!((c.ice_release_load_timer, c.ice_release_spawner), (IceReleaseLoadTimer::Runs, IceReleaseSpawner::Runs));
-    assert_eq!(config().calib.ice_release_load_timer, IceReleaseLoadTimer::Runs);
+    assert_eq!((c.ice_release_load_timer, c.ice_release_spawner), (IceReleaseLoadTimer::Client16635HeldNextTick, IceReleaseSpawner::Runs));
     assert_eq!(config().calib.ice_release_spawner, IceReleaseSpawner::Runs);
 }
 

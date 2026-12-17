@@ -47,6 +47,7 @@ fn state(turn: FanAimTurn, hits: CollisionHits) -> BattleState {
     cfg.tower_level = [11, 11];
     cfg.calib.fan_aim_turn = turn;
     cfg.calib.collision_hits = hits;
+    under_16635(&mut cfg);
     let mut s = BattleState::try_new(0, cfg).expect("the decks load");
     past_deploy_lockout(&mut s);
     s
@@ -133,9 +134,8 @@ fn the_shipped_arm_is_client16635_table_turn() {
     assert_eq!(config().calib.fan_aim_turn, royalesim::state::FanAimTurn::Client16635TableTurn);
 }
 
-/// (4) combat.COLLISION_HITS ships at every_unit_in_reach (client16635_first_unit is a candidate until scored).
+/// (4) combat.COLLISION_HITS ships at client16635_first_unit (RoyaleSim 0.1.73).
 #[test]
-fn the_shipped_arm_is_every_unit_in_reach() {
-    assert_eq!(Calib::shipped().collision_hits, CollisionHits::EveryUnitInReach);
-    assert_eq!(config().calib.collision_hits, CollisionHits::EveryUnitInReach);
+fn the_shipped_arm_is_client16635_first_unit() {
+    assert_eq!(Calib::shipped().collision_hits, CollisionHits::Client16635FirstUnit);
 }

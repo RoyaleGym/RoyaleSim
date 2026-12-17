@@ -226,10 +226,9 @@ fn under_client16635_one_more_chase_step_her_step_walks_her_route_to_the_goal_ce
 
 /// Since parity r99 for clients 16.402 and 16.635 (stands before it; client 15.535.29 keeps stands).
 #[test]
-fn the_shipped_arm_is_client16635_one_more_step() {
+fn the_shipped_arm_is_client16635_one_more_chase_step() {
     assert_eq!(
         royalesim::state::Calib::shipped().spin_reach_step,
-        royalesim::state::SpinReachStep::Client16635OneMoreStep
+        royalesim::state::SpinReachStep::Client16635OneMoreChaseStep
     );
-    assert_eq!(config().calib.spin_reach_step, royalesim::state::SpinReachStep::Client16635OneMoreStep);
 }

@@ -29,6 +29,7 @@ const EMISSION: (i32, i32) = (9000, 9500);
 fn arms(mut cfg: BattleConfig, seen: FirstStepDying, contact: FirstStepDyingContact) -> BattleConfig {
     cfg.calib.first_step_dying = seen;
     cfg.calib.first_step_dying_contact = contact;
+    under_16635(&mut cfg);
     cfg
 }
 
@@ -154,6 +155,7 @@ fn under_client172612006_reap_dead_push_only_the_reaps_dead_push() {
 }
 
 #[test]
-fn the_shipped_value_is_client15535_avoidance_only() {
-    assert_eq!(Calib::shipped().first_step_dying_contact, FirstStepDyingContact::Client15535AvoidanceOnly);
+fn the_shipped_value_is_client16635_hit_order() {
+    // what it does: tests/births_in_hit_order.rs
+    assert_eq!(Calib::shipped().first_step_dying_contact, FirstStepDyingContact::Client16635HitOrder);
 }

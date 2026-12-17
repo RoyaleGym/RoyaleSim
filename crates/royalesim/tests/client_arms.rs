@@ -18,18 +18,17 @@
 //!      client172612006_made_next_tick, status.LEVEL_SET_HEAL_ORDER = client172612006_rescale_then_heal,
 //!      targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started_buildings_too, spawner.SPAWNED_FIRST_STEP =
 //!      client172612006_births_unseen, and those of 0.1.72 after them in `MEASURED`) and the heroes' (RoyaleSim 0.1.72:
-//!      `HEROES`, client_arms.rs `CLIENT_17456_HEROES`), each shipped at its older value, and the shipped ledger (the 16.635
-//!      client's, "16.635"'s empty overrides) keeps the shipped value of every one of the keys, which for
-//!      combat.STRAIGHT_SHOT_RANGE_END is the same client172612006_spark_aim_tested since RoyaleSim 0.1.72 (the ledger
-//!      ships it for the 16.635 client too);
+//!      `HEROES`, client_arms.rs `CLIENT_17456_HEROES`). The shipped ledger (the 16.635 client's, "16.635"'s empty overrides)
+//!      ships most of them itself since RoyaleSim 0.1.73 (combat.STRAIGHT_SHOT_RANGE_END's since 0.1.72), as recorded 16.635
+//!      battles read them; `LEDGER_KEEPS` lists the eleven it keeps at another value;
 //!      spells.BARRAGE_DROP_LAG, measured on the same client but read by the 17.456.261210 content alone, is no arm:
 //!      the ledger ships the client's one_update (RoyaleSim 0.1.71), so every setup runs it and no client's overrides
 //!      name it; so it is with placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = client16635_can_place_on_buildings, the 16.635
 //!      client's (RoyaleSim 0.1.72), which both 17.456 setups take from the ledger;
-//!   7. the arms that read the table act under both 17.456 setups and under neither the 16.635 setup nor the 16.635
-//!      table with the arms forced on: a made object's lag of one tick (Calib::made_clock_lag), the level set's order
-//!      (level_set_rescales_first), the hold's cycle test (troop_hold_needs_hit_started) and the hidden births
-//!      (first_update_hides_births), and 0.1.72's eight (`gated_0172`).
+//!   7. the arms that read the table act under both 17.456 setups. Two of them act under neither the 16.635 setup nor the
+//!      16.635 table with the arms forced on: a made object's lag of one tick (Calib::made_clock_lag) and the level set's
+//!      order (level_set_rescales_first). The others act on the 16.635 table too (RoyaleSim 0.1.73): the hold's cycle test
+//!      (troop_hold_needs_hit_started), the hidden births (first_update_hides_births) and the eight of `gated_0172`.
 //!
 //! PLANTS: client17456_heroes_arms_dropped (client_arms.rs `client_overrides`: they leave the heroes' keys out) turns 4, 5 and 6
 //! red; client17456_measured_arms_dropped (client_arms.rs `client_overrides`: the 17.456 overrides leave the
@@ -83,32 +82,47 @@ const MEASURED: [(&str, &str); 28] = [
     ("collision.STUNNED_DASHER_AVOIDANCE", "\"client172612006_scans_from_second_held_tick\""),
 ];
 
-/// The heroes' keys measured on client 17.456 (RoyaleSim 0.1.72), each with its arm and the value the ledger ships, written
-/// out here for the same reason.
-const HEROES: [(&str, &str, &str); 16] = [
-    ("status.ARC_PULL_CLOCK", "\"client172612006_first_step_on_start\"", "claim_first_update_first_step_after_start"),
-    ("status.ARC_PULL_LANDING", "\"client172612006_even_ring_by_claim\"", "ring_toward_start"),
-    ("collision.ARC_PULL_CONTACT", "\"client172612006_out_through_landing_plus_1\"", "as_stunned"),
-    ("targeting.KEEP_TARGET_CAST_SEARCH", "\"client172612006_no_search\"", "searches"),
-    ("formation.EXPLICIT_OFFSETS_FRAME", "\"client172612006_left_lane_x_mirror_both_seats\"", "owner_frame_negated_side1_left_lane_x_mirror"),
-    ("status.SQUAD_MEMBER_CAST", "\"client172612006_next_tick\"", "press_path"),
-    ("spells.ATTACHED_AREA_TIMING", "\"client172612006_every_tick_too\"", "client16402_offsetless_first_update"),
-    ("combat.SIEGE_ENTRY_PICK", "\"client172612006_again_on_new_target\"", "at_swing_start"),
-    ("status.LEVEL_SET_PHASE", "\"client16635_after_hits\"", "status_phase"),
-    ("status.DAMAGE_MULTIPLIER_LAST_TICK", "\"client172612006_off\"", "counts"),
-    ("combat.SURGE_END_WITHOUT_RECOVERY", "\"client172612006_swing_kept\"", "swing_dropped"),
-    ("combat.WARP_WALK_STEP", "\"client172612006_ordinary_walk\"", "client16402_walk_to_scanned_target"),
-    ("combat.WARP_RETURN_FREE", "\"client172612006_ordinary_walk\"", "held"),
-    ("combat.WARP_RETURN_START", "\"client172612006_tick_later\"", "client16402_next_tick"),
-    ("status.HIT_STUN_PRESS_START", "\"client172612006_before_the_hold\"", "waits_for_the_hold"),
-    ("combat.SPIN_GUARD_START", "\"client172612006_on_pick\"", "with_spin"),
+/// The heroes' keys measured on client 17.456 (RoyaleSim 0.1.72), each with its arm, written out here for the same reason.
+const HEROES: [(&str, &str); 16] = [
+    ("status.ARC_PULL_CLOCK", "\"client172612006_first_step_on_start\""),
+    ("status.ARC_PULL_LANDING", "\"client172612006_even_ring_by_claim\""),
+    ("collision.ARC_PULL_CONTACT", "\"client172612006_out_through_landing_plus_1\""),
+    ("targeting.KEEP_TARGET_CAST_SEARCH", "\"client172612006_no_search\""),
+    ("formation.EXPLICIT_OFFSETS_FRAME", "\"client172612006_left_lane_x_mirror_both_seats\""),
+    ("status.SQUAD_MEMBER_CAST", "\"client172612006_next_tick\""),
+    ("spells.ATTACHED_AREA_TIMING", "\"client172612006_every_tick_too\""),
+    ("combat.SIEGE_ENTRY_PICK", "\"client172612006_again_on_new_target\""),
+    ("status.LEVEL_SET_PHASE", "\"client16635_after_hits\""),
+    ("status.DAMAGE_MULTIPLIER_LAST_TICK", "\"client172612006_off\""),
+    ("combat.SURGE_END_WITHOUT_RECOVERY", "\"client172612006_swing_kept\""),
+    ("combat.WARP_WALK_STEP", "\"client172612006_ordinary_walk\""),
+    ("combat.WARP_RETURN_FREE", "\"client172612006_ordinary_walk\""),
+    ("combat.WARP_RETURN_START", "\"client172612006_tick_later\""),
+    ("status.HIT_STUN_PRESS_START", "\"client172612006_before_the_hold\""),
+    ("combat.SPIN_GUARD_START", "\"client172612006_on_pick\""),
+];
+
+/// The keys of both lists the ledger ships at another value (RoyaleSim 0.1.73), and that value: read another way on recorded
+/// 16.635 battles, or met by no 16.635 card.
+const LEDGER_KEEPS: [(&str, &str); 11] = [
+    ("actions.SUB_TICK_DELAY_ROUNDING", "floor_from_creation"),
+    ("status.LEVEL_SET_HEAL_ORDER", "heal_then_rescale"),
+    ("knockback.CREATION_KNOCK_BODY", "start_point"),
+    ("status.ARC_PULL_CLOCK", "claim_first_update_first_step_after_start"),
+    ("status.ARC_PULL_LANDING", "ring_toward_start"),
+    ("collision.ARC_PULL_CONTACT", "as_stunned"),
+    ("formation.EXPLICIT_OFFSETS_FRAME", "owner_frame_negated_side1_left_lane_x_mirror"),
+    ("status.SQUAD_MEMBER_CAST", "press_path"),
+    ("combat.SURGE_END_WITHOUT_RECOVERY", "swing_dropped"),
+    ("combat.WARP_RETURN_START", "client16402_next_tick"),
+    ("combat.SPIN_GUARD_START", "with_spin"),
 ];
 
 /// A 17.456 setup's table and pulse arm, then the measured arms and the heroes'.
 fn setup(table: &'static str) -> Vec<(&'static str, &'static str)> {
     let mut want = vec![("cards.CARD_TABLE", table), ("status.BUFF_PULSE_AMOUNT", "\"per_pulse\"")];
     want.extend(MEASURED);
-    want.extend(HEROES.map(|(k, v, _)| (k, v)));
+    want.extend(HEROES);
     want
 }
 
@@ -195,7 +209,7 @@ fn an_unknown_client_is_refused_naming_the_known_one() {
 
 /// (6)
 #[test]
-fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_keeps_its_own() {
+fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships_what_16635_shares() {
     for (name, table) in SETUPS_17456 {
         let o = client_overrides(name).expect(name);
         let calib = Calib::shipped_with_overrides(&o).unwrap_or_else(|e| panic!("{name}: {e}")).0;
@@ -239,7 +253,7 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_keeps
         assert_eq!(calib.spell_as_deploy_no_deploy_cells, SpellAsDeployNoDeployCells::Client16635CanPlaceOnBuildings, "{name}");
         assert!(calib.spell_no_deploy_cells_open() && calib.spark_aim_tested(), "{name}: the arms gated on client 16.635's tables act here too");
         assert!(!o.contains_key("placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS"), "{name}: {o:?}");
-        // The heroes' arms: each on, none of them the ledger's.
+        // The heroes' arms: each on.
         assert_eq!(calib.arc_pull_clock, ArcPullClock::Client172612006FirstStepOnStart, "{name}");
         assert_eq!(calib.arc_pull_landing, ArcPullLanding::Client172612006EvenRingByClaim, "{name}");
         assert_eq!(calib.arc_pull_contact, ArcPullContact::Client172612006OutThroughLandingPlus1, "{name}");
@@ -259,44 +273,33 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_keeps
     }
     let text = royalesim::py::EMBEDDED_CALIBRATION_JSON;
     let shipped: serde_json::Value = serde_json::from_str(text).expect("the ledger is JSON");
-    for (key, arm, old) in HEROES {
+    for (key, arm) in MEASURED.into_iter().chain(HEROES) {
         let (section, name) = key.split_once('.').expect("section.KEY");
-        assert_eq!(shipped[section][name]["value"], old, "{key}: the shipped value");
+        let want = LEDGER_KEEPS.iter().find(|(k, _)| *k == key).map_or(arm.trim_matches('"'), |(_, v)| *v);
+        assert_eq!(shipped[section][name]["value"], want, "{key}: the shipped value");
         let candidates = shipped[section][name]["candidates"].as_array().expect("its candidates");
         assert!(candidates.iter().any(|c| c == arm.trim_matches('"')), "{key}: {arm} is a candidate: {candidates:?}");
     }
     let ledger = client_overrides("16.635").expect("16.635");
     for calib in [Calib::shipped(), Calib::shipped_with_overrides(&ledger).expect("16.635").0] {
         assert_eq!(calib.card_table, CardTable::Client160635007Nov03);
-        assert_eq!(calib.lost_target_shot, LostTargetShot::Client16402PointFirstAttackFires);
-        // Shipped since RoyaleSim 0.1.72, both measured on recorded 16.635 battles.
+        // Shipped since RoyaleSim 0.1.72 and 0.1.73, read on recorded 16.635 battles; the values are in `LEDGER_KEEPS`.
         assert_eq!(calib.straight_shot_range_end, StraightShotRangeEnd::Client172612006SparkAimTested);
         assert_eq!(calib.spell_as_deploy_no_deploy_cells, SpellAsDeployNoDeployCells::Client16635CanPlaceOnBuildings);
         assert!(calib.spell_no_deploy_cells_open() && calib.spark_aim_tested());
-        assert_eq!(calib.barrage_landing_phase, BarrageLandingPhase::Client16635BeforeAttack);
-        assert_eq!(calib.scheduled_unit_first_update, ScheduledUnitFirstUpdate::ClientCreationTick);
-        assert_eq!(calib.retarget_wait_while_held, RetargetWaitWhileHeld::Client16402FirstHeldCounts);
+        assert_eq!(calib.lost_target_shot, LostTargetShot::Client172612006KeptPoint);
+        assert_eq!(calib.projectile_hold_scope, ProjectileHoldScope::Client172612006HitStartedBuildingsToo);
         assert_eq!(calib.sub_tick_delay_rounding, SubTickDelayRounding::FloorFromCreation);
         assert_eq!(calib.level_set_heal_order, LevelSetHealOrder::HealThenRescale);
-        assert_eq!(calib.level_set_phase, LevelSetPhase::StatusPhase);
-        assert_eq!(calib.projectile_hold_scope, ProjectileHoldScope::ClientTroopInAttack);
-        assert_eq!(calib.spawned_first_step, SpawnedFirstStep::SameTick);
-        assert_eq!(calib.cage_captive_drag, CageCaptiveDrag::PinnedFittedShares);
-        assert_eq!(calib.dash_stand_knock, DashStandKnock::StandEnds);
-        assert_eq!(calib.capture_roll_strikes, CaptureRollStrikes::Client16402RollingStrikes);
-        assert_eq!(calib.life_state_aim_filter, LifeStateAimFilter::EveryEnemy);
-        assert_eq!(calib.death_ring_direction, DeathRingDirection::Client15535Facing);
-        assert_eq!(calib.newborn_first_target, NewbornFirstTarget::Client15535TickSurvivors);
-        assert_eq!(calib.troop_splash_building_reach, TroopSplashBuildingReach::Disc);
-        assert_eq!(calib.hit_started_flag, HitStartedFlag::ProgressAlone);
-        assert_eq!(calib.sight_clip_behind, SightClipBehind::TroopsOnly);
-        assert_eq!(calib.drill_pending_line, DrillPendingLine::HitpointsAlone);
+        assert_eq!(calib.creation_knock_body, CreationKnockBody::StartPoint);
+        assert_eq!(calib.warp_return_start, WarpReturnStart::Client16402NextTick);
+        assert_eq!(calib.spin_guard_start, SpinGuardStart::WithSpin);
         // Shipped since RoyaleSim 0.1.71: the 17.456 client's lag, which only its 17.456.261210 content reads.
         assert_eq!(calib.barrage_drop_lag, BarrageDropLag::OneUpdate);
     }
 }
 
-/// The 0.1.72 arms that read the table, as the engine asks for them.
+/// The 0.1.72 arms that read the table, as the engine asks for them. All act on the 16.635 table too.
 fn gated_0172(c: &Calib) -> [bool; 8] {
     [
         c.building_hold_needs_hit_started(),
@@ -312,7 +315,7 @@ fn gated_0172(c: &Calib) -> [bool; 8] {
 
 /// (7) Plants: client17456_measured_arms_dropped, client17456_season90_table_left_out.
 #[test]
-fn the_table_gated_arms_act_under_both_17456_setups_and_not_on_the_16635_table() {
+fn the_table_gated_arms_act_under_both_17456_setups_and_all_but_two_on_the_16635_table() {
     for (name, table) in SETUPS_17456 {
         let calib = Calib::shipped_with_overrides(&client_overrides(name).expect(name)).expect(name).0;
         assert_eq!(calib.card_table, table, "{name}");
@@ -323,14 +326,14 @@ fn the_table_gated_arms_act_under_both_17456_setups_and_not_on_the_16635_table()
         assert!(calib.first_update_hides_births(), "{name}: a newborn's first update leaves the tick's births out");
         assert_eq!(gated_0172(&calib), [true; 8], "{name}");
     }
-    // The 16.635 setup: the shipped arms, and nothing turns.
+    // The 16.635 setup: the shipped arms, all but the made object's lag and the level set's order.
     let c16 = Calib::shipped_with_overrides(&client_overrides("16.635").expect("16.635")).expect("16.635").0;
     assert_eq!(c16.made_clock_lag(), 0);
     assert!(!c16.level_set_rescales_first());
-    assert!(!c16.troop_hold_needs_hit_started());
-    assert!(!c16.first_update_hides_births());
-    assert_eq!(gated_0172(&c16), [false; 8], "the 16.635 setup");
-    // The arms forced on the 16.635 table: the table-gated ones still do not turn there.
+    assert!(c16.troop_hold_needs_hit_started());
+    assert!(c16.first_update_hides_births());
+    assert_eq!(gated_0172(&c16), [true; 8], "the 16.635 setup");
+    // The arms forced on the 16.635 table: those two still do not turn there.
     let mut forced = client_overrides("17.456").expect("17.456");
     forced.insert("cards.CARD_TABLE".to_string(), "\"client160635007_20261103\"".to_string());
     let c = Calib::shipped_with_overrides(&forced).expect("the arms on the 16.635 table").0;
@@ -338,7 +341,6 @@ fn the_table_gated_arms_act_under_both_17456_setups_and_not_on_the_16635_table()
     assert_eq!(c.sub_tick_delay_rounding, SubTickDelayRounding::Client172612006MadeNextTick, "the arms are on");
     assert_eq!(c.made_clock_lag(), 0, "the 16.635 table: no lag");
     assert!(!c.level_set_rescales_first(), "the 16.635 table: the old order");
-    assert!(!c.troop_hold_needs_hit_started(), "the 16.635 table: the hold as client_troop_in_attack");
-    assert!(!c.first_update_hides_births(), "the 16.635 table: the births met");
-    assert_eq!(gated_0172(&c), [false; 8], "the 16.635 table: 0.1.72's gated arms as the old ones");
+    assert!(c.troop_hold_needs_hit_started() && c.first_update_hides_births(), "the 16.635 table");
+    assert_eq!(gated_0172(&c), [true; 8], "the 16.635 table");
 }

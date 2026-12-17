@@ -196,5 +196,5 @@ fn the_note_of_the_hit_is_saved_loaded_hashed_and_short_lived() {
 fn the_arms_are_read_by_their_ledger_names() {
     assert_eq!(HitStunPressStart::from_calibration_name("client172612006_before_the_hold"), Some(NEW));
     assert_eq!(HitStunPressStart::from_calibration_name("waits_for_the_hold"), Some(OLD));
-    assert_eq!(royalesim::state::Calib::shipped().hit_stun_press_start, OLD);
+    assert_eq!(royalesim::state::Calib::shipped().hit_stun_press_start, NEW);
 }

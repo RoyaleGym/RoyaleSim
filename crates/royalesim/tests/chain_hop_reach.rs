@@ -35,6 +35,7 @@ fn second_hit(arm: ChainHopReach, off: i32) -> bool {
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
     cfg.calib.chain_hop_reach = arm;
+    under_16635(&mut cfg);
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
     let towers: Vec<_> = s.entities().filter(|e| e.team == Team::Blue && e.kind == EntityKind::PrincessTower).map(|e| e.id).collect();
@@ -85,9 +86,8 @@ fn both_arms_reach_inside_the_radius() {
     assert!(second_hit(ChainHopReach::Inclusive, 3999), "inclusive: the Cannon at 3999 was never hit");
 }
 
-/// combat.CHAIN_HOP_REACH ships at inclusive (client16635_strict is a candidate until scored).
+/// combat.CHAIN_HOP_REACH ships at client16635_strict (RoyaleSim 0.1.73).
 #[test]
-fn the_shipped_arm_is_inclusive() {
-    assert_eq!(Calib::shipped().chain_hop_reach, ChainHopReach::Inclusive);
-    assert_eq!(config().calib.chain_hop_reach, ChainHopReach::Inclusive);
+fn the_shipped_arm_is_client16635_strict() {
+    assert_eq!(Calib::shipped().chain_hop_reach, ChainHopReach::Client16635Strict);
 }

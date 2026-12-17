@@ -52,10 +52,11 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ];
 
 /// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and those
-/// that read the table act only on a table of the 17.456 client (state.rs `CardTable::is_client_17456`). The ledger's
-/// shipped values, the 16.635 client's, are the other arms, except combat.STRAIGHT_SHOT_RANGE_END's: since RoyaleSim
-/// 0.1.72 the ledger ships client172612006_spark_aim_tested itself, scored on the 16.635 client's battles too. That entry
-/// names the shipped value and stays listed, so the 17.456 setups' overrides do not change.
+/// that read the table act on a table of the 17.456 client (state.rs `CardTable::is_client_17456`) or of client 16.635 and
+/// newer (`CardTable::follows_client_16635`). Client 16.635's battles read most of them too, and the ledger ships those
+/// itself: combat.STRAIGHT_SHOT_RANGE_END's since RoyaleSim 0.1.72, and since 0.1.73 every other one of this list except
+/// actions.SUB_TICK_DELAY_ROUNDING's, status.LEVEL_SET_HEAL_ORDER's and knockback.CREATION_KNOCK_BODY's. Those entries name
+/// the shipped value and stay listed, so the 17.456 setups' overrides do not change.
 ///   - RoyaleSim 0.1.69, scored together by override on six recorded 17.456 battles (within 250 0.9523 -> 0.9541, hp
 ///     exact 0.9690 -> 0.9721, two battles' first divergence later and none earlier): a Firecracker's swing outlives the
 ///     reuse of its lost target's slot and shoots and recoils from the point the target held
@@ -141,7 +142,9 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 28] = [
 
 /// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
 /// and scenes made for one rule each, content 17.456.261210), which both of its setups take beside `CLIENT_17456_MEASURED`.
-/// Each is a candidate of its key, whose shipped value is what every setup ran before:
+/// Each is a candidate of its key. RoyaleSim 0.1.72 shipped what every setup ran before; since 0.1.73 the ledger ships the
+/// arms of KEEP_TARGET_CAST_SEARCH, ATTACHED_AREA_TIMING, SIEGE_ENTRY_PICK, LEVEL_SET_PHASE, DAMAGE_MULTIPLIER_LAST_TICK,
+/// WARP_WALK_STEP, WARP_RETURN_FREE and HIT_STUN_PRESS_START itself, read on client 16.635's battles too:
 ///   - the Barbarian King's pull steps from its own start, sets its units down evenly on its ring in the order it claimed
 ///     them and keeps them out of contact through the tick after their landing (status.ARC_PULL_CLOCK,
 ///     status.ARC_PULL_LANDING, collision.ARC_PULL_CONTACT);
