@@ -1382,6 +1382,10 @@ pub struct Calib {
     /// Added after SNAPSHOT_FORMAT 20; the `default` is the old arm, `HoldTime`.
     #[serde(default = "clone_hold_deploy_default")]
     pub clone_hold_deploy: CloneHoldDeploy,
+    /// combat.TIMED_JUMP_ARRIVAL (`phase_path16402_for`, a dash with DashConstantTime): whether a timed jump steps on after its
+    /// arrival. Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "timed_jump_arrival_default")]
+    pub timed_jump_arrival: TimedJumpArrival,
     /// combat.TIMED_JUMP_BLOW_STOP (`phase_path16402_for`, a dash with DashConstantTime): whether a timed jump moves on
     /// past its blow. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm, `FliesToGoal`.
     #[serde(default = "timed_jump_blow_stop_default")]
@@ -1565,6 +1569,10 @@ pub struct Calib {
     /// spawner.EVO_COPY_TICK (the tick an Evo Skeletons copy is made on, `evo_copies`). Added after SNAPSHOT_FORMAT 20;
     /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub evo_copy_tick: EvoCopyTick,
+    /// status.BUFF_DEATH_SPAWN_KAMIKAZE (`phase_reap`): whether a unit that ends by its own hit leaves its buffs' death spawns.
+    /// Added after SNAPSHOT_FORMAT 20; the `default` is the old arm, `Spawns`.
+    #[serde(default = "buff_death_spawn_kamikaze_default")]
+    pub buff_death_spawn_kamikaze: BuffDeathSpawnKamikaze,
     /// status.BUFF_DEATH_SPAWN_FIRST_UPDATE (`phase_reap`): whether a buff's death spawn takes its first update on its
     /// creation tick. Added after SNAPSHOT_FORMAT 20; the `default` is the old arm, `NextTick`.
     #[serde(default = "buff_death_spawn_first_update_default")]
@@ -5364,6 +5372,9 @@ fn clone_hold_deploy_default() -> CloneHoldDeploy {
     CloneHoldDeploy::HoldTime
 }
 
+fn timed_jump_arrival_default() -> TimedJumpArrival {
+    TimedJumpArrival::RestsShort
+}
 fn timed_jump_blow_stop_default() -> TimedJumpBlowStop {
     TimedJumpBlowStop::FliesToGoal
 }
@@ -5536,6 +5547,10 @@ fn battle_end_default() -> BattleEnd {
     BattleEnd::Rules
 }
 
+
+fn buff_death_spawn_kamikaze_default() -> BuffDeathSpawnKamikaze {
+    BuffDeathSpawnKamikaze::Spawns
+}
 
 fn buff_death_spawn_first_update_default() -> BuffDeathSpawnFirstUpdate {
     BuffDeathSpawnFirstUpdate::NextTick
@@ -6490,10 +6505,24 @@ calib_enum!(
     TimedJumpKnock {
         /// The engine before parity r122: the push ends the jump where it stands, with no blow.
         JumpEnds = "jump_ends",
-        /// Client 17.456 (parity r122, 5 of 5 knocked jumps): the jump waits. Each pushed tick puts its blow and its end one
-        /// tick later. The push drops its route, so after it the jump flies straight at the dash target while that is out of
-        /// the unit's Range, and stands while it is in it (JUMP_KNOCKED_GOAL).
+        /// Client 17.456 (parity r122, 7 of 7 jumps knocked in flight): the jump waits. Each pushed tick puts its blow and its
+        /// end one tick later. The push drops its route, so after it the jump flies straight at the dash target while that is
+        /// out of the unit's Range, and stands while it is in it (JUMP_KNOCKED_GOAL). A jump whose blow has landed (1 of 1) runs
+        /// on through the push and ends on its time. A stand whose count is reached on the ladder (1 of 1; under
+        /// combat.DASH_STAND_KNOCK = client172612006_count_runs) starts its jump there, toward the goal of that tick, and
+        /// flies from the ladder's last tick.
         Client172612006JumpWaits = "client172612006_jump_waits",
+    }
+);
+calib_enum!(
+    /// combat.TIMED_JUMP_ARRIVAL -- whether a timed jump (a dash with DashConstantTime: the Mega Knight's) moves again after the
+    /// step that reaches its goal, which can leave it a native short (state.rs `phase_path16402_for`'s dash block).
+    TimedJumpArrival {
+        /// The engine before parity r131: it rests where the arrival step left it.
+        RestsShort = "rests_short",
+        /// Client 17.456 (parity r131, 9 of 9 jumps that arrived a native short before their blow's tick): the next tick steps
+        /// the native left. A jump that arrives on its blow's tick stays short under both arms (combat.TIMED_JUMP_BLOW_STOP).
+        Client172612006StepsOn = "client172612006_steps_on",
     }
 );
 calib_enum!(
@@ -11872,6 +11901,18 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// status.BUFF_DEATH_SPAWN_KAMIKAZE -- see `phase_reap`: whether a Kamikaze unit (a spirit, a Wall Breaker) that ends by its
+    /// own hit while cursed leaves the curse's unit (the Goblin Curse's goblin, the Mother Witch's hog).
+    BuffDeathSpawnKamikaze {
+        /// The engine before parity r132: it does, as any death.
+        Spawns = "spawns",
+        /// The end of its hit takes every buff with a death spawn off it before it kills itself, so it leaves none, and a buff that
+        /// suppressed its own death spawn no longer does. Killed by anything else first, it leaves them. Stated by the
+        /// reference engine for client 16.635; on client 17.456 2 of 2 cursed Electro Spirits (parity r132).
+        Client16635DeletedAtHit = "client16635_deleted_at_hit",
+    }
+);
+calib_enum!(
     /// status.BUFF_DEATH_SPAWN_FIRST_UPDATE -- see `phase_reap`: whether a buff's death spawn (the Mother Witch's curse
     /// hog, the Goblin Curse's goblin) takes its first update on the tick it appears.
     BuffDeathSpawnFirstUpdate {
@@ -16336,6 +16377,7 @@ impl Calib {
             clone_offset: pick(&v, &["spells", "CLONE_OFFSET", "value"], CloneOffset::from_calibration_name)?,
             spectral_birth_point: pick(&v, &["spawner", "SPECTRAL_BIRTH_POINT", "value"], SpectralBirthPoint::from_calibration_name)?,
             clone_hold_deploy: pick(&v, &["spells", "CLONE_HOLD_DEPLOY", "value"], CloneHoldDeploy::from_calibration_name)?,
+            timed_jump_arrival: pick(&v, &["combat", "TIMED_JUMP_ARRIVAL", "value"], TimedJumpArrival::from_calibration_name)?,
             timed_jump_blow_stop: pick(&v, &["combat", "TIMED_JUMP_BLOW_STOP", "value"], TimedJumpBlowStop::from_calibration_name)?,
             first_hit_buff_countdown: pick(&v, &["status", "FIRST_HIT_BUFF_COUNTDOWN", "value"], FirstHitBuffCountdown::from_calibration_name)?,
             line_centre_search: pick(&v, &["formation", "LINE_CENTRE_SEARCH", "value"], LineCentreSearch::from_calibration_name)?,
@@ -16380,6 +16422,7 @@ impl Calib {
             army_general_point: pick(&v, &["formation", "ARMY_GENERAL_POINT", "value"], ArmyGeneralPoint::from_calibration_name)?,
             battle_end: pick(&v, &["match", "BATTLE_END", "value"], BattleEnd::from_calibration_name)?,
             evo_copy_tick: pick(&v, &["spawner", "EVO_COPY_TICK", "value"], EvoCopyTick::from_calibration_name)?,
+            buff_death_spawn_kamikaze: pick(&v, &["status", "BUFF_DEATH_SPAWN_KAMIKAZE", "value"], BuffDeathSpawnKamikaze::from_calibration_name)?,
             buff_death_spawn_first_update: pick(&v, &["status", "BUFF_DEATH_SPAWN_FIRST_UPDATE", "value"], BuffDeathSpawnFirstUpdate::from_calibration_name)?,
             death_projectile_copies: pick(&v, &["spawner", "DEATH_PROJECTILE_COPIES", "value"], DeathProjectileCopies::from_calibration_name)?,
             barrel_drop_point: pick(&v, &["spawner", "BARREL_DROP_POINT", "value"], BarrelDropPoint::from_calibration_name)?,
@@ -19728,6 +19771,9 @@ struct Scratch {
     /// Breakers'): each marked at its kamikaze's fire (its death blow zeroed there) and its death spawn skipped in the
     /// same tick's Reap, so it never outlives its tick: not saved, not hashed.
     kamikazed: Vec<EntityId>,
+    /// THE TICK'S KAMIKAZES THAT LOST THEIR CURSES (status.BUFF_DEATH_SPAWN_KAMIKAZE = client16635_deleted_at_hit): each marked
+    /// at its own hit, its buffs' death spawns skipped in the same tick's Reap: not saved, not hashed.
+    curse_spent: Vec<EntityId>,
     /// THE TICK'S BUFF HEALS (`buff_pulse_pass`), each (unit, hitpoints, the buff's overheal per cent): landed in this
     /// tick's Resolve after its hits (`land_buff_heals`). Cleared at the top of every `buff_pulse_pass` and drained in
     /// the Resolve of the same tick, so it never outlives its tick: not saved, not hashed.
@@ -37546,6 +37592,48 @@ impl BattleState {
                 let pull_edge = !flying && attract[i] != (0, 0) && calib.attract_water_edge == AttractWaterEdge::Client15535PullStops;
                 #[cfg(clash_plant = "pull_water_edge_ignored")]
                 let pull_edge = false; // PLANT (regression): the new arm's pulled step crosses the edge, as the old one's does.
+                // combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: a stand whose count is reached on the ladder starts its jump
+                // there, its goal taken from this tick's start points; its clocks wait while the ladder runs, and it flies to that
+                // goal from the ladder's last tick, in place of the back-step. `paused` beside Dashing marks such a jump.
+                // PLANT (regression) timed_jump_knock_ends: the new arm still ends it.
+                #[cfg(not(clash_plant = "timed_jump_knock_ends"))]
+                let jump_waits = calib.timed_jump_knock == TimedJumpKnock::Client172612006JumpWaits
+                    && self.cfg.cards.get(e.card[i]).dash.is_some_and(|d| d.constant_time_ms.is_some());
+                #[cfg(clash_plant = "timed_jump_knock_ends")]
+                let jump_waits = false;
+                if push_active[i] && jump_waits && stand_hold && self.dash_count_runs() {
+                    let stands = dash_state[i] == DashState::Standing || (paused[i] && dash_state[i] == DashState::None);
+                    // PLANT (regression) timed_jump_enters_after_knock: the jump still starts after the push.
+                    #[cfg(clash_plant = "timed_jump_enters_after_knock")]
+                    let stands = {
+                        let _ = stands;
+                        false
+                    };
+                    let target = e.target[i].filter(|t| e.is_alive(*t));
+                    if let (true, Some(t)) = (stands && stand_ms[i] + stand_rate(i) >= stand_cd(i), target) {
+                        let ti = t.index as usize;
+                        let (gx, gy) = dash_goal_native((bodies[i].x, bodies[i].y), e.pos[ti], ((e.radius[i] + e.radius[ti]) / K) as i64);
+                        dash_goal[i] = Vec2::new(gx * K, gy * K);
+                        dash_target[i] = Some(t);
+                        dash_state[i] = DashState::Dashing;
+                        dash_mark[i] = self.tick;
+                        stand_ms[i] = 0;
+                        paused[i] = true;
+                        bodies[i].collidable = false;
+                        if self.cfg.cards.get(e.card[i]).dash.is_some_and(|d| d.immune_ms.is_some()) {
+                            dash_immune[i] = u32::MAX;
+                            dash_began.push(i);
+                        }
+                    }
+                    if paused[i] && dash_state[i] == DashState::Dashing && push_speed[i] < move16402::PUSHBACK_DECEL {
+                        paused[i] = false;
+                        push_active[i] = false;
+                        push_speed[i] -= move16402::PUSHBACK_DECEL;
+                        routes[i].clear();
+                        goals[i] = None;
+                        segs[i] = Vec2::default();
+                    }
+                }
                 if push_active[i] {
                     // combat.DASH_STAND_KNOCK = client172612006_count_runs: the push pauses a stand as a hold does, and its count
                     // runs on; the dash block resumes it on the first tick after the ladder.
@@ -37554,24 +37642,41 @@ impl BattleState {
                     let runs_on = self.dash_count_runs();
                     #[cfg(clash_plant = "dash_knock_ends_stand")]
                     let runs_on = false;
-                    if runs_on && stand_hold && (dash_state[i] == DashState::Standing || paused[i]) {
+                    let entered = jump_waits && stand_hold && paused[i] && dash_state[i] == DashState::Dashing;
+                    if entered {
+                        // its stand is over, and its route is this push's own
+                    } else if runs_on && stand_hold && (dash_state[i] == DashState::Standing || paused[i]) {
                         stand_ms[i] += stand_rate(i);
                         paused[i] = true;
                     } else if stand_hold {
                         // a push ends a dash where it stands (unmeasured: combat.DASH_ATTACK's open list), and a paused stand
                         paused[i] = false;
                     }
-                    // combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: a timed jump's clocks wait for the push.
-                    // PLANT (regression) timed_jump_knock_ends: the new arm still ends it.
-                    #[cfg(not(clash_plant = "timed_jump_knock_ends"))]
-                    let jump_waits = calib.timed_jump_knock == TimedJumpKnock::Client172612006JumpWaits
-                        && dash_state[i] == DashState::Dashing
-                        && self.cfg.cards.get(e.card[i]).dash.is_some_and(|d| d.constant_time_ms.is_some());
-                    #[cfg(clash_plant = "timed_jump_knock_ends")]
-                    let jump_waits = false;
-                    if jump_waits {
+                    // combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: a timed jump's clocks wait for the push; once its blow
+                    // has landed they run on, and the jump ends DASH_BLOW_TO_END_TICKS after it, pushed or not.
+                    let blow = dash_mark[i] + self.cfg.cards.get(e.card[i]).dash.and_then(|d| d.constant_time_ms).unwrap_or(0) as u32 / calib.tick_ms.max(1) as u32;
+                    // PLANT (regression) timed_jump_landed_waits: a landed jump waits too.
+                    #[cfg(not(clash_plant = "timed_jump_landed_waits"))]
+                    let landed = self.tick > blow;
+                    #[cfg(clash_plant = "timed_jump_landed_waits")]
+                    let landed = {
+                        let _ = blow;
+                        false
+                    };
+                    if jump_waits && dash_state[i] == DashState::Dashing && landed {
+                        if self.tick >= blow + DASH_BLOW_TO_END_TICKS {
+                            dash_state[i] = DashState::None;
+                            dash_target[i] = None;
+                            dash_ended.push(i);
+                            if calib.dash_end_contact != DashEndContact::Client16402NextTick {
+                                bodies[i].collidable = true;
+                            }
+                        }
+                    } else if jump_waits && dash_state[i] == DashState::Dashing {
                         dash_mark[i] += 1;
-                        dash_goal[i] = JUMP_KNOCKED_GOAL;
+                        if !entered {
+                            dash_goal[i] = JUMP_KNOCKED_GOAL;
+                        }
                     } else if dash_state[i] != DashState::None {
                         if dash_state[i] == DashState::Dashing {
                             dash_ended.push(i);
@@ -37949,6 +38054,9 @@ impl BattleState {
                     if frozen && dash_state[i] != DashState::None {
                         if dash_state[i] == DashState::Dashing {
                             dash_ended.push(i);
+                            if stand_hold {
+                                paused[i] = false;
+                            }
                         }
                         // combat.DASH_STAND_STUN_HOLD = client16635_stand_kept_while_held: a stand a hold (a stun, a freeze, a
                         // cube; not a knock, not a hook) catches pauses, its ms count kept. Measured on client 16.635 (parity r98,
@@ -38281,6 +38389,9 @@ impl BattleState {
                     // inside DashMinRange too: 20a3673f t3034, a Barbarian 2875 off); on the tick after a cube's let-go (no
                     // target decision, status.ICE_RELEASE_TARGET) it stays paused while the unit walks; on any other tick with no
                     // live target it ends. PLANT (regression) dash_hold_no_ice_grace: the let-go tick ends it too.
+                    if stand_hold && paused[i] && dash_state[i] == DashState::Dashing {
+                        paused[i] = false; // a jump entered on a ladder that is gone
+                    }
                     if stand_hold && paused[i] {
                         match live(e.target[i]) {
                             Some(t) if !deploying && e.attack_phase[i] == AttackPhase::Idle => {
@@ -38522,9 +38633,16 @@ impl BattleState {
                             Some(ct) => {
                                 // The arrival step ends the jump's motion: the goal becomes where it came to rest, so the
                                 // later ticks hold there (measured: both jumps stay a native short of the cell centre).
+                                // combat.TIMED_JUMP_ARRIVAL = client172612006_steps_on: it does not; the next tick before the end
+                                // of the motion (the blow) steps the native left. PLANT (regression) timed_jump_rests_short: it
+                                // still rests.
+                                #[cfg(not(clash_plant = "timed_jump_rests_short"))]
+                                let rests = calib.timed_jump_arrival == TimedJumpArrival::RestsShort;
+                                #[cfg(clash_plant = "timed_jump_rests_short")]
+                                let rests = true;
                                 let (q, arrived) = move16402::dash_half_step_turned(p, goal, d.speed, dash_offset);
                                 p = q;
-                                if arrived && !thrown {
+                                if arrived && !thrown && rests {
                                     dash_goal[i] = Vec2::new(q.0 * K, q.1 * K);
                                 }
                                 let blow = dash_mark[i] + (ct / tk) as u32;
@@ -41523,6 +41641,13 @@ impl BattleState {
                     // targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen: what it struck, for this tick's Reap.
                     if self.cfg.calib.newborn_sees_kamikaze() {
                         self.scratch.kamikaze_hits.push((me, t, all));
+                    }
+                    // status.BUFF_DEATH_SPAWN_KAMIKAZE = client16635_deleted_at_hit: the hit's end takes every buff with a death
+                    // spawn off the unit before it kills itself.
+                    // PLANT (regression) kamikaze_keeps_curse: the new arm leaves them on it.
+                    #[cfg(not(clash_plant = "kamikaze_keeps_curse"))]
+                    if self.cfg.calib.buff_death_spawn_kamikaze == BuffDeathSpawnKamikaze::Client16635DeletedAtHit {
+                        self.scratch.curse_spent.push(me);
                     }
                     // A death on a kill only (the Evo Wall Breakers'): its kamikaze leaves no runner and no blow.
                     if self.cfg.cards.get(self.ents.card[i]).evo.as_ref().is_some_and(|v| v.death_on_kill_only) {
@@ -45319,6 +45444,10 @@ impl BattleState {
                 .map(|(r, t, all)| (r, t, all.saturating_add(self.ents.hp[r.index as usize])))
                 .filter(|(_, _, hp)| *hp > 0)
                 .collect();
+            // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/BuffComponent.java @ 1f4243c4 (https://github.com/voonhous/crforge), adapted
+            // (deleteDeathSpawns, with CharacterEntity.hitEnded; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+            // status.BUFF_DEATH_SPAWN_KAMIKAZE: the units whose own hit took their curses off them (`Scratch::curse_spent`).
+            let curse_spent = std::mem::take(&mut self.scratch.curse_spent);
             // DEATH SPAWN (card.rs `DeathSpawnDef`): every death that reaches this queue --
             // hp <= 0 from any hit, the lifetime expiry hit included -- leaves its units
             // as released units (spawner.RELEASE_TIMING: on the death frame and inert on it, or
@@ -45371,7 +45500,7 @@ impl BattleState {
                 // A BUFF THAT TAKES THE PLACE OF ITS CARRIER'S OWN DEATH SPAWN (status.rs `BuffDeathSpawn::suppresses_own`: a
                 // row that leaves OtherBuffDeathSpawnAllowed blank, the Goblin Party Rocket's curses): none of it comes.
                 #[cfg(not(clash_plant = "own_death_spawn_kept"))]
-                let suppressed = self.own_death_spawn_suppressed(i);
+                let suppressed = !curse_spent.contains(id) && self.own_death_spawn_suppressed(i);
                 #[cfg(clash_plant = "own_death_spawn_kept")]
                 let suppressed = self.own_death_spawn_suppressed(i) && false; // PLANT: the carrier's own death spawn comes anyway.
                 if suppressed {
@@ -45766,6 +45895,9 @@ impl BattleState {
             // Keyed after the unit's own members (256 + the slot), so the release order stays canonical.
             #[cfg(not(clash_plant = "buff_death_spawn_dropped"))]
             for id in &deaths {
+                if curse_spent.contains(id) {
+                    continue;
+                }
                 let i = id.index as usize;
                 for (k, slot) in self.ents.buff_slots(i).iter().enumerate() {
                     let slot = *slot;
@@ -55548,6 +55680,11 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    a Reap holds of its dead, and the order of a tick's hits (DamageBuffer's parts and lethal), is gone with the tick.
 /// 20, unchanged, movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE (RoyaleSim 0.1.73): Calib gained spawn_pathfind_surface_avoidance (serde
 ///    default the old arm, from_surface_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, status.BUFF_DEATH_SPAWN_KAMIKAZE (RoyaleSim 0.1.73): Calib gained buff_death_spawn_kamikaze (serde default the
+///    old arm, spawns), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.TIMED_JUMP_ARRIVAL (RoyaleSim 0.1.73): Calib gained timed_jump_arrival (serde default the old arm,
+///    rests_short), no new state. migrate_v3 runs a migrated battle at the old arm. combat.TIMED_JUMP_KNOCK's new arm marks a
+///    jump entered on a ladder with Entities::dash_paused beside DashState::Dashing, a pair no earlier battle holds.
 /// 20, unchanged, movement.SPAWN_PATHFIND_SURFACE_FACING (RoyaleSim 0.1.73): Calib gained spawn_pathfind_surface_facing (serde
 ///    default the old arm, kept), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, collision.STUNNED_DASHER_AVOIDANCE (RoyaleSim 0.1.73): Calib gained stunned_dasher_avoidance (serde default the old
@@ -56952,6 +57089,10 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("avoidance_drops".into(), serde_json::to_value(AvoidanceDrops::OneAScan).map_err(|e| e.to_string())?);
     // movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE: a format-3 battle ran its old arm.
     sh.insert("spawn_pathfind_surface_avoidance".into(), serde_json::to_value(SpawnPathfindSurfaceAvoidance::FromSurfaceTick).map_err(|e| e.to_string())?);
+    // status.BUFF_DEATH_SPAWN_KAMIKAZE: a format-3 battle ran its old arm.
+    sh.insert("buff_death_spawn_kamikaze".into(), serde_json::to_value(BuffDeathSpawnKamikaze::Spawns).map_err(|e| e.to_string())?);
+    // combat.TIMED_JUMP_ARRIVAL: a format-3 battle ran its old arm.
+    sh.insert("timed_jump_arrival".into(), serde_json::to_value(TimedJumpArrival::RestsShort).map_err(|e| e.to_string())?);
     // movement.SPAWN_PATHFIND_SURFACE_FACING: a format-3 battle ran its old arm.
     sh.insert("spawn_pathfind_surface_facing".into(), serde_json::to_value(SpawnPathfindSurfaceFacing::Kept).map_err(|e| e.to_string())?);
     // collision.STUNNED_DASHER_AVOIDANCE: a format-3 battle ran its old arm.
