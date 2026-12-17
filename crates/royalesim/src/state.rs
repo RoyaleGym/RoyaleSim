@@ -2901,6 +2901,7 @@ impl Calib {
         keep(&mut self.rider_offset_facing, RiderOffsetFacing::Client16635AfterAttack, RiderOffsetFacing::TickStart);
         keep(&mut self.rider_dismount_point, RiderDismountPoint::RiderPosition, RiderDismountPoint::MountPositionPlusOffset);
         keep(&mut self.line_side_margin, LineSideMargin::Client172612006RowMargin, LineSideMargin::HalfTileOff);
+        keep(&mut self.launch_beyond_keep, LaunchBeyondKeep::Client16635ProgressAlone, LaunchBeyondKeep::Client15535PlainKeep);
         keep(&mut self.launch_beyond_cancel_range, LaunchBeyondCancelRange::Client16635NoRecoilEither, LaunchBeyondCancelRange::NotLaunched);
         keep(&mut self.chain_hop_dead_target, ChainHopDeadTarget::Client16635FiredShotToo, ChainHopDeadTarget::Client16402HopsOnFromLastPoint);
         keep(&mut self.chase_hold_backwards, ChaseHoldBackwards::Client16635EveryWalker, ChaseHoldBackwards::Client16402BackwardsPathStoredAll);
@@ -10417,6 +10418,11 @@ calib_enum!(
         /// reach kept it (8 of 8), 26 to 100 past let it go (5 of 5); sp-il-2c295ac9 t2649, a Hero Musketeer that
         /// launched 4 past her reach kept her target and stepped to it.
         Client15535PlainKeep = "client15535_plain_keep",
+        /// Client 16.635 (one recorded launch, and the reference engine): the launch itself ends nothing. Whether a troop
+        /// holds its target past its keep reach is read off its progress alone, past one tick into a HitSpeed
+        /// (targeting.PROJECTILE_HOLD_SCOPE): a launch leaves it there at 50 a step, and a quicker step can run more than
+        /// 50 past the launch, and then the hold goes on.
+        Client16635ProgressAlone = "client16635_progress_alone",
     }
 );
 calib_enum!(
@@ -51379,6 +51385,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    new state. A blob names the arm it ran.
 /// 20, unchanged, combat.LAUNCH_BEYOND_CANCEL_RANGE = client16635_no_recoil_either (RoyaleSim 0.1.73): an arm, no new field
 ///    and no new state. A blob names the arm it ran.
+/// 20, unchanged, targeting.LAUNCH_BEYOND_KEEP = client16635_progress_alone (RoyaleSim 0.1.73): an arm, no new field and no
+///    new state. A blob names the arm it ran.
 /// 20, unchanged, combat.NET_GROUND_ONSET (RoyaleSim 0.1.72): Calib gained net_ground_onset (serde default the old arm,
 ///    landing_tick), Projectile ground_onset_ms and Entities ground_onset_ms (serde default 0, the latter sized on load),
 ///    each hashed only when positive, and EffectBuffer grounds a descent (the buffer is empty in every save), so a blob

@@ -1824,8 +1824,14 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
                     false
                 };
                 let cycle_out = cycle_start && !in_attack_range(ctx.calib, e.pos[a], card.range, e.radius[a], e.pos[ti], e.radius[ti]);
+                // targeting.LAUNCH_BEYOND_KEEP = client16635_progress_alone: a troop's launch ends no hold; `holds_past_reach` has
+                // read its progress. PLANT (regression) overshoot_lets_go: the new arm still asks the launch.
+                let progress_alone = ctx.calib.launch_beyond_keep == crate::state::LaunchBeyondKeep::Client16635ProgressAlone
+                    && cfg!(not(clash_plant = "overshoot_lets_go"))
+                    && e.kind[a] == EntityKind::Troop;
                 let launched_out = cycle_out
                     || (e.launched_beyond[a]
+                        && !progress_alone
                         && (!launch_judged_after_move(ctx.calib, e, a) || !in_attack_range(ctx.calib, e.pos[a], card.range, e.radius[a], e.pos[ti], e.radius[ti])));
                 if !launched_out && in_attack_range(ctx.calib, e.pos[a], hold, keep_own_radius(ctx, a, card), e.pos[ti], e.radius[ti]) {
                     return TargetDecision { target: Some(t), cancel_attack: false, resumed: false, chase_dropped: None };
@@ -1834,7 +1840,7 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
                 // reach, not the plain keep (Range + both radii + LOGIC_RANGE_EXTENSION_TO_KEEP_TARGET).
                 // PLANT (regression) launch_beyond_drops_plain_keep: the new arm still rescans past the reach.
                 #[cfg(not(clash_plant = "launch_beyond_drops_plain_keep"))]
-                let plain = ctx.calib.launch_beyond_keep == crate::state::LaunchBeyondKeep::Client15535PlainKeep;
+                let plain = ctx.calib.launch_beyond_keep != crate::state::LaunchBeyondKeep::Rescan;
                 #[cfg(clash_plant = "launch_beyond_drops_plain_keep")]
                 let plain = false;
                 if launched_out
