@@ -2438,6 +2438,10 @@ pub struct Calib {
     /// 20; the default is the old arm, `StatusPhase`, what a battle saved before it ran.
     #[serde(default = "level_set_phase_default")]
     pub level_set_phase: LevelSetPhase,
+    /// pathfinding.OCCLUDER_BODIES (the bodies that arm the friendly-occluder replan). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "occluder_bodies_default")]
+    pub occluder_bodies: OccluderBodies,
     /// movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE (a surfacing tunneller's avoidance scan). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "spawn_pathfind_surface_avoidance_default")]
@@ -2861,6 +2865,13 @@ impl Calib {
     #[inline]
     pub fn spectrals_meet_the_dead(&self) -> bool {
         self.spectral_first_update == SpectralFirstUpdate::Client16635AllDeadStatic && self.card_table.follows_client_16635()
+    }
+
+    /// Are the friendly-occluder replan's bodies every object of the buildings table (pathfinding.OCCLUDER_BODIES =
+    /// client16635_buildings_table; `BattleState::note_occluder_bodies`)?
+    #[inline]
+    pub fn occluders_from_the_table(&self) -> bool {
+        self.occluder_bodies == OccluderBodies::Client16635BuildingsTable && self.card_table.follows_client_16635()
     }
 
     /// Does a Reap keep its dead's slots to its end (`Scratch::tick_dead`), for one of the three above?
@@ -3836,6 +3847,9 @@ fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
 }
 
+fn occluder_bodies_default() -> OccluderBodies {
+    OccluderBodies::BuildingsOnTheBoard
+}
 fn spawn_pathfind_surface_avoidance_default() -> SpawnPathfindSurfaceAvoidance {
     SpawnPathfindSurfaceAvoidance::FromSurfaceTick
 }
@@ -5076,6 +5090,22 @@ calib_enum!(
         /// the level set waits for the tick's hits and runs at the head of its Reap (`late_level_sets`), its heal and
         /// rescale on what the hits left. A hero those hits killed takes none.
         Client16635AfterHits = "client16635_after_hits",
+    }
+);
+calib_enum!(
+    /// pathfinding.OCCLUDER_BODIES -- the bodies whose coming and going makes the ground walkers of their side search again
+    /// (state.rs `build_obstacles`, `note_occluder_bodies`; replan trigger 2 of pathfinding.REPLAN_TRIGGERS).
+    OccluderBodies {
+        /// The engine before 0.1.73: the side's buildings on the board, and a Hero Ice Wizard's cube (pathfinding.ICE_CUBE_REPLAN).
+        /// A fused death bomb stamps the path grid and arms no replan (pathfinding.DEATH_BOMB_OBSTACLE).
+        BuildingsOnTheBoard = "buildings_on_the_board",
+        /// Every object of the buildings table and every row that sets IsOccluder, as the tick's object list holds them: the
+        /// fused death bombs and the Skeleton Barrel's container, the Rage's bottle and a dying Lumberjack's, the Hero Goblins' flag,
+        /// the Hero Musketeer's dummy building beside her turret, the Hero Tombstone's two dummies, the Hero Magic Archer's. One
+        /// made by a death or an action is listed from its first frame + 1, a played one from its first frame, and each through
+        /// its last frame + 1. A walker that asks for no path on the tick the list changes misses it, and a flier always does.
+        /// Measured on client 16.635 (recorded battles): made bodies 68 of 73, gone 38 of 40, the Hero Tombstone's 79 of 82.
+        Client16635BuildingsTable = "client16635_buildings_table",
     }
 );
 calib_enum!(
@@ -14638,6 +14668,7 @@ impl Calib {
             damage_multiplier_last_tick: pick(&v, &["status", "DAMAGE_MULTIPLIER_LAST_TICK", "value"], DamageMultiplierLastTick::from_calibration_name)?,
             surge_end_without_recovery: pick(&v, &["combat", "SURGE_END_WITHOUT_RECOVERY", "value"], SurgeEndWithoutRecovery::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
+            occluder_bodies: pick(&v, &["pathfinding", "OCCLUDER_BODIES", "value"], OccluderBodies::from_calibration_name)?,
             spawn_pathfind_surface_avoidance: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_AVOIDANCE", "value"], SpawnPathfindSurfaceAvoidance::from_calibration_name)?,
             spawn_pathfind_surface_facing: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_FACING", "value"], SpawnPathfindSurfaceFacing::from_calibration_name)?,
             stunned_dasher_avoidance: pick(&v, &["collision", "STUNNED_DASHER_AVOIDANCE", "value"], StunnedDasherAvoidance::from_calibration_name)?,
@@ -16056,6 +16087,11 @@ pub struct WarpBoard {
     /// the last move pass, with that tick. Empty under masked; absent in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dashers_held: Vec<(EntityId, u32)>,
+    /// pathfinding.OCCLUDER_BODIES = client16635_buildings_table: the bodies of the buildings table that are no entity here, each
+    /// with the last tick it is listed on (`StillBody`). Empty under the old arm; absent in older snapshots, and hashed only
+    /// when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub still_bodies: Vec<StillBody>,
     /// The Little Prince's ramps (`RampRun`). Absent in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ramps: Vec<RampRun>,
@@ -16330,9 +16366,40 @@ pub struct FlagRun {
     pub trigger: Option<u32>,
 }
 
+/// A BODY OF THE BUILDINGS TABLE THAT IS NO ENTITY HERE (pathfinding.OCCLUDER_BODIES = client16635_buildings_table;
+/// `BattleState::note_occluder_bodies`): its side, its point and CollisionRadius (native; 0: it stamps no cell), what it is, and
+/// the last tick it is on the object list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct StillBody {
+    pub team: Team,
+    pub at: (i32, i32),
+    pub r: i32,
+    pub kind: StillKind,
+    pub until: u32,
+}
+
+/// What a `StillBody` is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum StillKind {
+    /// The Rage's bottle, or the one a dying Lumberjack drops.
+    Bottle,
+    /// The visual dummy of a Hero Tombstone, whole and then broken.
+    TombDummy,
+    /// The dummy building that puts a Hero Musketeer's turret down.
+    TurretDummy,
+}
+
+/// The ticks from the death of a Hero Tombstone's waiting monster to its broken dummy's, and from the trigger of one pressed.
+/// Measured on client 16.635: 2 and 37.
+const TOMB_DUMMY_AFTER_MONSTER_TICKS: u32 = 2;
+const TOMB_DUMMY_AFTER_PRESS_TICKS: u32 = 37;
+/// The ticks a Hero Musketeer's dummy building outlasts the first frame of the turret it puts down. Measured on client 16.635:
+/// 20 of 20 turrets.
+const TURRET_DUMMY_TICKS: u32 = 20;
+
 impl WarpBoard {
     fn is_empty(&self) -> bool {
-        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.dashers_held.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
+        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.dashers_held.is_empty() && self.still_bodies.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
             // combat.WARP_PICK = client16402_held_mark: a held mark (and its wait) alone is state to hash too.
             && self.marks.is_empty()
             // status.HIT_STUN_PRESS_START = client172612006_before_the_hold: a hero a hit's stun has just reached, too.
@@ -17423,6 +17490,12 @@ struct Scratch {
     /// native point and CollisionRadius), in run order. Rebuilt every tick by
     /// `build_obstacles`, read by `Grid16402::refresh` when an epoch moves.
     cube_occluders: Vec<path16402::Occluder>,
+    /// pathfinding.OCCLUDER_BODIES = client16635_buildings_table (`note_occluder_bodies`, rebuilt every tick): per team, the hash
+    /// of its listed bodies that are no building of `obstacles`, mixed into `occluder_epoch`; their boxes for the path grid; and
+    /// the buildings on the board the tick's list does not hold yet.
+    body_key: [u32; 2],
+    body_occluders: Vec<path16402::Occluder>,
+    unlisted: Vec<EntityId>,
     /// pathfinding.DEATH_BOMB_OBSTACLE = client15535_fused_building: a hash of the fused death bombs `build_obstacles`
     /// added (0 when there are none), mixed into the path grid's refresh key so the grid is re-stamped on the tick a bomb
     /// starts or ends its fuse. Not part of the replan epoch. Rebuilt every tick.
@@ -26517,6 +26590,7 @@ impl BattleState {
     }
 
     fn build_obstacles(&mut self) {
+        self.note_occluder_bodies();
         let model = self.cfg.footprint_model;
         let arena = &self.cfg.arena;
         let [blue, red] = &mut self.scratch.obstacles;
@@ -26596,7 +26670,7 @@ impl BattleState {
         }
         for (t, list) in [Team::Blue, Team::Red].into_iter().zip(self.scratch.obstacles.iter()) {
             let mut h = Fnv::new();
-            for o in list.iter().filter(|o| o.ally) {
+            for o in list.iter().filter(|o| o.ally && !self.scratch.unlisted.contains(&o.id)) {
                 let c = o.shape.center();
                 h.i32(c.x);
                 h.i32(c.y);
@@ -26616,7 +26690,7 @@ impl BattleState {
             }
             let cube_key = if standing { (cubes.finish() as u32) | 1 } else { 0 };
             self.scratch.cube_key[t as usize] = cube_key;
-            self.scratch.occluder_epoch[t as usize] = (h.finish() as u32) ^ cube_key;
+            self.scratch.occluder_epoch[t as usize] = (h.finish() as u32) ^ cube_key ^ self.scratch.body_key[t as usize];
         }
         // pathfinding.DEATH_BOMB_OBSTACLE = client15535_fused_building: each death bomb on its fuse is a building obstacle
         // of its row's CollisionRadius where it lies, seen by every plan made while it burns. Added after the epoch: a
@@ -26657,6 +26731,112 @@ impl BattleState {
             #[cfg(clash_plant = "bomb_never_restamps")]
             let _ = (any, h);
         }
+    }
+
+    /// pathfinding.OCCLUDER_BODIES = client16635_buildings_table: the bodies that occlude and are no building of the board's, as
+    /// this tick's object list holds them, hashed per side (`Scratch::body_key`) and stamped where they have a radius
+    /// (`Scratch::body_occluders`); and the buildings it does not hold yet (`Scratch::unlisted`). The list is taken as the tick
+    /// begins: what a death or an action makes joins it a tick after its first frame, and what is gone leaves it a tick after it
+    /// went. Measured on client 16.635 (recorded battles), each body's ticks read off the reference engine that replays them.
+    /// PLANT (regression) bomb_arms_no_replan: the fused bombs are out of the hash again.
+    fn note_occluder_bodies(&mut self) {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        self.scratch.body_key = [0; 2];
+        self.scratch.body_occluders.clear();
+        self.scratch.unlisted.clear();
+        if !self.cfg.calib.occluders_from_the_table() {
+            return;
+        }
+        let tick = self.tick;
+        let dt = self.cfg.calib.tick_ms.max(1);
+        let cards = &self.cfg.cards;
+        let e = &self.ents;
+        let native = |p: Vec2| (p.x / K, p.y / K);
+        let mut still = std::mem::take(&mut self.warps.still_bodies);
+        still.retain(|b| b.until >= tick);
+        let mut keep = |team: Team, at: (i32, i32), r: i32, kind: StillKind, until: u32| {
+            match still.iter_mut().find(|b| b.team == team && b.at == at && b.kind == kind) {
+                Some(b) => b.until = until,
+                None => still.push(StillBody { team, at, r, kind, until }),
+            }
+        };
+        for i in e.live_indices().filter(|&i| e.kind[i].is_building()) {
+            let id = e.id_of(i);
+            if self.scratch.action_born.contains(&id) {
+                // The turret a hero's button put down on this tick, beside the dummy building that did.
+                self.scratch.unlisted.push(id);
+                keep(e.team[i], native(e.pos[i]), 0, StillKind::TurretDummy, tick + TURRET_DUMMY_TICKS);
+            } else if self.scratch.became_building.contains(&id) {
+                self.scratch.unlisted.push(id); // a Cannon Cart on the tick it breaks: still a cart as the tick began
+            }
+        }
+        // (its side, its point, its radius, what it is) of every body but the `StillBody`s.
+        let mut bodies: Vec<(Team, (i32, i32), i32, u32)> = Vec::new();
+        for sp in &self.spells {
+            let card = cards.get(sp.card);
+            match &sp.motion {
+                spell::SpellMotion::Flight { pos, .. } if card.death_bomb_fuse_ms().is_some() => {
+                    // An Evo Skeleton Barrel's two drops are areas, not bodies.
+                    let evo_drop = card.death_spawn.is_some()
+                        && cards.cards.iter().any(|c| {
+                            c.evo.as_ref().is_some_and(|v| v.barrel.is_some_and(|b| b.extra.unit == sp.card || c.death_spawn.is_some_and(|d| d.unit == sp.card)))
+                        });
+                    if !evo_drop && !cfg!(clash_plant = "bomb_arms_no_replan") {
+                        bodies.push((sp.team, native(*pos), card.collision_radius / K, 0x100 + u32::from(sp.card)));
+                    }
+                }
+                // A bottle: a placed one from its play; a death's runs its fuse a tick long (spells.DEATH_FUSE_START) and is put
+                // down on the tick after the death. It is on the list a tick after it burst.
+                spell::SpellMotion::Fuse { pos, ms } => {
+                    let shape = card.spell.as_ref().or(card.death_area_effect.as_ref()).map(|d| &d.shape);
+                    if matches!(shape, Some(SpellShape::Fuse { fuse_ms, .. }) if *fuse_ms > 0 && *ms <= *fuse_ms) {
+                        keep(sp.team, native(*pos), 0, StillKind::Bottle, tick + 1);
+                    }
+                }
+                _ => {}
+            }
+        }
+        for r in &self.warps.flags {
+            if e.is_alive(r.id) && !e.kind[r.id.index as usize].is_building() {
+                let i = r.id.index as usize;
+                bodies.push((e.team[i], native(e.pos[i]), 0, 2));
+            }
+        }
+        for r in &self.warps.tombs {
+            let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::TombMonster(t), .. }) = &cards.get(r.form).ability else { continue };
+            let box_r = cards.get(r.form).collision_radius / K;
+            if e.is_alive(r.monster) && r.pressed.map_or(true, |p| tick <= p) {
+                bodies.push((r.team, native(r.at), box_r, 3));
+            }
+            let until = match (r.pressed, r.tomb_gone) {
+                (Some(p), _) => p + TOMB_DUMMY_AFTER_PRESS_TICKS,
+                (None, Some(g)) => g + ((t.window_ms + t.fade_ms) / dt) as u32 + TOMB_DUMMY_AFTER_MONSTER_TICKS,
+                (None, None) => tick + 1,
+            };
+            keep(r.team, native(r.at), box_r, StillKind::TombDummy, until);
+        }
+        for r in &self.warps.magic {
+            let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::DecoyWarp(d), .. }) = &cards.get(r.card).ability else { continue };
+            for j in e.live_indices().filter(|&j| e.card[j] == d.decoy && e.team[j] == r.team && e.spawn_tick[j] >= r.made && e.spawn_tick[j] < tick) {
+                bodies.push((r.team, native(e.pos[j]), e.radius[j] / K, 4));
+            }
+        }
+        bodies.extend(still.iter().map(|b| (b.team, b.at, b.r, 0x10 + b.kind as u32)));
+        // Each body's hash is added, so their order is nothing to the epoch; in the side's own frame, as the buildings' is.
+        let (w, l) = (self.cfg.arena.width / K, self.cfg.arena.height / K);
+        for (team, at, r, what) in bodies {
+            let mut h = Fnv::new();
+            let (x, y) = if team == Team::Red { (w - at.0, l - at.1) } else { at };
+            h.i32(x);
+            h.i32(y);
+            h.u32(what);
+            let key = &mut self.scratch.body_key[team as usize];
+            *key = key.wrapping_add((h.finish() as u32) | 1);
+            if r > 0 {
+                self.scratch.body_occluders.push(path16402::Occluder { x: at.0, y: at.1, r });
+            }
+        }
+        self.warps.still_bodies = still;
     }
 
     /// THE DOOMED MASK (calibration movement.DYING_UNIT_VISIBILITY): which troops
@@ -32808,7 +32988,16 @@ impl BattleState {
         // The grid's refresh key: the two friendly-occluder epochs, the red one mixed with the fused bombs' hash (0 when
         // there are none, so under pathfinding.DEATH_BOMB_OBSTACLE = none the key is the epochs themselves).
         let grid_key = [self.scratch.occluder_epoch[0], self.scratch.occluder_epoch[1] ^ self.scratch.bomb_key];
-        g.refresh(grid_key, &self.scratch.obstacles[0], &self.scratch.cube_occluders);
+        // pathfinding.OCCLUDER_BODIES = client16635_buildings_table: the listed bodies that are no building join the boxes, and a
+        // building the tick's list does not hold yet stays out (`note_occluder_bodies`).
+        let from_table = self.cfg.calib.occluders_from_the_table();
+        if from_table {
+            let listed: Vec<Obstacle> = self.scratch.obstacles[0].iter().filter(|o| !self.scratch.unlisted.contains(&o.id)).copied().collect();
+            let boxes: Vec<path16402::Occluder> = self.scratch.cube_occluders.iter().chain(&self.scratch.body_occluders).copied().collect();
+            g.refresh(grid_key, &listed, &boxes);
+        } else {
+            g.refresh(grid_key, &self.scratch.obstacles[0], &self.scratch.cube_occluders);
+        }
         let cap = self.ents.capacity();
         // A UNIT IN A SLAP'S FLIGHT (`slap_pass`, the Hero Giant's) is out of this pass, as a knockback's slide is: it takes
         // no contact update of its own and no neighbour meets it. Measured on client 15.535.29 (sp-slap-Knight-*): the
@@ -34571,6 +34760,8 @@ impl BattleState {
                 // kept their segment through every cube's coming and going, 0 of 142), so a flier reads the epoch with
                 // the cubes' share (`Scratch::cube_key`) taken out.
                 let epoch = self.scratch.occluder_epoch[team as usize] ^ if e.flying[i] { self.scratch.cube_key[team as usize] } else { 0 };
+                // pathfinding.OCCLUDER_BODIES = client16635_buildings_table: no body arms a flier's replan.
+                let epoch = if from_table && e.flying[i] { planned[i] } else { epoch };
                 let actor = (bodies[i].x, bodies[i].y);
                 let node_centre = |p: Vec2| (p.x / K, p.y / K);
                 // ---- THE WARP (card.rs `WarpDef`, the Hero Mega Minion's): one step a tick, the run's, toward the
@@ -35858,6 +36049,14 @@ impl BattleState {
                     facing[i] = Vec2::new(turn.0, turn.1);
                 }
                 deltas[i] = Vec2::new(p.0 * K, p.1 * K).sub(e.pos[i]);
+            }
+        }
+        // pathfinding.OCCLUDER_BODIES = client16635_buildings_table: the list's change is read on its own tick alone, so a unit that
+        // asked for no path on it (held, attacking, deploying) has missed it.
+        // PLANT (regression) missed_change_replans: such a unit searches again when it next walks.
+        if from_table && only.is_none() && !cfg!(clash_plant = "missed_change_replans") {
+            for (i, p) in planned.iter_mut().enumerate().filter(|(i, _)| self.ents.alive[*i]) {
+                *p = self.scratch.occluder_epoch[self.ents.team[i] as usize];
             }
         }
         self.ents.route = routes;
@@ -48715,6 +48914,18 @@ impl BattleState {
                     h.u32(*at);
                 }
             }
+            if !self.warps.still_bodies.is_empty() {
+                h.u32(0x5354_424f);
+                h.u32(self.warps.still_bodies.len() as u32);
+                for b in &self.warps.still_bodies {
+                    h.u32(b.team as u32);
+                    h.i32(b.at.0);
+                    h.i32(b.at.1);
+                    h.i32(b.r);
+                    h.u32(b.kind as u32);
+                    h.u32(b.until);
+                }
+            }
             if !self.warps.dashers_held.is_empty() {
                 h.u32(0x4448_4c44);
                 h.u32(self.warps.dashers_held.len() as u32);
@@ -51227,6 +51438,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    already did in this release. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes: SpellMotion::CaptureRoll
 ///    gained pending (serde default empty, skipped and unhashed when empty, written only under the new arm).
+/// 20, unchanged, pathfinding.OCCLUDER_BODIES (RoyaleSim 0.1.73): Calib gained occluder_bodies (serde default the old arm,
+///    buildings_on_the_board), WarpBoard gained still_bodies (serde default empty,
+///    saved and hashed only when not empty, which only the new arm fills). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spawner.FIRST_STEP_DYING_CONTACT and targeting.NEWBORN_FIRST_TARGET = client16635_hit_order,
 ///    spawner.SPECTRAL_FIRST_UPDATE = client16635_all_dead_static (RoyaleSim 0.1.73): new arms, no new field and no new state: what
 ///    a Reap holds of its dead, and the order of a tick's hits (DamageBuffer's parts and lethal), is gone with the tick.
@@ -52438,6 +52652,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("hit_stun_press_start".into(), serde_json::to_value(HitStunPressStart::WaitsForTheHold).map_err(|e| e.to_string())?);
     sh.insert("spin_guard_start".into(), serde_json::to_value(SpinGuardStart::WithSpin).map_err(|e| e.to_string())?);
     sh.insert("life_state_aim_on_hold".into(), serde_json::to_value(LifeStateAimOnHold::Kept).map_err(|e| e.to_string())?);
+    // pathfinding.OCCLUDER_BODIES: a format-3 battle ran its old arm.
+    sh.insert("occluder_bodies".into(), serde_json::to_value(OccluderBodies::BuildingsOnTheBoard).map_err(|e| e.to_string())?);
     // movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE: a format-3 battle ran its old arm.
     sh.insert("spawn_pathfind_surface_avoidance".into(), serde_json::to_value(SpawnPathfindSurfaceAvoidance::FromSurfaceTick).map_err(|e| e.to_string())?);
     // movement.SPAWN_PATHFIND_SURFACE_FACING: a format-3 battle ran its old arm.

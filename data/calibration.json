@@ -1482,6 +1482,17 @@
     }
   },
   "pathfinding": {
+    "OCCLUDER_BODIES": {
+      "value": "client16635_buildings_table",
+      "status": "measured",
+      "candidates": ["buildings_on_the_board", "client16635_buildings_table"],
+      "confidence": "HIGH for client16635_buildings_table on client 16.635 (2026-12-16, 450 recorded battles): made bodies re-aim on their first frame + 1 in 68 of 73 and on the frame itself in 0 of 79, gone ones on their last frame + 2 in 38 of 40 and on + 1 in 1 of 39, the Hero Tombstone's dummies on + 2 in 79 of 82.",
+      "provenance": "client16635_buildings_table: MEASURED on client 16.635, over the own side's ground walkers that kept their node list on a tick on which a fresh aim can be told from the old one. A Bomb Tower's, a Giant Skeleton's, a Balloon's and a Mighty Miner's bomb, a Skeleton Barrel's container and a dying Lumberjack's bottle made them aim afresh on the first frame + 1, the Rage card's bottle and a placed building on the first frame itself (32 of 42, 292 of 318), and each, gone, on its last frame + 2 (the Rage's 22 of 31, placed buildings 236 of 241). The reference engine, exact on 440 of those 450 battles, folds the ids of the side's occluding objects (every row of the buildings table, every row that sets IsOccluder) into one hash as each tick's object list is taken, and a ground unit whose side's hash moved prepares its route again on that tick alone.",
+      "meaning": "Which bodies arm the friendly-occluder replan (trigger 2 of pathfinding.REPLAN_TRIGGERS). buildings_on_the_board: the side's buildings (crown towers with them) and, under pathfinding.ICE_CUBE_REPLAN, a Hero Ice Wizard's cube; a fused death bomb stamps the path grid and arms nothing. client16635_buildings_table (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as buildings_on_the_board): every object of the buildings table and every row that sets IsOccluder: the fused death bombs, the Skeleton Barrel's container, the Rage's bottle and a dying Lumberjack's, the Hero Goblins' flag, the Hero Musketeer's dummy building beside her turret, the Hero Tombstone's waiting monster and its dummy whole and broken, the Hero Magic Archer's dummy. The list is taken as the tick begins: a played body is on it from its first frame, one a death or an action made from its first frame + 1, and it leaves it on its last frame + 2; a bomb's box so stands on its burst's tick as well. A body without a radius (the container, the bottles, the flag) stamps no cell. A ground walker of the side that asks for a path on the tick the list changes searches again, keeps its node list when no cell of it changed, and freezes its segment afresh either way; one that asks for none on it (held, attacking, deploying) has missed the change, and a flier never reads it.",
+      "promotion_rules": "",
+      "open": "The tick a pressed Hero Tombstone's dummy goes (37 after the trigger, two cases). The bottle of a card no recorded battle held.",
+      "engine": "state.rs note_occluder_bodies (Scratch::body_key, body_occluders, unlisted; WarpBoard::still_bodies), build_obstacles and phase_path16402_for, selected by Calib::occluders_from_the_table; tests/occluder_bodies.rs."
+    },
     "DEATH_BOMB_OBSTACLE": {
       "value": "client15535_fused_building",
       "candidates": ["none", "client15535_fused_building"],
