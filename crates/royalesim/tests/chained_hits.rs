@@ -11,16 +11,19 @@
 //!   - chain_never -> every test red;
 //!   - chain_hop_no_wait -> `each_hop_waits_three_ticks_then_flies_at_the_shot_s_speed` red;
 //!   - dead_hop_ends -> `under_client16402_hops_on_a_hop_whose_target_died_goes_on_from_its_point` red;
-//!   - dead_hop_uncounted -> `under_client16402_hops_on_a_hop_whose_target_died_goes_on_from_its_point` red.
+//!   - dead_hop_uncounted -> `under_client16402_hops_on_a_hop_whose_target_died_goes_on_from_its_point` red;
+//!   - leap_dies_with_target -> `under_client16635_fired_shot_too_a_leap_whose_target_died_hops_on` red.
 //!
 //! combat.CHAIN_HOP_DEAD_TARGET (client 16.402, parity r68: 5 of 5 Electro Spirit hops whose target died before they
 //! landed went on): such a hop lands on the dead target's last point and goes on from there; the dead target counts.
+//! client16635_fired_shot_too (recorded battles of clients 16.635 and 17.456): the fired shot the same.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, ChainHopDeadTarget};
+use royalesim::card::CardDb;
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, ChainHopDeadTarget};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -168,4 +171,58 @@ fn under_client16402_hops_on_a_hop_whose_target_died_goes_on_from_its_point() {
     let [_, third, fourth] = dead_hop_scene(ChainHopDeadTarget::Client16402HopsOnFromLastPoint);
     assert_eq!(third, [8], "the third Knight hit once, 8 ticks after the first: {third:?}");
     assert!(fourth.is_empty(), "the fourth Knight never hit (the dead hop counted): {fourth:?}");
+}
+
+/// On the 16.635 table, a blue Electro Spirit leaps at a red Skeleton that dies in its flight; three red Knights stand 2,000,
+/// 3,500 and 5,000 from where it stood, each in the next hop's reach. Under combat.CHAIN_HOP_DEAD_TARGET = `arm`: the ticks from
+/// the one the leap would have landed on to each Knight's hit.
+fn leap_scene(arm: ChainHopDeadTarget) -> [Option<usize>; 3] {
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    cfg.calib.chain_hop_dead_target = arm;
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    let skeleton = s.scenario_spawn_now(Team::Red, "Skeleton", n(6500, 18000), None).expect("the Skeleton");
+    let spirit = s.scenario_spawn_now(Team::Blue, "ElectroSpirit", n(6500, 15500), None).expect("the spirit");
+    let knights = [(8500, 18000), (10000, 18000), (11500, 18000)].map(|(x, y)| (s.scenario_spawn_now(Team::Red, "Knight", n(x, y), None).expect("a Knight"), n(x, y)));
+    let mut landed = None;
+    let mut hits = [None; 3];
+    for f in 0..160usize {
+        let flying = s.projectiles().iter().any(|p| p.target == skeleton);
+        if s.entity(skeleton).is_some() {
+            let top = s.entity(skeleton).expect("it").max_hp;
+            assert!(s.debug_set_pos(skeleton, n(6500, 18000)) && s.debug_set_hp(skeleton, if flying { 0 } else { top }));
+        }
+        let top = s.entity(knights[0].0).expect("the first Knight").max_hp;
+        for (id, p) in knights {
+            assert!(s.debug_set_pos(id, p) && s.debug_set_hp(id, top));
+        }
+        s.tick();
+        if landed.is_none() && s.entity(spirit).is_none() && !s.projectiles().iter().any(|p| p.target == skeleton) {
+            landed = Some(f);
+        }
+        for (slot, (id, _)) in hits.iter_mut().zip(knights) {
+            if slot.is_none() && s.entity(id).expect("a Knight").hp < top {
+                *slot = Some(f - landed.expect("a Knight was hit before the leap landed"));
+            }
+        }
+    }
+    assert!(landed.is_some() && s.entity(skeleton).is_none(), "the scene drifted: no leap, or the Skeleton stands");
+    hits
+}
+
+/// Plant: leap_dies_with_target.
+#[test]
+fn under_client16635_fired_shot_too_a_leap_whose_target_died_hops_on() {
+    // Each hop waits 3 ticks and flies 1000 a tick: 2000 on, then 1500, then 1500.
+    assert_eq!(leap_scene(ChainHopDeadTarget::Client16635FiredShotToo), [Some(5), Some(10), Some(15)], "client16635_fired_shot_too");
+    assert_eq!(leap_scene(ChainHopDeadTarget::Client16402HopsOnFromLastPoint), [None; 3], "client16402_hops_on_from_last_point: the leap ends with its target");
+}
+
+#[test]
+fn the_ledger_ships_client16635_fired_shot_too_and_the_older_table_plays_the_hops_alone() {
+    assert_eq!(ChainHopDeadTarget::from_calibration_name("client16635_fired_shot_too"), Some(ChainHopDeadTarget::Client16635FiredShotToo));
+    assert_eq!(Calib::shipped().chain_hop_dead_target, ChainHopDeadTarget::Client16635FiredShotToo);
+    assert_eq!(BattleState::new(0, config()).config().calib.chain_hop_dead_target, ChainHopDeadTarget::Client16402HopsOnFromLastPoint);
 }

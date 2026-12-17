@@ -3345,10 +3345,13 @@ pub fn step_projectiles(
         // combat.CHAIN_HOP_DEAD_TARGET = client16402_hops_on_from_last_point: a hop (not the fired shot: it has hit one
         // unit before this one) of a plain chain whose target died before it landed goes on from the target's last point.
         // PLANT (regression) dead_hop_ends: the new arm's chain still ends on a dead target.
+        // client16635_fired_shot_too: the fired shot goes on as well. PLANT (regression) leap_dies_with_target: it still ends.
+        #[cfg(not(clash_plant = "leap_dies_with_target"))]
+        let fired_too = calib.chain_hop_dead_target == crate::state::ChainHopDeadTarget::Client16635FiredShotToo;
+        #[cfg(clash_plant = "leap_dies_with_target")]
+        let fired_too = false;
         #[cfg(not(clash_plant = "dead_hop_ends"))]
-        let dead_hop_goes_on = !alive
-            && calib.chain_hop_dead_target == crate::state::ChainHopDeadTarget::Client16402HopsOnFromLastPoint
-            && p.chain.as_ref().is_some_and(|c| c.left > 0 && c.evo.is_none() && c.hit.len() >= 2);
+        let dead_hop_goes_on = !alive && p.chain.as_ref().is_some_and(|c| c.left > 0 && c.evo.is_none() && (fired_too || c.hit.len() >= 2));
         #[cfg(clash_plant = "dead_hop_ends")]
         let dead_hop_goes_on = false;
         // combat.DEFLECT_CATCH = client16635_flight_height: a splash shot his area caught lands on him alone, as a

@@ -2901,6 +2901,7 @@ impl Calib {
         keep(&mut self.rider_offset_facing, RiderOffsetFacing::Client16635AfterAttack, RiderOffsetFacing::TickStart);
         keep(&mut self.rider_dismount_point, RiderDismountPoint::RiderPosition, RiderDismountPoint::MountPositionPlusOffset);
         keep(&mut self.line_side_margin, LineSideMargin::Client172612006RowMargin, LineSideMargin::HalfTileOff);
+        keep(&mut self.chain_hop_dead_target, ChainHopDeadTarget::Client16635FiredShotToo, ChainHopDeadTarget::Client16402HopsOnFromLastPoint);
         keep(&mut self.chase_hold_backwards, ChaseHoldBackwards::Client16635EveryWalker, ChaseHoldBackwards::Client16402BackwardsPathStoredAll);
         keep(&mut self.chase_drop_range, ChaseDropRange::Client16635BehindOnly, ChaseDropRange::ClientSightMinus1000);
     }
@@ -12618,6 +12619,10 @@ calib_enum!(
         /// within the chain's radius (`chain_next`), waiting and flying as any hop does; the dead target counts as one of
         /// the chain's hits. The fired shot, and the Evo Electro Dragon's own chain, are unchanged.
         Client16402HopsOnFromLastPoint = "client16402_hops_on_from_last_point",
+        /// Clients 16.635 and 17.456 (every such shot of the recorded battles with an enemy in the hop's reach): the fired
+        /// shot too, so a chain whose first target dies in the flight lands on its last point, hits nothing there and hops
+        /// on as any hop does.
+        Client16635FiredShotToo = "client16635_fired_shot_too",
     }
 );
 calib_enum!(
@@ -51337,6 +51342,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
 ///    old arm.
+/// 20, unchanged, combat.CHAIN_HOP_DEAD_TARGET = client16635_fired_shot_too (RoyaleSim 0.1.73): an arm, no new field and no
+///    new state. A blob names the arm it ran.
 /// 20, unchanged, combat.NET_GROUND_ONSET (RoyaleSim 0.1.72): Calib gained net_ground_onset (serde default the old arm,
 ///    landing_tick), Projectile ground_onset_ms and Entities ground_onset_ms (serde default 0, the latter sized on load),
 ///    each hashed only when positive, and EffectBuffer grounds a descent (the buffer is empty in every save), so a blob
