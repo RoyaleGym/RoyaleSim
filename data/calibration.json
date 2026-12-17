@@ -6976,6 +6976,17 @@
     }
   },
   "spawner": {
+    "SPECTRALS_AFTER_GENERAL": {
+      "value": "client16635_next_tick",
+      "status": "measured",
+      "candidates": ["with_him", "client16635_next_tick"],
+      "confidence": "HIGH for client16635_next_tick on client 16.635 (2026-12-17, recorded battles): 36 of 36 Generals' deaths, 0 against, and the reference engine, exact on 440 of 450 of those battles.",
+      "provenance": "client16635_next_tick: MEASURED on client 16.635. Every living Spectral stood one frame longer than its General; in the reference engine each takes a killing hit at the head of the tick after his death, before anything targets or moves. Client 15.535.29 took all 15 and all 14 living ones on his own frame (two scenes).",
+      "meaning": "The tick a dead General's living Spectrals leave the board. with_him: his own. client16635_next_tick (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as with_him): the next, on which they do nothing. A soldier that dies on his tick or later leaves none under both.",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "state.rs spectrals_fall and army_deaths (Scratch::spectral_falls), selected by Calib::spectrals_fall_late; tests/evo_skeleton_army.rs."
+    },
     "TUNNEL_REACHED": {
       "value": "client16635_by_projection",
       "status": "measured",

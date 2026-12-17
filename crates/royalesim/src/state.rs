@@ -2465,6 +2465,10 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "aligned_static_push_default")]
     pub aligned_static_push: AlignedStaticPush,
+    /// spawner.SPECTRALS_AFTER_GENERAL (when an Evo Skeleton Army's Spectrals go that their General leaves behind). Added
+    /// after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spectrals_after_general_default")]
+    pub spectrals_after_general: SpectralsAfterGeneral,
     /// combat.SPIN_DEAD_TARGET_STEP (a Hero Valkyrie's step on the tick after her chain's target died). Added after
     /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "spin_dead_target_step_default")]
@@ -3095,6 +3099,13 @@ impl Calib {
     #[inline]
     pub fn spin_walks_on(&self) -> bool {
         self.spin_dead_target_step == SpinDeadTargetStep::Client16635WalksOn && self.card_table.follows_client_16635()
+    }
+
+    /// Do an Evo Skeleton Army's Spectrals outlive their General by a tick (spawner.SPECTRALS_AFTER_GENERAL =
+    /// client16635_next_tick)?
+    #[inline]
+    pub fn spectrals_fall_late(&self) -> bool {
+        self.spectrals_after_general == SpectralsAfterGeneral::Client16635NextTick && self.card_table.follows_client_16635()
     }
 
     /// spawner.HERO_TOMB_EMISSION_NUDGE is that push fitted on one case: a Hero Tombstone and its dummy stand on one point, in line
@@ -4129,6 +4140,9 @@ fn dismount_first_update_default() -> DismountFirstUpdate {
 }
 fn aligned_static_push_default() -> AlignedStaticPush {
     AlignedStaticPush::OneAxis
+}
+fn spectrals_after_general_default() -> SpectralsAfterGeneral {
+    SpectralsAfterGeneral::WithHim
 }
 fn spin_dead_target_step_default() -> SpinDeadTargetStep {
     SpinDeadTargetStep::NextTarget
@@ -5649,6 +5663,17 @@ calib_enum!(
         /// She walks on along the route she held, a whole step at the spin's speed, and takes the next target after it.
         /// Measured on client 16.635 (recorded battles): 20 of 23, the other three held or standing.
         Client16635WalksOn = "client16635_walks_on",
+    }
+);
+calib_enum!(
+    /// spawner.SPECTRALS_AFTER_GENERAL -- when an Evo Skeleton Army's Spectrals go that their General leaves behind.
+    SpectralsAfterGeneral {
+        /// The engine before 0.1.73, read on client 15.535.29: on the tick he dies.
+        WithHim = "with_him",
+        /// On the tick after: their last frame is his last frame + 1. They are dead from that tick's start: they strike,
+        /// step and push no more, and are steered round as bodies without motion. Measured on client 16.635 (recorded
+        /// battles): 36 of 36 Generals' deaths, 3 to 15 Spectrals each.
+        Client16635NextTick = "client16635_next_tick",
     }
 );
 calib_enum!(
@@ -15244,6 +15269,7 @@ impl Calib {
             death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
             dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
             aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
+            spectrals_after_general: pick(&v, &["spawner", "SPECTRALS_AFTER_GENERAL", "value"], SpectralsAfterGeneral::from_calibration_name)?,
             spin_dead_target_step: pick(&v, &["combat", "SPIN_DEAD_TARGET_STEP", "value"], SpinDeadTargetStep::from_calibration_name)?,
             spin_press_step: pick(&v, &["combat", "SPIN_PRESS_STEP", "value"], SpinPressStep::from_calibration_name)?,
             spin_pick_newborn: pick(&v, &["combat", "SPIN_PICK_NEWBORN", "value"], SpinPickNewborn::from_calibration_name)?,
@@ -18240,6 +18266,9 @@ struct Scratch {
     /// Every unit's target as this tick's Target phase found it (`note_targets`), which `phase_path16402_for` tells a new one by.
     /// This tick's alone: not saved, not hashed.
     targets_before: Vec<Option<EntityId>>,
+    /// spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick: the Spectrals (slots) that fall on this tick, dead from its start
+    /// (`spectrals_fall`, `army_deaths`). This tick's alone: not saved, not hashed.
+    spectral_falls: Vec<usize>,
     /// combat.SPIN_PICK_NEWBORN = client16635_second_frame: the Hero Valkyries whose chain's speed lands after this tick's moves
     /// (`spin_seek`, `spin_pass`). This tick's alone: not saved, not hashed.
     spin_late: Vec<EntityId>,
@@ -23970,7 +23999,10 @@ impl BattleState {
             }
             match phase {
                 Phase::Upkeep => self.phase_upkeep(),
-                Phase::Status => self.phase_status(),
+                Phase::Status => {
+                    self.spectrals_fall();
+                    self.phase_status()
+                }
                 Phase::Spawn => self.phase_spawn(),
                 Phase::Target => {
                     self.note_targets();
@@ -23990,6 +24022,7 @@ impl BattleState {
                     // The dash chains' phases for this tick's move pass (`chain_pass`).
                     self.chain_pass();
                     // The Hero Valkyrie's spins before the move (`spin_seek`).
+                    self.scratch.spin_coasts.clear();
                     if !self.spins.is_empty() {
                         self.spin_seek();
                     }
@@ -35013,7 +35046,7 @@ impl BattleState {
                         mover: e.kind[i] == EntityKind::Troop,
                         // a deflecting Monk (`deflect_off`) is met by no unit's separation under movement.DEFLECT_CONTACT's
                         // hidden arm (`deflect_hides`), his body kept for avoidance
-                        alive: alive && !(deflect_off[i] && deflect_hides) && !tag_hidden[i],
+                        alive: alive && !(deflect_off[i] && deflect_hides) && !tag_hidden[i] && !self.scratch.spectral_falls.contains(&i),
                         // a unit mid river-jump is skipped by every neighbour's scans
                         // (jump16402.rs), and so is a dashing one (combat.DASH_ATTACK), and an
                         // attached rider, which pushes nothing (`carry_riders`)
@@ -35064,7 +35097,8 @@ impl BattleState {
                             || deflect_off[i]
                             || tag_off[i]
                             || (area_static && area_born[i])
-                            || (!pulling.is_empty() && alive && pulling.contains(&e.id_of(i))),
+                            || (!pulling.is_empty() && alive && pulling.contains(&e.id_of(i)))
+                            || self.scratch.spectral_falls.contains(&i),
                         group_walker: false,
                         // creation order breaks a tie inside one group (`move16402::Index::query`): a slot is
                         // reused, a creation order is not
@@ -43709,10 +43743,32 @@ impl BattleState {
         self.hash.rebuild(&self.ents);
     }
 
+    /// THE SPECTRALS A GENERAL LEFT BEHIND (spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick), at the head of the Status phase:
+    /// those whose group has no General on the board any more are dead from here. They stand as a deploying unit does (no target, no
+    /// swing, no step) and the move pass meets them as the dead (`phase_path16402_for`); this tick's Reap takes them (`army_deaths`).
+    fn spectrals_fall(&mut self) {
+        self.scratch.spectral_falls.clear();
+        if self.evo.armies.is_empty() || !self.cfg.calib.spectrals_fall_late() {
+            return;
+        }
+        let armies = &self.evo.armies;
+        for m in armies.iter().filter(|m| m.role == ArmyRole::Spectral && self.ents.is_alive(m.id)) {
+            if !armies.iter().any(|g| g.group == m.group && g.role == ArmyRole::General) {
+                self.scratch.spectral_falls.push(m.id.index as usize);
+            }
+        }
+        for &j in &self.scratch.spectral_falls {
+            self.ents.deploy_ms[j] = i32::MAX / 2;
+            self.ents.target[j] = None;
+            self.ents.attack_phase[j] = AttackPhase::Idle;
+        }
+    }
+
     /// THE EVO SKELETON ARMY'S DEATHS (card.rs `ArmyDef`), on this tick's dead `deaths` before they are despawned:
     ///   - a soldier (or a Spectral) of a group whose General lives and is not among the dead leaves a Spectral where it
     ///     died, made after the despawn (`army_spectrals`);
-    ///   - a General among the dead takes every living Spectral of its group with it, this tick: they join the dead.
+    ///   - a General among the dead takes every living Spectral of its group with it, this tick: they join the dead (under
+    ///     spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick the next tick takes them, `spectrals_fall`).
     ///
     /// Returns the dead to despawn and the Spectrals to make (`SpectralToMake`).
     ///
@@ -43749,6 +43805,16 @@ impl BattleState {
             let _ = fallen;
             Vec::new() // PLANT (regression): the General's death takes nothing with it.
         };
+        // spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick: this tick takes those whose General went on the last one.
+        // PLANT (regression) spectrals_die_with_him: the new arm's go on his own tick.
+        let late = self.cfg.calib.spectrals_fall_late() && !cfg!(clash_plant = "spectrals_die_with_him");
+        let fallen = if late { Vec::new() } else { fallen };
+        for &j in &self.scratch.spectral_falls {
+            let id = self.ents.id_of(j);
+            if self.ents.is_alive(id) && !deaths.contains(&id) {
+                deaths.push(id);
+            }
+        }
         for m in armies.iter().filter(|m| m.role == ArmyRole::Spectral && fallen.contains(&m.group)) {
             if self.ents.is_alive(m.id) && !deaths.contains(&m.id) {
                 deaths.push(m.id);
@@ -52636,6 +52702,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, collision.ALIGNED_STATIC_PUSH (RoyaleSim 0.1.73): Calib gained aligned_static_push (serde default the old arm,
 ///    one_axis), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spawner.SPECTRALS_AFTER_GENERAL (RoyaleSim 0.1.73): Calib gained spectrals_after_general (serde
+///    default the old arm, with_him), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.73): Calib gained spin_dead_target_step (serde default
 ///    the old arm, next_target), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_PRESS_STEP (RoyaleSim 0.1.73): Calib gained spin_press_step (serde default the old arm,
@@ -53890,6 +53958,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // collision.ALIGNED_STATIC_PUSH: a format-3 battle ran its old arm.
     sh.insert("aligned_static_push".into(), serde_json::to_value(AlignedStaticPush::OneAxis).map_err(|e| e.to_string())?);
+    // spawner.SPECTRALS_AFTER_GENERAL: a format-3 battle ran its old arm.
+    sh.insert("spectrals_after_general".into(), serde_json::to_value(SpectralsAfterGeneral::WithHim).map_err(|e| e.to_string())?);
     // combat.SPIN_DEAD_TARGET_STEP: a format-3 battle ran its old arm.
     sh.insert("spin_dead_target_step".into(), serde_json::to_value(SpinDeadTargetStep::NextTarget).map_err(|e| e.to_string())?);
     // combat.SPIN_PRESS_STEP: a format-3 battle ran its old arm.

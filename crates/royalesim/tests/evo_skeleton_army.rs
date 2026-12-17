@@ -20,6 +20,7 @@
 //!   - obstacle_tag_unread -> `the_general_stands_on_its_point_through_its_deploy` red;
 //!   - obstacle_tag_pushes_nothing -> `the_general_still_pushes_a_unit_off_it` red;
 //!   - army_general_from_tap -> `the_general_is_laid_off_the_ring_centre` red (item 325, formation.ARMY_GENERAL_POINT);
+//!   - spectrals_die_with_him -> `spectrals_outlive_their_general_by_a_tick` red (client 16.635);
 //!   - general_steers -> `the_general_walks_straight_at_a_unit_in_his_way` red (client 16.635);
 //!   - army_general_unclamped -> `under_client16402_ring_clamps_a_back_row_generals_point_takes_the_soldiers_clamps` red
 //!     (parity r85, formation.ARMY_GENERAL_CLAMP).
@@ -346,4 +347,28 @@ fn the_general_walks_straight_at_a_unit_in_his_way() {
     assert_eq!(turned(AvoidanceObstacleTag::Client16635NoScans), 0);
     assert!(turned(AvoidanceObstacleTag::Client15535UnpushedObstacle) > 0, "the scene drifted: nothing in his way under the old arm");
     assert_eq!(royalesim::state::Calib::shipped().avoidance_obstacle_tag, AvoidanceObstacleTag::Client16635NoScans);
+}
+
+/// spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick: a General dead on t leaves his Spectrals on the board through t, where
+/// they were, and takes them on t + 1; under with_him they go with him. Plant: spectrals_die_with_him.
+#[test]
+fn spectrals_outlive_their_general_by_a_tick() {
+    use royalesim::state::SpectralsAfterGeneral as Arm;
+    for (arm, left) in [(Arm::Client16635NextTick, 3), (Arm::WithHim, 0)] {
+        let (mut s, soldiers, general) = army_16635(|c| c.calib.spectrals_after_general = arm);
+        for &k in &soldiers[..3] {
+            assert!(s.debug_set_hp(k, 0));
+        }
+        s.tick();
+        assert_eq!(spectrals(&s).len(), 3, "{arm:?}: three soldiers, three Spectrals");
+        s.tick();
+        assert!(s.debug_set_hp(general, 0));
+        s.tick();
+        assert!(s.entity(general).is_none(), "the General is gone");
+        assert_eq!(spectrals(&s).len(), left, "{arm:?}: on his own tick");
+        s.tick();
+        assert_eq!(spectrals(&s).len(), 0, "{arm:?}: on the tick after");
+    }
+    let c = royalesim::state::Calib::shipped();
+    assert!(c.spectrals_after_general == Arm::Client16635NextTick && c.spectrals_fall_late());
 }
