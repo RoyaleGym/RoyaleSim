@@ -2922,6 +2922,13 @@ impl Calib {
         on
     }
 
+    /// Does a unit that a shot's creation-tick hit knocks stand on its ladder's first step to the units updated after it
+    /// (knockback.CREATION_KNOCK_BODY = client172612006_knocked_point)?
+    #[inline]
+    pub fn knocked_bodies_move(&self) -> bool {
+        self.creation_knock_body == CreationKnockBody::Client172612006KnockedPoint && self.card_table.follows_client_16635()
+    }
+
     /// Is a push along one axis copied to the other between two static bodies in line with the unit
     /// (collision.ALIGNED_STATIC_PUSH = client16635_copied)?
     #[inline]
@@ -34531,7 +34538,7 @@ impl BattleState {
             // The units updated after it meet its body there, dying or not.
             // PLANT (regression) creation_knock_body_unmoved: the new arm's body stays where it stood.
             #[cfg(not(clash_plant = "creation_knock_body_unmoved"))]
-            let knocked_bodies: Vec<(usize, (i32, i32))> = if calib.creation_knock_body == CreationKnockBody::Client172612006KnockedPoint {
+            let knocked_bodies: Vec<(usize, (i32, i32))> = if calib.knocked_bodies_move() {
                 self.effects
                     .knocks
                     .iter()
@@ -34572,6 +34579,9 @@ impl BattleState {
                 // the knocked victim updated last: the units after it meet it on its knocked point
                 if let Some((v, p)) = updated.take() {
                     (bodies[v].x, bodies[v].y) = p;
+                    // The knock ended its attack, so its heading counts again: it turns no walker that goes its way.
+                    // PLANT (regression) knocked_body_still_attacks: it is an obstacle to every walker, as an attacking unit is.
+                    bodies[v].heading_counts |= !cfg!(clash_plant = "knocked_body_still_attacks");
                 }
                 updated = knocked_bodies.iter().find(|k| k.0 == i).copied();
                 if updated.is_some() && drops_doomed && doomed.get(i).copied().unwrap_or(false) {

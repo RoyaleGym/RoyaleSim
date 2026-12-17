@@ -20,7 +20,7 @@
 //!      client172612006_births_unseen, and those of 0.1.72 after them in `MEASURED`) and the heroes' (RoyaleSim 0.1.72:
 //!      `HEROES`, client_arms.rs `CLIENT_17456_HEROES`). The shipped ledger (the 16.635 client's, "16.635"'s empty overrides)
 //!      ships most of them itself since RoyaleSim 0.1.73 (combat.STRAIGHT_SHOT_RANGE_END's since 0.1.72), as recorded 16.635
-//!      battles read them; `LEDGER_KEEPS` lists the fourteen it keeps at another value;
+//!      battles read them; `LEDGER_KEEPS` lists the thirteen it keeps at another value;
 //!      spells.BARRAGE_DROP_LAG, measured on the same client but read by the 17.456.261210 content alone, is no arm:
 //!      the ledger ships the client's one_update (RoyaleSim 0.1.71), so every setup runs it and no client's overrides
 //!      name it; so it is with placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = client16635_can_place_on_buildings, the 16.635
@@ -104,13 +104,12 @@ const HEROES: [(&str, &str); 16] = [
 
 /// The keys of both lists the ledger ships at another value (RoyaleSim 0.1.73), and that value: read another way on recorded
 /// 16.635 battles, or met by no 16.635 card.
-const LEDGER_KEEPS: [(&str, &str); 14] = [
+const LEDGER_KEEPS: [(&str, &str); 13] = [
     ("movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE", "from_surface_tick"),
     ("movement.SPAWN_PATHFIND_SURFACE_FACING", "kept"),
     ("collision.STUNNED_DASHER_AVOIDANCE", "masked"),
     ("actions.SUB_TICK_DELAY_ROUNDING", "floor_from_creation"),
     ("status.LEVEL_SET_HEAL_ORDER", "heal_then_rescale"),
-    ("knockback.CREATION_KNOCK_BODY", "start_point"),
     ("status.ARC_PULL_CLOCK", "claim_first_update_first_step_after_start"),
     ("status.ARC_PULL_LANDING", "ring_toward_start"),
     ("collision.ARC_PULL_CONTACT", "as_stunned"),
@@ -294,7 +293,7 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships
         assert_eq!(calib.projectile_hold_scope, ProjectileHoldScope::Client172612006HitStartedBuildingsToo);
         assert_eq!(calib.sub_tick_delay_rounding, SubTickDelayRounding::FloorFromCreation);
         assert_eq!(calib.level_set_heal_order, LevelSetHealOrder::HealThenRescale);
-        assert_eq!(calib.creation_knock_body, CreationKnockBody::StartPoint);
+        assert_eq!(calib.creation_knock_body, CreationKnockBody::Client172612006KnockedPoint);
         assert_eq!(calib.warp_return_start, WarpReturnStart::Client16402NextTick);
         assert_eq!(calib.spin_guard_start, SpinGuardStart::WithSpin);
         // Shipped since RoyaleSim 0.1.71: the 17.456 client's lag, which only its 17.456.261210 content reads.

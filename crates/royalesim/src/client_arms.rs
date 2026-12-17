@@ -55,8 +55,8 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// that read the table act on a table of the 17.456 client (state.rs `CardTable::is_client_17456`) or of client 16.635 and
 /// newer (`CardTable::follows_client_16635`). Client 16.635's battles read most of them too, and the ledger ships those
 /// itself: combat.STRAIGHT_SHOT_RANGE_END's since RoyaleSim 0.1.72, and since 0.1.73 every other one of this list except
-/// actions.SUB_TICK_DELAY_ROUNDING's, status.LEVEL_SET_HEAL_ORDER's and knockback.CREATION_KNOCK_BODY's. Those entries name
-/// the shipped value and stay listed, so the 17.456 setups' overrides do not change.
+/// actions.SUB_TICK_DELAY_ROUNDING's, status.LEVEL_SET_HEAL_ORDER's and the last three's (the movement update's). Those entries
+/// name the shipped value and stay listed, so the 17.456 setups' overrides do not change.
 ///   - RoyaleSim 0.1.69, scored together by override on six recorded 17.456 battles (within 250 0.9523 -> 0.9541, hp
 ///     exact 0.9690 -> 0.9721, two battles' first divergence later and none earlier): a Firecracker's swing outlives the
 ///     reuse of its lost target's slot and shoots and recoils from the point the target held

@@ -5595,15 +5595,15 @@
       "engine": "state.rs apply_effects (the knockback.ATTACK_RESET block), selected by Calib::pingpong_wait_reset; tests/evo_executioner.rs."
     },
     "CREATION_KNOCK_BODY": {
-      "value": "start_point",
+      "value": "client172612006_knocked_point",
       "status": "measured",
       "candidates": ["start_point", "client172612006_knocked_point"],
-      "confidence": "MEDIUM-HIGH for client172612006_knocked_point on client 17.456 (parity r124, 2026-12-16, 72 recorded 17.456 battles): 3 of 3 neighbours in 2 battles, every one a Skeleton beside a Skeleton a Hero Bowler's boulder killed on its creation tick; start_point moves none of them.",
-      "provenance": "client172612006_knocked_point: MEASURED on client 17.456. On the tick a boulder came out and killed a Skeleton 1470 (battle 02) and 1107 (battle 28) ahead, the Skeletons created after it were pushed 147 to 150 straight away from the point 199 behind the dead one along the shot: (88, 122) and (-92, 118) in meta battle 02 t1074, (95, 115) beside its walk in battle 28 t1857, directions within 0.2 degrees. Two of the three stood clear of the dead one; the third 991 from it, an overlap of 9.",
-      "meaning": "Where the units updated after it in the move pass meet a unit a one-way shot's creation-tick hit knocked this tick (knockback.CREATION_HIT_KNOCK). start_point: where its own update left it, and a dying one nowhere. client172612006_knocked_point: on the point its ladder's first step takes it to, dying or not.",
+      "confidence": "client172612006_knocked_point SHIPPED for client 16.635 in RoyaleSim 0.1.73 (start_point before), acting on the tables of client 16.635 and newer (CardTable::follows_client_16635): HIGH on client 16.635 (2026-12-17, 450 recorded battles), 2 of 2 boulders with units in reach of the knocked one read it. MEDIUM-HIGH for client172612006_knocked_point on client 17.456 (parity r124, 2026-12-16, 72 recorded 17.456 battles): 3 of 3 neighbours in 2 battles, every one a Skeleton beside a Skeleton a Hero Bowler's boulder killed on its creation tick; start_point moves none of them.",
+      "provenance": "client172612006_knocked_point: MEASURED on client 17.456. On the tick a boulder came out and killed a Skeleton 1470 (battle 02) and 1107 (battle 28) ahead, the Skeletons created after it were pushed 147 to 150 straight away from the point 199 behind the dead one along the shot: (88, 122) and (-92, 118) in meta battle 02 t1074, (95, 115) beside its walk in battle 28 t1857, directions within 0.2 degrees. Two of the three stood clear of the dead one; the third 991 from it, an overlap of 9. MEASURED on client 16.635 (recorded battles): a Bowler's boulder knocks a Knight on the tick it comes out, and the two Skeletons updated after him step as beside his knocked point, (33, 17) and (-7, -31) from where start_point has them; a Hero Bowler's kills a Skeleton on that tick, and the walker behind it that goes its way, 1,236 from its knocked point, passes it without a turn: the knock has ended its attack.",
+      "meaning": "Where the units updated after it in the move pass meet a unit a one-way shot's creation-tick hit knocked this tick (knockback.CREATION_HIT_KNOCK). start_point: where its own update left it, and a dying one nowhere. client172612006_knocked_point: on the point its ladder's first step takes it to, dying or not. Its heading counts there (movement.DEPLOYING_HEADING's rule for a walker): the knock ended its attack. On the tables before client 16.635 it plays as start_point.",
       "promotion_rules": "Score on recorded 16.635 battles with a Bowler before shipping it for client 16.635.",
-      "open": "A victim that survives: taken as the dying ones, none recorded with a neighbour in reach. A victim created before the firer (met as under start_point). Its place in the avoidance scans.",
-      "engine": "state.rs phase_path16402_for (`knocked_bodies`), selected by Calib::creation_knock_body; tests/creation_knock_body.rs"
+      "open": "A victim created before the firer (met as under start_point).",
+      "engine": "state.rs phase_path16402_for (`knocked_bodies`), selected by Calib::creation_knock_body; tests/creation_knock_body.rs The gate: Calib::knocked_bodies_move."
     },
     "CREATION_HIT_KNOCK": {
       "value": "client16635_at_once_any_age",
