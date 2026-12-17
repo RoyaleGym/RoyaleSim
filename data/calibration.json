@@ -5903,6 +5903,16 @@
     }
   },
   "status": {
+    "REFLECT_HOLD_START": {
+      "value": "client16635_one_more_visit",
+      "candidates": ["at_once", "client16635_one_more_visit"],
+      "status": "measured",
+      "confidence": "HIGH for client16635_one_more_visit on client 16.635: the load timer of 121 of 121 units a reflect stunned in recorded 16.635 battles runs on the tick after the hit, 0 of 121 under at_once; 17 of 17 stunned units whose target then stood past their reach read progress 0 on that tick, about 110 with it inside kept theirs. Shipped in RoyaleSim 0.1.73 for the tables of client 16.635 and newer.",
+      "provenance": "MEASURED on recorded 16.635 battles: a unit at progress 1200 whose blow an Electro Giant answered reads its load timer 650 on the next tick, where at_once reads 700, and 650 to the release; another, its Giant walked on past its reach, reads progress 0 on that tick and walks at its release. The reference engine, which replays those battles unit for unit, switches a stunned unit's targeting off at the end of the tick after the hit, so one visit runs, its attack timer stepping by 0 under the stun.",
+      "meaning": "at_once: an Electro Giant's reflect stun holds the victim's load timer from the next tick on. client16635_one_more_visit: every stun a hit delivers on tick H, a reflect's too, leaves its victim the whole Target phase of H + 1: the load timer runs 50, and the target is decided as a free unit decides it. The swing goes on only if it would: the target, or another the decision takes, in the attack's reach, or the swing under way; its progress does not step. Else it reads 0. From H + 2 both stand to the release, with no target (status.STUN_CLEARS_TARGET). A Sparky recharges instead (combat.LOAD_FIRST_HIT_HOLD), and a unit held before the hit has no such phase. It acts on the tables of client 16.635 and newer (Calib::hit_hold_visits).",
+      "open": "The heading that tick turns an attacker to.",
+      "engine": "state.rs reflect_melee_hit, reflect_landed_shot (land_reflect_stun), phase_target_with (`visits_held`), combat.rs swing_goes_on, selected by Calib::hit_hold_visits (plant reflect_load_stands_at_once); tests/reflect_hold_start.rs."
+    },
     "DASH_IMMUNE_BUFFS": {
       "value": "client16402_guard_charge_unslowed",
       "status": "measured",

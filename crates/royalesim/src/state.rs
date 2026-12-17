@@ -2536,6 +2536,10 @@ pub struct Calib {
     /// 20; the default is the old arm, waits_on, what a battle saved before it ran.
     #[serde(default = "cast_ends_wait_default")]
     pub cast_ends_wait: CastEndsWait,
+    /// status.REFLECT_HOLD_START (the Target phase a hit's stun still lets run, `phase_target_with`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, at_once, what a battle saved before it ran.
+    #[serde(default = "reflect_hold_start_default")]
+    pub reflect_hold_start: ReflectHoldStart,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2801,6 +2805,14 @@ impl Calib {
         #[cfg(clash_plant = "wait_after_cast")]
         let on = false; // PLANT (regression): the new arm's cast leaves the rest of the wait to serve.
         on
+    }
+
+    /// Does a hit's stun, an Electro Giant's reflect among them, leave its victim one whole Target phase more
+    /// (status.REFLECT_HOLD_START = client16635_one_more_visit on a table of client 16.635 or a newer one;
+    /// `BattleState::phase_target_with`, `land_reflect_stun`)?
+    #[inline]
+    pub fn hit_hold_visits(&self) -> bool {
+        self.reflect_hold_start == ReflectHoldStart::Client16635OneMoreVisit && self.card_table.follows_client_16635()
     }
 
     /// THE ARMS SHIPPED FROM CLIENT 16.635'S BATTLES, ON AN OLDER TABLE (RoyaleSim 0.1.73): on the 15.535.29 and 16.402
@@ -3946,6 +3958,10 @@ fn sight_clip_behind_default() -> SightClipBehind {
 
 fn hit_started_flag_default() -> HitStartedFlag {
     HitStartedFlag::ProgressAlone
+}
+
+fn reflect_hold_start_default() -> ReflectHoldStart {
+    ReflectHoldStart::AtOnce
 }
 
 fn cast_ends_wait_default() -> CastEndsWait {
@@ -13627,6 +13643,20 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// status.REFLECT_HOLD_START -- the tick after a hit's stun lands, an Electro Giant's reflect among them (state.rs
+    /// `reflect_melee_hit`, `reflect_landed_shot`, `phase_target_with`).
+    ReflectHoldStart {
+        /// The engine's to RoyaleSim 0.1.72: a reflect's stun stands the load timer from the next tick, where every other
+        /// hit's lets it run once more (combat.LOAD_TIMER_TARGET_LOSS = client16402_hit_hold_lag), and under neither does
+        /// the unit look at its target again.
+        AtOnce = "at_once",
+        /// Client 16.635 (121 of 121 reflected units of recorded battles, 17 of 17 out of reach): the victim of a hit's
+        /// stun, a reflect's too, has one whole Target phase more, on the tick after the hit: its load timer runs and it
+        /// decides its target; a swing the decision would drop is dropped, and the rest stands to the release.
+        Client16635OneMoreVisit = "client16635_one_more_visit",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -14539,6 +14569,7 @@ impl Calib {
             attack_range_rule: pick(&v, &["targeting", "ATTACK_RANGE_RULE", "value"], AttackRangeRule::from_calibration_name)?,
             attack_cycle: pick(&v, &["combat", "ATTACK_CYCLE", "value"], AttackCycle::from_calibration_name)?,
             hit_started_flag: pick(&v, &["combat", "HIT_STARTED_FLAG", "value"], HitStartedFlag::from_calibration_name)?,
+            reflect_hold_start: pick(&v, &["status", "REFLECT_HOLD_START", "value"], ReflectHoldStart::from_calibration_name)?,
             cast_ends_wait: pick(&v, &["combat", "CAST_ENDS_WAIT", "value"], CastEndsWait::from_calibration_name)?,
             post_kill_wait_clock: pick(&v, &["combat", "POST_KILL_WAIT_CLOCK", "value"], PostKillWaitClock::from_calibration_name)?,
             charged_hit_timing: pick(&v, &["charge", "CHARGED_HIT_TIMING", "value"], ChargedHitTiming::from_calibration_name)?,
@@ -18337,6 +18368,19 @@ fn land_stun(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, ms: i32, by_
         if by_hit {
             e.load_hold[i] = 3;
         }
+    }
+}
+
+/// A REFLECT'S STUN OF `ms` LANDS ON UNIT `a` (`land_stun`), a hit's like any other: under status.REFLECT_HOLD_START =
+/// client16635_one_more_visit a unit no stun held before has the Target phase of the next tick, its load timer running
+/// (entity.rs `load_hold` 3), as `apply_effects` gives it after every other hit's. PLANT (regression)
+/// reflect_load_stands_at_once: the new arm's reflect holds the load timer at once.
+fn land_reflect_stun(e: &mut Entities, cards: &CardDb, c: &Calib, a: usize, ms: i32) {
+    let recharges = c.load_first_hit_hold == LoadFirstHitHold::Client16402HoldRecharges && cards.get(e.card[a]).load_first_hit;
+    let visits = c.hit_hold_visits() && e.stun_ms[a] <= 0 && !recharges && cfg!(not(clash_plant = "reflect_load_stands_at_once"));
+    land_stun(e, cards, c, a, ms, true);
+    if visits {
+        e.load_hold[a] = 3;
     }
 }
 
@@ -25583,9 +25627,22 @@ impl BattleState {
         let kill_first = false;
         // combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal: the dead target of any unit that will wait for it.
         let clock = self.cfg.calib.wait_counts_visits();
+        // status.REFLECT_HOLD_START = client16635_one_more_visit: the units a hit's stun landed on last tick, each with the Target
+        // phase it still has, its stun and its resume rescan put aside for the decisions below; its target goes after them.
+        let one_more = self.cfg.calib.hit_hold_visits();
+        let mut visits_held: Vec<(usize, i32, bool)> = Vec::new();
         for i in 0..self.ents.stun_clear_due.len() {
             if self.ents.stun_clear_due[i] && only.map_or(true, |o| o.contains(&i)) {
                 self.ents.stun_clear_due[i] = false;
+                let waits = clock && serves_kill_wait(&self.cfg.calib, &self.cfg.cards, &self.ents, i) && !self.ents.target_doomed[i];
+                if one_more
+                    && self.ents.load_hold[i] == 3
+                    && self.ents.target[i].is_some_and(|t| self.ents.is_alive(t) || !waits)
+                    && !self.hero_units.iter().any(|u| u.casting && u.id == self.ents.id_of(i))
+                {
+                    visits_held.push((i, self.ents.stun_ms[i], self.ents.retarget_on_resume[i]));
+                    continue;
+                }
                 let kill_first = if clock && serves_kill_wait(&self.cfg.calib, &self.cfg.cards, &self.ents, i) {
                     !self.ents.target_doomed[i]
                 } else {
@@ -25659,6 +25716,10 @@ impl BattleState {
         // back before anything else reads it.
         for &(i, _) in &casting {
             self.ents.stun_ms[i] = 0;
+        }
+        for &(i, _, _) in &visits_held {
+            self.ents.stun_ms[i] = 0;
+            self.ents.retarget_on_resume[i] = false;
         }
         let slap_air = self.slap_air_mask();
         #[allow(unused_mut)]
@@ -25734,6 +25795,10 @@ impl BattleState {
         }
         for &(i, ms) in &casting {
             self.ents.stun_ms[i] = ms;
+        }
+        for &(i, ms, resumes) in &visits_held {
+            self.ents.stun_ms[i] = ms;
+            self.ents.retarget_on_resume[i] = resumes;
         }
         // A TAUNTED ENEMY takes the hero that taunted it (`taunt_override`).
         if !self.taunts.taunted.is_empty() {
@@ -26407,6 +26472,22 @@ impl BattleState {
                     e.target_doomed[i] = doomed_now[t.index as usize] && !cube_units.contains(&e.card[t.index as usize]);
                 }
             }
+        }
+        // status.REFLECT_HOLD_START = client16635_one_more_visit: the swing of a unit in its stun's first phase goes on if a free
+        // unit's would at the target decided for it; a building that finds none keeps it. Its target goes with the phase.
+        for (i, _, _) in visits_held {
+            let e = &mut self.ents;
+            let t = e.target[i].filter(|t| e.is_alive(*t));
+            let goes_on = match t {
+                Some(t) => combat::swing_goes_on(e, cards, calib, i, t),
+                None => e.kind[i].is_building(),
+            };
+            if !goes_on && e.retarget_wait[i] == 0 && e.lost_target[i].is_none() && e.attack_phase[i] != AttackPhase::Idle {
+                e.attack_phase[i] = AttackPhase::Idle;
+                e.attack_ms[i] = 0;
+            }
+            e.target[i] = None;
+            e.target_locked[i] = false;
         }
         self.scratch.decisions = decisions;
         self.scratch.nb = nb;
@@ -38035,7 +38116,7 @@ impl BattleState {
                 #[cfg(clash_plant = "landed_reflect_stun_from_landing")]
                 let span = false;
                 let ms = if span { b.time_ms + self.cfg.calib.tick_ms } else { b.time_ms };
-                land_stun(&mut self.ents, &self.cfg.cards, &self.cfg.calib, a, ms, true);
+                land_reflect_stun(&mut self.ents, &self.cfg.cards, &self.cfg.calib, a, ms);
             }
         }
     }
@@ -38097,7 +38178,7 @@ impl BattleState {
                 #[cfg(clash_plant = "hit_stun_from_landing")]
                 let span = false;
                 let ms = if span { b.time_ms + self.cfg.calib.tick_ms } else { b.time_ms };
-                land_stun(&mut self.ents, &self.cfg.cards, &self.cfg.calib, a, ms, true);
+                land_reflect_stun(&mut self.ents, &self.cfg.cards, &self.cfg.calib, a, ms);
             }
             // PLANT (regression): the stun through the effect buffer, landed in Resolve.
             #[cfg(clash_plant = "reflect_stun_buffered")]
@@ -51068,6 +51149,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, targeting.CHASE_DROP_RANGE = client16635_behind_only and targeting.CHASE_HOLD_BACKWARDS =
 ///    client16635_every_walker (RoyaleSim 0.1.73): an arm each, no new field and no new state (under the first
 ///    Entities::chase_dropped and chase_inside stay empty). A blob names the arms it ran.
+/// 20, unchanged, status.REFLECT_HOLD_START (RoyaleSim 0.1.73): Calib gained reflect_hold_start (serde default the old arm,
+///    at_once), no new state (the new arm writes the saved load_hold after a reflect), so a blob saved before it deserializes
+///    and hashes as it did. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.NET_GROUND_ONSET (RoyaleSim 0.1.72): Calib gained net_ground_onset (serde default the old arm,
 ///    landing_tick), Projectile ground_onset_ms and Entities ground_onset_ms (serde default 0, the latter sized on load),
 ///    each hashed only when positive, and EffectBuffer grounds a descent (the buffer is empty in every save), so a blob
@@ -51780,6 +51864,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("drill_pending_line".into(), serde_json::to_value(DrillPendingLine::HitpointsAlone).map_err(|e| e.to_string())?);
     sh.insert("sight_clip_behind".into(), serde_json::to_value(SightClipBehind::TroopsOnly).map_err(|e| e.to_string())?);
     sh.insert("hit_started_flag".into(), serde_json::to_value(HitStartedFlag::ProgressAlone).map_err(|e| e.to_string())?);
+    // status.REFLECT_HOLD_START: a format-3 battle ran its old arm.
+    sh.insert("reflect_hold_start".into(), serde_json::to_value(ReflectHoldStart::AtOnce).map_err(|e| e.to_string())?);
     // combat.CAST_ENDS_WAIT: a format-3 battle ran its old arm.
     sh.insert("cast_ends_wait".into(), serde_json::to_value(CastEndsWait::WaitsOn).map_err(|e| e.to_string())?);
     // combat.POST_KILL_WAIT_CLOCK: a format-3 battle ran its old arm.

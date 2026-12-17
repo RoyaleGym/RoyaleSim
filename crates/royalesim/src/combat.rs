@@ -1174,6 +1174,42 @@ pub fn attack_step_scaled(ents: &Entities, cards: &CardDb, calib: &Calib, a: usi
     }
 }
 
+/// DOES UNIT `a`'s SWING AT `t` GO ON from where the two stand: `t` in its attack's reach, or the swing under way? Read by its
+/// attack step, and by the Target phase a hit's stun still lets run (status.REFLECT_HOLD_START, state.rs `phase_target_with`).
+pub fn swing_goes_on(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, t: EntityId) -> bool {
+    let card = cards.get(ents.card[a]);
+    let ti = t.index as usize;
+    // targeting.VARIABLE_DAMAGE_WALK_REACH: a unit that walked on the previous tick (it still holds a walking goal,
+    // entity.rs `route_goal`) is gated at the reach it walks to, which adds no own radius for an Inferno Dragon under
+    // client16402_no_own_radius_walking (target.rs `walking_own_radius`); a standing one at Range + both radii.
+    // client16402_deploy_end_walks_every_row: a just-deployed unit that has not walked yet is gated so too (`walks_for_reach`).
+    let own = if walks_for_reach(
+        calib,
+        card,
+        ents.deploy_ms[a],
+        ents.move_ticks[a],
+        ents.reach_settled.get(a).copied().unwrap_or(false),
+        ents.walked_prev.get(a).copied().unwrap_or(false),
+        ents.route_goal[a].is_some(),
+    ) { walking_own_radius(calib, card, ents.radius[a]) } else { ents.radius[a] };
+    let in_range = in_attack_range(calib, ents.pos[a], attack_reach(ents, card, a), own, ents.pos[ti], ents.radius[ti]);
+    // THE HIT-STARTED TEST, `progress % HitSpeed > TICK_MS` -- a FLAT constant and
+    // not the buffed advance, so a slowed unit's swing is still under way. `>=
+    // TICK_MS` would be off by one and reachable on EVERY cycle of EVERY card: a
+    // fire leaves the progress on an exact multiple of HitSpeed, so the tick after
+    // the cycle restarts has remainder exactly 50 (Knight 1250 % 1200, Prince
+    // 1450 % 1400, Musketeer 1050 % 1000), which is "not started" and lets the
+    // range gate cancel (combat.ATTACK_CYCLE's boundary note).
+    // combat.HIT_STARTED_FLAG = client172612006_cleared_by_hit: nor is one under way on the step after a hit (`phase`
+    // Cooldown, which the hit's own step leaves), however far that step ran past it. At 50 a step a hit leaves at most 50,
+    // so both readings agree; a raged Berserker's 150 a step can leave 100. Measured on client 17.456: 8 of 8 raged
+    // Berserkers whose target had stepped out of reach as such a hit landed stopped and walked after it (one hit at progress
+    // 4,900 of 600 a swing, its target then 2,056 off against a reach of 2,000: progress 0 on the next tick), and 18 of 18
+    // past reach later in the swing ran on. The reference engine writes the flag after each step and clears it at the hit.
+    let hit_started = ents.attack_ms[a] % card.hit_speed_ms.max(1) > calib.tick_ms && !(calib.hit_clears_started() && ents.attack_phase[a] == AttackPhase::Cooldown);
+    in_range || hit_started
+}
+
 /// DOES UNIT `a`'s LOAD TIMER STAND ON THIS TICK FOR A HOLD (combat.LOAD_TIMER_TARGET_LOSS)? Read by its attack step, and by
 /// the post-kill wait under combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal, which counts the ticks it runs
 /// (state.rs `phase_target_with`).
@@ -1333,36 +1369,7 @@ fn attack_step_progress(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize
     if hs <= 0 {
         return idle(load);
     }
-    let ti = t.index as usize;
-    // targeting.VARIABLE_DAMAGE_WALK_REACH: a unit that walked on the previous tick (it still holds a walking goal,
-    // entity.rs `route_goal`) is gated at the reach it walks to, which adds no own radius for an Inferno Dragon under
-    // client16402_no_own_radius_walking (target.rs `walking_own_radius`); a standing one at Range + both radii.
-    // client16402_deploy_end_walks_every_row: a just-deployed unit that has not walked yet is gated so too (`walks_for_reach`).
-    let own = if walks_for_reach(
-        calib,
-        card,
-        ents.deploy_ms[a],
-        ents.move_ticks[a],
-        ents.reach_settled.get(a).copied().unwrap_or(false),
-        ents.walked_prev.get(a).copied().unwrap_or(false),
-        ents.route_goal[a].is_some(),
-    ) { walking_own_radius(calib, card, ents.radius[a]) } else { ents.radius[a] };
-    let in_range = in_attack_range(calib, ents.pos[a], attack_reach(ents, card, a), own, ents.pos[ti], ents.radius[ti]);
-    // THE HIT-STARTED TEST, `progress % HitSpeed > TICK_MS` -- a FLAT constant and
-    // not the buffed advance, so a slowed unit's swing is still under way. `>=
-    // TICK_MS` would be off by one and reachable on EVERY cycle of EVERY card: a
-    // fire leaves the progress on an exact multiple of HitSpeed, so the tick after
-    // the cycle restarts has remainder exactly 50 (Knight 1250 % 1200, Prince
-    // 1450 % 1400, Musketeer 1050 % 1000), which is "not started" and lets the
-    // range gate cancel (combat.ATTACK_CYCLE's boundary note).
-    // combat.HIT_STARTED_FLAG = client172612006_cleared_by_hit: nor is one under way on the step after a hit (`phase`
-    // Cooldown, which the hit's own step leaves), however far that step ran past it. At 50 a step a hit leaves at most 50,
-    // so both readings agree; a raged Berserker's 150 a step can leave 100. Measured on client 17.456: 8 of 8 raged
-    // Berserkers whose target had stepped out of reach as such a hit landed stopped and walked after it (one hit at progress
-    // 4,900 of 600 a swing, its target then 2,056 off against a reach of 2,000: progress 0 on the next tick), and 18 of 18
-    // past reach later in the swing ran on. The reference engine writes the flag after each step and clears it at the hit.
-    let hit_started = progress % hs > calib.tick_ms && !(calib.hit_clears_started() && phase == AttackPhase::Cooldown);
-    if !(in_range || hit_started) {
+    if !swing_goes_on(ents, cards, calib, a, t) {
         return idle(load);
     }
     let cycle_before = progress / hs;
