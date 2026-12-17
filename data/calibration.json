@@ -361,6 +361,16 @@
       "promotion_rules": "Shipped on both clients at client_homing_only (Sim's ruling on parity's r41 proposal, 2026-10-04): the clients' own pending_damage is the measurement of the rule, on thousands of frames of both. replay_parity runs every capture at the shipped arm; every_shot stays a candidate (the serde default of a snapshot saved before the key).",
       "engine": "combat.rs shots_in_flight_at (its homing_only), state.rs homing_only, selected by Calib::doomed_set_shots; tests/doomed_set_shots.rs."
     },
+    "DOOMED_LETHAL_TEST": {
+      "value": "client16635_shield_and_reduction",
+      "candidates": ["hitpoints_and_shield", "client16635_shield_and_reduction"],
+      "status": "measured",
+      "confidence": "HIGH for the shield on clients 16.635 and 17.456: on every one of seven recorded ticks on which an attacker with a projectile held a Guard whose shield was up and whose hitpoints and shield the shots in flight covered, it kept him; one crown tower that had parted from the recording before reads against. MEDIUM for the rest of the test, read in the reference engine's code alone. Shipped in RoyaleSim 0.1.73 for the tables of client 16.635 and newer.",
+      "provenance": "MEASURED on recorded battles: a Guard with 130 hitpoints, his shield up and 496 damage on its way was held by a Hero Ice Wizard to his death two ticks later, where the engine let him go. The reference engine, which replays recorded 16.635 battles unit for unit, calls nothing lethal while the target's shield is up or while it is untouchable, puts the damage through the target's reduction, floors it at 1 and compares it with the hitpoints left; it spares a target held at 1 hitpoint and one whose dash will take it out of the damage's way in time.",
+      "meaning": "hitpoints_and_shield: a unit is doomed when the summed damage of the shots flying at it covers its hitpoints and its shield. client16635_shield_and_reduction: never while its shield is above 0, while it is immune in its dash or just after it, or while a buff holds it at 1 hitpoint; otherwise when max(1, the sum less its damage reduction) covers its hitpoints, unless its row makes its dash immune and its dash stand has no more ms to run than the last of those shots has to fly. The ETA limit, the healing clause and the LifeTime clause stand beside it (targeting.DOOMED_HEAL_BUFF, targeting.DOOMED_LIFETIME_TARGET). It acts on the tables of client 16.635 and newer (Calib::doom_is_lethal).",
+      "open": "A row with MorphKeepTarget, which the reference engine keeps as it keeps one with a LifeTime, is not read from the tables. The dash clause and the reduction have no recorded case.",
+      "engine": "combat.rs doomed_by_shots_in_flight, lethal_in_flight, selected by Calib::doom_is_lethal (plant doomed_adds_shield); tests/doomed_lethal_test.rs."
+    },
     "ADD_CHARACTER_RANGE_TO_RADIUS": {
       "value": true,
       "status": "datamined",

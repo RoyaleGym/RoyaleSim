@@ -3889,7 +3889,7 @@ pub fn doom_eta_ms(ents: &Entities, p: &Projectile, step: ProjectileStep, tick_m
 /// HealPerSecond > 0 is doomed only when the damage also covers its maximum hitpoints (the 16.402 client's doomed
 /// test).
 #[allow(clippy::too_many_arguments)]
-pub fn doomed_by_shots_in_flight(ents: &Entities, projectiles: &[Projectile], rounding: CrownRounding, tick_ms: i32, limit_ms: i32, step: ProjectileStep, homing_only: Option<&CardDb>, spears: bool, bonus: bool, heal: Option<&[crate::status::BuffDef]>) -> Vec<bool> {
+pub fn doomed_by_shots_in_flight(ents: &Entities, projectiles: &[Projectile], rounding: CrownRounding, tick_ms: i32, limit_ms: i32, step: ProjectileStep, homing_only: Option<&CardDb>, spears: bool, bonus: bool, heal: Option<&[crate::status::BuffDef]>, lethal: Option<(&CardDb, &Calib, u32)>) -> Vec<bool> {
     let cap = ents.capacity();
     let (pending, last_ms) = shots_in_flight_at(ents, projectiles, rounding, tick_ms, step, homing_only, spears, bonus);
     #[cfg(not(clash_plant = "doomed_eta_ignored"))]
@@ -3902,11 +3902,42 @@ pub fn doomed_by_shots_in_flight(ents: &Entities, projectiles: &[Projectile], ro
     (0..cap)
         .map(|t| {
             pending[t] > 0
-                && pending[t] >= (ents.hp[t].max(0) + ents.shield[t].max(0)) as i64
+                && match lethal {
+                    Some((cards, calib, tick)) => lethal_in_flight(ents, cards, calib, tick, t, pending[t], last_ms[t]),
+                    None => pending[t] >= (ents.hp[t].max(0) + ents.shield[t].max(0)) as i64,
+                }
                 && within(t)
                 && heal.map_or(true, |tb| pending[t] >= ents.max_hp[t].max(0) as i64 || !ents.buffs_of(tb, t).any(|b| b.heals()))
         })
         .collect()
+}
+
+/// Is the summed damage `pending` of the shots in flight at unit `t`, the last of them `last_ms` from landing, lethal to it at the
+/// start of `tick` (targeting.DOOMED_LETHAL_TEST = client16635_shield_and_reduction)?
+// Ported from crforge core/src/main/java/org/crforge/core/battle/unit/BattleValidatorQueries.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+// (BattleValidatorQueries.lethal, pendingDamageIsRecent; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+fn lethal_in_flight(ents: &Entities, cards: &CardDb, calib: &Calib, tick: u32, t: usize, pending: i64, last_ms: i32) -> bool {
+    // The immunity as the last tick's Resolve read it: the timers have not run on this one yet.
+    if ents.shield[t] > 0 || ents.dash_immune(t, tick.saturating_sub(1)) || ents.buffs_of(&cards.buffs, t).any(|b| b.unkillable) {
+        return false;
+    }
+    let r = damage_reduction_of(ents, cards, calib, tick, t);
+    let dealt = reduce_hit(i32::try_from(pending).unwrap_or(i32::MAX), r, calib.damage_reduction);
+    if dealt < ents.hp[t].max(0) {
+        return false;
+    }
+    // A dasher whose stand is over no later than the damage lands is out of its way.
+    let stand_left = match cards.get(ents.card[t]).dash {
+        Some(d) if d.immune_ms.is_some_and(|ms| ms > 0) && ents.dash_state[t] == crate::entity::DashState::Standing => {
+            if calib.dash_stand_clock == crate::state::DashStandClock::Client16635HitSpeedScaled {
+                (d.cooldown_ms - ents.dash_stand_ms.get(t).copied().unwrap_or(0)).max(0)
+            } else {
+                (ents.dash_mark[t] + 1).saturating_sub(tick) as i32 * calib.tick_ms
+            }
+        }
+        _ => 0,
+    };
+    !(stand_left > 0 && stand_left <= last_ms)
 }
 
 /// The two quantities `doomed_by_shots_in_flight` weighs, per slot: the summed damage of the shots in flight at the

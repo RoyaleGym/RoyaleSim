@@ -2564,6 +2564,10 @@ pub struct Calib {
     /// is the old arm, always_reloads, what a battle saved before it ran.
     #[serde(default = "dash_end_load_default")]
     pub dash_end_load: DashEndLoad,
+    /// targeting.DOOMED_LETHAL_TEST (when the damage in flight at a unit dooms it, `doomed_by_shots_in_flight`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, hitpoints_and_shield, what a battle saved before it ran.
+    #[serde(default = "doomed_lethal_test_default")]
+    pub doomed_lethal_test: DoomedLethalTest,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2908,6 +2912,17 @@ impl Calib {
         let on = self.dash_end_load == DashEndLoad::Client16635OnlyIfStruck && self.card_table.follows_client_16635();
         #[cfg(clash_plant = "dash_always_reloads")]
         let on = false; // PLANT (regression): the new arm's empty dash still reloads.
+        on
+    }
+
+    /// Does the doomed set ask the client's whole lethal test (targeting.DOOMED_LETHAL_TEST = client16635_shield_and_reduction on a
+    /// table of client 16.635 or a newer one; combat.rs `lethal_in_flight`)?
+    #[inline]
+    pub fn doom_is_lethal(&self) -> bool {
+        #[cfg(not(clash_plant = "doomed_adds_shield"))]
+        let on = self.doomed_lethal_test == DoomedLethalTest::Client16635ShieldAndReduction && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "doomed_adds_shield")]
+        let on = false; // PLANT (regression): the new arm still adds the shield to the hitpoints.
         on
     }
 
@@ -4081,6 +4096,10 @@ fn evo_barbarian_rage_length_default() -> EvoBarbarianRageLength {
 
 fn dash_end_load_default() -> DashEndLoad {
     DashEndLoad::AlwaysReloads
+}
+
+fn doomed_lethal_test_default() -> DoomedLethalTest {
+    DoomedLethalTest::HitpointsAndShield
 }
 
 fn instant_hit_default() -> InstantHit {
@@ -13901,6 +13920,19 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// targeting.DOOMED_LETHAL_TEST -- when the damage in flight at a unit dooms it, for the attackers that let a doomed target go or
+    /// pass it over (combat.rs `doomed_by_shots_in_flight`).
+    DoomedLethalTest {
+        /// The engine's to RoyaleSim 0.1.72: the pending damage covers the unit's hitpoints and its shield together.
+        HitpointsAndShield = "hitpoints_and_shield",
+        /// Clients 16.635 and 17.456 (recorded Guards with their shield up, and the reference engine's code): nothing in flight is
+        /// lethal to a unit with a shield up, immune in or after its dash, or held at 1 hitpoint by a buff; otherwise the pending
+        /// damage, less the unit's damage reduction and at least 1, covers its hitpoints. Nor is a unit doomed whose dash wind-up
+        /// ends no later than the damage lands, when its row makes the dash immune.
+        Client16635ShieldAndReduction = "client16635_shield_and_reduction",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -14816,6 +14848,7 @@ impl Calib {
             after_hit_buff_on_miss: pick(&v, &["status", "AFTER_HIT_BUFF_ON_MISS", "value"], AfterHitBuffOnMiss::from_calibration_name)?,
             evo_barbarian_rage_length: pick(&v, &["status", "EVO_BARBARIAN_RAGE_LENGTH", "value"], EvoBarbarianRageLength::from_calibration_name)?,
             dash_end_load: pick(&v, &["combat", "DASH_END_LOAD", "value"], DashEndLoad::from_calibration_name)?,
+            doomed_lethal_test: pick(&v, &["targeting", "DOOMED_LETHAL_TEST", "value"], DoomedLethalTest::from_calibration_name)?,
             instant_hit: pick(&v, &["combat", "INSTANT_HIT", "value"], InstantHit::from_calibration_name)?,
             special_lost_target: pick(&v, &["combat", "SPECIAL_LOST_TARGET", "value"], SpecialLostTarget::from_calibration_name)?,
             hook_drag_aim: pick(&v, &["combat", "HOOK_DRAG_AIM", "value"], HookDragAim::from_calibration_name)?,
@@ -20566,7 +20599,7 @@ impl BattleState {
 
     fn snipe_pass(&mut self) {
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
-        let doomed = combat::doomed_by_shots_in_flight(&self.ents, &self.projectiles, self.cfg.calib.crown_rounding, self.cfg.calib.tick_ms, target::DOOMED_ETA_LIMIT_MS, self.cfg.calib.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus(), self.doom_heal());
+        let doomed = combat::doomed_by_shots_in_flight(&self.ents, &self.projectiles, self.cfg.calib.crown_rounding, self.cfg.calib.tick_ms, target::DOOMED_ETA_LIMIT_MS, self.cfg.calib.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus(), self.doom_heal(), self.doom_lethal());
         let mut snipers = std::mem::take(&mut self.evo.snipers);
         for s in snipers.iter_mut() {
             let (id, ammo, kept) = *s;
@@ -25960,7 +25993,7 @@ impl BattleState {
         // and in the Path phase (`Scratch::lane_doomed`, target.rs `lane_fallen`).
         let lane = self.cfg.calib.doomed_lane_tower != DoomedLaneTower::Standing;
         let doomed_drop: Vec<bool> = if self.cfg.calib.doomed_target_drop.drops() || lane {
-            combat::doomed_by_shots_in_flight(&self.ents, in_flight, self.cfg.calib.crown_rounding, self.cfg.calib.tick_ms, target::DOOMED_ETA_LIMIT_MS, self.cfg.calib.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus(), self.doom_heal())
+            combat::doomed_by_shots_in_flight(&self.ents, in_flight, self.cfg.calib.crown_rounding, self.cfg.calib.tick_ms, target::DOOMED_ETA_LIMIT_MS, self.cfg.calib.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus(), self.doom_heal(), self.doom_lethal())
         } else {
             Vec::new()
         };
@@ -47356,6 +47389,12 @@ impl BattleState {
         on.then_some(&self.cfg.cards)
     }
 
+    /// targeting.DOOMED_LETHAL_TEST = client16635_shield_and_reduction: what the doomed set's lethal test reads (combat.rs
+    /// `doomed_by_shots_in_flight`'s `lethal`); None under hitpoints_and_shield.
+    fn doom_lethal(&self) -> Option<(&CardDb, &Calib, u32)> {
+        self.cfg.calib.doom_is_lethal().then_some((&*self.cfg.cards, &self.cfg.calib, self.tick))
+    }
+
     /// targeting.DOOMED_HEAL_BUFF = client16402_max_hp_while_healing: the buff table the doomed set reads (combat.rs
     /// `doomed_by_shots_in_flight`'s `heal`); None under ignored and under client16402_max_hp_while_healing_wait_only.
     fn doom_heal(&self) -> Option<&[crate::status::BuffDef]> {
@@ -47379,7 +47418,7 @@ impl BattleState {
         let c = &self.cfg.calib;
         let i = id.index as usize;
         let (pending, last_ms) = combat::shots_in_flight_at(&self.ents, &self.projectiles, c.crown_rounding, c.tick_ms, c.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus());
-        let doomed = combat::doomed_by_shots_in_flight(&self.ents, &self.projectiles, c.crown_rounding, c.tick_ms, target::DOOMED_ETA_LIMIT_MS, c.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus(), self.doom_heal());
+        let doomed = combat::doomed_by_shots_in_flight(&self.ents, &self.projectiles, c.crown_rounding, c.tick_ms, target::DOOMED_ETA_LIMIT_MS, c.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus(), self.doom_heal(), self.doom_lethal());
         Some(DoomReading { pending: pending[i], last_ms: last_ms[i], hp: self.ents.hp[i].max(0) + self.ents.shield[i].max(0), doomed: doomed[i] })
     }
     /// Live spell objects (in flight, rolling, or an area effect about to apply).
@@ -51655,18 +51694,21 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    reads -1 for the tick a thrown hook's loss holds its thrower. A blob saved before them deserializes and hashes as it
 ///    did. migrate_v3 runs a migrated battle at the old arms.
 /// 20, unchanged, combat.ATTACK_SELECT_MOMENT and combat.FAR_SHOT_SELECT_MOMENT = client16635_start_hit_and_new_target (RoyaleSim
-///       0.1.73): two arms, no new field and no new state. A blob names the arms it ran.
+///    0.1.73): two arms, no new field and no new state. A blob names the arms it ran.
 /// 20, unchanged, targeting.CENTRE_LANE_FRAME = client16635_least_dx_first_created (RoyaleSim 0.1.73): an arm, no new field and no
-///       new state. A blob names the arm it ran.
+///    new state. A blob names the arm it ran.
 /// 20, unchanged, status.IDLE_BUFF = client16635_off_with_the_hit (RoyaleSim 0.1.73): an arm; under it entity.rs `idle_back` of a
-///       unit whose idle buff is its own holds a state in place of a tick (IDLE_GUARD_*), saved and hashed as before.
+///    unit whose idle buff is its own holds a state in place of a tick (IDLE_GUARD_*), saved and hashed as before.
 /// 20, unchanged, status.AFTER_HIT_BUFF_ON_MISS and status.EVO_BARBARIAN_RAGE_LENGTH (RoyaleSim 0.1.73): Calib gained
-///       after_hit_buff_on_miss and evo_barbarian_rage_length (serde default the old arms, counts and from_the_hit), no new state, so a
-///       blob saved before them deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arms.
+///    after_hit_buff_on_miss and evo_barbarian_rage_length (serde default the old arms, counts and from_the_hit), no new state, so a
+///    blob saved before them deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arms.
 /// 20, unchanged, status.DASH_IMMUNE_BUFFS = client16635_every_dasher_unbuffed (RoyaleSim 0.1.73): an arm, no new field and no new
-///       state. A blob names the arm it ran.
+///    state. A blob names the arm it ran.
 /// 20, unchanged, combat.DASH_END_LOAD (RoyaleSim 0.1.73): Calib gained dash_end_load (serde default the old arm, always_reloads), no
-///       new state, so a blob saved before it deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arm.
+///    new state, so a blob saved before it deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, targeting.DOOMED_LETHAL_TEST (RoyaleSim 0.1.73): Calib gained doomed_lethal_test (serde default the old arm,
+///    hitpoints_and_shield), no new state, so a blob saved before it deserializes and runs as it did. migrate_v3 runs a migrated battle
+///    at the old arm.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
@@ -52395,6 +52437,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("evo_barbarian_rage_length".into(), serde_json::to_value(EvoBarbarianRageLength::FromTheHit).map_err(|e| e.to_string())?);
     // combat.DASH_END_LOAD: a format-3 battle ran its old arm.
     sh.insert("dash_end_load".into(), serde_json::to_value(DashEndLoad::AlwaysReloads).map_err(|e| e.to_string())?);
+    // targeting.DOOMED_LETHAL_TEST: a format-3 battle ran its old arm.
+    sh.insert("doomed_lethal_test".into(), serde_json::to_value(DoomedLethalTest::HitpointsAndShield).map_err(|e| e.to_string())?);
     // combat.INSTANT_HIT: a format-3 battle ran its old arm.
     sh.insert("instant_hit".into(), serde_json::to_value(InstantHit::OneTickShort).map_err(|e| e.to_string())?);
     // combat.SPECIAL_LOST_TARGET: a format-3 battle ran its old arm.
