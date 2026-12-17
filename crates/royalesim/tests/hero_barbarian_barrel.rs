@@ -411,10 +411,9 @@ fn stand_row(rows: &[StandRow], k: u32) -> StandRow {
 fn pressed_on_a_knight(arm: RerollHoldEnd, loaded: bool) -> (BattleState, EntityId, EntityId, Vec2, u32) {
     let (mut s, b) = barbarian_with(|c| {
         c.reroll_hold_end = arm;
-        c.card_table = royalesim::state::CardTable::Client160635007Nov03; // tests/common `under_16635`
-        if arm == RerollHoldEnd::HeldToLanding {
-            // the arm of before ran beside a cast that searched on (targeting.KEEP_TARGET_CAST_SEARCH)
-            c.keep_target_cast_search = royalesim::state::KeepTargetCastSearch::Searches;
+        if arm != RerollHoldEnd::HeldToLanding {
+            // tests/common `under_16635`; the arm of before keeps the older table it was measured on
+            c.card_table = royalesim::state::CardTable::Client160635007Nov03;
         }
     });
     let (at, kn_at) = (n(3500, 9500), n(3500, 10700));

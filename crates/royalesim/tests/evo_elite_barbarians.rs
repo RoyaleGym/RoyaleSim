@@ -205,8 +205,9 @@ fn the_thrower_walks_raged_from_11_frames_after_its_throw() {
 }
 
 /// spells.EVO_RAGE_PULSES = client16635_after_the_moves (client 16.635, recorded battles; tables of client 16.635 and newer):
-/// a spear's Rage areas pulse on their first update, as the Rage spell's, not one HitSpeed on, so the thrower walks raged
-/// sooner than 11 frames after its throw. Plant: spear_rage_from_six.
+/// a spear's Rage areas pulse on their first update and every six ticks on (1, 7, 13), as the Rage spell's, not on 6 and 12.
+/// The thrower walks into its area past the first pulse, so it walks raged from 12 frames after its throw, a tick later.
+/// Plant: spear_rage_from_six.
 #[test]
 fn a_spears_rage_area_pulses_on_its_first_update_under_client16635_after_the_moves() {
     use royalesim::state::EvoRagePulses::{ATickShort, Client16635AfterTheMoves};
@@ -227,7 +228,7 @@ fn a_spears_rage_area_pulses_on_its_first_update_under_client16635_after_the_mov
     };
     let (new, old) = (first_raged(Client16635AfterTheMoves), first_raged(ATickShort));
     assert_eq!(old, 11, "the old arm");
-    assert!((6..11).contains(&new), "the new arm: raged from throw + {new}");
+    assert_eq!(new, 12, "the new arm");
     assert_eq!(config().calib.evo_rage_pulses, Client16635AfterTheMoves, "shipped");
 }
 

@@ -33,52 +33,52 @@ fn battle(circle: CircleReach, blast: DeathBlastCrownReach) -> BattleState {
     BattleState::new(7, cfg)
 }
 
-/// What a deploying red Knight `gap` (native) from the centre of a blue circle loses: a Fireball's (a spell's impact), or a
+/// What a deploying red Knight `short` (native) inside the edge of a blue circle loses: a Fireball's (a spell's impact), or a
 /// killed Golem's blast (a splash).
 fn lost(circle: CircleReach, golem: bool, short: i32) -> i32 {
-    let mut s = battle(circle, DeathBlastCrownReach::Client16635SquareStrict);
-    let at = n(9000, 13000);
+    // a tile's centre, where a spell lands as tapped, out of every blue tower's reach
+    let at = n(9500, 20500);
+    let new = || battle(circle, DeathBlastCrownReach::Client16635SquareStrict);
+    let mut s = new();
     let radius = match &card_stat(&s, "Fireball").spell.as_ref().expect("a spell").shape {
         royalesim::card::SpellShape::Projectile { hit: Some(h), .. } => h.radius,
         _ => panic!("the Fireball's shape"),
     };
     let radius = if golem { card_stat(&s, "Golem").death_damage_radius } else { radius };
     let p = Vec2::new(at.x + radius + card_stat(&s, "Knight").collision_radius - short * K, at.y);
-    if golem {
-        let g = s.scenario_spawn_now(Team::Blue, "Golem", at, None).expect("the Golem");
-        s.spawn_unit(Team::Red, "Knight", p, None).expect("the Knight");
-        for _ in 0..3 {
-            assert!(s.debug_set_pos(g, at));
-            s.tick();
-        }
-        assert!(s.debug_set_pos(g, at) && s.debug_set_hp(g, 0));
+    let mut golem_id = None;
+    let before = if golem {
+        golem_id = Some(s.scenario_spawn_now(Team::Blue, "Golem", at, None).expect("the Golem"));
+        3
     } else {
+        // the Fireball's flight, on a Knight that stands under it
+        let mut dry = new();
+        let k = dry.scenario_spawn_now(Team::Red, "Knight", at, None).expect("the Knight");
+        dry.spawn_unit(Team::Blue, "Fireball", at, None).expect("the Fireball");
+        let mut flight = 0;
+        while dry.entity(k).is_some_and(|e| e.hp == e.max_hp) {
+            assert!(dry.debug_set_pos(k, at) && flight < 200, "the Fireball never landed");
+            dry.tick();
+            flight += 1;
+        }
         s.spawn_unit(Team::Blue, "Fireball", at, None).expect("the Fireball");
-        s.tick();
-    }
-    let mut knight = find_live(&s, Team::Red, "Knight").first().map(|e| e.id);
-    for k in 0..60 {
-        if !golem && knight.is_none() && s.spells().is_empty() {
-            break;
-        }
-        // For the Fireball the Knight is put down once it is in the air, so that he still deploys as it lands.
-        if !golem && k == 5 {
-            knight = Some(s.scenario_spawn_now(Team::Red, "Knight", p, None).expect("the Knight"));
-        }
-        if let Some(id) = knight {
-            assert!(s.debug_set_pos(id, p));
+        flight - 3
+    };
+    for _ in 0..before {
+        if let Some(g) = golem_id {
+            assert!(s.debug_set_pos(g, at));
         }
         s.tick();
-        if let Some(e) = knight.and_then(|id| s.entity(id)) {
-            if e.hp < e.max_hp {
-                return e.max_hp - e.hp;
-            }
-        }
-        if golem && k > 4 {
-            break;
-        }
     }
-    0
+    let k = s.scenario_spawn_now(Team::Red, "Knight", p, None).expect("the Knight");
+    if let Some(g) = golem_id {
+        assert!(s.debug_set_pos(g, at) && s.debug_set_hp(g, 0));
+    }
+    for _ in 0..5 {
+        assert!(s.debug_set_pos(k, p));
+        s.tick();
+    }
+    s.entity(k).map_or(99_999, |e| e.max_hp - e.hp)
 }
 
 /// Plant: circle_edge_inside.

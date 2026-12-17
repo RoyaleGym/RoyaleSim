@@ -48,6 +48,7 @@
 //!     `under_client16635_held_next_tick_a_let_go_knight_keeps_its_load_timer_on_the_let_go_tick` red;
 //!   - furnace_held_at_release ->
 //!     `under_client16635_rows_held_a_let_go_furnace_steps_its_clock_on_the_let_go_tick_and_a_witch_does_not` red;
+//!   - rage_clock_runs_at_release -> `a_let_go_evo_giants_rage_clock_stands_one_tick_more` red;
 //!   - ice_release_spawner_runs ->
 //!     `under_client16635_held_next_tick_a_let_go_witch_keeps_her_spawn_clock_on_the_let_go_tick` red;
 //!   - ice_cube_one_life_clock, ice_cube_drain_from_kill, ice_after_slow_kept, ice_after_slow_required ->
@@ -1599,4 +1600,58 @@ fn on_the_16635_table_the_cube_lasts_100_ticks_and_its_knight_walks_slowed_for_4
         let speed = if i < 140 { 756 } else { 1080 };
         assert_eq!((r.3, r.2, &r.4), (1080, speed, &want), "16.635: the Knight on c + {i}: its own speed, its speed through its buffs, its buffs");
     }
+}
+
+/// Ticks from a cube's last frame to the first Rage area of the red Evo Giant it held, whose hitpoints fell under half in the
+/// hold, on the 16.635 table under spells.EVO_RAGE_CLOCK = `arm`.
+fn held_giants_first_area(arm: royalesim::state::EvoRageClock) -> u32 {
+    let db = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
+    let mut s = battle_from(BattleConfig::with_cards(db), |c| {
+        c.calib.card_table = CardTable::Client160635007Nov03;
+        c.calib.evo_rage_clock = arm;
+    });
+    let hero = hero_in(&mut s);
+    let gat = n(AT.0, AT.1 + 4000);
+    let g = s.scenario_spawn_now(Team::Red, "Giant_EV1", gat, None).expect("the Evo Giant");
+    let form = s.cards().index("Giant_EV1").expect("the form");
+    let max = s.entity(g).expect("the Giant").max_hp;
+    let hit = |s: &mut BattleState, hp: i32| {
+        assert!(s.debug_set_pos(g, gat) && s.debug_set_hp(g, hp));
+        s.tick();
+        s.entity(g).expect("the Giant lives").hp < hp
+    };
+    let mut marked = false;
+    for _ in 0..200 {
+        marked = hit(&mut s, max);
+        if marked {
+            break;
+        }
+    }
+    assert!(marked, "the hero never shot the Giant");
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    hit(&mut s, max);
+    assert!(s.debug_set_hp(hero, 0), "the hero killed after the find");
+    let (mut seen, mut last) = (false, None);
+    for _ in 0..250u32 {
+        hit(&mut s, if seen { max * 40 / 100 } else { max });
+        let t = s.tick_count();
+        let here = cube(&s).is_some();
+        if seen && !here && last.is_none() {
+            last = Some(t - 1);
+        }
+        seen |= here;
+        if s.spells().iter().any(|x| x.team == Team::Red && x.card == form) {
+            return t - last.expect("an area before the cube went");
+        }
+    }
+    panic!("no area (cube seen {seen}, gone after {last:?})");
+}
+
+/// spells.EVO_RAGE_CLOCK = client16635_free_tick_plus_2 (client 16.635, a recorded Giant let go at the end of t3106, his first
+/// area on t3108): the rage clock of a Giant a dead cube lets go stands one tick more. Plant: rage_clock_runs_at_release.
+#[test]
+fn a_let_go_evo_giants_rage_clock_stands_one_tick_more() {
+    use royalesim::state::EvoRageClock::{Client16635FreeTickPlus2, StandsWhileHeld};
+    let (new, old) = (held_giants_first_area(Client16635FreeTickPlus2), held_giants_first_area(StandsWhileHeld));
+    assert_eq!(new, old + 1, "ticks from the cube's last frame to the first area");
 }

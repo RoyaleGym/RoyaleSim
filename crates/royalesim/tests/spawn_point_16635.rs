@@ -64,6 +64,10 @@ fn quick_spirits(arm: SpawnPointInset, at: (i32, i32)) -> Vec<i32> {
     cfg.decks = [vec!["FirespiritHut".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.calib.spawn_point_inset = arm;
+    if arm == SpawnPointInset::EachPathsOwn {
+        // the land search after a launched spirit's first step (the water key's) holds it inside too
+        cfg.calib.release_water_point = ReleaseWaterPoint::Client16635KeptOnWater;
+    }
     under_16635(&mut cfg);
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);

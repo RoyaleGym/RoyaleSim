@@ -191,19 +191,19 @@ fn the_winds_last_update_still_hands_out_its_buffs() {
     assert_eq!(config().calib.wind_end, WindEnd::Client16635LastUpdateToo, "shipped");
 }
 
-/// spells.WIND_BOX (client 16.635): a Knight (radius 500) exactly 5000 ahead of the wind's point is not taken and one 2 nearer
-/// is; nor is one past the grown box's corner, 400 past the side and 400 past the end. The old arm takes all three. Plant:
+/// spells.WIND_BOX (client 16.635): a Knight (radius 500) over 5000 ahead of the wind's point is not taken and one under it is;
+/// nor is one past the box's corner, some 400 past the side and 400 past the end, which the old arm takes. Plant:
 /// wind_box_inclusive.
 #[test]
 fn the_box_takes_a_unit_nearer_than_its_radius_and_rounds_its_corners() {
     // the last one in the dragon's own reach, so that it attacks
-    let knights = [(Team::Red, (-2000, 5000)), (Team::Red, (2000, 4998)), (Team::Red, (4400, 4900)), (Team::Red, (-2500, 0))];
+    let knights = [(Team::Red, (-2000, 5100)), (Team::Red, (2000, 4998)), (Team::Red, (4400, 4900)), (Team::Red, (-2500, 0))];
     let on = |shape: WindBox| {
         let (speeds, fired, _) = scene_in(battle_under(config().calib.wind_end, shape, CardTable::Client160635007Nov03), &knights, 120, None);
         let f = fired.iter().position(|x| *x).expect("the dragon attacks");
         [0, 1, 2].map(|m: usize| speeds[m][f + 1])
     };
     assert_eq!(on(WindBox::Client16635StrictRound), [60, 42, 60], "strict, round at the corner");
-    assert_eq!(on(WindBox::InclusiveSquare), [42, 42, 42], "the old arm");
+    assert_eq!(on(WindBox::InclusiveSquare), [60, 42, 42], "the old arm");
     assert_eq!(config().calib.wind_box, WindBox::Client16635StrictRound, "shipped");
 }

@@ -100,7 +100,8 @@ fn scene_with(arm: CageCaptiveShots, musk: Option<usize>) -> Scene {
             assert!(s.debug_set_pos(m, n(CAGE.0 - 4000, CAGE.1)) && s.debug_set_hp(m, top));
         }
         s.tick();
-        let k = s.entity(knight).expect("the Knight");
+        // The cage's blows kill him long after the ticks read here.
+        let Some(k) = s.entity(knight) else { break };
         pts.push((k.pos.x / K, k.pos.y / K));
         hps.push(k.hp);
         held.push(s.entity(tower).expect("the tower").target == Some(knight));

@@ -32,7 +32,6 @@
 //!   - evo_rage_area_one_hit_speed_late -> 1 and 3 red;
 //!   - evo_rage_block_unread -> 1 red (the form is refused, so every scene of it is red too);
 //!   - clone_copies_the_form -> 8 red;
-//!   - rage_clock_runs_at_release -> 6 red;
 //!   - rage_pulse_before_move -> 12 red (and 10, the area's life a tick short).
 #![allow(unexpected_cfgs)]
 mod common;
@@ -283,8 +282,8 @@ fn the_area_stands_2500_behind_along_its_facing() {
 #[test]
 fn the_clock_holds_while_frozen() {
     // A red Freeze on the giant after its first area: the second, due 29 ticks on, comes as many ticks late as the giant
-    // is held, and one more under client16635_free_tick_plus_2.
-    for (clock, more) in [(EvoRageClock::Client16635FreeTickPlus2, 1), (EvoRageClock::StandsWhileHeld, 0)] {
+    // is held, under both arms of spells.EVO_RAGE_CLOCK (they part after a Hero Ice Wizard's cube: tests/hero_ice_wizard.rs).
+    for clock in [EvoRageClock::Client16635FreeTickPlus2, EvoRageClock::StandsWhileHeld] {
         let (mut s, g, c) = against_a_cannon_in(battle_under(EvoRagePulses::Client16635AfterTheMoves, clock), Team::Blue);
         let at = s.entity(g).expect("the giant").pos;
         for _ in 0..40 {
@@ -304,7 +303,7 @@ fn the_clock_holds_while_frozen() {
             }
         }
         assert!(held > 0, "the scene drifted: the Freeze never held the giant");
-        assert_eq!(&ticks[..2], [2, 31 + held + more], "{clock:?}: the second area late by the {held} frozen ticks and {more}");
+        assert_eq!(&ticks[..2], [2, 31 + held], "{clock:?}: the second area late by the {held} frozen ticks");
     }
 }
 
@@ -472,7 +471,7 @@ fn an_area_pulses_on_its_first_update_and_every_six_ticks_after_it() {
     let next = |ages: &[u32], enter: u32| ages.iter().copied().find(|a| *a >= enter);
     for enter in 1..=33 {
         assert_eq!(raged_at(EvoRagePulses::Client16635AfterTheMoves, enter), next(&[1, 7, 13, 19, 25, 31], enter), "entered on M + {enter}");
-        assert_eq!(raged_at(EvoRagePulses::ATickShort, enter), next(&[1, 6, 12, 18, 24], enter), "a_tick_short: entered on M + {enter}");
+        assert_eq!(raged_at(EvoRagePulses::ATickShort, enter), next(&[1, 6, 12, 18, 24, 30], enter), "a_tick_short: entered on M + {enter}");
     }
     assert_eq!(BattleConfig::with_cards(table()).calib.evo_rage_pulses, EvoRagePulses::Client16635AfterTheMoves, "shipped");
 }

@@ -5317,9 +5317,9 @@ calib_enum!(
     EvoRageClock {
         /// The engine's: on the first tick nothing holds him.
         StandsWhileHeld = "stands_while_held",
-        /// Client 16.635 (13 of 13 recorded Giants' area dates, one of them frozen as his rage began): a tick later, so the
-        /// tag that stands his clock outlives the hold by a tick and his first area comes two ticks after the first one
-        /// from his health line on that ends unheld. On the tables of clients before 16.635 it plays as stands_while_held.
+        /// Client 16.635 (13 of 13 recorded Giants' area dates): a tick later when a Hero Ice Wizard's dead cube lets him go,
+        /// as his attack does (status.ICE_RELEASE_ATTACK); as stands_while_held after a hold that runs out. On the tables of
+        /// clients before 16.635 it plays as stands_while_held.
         Client16635FreeTickPlus2 = "client16635_free_tick_plus_2",
     }
 );
@@ -15720,10 +15720,6 @@ pub struct RageAreaRun {
     pub from: u32,
     pub left_ms: i32,
     pub hits: u32,
-    /// spells.EVO_RAGE_CLOCK = client16635_free_tick_plus_2: something held the giant on the tick before. Written under that
-    /// arm alone; `default` so a battle saved before it still loads; hashed only when set.
-    #[serde(default)]
-    pub held: bool,
 }
 
 /// AN EVO LUMBERJACK'S GHOST (card.rs `RageGhostDef`): his side, his card and level, his death point (the Rage's) and
@@ -24174,6 +24170,12 @@ impl BattleState {
                 if defer {
                     if self.ents.stagger_ms[i] > 0 {
                         self.scratch.stagger_step.push(i);
+                        // spells.AREA_NEWBORN = client16635_unseen_until_next: the next tick's ring reads this tick's board, where
+                        // he waits still. Measured on client 16.635 (a recorded Bat done waiting on t2838, taken by an Evo
+                        // Tesla's ring for a loss on t2840).
+                        if self.ents.stagger_ms[i] <= dt {
+                            self.set_indexed_from(i);
+                        }
                     }
                 } else {
                     let was = self.ents.stagger_ms[i];
@@ -30972,7 +30974,7 @@ impl BattleState {
         if grid {
             self.cfg.arena.nearest_land_grid(q, team).unwrap_or(q)
         } else {
-            self.scheduled_point(team, to, crate::card::SpawnOffset::Relative { x: 0, y: 0 }, flying)
+            self.scheduled_put(team, to, flying)
         }
     }
 
@@ -31255,7 +31257,7 @@ impl BattleState {
                 if lose {
                     self.projectiles.retain(|p| p.target != r.id);
                 }
-                self.ents.pos[i] = self.scheduled_point(r.team, to, crate::card::SpawnOffset::Relative { x: 0, y: 0 }, flying);
+                self.ents.pos[i] = self.scheduled_put(r.team, to, flying); // no unit is made: no step off the water
                 self.ents.target[i] = None;
                 self.ents.target_locked[i] = false;
                 // combat.WARP_BACK_DASH_SIGHT = client16635_fresh_sight: the Boss Bandit's warp back forgets her dash's first
@@ -31466,7 +31468,7 @@ impl BattleState {
                 let from = self.tick + 1;
                 #[cfg(clash_plant = "evo_rage_clock_late")]
                 let from = self.tick + 2; // PLANT: its clock starts a tick late.
-                self.evo.rage_areas.push(RageAreaRun { id, from, left_ms: d.first_ms, hits: 0, held: false });
+                self.evo.rage_areas.push(RageAreaRun { id, from, left_ms: d.first_ms, hits: 0 });
             }
         }
     }
@@ -31481,16 +31483,17 @@ impl BattleState {
         let cards = self.cfg.cards.clone();
         let mut runs = std::mem::take(&mut self.evo.rage_areas);
         runs.retain(|r| self.ents.is_alive(r.id));
-        // spells.EVO_RAGE_CLOCK = client16635_free_tick_plus_2: the clock stands on the tick after a held one too. Measured on
-        // client 16.635 (recorded battles): a Giant frozen as he fell to half, the freeze gone on t3106, his first area on
-        // t3108, the engine's on t3107. PLANT (regression) rage_clock_runs_at_release: the new arm's clock still steps on the
-        // first free tick.
+        // spells.EVO_RAGE_CLOCK = client16635_free_tick_plus_2: the clock stands on the tick a Hero Ice Wizard's dead cube lets
+        // its giant go too (WarpBoard::ice_freed), as his attack and his load timer do; a hold that runs out ends for it on
+        // its last tick. Measured on client 16.635 (recorded battles): a Giant let go at the end of t3106 made his first area
+        // on t3108, the engine's on t3107; one whose freeze ran out on t2792 made it on t2793 in both. PLANT (regression)
+        // rage_clock_runs_at_release: the new arm's clock still steps on the let-go tick.
         let lags = self.cfg.calib.evo_rage_clock == EvoRageClock::Client16635FreeTickPlus2 && cfg!(not(clash_plant = "rage_clock_runs_at_release"));
         for r in runs.iter_mut() {
             let i = r.id.index as usize;
             let Some(d) = cards.get(self.ents.card[i]).evo.as_ref().and_then(|v| v.rage_areas) else { continue };
             let held_now = self.ents.held(&cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun);
-            let lagging = std::mem::replace(&mut r.held, lags && held_now);
+            let lagging = lags && self.warps.ice_freed.iter().any(|(id, t)| *t + 1 == tick && *id == r.id);
             if tick < r.from {
                 continue;
             }
@@ -41177,7 +41180,7 @@ impl BattleState {
             let flying = self.ents.flying[i];
             #[cfg(not(clash_plant = "dismount_never_hops"))]
             {
-                let q = self.scheduled_point(r.team, to, crate::card::SpawnOffset::Relative { x: 0, y: 0 }, flying);
+                let q = self.scheduled_put(r.team, to, flying);
                 // transform.DISMOUNT_HOP_WATER = client15535_land_row_centre: a ground hero's hop onto the river lands on
                 // the centre of the nearest land row, its x kept (`land_row_centre`).
                 // PLANT (regression) hop_keeps_water: the new arm still keeps the point on the water.
@@ -42946,7 +42949,8 @@ impl BattleState {
     // (CharacterSpawns.impactSpawn; Apache-2.0, see THIRD_PARTY_NOTICES.md)
     fn shot_child_land(&mut self, fresh: &[usize]) {
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
-        if !self.cfg.calib.wet_spawn_steps_right() {
+        // PLANT (regression) spawn_point_uninset holds no launched spirit inside the arena here either.
+        if !self.cfg.calib.wet_spawn_steps_right() || cfg!(clash_plant = "spawn_point_uninset") {
             return;
         }
         let mut moved = false;
@@ -49538,9 +49542,6 @@ impl BattleState {
                     h.u32(r.from);
                     h.i32(r.left_ms);
                     h.u32(r.hits);
-                    if r.held {
-                        h.u32(0x5248_4c44);
-                    }
                 }
             }
             // The Evo Archer Queens' squads (the Season 90 table), only when there are some.
@@ -51673,7 +51674,7 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    evo_furnace_launch_point (serde defaults the old arms); spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ,
 ///    spawner.ICE_RELEASE_SPAWNER, combat.CAGE_CAPTIVE_SHOTS and combat.THROW_LANDING_BLOW an arm each. EvoBoard gained
 ///    hold_lags (serde default empty, skipped when empty, hashed only when not empty). CageRun gained hit_ms (serde default
-///    0, hashed only when not 0). RageAreaRun gained held (serde default false, hashed only when set). Entities gained
+///    0, hashed only when not 0). Entities gained
 ///    indexed_from (serde default empty, skipped when empty, hashed only while an Evo Tesla's ring stands). A blob saved
 ///    before these keeps its arms and an empty list.
 pub const SNAPSHOT_FORMAT: u32 = 20;

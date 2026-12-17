@@ -142,7 +142,7 @@ fn a_fireball_passes_a_wizard_on_the_tick_of_its_play() {
     // The ticks from the cast to the landing, on a Knight that stands there.
     let mut s = battle(NEW);
     let k = s.scenario_spawn_now(Team::Red, "Knight", at, None).expect("the Knight");
-    s.spawn_unit(Team::Blue, "Fireball", at, None).expect("the Fireball");
+    s.spawn_unit(Team::Blue, "Fireball", at, Some(6)).expect("the Fireball"); // level 6: a Wizard lives through it
     let mut flight = 0;
     while s.entity(k).is_some_and(|e| e.hp == e.max_hp) {
         assert!(s.debug_set_pos(k, at) && flight < 200, "the Fireball never landed");
@@ -151,7 +151,7 @@ fn a_fireball_passes_a_wizard_on_the_tick_of_its_play() {
     }
     let on_play = |arm: AreaNewborn, card: &str| {
         let mut s = battle(arm);
-        s.spawn_unit(Team::Blue, "Fireball", at, None).expect("the Fireball");
+        s.spawn_unit(Team::Blue, "Fireball", at, Some(6)).expect("the Fireball");
         for _ in 0..flight - 1 {
             s.tick();
         }

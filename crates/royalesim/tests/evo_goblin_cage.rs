@@ -415,7 +415,7 @@ fn blow_gaps(arm: CageStrikeClock, slowed: bool) -> Vec<usize> {
     }
     let cage = find_live(&s, Team::Blue, "GoblinCage_EV1")[0].id;
     let golem = s.scenario_spawn_now(Team::Red, "Golem", n(CAGE.0, CAGE.1 + 2000), None).expect("the Golem");
-    let wat = n(CAGE.0, CAGE.1 + 4500);
+    let wat = n(CAGE.0, CAGE.1 - 4500);
     let wiz = slowed.then(|| s.scenario_spawn_now(Team::Red, "IceWizard", wat, None).expect("the Ice Wizard"));
     let mut blows = Vec::new();
     for k in 0..260usize {

@@ -4851,7 +4851,7 @@
       "candidates": ["live_spawns_passed_by_pulses", "client16635_unseen_until_next"],
       "confidence": "HIGH on client 16.635: an Evo Tesla's ring 3 of 3 (a Minion Giant played inside it struck on its second frame, two landed barrels' Skeletons on their third), a Hero Ice Wizard played inside a Poison first pulsed 25 ticks on in 4 of 4 where other cards are on 20 (6 of 6), a Goblin Curse, an Evo Firecracker's fireworks, a splash and a barrel's blast one case each, two waiting squad members. None against.",
       "provenance": "Recorded battles of client 16.635, each unit's first loss against its first frame, and the reference engine, which plays them exactly: its neighbour index is built once at the tick's start and holds no unit made after that.",
-      "meaning": "live_spawns_passed_by_pulses: as the engine had it. client16635_unseen_until_next: a unit made after the tick's Spawn phase (a spawner's, a release's, a death's), and the character a card's deploy area makes, is in no area's, ring's, splash's or blast's reach on that tick and is not marked as taken; on the next it is an ordinary unit. The Evo Tesla's ring reads the board as the tick before left it.",
+      "meaning": "live_spawns_passed_by_pulses: as the engine had it. client16635_unseen_until_next: a unit made after the tick's Spawn phase (a spawner's, a release's, a death's), and the character a card's deploy area makes, is in no area's, ring's, splash's or blast's reach on that tick and is not marked as taken; on the next it is an ordinary unit. The Evo Tesla's ring reads the board as the tick before left it. The ring passes a member over on the tick after its wait ended too: it reads the board that tick's start left.",
       "open": "A rolling log and a piercing shot take such a unit at once in the recordings and here.",
       "promotion_rules": "Shipped with client 16.635's tables.",
       "engine": "entity.rs `unindexed` and `indexed_from` (written by state.rs `spawn_with` and `phase_spawn`), read by spell.rs `impact`, combat.rs `splash_passing_sq` and state.rs `ring_pass`, selected by Calib::area_newborn; tests/area_newborn.rs."
@@ -5586,12 +5586,12 @@
       "value": "client16635_free_tick_plus_2",
       "status": "measured",
       "candidates": ["stands_while_held", "client16635_free_tick_plus_2"],
-      "confidence": "HIGH on client 16.635 for the dates of an unheld Giant (12 of 12, both arms), MEDIUM for the hold: one Giant frozen by a Hero Ice Wizard's cube as he fell to half (his line crossed on t3077, the freeze gone on t3106, his areas on t3108, t3137 and t3167; the engine's a tick sooner); an Evo Electro Giant's pulse clock, under the same tag, stands one tick more than the engine's after a stun or a freeze in 10 of 10.",
-      "provenance": "Recorded battles of client 16.635 and the reference engine, whose interval actions read the pausing tag as the tick before left it.",
-      "meaning": "stands_while_held: the clock does not step on a tick that starts with a hold on him. client16635_free_tick_plus_2: nor on the one after such a tick.",
+      "confidence": "HIGH on client 16.635 for the dates of an unheld Giant (12 of 12, both arms), MEDIUM for the hold: one Giant a Hero Ice Wizard's cube held as he fell to half and let go at the end of t3106 (his areas on t3108, t3137 and t3167; the engine's a tick sooner), one whose freeze ran out on t2792 (his area on t2793, both arms).",
+      "provenance": "Recorded battles of client 16.635 and the reference engine, where a unit a cube lets go is free for its own update on the tick after, and one whose buff runs out in the update that counts it down.",
+      "meaning": "stands_while_held: the clock does not step on a tick that starts with a hold on him. client16635_free_tick_plus_2: nor on the tick after a cube let him go (WarpBoard::ice_freed), so his area comes two ticks after the let-go.",
       "open": "A stun on him between two areas on a recording.",
       "promotion_rules": "Shipped with client 16.635's tables.",
-      "engine": "state.rs `rage_area_pass` (RageAreaRun::held), selected by Calib::evo_rage_clock; tests/evo_giant.rs."
+      "engine": "state.rs `rage_area_pass` (WarpBoard::ice_freed), selected by Calib::evo_rage_clock; tests/evo_giant.rs, tests/hero_ice_wizard.rs."
     },
     "CAPTURE_TARGETABILITY": {
       "value": "client16635_hidden_after_join",

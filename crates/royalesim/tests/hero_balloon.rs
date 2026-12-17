@@ -336,9 +336,10 @@ fn under_client16635_landing_plus_2_the_landing_blow_strikes_two_ticks_after_the
     assert!(new[2] > new[0].max(new[1]), "client16635_landing_plus_2: the blow did not strike on L + 2 (losses on L, L + 1, L + 2: {new:?})");
 }
 
-/// What a red Knight put down (-1000, -2357) from the held golem, 2,560 from it, loses on the tick the landing blow strikes,
-/// under `arm` on the 16.635 table.
-fn bystander_loss(arm: ThrowLandingBlow) -> i32 {
+/// The scene of one red golem held on GOLEM and the hero's press on the 16.635 table under `arm`, with a red Knight held on
+/// `knight` from the 11th frame: the trooper's point and the golem's on the landing frame, and what the Knight loses two
+/// frames on.
+fn bystander(arm: ThrowLandingBlow, kat: Option<Vec2>) -> (Vec2, Vec2, i32) {
     let mut s = battle_with(|c| {
         c.calib.throw_landing_blow = arm;
         under_16635(c);
@@ -353,35 +354,45 @@ fn bystander_loss(arm: ThrowLandingBlow) -> i32 {
         s.tick();
     }
     s.press_ability_button(Team::Blue, 0).expect("the press");
-    let kat = n(GOLEM.0 - 1000, GOLEM.1 - 2357);
     let (mut knight, mut land) = (None, None);
     for k in 0..40usize {
         hold(&mut s);
-        if k == 10 {
-            knight = Some(s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight"));
+        if let Some(kat) = kat {
+            if k == 10 {
+                knight = Some(s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight"));
+            }
+            if let Some(id) = knight {
+                assert!(s.debug_set_pos(id, kat));
+            }
         }
-        if let Some(id) = knight {
-            assert!(s.debug_set_pos(id, kat));
-        }
-        let before = knight.and_then(|id| s.entity(id)).map_or(0, |e| e.hp);
+        let hp = |s: &BattleState| knight.and_then(|id| s.entity(id)).map_or(0, |e| e.hp);
+        let before = hp(&s);
         s.tick();
-        if land.is_none() && s.entities().any(|e| e.card == "SkeletonTrooper") {
-            land = Some(k);
+        let trooper = s.entities().find(|e| e.card == "SkeletonTrooper").map(|e| e.pos);
+        if let (None, Some(p)) = (land, trooper) {
+            land = Some((k, p, s.entity(golem).expect("the golem").pos));
         }
-        if land.is_some_and(|l| k == l + 2) {
-            return before - knight.and_then(|id| s.entity(id)).map_or(0, |e| e.hp);
+        if let Some((l, p, g)) = land {
+            if k == l + 2 {
+                return (p, g, before - hp(&s));
+            }
         }
     }
     panic!("no landing");
 }
 
 /// combat.THROW_LANDING_BLOW = client16635_landing_plus_2_where_it_stands (client 16.635, a recorded trooper pushed 150 as it
-/// landed, its blow on a princess tower only its second point reaches): the blow is cast from where the trooper stands after
-/// its landing tick, 150 nearer the Knight than the golem's point, so it takes him, where the old arm's passes him. Plant:
-/// throw_blow_on_the_aim.
+/// landed, its blow on a princess tower only its second point reaches): the blow (2000 and the Knight's 500) is cast from where
+/// the trooper stands after its landing tick, 150 off the golem it came down on, so it takes a Knight 2575 from the golem on
+/// that side, whom the old arm's passes. Plant: throw_blow_on_the_aim.
 #[test]
 fn the_landing_blow_is_cast_from_where_the_trooper_stands() {
-    let (new, old) = (bystander_loss(ThrowLandingBlow::Client16635WhereItStands), bystander_loss(ThrowLandingBlow::Client16635LandingPlus2));
+    let (p, g, _) = bystander(ThrowLandingBlow::Client16635WhereItStands, None);
+    let (dx, dy) = ((p.x - g.x) / K, (p.y - g.y) / K);
+    let d = f64::from(dx * dx + dy * dy).sqrt();
+    assert!((140.0..160.0).contains(&d), "the scene: the trooper pushed ({dx}, {dy}) off the golem");
+    let kat = n(g.x / K + (f64::from(dx) * 2575.0 / d) as i32, g.y / K + (f64::from(dy) * 2575.0 / d) as i32);
+    let (new, old) = (bystander(ThrowLandingBlow::Client16635WhereItStands, Some(kat)).2, bystander(ThrowLandingBlow::Client16635LandingPlus2, Some(kat)).2);
     assert!(new - old > 100, "the Knight's loss on L + 2: {new} against {old}");
 }
 
