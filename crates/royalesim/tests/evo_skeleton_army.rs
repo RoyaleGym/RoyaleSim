@@ -326,19 +326,16 @@ fn army_16635(edit: impl FnOnce(&mut BattleConfig)) -> (BattleState, Vec<EntityI
     (s, soldiers, general)
 }
 
-/// movement.AVOIDANCE_OBSTACLE_TAG = client16635_no_scans: the General runs no avoidance scan, so a Giant standing in his
-/// way and the soldiers hitting it turn him nowhere; under client15535_unpushed_obstacle he steers round them. Plant:
-/// general_steers.
+/// movement.AVOIDANCE_OBSTACLE_TAG = client16635_no_scans: the General runs no avoidance scan, so a Cannon standing in his
+/// way turns him nowhere; under client15535_unpushed_obstacle he steers round it. Plant: general_steers.
 #[test]
 fn the_general_walks_straight_at_a_unit_in_his_way() {
     let turned = |arm: AvoidanceObstacleTag| -> usize {
         let (mut s, _, general) = army_16635(|c| c.calib.avoidance_obstacle_tag = arm);
         let from = s.entity(general).expect("the General").pos;
-        let at = from.add(n(0, 3000));
-        let giant = s.scenario_spawn_now(Team::Red, "Giant", at, None).expect("a red Giant");
+        s.scenario_spawn_now(Team::Blue, "Cannon", from.add(n(250, 1500)), None).expect("a blue Cannon");
         let mut turned = 0;
-        for _ in 0..60 {
-            assert!(s.debug_set_pos(giant, at) && s.debug_set_hp(giant, 3000), "the Giant held");
+        for _ in 0..30 {
             s.tick();
             turned += usize::from(s.entity(general).expect("the General").avoid_offset != 0);
         }

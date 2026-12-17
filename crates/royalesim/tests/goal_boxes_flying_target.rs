@@ -35,7 +35,7 @@ fn goal_in_the_box(arm: GoalBoxesFlyingTarget, target: &str) -> bool {
         let e = s.entity(hunter).expect("the Hunter");
         if e.target == Some(prey) && !e.route.is_empty() {
             let goal = (e.route[0].x / K, e.route[0].y / K);
-            return (13000..16000).contains(&goal.0) && (5000..8000).contains(&goal.1);
+            return (13500..15500).contains(&goal.0) && (5500..7500).contains(&goal.1);
         }
     }
     panic!("{target}: the scene drifted: the Hunter never walked to it");
