@@ -2442,6 +2442,13 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "occluder_bodies_default")]
     pub occluder_bodies: OccluderBodies,
+    /// targeting.EVO_SPEAR_LATCH's `switch_range_milli`, subtiles: the attack reach within which the spear becomes his attack.
+    #[serde(default)]
+    pub evo_spear_switch_range: i32,
+    /// targeting.EVO_SPEAR_LATCH (an Evo Elite Barbarian's thrown entry). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "evo_spear_latch_default")]
+    pub evo_spear_latch: EvoSpearLatch,
     /// movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE (a surfacing tunneller's avoidance scan). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "spawn_pathfind_surface_avoidance_default")]
@@ -2879,6 +2886,13 @@ impl Calib {
     #[inline]
     pub fn area_character_waits(&self) -> bool {
         self.deploy_area_birth_contact == DeployAreaBirthContact::Client16635WaitingStatic && self.card_table.follows_client_16635()
+    }
+
+    /// Does an Evo Elite Barbarian's thrown entry latch at the switch range, and his route end in the throw's reach
+    /// (targeting.EVO_SPEAR_LATCH = client16635_5000_latched)?
+    #[inline]
+    pub fn spear_latches(&self) -> bool {
+        self.evo_spear_latch == EvoSpearLatch::Client16635SwitchRangeLatched && self.card_table.follows_client_16635()
     }
 
     /// Does a Reap keep its dead's slots to its end (`Scratch::tick_dead`), for one of the three above?
@@ -3856,6 +3870,9 @@ fn level_set_phase_default() -> LevelSetPhase {
 
 fn occluder_bodies_default() -> OccluderBodies {
     OccluderBodies::BuildingsOnTheBoard
+}
+fn evo_spear_latch_default() -> EvoSpearLatch {
+    EvoSpearLatch::EveryTickWithinTheThrow
 }
 fn spawn_pathfind_surface_avoidance_default() -> SpawnPathfindSurfaceAvoidance {
     SpawnPathfindSurfaceAvoidance::FromSurfaceTick
@@ -5113,6 +5130,19 @@ calib_enum!(
         /// its last frame + 1. A walker that asks for no path on the tick the list changes misses it, and a flier always does.
         /// Measured on client 16.635 (recorded battles): made bodies 68 of 73, gone 38 of 40, the Hero Tombstone's 79 of 82.
         Client16635BuildingsTable = "client16635_buildings_table",
+    }
+);
+calib_enum!(
+    /// targeting.EVO_SPEAR_LATCH -- when an Evo Elite Barbarian that holds his spear takes the throw as his attack, and where he walks
+    /// then (state.rs `spear_pass`, `phase_path16402_for`'s `reach_of`).
+    EvoSpearLatch {
+        /// The engine before 0.1.73: the thrown entry while the target stands between the two reaches, read afresh every tick but
+        /// for a throw already winding up; his route ends in his melee reach all the same.
+        EveryTickWithinTheThrow = "every_tick_within_the_throw",
+        /// Within `switch_range_milli` (`Calib::spear_switch_range`) and outside the minimum the throw becomes his entry, and stays
+        /// it until the target comes inside the minimum or the spear is thrown; from the next tick he walks to the throw's own reach
+        /// (card.rs `SpearDef::max`). Measured on client 16.635 (recorded battles): 42 of 42 switches.
+        Client16635SwitchRangeLatched = "client16635_5000_latched",
     }
 );
 calib_enum!(
@@ -14682,6 +14712,8 @@ impl Calib {
             surge_end_without_recovery: pick(&v, &["combat", "SURGE_END_WITHOUT_RECOVERY", "value"], SurgeEndWithoutRecovery::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
             occluder_bodies: pick(&v, &["pathfinding", "OCCLUDER_BODIES", "value"], OccluderBodies::from_calibration_name)?,
+            evo_spear_switch_range: m(int(&v, &["targeting", "EVO_SPEAR_LATCH", "switch_range_milli"])?),
+            evo_spear_latch: pick(&v, &["targeting", "EVO_SPEAR_LATCH", "value"], EvoSpearLatch::from_calibration_name)?,
             spawn_pathfind_surface_avoidance: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_AVOIDANCE", "value"], SpawnPathfindSurfaceAvoidance::from_calibration_name)?,
             spawn_pathfind_surface_facing: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_FACING", "value"], SpawnPathfindSurfaceFacing::from_calibration_name)?,
             stunned_dasher_avoidance: pick(&v, &["collision", "STUNNED_DASHER_AVOIDANCE", "value"], StunnedDasherAvoidance::from_calibration_name)?,
@@ -20159,6 +20191,21 @@ impl BattleState {
             #[cfg(clash_plant = "spear_window_every_tick")]
             let winding = false; // PLANT (regression): a target that leaves the window mid-windup cancels the throw.
             let seq = u8::from(throws || winding);
+            // targeting.EVO_SPEAR_LATCH = client16635_5000_latched: with the spear in his hand, the throw from the first tick's end
+            // the target stands within the switch range and outside the minimum, kept whatever the target does until it is inside
+            // the minimum. A thrown spear (its cooldown running) is no entry.
+            let seq = if calib.spear_latches() {
+                let on = |range: i32, ti: usize| target::in_attack_range(calib, e.pos[a], range, e.radius[a], e.pos[ti], e.radius[ti]);
+                let held = e.attack_seq[a] == 1;
+                match e.target[a].filter(|t| e.is_alive(*t)).map(|t| t.index as usize) {
+                    _ if s.1 > 0 || e.deploy_ms[a] > 0 => 0,
+                    Some(ti) if on(sp.min, ti) => 0,
+                    Some(ti) => u8::from(held || on(calib.evo_spear_switch_range, ti)),
+                    None => u8::from(held),
+                }
+            } else {
+                seq
+            };
             if self.ents.attack_seq[a] == 1 && seq == 0 {
                 self.ents.attack_phase[a] = AttackPhase::Idle;
                 self.ents.attack_ms[a] = 0;
@@ -34320,6 +34367,17 @@ impl BattleState {
             #[cfg(clash_plant = "creation_knock_body_unmoved")]
             let knocked_bodies: Vec<(usize, (i32, i32))> = Vec::new();
             let mut updated: Option<(usize, (i32, i32))> = None;
+            // targeting.EVO_SPEAR_LATCH = client16635_5000_latched: the reach a unit walks to, its card's Range, or the throw's
+            // while an Evo Elite Barbarian's entry is the throw (combat.rs `attack_reach`).
+            // PLANT (regression) spear_route_to_melee: he walks to his melee reach with the spear raised.
+            #[cfg(not(clash_plant = "spear_route_to_melee"))]
+            let spears = calib.spear_latches();
+            #[cfg(clash_plant = "spear_route_to_melee")]
+            let spears = false;
+            let reach_of = |i: usize, card: &CardDef| match card.evo.as_ref().and_then(|v| v.spear) {
+                Some(sp) if spears && e.attack_seq[i] == 1 => sp.max,
+                _ => card.range,
+            };
             for i in order {
                 // the knocked victim updated last: the units after it meet it on its knocked point
                 if let Some((v, p)) = updated.take() {
@@ -34422,11 +34480,11 @@ impl BattleState {
                             let gated = !on_release;
                             #[cfg(clash_plant = "ladder_release_reach_gated")]
                             let gated = true;
-                            if let Some(k) = slot.filter(|_| !(gated && target::in_attack_range(calib, e.pos[i], card.range, own, e.pos[gi], e.radius[gi]))) {
+                            if let Some(k) = slot.filter(|_| !(gated && target::in_attack_range(calib, e.pos[i], reach_of(i, card), own, e.pos[gi], e.radius[gi]))) {
                                 ladder_asks[k].1 = Some(gid);
                                 ladder_asks[k].2 = false;
                             }
-                            if !(gated && target::in_attack_range(calib, e.pos[i], card.range, own, e.pos[gi], e.radius[gi])) {
+                            if !(gated && target::in_attack_range(calib, e.pos[i], reach_of(i, card), own, e.pos[gi], e.radius[gi])) {
                                 let actor = (bodies[i].x, bodies[i].y);
                                 let target = if calib.goal_target_position == GoalTargetPosition::CreationOrder { (bodies[gi].x, bodies[gi].y) } else { (e.pos[gi].x / K, e.pos[gi].y / K) };
                                 let goal_cell = path16402::choose_goal_cell(
@@ -34434,7 +34492,7 @@ impl BattleState {
                                     &g.occ_cur,
                                     actor,
                                     target,
-                                    (card.range + walk_own) / K,
+                                    (reach_of(i, card) + walk_own) / K,
                                     path2026::avoid_buildings16402(e.flying[gi]),
                                     g.costs.building,
                                     true,
@@ -34571,7 +34629,7 @@ impl BattleState {
                         if let Some(gid) = e.target[i].filter(|t| e.is_alive(*t)).or_else(|| target::default_tower(&ctx, i)) {
                             let gi = gid.index as usize;
                             let walk_own = target::walking_own_radius(calib, card, e.radius[i]);
-                            if !target::in_attack_range(calib, e.pos[i], card.range, walk_own, e.pos[gi], e.radius[gi]) {
+                            if !target::in_attack_range(calib, e.pos[i], reach_of(i, card), walk_own, e.pos[gi], e.radius[gi]) {
                                 // spawner.DEATH_SLIDE_TARGET = client16635_decides_while_sliding: only the first plan, on the first slide
                                 // tick, is made from the death point; a re-plan mid-slide starts from the member's own point.
                                 let first = ctx.tick <= e.spawn_tick[i] + 1 || calib.death_slide_target != DeathSlideTarget::Client16635DecidesWhileSliding;
@@ -34582,7 +34640,7 @@ impl BattleState {
                                     &g.occ_cur,
                                     actor,
                                     target,
-                                    (card.range + walk_own) / K,
+                                    (reach_of(i, card) + walk_own) / K,
                                     path2026::avoid_buildings16402(e.flying[gi]),
                                     g.costs.building,
                                     true,
@@ -35518,7 +35576,7 @@ impl BattleState {
                         && e.attack_phase[i] == AttackPhase::Idle;
                     #[cfg(clash_plant = "enchant_hold_stands_in_reach")]
                     let hold_walks = false;
-                    let in_reach = target::in_attack_range(calib, e.pos[i], card.range, own, e.pos[gi], e.radius[gi]);
+                    let in_reach = target::in_attack_range(calib, e.pos[i], reach_of(i, card), own, e.pos[gi], e.radius[gi]);
                     // enchant.ON_BUFF_HOLD_WALK = client16402_walks_on_to_goal_cell: the walk-on ends in his goal cell (his last
                     // plan's goal, kept through the walk-on); from there he stands as stands_in_reach stands, his swing on L + 14.
                     // Measured on client 16.402 (parity r82, live13): 17 of 17 walk-on stops came on the tick after he entered it;
@@ -35585,7 +35643,7 @@ impl BattleState {
                         let as_held = false; // PLANT (regression): the new arm reads the start of the tick.
                         let target = if as_held { (bodies[gi].x, bodies[gi].y) } else { (e.pos[gi].x / K, e.pos[gi].y / K) };
                         target_abs = Some(target);
-                        let reach = (card.range + walk_own) / K;
+                        let reach = (reach_of(i, card) + walk_own) / K;
                         // pathfinding.FLYER_GOAL_WATER: whether this chaser's goal choice ranks water
                         // below dry ground. A ground chaser always does.
                         #[cfg(not(clash_plant = "flyer_water_demoted"))]
@@ -35866,7 +35924,7 @@ impl BattleState {
                     // Balloon's steps 355 of 355, the goal's centre 345 of 355; 20261103-224743-A's first divergence grew
                     // from one such step). PLANT (regression) fly_reach_point_centre: the new arm aims at the centre.
                     #[cfg(not(clash_plant = "fly_reach_point_centre"))]
-                    let reach = target_abs.map(|t| move16402::direct_aim(actor, t, (card.range + walk_own) / K));
+                    let reach = target_abs.map(|t| move16402::direct_aim(actor, t, (reach_of(i, card) + walk_own) / K));
                     #[cfg(clash_plant = "fly_reach_point_centre")]
                     let reach = target_abs;
                     reach
@@ -35906,7 +35964,7 @@ impl BattleState {
                         // range the unit walks at the point `reach` away from the
                         // target on the line to itself (move16402::direct_aim)
                         Some(_) if along => ((actor.0 + facing[i].x, actor.1 + facing[i].y), native_speed),
-                        Some(t) => (move16402::direct_aim(actor, t, if walk_in { 0 } else { (card.range + walk_own) / K }), native_speed),
+                        Some(t) => (move16402::direct_aim(actor, t, if walk_in { 0 } else { (reach_of(i, card) + walk_own) / K }), native_speed),
                         None => (actor, 0),
                     },
                     _ => (actor, 0),
@@ -51475,6 +51533,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, pathfinding.OCCLUDER_BODIES (RoyaleSim 0.1.73): Calib gained occluder_bodies (serde default the old arm,
 ///    buildings_on_the_board), WarpBoard gained still_bodies (serde default empty,
 ///    saved and hashed only when not empty, which only the new arm fills). migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, targeting.EVO_SPEAR_LATCH (RoyaleSim 0.1.73): Calib gained evo_spear_latch (serde default the old arm,
+///    every_tick_within_the_throw), and
+///    evo_spear_switch_range (its range, default 0, unread by the old arm). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spawner.FIRST_STEP_DYING_CONTACT and targeting.NEWBORN_FIRST_TARGET = client16635_hit_order,
 ///    spawner.SPECTRAL_FIRST_UPDATE = client16635_all_dead_static (RoyaleSim 0.1.73): new arms, no new field and no new state: what
 ///    a Reap holds of its dead, and the order of a tick's hits (DamageBuffer's parts and lethal), is gone with the tick.
@@ -52688,6 +52749,9 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("life_state_aim_on_hold".into(), serde_json::to_value(LifeStateAimOnHold::Kept).map_err(|e| e.to_string())?);
     // pathfinding.OCCLUDER_BODIES: a format-3 battle ran its old arm.
     sh.insert("occluder_bodies".into(), serde_json::to_value(OccluderBodies::BuildingsOnTheBoard).map_err(|e| e.to_string())?);
+    // targeting.EVO_SPEAR_LATCH: a format-3 battle ran its old arm.
+    sh.insert("evo_spear_switch_range".into(), serde_json::Value::from(0));
+    sh.insert("evo_spear_latch".into(), serde_json::to_value(EvoSpearLatch::EveryTickWithinTheThrow).map_err(|e| e.to_string())?);
     // movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE: a format-3 battle ran its old arm.
     sh.insert("spawn_pathfind_surface_avoidance".into(), serde_json::to_value(SpawnPathfindSurfaceAvoidance::FromSurfaceTick).map_err(|e| e.to_string())?);
     // movement.SPAWN_PATHFIND_SURFACE_FACING: a format-3 battle ran its old arm.

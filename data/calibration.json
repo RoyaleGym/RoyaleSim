@@ -603,6 +603,18 @@
       "promotion_rules": "",
       "engine": "state.rs drill_pass (the Up flip), selected by Calib::drill_rise_targetable; tests/evo_goblin_drill.rs."
     },
+    "EVO_SPEAR_LATCH": {
+      "value": "client16635_5000_latched",
+      "switch_range_milli": 5000,
+      "status": "measured",
+      "candidates": ["every_tick_within_the_throw", "client16635_5000_latched"],
+      "confidence": "HIGH for client16635_5000_latched on client 16.635 (2026-12-16, recorded battles): 42 of 42 evolved members switch on the first tick their target stands within 5000 edge to edge at the tick's end, the 4 base Elite Barbarians beside them never.",
+      "provenance": "client16635_5000_latched: MEASURED on client 16.635. A member 5086 from his target edge to edge at the end of one tick and 4997 at the end of the next plans afresh on the one after, his route cut to its next node or to none; two with centres 6020 and 5863 apart the same, at the second. The cell his new route ends in stands 4962 from the target where a melee route's stands 1457. The reference engine's row holds an attack range of 5000 to switch at and one of 4500 to throw from.",
+      "meaning": "When an Evo Elite Barbarian that holds his spear takes the throw as his attack entry. every_tick_within_the_throw: while the target stands between the two reaches of the throw (MinimumRange and 4500, both radii added), read afresh after every tick's move, but for a throw already winding up; his route ends in his melee reach whatever his entry. client16635_5000_latched (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as every_tick_within_the_throw): from the end of the first tick on which the target stands outside MinimumRange and within switch_range_milli plus both radii. The entry stays until the target comes inside MinimumRange, when the blow under way is cleared, or the spear is thrown; and from the next tick his route's goal is the nearest cell within the throw's own reach, 4500 plus his radius, so he plans afresh. switch_range_milli: the switch range, 1/1000 tile.",
+      "promotion_rules": "",
+      "open": "The melee blow under way as the throw takes its place.",
+      "engine": "state.rs spear_pass and phase_path16402_for (`reach_of`), selected by Calib::spear_latches; tests/evo_elite_barbarians.rs."
+    },
     "DOOMED_DROP_SPEAR_MEMBERS": {
       "value": "client15535_projectile",
       "candidates": ["melee", "client15535_projectile"],
