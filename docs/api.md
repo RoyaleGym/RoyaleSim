@@ -213,13 +213,13 @@ of, or itself. An evolution's and a hero form's unit name the plain card's, and 
 hero puts beside itself (a turret, a mount, a flag) is a unit of its own.
 
 **Heights.** The battle is played on the ground plane, and no rule reads a height. `z` is worked out from what is under way, by
-the laws the game's data gives. Shots and spells in flight were measured against the client (17.456). Units were not: the
-client's own height of a unit has not been read. Their heights equal, in 99.99 % of readings, those of another engine that replays recorded 16.635 battles
-exactly in position and hitpoints. A flier stands at its own height. A leap, a
-Mega Knight's dash, an uppercut, a slap, a Hero Wizard's lift, a falling Royal Hog and a flier the Vines or a net hold down
+the laws the game's data gives. Shots and spells in flight were measured against the client (17.456). So were a unit's
+river leap, a Mega Knight's dash, a Barbarian King's pull, a falling Royal Hog and a flier the Vines or a net hold down. An
+uppercut, a slap, a Hero Wizard's lift and heights below 0 were not: they equal those of another engine that replays recorded
+16.635 battles exactly in position and hitpoints. A flier stands at its own height. A leap, a
+Mega Knight's dash, an uppercut, a slap, a Hero Wizard's lift, a falling Royal Hog, a Barbarian King's pull and a flier the Vines or a net hold down
 each move a unit up or down. 0 is the ground, and a knocked ground unit's last steps go below it, so a negative
-`z` is a height like any other. A shot flies from its firer's height to its target's. One case is wrong: a unit a
-Barbarian King pulls keeps its own height here, while it rises in the game. How far has not been measured. On the 15.535 and 16.402 card tables a
+`z` is a height like any other. A shot flies from its firer's height to its target's. On the 15.535 and 16.402 card tables a
 shot's `z` and `vz` are null, and so are a thrown spell's and a roll's (and on 16.402 a cast spell's), because those tables do
 not say how they fly.
 

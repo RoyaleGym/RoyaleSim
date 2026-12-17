@@ -302,7 +302,7 @@ row! {
     untargetable_ticks: i64,
     /// HEIGHT (state/extras/heights.rs), native units, 0 on the ground: a flier's FlyingHeight, less while something holds it down, and
     /// what a leap, a dash, a throw or a lift puts under any unit. Below 0 for a knocked
-    /// ground unit's last steps. A unit a Barbarian King pulls keeps its own height.
+    /// ground unit's last steps.
     z: i64,
     /// What `z` gains over the next tick by the same law.
     vz: i64,

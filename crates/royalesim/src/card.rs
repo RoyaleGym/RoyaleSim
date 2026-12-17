@@ -1828,9 +1828,9 @@ pub const TETHER_FIRST_HIT_TICKS: u32 = 19;
 /// status.ARC_PULL_CLOCK, status.ARC_PULL_PATH, status.ARC_PULL_LANDING, status.ARC_PULL_BUILDINGS,
 /// collision.ARC_PULL_CONTACT and spells.OFFSET_ONE_HIT_AREA, measured on recordings of that client (client_arms("17.456")
 /// runs the clock, the landing and the contact as recorded), and targeting.ARC_PULL_FLIGHT_TARGETABILITY and
-/// actions.RAGE_QUEST_COUNT, which no recording settles. Read and not run: the claim's lock beyond one pull at a time,
-/// the arc's height (display) and a landing on a blocked tile (left to the contact pass).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// actions.RAGE_QUEST_COUNT, which no recording settles. Read and not run: the claim's lock beyond one pull at a time
+/// and a landing on a blocked tile (left to the contact pass). The arc's height is for a reader alone (`peak`).
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ArcPullDef {
     /// The areas' point from the King: y - `dy` x team_y_direction, subtiles (the table's 2000 native).
     pub dy: i32,
@@ -1853,6 +1853,31 @@ pub struct ArcPullDef {
     pub root: BuffApply,
     pub slash: AttachedArea,
     pub rage: RageQuestDef,
+    /// How high the arc lifts a unit at its middle over its own height (PeakHeight), and how high it may stand in all
+    /// (PeakHeightCap), native units. No rule reads them (state/extras/heights.rs alone does), and the print leaves them out.
+    pub peak: i32,
+    pub peak_cap: i32,
+}
+
+/// As it printed before it held `peak` and `peak_cap`: the card fingerprint a save carries hashes the print, and neither plays.
+impl std::fmt::Debug for ArcPullDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ArcPullDef")
+            .field("dy", &self.dy)
+            .field("radius", &self.radius)
+            .field("max_targets", &self.max_targets)
+            .field("claim_ms", &self.claim_ms)
+            .field("yank_ms", &self.yank_ms)
+            .field("pull_ms", &self.pull_ms)
+            .field("ring", &self.ring)
+            .field("air_stun", &self.air_stun)
+            .field("land_stun", &self.land_stun)
+            .field("spared", &self.spared)
+            .field("root", &self.root)
+            .field("slash", &self.slash)
+            .field("rage", &self.rage)
+            .finish()
+    }
 }
 
 /// The most unit rows an arc pull's stun filter may name (`ArcPullSpared::units`); a filter naming more is refused.
@@ -11285,11 +11310,10 @@ fn convert_champion_ability(raw: Option<RawAbility>, kind: CardKind, buffs: &mut
         if e.avoid_water != Some(true) {
             return Err(format!("{what}: a pull that may land on water is not simulated"));
         }
-        // Read and not run: the claim's lock (the engine runs one pull at a time, so a second claim never meets it), the
-        // arc's height and its cap (display: a carried unit's targetability is targeting.ARC_PULL_FLIGHT_TARGETABILITY),
-        // and the landing's blocked-tile avoidance (a landing on a building's tile stays where the ring puts it; open
+        // Read and not run: the claim's lock (the engine runs one pull at a time, so a second claim never meets it), and the
+        // landing's blocked-tile avoidance (a landing on a building's tile stays where the ring puts it; open
         // under status.ARC_PULL_LANDING).
-        let _not_run = (e.lock_ms, e.peak_height_milli, e.peak_height_cap_milli, e.avoid_blocked_tiles);
+        let _not_run = (e.lock_ms, e.avoid_blocked_tiles);
         let air_rb = e.air_stun.as_ref().ok_or_else(|| format!("{what}: an arc pull with no air stun"))?;
         let air_stun = buffs.apply(air_rb, e.air_stun_ms, &what)?;
         let land_rb = e.land_stun.as_ref().ok_or_else(|| format!("{what}: an arc pull with no landing stun"))?;
@@ -11347,6 +11371,8 @@ fn convert_champion_ability(raw: Option<RawAbility>, kind: CardKind, buffs: &mut
             root: BuffApply { buff: root, time_ms: root_ms, row: 0 },
             slash,
             rage,
+            peak: nonneg(e.peak_height_milli, "arc height")?,
+            peak_cap: nonneg(e.peak_height_cap_milli, "arc height cap")?,
         });
         return Ok(Some(AbilityDef { cost: a.mana_cost, cast_ms: a.cast_ms, trigger_ms: a.trigger_delay_ms, keep_target: a.keep_current_target, effect }));
     }

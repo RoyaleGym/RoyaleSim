@@ -2,12 +2,11 @@
 //! native units (1000 a tile), 0 on the ground. The battle is played on the ground plane, and NO RULE READS ONE OF THESE.
 //! Each is worked out by the law the game's rows and a second engine of the game give for it.
 //!
-//! WHAT EACH HAS BEEN HELD AGAINST. SHOTS AND SPELLS IN FLIGHT: the client's own heights on 17.456, in 45 battles run on the client
-//! itself. UNITS: no reading of the client's own gives one. They equal, in 99.99 % of readings, those of a second engine that replays recorded 16.635
-//! battles exactly in position and hitpoints. OF THE CLIENT there is what the height of a shot says of the unit it flies at: a
-//! river leap (18 readings of 4), a Royal Hog's fall, a net's and the Vines' hold, a Bandit's dash (0 throughout). And a Mega
-//! Knight's dash, the one movement the client's own unit field shows (72 readings, all equal). Nothing for a throw (an
-//! uppercut, a slap), a lift and the heights below the ground.
+//! WHAT EACH HAS BEEN HELD AGAINST. THE CLIENT'S OWN HEIGHTS (17.456): shots and spells in flight, in 45 battles run on the client
+//! itself; of units a river leap, a Mega Knight's dash, a Barbarian King's pull and a net's way down and up, tick by tick; and, read
+//! off the shots that flew at such units, a Royal Hog's fall, the Vines' hold and a Bandit's dash (0 throughout). A SECOND ENGINE
+//! ALONE, which replays recorded 16.635 battles exactly in position and hitpoints: a throw (an uppercut, a slap), a Hero Wizard's
+//! lift and the heights below the ground.
 //!
 //! `vz` is what `z` gains over the next tick by the same law. `z` goes below 0 for the last steps of a knocked ground unit.
 //!
@@ -16,9 +15,6 @@
 //! height of a step shows one tick after the step. A battle loaded from a save made before RoyaleSim 0.1.73 has
 //! neither for what was under way: a unit shows its own height until a tick has run, and a shot's time in flight is counted
 //! in its steps until it is gone.
-//!
-//! NOT RIGHT: a unit a Barbarian King pulls keeps its own height here. On the client it rises: the one shot seen at such a unit
-//! (an Archer, 17.456) gives 0, 1040, about 2114 and 3076 on the pull's first four ticks of 14. The curve is not known.
 use super::*;
 use crate::fixed::SUBTILE_PER_MILLITILE as K;
 
@@ -178,7 +174,7 @@ impl BattleState {
     /// (`ReadTags::shown`).
     pub(in crate::state) fn note_heights(&mut self) {
         let old = std::mem::take(&mut self.read_tags.shown);
-        let runs = !self.lifts.is_empty() || !self.falls.is_empty() || !self.evo.uppercuts.is_empty() || !self.slaps.runs.is_empty();
+        let runs = !self.lifts.is_empty() || !self.falls.is_empty() || !self.evo.uppercuts.is_empty() || !self.slaps.runs.is_empty() || !self.warps.pulls.is_empty();
         let holds = !self.evo.cages.is_empty() || self.spells.iter().any(|s| matches!(s.motion, SpellMotion::CaptureRoll { .. }));
         let mut shown = Vec::new();
         for i in 0..self.ents.capacity() {
@@ -221,6 +217,7 @@ impl BattleState {
             || self.falls.iter().any(|f| f.id == id && f.land_at.is_some())
             || self.evo.uppercuts.iter().any(|r| r.id == id)
             || self.slaps.runs.iter().any(|r| r.phase == 2 && r.target == Some(id))
+            || self.warps.pulls.iter().any(|r| r.victims.iter().any(|v| v.id == id))
     }
 
     /// The height the unit in slot `i` shows after the next tick, `shown` what is kept of it.
@@ -248,6 +245,19 @@ impl BattleState {
                 return i64::from(cards.get(f.card).flying_height) * (land + 1 - next).clamp(0, steps) / steps;
             }
         }
+        // pulled by a Barbarian King: half a sine over its own height, held to the cap in all, none yet on the first of the
+        // pull's steps. Measured on client 17.456: 135 readings of nine units, every one of the pull's ticks.
+        // PLANT (tests/barbarian_king_pull.rs) arc_pull_height_flat: a pulled unit keeps its own height, as before.
+        if let Some(r) = self.warps.pulls.iter().find(|r| r.victims.iter().any(|v| v.id == id) && !cfg!(clash_plant = "arc_pull_height_flat")) {
+            if let Some(AbilityEffect::ArcPull(d)) = self.effect_of(r.card) {
+                let (_, _, first, last) = self.pull_times(d, r.made);
+                let (k, n) = (next - i64::from(first), i64::from(last) - i64::from(first) + 1);
+                if (0..=n).contains(&k) {
+                    let up = i64::from(d.peak) * i64::from(crate::formation::sin1024((180 * k / n) as i32)) / 1024;
+                    return (own + up).min(i64::from(d.peak_cap));
+                }
+            }
+        }
         // thrown, an uppercut or a slap: over the ground or its own height, whichever is higher, and under it on the last steps
         let uppercut = self.evo.uppercuts.iter().find(|r| r.id == id).and_then(|r| knock(UPPERCUT_HEIGHT, UPPERCUT_MS, dt, next - i64::from(r.mark) - 2));
         let slap = self.slaps.runs.iter().find(|r| r.phase == 2 && r.target == Some(id)).and_then(|r| {
@@ -265,8 +275,8 @@ impl BattleState {
             }
             // a flier the Vines or a net pulled down: down over the catch's transition, on the ground as it becomes a ground
             // unit (card.rs `GroundDef::onset_ms`), there to the window's last tick, and up again after it: over a net's
-            // transition, at once from the Vines. The tick rests on one scene of client 17.456, the shots at a netted Lava Hound
-            // (1000 on the last tick down, 0 on the window's last, then 1000, 2000, 3000); those at one in the Vines agree.
+            // transition, at once from the Vines. Measured on client 17.456 on a netted Lava Hound (one scene, its own height and
+            // the shots at it): 3000, 2000, 1000, 0, and after the window's last tick 1000, 2000, 3000, 4000.
             if e.grounded_ms[i] > 0 {
                 let t = self.catch_transition_ms(i);
                 return own * (i64::from(e.ground_onset_ms[i]) - dt).clamp(0, t) / t;

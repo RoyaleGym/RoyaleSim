@@ -311,3 +311,22 @@ fn seven_stand_at_whole_degrees() {
     let want = [(10171, 14289), (10468, 13668), (8950, 14018), (9489, 12889), (9502, 14450), (10160, 13038), (8943, 13330)];
     assert_eq!(p.points(), want, "P + 21: the landing");
 }
+
+/// (10) Plant: arc_pull_height_flat (state/extras/heights.rs). How high a pulled unit stands, for a reader: what the client's own
+/// units read in a recorded pull, 0 on the first step's tick, half a sine after it, a flier's held to the row's cap.
+#[test]
+fn a_pulled_unit_stands_as_high_as_the_recorded_ones() {
+    let units: [Enemy; 3] = [("MegaMinion", (8602, 17356), (8636, 17308)), ("BabyDragon", (11466, 18324), (11449, 18236)), ("Knight", (6443, 17481), (6385, 17470))];
+    let mut p = pull(Team::Blue, (9730, 13551), &units);
+    let hash = p.s.state_hash();
+    let (mut flier, mut knight) = (Vec::new(), Vec::new());
+    for k in 8..=22 {
+        p.to(k);
+        let z = |id: EntityId| p.s.unit_extras(id).expect("it lives").z;
+        flier.push(z(p.ids[0]));
+        knight.push(z(p.ids[2]));
+    }
+    assert_ne!(p.s.state_hash(), hash, "the pull played on");
+    assert_eq!(knight, [0, 1040, 2114, 3076, 3886, 4492, 4873, 5000, 4892, 4531, 3940, 3144, 2192, 1123, 0]);
+    assert_eq!(flier, [1500, 2540, 3614, 4576, 5386, 5992, 6000, 6000, 6000, 6000, 5440, 4644, 3692, 2623, 1500]);
+}
