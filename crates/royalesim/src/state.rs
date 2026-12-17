@@ -2584,6 +2584,10 @@ pub struct Calib {
     /// default is the old arm, at_once, what a battle saved before it ran.
     #[serde(default = "taunter_death_step_default")]
     pub taunter_death_step: TaunterDeathStep,
+    /// combat.ATTACK_COUNTERS_SHOWN (the attack clocks of a deploying Sparky, a Goblin Cage, Hut and Drill, and of a knocked unit).
+    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, engine_clocks, what a battle saved before it ran.
+    #[serde(default = "attack_counters_shown_default")]
+    pub attack_counters_shown: AttackCountersShown,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2983,6 +2987,17 @@ impl Calib {
         let on = self.taunter_death_step == TaunterDeathStep::Client16635StandsATick && self.card_table.follows_client_16635();
         #[cfg(clash_plant = "taunted_step_at_once")]
         let on = false; // PLANT (regression): the new arm's enemy still decides at once.
+        on
+    }
+
+    /// Do the attack clocks read as the client's where nothing hangs on them (combat.ATTACK_COUNTERS_SHOWN =
+    /// client16635_row_clocks on a table of client 16.635 or a newer one)?
+    #[inline]
+    pub fn row_clocks(&self) -> bool {
+        #[cfg(not(clash_plant = "sparky_deploys_unloaded"))]
+        let on = self.attack_counters_shown == AttackCountersShown::Client16635RowClocks && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "sparky_deploys_unloaded")]
+        let on = false; // PLANT (regression): the new arm shows the engine's own clocks.
         on
     }
 
@@ -4176,6 +4191,10 @@ fn held_press_start_default() -> HeldPressStart {
 
 fn taunter_death_step_default() -> TaunterDeathStep {
     TaunterDeathStep::AtOnce
+}
+
+fn attack_counters_shown_default() -> AttackCountersShown {
+    AttackCountersShown::EngineClocks
 }
 
 fn instant_hit_default() -> InstantHit {
@@ -14059,6 +14078,20 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.ATTACK_COUNTERS_SHOWN -- attack clocks a reader of the state sees that cost nobody a hitpoint (entity.rs `attack_ms`,
+    /// `attack_load_ms`; state.rs `phase_attack_for`, target.rs `fixed_ring_attacker`).
+    AttackCountersShown {
+        /// The engine's to RoyaleSim 0.1.72: the counters where its own rules need them.
+        EngineClocks = "engine_clocks",
+        /// Client 16.635 (recorded battles, some 6,000 unit-ticks whose point and hitpoints agreed): a LoadFirstHit unit deploys with
+        /// its load timer at LoadTime; a building with a Range and a HitSpeed and no damage (the Goblin Cage, its evolution, the
+        /// Goblin Hut) takes targets and runs an attack that never lands, as the Goblin Drill's does; a Goblin Drill that comes up with
+        /// an enemy in reach has one step of its attack behind it and keeps it through its deploy; and a tick that ends an attack by a
+        /// knock or a recoil still reads the progress it ended at.
+        Client16635RowClocks = "client16635_row_clocks",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -14979,6 +15012,7 @@ impl Calib {
             mount_hold: pick(&v, &["rider", "MOUNT_HOLD", "value"], MountHold::from_calibration_name)?,
             held_press_start: pick(&v, &["status", "HELD_PRESS_START", "value"], HeldPressStart::from_calibration_name)?,
             taunter_death_step: pick(&v, &["targeting", "TAUNTER_DEATH_STEP", "value"], TaunterDeathStep::from_calibration_name)?,
+            attack_counters_shown: pick(&v, &["combat", "ATTACK_COUNTERS_SHOWN", "value"], AttackCountersShown::from_calibration_name)?,
             instant_hit: pick(&v, &["combat", "INSTANT_HIT", "value"], InstantHit::from_calibration_name)?,
             special_lost_target: pick(&v, &["combat", "SPECIAL_LOST_TARGET", "value"], SpecialLostTarget::from_calibration_name)?,
             hook_drag_aim: pick(&v, &["combat", "HOOK_DRAG_AIM", "value"], HookDragAim::from_calibration_name)?,
@@ -23541,6 +23575,7 @@ impl BattleState {
         }
         // status.ATTRACT_VICTIM_ONSET: no attract pre-pass has run in this tick yet (`Scratch::attract_seen`).
         self.scratch.attract_seen = false;
+        self.read_tags.ended_ms.clear();
         // The last tick's report of presses given back (`refunds_run`).
         self.refunds_run.clear();
         // What was put down since the last tick (a scenario's unit, shot or cast) is tagged before anything moves.
@@ -37891,6 +37926,7 @@ impl BattleState {
         let reroll_clock = self.cfg.calib.reroll_hold_end == RerollHoldEnd::Client16635CastEndClock && !cfg!(clash_plant = "reroll_clock_unread");
         let (_, reroll_ride, _) = if reroll_clock { self.reroll_hold_marks() } else { Default::default() };
         let reroll_standing = if reroll_clock { self.reroll_standing_up() } else { Vec::new() };
+        let row_clocks = self.cfg.calib.row_clocks();
         let shot_flags = self.cfg.calib.lost_shot_flagged();
         let idle_guards = self.cfg.calib.idle_buff == IdleBuffLaw::Client16635OffWithTheHit;
         for i in 0..self.ents.capacity() {
@@ -38172,8 +38208,12 @@ impl BattleState {
                     }
                 }
             }
+            let load_was = self.ents.attack_load_ms[i];
             self.ents.attack_ms[i] = step.ms;
             self.ents.attack_load_ms[i] = step.load_ms;
+            if row_clocks && !can_act && self.ents.deploy_ms[i] > 0 {
+                self.deploying_clocks(i, load_was);
+            }
             // combat.INSTANT_HIT: the step that rounds the progress up is the one that hits.
             if step.fired_at.is_some() {
                 self.ents.instant_hit[i] = false;
@@ -38844,6 +38884,7 @@ impl BattleState {
         }
         #[cfg(not(clash_plant = "attack_pushback_keeps_cycle"))]
         {
+            self.note_ended(i);
             let e = &mut self.ents;
             e.attack_phase[i] = AttackPhase::Idle;
             e.attack_ms[i] = 0;
@@ -38852,6 +38893,65 @@ impl BattleState {
         }
         #[cfg(clash_plant = "attack_pushback_keeps_cycle")]
         let _ = load_time; // PLANT (regression): the recoil leaves the cycle running, held through the ladder's 8 ticks, so launches are 88 ticks apart.
+    }
+
+    /// combat.ATTACK_COUNTERS_SHOWN = client16635_row_clocks: unit `i`'s attack ends in the middle of a tick, whose frame still reads
+    /// the progress it had (`ReadTags::ended_ms`). Nothing but a reader of the state sees it.
+    fn note_ended(&mut self, i: usize) {
+        if self.cfg.calib.row_clocks() && self.ents.attack_ms[i] > 0 {
+            self.read_tags.ended_ms.push((i as u32, self.ents.attack_ms[i]));
+        }
+    }
+
+    /// combat.ATTACK_COUNTERS_SHOWN = client16635_row_clocks: the clocks of unit `i` while it deploys, on its attack's turn, `load` its
+    /// load timer as the turn found it. A LoadFirstHit unit's timer stands at LoadTime. A Goblin Drill's building (a damage-less row
+    /// on the fixed ring's list) that came up on this tick or the last with an enemy in its reach has started its attack, and its
+    /// clocks stand.
+    fn deploying_clocks(&mut self, i: usize, load: i32) {
+        let cards = self.cfg.cards.clone();
+        let card = cards.get(self.ents.card[i]);
+        if card.load_first_hit {
+            self.ents.attack_load_ms[i] = card.load_time_ms.max(0);
+            return;
+        }
+        if !card.inert_attack_row || !self.cfg.calib.death_ring_units.contains(&card.unit_name) {
+            return;
+        }
+        self.ents.attack_load_ms[i] = load;
+        if self.ents.attack_ms[i] > 0 || self.tick > self.ents.spawn_tick[i].saturating_add(1) {
+            return;
+        }
+        let mut nb = std::mem::take(&mut self.scratch.nb);
+        let ctx = TargetCtx {
+            ents: &self.ents,
+            hash: &self.hash,
+            cards: &self.cfg.cards,
+            arena: &self.cfg.arena,
+            calib: &self.cfg.calib,
+            reading: self.cfg.tower_sight_reading,
+            towers: &self.towers,
+            king_active: self.king_active,
+            tick: self.tick,
+            doomed: &[],
+            lane_doomed: &[],
+            slap_air: &[],
+            upper_air: &[],
+            chase_walked: &[],
+            became_building: &[],
+        };
+        let found = target::scan(&ctx, i, &mut nb);
+        self.scratch.nb = nb;
+        let e = &mut self.ents;
+        let near = found.is_some_and(|t| {
+            let ti = t.index as usize;
+            target::in_attack_range(&self.cfg.calib, e.pos[i], card.range, e.radius[i], e.pos[ti], e.radius[ti])
+        });
+        if near {
+            let lt = card.load_time_ms.max(0);
+            e.attack_phase[i] = AttackPhase::Windup;
+            e.attack_ms[i] = lt + self.cfg.calib.tick_ms;
+            e.attack_load_ms[i] = lt;
+        }
     }
 
     /// THE SPECIAL (calibration combat.SPECIAL_HOOK = client_hook_drag; card.rs `SpecialDef`),
@@ -40493,6 +40593,9 @@ impl BattleState {
                 self.ladder_asks.push((id, last, owed));
             }
             if resets {
+                if c.row_clocks() && e.attack_ms[i] > 0 {
+                    self.read_tags.ended_ms.push((i as u32, e.attack_ms[i]));
+                }
                 e.attack_phase[i] = AttackPhase::Idle;
                 e.attack_ms[i] = 0;
                 e.target_locked[i] = false;
@@ -47694,7 +47797,7 @@ impl BattleState {
             target: e.target[i],
             attack_phase: e.attack_phase[i],
             team_seq: e.team_seq[i],
-            attack_ms: e.attack_ms[i],
+            attack_ms: self.read_tags.ended_ms.iter().find(|(s, _)| *s as usize == i).map_or(e.attack_ms[i], |(_, ms)| *ms),
             attack_load_ms: e.attack_load_ms[i],
             deploy_ms: e.deploy_ms[i],
             target_locked: e.target_locked[i],
@@ -51965,6 +52068,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, targeting.TAUNTER_DEATH_STEP (RoyaleSim 0.1.73): Calib gained taunter_death_step (serde default the old arm,
 ///    at_once), no new state (the stand is a post-kill wait of one tick), so a blob saved before it deserializes and runs as it did.
 ///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.ATTACK_COUNTERS_SHOWN (RoyaleSim 0.1.73): Calib gained attack_counters_shown (serde default the old arm,
+///    engine_clocks), ReadTags gained ended_ms (serde default and skipped when empty, no phase reads it, not hashed), so a blob saved
+///    before it deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
@@ -52186,6 +52292,10 @@ pub struct ReadTags {
     pub deploy_total_ms: Vec<i32>,
     #[serde(default)]
     pub leap_ticks: Vec<u16>,
+    /// combat.ATTACK_COUNTERS_SHOWN = client16635_row_clocks: (slot, progress) of each unit whose attack a knock or a recoil ended on
+    /// the last tick, which that tick's frame still reads (`view`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ended_ms: Vec<(u32, i32)>,
 }
 
 /// A SPELL OBJECT'S CLOCKS FOR A READER (`BattleState::spell_timing`), each in ticks still to run, counting the tick its
@@ -52703,6 +52813,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("held_press_start".into(), serde_json::to_value(HeldPressStart::FirstFreeTick).map_err(|e| e.to_string())?);
     // targeting.TAUNTER_DEATH_STEP: a format-3 battle ran its old arm.
     sh.insert("taunter_death_step".into(), serde_json::to_value(TaunterDeathStep::AtOnce).map_err(|e| e.to_string())?);
+    // combat.ATTACK_COUNTERS_SHOWN: a format-3 battle ran its old arm.
+    sh.insert("attack_counters_shown".into(), serde_json::to_value(AttackCountersShown::EngineClocks).map_err(|e| e.to_string())?);
     // combat.INSTANT_HIT: a format-3 battle ran its old arm.
     sh.insert("instant_hit".into(), serde_json::to_value(InstantHit::OneTickShort).map_err(|e| e.to_string())?);
     // combat.SPECIAL_LOST_TARGET: a format-3 battle ran its old arm.

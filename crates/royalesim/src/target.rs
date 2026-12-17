@@ -660,7 +660,8 @@ pub fn fixed_ring_attacker(calib: &Calib, card: &CardDef) -> bool {
     let on = calib.fixed_ring_facing == crate::state::FixedRingFacing::Client16635BuildingTarget;
     #[cfg(clash_plant = "drill_building_inert")]
     let on = false;
-    on && card.inert_attack_row && calib.death_ring_units.contains(&card.unit_name)
+    // combat.ATTACK_COUNTERS_SHOWN = client16635_row_clocks: every such building row, the Goblin Cage's and Hut's too.
+    card.inert_attack_row && (on && calib.death_ring_units.contains(&card.unit_name) || calib.row_clocks())
 }
 
 /// Can attacker `a` ever target `c` (ignoring distance)? `keeping` is true when `c` is `a`'s current
