@@ -1,6 +1,6 @@
 //! targeting.SIGHT_CLIP_BEHIND = client172612006_buildings_too: on the 17.456 tables a troop's scan passes over an ordinary
 //! building that stands behind it, toward its own side, by more than SightRange + both radii - 1000 along y (target.rs
-//! `building_clipped_behind`), as it does a troop (targeting.CHASE_RESCAN_PASS_OVER).
+//! `clipped_behind`), as it does a troop (targeting.CHASE_RESCAN_PASS_OVER).
 //!
 //! THE MEASUREMENTS, client 17.456: a red Knight on (4201, 17457) walked on past the blue Evo Goblin Drill's building on
 //! (3000, 23000), 5,543 behind it (the clip 5,500, both inside its round sight of 6,500); a blue Valkyrie with the other

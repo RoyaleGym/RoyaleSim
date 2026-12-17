@@ -2851,6 +2851,8 @@ impl Calib {
         keep(&mut self.rider_offset_facing, RiderOffsetFacing::Client16635AfterAttack, RiderOffsetFacing::TickStart);
         keep(&mut self.rider_dismount_point, RiderDismountPoint::RiderPosition, RiderDismountPoint::MountPositionPlusOffset);
         keep(&mut self.line_side_margin, LineSideMargin::Client172612006RowMargin, LineSideMargin::HalfTileOff);
+        keep(&mut self.chase_hold_backwards, ChaseHoldBackwards::Client16635EveryWalker, ChaseHoldBackwards::Client16402BackwardsPathStoredAll);
+        keep(&mut self.chase_drop_range, ChaseDropRange::Client16635BehindOnly, ChaseDropRange::ClientSightMinus1000);
     }
 }
 
@@ -6739,6 +6741,12 @@ calib_enum!(
         /// of 31 such ticks in the chase scenarios kept it). Its later scans take that troop again only within the
         /// same limit, measured the same way; every other enemy is a candidate at plain sight.
         ClientSightMinus1000 = "client_sight_minus_1000",
+        /// Client 16.635 (135,454 held targets of 78 recorded battles, none against): a unit whose target is out of its
+        /// attack's reach selects afresh on every tick among the enemies in its round sight, SightRange + both radii, the
+        /// one it holds like any other, and only one standing BEHIND it, toward its own side, by more than that less
+        /// target::CHASE_DROP_SHORT_OF_SIGHT along y is no candidate (a crown tower always is). So a runner ahead is kept
+        /// to the full round sight however it moves.
+        Client16635BehindOnly = "client16635_behind_only",
     }
 );
 calib_enum!(
@@ -13519,6 +13527,9 @@ calib_enum!(
         Client16402BackwardsPathStoredTroops = "client16402_backwards_path_stored_troops",
         /// Client 16.402 (parity r87): as client16402_backwards_path_stored, the flag also written for a building target.
         Client16402BackwardsPathStoredAll = "client16402_backwards_path_stored_all",
+        /// Client 16.635 (recorded battles): as client16402_backwards_path_stored_all, and a walker that shoots holds by
+        /// the flag too, not by the chase limit; a unit with no such route turns to its tower on that tick.
+        Client16635EveryWalker = "client16635_every_walker",
     }
 );
 impl ChaseHoldBackwards {
@@ -13530,6 +13541,7 @@ impl ChaseHoldBackwards {
                 | Self::Client16402BackwardsPathStored
                 | Self::Client16402BackwardsPathStoredTroops
                 | Self::Client16402BackwardsPathStoredAll
+                | Self::Client16635EveryWalker
         )
     }
 
@@ -13537,14 +13549,18 @@ impl ChaseHoldBackwards {
     pub fn rewrites_path_flag(&self) -> bool {
         matches!(
             self,
-            Self::Client16402BackwardsPathStored | Self::Client16402BackwardsPathStoredTroops | Self::Client16402BackwardsPathStoredAll
+            Self::Client16402BackwardsPathStored
+                | Self::Client16402BackwardsPathStoredTroops
+                | Self::Client16402BackwardsPathStoredAll
+                | Self::Client16635EveryWalker
         )
     }
 
-    /// Do the path searches write the flag for a building target too (client16402_backwards_path_stored_all)? PLANT
+    /// Do the path searches write the flag for a building target too (client16402_backwards_path_stored_all and
+    /// client16635_every_walker)? PLANT
     /// (regression) building_flag_unwritten: that arm still writes none for a building.
     pub fn flags_buildings(&self) -> bool {
-        matches!(self, Self::Client16402BackwardsPathStoredAll) && !cfg!(clash_plant = "building_flag_unwritten")
+        matches!(self, Self::Client16402BackwardsPathStoredAll | Self::Client16635EveryWalker) && !cfg!(clash_plant = "building_flag_unwritten")
     }
 }
 calib_enum!(
@@ -51049,6 +51065,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    post_kill_wait_clock and cast_ends_wait (serde defaults the old arms, from_the_find and waits_on), no new state (the new
 ///    arms write the saved retarget_wait and target_doomed on other ticks), so a blob saved before them deserializes and
 ///    hashes as it did. migrate_v3 runs a migrated battle at the old arms.
+/// 20, unchanged, targeting.CHASE_DROP_RANGE = client16635_behind_only and targeting.CHASE_HOLD_BACKWARDS =
+///    client16635_every_walker (RoyaleSim 0.1.73): an arm each, no new field and no new state (under the first
+///    Entities::chase_dropped and chase_inside stay empty). A blob names the arms it ran.
 /// 20, unchanged, combat.NET_GROUND_ONSET (RoyaleSim 0.1.72): Calib gained net_ground_onset (serde default the old arm,
 ///    landing_tick), Projectile ground_onset_ms and Entities ground_onset_ms (serde default 0, the latter sized on load),
 ///    each hashed only when positive, and EffectBuffer grounds a descent (the buffer is empty in every save), so a blob
