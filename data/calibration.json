@@ -7701,6 +7701,17 @@
       "promotion_rules": "client16635_unit_forward SHIPS for clients 16.402 and 16.635 since parity r96 (2026-11-18).",
       "engine": "state.rs unit_forward (the scheduled loop of the spell pass; release_fuse_end, an Evo barrel's drop), selected by Calib::area_spawn_facing; tests/scheduled_area.rs, tests/evo_skeleton_barrel.rs."
     },
+    "DEPLOYING_CHILD_FACING": {
+      "value": "client16635_parents",
+      "status": "measured",
+      "candidates": ["own_forward", "client16635_parents"],
+      "confidence": "HIGH on client 16.635: 261 of 261 Furnace spirits, 20 of 20 Brawlers whose cage had turned, 4 of 4 of an Evo Goblin Drill's hide Goblins and 16 of 16 of an Evo Royal Ghost's pair took their first step and their first avoidance turn as a unit born facing so; none against.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine, which plays them exactly: a spawn with a deploy time of its own hands the child its maker's facing; a Royal Ghost's summon is turned to the point it was summoned around.",
+      "meaning": "own_forward: (0, 256) for side 0 and (0, -256) for side 1. client16635_parents: a unit that a unit on the board makes by an action or a death spawn whose row gives it a deploy time starts with its maker's facing; a deploy time the child brings itself does not count. A unit an area makes faces forward at length 1 (spawner.AREA_SPAWN_FACING).",
+      "open": "A Hero Tombstone's monster's Skeletons carry such a deploy time too: their facing is unread.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `child_facing_of` (spawner_pass, drill_pass) and `ghost_pair`, selected by Calib::deploying_child_facing; tests/deploying_child_facing.rs."
+    },
     "EVO_BARREL_EXTRA_AT_DEATH": {
       "value": "client16635_with_death_drop",
       "status": "measured",

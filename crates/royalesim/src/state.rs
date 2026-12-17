@@ -943,6 +943,10 @@ pub struct Calib {
     pub leap_target_scan: LeapTargetScan,
     /// status.BUFF_DEATH_SPAWN_FACING (the facing a buff's death spawn starts with, which its first avoidance scan reads). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub buff_death_spawn_facing: BuffDeathSpawnFacing,
+    /// spawner.DEPLOYING_CHILD_FACING (state.rs `child_facing_of`, `ghost_pair`). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "deploying_child_facing_default")]
+    pub deploying_child_facing: DeployingChildFacing,
     /// combat.STRAIGHT_SHOT_RANGE_END (whether a one-way straight shot tests the step that reaches its range point). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub straight_shot_range_end: StraightShotRangeEnd,
     /// spells.STRIKE_DASH_IMMUNE (whether a strike's pick passes over a Little Prince guard in its charge). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
@@ -2870,6 +2874,7 @@ impl Calib {
         keep(&mut self.spawn_speed_read, SpawnSpeedRead::Client16635IntervalStartOfTick, SpawnSpeedRead::Client16635EndOfTick);
         keep(&mut self.spawner_hit_hold_start, SpawnerHitHoldStart::Client16635OneMoreStep, SpawnerHitHoldStart::HoldsAtOnce);
         keep(&mut self.ice_release_spawner, IceReleaseSpawner::Client16635RowsHeld, IceReleaseSpawner::Runs);
+        keep(&mut self.deploying_child_facing, DeployingChildFacing::Client16635Parents, DeployingChildFacing::OwnForward);
         keep(&mut self.evo_barrel_blow_tick, EvoBarrelBlowTick::Client16635WithTheUnits, EvoBarrelBlowTick::TickAfterTheUnits);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
         keep(&mut self.wind_box, WindBox::Client16635StrictRound, WindBox::InclusiveSquare);
@@ -3835,6 +3840,10 @@ fn siege_entry_pick_default() -> SiegeEntryPick {
 
 fn damage_multiplier_last_tick_default() -> DamageMultiplierLastTick {
     DamageMultiplierLastTick::Counts
+}
+
+fn deploying_child_facing_default() -> DeployingChildFacing {
+    DeployingChildFacing::OwnForward
 }
 
 fn evo_barrel_blow_tick_default() -> EvoBarrelBlowTick {
@@ -6105,6 +6114,19 @@ calib_enum!(
         /// centre: 1,420 of 1,420 first frames. Every other spawned unit starts facing its side's forward at length 256
         /// (entity.rs `initial_facing`; the plain barrel's 889 and the Suspicious Bush's 152 at 256 in both).
         Client16635UnitForward = "client16635_unit_forward",
+    }
+);
+calib_enum!(
+    /// spawner.DEPLOYING_CHILD_FACING -- which way a unit a living unit makes with a deploy time of its own faces at birth
+    /// (state.rs `child_facing_of`: `spawner_pass`, `drill_pass`; `ghost_pair`)
+    DeployingChildFacing {
+        /// The engine's: its side's forward, as every fresh unit.
+        OwnForward = "own_forward",
+        /// Client 16.635 (recorded battles, 301 of 301): as the unit that made it faces on that tick: a Furnace's spirit,
+        /// an Evo Goblin Drill's hide Goblins, a broken Goblin Cage's Brawler; an Evo Royal Ghost's pair faces the point
+        /// between them, the hit unit's. Its first avoidance look is along that facing. On the tables of clients before
+        /// 16.635 it plays as own_forward.
+        Client16635Parents = "client16635_parents",
     }
 );
 calib_enum!(
@@ -14274,6 +14296,7 @@ impl Calib {
             dash_kill_retarget: pick(&v, &["combat", "DASH_KILL_RETARGET", "value"], DashKillRetarget::from_calibration_name)?,
             leap_target_scan: pick(&v, &["targeting", "LEAP_TARGET_SCAN", "value"], LeapTargetScan::from_calibration_name)?,
             buff_death_spawn_facing: pick(&v, &["status", "BUFF_DEATH_SPAWN_FACING", "value"], BuffDeathSpawnFacing::from_calibration_name)?,
+            deploying_child_facing: pick(&v, &["spawner", "DEPLOYING_CHILD_FACING", "value"], DeployingChildFacing::from_calibration_name)?,
             straight_shot_range_end: pick(&v, &["combat", "STRAIGHT_SHOT_RANGE_END", "value"], StraightShotRangeEnd::from_calibration_name)?,
             strike_dash_immune: pick(&v, &["spells", "STRIKE_DASH_IMMUNE", "value"], StrikeDashImmune::from_calibration_name)?,
             clone_slide_water: pick(&v, &["spells", "CLONE_SLIDE_WATER", "value"], CloneSlideWater::from_calibration_name)?,
@@ -19844,12 +19867,18 @@ impl BattleState {
         let d = i64::from(g.distance);
         let off = if len == 0 { Vec2::default() } else { Vec2::new((dy * d / len) as i32 * K, (-dx * d / len) as i32 * K) };
         for (unit, pos) in [(g.pair[0].unit, at.add(off)), (g.pair[1].unit, at.sub(off))] {
+            // spawner.RELEASE_WATER_POINT, spawner.SPAWN_POINT_INSET
+            let pos = self.single_spawn_point(pos);
+            // spawner.DEPLOYING_CHILD_FACING = client16635_parents: each member faces the hit unit's point, the one they stand
+            // around. PLANT (regression) ghost_pair_faces_forward: the new arm's pair still faces its side's forward.
+            let toward = self.cfg.calib.deploying_child_facing == DeployingChildFacing::Client16635Parents && cfg!(not(clash_plant = "ghost_pair_faces_forward"));
+            let mut v = ((at.x - pos.x) / K, (at.y - pos.y) / K);
+            let facing = (toward && move16402::normalize_to(&mut v, 256) != 0).then_some(Vec2::new(v.0, v.1));
             self.spawn_queue.push(PendingSpawn {
                 team,
                 card: unit,
                 level,
-                // spawner.RELEASE_WATER_POINT, spawner.SPAWN_POINT_INSET
-                pos: self.single_spawn_point(pos),
+                pos,
                 deploy_ms: None,
                 owner: None,
                 stagger_ms: 0,
@@ -19859,7 +19888,7 @@ impl BattleState {
                 slide_end: Vec2::default(),
                 acquire_delay: false,
                 first_update: false,
-                facing: None,
+                facing,
                 summon_x: None,
                 morph_birth: false,
                 cloned: false,
@@ -21218,7 +21247,7 @@ impl BattleState {
                     let acquire_delay = action;
                     #[cfg(clash_plant = "interval_spawn_acquired_at_once")]
                     let acquire_delay = false; // PLANT (regression): the Furnace's spirit is a target from its first frame.
-                    emissions.push((e.team[i], e.team_seq[i], k, PendingSpawn { team: e.team[i], card: wave_card, level, pos, deploy_ms, owner: Some(e.id_of(i)), stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay, first_update: false, facing: None, summon_x: None, morph_birth: false, cloned: false, action_made: false, ring_rank: 0, source: e.producer(i) }));
+                    emissions.push((e.team[i], e.team_seq[i], k, PendingSpawn { team: e.team[i], card: wave_card, level, pos, deploy_ms, owner: Some(e.id_of(i)), stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay, first_update: false, facing: self.child_facing_of(i, if action { sp.emit_deploy_ms } else { None }), summon_x: None, morph_birth: false, cloned: false, action_made: false, ring_rank: 0, source: e.producer(i) }));
                     k += 1;
                 }
                 left -= 1;
@@ -21316,7 +21345,7 @@ impl BattleState {
                     let acquire_delay = true;
                     #[cfg(clash_plant = "drill_hide_acquired_at_once")]
                     let acquire_delay = false; // PLANT (regression): a hide's Goblins are targets from their first frame.
-                    emissions.push((team, self.ents.team_seq[i], k as u32, PendingSpawn { team, card: d.goblin, level, pos, deploy_ms: Some(d.goblin_deploy_ms), owner: Some(r.id), stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay, first_update: false, facing: None, summon_x: None, morph_birth: false, cloned: false, action_made: false, ring_rank: 0, source: self.ents.producer(r.id.index as usize) }));
+                    emissions.push((team, self.ents.team_seq[i], k as u32, PendingSpawn { team, card: d.goblin, level, pos, deploy_ms: Some(d.goblin_deploy_ms), owner: Some(r.id), stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay, first_update: false, facing: self.child_facing_of(i, Some(d.goblin_deploy_ms)), summon_x: None, morph_birth: false, cloned: false, action_made: false, ring_rank: 0, source: self.ents.producer(r.id.index as usize) }));
                 }
                 r.wave_at = 0;
             }
@@ -42879,6 +42908,16 @@ impl BattleState {
         on.then(|| Vec2::new(0, crate::spell::forward_dy(team)))
     }
 
+    /// spawner.DEPLOYING_CHILD_FACING = client16635_parents: the birth facing of a unit that unit `parent` makes with a deploy
+    /// time of the spawn's own (`deploy_ms`, the action's or the death spawn's row's; None or 0 when it sets none): `parent`'s
+    /// as it faces now; None (its side's forward) otherwise. Measured on client 16.635 (recorded battles): 261 of 261 Furnace
+    /// spirits, 20 of 20 Goblin Cage's Brawlers, 4 of 4 hide Goblins. PLANT (regression) spirit_faces_forward: the new arm's
+    /// child still faces its side's forward.
+    pub(crate) fn child_facing_of(&self, parent: usize, deploy_ms: Option<i32>) -> Option<Vec2> {
+        let on = self.cfg.calib.deploying_child_facing == DeployingChildFacing::Client16635Parents && cfg!(not(clash_plant = "spirit_faces_forward"));
+        (on && deploy_ms.is_some_and(|d| d > 0)).then(|| self.ents.facing[parent]).filter(|f| *f != Vec2::default())
+    }
+
     /// spawner.EVO_BARREL_EXTRA_AT_DEATH = client16635_with_death_drop: the line container a dying Evo Skeleton Barrel `i` (its
     /// `BarrelDef` `b`, dead at `dead_at`) drops at its death when its line's has not fallen, as `barrel_pass` builds it but
     /// on the death drop's delay (no Status-phase head start). Measured on client 16.635 (parity r96, the oracle's il-mg-16635
@@ -51298,10 +51337,10 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    it did. migrate_v3 runs a migrated battle at the old arm.
 ///
 /// 20, unchanged, spawn points, spawn clocks and areas of client 16.635 (RoyaleSim 0.1.73): Calib gained
-///    spawn_point_inset, spawner_hit_hold_start, wind_end, wind_box and evo_barrel_blow_tick (serde defaults the old arms);
-///    spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ and spawner.ICE_RELEASE_SPAWNER an arm each. EvoBoard gained
-///    hold_lags (serde default empty, skipped when empty, hashed only when not empty). A blob saved before these keeps its
-///    arms and an empty list.
+///    spawn_point_inset, spawner_hit_hold_start, wind_end, wind_box, evo_barrel_blow_tick and deploying_child_facing (serde
+///    defaults the old arms); spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ and spawner.ICE_RELEASE_SPAWNER an arm
+///    each. EvoBoard gained hold_lags (serde default empty, skipped when empty, hashed only when not empty). A blob saved
+///    before these keeps its arms and an empty list.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -52442,6 +52481,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("squad_member_cast".into(), serde_json::to_value(squad_member_cast_default()).map_err(|e| e.to_string())?);
     sh.insert("siege_entry_pick".into(), serde_json::to_value(siege_entry_pick_default()).map_err(|e| e.to_string())?);
     sh.insert("damage_multiplier_last_tick".into(), serde_json::to_value(damage_multiplier_last_tick_default()).map_err(|e| e.to_string())?);
+    sh.insert("deploying_child_facing".into(), serde_json::to_value(deploying_child_facing_default()).map_err(|e| e.to_string())?);
     sh.insert("evo_barrel_blow_tick".into(), serde_json::to_value(evo_barrel_blow_tick_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
