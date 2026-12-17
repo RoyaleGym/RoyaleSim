@@ -2465,6 +2465,10 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "aligned_static_push_default")]
     pub aligned_static_push: AlignedStaticPush,
+    /// pathfinding.GOAL_BOXES_FLYING_TARGET (whether a ground chaser's goal cell keeps out of the building boxes while
+    /// its target flies). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "goal_boxes_flying_target_default")]
+    pub goal_boxes_flying_target: GoalBoxesFlyingTarget,
     /// pathfinding.AVOIDANCE_DROPS (how many nodes one avoidance scan drops). Added after SNAPSHOT_FORMAT 20; the
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "avoidance_drops_default")]
@@ -2946,6 +2950,21 @@ impl Calib {
     #[inline]
     pub fn aligned_static_push_copied(&self) -> bool {
         self.aligned_static_push == AlignedStaticPush::Client16635Copied && self.card_table.follows_client_16635()
+    }
+
+    /// The flag a goal choice of a ground chaser is handed for a target that flies or not (path2026.rs `avoid_buildings16402`).
+    /// PLANT (regression) boxes_open_under_flier: the new arm's flying target still opens the boxes.
+    #[inline]
+    pub fn goal_avoids_boxes(&self, target_flying: bool) -> bool {
+        let always = self.goal_avoids_boxes_always() && !cfg!(clash_plant = "boxes_open_under_flier");
+        path2026::avoid_buildings16402(target_flying && !always)
+    }
+
+    /// Does a ground chaser's goal cell keep out of the building boxes though its target flies
+    /// (pathfinding.GOAL_BOXES_FLYING_TARGET = client16635_still_avoided)?
+    #[inline]
+    pub fn goal_avoids_boxes_always(&self) -> bool {
+        self.goal_boxes_flying_target == GoalBoxesFlyingTarget::Client16635StillAvoided && self.card_table.follows_client_16635()
     }
 
     /// spawner.HERO_TOMB_EMISSION_NUDGE is that push fitted on one case: a Hero Tombstone and its dummy stand on one point, in line
@@ -3980,6 +3999,9 @@ fn dismount_first_update_default() -> DismountFirstUpdate {
 }
 fn aligned_static_push_default() -> AlignedStaticPush {
     AlignedStaticPush::OneAxis
+}
+fn goal_boxes_flying_target_default() -> GoalBoxesFlyingTarget {
+    GoalBoxesFlyingTarget::TargetFlyingOpen
 }
 fn avoidance_drops_default() -> AvoidanceDrops {
     AvoidanceDrops::OneAScan
@@ -5307,6 +5329,19 @@ calib_enum!(
         /// Each body without motion, in the scan's order, drops the node that is next when its turn comes, while two are left.
         /// Measured on client 16.635 (recorded battles): a Spectral born among the dead of its Evo Skeleton Army drops two.
         Client16635OneAnObstacle = "client16635_one_an_obstacle",
+    }
+);
+calib_enum!(
+    /// pathfinding.GOAL_BOXES_FLYING_TARGET -- whether a ground chaser's goal cell keeps out of the building boxes while
+    /// its target flies.
+    GoalBoxesFlyingTarget {
+        /// The engine before 0.1.73: a flying target opens them, so a ground unit whose target hovers over a building
+        /// walks to the nearest cell in reach, boxed or not.
+        TargetFlyingOpen = "target_flying_open",
+        /// The chaser's own layer decides alone: a ground chaser's goal keeps out of the boxes whatever its target is, a
+        /// flying chaser's never does (pathfinding.FLYER_GOAL_BUILDINGS). Measured on client 16.635 (recorded battles, 7
+        /// of 7) and client 17.456 (6 of 6 walking ticks that can tell).
+        Client16635StillAvoided = "client16635_still_avoided",
     }
 );
 calib_enum!(
@@ -14890,6 +14925,7 @@ impl Calib {
             death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
             dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
             aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
+            goal_boxes_flying_target: pick(&v, &["pathfinding", "GOAL_BOXES_FLYING_TARGET", "value"], GoalBoxesFlyingTarget::from_calibration_name)?,
             avoidance_drops: pick(&v, &["pathfinding", "AVOIDANCE_DROPS", "value"], AvoidanceDrops::from_calibration_name)?,
             spawn_pathfind_surface_avoidance: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_AVOIDANCE", "value"], SpawnPathfindSurfaceAvoidance::from_calibration_name)?,
             spawn_pathfind_surface_facing: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_FACING", "value"], SpawnPathfindSurfaceFacing::from_calibration_name)?,
@@ -32384,7 +32420,7 @@ impl BattleState {
         let walk_own = target::walking_own_radius(calib, card, e.radius[i]);
         let actor = (e.pos[i].x / K, e.pos[i].y / K);
         let aim = (e.pos[gi].x / K, e.pos[gi].y / K);
-        let avoid = path2026::avoid_buildings16402(e.flying[gi]);
+        let avoid = calib.goal_avoids_boxes(e.flying[gi]);
         let Some((col, row)) = path16402::choose_goal_cell(&g.terrain, &g.occ_cur, actor, aim, (card.range + walk_own) / K, avoid, g.costs.building, true) else {
             return;
         };
@@ -34761,7 +34797,7 @@ impl BattleState {
                                     actor,
                                     target,
                                     (reach_of(i, card) + walk_own) / K,
-                                    path2026::avoid_buildings16402(e.flying[gi]),
+                                    calib.goal_avoids_boxes(e.flying[gi]),
                                     g.costs.building,
                                     true,
                                 );
@@ -34912,7 +34948,7 @@ impl BattleState {
                                     actor,
                                     target,
                                     (reach_of(i, card) + walk_own) / K,
-                                    path2026::avoid_buildings16402(e.flying[gi]),
+                                    calib.goal_avoids_boxes(e.flying[gi]),
                                     g.costs.building,
                                     true,
                                 );
@@ -35149,7 +35185,7 @@ impl BattleState {
                             actor,
                             at,
                             (card.range + target::walking_own_radius(calib, card, e.radius[i])) / K,
-                            path2026::avoid_buildings16402(e.flying[gi]) && !(e.flying[i] && calib.flyer_goal_buildings == FlyerGoalBuildings::NotDemoted),
+                            calib.goal_avoids_boxes(e.flying[gi]) && !(e.flying[i] && calib.flyer_goal_buildings == FlyerGoalBuildings::NotDemoted),
                             g.costs.building,
                             !(e.flying[i] && calib.flyer_goal_water == FlyerGoalWater::NotDemoted),
                         );
@@ -35925,8 +35961,8 @@ impl BattleState {
                         #[cfg(clash_plant = "flyer_water_demoted")]
                         let water_demoted = true; // PLANT (regression): the new arm demotes water for a flyer too.
                         // pathfinding.FLYER_GOAL_BUILDINGS: whether this chaser's goal choice ranks a cell inside a
-                        // building's box below the free ones. A ground chaser does unless its target flies
-                        // (path2026.rs avoid_buildings16402); a flyer does only under the old arm.
+                        // building's box below the free ones. A ground chaser does (under the old arm of
+                        // pathfinding.GOAL_BOXES_FLYING_TARGET unless its target flies); a flyer does only under the old arm.
                         #[cfg(not(clash_plant = "flyer_goal_boxes_demoted"))]
                         let boxes_demoted = !(flying && calib.flyer_goal_buildings == FlyerGoalBuildings::NotDemoted);
                         #[cfg(clash_plant = "flyer_goal_boxes_demoted")]
@@ -35937,7 +35973,7 @@ impl BattleState {
                             actor,
                             target,
                             reach,
-                            path2026::avoid_buildings16402(e.flying[gi]) && boxes_demoted,
+                            calib.goal_avoids_boxes(e.flying[gi]) && boxes_demoted,
                             g.costs.building,
                             water_demoted,
                         );
@@ -51848,6 +51884,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, collision.ALIGNED_STATIC_PUSH (RoyaleSim 0.1.73): Calib gained aligned_static_push (serde default the old arm,
 ///    one_axis), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, pathfinding.GOAL_BOXES_FLYING_TARGET (RoyaleSim 0.1.73): Calib gained goal_boxes_flying_target
+///    (serde default the old arm, target_flying_open), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, pathfinding.AVOIDANCE_DROPS (RoyaleSim 0.1.73): Calib gained avoidance_drops (serde default the old arm,
 ///    one_a_scan), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spawner.FIRST_STEP_DYING_CONTACT and targeting.NEWBORN_FIRST_TARGET = client16635_hit_order,
@@ -53074,6 +53112,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // collision.ALIGNED_STATIC_PUSH: a format-3 battle ran its old arm.
     sh.insert("aligned_static_push".into(), serde_json::to_value(AlignedStaticPush::OneAxis).map_err(|e| e.to_string())?);
+    // pathfinding.GOAL_BOXES_FLYING_TARGET: a format-3 battle ran its old arm.
+    sh.insert("goal_boxes_flying_target".into(), serde_json::to_value(GoalBoxesFlyingTarget::TargetFlyingOpen).map_err(|e| e.to_string())?);
     // pathfinding.AVOIDANCE_DROPS: a format-3 battle ran its old arm.
     sh.insert("avoidance_drops".into(), serde_json::to_value(AvoidanceDrops::OneAScan).map_err(|e| e.to_string())?);
     // movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE: a format-3 battle ran its old arm.

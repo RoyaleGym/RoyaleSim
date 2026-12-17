@@ -1505,6 +1505,17 @@
     }
   },
   "pathfinding": {
+    "GOAL_BOXES_FLYING_TARGET": {
+      "value": "client16635_still_avoided",
+      "status": "measured",
+      "candidates": ["target_flying_open", "client16635_still_avoided"],
+      "confidence": "HIGH for client16635_still_avoided on both clients (2026-12-17, recorded battles): 7 of 7 goal cells on client 16.635 and 6 of 6 walking ticks that can tell on client 17.456, 0 against.",
+      "provenance": "client16635_still_avoided: MEASURED on clients 16.635 and 17.456. A ground unit whose flying target hovered over a crown tower walked to the nearest free cell in its reach beside the tower's box ((13250, 24250), where the engine took (13750, 24750) inside it). The reference engine reads the owner's layer alone there (KS_POS_TO_TARGET_GROUND_AVOID_BUILDINGS).",
+      "meaning": "Which chasers' goal cells keep out of the building boxes. target_flying_open: a ground chaser's, unless its target flies. client16635_still_avoided (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as target_flying_open): every ground chaser's, whatever its target is. A flying chaser's goal is pathfinding.FLYER_GOAL_BUILDINGS's under both.",
+      "promotion_rules": "",
+      "open": "",
+      "engine": "path2026.rs avoid_buildings16402, asked by Calib::goal_avoids_boxes at state.rs phase_path16402_for's goal choices (a walk's, a ladder's, a slide's, a warp leg's) and lift_descent_step's; tests/goal_boxes_flying_target.rs."
+    },
     "OCCLUDER_BODIES": {
       "value": "client16635_buildings_table",
       "status": "measured",
