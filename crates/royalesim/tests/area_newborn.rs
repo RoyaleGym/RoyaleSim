@@ -10,7 +10,6 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! area_newborn`):
 //!   - ring_takes_newborn -> `a_ring_strikes_a_unit_played_inside_it_on_its_second_frame` red;
-//!   - last_wait_tick_unhit -> `a_member_is_hit_on_the_tick_its_wait_ends` red;
 //!   - impact_takes_newborn -> `a_wizard_played_in_a_poison_is_first_pulsed_a_scan_later` and
 //!     `a_fireball_passes_a_wizard_on_the_tick_of_its_play` red.
 #![allow(unexpected_cfgs)]
@@ -161,47 +160,4 @@ fn a_fireball_passes_a_wizard_on_the_tick_of_its_play() {
     assert_eq!(on_play(NEW, "Knight").map(|l| l.0), Some(0), "the scene: a Knight is there as it lands");
     assert_eq!(on_play(OLD, "IceWizard").map(|l| l.0), Some(0), "the old arm takes the Wizard");
     assert_eq!(on_play(NEW, "IceWizard"), None, "the new arm does not");
-}
-
-/// The Goblins' members wait 0, 4 and 8 ticks in turn: under the new arm a Zap reaches each waiting one from the tick its wait
-/// ends, one tick sooner than under the old arm. Plant: last_wait_tick_unhit.
-#[test]
-fn a_member_is_hit_on_the_tick_its_wait_ends() {
-    let (at, kat) = (n(9000, 20000), n(10500, 20000));
-    // For each member, in the order they were made, the first frame (0: the card's first) a Zap that strikes on it takes
-    // hitpoints off it. A red Knight beside them tells the tick it strikes.
-    let first_struck = |arm: AreaNewborn| -> Vec<usize> {
-        let mut out: Vec<Option<usize>> = vec![None; 3];
-        for cast in 0..14usize {
-            let mut s = battle(arm);
-            let k = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight");
-            s.spawn_unit(Team::Red, "Goblins", at, None).expect("the Goblins");
-            s.tick();
-            let ids: Vec<_> = s.entities().filter(|e| e.team == Team::Red && e.id != k && e.kind == royalesim::entity::EntityKind::Troop).map(|e| e.id).collect();
-            assert_eq!(ids.len(), 3, "the Goblins stand from the first frame");
-            for f in 1..30usize {
-                if f == cast + 1 {
-                    s.spawn_unit(Team::Blue, "Zap", at, None).expect("the Zap");
-                }
-                assert!(s.debug_set_pos(k, kat));
-                let hp = |s: &BattleState, id| s.entity(id).map_or(0, |e| e.hp);
-                let before: Vec<i32> = ids.iter().map(|&id| hp(&s, id)).collect();
-                let khp = hp(&s, k);
-                s.tick();
-                if hp(&s, k) < khp {
-                    for (m, &id) in ids.iter().enumerate() {
-                        if hp(&s, id) < before[m] && out[m].map_or(true, |o| f < o) {
-                            out[m] = Some(f);
-                        }
-                    }
-                    break;
-                }
-            }
-        }
-        out.into_iter().map(|o| o.expect("each member is struck by some Zap")).collect()
-    };
-    let (new, old) = (first_struck(NEW), first_struck(OLD));
-    assert_eq!(new[0], old[0], "the first member does not wait");
-    assert_eq!([new[1] + 1, new[2] + 1], [old[1], old[2]], "new {new:?}, old {old:?}");
-    assert_eq!(new[2] - new[1], 4, "200 ms apart");
 }

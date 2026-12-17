@@ -24163,11 +24163,6 @@ impl BattleState {
         // non-deferred formation.STAGGER_WAIT arm) is first pulled two ticks on, as in `phase_reap`'s deferred step.
         let attract_wait = self.cfg.calib.attract_victim_onset == AttractVictimOnset::Client16635SeenLastUpdate
             && self.cfg.calib.formation_stagger_wait.waits();
-        // spells.AREA_NEWBORN = client16635_unseen_until_next: a member whose wait ends on this tick is done waiting as its
-        // move pass ends, so this tick's areas and hits reach it. Measured on client 16.635 (recorded battles): an Evo Minion
-        // done waiting on the tick a Hero Ice Wizard's freeze landed lost its 73 on it. PLANT (regression)
-        // last_wait_tick_unhit: the new arm still holds the step over to Reap.
-        let ends_now = self.cfg.calib.area_newborn == AreaNewborn::Client16635UnseenUntilNext && cfg!(not(clash_plant = "last_wait_tick_unhit"));
         self.scratch.stagger_step.clear();
         for i in 0..self.ents.capacity() {
             if mirror && self.ents.attached(i) {
@@ -24176,7 +24171,7 @@ impl BattleState {
             // A unit under ground (movement.SPAWN_PATHFIND_STATES) holds its timer until it comes up (`surface`).
             if self.ents.alive[i] && self.ents.deploy_ms[i] > 0 && !(paused_by_stun && self.ents.stun_ms[i] > 0) && !self.ents.underground(i) {
                 self.ents.deploy_ms[i] = (self.ents.deploy_ms[i] - dt).max(0);
-                if defer && !(ends_now && self.ents.stagger_ms[i] <= dt) {
+                if defer {
                     if self.ents.stagger_ms[i] > 0 {
                         self.scratch.stagger_step.push(i);
                     }
