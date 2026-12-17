@@ -2465,6 +2465,10 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "aligned_static_push_default")]
     pub aligned_static_push: AlignedStaticPush,
+    /// pathfinding.PLAN_ON_NEW_TARGET (when a unit that takes a new target plans its route to it). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "plan_on_new_target_default")]
+    pub plan_on_new_target: PlanOnNewTarget,
     /// movement.HELD_FIRST_TICK_ROUTE (whether a unit plans its route on the first tick a hit's stun holds it). Added
     /// after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "held_first_tick_route_default")]
@@ -3021,6 +3025,12 @@ impl Calib {
     #[inline]
     pub fn held_first_tick_plans(&self) -> bool {
         self.held_first_tick_route == HeldFirstTickRoute::Client16635Plans && self.card_table.follows_client_16635()
+    }
+
+    /// Does a unit plan its route as it takes a new target (pathfinding.PLAN_ON_NEW_TARGET = client16635_at_the_take)?
+    #[inline]
+    pub fn plans_at_the_take(&self) -> bool {
+        self.plan_on_new_target == PlanOnNewTarget::Client16635AtTheTake && self.card_table.follows_client_16635()
     }
 
     /// spawner.HERO_TOMB_EMISSION_NUDGE is that push fitted on one case: a Hero Tombstone and its dummy stand on one point, in line
@@ -4055,6 +4065,9 @@ fn dismount_first_update_default() -> DismountFirstUpdate {
 }
 fn aligned_static_push_default() -> AlignedStaticPush {
     AlignedStaticPush::OneAxis
+}
+fn plan_on_new_target_default() -> PlanOnNewTarget {
+    PlanOnNewTarget::InTheMove
 }
 fn held_first_tick_route_default() -> HeldFirstTickRoute {
     HeldFirstTickRoute::PlansOnRelease
@@ -5474,6 +5487,20 @@ calib_enum!(
         /// segment unless the new target's goal is another cell. Measured on client 16.635 (recorded battles): 34 of 34
         /// units caught with their target out of reach held a route.
         Client16635Plans = "client16635_plans",
+    }
+);
+calib_enum!(
+    /// pathfinding.PLAN_ON_NEW_TARGET -- when a unit that takes a new target plans its route to it.
+    PlanOnNewTarget {
+        /// The engine before 0.1.73: once, at its turn in the move pass, toward the target as it stands by then; a goal
+        /// cell equal to the held route's keeps that route.
+        InTheMove = "in_the_move",
+        /// As it takes the target too, from both points as the tick began: a goal cell other than the held route's throws
+        /// the route away and freezes a fresh one's segment, and the move pass then plans again only if the goal has
+        /// moved on. A unit that changes its target in its attack plans as well, and walks that route when it leaves.
+        /// Measured on client 16.635 (recorded battles): a first goal equal to the held one kept the segment in 32 of 32,
+        /// another one in 0 of 11.
+        Client16635AtTheTake = "client16635_at_the_take",
     }
 );
 calib_enum!(
@@ -15066,6 +15093,7 @@ impl Calib {
             death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
             dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
             aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
+            plan_on_new_target: pick(&v, &["pathfinding", "PLAN_ON_NEW_TARGET", "value"], PlanOnNewTarget::from_calibration_name)?,
             held_first_tick_route: pick(&v, &["movement", "HELD_FIRST_TICK_ROUTE", "value"], HeldFirstTickRoute::from_calibration_name)?,
             blocker_states: pick(&v, &["movement", "BLOCKER_STATES", "value"], BlockerStates::from_calibration_name)?,
             avoidance_gate: pick(&v, &["movement", "AVOIDANCE_GATE", "value"], AvoidanceGate::from_calibration_name)?,
@@ -16497,6 +16525,10 @@ pub struct WarpBoard {
     /// in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub held_moves: Vec<(EntityId, u32, u8)>,
+    /// pathfinding.PLAN_ON_NEW_TARGET = client16635_at_the_take: the routes units in their attack planned to a target they changed
+    /// to there. Empty under the old arm; absent in older snapshots, and hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attack_routes: Vec<AttackRoute>,
     /// pathfinding.OCCLUDER_BODIES = client16635_buildings_table: the bodies of the buildings table that are no entity here, each
     /// with the last tick it is listed on (`StillBody`). Empty under the old arm; absent in older snapshots, and hashed only
     /// when not empty.
@@ -16807,6 +16839,16 @@ const TOMB_DUMMY_AFTER_PRESS_TICKS: u32 = 37;
 /// 20 of 20 turrets.
 const TURRET_DUMMY_TICKS: u32 = 20;
 
+/// A route planned in an attack (`WarpBoard::attack_routes`): the unit, its nodes goal first, its goal cell and the segment frozen
+/// where it was planned, as `Entities::route`, `route_goal` and `seg_dir` hold a walker's.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AttackRoute {
+    pub id: EntityId,
+    pub route: Vec<Vec2>,
+    pub goal: Vec2,
+    pub seg: Vec2,
+}
+
 /// What a held unit was doing as its hold began (`WarpBoard::held_moves`): in its attack; walking or deploying; in its attack,
 /// and walking from the next tick, as a unit whose row has a dash is once it loses its target.
 const HELD_ATTACKS: u8 = 0;
@@ -16827,7 +16869,7 @@ struct HeldMove {
 
 impl WarpBoard {
     fn is_empty(&self) -> bool {
-        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.dashers_held.is_empty() && self.held_moves.is_empty() && self.still_bodies.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
+        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.dashers_held.is_empty() && self.held_moves.is_empty() && self.attack_routes.is_empty() && self.still_bodies.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
             // combat.WARP_PICK = client16402_held_mark: a held mark (and its wait) alone is state to hash too.
             && self.marks.is_empty()
             // status.HIT_STUN_PRESS_START = client172612006_before_the_hold: a hero a hit's stun has just reached, too.
@@ -18038,6 +18080,9 @@ struct Scratch {
     /// The targets a hit's stun is about to take (entity.rs `stun_clear_due`), as this tick's Target phase found them (`note_targets`),
     /// for `held_moves`. This tick's alone: not saved, not hashed.
     stun_targets: Vec<(EntityId, Option<EntityId>)>,
+    /// Every unit's target as this tick's Target phase found it (`note_targets`), which `phase_path16402_for` tells a new one by.
+    /// This tick's alone: not saved, not hashed.
+    targets_before: Vec<Option<EntityId>>,
     /// spells.DEPLOY_AREA_BIRTH_CONTACT = client16402_unpushed_creation_tick: the characters a played card's deploy area
     /// effect made in THIS tick's Spawn phase, which run no separation scan of their own in its move pass
     /// (`phase_path16402_for`). Emptied at the top of every Spawn phase and read only by the move pass after it: not saved,
@@ -18195,6 +18240,22 @@ struct GridSaved {
 }
 
 impl Grid16402 {
+    /// The route from the native point `from` to the goal cell, goal first, on the grid as it stands: a flyer's is the goal alone; none
+    /// when the unit stands in it or the search finds no way.
+    fn route_between(&mut self, arena: &Arena, from: (i32, i32), goal: (i32, i32), flying: bool, jumper: bool) -> Vec<Vec2> {
+        if flying {
+            return vec![arena.half_to_subtile_center(goal.0, goal.1)];
+        }
+        let at = (from.0 / path16402::CELL, from.1 / path16402::CELL);
+        if at == goal {
+            return Vec::new();
+        }
+        let (terrain, occ) = (&self.terrain, &self.occ_cur);
+        let cost = |c: i32, r: i32| path16402::cell_cost_for(terrain, occ, c, r, jumper);
+        let cols = arena.cols;
+        self.pf.find_path(at.0, at.1, goal.0, goal.1, true, &cost).iter().map(|&n| arena.half_to_subtile_center(n % cols, n / cols)).collect()
+    }
+
     fn new(arena: &Arena, calib: &Calib) -> Grid16402 {
         let costs = path2026::costs16402(calib);
         let terrain = path2026::terrain16402(arena, &costs);
@@ -33500,9 +33561,10 @@ impl BattleState {
         }
     }
 
-    /// What the move pass reads of the tick's targets as its Target phase finds them, before it: the ones a hit's stun of the last tick
-    /// takes there (`Scratch::stun_targets`).
+    /// What the move pass reads of the tick's targets as its Target phase finds them, before it: every unit's (`Scratch::targets_before`),
+    /// and the ones a hit's stun of the last tick takes there (`Scratch::stun_targets`).
     fn note_targets(&mut self) {
+        self.scratch.targets_before.clone_from(&self.ents.target);
         self.scratch.stun_targets.clear();
         for (i, due) in self.ents.stun_clear_due.iter().enumerate() {
             if *due && self.ents.alive[i] {
@@ -33827,6 +33889,14 @@ impl BattleState {
             }
             v
         };
+        // pathfinding.PLAN_ON_NEW_TARGET = client16635_at_the_take: the units whose target this tick's Target phase changed, or took
+        // without another, and the routes planned in an attack.
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/ReferenceSetter.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // PLANT (regression) take_keeps_old_route: the new arm still plans in the move pass alone.
+        let take_plans = only.is_none() && self.cfg.calib.plans_at_the_take() && !cfg!(clash_plant = "take_keeps_old_route");
+        let fresh_target = |e: &Entities, before: &[Option<EntityId>], i: usize| take_plans && before.get(i).is_some_and(|b| *b != e.target[i]);
+        let mut attack_routes = std::mem::take(&mut self.warps.attack_routes);
+        attack_routes.retain(|r| self.ents.is_alive(r.id) && !self.ents.push_active[r.id.index as usize]);
         // What each held unit does under its hold (`held_moves`); a first update's fresh units are held by nothing.
         let held_moves: Vec<HeldMove> = if only.is_none() { self.held_moves() } else { vec![HeldMove::default(); cap] };
         // collision.HELD_UNIT_AVOIDANCE = client16635_walkers_scan: read off that alone.
@@ -36167,6 +36237,7 @@ impl BattleState {
                 // asks for no path, and its route is cleared the same way the in-range
                 // branch below clears one (SPEC 5.3).
                 let mut attacking = phase_hold;
+                let had_goal = goals[i].is_some();
                 let mut target_abs: Option<(i32, i32)> = None;
                 // enchant.ON_BUFF_HOLD_WALK = client16402_walks_on: a Rune Giant walking on into his reach through his hold aims at
                 // his target's centre (the direct aim's reach 0).
@@ -36315,6 +36386,38 @@ impl BattleState {
                         let boxes_demoted = !(flying && calib.flyer_goal_buildings == FlyerGoalBuildings::NotDemoted);
                         #[cfg(clash_plant = "flyer_goal_boxes_demoted")]
                         let boxes_demoted = true; // PLANT (regression): the new arm demotes boxed cells for a flyer too.
+                        // THE PLAN AT THE TAKE (pathfinding.PLAN_ON_NEW_TARGET = client16635_at_the_take): the route it planned in the
+                        // attack it leaves, if any; then, for a target taken on this tick, the goal cell of both points as the tick
+                        // began: another than the held route's throws that route away.
+                        if let Some(k) = attack_routes.iter().position(|r| r.id == e.id_of(i)) {
+                            let r = attack_routes.swap_remove(k);
+                            if routes[i].is_empty() && !had_goal {
+                                (routes[i], goals[i], segs[i], planned[i]) = (r.route, Some(r.goal), r.seg, epoch);
+                            }
+                        }
+                        if fresh_target(e, &self.scratch.targets_before, i) && !held_moves[i].plans {
+                            let start = (e.pos[gi].x / K, e.pos[gi].y / K);
+                            let avoid = calib.goal_avoids_boxes(e.flying[gi]) && boxes_demoted;
+                            let first = path16402::choose_goal_cell(&g.terrain, &g.occ_cur, actor, start, reach, avoid, g.costs.building, water_demoted);
+                            let first_v = first.map(|(c, r)| Vec2::new(c, r));
+                            if routes[i].is_empty() || goals[i] != first_v {
+                                routes[i] = first.map_or(Vec::new(), |goal| g.route_between(arena, actor, goal, flying, prices_water(calib, card)));
+                                segs[i] = routes[i].last().map_or(Vec2::default(), |&n| {
+                                    let s = move16402::segment_dir(actor.0, actor.1, node_centre(n));
+                                    Vec2::new(s.0, s.1)
+                                });
+                                goals[i] = first_v;
+                                planned[i] = epoch;
+                                if !flying
+                                    && calib.chase_hold_backwards.writes_path_flag()
+                                    && e.target[i] == Some(gid)
+                                    && (!e.kind[gi].is_building() || calib.chase_hold_backwards.flags_buildings())
+                                {
+                                    let long = routes[i].len() >= 2;
+                                    backwards.push((i, gid, long && Self::route_goes_backwards(&routes[i], e.pos[i], e.pos[gi]), long));
+                                }
+                            }
+                        }
                         let goal_cell = path16402::choose_goal_cell(
                             &g.terrain,
                             &g.occ_cur,
@@ -36408,6 +36511,36 @@ impl BattleState {
                             }
                             goals[i] = cell_v;
                             planned[i] = epoch;
+                        }
+                    }
+                }
+                // THE PLAN AT THE TAKE of a unit already in its attack (it held no goal as the tick began): its route waits for the
+                // tick it leaves the attack (`attack_routes`); one that enters its attack now holds none.
+                if take_plans && attacking {
+                    if had_goal {
+                        attack_routes.retain(|r| r.id != e.id_of(i));
+                    } else if let Some(t) = e.target[i].filter(|t| {
+                        // (one put down beside its first target walked nowhere and held no other: it enters its attack now)
+                        let attacked = kticks[i] > 0 || self.scratch.targets_before[i].is_some();
+                        attacked && !deploying && !held_walk && e.retarget_wait[i] == 0 && e.is_alive(*t) && fresh_target(e, &self.scratch.targets_before, i)
+                    }) {
+                        let ti = t.index as usize;
+                        let start = (e.pos[ti].x / K, e.pos[ti].y / K);
+                        let avoid = calib.goal_avoids_boxes(e.flying[ti]) && !(flying && calib.flyer_goal_buildings == FlyerGoalBuildings::NotDemoted);
+                        let water = !(flying && calib.flyer_goal_water == FlyerGoalWater::NotDemoted);
+                        let goal = path16402::choose_goal_cell(&g.terrain, &g.occ_cur, actor, start, (reach_of(i, card) + walk_own) / K, avoid, g.costs.building, water);
+                        let held = attack_routes.iter().position(|r| r.id == e.id_of(i));
+                        if !held.is_some_and(|k| goal.map(|(c, r)| Vec2::new(c, r)) == Some(attack_routes[k].goal)) {
+                            if let Some(k) = held {
+                                attack_routes.swap_remove(k);
+                            }
+                            if let Some((c, r)) = goal {
+                                let route = g.route_between(arena, actor, (c, r), flying, prices_water(calib, card));
+                                if let Some(&n) = route.last() {
+                                    let s = move16402::segment_dir(actor.0, actor.1, node_centre(n));
+                                    attack_routes.push(AttackRoute { id: e.id_of(i), route, goal: Vec2::new(c, r), seg: Vec2::new(s.0, s.1) });
+                                }
+                            }
                         }
                     }
                 }
@@ -36840,6 +36973,7 @@ impl BattleState {
         // A request is kept while its unit's ladder runs.
         ladder_asks.retain(|a| self.ents.is_alive(a.0) && self.ents.push_active[a.0.index as usize]);
         self.ladder_asks = ladder_asks;
+        self.warps.attack_routes = attack_routes;
         // A slide that ended this pass drops its cap with it (a container's member carries one, and a dying troop's
         // under spawner.DEATH_SLIDE_STOP = move_count), and its end point (carried under spawner.DEATH_SLIDE_AIM =
         // fixed_end_point alone).
@@ -49711,6 +49845,17 @@ impl BattleState {
                     h.u32(*at);
                 }
             }
+            if !self.warps.attack_routes.is_empty() {
+                h.u32(0x4154_5254);
+                h.u32(self.warps.attack_routes.len() as u32);
+                for r in &self.warps.attack_routes {
+                    h.id(r.id);
+                    h.u32(r.route.len() as u32);
+                    for &p in r.route.iter().chain([&r.goal, &r.seg]) {
+                        h.vec(p);
+                    }
+                }
+            }
             if !self.warps.held_moves.is_empty() {
                 h.u32(0x4845_4c44);
                 h.u32(self.warps.held_moves.len() as u32);
@@ -52242,8 +52387,12 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, collision.ALIGNED_STATIC_PUSH (RoyaleSim 0.1.73): Calib gained aligned_static_push (serde default the old arm,
 ///    one_axis), no new state. migrate_v3 runs a migrated battle at the old arm.
-/// 20, unchanged, movement.HELD_FIRST_TICK_ROUTE (RoyaleSim 0.1.73): Calib gained held_first_tick_route (serde default
-///    the old arm, plans_on_release), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, pathfinding.PLAN_ON_NEW_TARGET (RoyaleSim 0.1.73): Calib gained plan_on_new_target (serde default the old arm,
+///    in_the_move), WarpBoard gained attack_routes (serde default empty, saved and hashed only when not empty, which only the new
+///    arm fills). migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, movement.HELD_FIRST_TICK_ROUTE (RoyaleSim 0.1.73): Calib gained held_first_tick_route (serde default the old
+///    arm, plans_on_release), WarpBoard gained held_moves (serde default empty, saved and hashed only when not empty, which only
+///    the new arms fill). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, movement.BLOCKER_STATES (RoyaleSim 0.1.73): Calib gained blocker_states (serde default the old arm,
 ///    engine_phase), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, movement.AVOIDANCE_GATE (RoyaleSim 0.1.73): Calib gained avoidance_gate (serde default the old arm,
@@ -53480,6 +53629,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // collision.ALIGNED_STATIC_PUSH: a format-3 battle ran its old arm.
     sh.insert("aligned_static_push".into(), serde_json::to_value(AlignedStaticPush::OneAxis).map_err(|e| e.to_string())?);
+    // pathfinding.PLAN_ON_NEW_TARGET: a format-3 battle ran its old arm.
+    sh.insert("plan_on_new_target".into(), serde_json::to_value(PlanOnNewTarget::InTheMove).map_err(|e| e.to_string())?);
     // movement.HELD_FIRST_TICK_ROUTE: a format-3 battle ran its old arm.
     sh.insert("held_first_tick_route".into(), serde_json::to_value(HeldFirstTickRoute::PlansOnRelease).map_err(|e| e.to_string())?);
     // movement.BLOCKER_STATES: a format-3 battle ran its old arm.

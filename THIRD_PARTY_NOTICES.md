@@ -33,6 +33,7 @@ Files ported from, and where the adapted code lives in this repository:
 - `core/src/main/java/org/crforge/core/pathfinding/move/RouteFollower.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/state/HideHandler.java`: `crates/royalesim/src/target.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/target/AttackTimerAdvance.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/target/ReferenceSetter.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/target/ReferenceValidator.java`: `crates/royalesim/src/target.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/target/TargetingVisit.java`: `crates/royalesim/src/state.rs`
 
