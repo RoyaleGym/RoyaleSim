@@ -13,7 +13,8 @@
 //!   3. the ledger's value, the tables it acts on, and that a battle that runs it runs no spawner.HERO_TOMB_EMISSION_NUDGE.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test aligned_static_push`):
-//! `aligned_push_one_axis`: (1) and (2) go red; `hero_tomb_nudged_twice`: (2) and (3).
+//! `aligned_push_one_axis`: (1) and (2) go red; `tomb_dummy_out_of_line`: (2); `hero_tomb_nudged_twice`: (3) (the nudge asks for a
+//! push of 1 along one axis, so it never joins the aligned one).
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -89,7 +90,7 @@ fn first_skeleton(arm: AlignedStaticPush, nudge: HeroTombEmissionNudge, team: Te
     panic!("{team:?}: the scene drifted: no Skeleton emitted");
 }
 
-/// (2) Plants: aligned_push_one_axis, hero_tomb_nudged_twice.
+/// (2) Plants: aligned_push_one_axis, tomb_dummy_out_of_line.
 #[test]
 fn a_hero_tombstones_skeleton_is_pushed_off_the_tomb_along_both_axes_on_whichever_side_it_comes_out() {
     let (none, fitted) = (HeroTombEmissionNudge::None, HeroTombEmissionNudge::Client15535RightOne);

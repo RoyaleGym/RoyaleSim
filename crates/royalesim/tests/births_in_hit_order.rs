@@ -15,7 +15,8 @@
 //!   2. a blue Tombstone and a red Knight 1,500 from it, both at 1 hitpoint, shot dead on one tick: the Tombstone first, its
 //!      Skeletons take the Knight and are pushed by him; the Knight first, they take him in neither way, and he turns them;
 //!   3. the older arms read both orders alike;
-//!   5. one Zap that kills a Tombstone and a Knight made after it: the Skeletons are his to push, also when he holds an older slot;
+//!   5. one Zap that kills a Tombstone and a Knight made after it, whom its search finds first: the Skeletons are his to push, also
+//!      when he holds an older slot;
 //!   6. a Tombstone that runs out on the tick of a wave: the wave's Skeleton is pushed by it no more than its death's four;
 //!   4. the arms' ledger names, the shipped values, and that the 16.402 table plays the older arms.
 //!
@@ -191,28 +192,30 @@ fn a_death_spawn_meets_the_living_that_a_later_hit_kills_and_the_dead_of_an_earl
     assert_eq!(old, seen(false, false), "the older arms read no order");
 }
 
-/// A blue Tombstone at (9000, 12000) and a blue Knight put down after it, 700 from it, both killed by one red Zap: the
-/// Tombstone's Skeletons on their first frame. `reused`: the Knight stands in the slot of a unit made before the Tombstone and
-/// dead since, so the Zap finds him first. `knight`: is he there at all?
+/// A red Tombstone at (9000, 20000) and a red Knight put down after it on (9400, 19100), beside the point its Skeletons come out
+/// on, both killed by one blue Zap: the Skeletons its death leaves, on their first frame. The Zap's search finds the Knight first,
+/// who stands a row below it. `reused`: he also stands in the slot of a unit made before the Tombstone and dead since. `knight`:
+/// is he there at all?
 fn one_zap(reused: bool, knight: bool) -> Vec<Born> {
     let mut s = BattleState::new(3, cfg_with(true));
     past_deploy_lockout(&mut s);
-    let (tomb_at, knight_at) = (n(9000, 12000), n(9400, 12900));
-    let filler = reused.then(|| s.scenario_spawn_now(Team::Blue, "Musketeer", n(2000, 4000), None).expect("the filler"));
-    let tomb = s.scenario_spawn_now(Team::Blue, "Tombstone", tomb_at, None).expect("the Tombstone");
+    let (tomb_at, knight_at) = (n(9000, 20000), n(9400, 19100));
+    let filler = reused.then(|| s.scenario_spawn_now(Team::Red, "Musketeer", n(2000, 28000), None).expect("the filler"));
+    let tomb = s.scenario_spawn_now(Team::Red, "Tombstone", tomb_at, None).expect("the Tombstone");
     if let Some(f) = filler {
         assert!(s.debug_set_hp(f, 0));
     }
     s.tick();
-    let kn = knight.then(|| s.scenario_spawn_now(Team::Blue, "Knight", knight_at, None).expect("the Knight"));
+    let kn = knight.then(|| s.scenario_spawn_now(Team::Red, "Knight", knight_at, None).expect("the Knight"));
     if let Some(k) = kn {
         assert_eq!(k.index < tomb.index, reused, "the scene drifted: the Knight's slot {k:?}, the Tombstone's {tomb:?}");
     }
-    s.spawn_unit(Team::Red, "Zap", n(9200, 12400), None).expect("a red Zap");
-    for _ in 0..12 {
-        assert!(s.debug_set_hp(tomb, 1));
+    s.spawn_unit(Team::Blue, "Zap", n(9200, 19600), None).expect("a blue Zap");
+    for _ in 0..6 {
+        // (enough for the Tombstone's own drain, not for the Zap)
+        assert!(s.debug_set_hp(tomb, 30));
         if let Some(k) = kn {
-            assert!(s.debug_set_hp(k, 1) && s.debug_set_pos(k, knight_at));
+            assert!(s.debug_set_hp(k, 30) && s.debug_set_pos(k, knight_at));
         }
         let before: Vec<EntityId> = s.entities().map(|e| e.id).collect();
         s.tick();
@@ -227,8 +230,9 @@ fn one_zap(reused: bool, knight: bool) -> Vec<Born> {
 /// (5) Plant: area_lands_by_slot.
 #[test]
 fn one_areas_victims_die_in_the_order_they_were_made_whatever_slot_they_hold() {
-    let in_order = one_zap(false, true);
-    assert!(!in_order.is_empty() && in_order != one_zap(false, false), "vacuous: the Knight moves no Skeleton: {in_order:?}");
+    let (in_order, alone) = (one_zap(false, true), one_zap(false, false));
+    assert_eq!((in_order.len(), alone.len()), (4, 4), "the scene drifted: {in_order:?} {alone:?}");
+    assert!(in_order.iter().all(|b| b.2 == 0 && b.0 != alone[0].0), "the Knight, alive as they come out, pushes them and turns none: {in_order:?}, alone {alone:?}");
     assert_eq!(one_zap(true, true), in_order);
 }
 
