@@ -3,7 +3,7 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
-## 0.1.72 (unreleased)
+## 0.1.72 (2026-12-17)
 
 - The ledger ships two arms measured on the 16.635 client's battles, so a battle on the 16.635 default table plays
   differently wherever they come up:
