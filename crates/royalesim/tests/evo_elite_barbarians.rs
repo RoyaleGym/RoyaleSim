@@ -24,6 +24,7 @@
 //!   - evo_cycles_constant -> `the_second_play_is_the_evolved_one` red (the third play, as the old constant said);
 //!   - spear_never_thrown -> `each_member_throws_its_spear_at_the_end_of_its_windup` red (they walk and strike);
 //!   - spear_trail_dropped -> `the_thrower_walks_raged_from_11_frames_after_its_throw` red (no area near it);
+//!   - spear_rage_from_six -> `a_spears_rage_area_pulses_on_its_first_update_under_client16635_after_the_moves` red;
 //!   - spear_area_pulses_at_once -> `the_thrower_walks_raged_from_11_frames_after_its_throw` red (raged too early);
 //!   - spear_window_every_tick -> `a_throw_under_way_is_thrown_though_its_target_leaves_the_window` red (no throw);
 //!   - spear_members_scan_as_melee -> `the_rescan_after_a_throw_passes_its_doomed_victim_under_client15535_projectile` red.
@@ -89,8 +90,13 @@ fn scene(frames: u32) -> Scene {
 }
 
 /// `scene`, with `edit` run before each frame's tick (the frame, the battle, the members' ids).
-fn scene_with(frames: u32, mut edit: impl FnMut(u32, &mut BattleState, &[EntityId])) -> Scene {
-    let mut s = BattleState::new(7, level11(config()));
+fn scene_with(frames: u32, edit: impl FnMut(u32, &mut BattleState, &[EntityId])) -> Scene {
+    scene_in(config(), frames, edit)
+}
+
+/// `scene_with` under `cfg`.
+fn scene_in(cfg: BattleConfig, frames: u32, mut edit: impl FnMut(u32, &mut BattleState, &[EntityId])) -> Scene {
+    let mut s = BattleState::new(7, level11(cfg));
     past_deploy_lockout(&mut s);
     s.scenario_set_tower_hp(Team::Blue, 1, 0).unwrap();
     s.scenario_set_tower_hp(Team::Blue, 2, 0).unwrap();
@@ -196,6 +202,33 @@ fn the_thrower_walks_raged_from_11_frames_after_its_throw() {
     // Unraged 89-90 through throw + 10, raged 115-117 from throw + 11.
     assert!(steps[..10].iter().all(|v| (88..=90).contains(v)), "unraged steps after the throw: {steps:?}");
     assert!(steps[10..].iter().all(|v| (115..=117).contains(v)), "raged from throw + 11: {steps:?}");
+}
+
+/// spells.EVO_RAGE_PULSES = client16635_after_the_moves (client 16.635, recorded battles; tables of client 16.635 and newer):
+/// a spear's Rage areas pulse on their first update, as the Rage spell's, not one HitSpeed on, so the thrower walks raged
+/// sooner than 11 frames after its throw. Plant: spear_rage_from_six.
+#[test]
+fn a_spears_rage_area_pulses_on_its_first_update_under_client16635_after_the_moves() {
+    use royalesim::state::EvoRagePulses::{ATickShort, Client16635AfterTheMoves};
+    let first_raged = |arm: royalesim::state::EvoRagePulses| {
+        let mut cfg = config();
+        cfg.calib.evo_rage_pulses = arm;
+        under_16635(&mut cfg);
+        let (members, spears, _) = scene_in(cfg, 80, |_, _, _| {});
+        let (fr, throw) = (&members[0], spears.first().expect("a spear").0 as usize);
+        (throw + 1..fr.len())
+            .find(|&k| {
+                let d = fr[k].pos.sub(fr[k - 1].pos);
+                let (dx, dy) = ((d.x / K) as i64, (d.y / K) as i64);
+                isqrt(dx * dx + dy * dy) > 110
+            })
+            .expect("a raged step")
+            - throw
+    };
+    let (new, old) = (first_raged(Client16635AfterTheMoves), first_raged(ATickShort));
+    assert_eq!(old, 11, "the old arm");
+    assert!((6..11).contains(&new), "the new arm: raged from throw + {new}");
+    assert_eq!(config().calib.evo_rage_pulses, Client16635AfterTheMoves, "shipped");
 }
 
 /// Under `arm`: the form put down at (9000, 8500) with Blue's princess towers down, a red Knight X held 5,500 ahead at 200

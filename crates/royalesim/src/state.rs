@@ -2433,6 +2433,14 @@ pub struct Calib {
     /// spells.FIREWORKS_SCHEDULE (the Evo Firecracker's fireworks schedule, spell.rs `attached_area`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub fireworks_schedule: FireworksSchedule,
+    /// spells.EVO_RAGE_PULSES (spell.rs `attached_area`, state.rs `phase_projectile`). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "evo_rage_pulses_default")]
+    pub evo_rage_pulses: EvoRagePulses,
+    /// spells.EVO_RAGE_CLOCK (state.rs `rage_area_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what
+    /// a battle saved before it ran.
+    #[serde(default = "evo_rage_clock_default")]
+    pub evo_rage_clock: EvoRageClock,
     /// status.ARC_PULL_CLOCK, status.ARC_PULL_LANDING and collision.ARC_PULL_CONTACT (the Barbarian King's pull, `pull_heads`,
     /// `pull_pass`, `pull_landing`, the move pass's `pulled`). Added after SNAPSHOT_FORMAT 20; each default is the old arm,
     /// what a battle saved before it ran.
@@ -2878,6 +2886,8 @@ impl Calib {
         keep(&mut self.spawn_speed_read, SpawnSpeedRead::Client16635IntervalStartOfTick, SpawnSpeedRead::Client16635EndOfTick);
         keep(&mut self.spawner_hit_hold_start, SpawnerHitHoldStart::Client16635OneMoreStep, SpawnerHitHoldStart::HoldsAtOnce);
         keep(&mut self.ice_release_spawner, IceReleaseSpawner::Client16635RowsHeld, IceReleaseSpawner::Runs);
+        keep(&mut self.evo_rage_pulses, EvoRagePulses::Client16635AfterTheMoves, EvoRagePulses::ATickShort);
+        keep(&mut self.evo_rage_clock, EvoRageClock::Client16635FreeTickPlus2, EvoRageClock::StandsWhileHeld);
         keep(&mut self.cage_strike_clock, CageStrikeClock::Client16635HitSpeed, CageStrikeClock::EveryTwentyTicks);
         keep(&mut self.cage_captive_shots, CageCaptiveShots::Client16635HiddenTwoAfterSnap, CageCaptiveShots::Client15535BeforeShotsHiddenAfterSnap);
         keep(&mut self.deploying_child_facing, DeployingChildFacing::Client16635Parents, DeployingChildFacing::OwnForward);
@@ -3846,6 +3856,14 @@ fn siege_entry_pick_default() -> SiegeEntryPick {
 
 fn damage_multiplier_last_tick_default() -> DamageMultiplierLastTick {
     DamageMultiplierLastTick::Counts
+}
+
+fn evo_rage_pulses_default() -> EvoRagePulses {
+    EvoRagePulses::ATickShort
+}
+
+fn evo_rage_clock_default() -> EvoRageClock {
+    EvoRageClock::StandsWhileHeld
 }
 
 fn deploying_child_facing_default() -> DeployingChildFacing {
@@ -5231,6 +5249,30 @@ calib_enum!(
         /// application HitSpeed + a tick after the area is made (its sixth update) and the life a tick longer, so the slow,
         /// the pulses and the last application all come a tick later.
         Client16635ATickLater = "client16635_a_tick_later",
+    }
+);
+calib_enum!(
+    /// spells.EVO_RAGE_PULSES -- on which of its ticks an evolved unit's Rage area pulses: an Evo Giant's (spell.rs
+    /// `attached_area`), an Evo Elite Barbarian's spear's trail (state.rs `phase_projectile`)
+    EvoRagePulses {
+        /// The engine's: made on M, a Giant's on M + 1 and then every 300 ms less the first tick (M + 6, 12, 18, 24), a
+        /// spear's from M + 6.
+        ATickShort = "a_tick_short",
+        /// Client 16.635 (13 of 13 recorded first rages of a unit that walked in late): on M + 1, 7, 13, 19 and 25 and on
+        /// its last update, M + 31, a spear's on to M + 37, as a Rage spell's, on the points that tick's moves left. On the
+        /// tables of clients before 16.635 it plays as a_tick_short.
+        Client16635AfterTheMoves = "client16635_after_the_moves",
+    }
+);
+calib_enum!(
+    /// spells.EVO_RAGE_CLOCK -- when an Evo Giant's rage clock steps again after a hold (state.rs `rage_area_pass`)
+    EvoRageClock {
+        /// The engine's: on the first tick nothing holds him.
+        StandsWhileHeld = "stands_while_held",
+        /// Client 16.635 (13 of 13 recorded Giants' area dates, one of them frozen as his rage began): a tick later, so the
+        /// tag that stands his clock outlives the hold by a tick and his first area comes two ticks after the first one
+        /// from his health line on that ends unheld. On the tables of clients before 16.635 it plays as stands_while_held.
+        Client16635FreeTickPlus2 = "client16635_free_tick_plus_2",
     }
 );
 calib_enum!(
@@ -14756,6 +14798,8 @@ impl Calib {
             level_set_heal_order: pick(&v, &["status", "LEVEL_SET_HEAL_ORDER", "value"], LevelSetHealOrder::from_calibration_name)?,
             barrage_drop_lag: pick(&v, &["spells", "BARRAGE_DROP_LAG", "value"], BarrageDropLag::from_calibration_name)?,
             fireworks_schedule: pick(&v, &["spells", "FIREWORKS_SCHEDULE", "value"], FireworksSchedule::from_calibration_name)?,
+            evo_rage_pulses: pick(&v, &["spells", "EVO_RAGE_PULSES", "value"], EvoRagePulses::from_calibration_name)?,
+            evo_rage_clock: pick(&v, &["spells", "EVO_RAGE_CLOCK", "value"], EvoRageClock::from_calibration_name)?,
             crown_pulse_share: pick(&v, &["status", "CROWN_PULSE_SHARE", "value"], CrownPulseShare::from_calibration_name)?,
             kill_heal_size_level: pick(&v, &["combat", "KILL_HEAL_SIZE_LEVEL", "value"], KillHealSizeLevel::from_calibration_name)?,
             enchant_launch_targets: pick(&v, &["enchant", "LAUNCH_TARGETS", "value"], EnchantLaunchTargets::from_calibration_name)?,
@@ -15563,6 +15607,10 @@ pub struct RageAreaRun {
     pub from: u32,
     pub left_ms: i32,
     pub hits: u32,
+    /// spells.EVO_RAGE_CLOCK = client16635_free_tick_plus_2: something held the giant on the tick before. Written under that
+    /// arm alone; `default` so a battle saved before it still loads; hashed only when set.
+    #[serde(default)]
+    pub held: bool,
 }
 
 /// AN EVO LUMBERJACK'S GHOST (card.rs `RageGhostDef`): his side, his card and level, his death point (the Rage's) and
@@ -31245,7 +31293,7 @@ impl BattleState {
                 let from = self.tick + 1;
                 #[cfg(clash_plant = "evo_rage_clock_late")]
                 let from = self.tick + 2; // PLANT: its clock starts a tick late.
-                self.evo.rage_areas.push(RageAreaRun { id, from, left_ms: d.first_ms, hits: 0 });
+                self.evo.rage_areas.push(RageAreaRun { id, from, left_ms: d.first_ms, hits: 0, held: false });
             }
         }
     }
@@ -31260,13 +31308,25 @@ impl BattleState {
         let cards = self.cfg.cards.clone();
         let mut runs = std::mem::take(&mut self.evo.rage_areas);
         runs.retain(|r| self.ents.is_alive(r.id));
-        for r in runs.iter_mut().filter(|r| tick >= r.from) {
+        // spells.EVO_RAGE_CLOCK = client16635_free_tick_plus_2: the clock stands on the tick after a held one too. Measured on
+        // client 16.635 (recorded battles): a Giant frozen as he fell to half, the freeze gone on t3106, his first area on
+        // t3108, the engine's on t3107. PLANT (regression) rage_clock_runs_at_release: the new arm's clock still steps on the
+        // first free tick.
+        let lags = self.cfg.calib.evo_rage_clock == EvoRageClock::Client16635FreeTickPlus2 && cfg!(not(clash_plant = "rage_clock_runs_at_release"));
+        for r in runs.iter_mut() {
             let i = r.id.index as usize;
             let Some(d) = cards.get(self.ents.card[i]).evo.as_ref().and_then(|v| v.rage_areas) else { continue };
-            #[cfg(not(clash_plant = "evo_rage_clock_unheld"))]
-            if self.ents.held(&cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun) {
+            let held_now = self.ents.held(&cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun);
+            let lagging = std::mem::replace(&mut r.held, lags && held_now);
+            if tick < r.from {
                 continue;
             }
+            #[cfg(not(clash_plant = "evo_rage_clock_unheld"))]
+            if held_now || lagging {
+                continue;
+            }
+            #[cfg(clash_plant = "evo_rage_clock_unheld")]
+            let _ = lagging;
             r.left_ms -= tick_ms;
             if r.left_ms > 0 {
                 continue;
@@ -39002,8 +39062,12 @@ impl BattleState {
             // made, whatever spells.PULSING_AREA_EFFECT ships. Measured on client 15.535.29 (sp-form-AngryBarbarians-
             // evo-s0): the area made on step 4 of a spear's flight (L + 4, L its launch tick) rages its thrower from
             // L + 11, both throwers; the rage runs' probes onset on the same pulse phase.
+            // spells.EVO_RAGE_PULSES = client16635_after_the_moves: it pulses as any standing Rage area does, on its first update
+            // and every HitSpeed after it (client 16.635, recorded battles). PLANT (regression) spear_rage_from_six: the new
+            // arm's still waits one HitSpeed.
+            let at_once = self.cfg.calib.evo_rage_pulses == EvoRagePulses::Client16635AfterTheMoves && cfg!(not(clash_plant = "spear_rage_from_six"));
             #[cfg(not(clash_plant = "spear_area_pulses_at_once"))]
-            {
+            if !at_once {
                 let cards = &self.cfg.cards;
                 if cards.get(a.card).evo.as_ref().is_some_and(|e| e.spear.is_some()) {
                     if let Some(SpellShape::PulsingAreaEffect { hit_speed_ms, .. }) = cards.get(a.card).projectile_area.as_ref().map(|d| &d.shape) {
@@ -49291,6 +49355,9 @@ impl BattleState {
                     h.u32(r.from);
                     h.i32(r.left_ms);
                     h.u32(r.hits);
+                    if r.held {
+                        h.u32(0x5248_4c44);
+                    }
                 }
             }
             // The Evo Archer Queens' squads (the Season 90 table), only when there are some.
@@ -51418,11 +51485,12 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    it did. migrate_v3 runs a migrated battle at the old arm.
 ///
 /// 20, unchanged, spawn points, spawn clocks and areas of client 16.635 (RoyaleSim 0.1.73): Calib gained
-///    spawn_point_inset, spawner_hit_hold_start, wind_end, wind_box, evo_barrel_blow_tick, deploying_child_facing and
-///    cage_strike_clock (serde defaults the old arms); spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ,
-///    spawner.ICE_RELEASE_SPAWNER and combat.CAGE_CAPTIVE_SHOTS an arm each. EvoBoard gained hold_lags (serde default empty,
-///    skipped when empty, hashed only when not empty). CageRun gained hit_ms (serde default 0, hashed only when not 0). A
-///    blob saved before these keeps its arms and an empty list.
+///    spawn_point_inset, spawner_hit_hold_start, wind_end, wind_box, evo_barrel_blow_tick, deploying_child_facing,
+///    cage_strike_clock, evo_rage_pulses and evo_rage_clock (serde defaults the old arms); spawner.RELEASE_WATER_POINT,
+///    spawner.SPAWN_SPEED_READ, spawner.ICE_RELEASE_SPAWNER and combat.CAGE_CAPTIVE_SHOTS an arm each. EvoBoard gained
+///    hold_lags (serde default empty, skipped when empty, hashed only when not empty). CageRun gained hit_ms (serde default
+///    0, hashed only when not 0). RageAreaRun gained held (serde default false, hashed only when set). A blob saved before
+///    these keeps its arms and an empty list.
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -52563,6 +52631,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("squad_member_cast".into(), serde_json::to_value(squad_member_cast_default()).map_err(|e| e.to_string())?);
     sh.insert("siege_entry_pick".into(), serde_json::to_value(siege_entry_pick_default()).map_err(|e| e.to_string())?);
     sh.insert("damage_multiplier_last_tick".into(), serde_json::to_value(damage_multiplier_last_tick_default()).map_err(|e| e.to_string())?);
+    sh.insert("evo_rage_pulses".into(), serde_json::to_value(evo_rage_pulses_default()).map_err(|e| e.to_string())?);
+    sh.insert("evo_rage_clock".into(), serde_json::to_value(evo_rage_clock_default()).map_err(|e| e.to_string())?);
     sh.insert("deploying_child_facing".into(), serde_json::to_value(deploying_child_facing_default()).map_err(|e| e.to_string())?);
     sh.insert("evo_barrel_blow_tick".into(), serde_json::to_value(evo_barrel_blow_tick_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);

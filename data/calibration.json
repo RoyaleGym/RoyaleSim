@@ -5538,6 +5538,28 @@
       "promotion_rules": "client16635_a_tick_later SHIPS for clients 16.402 and 16.635 since parity r102 (2026-11-29). Before: The test file passes. Score client16635_a_tick_later by override on il-mg-16635 (the 23 battles with an Evo Firecracker) and on Live's 16.635 battles. Registered prediction: the fireworks' pulses match the client tick for tick before first divergences, and the crown towers' hitpoints under them on Live (tower hp exact) move toward the client; no battle's first divergence earlier.",
       "engine": "spell.rs `attached_area` (the fireworks' first application and life) and `fireworks_a_tick_later`, selected by Calib::fireworks_schedule; tests/fireworks_schedule.rs."
     },
+    "EVO_RAGE_PULSES": {
+      "value": "client16635_after_the_moves",
+      "status": "measured",
+      "candidates": ["a_tick_short", "client16635_after_the_moves"],
+      "confidence": "HIGH on client 16.635: 13 of 13 units that came into a Giant's area late first carried its Rage on an age of 7, 13, 19, 25 or 31 ticks, none on the engine's ages; a spear's areas the same ages; the Evo Lumberjack's area, a standing one, agreed with the engine in 14 of 14.",
+      "provenance": "Recorded battles of client 16.635, every unit's first raged step, and the reference engine, which plays them exactly and lists each area's pulses.",
+      "meaning": "Made on tick M. a_tick_short: a Giant's area on M + 1, 6, 12, 18 and 24 of its 1500 ms; a spear's on M + 6, 12 and so on of its 2000. client16635_after_the_moves: both on M + 1 and every 6 ticks after it, the update that ends the area included. The buff's time stays capped by what is left of the area (its life less its age, plus a HitSpeed).",
+      "open": "None.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "spell.rs `attached_area` and `step_spells` (`rage_area_whole`), state.rs `phase_projectile` (a spear's area), selected by Calib::evo_rage_pulses; tests/evo_giant.rs."
+    },
+    "EVO_RAGE_CLOCK": {
+      "value": "client16635_free_tick_plus_2",
+      "status": "measured",
+      "candidates": ["stands_while_held", "client16635_free_tick_plus_2"],
+      "confidence": "HIGH on client 16.635 for the dates of an unheld Giant (12 of 12, both arms), MEDIUM for the hold: one Giant frozen by a Hero Ice Wizard's cube as he fell to half (his line crossed on t3077, the freeze gone on t3106, his areas on t3108, t3137 and t3167; the engine's a tick sooner); an Evo Electro Giant's pulse clock, under the same tag, stands one tick more than the engine's after a stun or a freeze in 10 of 10.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine, whose interval actions read the pausing tag as the tick before left it.",
+      "meaning": "stands_while_held: the clock does not step on a tick that starts with a hold on him. client16635_free_tick_plus_2: nor on the one after such a tick.",
+      "open": "A stun on him between two areas on a recording.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `rage_area_pass` (RageAreaRun::held), selected by Calib::evo_rage_clock; tests/evo_giant.rs."
+    },
     "CAPTURE_TARGETABILITY": {
       "value": "client16635_hidden_after_join",
       "status": "measured",

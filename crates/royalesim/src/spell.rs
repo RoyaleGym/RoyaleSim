@@ -575,6 +575,16 @@ fn fireworks_a_tick_later(calib: &Calib, part: u8) -> bool {
     on && (part == crate::card::EVO_FIREWORKS || part == crate::card::EVO_SPARK_FIREWORKS)
 }
 
+/// spells.EVO_RAGE_PULSES = client16635_after_the_moves: is area `part` one of an Evo Giant's Rage areas, which then pulses on its
+/// first update and every HitSpeed after it, its last update included (the tick after its made tick M + 1, then M + 7, 13, 19,
+/// 25 and 31)? Measured on client 16.635 (recorded battles): 13 of 13 units that walked in late took its Rage on those ages.
+/// PLANT (regression) rage_pulse_before_move: the new arm's later pulses still come a tick early and its last not at all.
+fn rage_area_whole(calib: &Calib, part: u8) -> bool {
+    calib.evo_rage_pulses == crate::state::EvoRagePulses::Client16635AfterTheMoves
+        && crate::card::EVO_RAGE_AREAS.contains(&part)
+        && cfg!(not(clash_plant = "rage_pulse_before_move"))
+}
+
 /// AREA `part` OF CARD `card`'S ABILITY, made at `pos` on `parent` for `team` at unified `level` (`SpellMotion::Attached`):
 /// its damage fixed now, on the card's ladder only when its damage type scales with level, and its first hit
 /// `first_ms` of its age away (its first update is TICK_MS old).
@@ -627,7 +637,7 @@ pub fn attached_area(cards: &CardDb, calib: &Calib, team: Team, card: u16, level
         && [a.hit.buff, a.hit.buff2].into_iter().flatten().any(|b| cards.buffs.get(b.buff as usize).is_some_and(|d| d.attract_pct != 0));
     #[cfg(clash_plant = "riding_pull_area_on_time")]
     let riding_late = false;
-    let (first_ms, life_ms) = if first_update || every_tick {
+    let (first_ms, life_ms) = if first_update || every_tick || rage_area_whole(calib, part) {
         (calib.tick_ms, a.life_ms + calib.tick_ms)
     } else if fireworks_late || riding_late {
         (a.first_ms + calib.tick_ms, a.life_ms + calib.tick_ms)
@@ -2658,7 +2668,9 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
             }
             let was_live = *life_ms > 0;
             while *next_ms <= 0 && *life_ms > 0 {
-                let clock = AreaClock { pos: *pos, age_ms: a.life_ms - *life_ms + tick, left_ms: *life_ms, hit_speed_ms: a.hit_speed_ms };
+                // A Rage area's life counts its last update too (`rage_area_whole`): its age and what is left of it do not.
+                let left_ms = if rage_area_whole(ctx.calib, *part) { *life_ms - tick } else { *life_ms };
+                let clock = AreaClock { pos: *pos, age_ms: a.life_ms - left_ms + tick, left_ms, hit_speed_ms: a.hit_speed_ms };
                 impact(ctx, s.team, s.card, s.level, *pos, &a.hit, s.damage, s.pulse, dmg, fx, nb, Some(clock), Named::All);
                 // HitSpeed 0: one hit, on the first update, and the area is gone.
                 if a.hit_speed_ms == 0 {
