@@ -2465,6 +2465,18 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "aligned_static_push_default")]
     pub aligned_static_push: AlignedStaticPush,
+    /// movement.HELD_FIRST_TICK_ROUTE (whether a unit plans its route on the first tick a hit's stun holds it). Added
+    /// after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "held_first_tick_route_default")]
+    pub held_first_tick_route: HeldFirstTickRoute,
+    /// movement.BLOCKER_STATES (which neighbours block a walker whichever way they face). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "blocker_states_default")]
+    pub blocker_states: BlockerStates,
+    /// movement.AVOIDANCE_GATE (whether a unit that stands before its dash runs its avoidance scan). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "avoidance_gate_default")]
+    pub avoidance_gate: AvoidanceGate,
     /// spawner.TUNNEL_REACHED (when a unit under ground has reached the next node of its route). Added after
     /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "tunnel_reached_default")]
@@ -2879,6 +2891,7 @@ impl Calib {
         keep(&mut self.rider_offset_facing, RiderOffsetFacing::Client16635AfterAttack, RiderOffsetFacing::TickStart);
         keep(&mut self.rider_dismount_point, RiderDismountPoint::RiderPosition, RiderDismountPoint::MountPositionPlusOffset);
         keep(&mut self.line_side_margin, LineSideMargin::Client172612006RowMargin, LineSideMargin::HalfTileOff);
+        keep(&mut self.held_unit_avoidance, HeldUnitAvoidance::Client16635WalkersScan, HeldUnitAvoidance::Client16635CubeScanned);
         keep(&mut self.death_bomb_avoidance, DeathBombAvoidance::Client16635BodyMass5, DeathBombAvoidance::Client15535StaticBlocker);
         keep(&mut self.avoidance_obstacle_tag, AvoidanceObstacleTag::Client16635NoScans, AvoidanceObstacleTag::Client15535UnpushedObstacle);
     }
@@ -2988,6 +3001,26 @@ impl Calib {
     #[inline]
     pub fn tunnel_reached_projected(&self) -> bool {
         self.tunnel_reached == TunnelReached::Client16635ByProjection && self.card_table.follows_client_16635()
+    }
+
+    /// Does a unit winding up its dash run no avoidance scan (movement.AVOIDANCE_GATE = client16635_by_state)?
+    #[inline]
+    pub fn windup_scans_nobody(&self) -> bool {
+        self.avoidance_gate == AvoidanceGate::Client16635ByState && self.card_table.follows_client_16635()
+    }
+
+    /// Do a unit held in its attack and one that loads between its shots block a walker whichever way they face
+    /// (movement.BLOCKER_STATES = client16635_held_and_fired_too)?
+    #[inline]
+    pub fn blockers_by_state(&self) -> bool {
+        self.blocker_states == BlockerStates::Client16635HeldAndFiredToo && self.card_table.follows_client_16635()
+    }
+
+    /// Does a unit plan its route on the first tick a hit's stun holds it (movement.HELD_FIRST_TICK_ROUTE =
+    /// client16635_plans)?
+    #[inline]
+    pub fn held_first_tick_plans(&self) -> bool {
+        self.held_first_tick_route == HeldFirstTickRoute::Client16635Plans && self.card_table.follows_client_16635()
     }
 
     /// spawner.HERO_TOMB_EMISSION_NUDGE is that push fitted on one case: a Hero Tombstone and its dummy stand on one point, in line
@@ -4022,6 +4055,15 @@ fn dismount_first_update_default() -> DismountFirstUpdate {
 }
 fn aligned_static_push_default() -> AlignedStaticPush {
     AlignedStaticPush::OneAxis
+}
+fn held_first_tick_route_default() -> HeldFirstTickRoute {
+    HeldFirstTickRoute::PlansOnRelease
+}
+fn blocker_states_default() -> BlockerStates {
+    BlockerStates::EnginePhase
+}
+fn avoidance_gate_default() -> AvoidanceGate {
+    AvoidanceGate::StandingScans
 }
 fn tunnel_reached_default() -> TunnelReached {
     TunnelReached::ByDistance
@@ -5393,6 +5435,45 @@ calib_enum!(
         /// test, each axis truncated. Measured on client 17.456 (2,585 of 2,585 recorded tunnel frames, the distance
         /// missing 2); the reference engine of client 16.635 tests the same.
         Client16635ByProjection = "client16635_by_projection",
+    }
+);
+calib_enum!(
+    /// movement.AVOIDANCE_GATE -- whether a unit that stands before its dash runs its avoidance scan.
+    AvoidanceGate {
+        /// The engine before 0.1.73: it does, as the walker it was, so a neighbour starts it an offset of 190 that turns
+        /// its first steps after the dash.
+        StandingScans = "standing_scans",
+        /// It does not while the dash winds up: it turns round nobody; an offset that runs decays on. Measured on client
+        /// 16.635 (recorded battles): 26 of 26 units winding up a dash, or in their attack with no target, started none;
+        /// a moving dasher 14 of 14 as before.
+        Client16635ByState = "client16635_by_state",
+    }
+);
+calib_enum!(
+    /// movement.BLOCKER_STATES -- which neighbours block a walker whichever way they face.
+    BlockerStates {
+        /// The engine before 0.1.73: those in their swing. A unit frozen in its attack, or a LoadFirstHit unit between
+        /// its shots (a Sparky), whose phase reads idle, is passed over while it faces the walker's way; a Fisherman who
+        /// waits for his catch is a mover.
+        EnginePhase = "engine_phase",
+        /// Every unit in its attack: one a stun or a freeze caught there, and a LoadFirstHit unit that loads with its
+        /// target in reach, the tick of its shot included. A Fisherman whose hook drags a unit is an obstacle without
+        /// motion. Measured on client 16.635 (recorded battles): the first partings of three.
+        Client16635HeldAndFiredToo = "client16635_held_and_fired_too",
+    }
+);
+calib_enum!(
+    /// movement.HELD_FIRST_TICK_ROUTE -- whether a unit plans its route on the first tick a hit's stun holds it.
+    HeldFirstTickRoute {
+        /// The engine before 0.1.73: a held unit asks for no path; one the stun caught in its attack plans as it is let
+        /// go, from where it stands then.
+        PlansOnRelease = "plans_on_release",
+        /// A hit's stun takes the target a tick later, so on the hold's first tick a unit that walks, or whose attack
+        /// ends there because its target is out of its reach, plans to that target (or its default tower) and freezes the
+        /// segment; held, it turns to its waypoints and drops those in reach, and its first free step goes along that
+        /// segment unless the new target's goal is another cell. Measured on client 16.635 (recorded battles): 34 of 34
+        /// units caught with their target out of reach held a route.
+        Client16635Plans = "client16635_plans",
     }
 );
 calib_enum!(
@@ -7294,6 +7375,11 @@ calib_enum!(
         /// against. Since parity r103 a walker any stun or freeze holds scans as well (`stun_hold_scans`); a hold the
         /// engine sets for its own ends (a Little Prince's guard standing out its landing) still does not.
         Client16635CubeScanned = "client16635_cube_scanned",
+        /// That, read off the state the hold caught the unit in: a walking unit scans through the whole hold, one held in
+        /// its attack never does, whatever its swing's clock reads (a ramp a stun restarts reads idle), and a unit whose
+        /// row has a dash, let go of its target, is a walker from the hold's second tick. Client 16.635 and client
+        /// 17.456.
+        Client16635WalkersScan = "client16635_walkers_scan",
     }
 );
 calib_enum!(
@@ -14980,6 +15066,9 @@ impl Calib {
             death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
             dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
             aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
+            held_first_tick_route: pick(&v, &["movement", "HELD_FIRST_TICK_ROUTE", "value"], HeldFirstTickRoute::from_calibration_name)?,
+            blocker_states: pick(&v, &["movement", "BLOCKER_STATES", "value"], BlockerStates::from_calibration_name)?,
+            avoidance_gate: pick(&v, &["movement", "AVOIDANCE_GATE", "value"], AvoidanceGate::from_calibration_name)?,
             tunnel_reached: pick(&v, &["spawner", "TUNNEL_REACHED", "value"], TunnelReached::from_calibration_name)?,
             dash_offset_decay: pick(&v, &["combat", "DASH_OFFSET_DECAY", "value"], DashOffsetDecay::from_calibration_name)?,
             goal_boxes_flying_target: pick(&v, &["pathfinding", "GOAL_BOXES_FLYING_TARGET", "value"], GoalBoxesFlyingTarget::from_calibration_name)?,
@@ -16402,6 +16491,12 @@ pub struct WarpBoard {
     /// the last move pass, with that tick. Empty under masked; absent in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dashers_held: Vec<(EntityId, u32)>,
+    /// What each unit a stun, a freeze or another hold kept still on the last move pass was doing as the hold began
+    /// (`BattleState::held_moves`), with that tick: `HELD_ATTACKS`, `HELD_WALKS` or `HELD_RESUMES`. Written under
+    /// movement.HELD_FIRST_TICK_ROUTE, movement.BLOCKER_STATES and collision.HELD_UNIT_AVOIDANCE's client16635 arms alone; absent
+    /// in older snapshots, and hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_moves: Vec<(EntityId, u32, u8)>,
     /// pathfinding.OCCLUDER_BODIES = client16635_buildings_table: the bodies of the buildings table that are no entity here, each
     /// with the last tick it is listed on (`StillBody`). Empty under the old arm; absent in older snapshots, and hashed only
     /// when not empty.
@@ -16712,9 +16807,27 @@ const TOMB_DUMMY_AFTER_PRESS_TICKS: u32 = 37;
 /// 20 of 20 turrets.
 const TURRET_DUMMY_TICKS: u32 = 20;
 
+/// What a held unit was doing as its hold began (`WarpBoard::held_moves`): in its attack; walking or deploying; in its attack,
+/// and walking from the next tick, as a unit whose row has a dash is once it loses its target.
+const HELD_ATTACKS: u8 = 0;
+const HELD_WALKS: u8 = 1;
+const HELD_RESUMES: u8 = 2;
+
+/// One unit's hold on this move pass (`BattleState::held_moves`).
+#[derive(Clone, Copy, Default)]
+struct HeldMove {
+    /// A stun, a freeze or another hold keeps it still.
+    held: bool,
+    /// It is a walker under the hold.
+    walks: bool,
+    /// It plans its route on this tick, the hold's first: to `target`, or to its default tower.
+    plans: bool,
+    target: Option<EntityId>,
+}
+
 impl WarpBoard {
     fn is_empty(&self) -> bool {
-        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.dashers_held.is_empty() && self.still_bodies.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
+        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.dashers_held.is_empty() && self.held_moves.is_empty() && self.still_bodies.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
             // combat.WARP_PICK = client16402_held_mark: a held mark (and its wait) alone is state to hash too.
             && self.marks.is_empty()
             // status.HIT_STUN_PRESS_START = client172612006_before_the_hold: a hero a hit's stun has just reached, too.
@@ -17922,6 +18035,9 @@ struct Scratch {
     /// every Spawn phase and read only by the move pass after it, so a snapshot that drops it changes nothing: not saved,
     /// not hashed.
     action_born: Vec<EntityId>,
+    /// The targets a hit's stun is about to take (entity.rs `stun_clear_due`), as this tick's Target phase found them (`note_targets`),
+    /// for `held_moves`. This tick's alone: not saved, not hashed.
+    stun_targets: Vec<(EntityId, Option<EntityId>)>,
     /// spells.DEPLOY_AREA_BIRTH_CONTACT = client16402_unpushed_creation_tick: the characters a played card's deploy area
     /// effect made in THIS tick's Spawn phase, which run no separation scan of their own in its move pass
     /// (`phase_path16402_for`). Emptied at the top of every Spawn phase and read only by the move pass after it: not saved,
@@ -23632,7 +23748,10 @@ impl BattleState {
                 Phase::Upkeep => self.phase_upkeep(),
                 Phase::Status => self.phase_status(),
                 Phase::Spawn => self.phase_spawn(),
-                Phase::Target => self.phase_target(),
+                Phase::Target => {
+                    self.note_targets();
+                    self.phase_target()
+                }
                 Phase::Path => {
                     // The Barbarian Kings' pulls' claims and starts, on the points the last tick left (`pull_heads`).
                     self.pull_heads();
@@ -33381,6 +33500,98 @@ impl BattleState {
         }
     }
 
+    /// What the move pass reads of the tick's targets as its Target phase finds them, before it: the ones a hit's stun of the last tick
+    /// takes there (`Scratch::stun_targets`).
+    fn note_targets(&mut self) {
+        self.scratch.stun_targets.clear();
+        for (i, due) in self.ents.stun_clear_due.iter().enumerate() {
+            if *due && self.ents.alive[i] {
+                self.scratch.stun_targets.push((self.ents.id_of(i), self.ents.target[i]));
+            }
+        }
+    }
+
+    /// WHAT EACH HELD UNIT DOES UNDER ITS HOLD (movement.HELD_FIRST_TICK_ROUTE, movement.BLOCKER_STATES and
+    /// collision.HELD_UNIT_AVOIDANCE's client16635 arms), at the head of the move pass: its state as the hold began, kept to the
+    /// hold's end (`WarpBoard::held_moves`). On the first held tick:
+    ///   - it walks if it walked (it holds a goal) or deploys, unless the target a hit's stun has just taken stands in its reach;
+    ///   - one in its attack whose target, just taken, is past its attack range and both radii, with no hit under way, walks from
+    ///     here: its attack is over;
+    ///   - a walker a hit's stun caught plans on this tick, to that target or its default tower (an area's stun took the target on
+    ///     its own tick: no plan);
+    ///   - a unit whose row has a dash resumes walking once its target is gone: from the second held tick of a hit's stun, from
+    ///     the first of another hold.
+    ///
+    /// PLANT (regression) held_walker_plans_on_release: nobody plans while held.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CombatGate.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/TargetingVisit.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    fn held_moves(&mut self) -> Vec<HeldMove> {
+        let mut out = vec![HeldMove::default(); self.ents.capacity()];
+        let calib = &self.cfg.calib;
+        let plans_on = calib.held_first_tick_plans();
+        if !(plans_on || calib.blockers_by_state() || calib.held_unit_avoidance == HeldUnitAvoidance::Client16635WalkersScan) {
+            return out;
+        }
+        let tick = self.tick;
+        let was = std::mem::take(&mut self.warps.held_moves);
+        let mut now: Vec<(EntityId, u32, u8)> = Vec::new();
+        for (i, m) in out.iter_mut().enumerate() {
+            let e = &self.ents;
+            if !e.alive[i] || e.kind[i] != EntityKind::Troop || !e.held(&self.cfg.cards.buffs, i, calib.full_stop_buff_is_stun) {
+                continue;
+            }
+            m.held = true;
+            let id = e.id_of(i);
+            let mut what = match was.iter().find(|(w, at, _)| *w == id && at + 1 == tick) {
+                Some((_, _, HELD_ATTACKS)) => HELD_ATTACKS,
+                Some(_) => HELD_WALKS,
+                None => {
+                    let card: &CardDef = self.cfg.cards.get(e.card[i]);
+                    let deploying = e.deploy_ms[i] > 0;
+                    let walked = deploying || e.route_goal[i].is_some();
+                    let taken = self.scratch.stun_targets.iter().find(|(s, _)| *s == id).map(|(_, t)| t.filter(|t| e.is_alive(*t)));
+                    match taken {
+                        Some(Some(t)) if !deploying => {
+                            let ti = t.index as usize;
+                            let range = combat::attack_reach(e, card, i);
+                            let under_way = calib.attack_holds(e.attack_phase[i]) && card.hit_speed_ms > 0 && e.attack_ms[i] % card.hit_speed_ms > calib.tick_ms;
+                            let attacks = e.retarget_wait[i] > 0 || target::in_attack_range(calib, e.pos[i], range, e.radius[i], e.pos[ti], e.radius[ti]) || (!walked && under_way);
+                            m.plans = !attacks;
+                            m.target = Some(t);
+                            match (attacks, card.dash.is_some()) {
+                                (false, _) => HELD_WALKS,
+                                (true, true) => HELD_RESUMES,
+                                (true, false) => HELD_ATTACKS,
+                            }
+                        }
+                        Some(_) => {
+                            m.plans = walked && !deploying;
+                            if walked { HELD_WALKS } else { HELD_ATTACKS }
+                        }
+                        None => {
+                            let resumes = card.dash.is_some() && e.retarget_wait[i] == 0 && calib.attack_holds(e.attack_phase[i]);
+                            if walked || resumes { HELD_WALKS } else { HELD_ATTACKS }
+                        }
+                    }
+                }
+            };
+            m.walks = what == HELD_WALKS;
+            m.plans &= plans_on && !cfg!(clash_plant = "held_walker_plans_on_release");
+            if !plans_on && what == HELD_WALKS && calib.attack_holds(self.ents.attack_phase[i]) && self.ents.route_goal[i].is_none() && self.cfg.cards.get(self.ents.card[i]).dash.is_none() {
+                // without the plan the attack's end is not read either
+                (what, m.walks) = (HELD_ATTACKS, false);
+            }
+            if m.plans && calib.attack_holds(self.ents.attack_phase[i]) {
+                self.ents.attack_phase[i] = AttackPhase::Idle;
+                self.ents.attack_ms[i] = 0;
+                self.ents.target_locked[i] = false;
+            }
+            now.push((id, tick, what));
+        }
+        self.warps.held_moves = now;
+        out
+    }
+
     /// The 16.402 movement update, for every troop (`only` None) or for a first update's fresh
     /// units alone (`first_update`). Those step against the board as the tick's pass left it: the
     /// obstacle set, the grid and the doomed mask are the pass's own and are not rebuilt, and a unit
@@ -33589,7 +33800,10 @@ impl BattleState {
         // (`WarpBoard::dashers_held`); each scans as a held walker does.
         let dasher_scans: Vec<bool> = {
             let mut v = vec![false; cap];
-            if self.cfg.calib.stunned_dasher_avoidance == StunnedDasherAvoidance::Client172612006ScansFromSecondHeldTick {
+            // (collision.HELD_UNIT_AVOIDANCE = client16635_walkers_scan holds the rule for every held unit: `held_moves`)
+            if self.cfg.calib.stunned_dasher_avoidance == StunnedDasherAvoidance::Client172612006ScansFromSecondHeldTick
+                && self.cfg.calib.held_unit_avoidance != HeldUnitAvoidance::Client16635WalkersScan
+            {
                 let was = std::mem::take(&mut self.warps.dashers_held);
                 for (i, scans) in v.iter_mut().enumerate() {
                     let e = &self.ents;
@@ -33613,6 +33827,21 @@ impl BattleState {
             }
             v
         };
+        // What each held unit does under its hold (`held_moves`); a first update's fresh units are held by nothing.
+        let held_moves: Vec<HeldMove> = if only.is_none() { self.held_moves() } else { vec![HeldMove::default(); cap] };
+        // collision.HELD_UNIT_AVOIDANCE = client16635_walkers_scan: read off that alone.
+        let walkers_scan = self.cfg.calib.held_unit_avoidance == HeldUnitAvoidance::Client16635WalkersScan;
+        // movement.BLOCKER_STATES = client16635_held_and_fired_too: a held unit's heading counts by what the hold caught it in; a
+        // LoadFirstHit unit's does not on the tick of its shot, nor while it loads with its target in reach; and a Fisherman
+        // whose hook drags a unit is an obstacle without motion.
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/AvoidanceHandler.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // PLANT (regression) frozen_attacker_faces: the new arm still passes over a unit frozen in its attack that faces the walker's way.
+        let by_state = self.cfg.calib.blockers_by_state();
+        let pulling: Vec<EntityId> = if by_state { self.ents.hooked_by.iter().flatten().copied().collect() } else { Vec::new() };
+        // movement.AVOIDANCE_GATE = client16635_by_state: a unit winding up its dash scans nobody (`windup_masked`, below).
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/MovementGates.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // PLANT (regression) windup_steers: the new arm's still does.
+        let windup_gate = self.cfg.calib.windup_scans_nobody() && !cfg!(clash_plant = "windup_steers");
         // spells.DEPLOY_AREA_BIRTH_CONTACT = client16402_unpushed_creation_tick: this tick's deploy-area characters
         // (`Scratch::area_born`) run no separation scan of their own; each stays a body.
         let area_born: Vec<bool> = {
@@ -34457,6 +34686,15 @@ impl BattleState {
             let lane_body = |i: usize| lane_firsts.contains(&i);
             // movement.GROUNDED_FLIER_BODY = client16635_ground_body: a caught flier is a ground body (`grounded_fliers_walk_the_ground`).
             let ground_fliers = self.grounded_fliers_walk_the_ground();
+            let loads_at_its_target = |i: usize| {
+                let card: &CardDef = self.cfg.cards.get(e.card[i]);
+                card.load_first_hit
+                    && e.target[i].filter(|t| e.is_alive(*t)).is_some_and(|t| {
+                        let ti = t.index as usize;
+                        e.attack_load_ms[i] >= card.load_time_ms
+                            || (!push_active[i] && target::in_attack_range(calib, e.pos[i], card.range, e.radius[i], e.pos[ti], e.radius[ti]))
+                    })
+            };
             let mut bodies: Vec<move16402::Body> = (0..cap)
                 .map(|i| {
                     let alive = e.alive[i];
@@ -34516,8 +34754,11 @@ impl BattleState {
                         // blocker, whatever DEPLOYING_HEADING says of a deploying one.
                         // A unit serving its post-kill wait is in state 2 through the wait's last tick too, where the
                         // engine's phase reads Idle (`serves_no_wait`).
-                        heading_counts: e.attack_phase[i] == AttackPhase::Idle
-                            && serves_no_wait(e, i)
+                        heading_counts: (if by_state && held_moves[i].held {
+                            held_moves[i].walks || cfg!(clash_plant = "frozen_attacker_faces")
+                        } else {
+                            e.attack_phase[i] == AttackPhase::Idle && serves_no_wait(e, i) && !(by_state && loads_at_its_target(i))
+                        })
                             && (e.deploy_ms[i] == 0 || calib.deploying_heading == DeployingHeading::Kept)
                             && !(calib.waiting_heading == WaitingHeading::Zeroed && calib.formation_stagger_wait.waits() && e.stagger_ms[i] > 0)
                             && !cast_heading_off[i]
@@ -34532,7 +34773,8 @@ impl BattleState {
                             // is a carrier of the AVOIDANCE_AS_OBSTACLE tag (`tag_off`)
                             || deflect_off[i]
                             || tag_off[i]
-                            || (area_static && area_born[i]),
+                            || (area_static && area_born[i])
+                            || (!pulling.is_empty() && alive && pulling.contains(&e.id_of(i))),
                         group_walker: false,
                         // creation order breaks a tie inside one group (`move16402::Index::query`): a slot is
                         // reused, a creation order is not
@@ -35156,7 +35398,8 @@ impl BattleState {
                 // unit is out of the pass entirely. An attacking one does not WALK, and
                 // under the measured arm the contact scans still reach it -- the same
                 // scans this pass already runs for a unit that is merely in range.
-                let phase_hold = calib.attack_holds(e.attack_phase[i]) || e.retarget_wait[i] > 0 || uppercut_stand[i];
+                // (a unit a hold caught on its walk, or let go of its attack, is no attacker: `held_moves`)
+                let phase_hold = (calib.attack_holds(e.attack_phase[i]) || e.retarget_wait[i] > 0 || uppercut_stand[i]) && !held_moves[i].walks;
                 // A unit a hook is dragging (combat.SPECIAL_HOOK) is out of the pass like a slide:
                 // the Move phase steps it (`step_hook_drags`).
                 let frozen = e.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun) || e.knock_ms[i] > 0 || e.hooked_by[i].is_some() || pulled[i].arc_alone || pulled[i].stands;
@@ -35250,7 +35493,13 @@ impl BattleState {
                 // walks the route it held (its next waypoint) or stands with none (the route is kept, not cleared); a flier with a
                 // route keeps the engine's walk unless the arm is client16635_route_kept_fliers_too.
                 let letgo = letgo_kept[i] && (!e.flying[i] || routes[i].is_empty() || fliers_kept);
-                let goal_id = if switch_stand[i] || letgo { None } else { e.target[i].filter(|t| e.is_alive(*t)).or_else(|| target::default_tower(&ctx, i)) };
+                let goal_id = if held_moves[i].plans {
+                    // movement.HELD_FIRST_TICK_ROUTE = client16635_plans: the target the stun has just taken
+                    held_moves[i].target.or_else(|| target::default_tower(&ctx, i))
+                } else if switch_stand[i] || letgo {
+                    None
+                } else { e.target[i].filter(|t| e.is_alive(*t)).or_else(|| target::default_tower(&ctx, i))
+                };
                 // pathfinding.ICE_CUBE_REPLAN = client16635_occluder_box: a cube arms no flier's replan (its side's fliers
                 // kept their segment through every cube's coming and going, 0 of 142), so a flier reads the epoch with
                 // the cubes' share (`Scratch::cube_key`) taken out.
@@ -35965,8 +36214,9 @@ impl BattleState {
                     goals[i] = None;
                     segs[i] = Vec2::default();
                 }
-                // a held unit (`held_walk`) asks for no path either: its route waits out the hold as it is
-                if let (false, false, false, Some(gid)) = (deploying, phase_hold, held_walk || stand_noplan, goal_id) {
+                // a held unit (`held_walk`) asks for no path either: its route waits out the hold as it is, but for the plan of the
+                // hold's first tick (`HeldMove::plans`)
+                if let (false, false, false, Some(gid)) = (deploying, phase_hold, (held_walk && !held_moves[i].plans) || stand_noplan, goal_id) {
                     let gi = gid.index as usize;
                     let own = if target::walks_for_reach(calib, card, e.deploy_ms[i], kticks[i], e.reach_settled[i], e.walked_prev[i], goals[i].is_some()) { walk_own } else { e.radius[i] };
                     // enchant.ON_BUFF_HOLD_WALK = client16402_walks_on: a Rune Giant in his launch's hold with no swing under way is
@@ -36177,7 +36427,7 @@ impl BattleState {
                     && match calib.held_unit_avoidance {
                         HeldUnitAvoidance::Scanned => false,
                         HeldUnitAvoidance::Masked => true,
-                        HeldUnitAvoidance::Client16635CubeScanned => {
+                        HeldUnitAvoidance::Client16635CubeScanned | HeldUnitAvoidance::Client16635WalkersScan => {
                             // Since parity r103 the arm also leaves in the scan a walker that a stun or a freeze holds
                             // (`stun_scans`): a hold `land_stun` landed, read off its full-stop buff's slot or its
                             // `retarget_on_resume` mark (a hit's stun outlasts its slot by a tick). The scan's gate is the
@@ -36194,7 +36444,7 @@ impl BattleState {
                                         !s.is_empty()
                                             && self.cfg.cards.buffs.get(s.id as usize - 1).is_some_and(|d| buff_full_stop(d, calib))
                                     }));
-                            !ice_held[i] && !stun_held
+                            !ice_held[i] && !stun_held || (walkers_scan && !held_moves[i].walks)
                         }
                     };
                 #[cfg(clash_plant = "held_avoidance_scanned")]
@@ -36220,7 +36470,8 @@ impl BattleState {
                 // `held_masked` masks it already); the decay below still runs.
                 let reroll_masked = reroll_off[i];
                 let surface_masked = (surfacing[i] && surface_unscanned) || (area_waits && area_born[i]);
-                if ((!attacking && !held_masked) || dasher_scans[i]) && !cage_masked && !landing_masked && !reroll_masked && !pulled[i].scans_nobody && !surface_masked && !(tag_off[i] && tag_scans_nobody) {
+                let windup_masked = windup_gate && dash_stand;
+                if ((!attacking && !held_masked) || dasher_scans[i]) && !cage_masked && !landing_masked && !reroll_masked && !pulled[i].scans_nobody && !surface_masked && !windup_masked && !(tag_off[i] && tag_scans_nobody) {
                     // The scan runs for walking and deploying units, not for an
                     // attacking one: an attacking unit is masked out of it (and a held
                     // one under collision.HELD_UNIT_AVOIDANCE = masked). A CHARGED
@@ -43510,7 +43761,7 @@ impl BattleState {
     /// masks a cube's victims.
     fn ice_hold_scans(&self) -> bool {
         #[cfg(not(clash_plant = "ice_hold_masked"))]
-        let on = self.cfg.calib.held_unit_avoidance == HeldUnitAvoidance::Client16635CubeScanned;
+        let on = matches!(self.cfg.calib.held_unit_avoidance, HeldUnitAvoidance::Client16635CubeScanned | HeldUnitAvoidance::Client16635WalkersScan);
         #[cfg(clash_plant = "ice_hold_masked")]
         let on = false;
         on
@@ -49460,6 +49711,15 @@ impl BattleState {
                     h.u32(*at);
                 }
             }
+            if !self.warps.held_moves.is_empty() {
+                h.u32(0x4845_4c44);
+                h.u32(self.warps.held_moves.len() as u32);
+                for (id, at, what) in &self.warps.held_moves {
+                    h.id(*id);
+                    h.u32(*at);
+                    h.u32(u32::from(*what));
+                }
+            }
             if !self.warps.monster_falls.is_empty() {
                 h.u32(0x4641_4c4c);
                 h.u32(self.warps.monster_falls.len() as u32);
@@ -51982,6 +52242,12 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, collision.ALIGNED_STATIC_PUSH (RoyaleSim 0.1.73): Calib gained aligned_static_push (serde default the old arm,
 ///    one_axis), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, movement.HELD_FIRST_TICK_ROUTE (RoyaleSim 0.1.73): Calib gained held_first_tick_route (serde default
+///    the old arm, plans_on_release), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, movement.BLOCKER_STATES (RoyaleSim 0.1.73): Calib gained blocker_states (serde default the old arm,
+///    engine_phase), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, movement.AVOIDANCE_GATE (RoyaleSim 0.1.73): Calib gained avoidance_gate (serde default the old arm,
+///    standing_scans), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spawner.TUNNEL_REACHED (RoyaleSim 0.1.73): Calib gained tunnel_reached (serde default the old arm,
 ///    by_distance), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.DASH_OFFSET_DECAY (RoyaleSim 0.1.73): Calib gained dash_offset_decay (serde default the old
@@ -53214,6 +53480,12 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // collision.ALIGNED_STATIC_PUSH: a format-3 battle ran its old arm.
     sh.insert("aligned_static_push".into(), serde_json::to_value(AlignedStaticPush::OneAxis).map_err(|e| e.to_string())?);
+    // movement.HELD_FIRST_TICK_ROUTE: a format-3 battle ran its old arm.
+    sh.insert("held_first_tick_route".into(), serde_json::to_value(HeldFirstTickRoute::PlansOnRelease).map_err(|e| e.to_string())?);
+    // movement.BLOCKER_STATES: a format-3 battle ran its old arm.
+    sh.insert("blocker_states".into(), serde_json::to_value(BlockerStates::EnginePhase).map_err(|e| e.to_string())?);
+    // movement.AVOIDANCE_GATE: a format-3 battle ran its old arm.
+    sh.insert("avoidance_gate".into(), serde_json::to_value(AvoidanceGate::StandingScans).map_err(|e| e.to_string())?);
     // spawner.TUNNEL_REACHED: a format-3 battle ran its old arm.
     sh.insert("tunnel_reached".into(), serde_json::to_value(TunnelReached::ByDistance).map_err(|e| e.to_string())?);
     // combat.DASH_OFFSET_DECAY: a format-3 battle ran its old arm.

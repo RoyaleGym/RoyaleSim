@@ -18,6 +18,7 @@ Files ported from, and where the adapted code lives in this repository:
 - `core/src/main/java/org/crforge/core/battle/unit/BattleWorld.java`: `crates/royalesim/src/combat.rs`, `crates/royalesim/src/spell.rs`, `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java`: `crates/royalesim/src/state.rs`, `crates/royalesim/src/target.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/CharacterSpawns.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/battle/unit/CombatGate.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/GroundToAirRun.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/TauntRun.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/combat/AreaDamage.java`: `crates/royalesim/src/spell.rs`
@@ -26,6 +27,7 @@ Files ported from, and where the adapted code lives in this repository:
 - `core/src/main/java/org/crforge/core/pathfinding/move/AlignedStaticCheck.java`: `crates/royalesim/src/move16402.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/move/AvoidanceHandler.java`: `crates/royalesim/src/move16402.rs`, `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/move/Displacement.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/move/MovementGates.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/move/MovementVisit.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/move/PushPass.java`: `crates/royalesim/src/move16402.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/move/RouteFollower.java`: `crates/royalesim/src/state.rs`
