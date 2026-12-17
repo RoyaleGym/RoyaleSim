@@ -20,7 +20,7 @@
 //!      client172612006_births_unseen, and those of 0.1.72 after them in `MEASURED`) and the heroes' (RoyaleSim 0.1.72:
 //!      `HEROES`, client_arms.rs `CLIENT_17456_HEROES`). The shipped ledger (the 16.635 client's, "16.635"'s empty overrides)
 //!      ships most of them itself since RoyaleSim 0.1.73 (combat.STRAIGHT_SHOT_RANGE_END's since 0.1.72), as recorded 16.635
-//!      battles read them; `LEDGER_KEEPS` lists the twelve it keeps at another value;
+//!      battles read them; `LEDGER_KEEPS` lists the thirteen it keeps at another value;
 //!      spells.BARRAGE_DROP_LAG, measured on the same client but read by the 17.456.261210 content alone, is no arm:
 //!      the ledger ships the client's one_update (RoyaleSim 0.1.71), so every setup runs it and no client's overrides
 //!      name it; so it is with placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = client16635_can_place_on_buildings, the 16.635
@@ -51,7 +51,7 @@ use royalesim::state::{
 
 /// The keys measured on client 17.456 and the arms its overrides select, written out here (not read from
 /// client_arms.rs) so a change to the list is a change to this test.
-const MEASURED: [(&str, &str); 28] = [
+const MEASURED: [(&str, &str); 29] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -80,6 +80,7 @@ const MEASURED: [(&str, &str); 28] = [
     ("movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE", "\"client172612006_from_surface_plus_2\""),
     ("movement.SPAWN_PATHFIND_SURFACE_FACING", "\"client172612006_faces_forward\""),
     ("collision.STUNNED_DASHER_AVOIDANCE", "\"client172612006_scans_from_second_held_tick\""),
+    ("movement.PUSHED_JUMP_GOAL", "\"client172612006_landing_cell\""),
 ];
 
 /// The heroes' keys measured on client 17.456 (RoyaleSim 0.1.72), each with its arm, written out here for the same reason.
@@ -104,10 +105,11 @@ const HEROES: [(&str, &str); 16] = [
 
 /// The keys of both lists the ledger ships at another value (RoyaleSim 0.1.73), and that value: read another way on recorded
 /// 16.635 battles, or met by no 16.635 card.
-const LEDGER_KEEPS: [(&str, &str); 12] = [
+const LEDGER_KEEPS: [(&str, &str); 13] = [
     ("movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE", "from_surface_tick"),
     ("movement.SPAWN_PATHFIND_SURFACE_FACING", "kept"),
     ("collision.STUNNED_DASHER_AVOIDANCE", "masked"),
+    ("movement.PUSHED_JUMP_GOAL", "target"),
     ("actions.SUB_TICK_DELAY_ROUNDING", "floor_from_creation"),
     ("status.LEVEL_SET_HEAL_ORDER", "heal_then_rescale"),
     ("status.ARC_PULL_CLOCK", "claim_first_update_first_step_after_start"),

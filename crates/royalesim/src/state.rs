@@ -2465,6 +2465,18 @@ pub struct Calib {
     /// default is the old arm, what a battle saved before it ran.
     #[serde(default = "aligned_static_push_default")]
     pub aligned_static_push: AlignedStaticPush,
+    /// status.NO_PUSH_TAG_END (the last tick a buff's no-push tags hold). Added after SNAPSHOT_FORMAT 20; the default is
+    /// the old arm, what a battle saved before it ran.
+    #[serde(default = "no_push_tag_end_default")]
+    pub no_push_tag_end: NoPushTagEnd,
+    /// movement.LEAP_GOAL_POINT (when in the tick a Hero Dark Prince's hops off his mount move him). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "leap_goal_point_default")]
+    pub leap_goal_point: LeapGoalPoint,
+    /// movement.PUSHED_JUMP_GOAL (where a unit flies on to whose river jump a push interrupts). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "pushed_jump_goal_default")]
+    pub pushed_jump_goal: PushedJumpGoal,
     /// spawner.SPECTRALS_AFTER_GENERAL (when an Evo Skeleton Army's Spectrals go that their General leaves behind). Added
     /// after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "spectrals_after_general_default")]
@@ -2923,6 +2935,7 @@ impl Calib {
         keep(&mut self.rider_offset_facing, RiderOffsetFacing::Client16635AfterAttack, RiderOffsetFacing::TickStart);
         keep(&mut self.rider_dismount_point, RiderDismountPoint::RiderPosition, RiderDismountPoint::MountPositionPlusOffset);
         keep(&mut self.line_side_margin, LineSideMargin::Client172612006RowMargin, LineSideMargin::HalfTileOff);
+        keep(&mut self.dash_chain_aim, DashChainAim::Client16635MovedPoint, DashChainAim::Client15535GoalCell);
         keep(&mut self.spin_guard_start, SpinGuardStart::Client172612006OnPick, SpinGuardStart::WithSpin);
         keep(&mut self.dash_chain_end, DashChainEnd::Client16635OneTickLess, DashChainEnd::ClientNoTargetTwoTicks);
         keep(&mut self.held_unit_avoidance, HeldUnitAvoidance::Client16635WalkersScan, HeldUnitAvoidance::Client16635CubeScanned);
@@ -3106,6 +3119,25 @@ impl Calib {
     #[inline]
     pub fn spectrals_fall_late(&self) -> bool {
         self.spectrals_after_general == SpectralsAfterGeneral::Client16635NextTick && self.card_table.follows_client_16635()
+    }
+
+    /// Does a pushed river jumper fly on to its landing cell (movement.PUSHED_JUMP_GOAL = client172612006_landing_cell)?
+    #[inline]
+    pub fn pushed_jumper_keeps_landing(&self) -> bool {
+        self.pushed_jump_goal == PushedJumpGoal::Client172612006LandingCell && self.card_table.is_client_17456()
+    }
+
+    /// Does a Hero Dark Prince hop before the tick's targets and walks from his second hop on (movement.LEAP_GOAL_POINT =
+    /// client16635_moved_after_first)?
+    #[inline]
+    pub fn hops_before_the_tick(&self) -> bool {
+        self.leap_goal_point == LeapGoalPoint::Client16635MovedAfterFirst && self.card_table.follows_client_16635()
+    }
+
+    /// Do a buff's no-push tags outlast it by a tick (status.NO_PUSH_TAG_END = client16635_tick_longer)?
+    #[inline]
+    pub fn push_tags_outlast(&self) -> bool {
+        self.no_push_tag_end == NoPushTagEnd::Client16635TickLonger && self.card_table.follows_client_16635()
     }
 
     /// spawner.HERO_TOMB_EMISSION_NUDGE is that push fitted on one case: a Hero Tombstone and its dummy stand on one point, in line
@@ -4140,6 +4172,15 @@ fn dismount_first_update_default() -> DismountFirstUpdate {
 }
 fn aligned_static_push_default() -> AlignedStaticPush {
     AlignedStaticPush::OneAxis
+}
+fn no_push_tag_end_default() -> NoPushTagEnd {
+    NoPushTagEnd::WithBuff
+}
+fn leap_goal_point_default() -> LeapGoalPoint {
+    LeapGoalPoint::AfterTheWalks
+}
+fn pushed_jump_goal_default() -> PushedJumpGoal {
+    PushedJumpGoal::Target
 }
 fn spectrals_after_general_default() -> SpectralsAfterGeneral {
     SpectralsAfterGeneral::WithHim
@@ -5674,6 +5715,37 @@ calib_enum!(
         /// step and push no more, and are steered round as bodies without motion. Measured on client 16.635 (recorded
         /// battles): 36 of 36 Generals' deaths, 3 to 15 Spectrals each.
         Client16635NextTick = "client16635_next_tick",
+    }
+);
+calib_enum!(
+    /// movement.PUSHED_JUMP_GOAL -- where a unit flies on to whose river jump a push interrupts.
+    PushedJumpGoal {
+        /// The engine's, and the reference engine's of client 16.635: the push's end drops its route, landing cell and
+        /// all, so it flies at its target's reach point.
+        Target = "target",
+        /// Client 17.456 (one recorded Royal Hog): on to the jump's landing cell, and it lands there as it would have.
+        Client172612006LandingCell = "client172612006_landing_cell",
+    }
+);
+calib_enum!(
+    /// movement.LEAP_GOAL_POINT -- when in the tick a Hero Dark Prince's hops off his mount move him.
+    LeapGoalPoint {
+        /// The engine before 0.1.73: every hop after the tick's walks, so the units that chase him plan to the point he
+        /// left.
+        AfterTheWalks = "after_the_walks",
+        /// The first one there, every later one before anything targets or moves: who chases him plans to the point he
+        /// has reached. Measured on client 16.635 (recorded battles): 13 of 13 later ticks and 4 of 4 first ones.
+        Client16635MovedAfterFirst = "client16635_moved_after_first",
+    }
+);
+calib_enum!(
+    /// status.NO_PUSH_TAG_END -- the last tick a buff's no-push tags hold.
+    NoPushTagEnd {
+        /// The engine before 0.1.73: the buff's last.
+        WithBuff = "with_buff",
+        /// The one after: a unit's tags are those its buffs wrote on the tick before. Measured on client 16.635 (one
+        /// recorded Evo Valkyrie).
+        Client16635TickLonger = "client16635_tick_longer",
     }
 );
 calib_enum!(
@@ -10204,6 +10276,9 @@ calib_enum!(
         /// centre gives the client's per-tick dash steps exactly, 43 of 45 over 11 dashes in 9 scenes (the 2 others the
         /// closing partial steps); toward the target's centre the dashes miss by up to 4 degrees.
         Client15535GoalCell = "client15535_goal_cell",
+        /// That cell, and a later dash's is taken once every unit of the tick has moved, so from the point a target made
+        /// after him has walked to. Measured on clients 16.635 and 17.456: 42 of 42 dashes.
+        Client16635MovedPoint = "client16635_moved_point",
     }
 );
 calib_enum!(
@@ -15269,6 +15344,9 @@ impl Calib {
             death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
             dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
             aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
+            no_push_tag_end: pick(&v, &["status", "NO_PUSH_TAG_END", "value"], NoPushTagEnd::from_calibration_name)?,
+            leap_goal_point: pick(&v, &["movement", "LEAP_GOAL_POINT", "value"], LeapGoalPoint::from_calibration_name)?,
+            pushed_jump_goal: pick(&v, &["movement", "PUSHED_JUMP_GOAL", "value"], PushedJumpGoal::from_calibration_name)?,
             spectrals_after_general: pick(&v, &["spawner", "SPECTRALS_AFTER_GENERAL", "value"], SpectralsAfterGeneral::from_calibration_name)?,
             spin_dead_target_step: pick(&v, &["combat", "SPIN_DEAD_TARGET_STEP", "value"], SpinDeadTargetStep::from_calibration_name)?,
             spin_press_step: pick(&v, &["combat", "SPIN_PRESS_STEP", "value"], SpinPressStep::from_calibration_name)?,
@@ -16712,6 +16790,11 @@ pub struct WarpBoard {
     /// to there. Empty under the old arm; absent in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attack_routes: Vec<AttackRoute>,
+    /// status.NO_PUSH_TAG_END = client16635_tick_longer: the units whose buffs kept their own side (the first flag) or the other (the
+    /// second) from pushing them on the last move pass, with that tick. Empty under the old arm; absent in older snapshots, and
+    /// hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub push_tags: Vec<(EntityId, u32, bool, bool)>,
     /// pathfinding.OCCLUDER_BODIES = client16635_buildings_table: the bodies of the buildings table that are no entity here, each
     /// with the last tick it is listed on (`StillBody`). Empty under the old arm; absent in older snapshots, and hashed only
     /// when not empty.
@@ -17052,7 +17135,7 @@ struct HeldMove {
 
 impl WarpBoard {
     fn is_empty(&self) -> bool {
-        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.dashers_held.is_empty() && self.held_moves.is_empty() && self.attack_routes.is_empty() && self.still_bodies.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
+        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.dashers_held.is_empty() && self.held_moves.is_empty() && self.attack_routes.is_empty() && self.push_tags.is_empty() && self.still_bodies.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
             // combat.WARP_PICK = client16402_held_mark: a held mark (and its wait) alone is state to hash too.
             && self.marks.is_empty()
             // status.HIT_STUN_PRESS_START = client172612006_before_the_hold: a hero a hit's stun has just reached, too.
@@ -24000,6 +24083,9 @@ impl BattleState {
             match phase {
                 Phase::Upkeep => self.phase_upkeep(),
                 Phase::Status => {
+                    if !self.warps.dismounts.is_empty() {
+                        self.dismount_hops(true);
+                    }
                     self.spectrals_fall();
                     self.phase_status()
                 }
@@ -24073,7 +24159,7 @@ impl BattleState {
                     }
                     // The Hero Dark Princes' hops, after the tick's walks (`dismount_hops`).
                     if !self.warps.dismounts.is_empty() {
-                        self.dismount_hops();
+                        self.dismount_hops(false);
                     }
                     // The Hero Ice Wizards' finds, bridges, cubes and freezes, after the tick's walks (`ice_finds`).
                     if !self.warps.ices.is_empty() {
@@ -34600,6 +34686,26 @@ impl BattleState {
                 (live && self.ents.buffs_of(buffs, i).any(|b| b.no_pushed_by_ally), live && self.ents.buffs_of(buffs, i).any(|b| b.no_pushed_by_enemy))
             })
             .collect();
+        // status.NO_PUSH_TAG_END = client16635_tick_longer: and one whose buff was still on at the last move pass (`WarpBoard::push_tags`).
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // PLANT (regression) no_push_ends_with_buff: the new arm's tags end with the buff.
+        let no_ally = if self.cfg.calib.push_tags_outlast() && !cfg!(clash_plant = "no_push_ends_with_buff") {
+            let (mut tags, tick) = (no_ally, self.tick);
+            if only.is_none() {
+                self.warps.push_tags.retain(|t| t.1 + 1 == tick && self.ents.is_alive(t.0));
+                let last = std::mem::take(&mut self.warps.push_tags);
+                for (i, t) in tags.iter().enumerate().filter(|(_, t)| t.0 || t.1) {
+                    self.warps.push_tags.push((self.ents.id_of(i), tick, t.0, t.1));
+                }
+                for (id, _, ally, enemy) in last {
+                    let t = &mut tags[id.index as usize];
+                    (t.0, t.1) = (t.0 || ally, t.1 || enemy);
+                }
+            }
+            tags
+        } else {
+            no_ally
+        };
         // THE EVO GOBLIN CAGES' FREED CAPTIVES still in their release hold this tick (EvoBoard `freed`; the rest dropped).
         // AN EVO GOBLIN DRILL GOING UNDER (card.rs `DrillDef`): its DISABLE_PHYSICAL_INTERACTIONS_WITH_OBJECTS for HideTime from
         // the tick it went under; no unit meets its body. Measured on client 15.535.29 (sp-f4-drill-s0): its hide's Goblins
@@ -35344,6 +35450,9 @@ impl BattleState {
             // combat.DASH_OFFSET_DECAY = client16635_decays: a dasher's running offset, 10 nearer 0, which its steps are turned by.
             // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/RouteFollower.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
             // PLANT (regression) dash_holds_offset: the new arm still holds it.
+            // combat.DASH_CHAIN_AIM = client16635_moved_point.
+            // PLANT (regression) chain_aims_at_unmoved: the new arm still aims at his own turn.
+            let late_aims = calib.dash_chain_aim == DashChainAim::Client16635MovedPoint && !cfg!(clash_plant = "chain_aims_at_unmoved");
             let dash_decays = calib.dash_offset_decays() && !cfg!(clash_plant = "dash_holds_offset");
             let run_down = |offset: &mut i32, body: &mut move16402::Body| -> i32 {
                 if !dash_decays {
@@ -35550,7 +35659,10 @@ impl BattleState {
                     push_active[i] = rem >= 0;
                     // knockback.LADDER_END_ROUTE = client16402_dropped: the path is dropped the tick the ladder ends, and the
                     // replan gate finds it empty next tick.
-                    if rem < 0 {
+                    // movement.PUSHED_JUMP_GOAL = client172612006_landing_cell: but for a leap's landing cell.
+                    // PLANT (regression) pushed_jumper_seeks_target: the new arm's jumper loses it too.
+                    let keeps = jumping[i] && calib.pushed_jumper_keeps_landing() && !cfg!(clash_plant = "pushed_jumper_seeks_target");
+                    if rem < 0 && !keeps {
                         routes[i].clear();
                         goals[i] = None;
                         segs[i] = Vec2::default();
@@ -36024,8 +36136,10 @@ impl BattleState {
                 // on a later one (its Poise) (`dash_goal_native`, the dash entry's cell), on this pass's positions, held to
                 // the landing. Client 15.535.29 (gk_aim_goal_census.py): 13 of 15 first dashes and 15 of 15 later ones;
                 // the walk's goal search (`choose_goal_cell`) names 10 of 30, whatever its reach or water rule.
-                if calib.dash_chain_aim == DashChainAim::Client15535GoalCell {
+                if matches!(calib.dash_chain_aim, DashChainAim::Client15535GoalCell | DashChainAim::Client16635MovedPoint) {
                     match chain_at[i] {
+                        // client16635_moved_point: a later dash's, once every unit has moved (after the loop)
+                        Some((ChainPhase::Poise, Some(_), _)) if late_aims => {}
                         Some((ph, Some(t), _)) if e.is_alive(t) && (matches!(ph, ChainPhase::Aim | ChainPhase::Poise) || (ph == ChainPhase::Dash && chain_aim[i].is_none())) => {
                             let ti = t.index as usize;
                             let rr = if ph == ChainPhase::Poise { e.radius[i] } else { e.radius[i] + e.radius[ti] };
@@ -37181,6 +37295,19 @@ impl BattleState {
                             segs[i] = Vec2::new(sg.0, sg.1);
                             jumping[i] = true;
                             bodies[i].collidable = false; // state 5 for the units updated after it
+                        }
+                    }
+                }
+            }
+            // THE LATER DASHES' AIMS of the chains that poise on this tick (combat.DASH_CHAIN_AIM = client16635_moved_point), every unit
+            // moved: the cell of the point his own radius short of the target's centre.
+            if late_aims {
+                for (i, c) in chain_at.iter().enumerate() {
+                    if let Some((ChainPhase::Poise, Some(t), _)) = c {
+                        if e.is_alive(*t) && e.alive[i] {
+                            let b = bodies[t.index as usize];
+                            let (gx, gy) = dash_goal_native((bodies[i].x, bodies[i].y), Vec2::new(b.x * K, b.y * K), (e.radius[i] / K) as i64);
+                            chain_aim[i] = Some(Vec2::new(gx * K, gy * K));
                         }
                     }
                 }
@@ -42185,7 +42312,14 @@ impl BattleState {
     /// THE HERO DARK PRINCES' HOPS (card.rs `DismountDef::hop_y`), after the move pass: on the trigger's tick and every
     /// `hop_ms` after, `hops` in all, the hero moves `hop_y` along its side's forward (negative: back), clamped as a
     /// scheduled spawn's point is (`scheduled_point`), and drops its target (each hop's ResetTarget).
-    fn dismount_hops(&mut self) {
+    /// movement.LEAP_GOAL_POINT = client16635_moved_after_first: called at the head of the Status phase too (`head`), which makes every
+    /// hop but the first, and the Move phase's call then makes the first alone.
+    fn dismount_hops(&mut self, head: bool) {
+        // PLANT (regression) leap_goal_old_point: the new arm still hops after the walks.
+        let early = self.cfg.calib.hops_before_the_tick() && !cfg!(clash_plant = "leap_goal_old_point");
+        if head && !early {
+            return;
+        }
         let dt = self.cfg.calib.tick_ms.max(1);
         let mut moved = false;
         for k in 0..self.warps.dismounts.len() {
@@ -42197,6 +42331,14 @@ impl BattleState {
                 continue;
             }
             let i = r.id.index as usize;
+            if early && head != (age > 0) {
+                if !head {
+                    // (he holds no target through his hops)
+                    self.ents.target[i] = None;
+                    self.ents.target_locked[i] = false;
+                }
+                continue;
+            }
             let (walker, hop_y, mount_card) = (d.walker, d.hop_y, d.mount);
             // transform.DISMOUNT_LEAP_STEP = client15535_leap_lands_first: a hero left on its mounted row through its
             // trigger tick's leap step becomes its walking row now, before its first hop.
@@ -50171,6 +50313,15 @@ impl BattleState {
                     }
                 }
             }
+            if !self.warps.push_tags.is_empty() {
+                h.u32(0x5055_5447);
+                h.u32(self.warps.push_tags.len() as u32);
+                for (id, at, ally, enemy) in &self.warps.push_tags {
+                    h.id(*id);
+                    h.u32(*at);
+                    h.u32(u32::from(*ally) | u32::from(*enemy) << 1);
+                }
+            }
             if !self.warps.held_moves.is_empty() {
                 h.u32(0x4845_4c44);
                 h.u32(self.warps.held_moves.len() as u32);
@@ -52702,6 +52853,13 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, collision.ALIGNED_STATIC_PUSH (RoyaleSim 0.1.73): Calib gained aligned_static_push (serde default the old arm,
 ///    one_axis), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, status.NO_PUSH_TAG_END (RoyaleSim 0.1.73): Calib gained no_push_tag_end (serde default the old arm, with_buff),
+///    WarpBoard gained push_tags (serde default empty, saved and hashed only when not empty, which only the new arm fills).
+///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, movement.LEAP_GOAL_POINT (RoyaleSim 0.1.73): Calib gained leap_goal_point (serde default the old
+///    arm, after_the_walks), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, movement.PUSHED_JUMP_GOAL (RoyaleSim 0.1.73): Calib gained pushed_jump_goal (serde default the old
+///    arm, target), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spawner.SPECTRALS_AFTER_GENERAL (RoyaleSim 0.1.73): Calib gained spectrals_after_general (serde
 ///    default the old arm, with_him), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.73): Calib gained spin_dead_target_step (serde default
@@ -53958,6 +54116,12 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // collision.ALIGNED_STATIC_PUSH: a format-3 battle ran its old arm.
     sh.insert("aligned_static_push".into(), serde_json::to_value(AlignedStaticPush::OneAxis).map_err(|e| e.to_string())?);
+    // status.NO_PUSH_TAG_END: a format-3 battle ran its old arm.
+    sh.insert("no_push_tag_end".into(), serde_json::to_value(NoPushTagEnd::WithBuff).map_err(|e| e.to_string())?);
+    // movement.LEAP_GOAL_POINT: a format-3 battle ran its old arm.
+    sh.insert("leap_goal_point".into(), serde_json::to_value(LeapGoalPoint::AfterTheWalks).map_err(|e| e.to_string())?);
+    // movement.PUSHED_JUMP_GOAL: a format-3 battle ran its old arm.
+    sh.insert("pushed_jump_goal".into(), serde_json::to_value(PushedJumpGoal::Target).map_err(|e| e.to_string())?);
     // spawner.SPECTRALS_AFTER_GENERAL: a format-3 battle ran its old arm.
     sh.insert("spectrals_after_general".into(), serde_json::to_value(SpectralsAfterGeneral::WithHim).map_err(|e| e.to_string())?);
     // combat.SPIN_DEAD_TARGET_STEP: a format-3 battle ran its old arm.

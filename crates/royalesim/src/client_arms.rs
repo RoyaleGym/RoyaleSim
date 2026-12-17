@@ -49,13 +49,14 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[25],
     CLIENT_17456_MEASURED[26],
     CLIENT_17456_MEASURED[27],
+    CLIENT_17456_MEASURED[28],
 ];
 
 /// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and those
 /// that read the table act on a table of the 17.456 client (state.rs `CardTable::is_client_17456`) or of client 16.635 and
 /// newer (`CardTable::follows_client_16635`). Client 16.635's battles read most of them too, and the ledger ships those
 /// itself: combat.STRAIGHT_SHOT_RANGE_END's since RoyaleSim 0.1.72, and since 0.1.73 every other one of this list except
-/// actions.SUB_TICK_DELAY_ROUNDING's, status.LEVEL_SET_HEAL_ORDER's and the last three's (the movement update's). Those entries
+/// actions.SUB_TICK_DELAY_ROUNDING's, status.LEVEL_SET_HEAL_ORDER's and the last four's (the movement update's). Those entries
 /// name the shipped value and stay listed, so the 17.456 setups' overrides do not change.
 ///   - RoyaleSim 0.1.69, scored together by override on six recorded 17.456 battles (within 250 0.9523 -> 0.9541, hp
 ///     exact 0.9690 -> 0.9721, two battles' first divergence later and none earlier): a Firecracker's swing outlives the
@@ -98,11 +99,13 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     client16635_hit_order since 0.1.73); and a
 ///     stunned Goblin Hut loses its aim and takes the nearest as the stun ends (spawner.LIFE_STATE_AIM_ON_HOLD =
 ///     client172612006_lost).
-///   - RoyaleSim 0.1.73, three keys on the movement update: a Miner that comes up faces his side's forward
+///   - RoyaleSim 0.1.73, four keys on the movement update: a Miner that comes up faces his side's forward
 ///     (movement.SPAWN_PATHFIND_SURFACE_FACING = client172612006_faces_forward) and starts his avoidance scan two ticks later
-///     (movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE = client172612006_from_surface_plus_2); and a Bandit a stun holds in her
+///     (movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE = client172612006_from_surface_plus_2); a Bandit a stun holds in her
 ///     attack runs that scan from the hold's second tick, as a held walker does (collision.STUNNED_DASHER_AVOIDANCE =
-///     client172612006_scans_from_second_held_tick).
+///     client172612006_scans_from_second_held_tick; collision.HELD_UNIT_AVOIDANCE = client16635_walkers_scan, which the
+///     ledger ships, holds the same rule for every held unit, so the key acts only beside another value of that one); and a
+///     unit pushed in its river jump flies on to its landing cell (movement.PUSHED_JUMP_GOAL = client172612006_landing_cell).
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -111,7 +114,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it. Nor is
 /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: the ledger ships the 16.635 client's client16635_can_place_on_buildings
 /// since RoyaleSim 0.1.72, which acts on both 17.456 tables too, as recorded 17.456 battles show.
-pub const CLIENT_17456_MEASURED: [(&str, &str); 28] = [
+pub const CLIENT_17456_MEASURED: [(&str, &str); 29] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -140,6 +143,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 28] = [
     ("movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE", "\"client172612006_from_surface_plus_2\""),
     ("movement.SPAWN_PATHFIND_SURFACE_FACING", "\"client172612006_faces_forward\""),
     ("collision.STUNNED_DASHER_AVOIDANCE", "\"client172612006_scans_from_second_held_tick\""),
+    ("movement.PUSHED_JUMP_GOAL", "\"client172612006_landing_cell\""),
 ];
 
 /// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
@@ -216,6 +220,7 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[25],
     CLIENT_17456_MEASURED[26],
     CLIENT_17456_MEASURED[27],
+    CLIENT_17456_MEASURED[28],
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's

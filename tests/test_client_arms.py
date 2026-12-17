@@ -81,6 +81,7 @@ MEASURED = {"combat.LOST_TARGET_SHOT": '"client172612006_kept_point"',
             "movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE": '"client172612006_from_surface_plus_2"',
             "movement.SPAWN_PATHFIND_SURFACE_FACING": '"client172612006_faces_forward"',
             "collision.STUNNED_DASHER_AVOIDANCE": '"client172612006_scans_from_second_held_tick"',
+            "movement.PUSHED_JUMP_GOAL": '"client172612006_landing_cell"',
             "status.HIT_STUN_PRESS_START": '"client172612006_before_the_hold"',
             "combat.SPIN_GUARD_START": '"client172612006_on_pick"'}
 
