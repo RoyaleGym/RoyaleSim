@@ -297,6 +297,11 @@ pub struct Entities {
     /// it took it; None otherwise. Written under that arm only; hashed only when set.
     #[serde(default)]
     pub hook_aim: Vec<Option<(i32, i32)>>,
+    /// combat.INSTANT_HIT = client16635_rounds_up: a hero's instant hit waits for his next attack step, which takes his progress to
+    /// the next multiple of HitSpeed (combat.rs `attack_step_progress`) and clears it. Written under that arm only; hashed only
+    /// when set.
+    #[serde(default)]
+    pub instant_hit: Vec<bool>,
     /// knockback.UPPERCUT_FLIGHT_HOLD = client16402_reset_from_hit_plus_1: the unit is in an uppercut's flight, from the hit + 1
     /// to its last flight step; its load timer runs through the flight's hold. Written under that arm only; hashed only when set.
     #[serde(default)]
@@ -1194,6 +1199,7 @@ impl Entities {
             self.landing_until[i] = 0;
             self.wait_out[i] = 0;
             self.hook_aim[i] = None;
+            self.instant_hit[i] = false;
             self.throw_flight[i] = false;
             self.press_stun_ms[i] = 0;
             self.stun_clear_due[i] = false;
@@ -1340,6 +1346,7 @@ impl Entities {
             self.landing_until.push(0);
             self.wait_out.push(0);
             self.hook_aim.push(None);
+            self.instant_hit.push(false);
             self.throw_flight.push(false);
             self.press_stun_ms.push(0);
             self.stun_clear_due.push(false);
@@ -1558,6 +1565,7 @@ impl Entities {
         self.landing_until[i] = 0;
         self.wait_out[i] = 0;
         self.hook_aim[i] = None;
+        self.instant_hit[i] = false;
         self.throw_flight[i] = false;
         self.press_stun_ms[i] = 0;
         self.stun_clear_due[i] = false;

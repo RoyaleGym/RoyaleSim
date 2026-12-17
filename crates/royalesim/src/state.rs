@@ -2548,6 +2548,10 @@ pub struct Calib {
     /// the default is the old arm, takes_at_once, what a battle saved before it ran.
     #[serde(default = "special_lost_target_default")]
     pub special_lost_target: SpecialLostTarget,
+    /// combat.INSTANT_HIT (what a hero's instant hit does to his progress, entity.rs `instant_hit`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, one_tick_short, what a battle saved before it ran.
+    #[serde(default = "instant_hit_default")]
+    pub instant_hit: InstantHit,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2840,6 +2844,13 @@ impl Calib {
         #[cfg(clash_plant = "hook_retarget_steps")]
         let on = false; // PLANT (regression): the new arm's Fisherman walks on the tick after the loss.
         on
+    }
+
+    /// Does a hero's instant hit leave his progress alone and round it up on his next step (combat.INSTANT_HIT =
+    /// client16635_rounds_up on a table of client 16.635 or a newer one; `BattleState::set_instant_hit`)?
+    #[inline]
+    pub fn instant_hit_rounds_up(&self) -> bool {
+        self.instant_hit == InstantHit::Client16635RoundsUp && self.card_table.follows_client_16635()
     }
 
     /// THE ARMS SHIPPED FROM CLIENT 16.635'S BATTLES, ON AN OLDER TABLE (RoyaleSim 0.1.73): on the 15.535.29 and 16.402
@@ -3985,6 +3996,10 @@ fn sight_clip_behind_default() -> SightClipBehind {
 
 fn hit_started_flag_default() -> HitStartedFlag {
     HitStartedFlag::ProgressAlone
+}
+
+fn instant_hit_default() -> InstantHit {
+    InstantHit::OneTickShort
 }
 
 fn special_lost_target_default() -> SpecialLostTarget {
@@ -13718,6 +13733,19 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.INSTANT_HIT -- a hero's instant hit, the action of a Hero Wizard's lift and a Hero Mega Minion's landing
+    /// (state.rs `fire_ability`, `land_warps`; combat.rs `attack_step_progress`).
+    InstantHit {
+        /// The engine's to RoyaleSim 0.1.72: the press (a Hero Wizard's lift) or the landing (a Hero Mega Minion's warp)
+        /// sets the progress to HitSpeed less a tick, so an unslowed hero's next free tick hits.
+        OneTickShort = "one_tick_short",
+        /// Client 16.635 (recorded battles, two slowed heroes among them): the progress stays as it is and the hero's next
+        /// step takes it to the next multiple of HitSpeed, whatever his hit-speed buffs, so the hit leaves on his first
+        /// free tick.
+        Client16635RoundsUp = "client16635_rounds_up",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -14630,6 +14658,7 @@ impl Calib {
             attack_range_rule: pick(&v, &["targeting", "ATTACK_RANGE_RULE", "value"], AttackRangeRule::from_calibration_name)?,
             attack_cycle: pick(&v, &["combat", "ATTACK_CYCLE", "value"], AttackCycle::from_calibration_name)?,
             hit_started_flag: pick(&v, &["combat", "HIT_STARTED_FLAG", "value"], HitStartedFlag::from_calibration_name)?,
+            instant_hit: pick(&v, &["combat", "INSTANT_HIT", "value"], InstantHit::from_calibration_name)?,
             special_lost_target: pick(&v, &["combat", "SPECIAL_LOST_TARGET", "value"], SpecialLostTarget::from_calibration_name)?,
             hook_drag_aim: pick(&v, &["combat", "HOOK_DRAG_AIM", "value"], HookDragAim::from_calibration_name)?,
             reflect_hold_start: pick(&v, &["status", "REFLECT_HOLD_START", "value"], ReflectHoldStart::from_calibration_name)?,
@@ -29223,11 +29252,25 @@ impl BattleState {
             let ti = t.index as usize;
             #[cfg(not(clash_plant = "warp_no_instant_hit"))]
             if target::in_attack_range(&self.cfg.calib, self.ents.pos[ti], w.instant_range, self.ents.radius[i], self.ents.pos[ti], self.ents.radius[ti]) {
-                let hs = self.cfg.cards.get(self.ents.card[i]).hit_speed_ms;
-                self.ents.attack_phase[i] = AttackPhase::Windup;
-                self.ents.attack_ms[i] = (hs - tick_ms).max(tick_ms);
+                self.set_instant_hit(i, self.ents.card[i]);
             }
         }
+    }
+
+    /// A HERO'S INSTANT HIT (combat.INSTANT_HIT): unit `i`, whose attack is row `card`'s, hits on its next free tick. Under
+    /// one_tick_short its progress stands a tick short of HitSpeed from here; under client16635_rounds_up its next attack step
+    /// takes it there from wherever it stands. PLANT (regression) instant_hit_scaled: the new arm sets the progress too.
+    // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/AttackTimerAdvance.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (AttackTimerAdvance.advance; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    fn set_instant_hit(&mut self, i: usize, card: u16) {
+        #[cfg(not(clash_plant = "instant_hit_scaled"))]
+        if self.cfg.calib.instant_hit_rounds_up() {
+            self.ents.instant_hit[i] = true;
+            return;
+        }
+        let (hs, tick) = (self.cfg.cards.get(card).hit_speed_ms, self.cfg.calib.tick_ms.max(1));
+        self.ents.attack_phase[i] = AttackPhase::Windup;
+        self.ents.attack_ms[i] = (hs - tick).max(tick);
     }
 
     /// A SWING STARTS for unit `i` (`phase_attack_for`: a fresh cycle's first tick, and right after each shot, when the
@@ -37672,6 +37715,10 @@ impl BattleState {
             }
             self.ents.attack_ms[i] = step.ms;
             self.ents.attack_load_ms[i] = step.load_ms;
+            // combat.INSTANT_HIT: the step that rounds the progress up is the one that hits.
+            if step.fired_at.is_some() {
+                self.ents.instant_hit[i] = false;
+            }
             // targeting.INVISIBILITY = client16402_idle_after_attack: an invisible-when-idle unit still attacking at this
             // tick's end can turn Idle on the next at the earliest (target.rs `invisible_at` counts its idle time from it).
             if step.phase != AttackPhase::Idle
@@ -45579,18 +45626,14 @@ impl BattleState {
                 let lost_primes = false;
                 #[cfg(not(clash_plant = "instant_hit_dropped"))]
                 if lost_primes {
-                    let (hs, tick) = (self.cfg.cards.get(card).hit_speed_ms, self.cfg.calib.tick_ms);
-                    self.ents.attack_phase[i] = AttackPhase::Windup;
-                    self.ents.attack_ms[i] = (hs - tick).max(tick);
+                    self.set_instant_hit(i, card);
                     if let Some(l) = self.lifts.iter_mut().find(|l| l.id == hero) {
                         l.primed = true;
                     }
                 } else if let Some(t) = self.ents.target[i].filter(|t| self.ents.is_alive(*t)) {
                     let ti = t.index as usize;
                     if target::in_attack_range(&self.cfg.calib, pos, instant_range, self.ents.radius[i], self.ents.pos[ti], self.ents.radius[ti]) {
-                        let (hs, tick) = (self.cfg.cards.get(card).hit_speed_ms, self.cfg.calib.tick_ms);
-                        self.ents.attack_phase[i] = AttackPhase::Windup;
-                        self.ents.attack_ms[i] = (hs - tick).max(tick);
+                        self.set_instant_hit(i, card);
                         if let Some(l) = self.lifts.iter_mut().find(|l| l.id == hero) {
                             l.primed = true;
                         }
@@ -47620,6 +47663,10 @@ impl BattleState {
                 if e.wait_out[i] != 0 {
                     h.u32(0x5754_4f55);
                     h.i32(e.wait_out[i] as i32);
+                }
+                // combat.INSTANT_HIT: a hit waiting for his next step, only when set.
+                if e.instant_hit[i] {
+                    h.u32(0x494e_5348);
                 }
                 // knockback.UPPERCUT_FLIGHT_HOLD: in an uppercut's flight, only when set.
                 if e.throw_flight[i] {
@@ -51286,6 +51333,10 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    default empty, sized on load, written and hashed only under the new arm), and under the second key's new arm special_ms
 ///    reads -1 for the tick a thrown hook's loss holds its thrower. A blob saved before them deserializes and hashes as it
 ///    did. migrate_v3 runs a migrated battle at the old arms.
+/// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
+///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
+///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
+///    old arm.
 /// 20, unchanged, combat.NET_GROUND_ONSET (RoyaleSim 0.1.72): Calib gained net_ground_onset (serde default the old arm,
 ///    landing_tick), Projectile ground_onset_ms and Entities ground_onset_ms (serde default 0, the latter sized on load),
 ///    each hashed only when positive, and EffectBuffer grounds a descent (the buffer is empty in every save), so a blob
@@ -51998,6 +52049,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("drill_pending_line".into(), serde_json::to_value(DrillPendingLine::HitpointsAlone).map_err(|e| e.to_string())?);
     sh.insert("sight_clip_behind".into(), serde_json::to_value(SightClipBehind::TroopsOnly).map_err(|e| e.to_string())?);
     sh.insert("hit_started_flag".into(), serde_json::to_value(HitStartedFlag::ProgressAlone).map_err(|e| e.to_string())?);
+    // combat.INSTANT_HIT: a format-3 battle ran its old arm.
+    sh.insert("instant_hit".into(), serde_json::to_value(InstantHit::OneTickShort).map_err(|e| e.to_string())?);
     // combat.SPECIAL_LOST_TARGET: a format-3 battle ran its old arm.
     sh.insert("special_lost_target".into(), serde_json::to_value(SpecialLostTarget::TakesAtOnce).map_err(|e| e.to_string())?);
     // combat.HOOK_DRAG_AIM: a format-3 battle ran its old arm.
@@ -52836,6 +52889,7 @@ impl BattleState {
         snap.ents.landing_until.resize(n, 0);
         snap.ents.wait_out.resize(n, 0);
         snap.ents.hook_aim.resize(n, None);
+        snap.ents.instant_hit.resize(n, false);
         snap.ents.throw_flight.resize(n, false);
         snap.ents.press_stun_ms.resize(n, 0);
         snap.ents.stun_clear_due.resize(n, false);

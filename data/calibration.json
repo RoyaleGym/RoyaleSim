@@ -2919,6 +2919,16 @@
       "promotion_rules": "A client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.72. Score it on recorded 16.635 battles with a raged Hero Berserker before shipping it for client 16.635.",
       "engine": "combat.rs attack_step_progress, selected by Calib::hit_clears_started (plant hit_overshoot_starts_swing); tests/hit_started_flag.rs. client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs; shipped for the tables of client 16.635 and newer, tests/shipped_on_16635.rs (plants older_tables_take_the_16635_arms and gate_still_17456)."
     },
+    "INSTANT_HIT": {
+      "value": "client16635_rounds_up",
+      "candidates": ["one_tick_short", "client16635_rounds_up"],
+      "status": "measured",
+      "confidence": "HIGH for client16635_rounds_up on client 16.635: both slowed heroes of 450 recorded 16.635 battles hit on their first free tick, where one_tick_short has them a tick late; every unslowed press reads the same under both. Shipped in RoyaleSim 0.1.73 for the tables of client 16.635 and newer.",
+      "provenance": "MEASURED on recorded 16.635 battles: a Hero Wizard under a 30 % slow, pressed at progress 1325, reads 1400, his HitSpeed, on the first tick after his cast and his shot leaves on it, where one_tick_short stepped 1350 to 1385; a slowed Hero Mega Minion reads 1500 on the tick after his landing, where one_tick_short read 1485. The reference engine, which replays those battles unit for unit, sets a flag that the next step of the attack timer reads.",
+      "meaning": "one_tick_short: a hero's instant hit sets his progress to HitSpeed - 50, so the next step, scaled by his buffs, hits if it is whole. client16635_rounds_up: it sets a mark and leaves the progress alone; the first step of his attack after it takes the progress to the next multiple of HitSpeed, a fresh attack's to HitSpeed itself, whatever his hit-speed buffs, and the hit lands on it; a hero held still steps by nothing and keeps the mark. It acts on the tables of client 16.635 and newer (Calib::instant_hit_rounds_up).",
+      "open": "A Hero Electro Wizard's surge runs the same action in the tables; it never fired on client 16.635.",
+      "engine": "state.rs set_instant_hit (the lift's press and land_warps), combat.rs attack_step_progress, entity.rs instant_hit, selected by Calib::instant_hit_rounds_up (plant instant_hit_scaled); tests/instant_hit.rs."
+    },
     "SPECIAL_HOOK": {
       "value": "client_hook_drag",
       "candidates": ["not_read", "client_hook_drag"],

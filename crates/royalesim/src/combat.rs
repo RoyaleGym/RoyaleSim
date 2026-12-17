@@ -1384,7 +1384,10 @@ fn attack_step_progress(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize
         && calib.charged_hit_timing == ChargedHitTiming::Client16402AfterAChargedStep
         && !fresh;
     let mut charge_snapped = false;
-    if progress == 0 && !snap {
+    // combat.INSTANT_HIT = client16635_rounds_up: a hero's instant hit takes the progress to the next whole HitSpeed on this step,
+    // whatever the step's own length (state.rs `set_instant_hit`).
+    let instant = ents.instant_hit.get(a).copied().unwrap_or(false);
+    if progress == 0 && !snap && !instant {
         if lt <= hs {
             progress = lt - load;
             load = lt;
@@ -1399,6 +1402,8 @@ fn attack_step_progress(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize
     } else if snap {
         progress += hs - progress % hs;
         charge_snapped = true;
+    } else if instant {
+        progress += hs - progress % hs;
     } else {
         progress += tick;
     }
