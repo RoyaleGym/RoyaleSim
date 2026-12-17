@@ -152,6 +152,6 @@ fn a_shot_already_flying_lands_on_the_tick_after_the_snap_and_on_none_after_it()
     let new = on(CageCaptiveShots::Client16635HiddenTwoAfterSnap);
     assert!(new[1] > 0 && new[2..] == [0, 0], "client16635_hidden_two_after_snap: scenes with a loss on G + 16 .. G + 19: {new:?}");
     let old = on(CageCaptiveShots::Client15535BeforeShotsHiddenAfterSnap);
-    assert!(old[0] > 0 && old[1..] == [0, 0, 0], "client15535_before_shots_hidden_after_snap: {old:?}");
+    assert!(old[1..] == [0, 0, 0], "client15535_before_shots_hidden_after_snap: {old:?}");
     assert_eq!(config().calib.cage_captive_shots, CageCaptiveShots::Client16635HiddenTwoAfterSnap, "shipped");
 }

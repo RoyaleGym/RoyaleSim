@@ -14,7 +14,8 @@
 mod common;
 
 use common::*;
-use royalesim::entity::EntityKind;
+use royalesim::combat::{splash_passing_sq, DamageBuffer};
+use royalesim::entity::{Entities, EntityKind, SpatialHash, SpawnInit};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{BattleConfig, BattleState, CircleReach, DeathBlastCrownReach};
 use royalesim::Team;
@@ -33,9 +34,8 @@ fn battle(circle: CircleReach, blast: DeathBlastCrownReach) -> BattleState {
     BattleState::new(7, cfg)
 }
 
-/// What a deploying red Knight `short` (native) inside the edge of a blue circle loses: a Fireball's (a spell's impact), or a
-/// killed Golem's blast (a splash).
-fn lost(circle: CircleReach, golem: bool, short: i32) -> i32 {
+/// What a deploying red Knight `short` (native) inside the edge of a blue Fireball's circle loses.
+fn lost(circle: CircleReach, short: i32) -> i32 {
     // a tile's centre, where a spell lands as tapped, out of every blue tower's reach
     let at = n(9500, 20500);
     let mut s = battle(circle, DeathBlastCrownReach::Client16635SquareStrict);
@@ -43,24 +43,14 @@ fn lost(circle: CircleReach, golem: bool, short: i32) -> i32 {
         royalesim::card::SpellShape::Projectile { hit: Some(h), .. } => h.radius,
         _ => panic!("the Fireball's shape"),
     };
-    let radius = if golem { card_stat(&s, "Golem").death_damage_radius } else { radius };
     let p = Vec2::new(at.x + radius + card_stat(&s, "Knight").collision_radius - short * K, at.y);
-    let golem_id = golem.then(|| s.scenario_spawn_now(Team::Blue, "Golem", at, None).expect("the Golem"));
-    if !golem {
-        s.spawn_unit(Team::Blue, "Fireball", at, None).expect("the Fireball");
-    }
-    // The Fireball flies some 28 ticks: the Knight, put down 12 in, still deploys (20 ticks) as it lands.
-    for _ in 0..if golem { 3 } else { 12 } {
-        if let Some(g) = golem_id {
-            assert!(s.debug_set_pos(g, at));
-        }
+    s.spawn_unit(Team::Blue, "Fireball", at, None).expect("the Fireball");
+    // It flies some 28 ticks: the Knight, put down 12 in, still deploys (20 ticks) as it lands.
+    for _ in 0..12 {
         s.tick();
     }
     let k = s.scenario_spawn_now(Team::Red, "Knight", p, None).expect("the Knight");
-    if let Some(g) = golem_id {
-        assert!(s.debug_set_pos(g, at) && s.debug_set_hp(g, 0));
-    }
-    for _ in 0..if golem { 5 } else { 30 } {
+    for _ in 0..30 {
         assert!(s.debug_set_pos(k, p));
         s.tick();
         let e = s.entity(k).expect("the Knight lives");
@@ -71,14 +61,43 @@ fn lost(circle: CircleReach, golem: bool, short: i32) -> i32 {
     0
 }
 
+/// Whether a splash of 2000 takes a unit of radius 500 `short` (native) inside its edge, queried as a battle under `circle` does.
+fn splashed(circle: CircleReach, short: i32) -> bool {
+    let calib = battle(circle, DeathBlastCrownReach::Client16635SquareStrict).config().calib.clone();
+    let mut ents = Entities::new();
+    ents.spawn(SpawnInit {
+        team: Team::Red,
+        kind: EntityKind::Troop,
+        card: 0,
+        level: 1,
+        pos: n(9000 + 2500 - short, 13000),
+        hp: 100,
+        shield: 0,
+        damage: 1,
+        death_damage: 0,
+        radius: 500 * K,
+        mass: Some(1),
+        speed: 0,
+        flying: false,
+        deploy_ms: 0,
+        spawn_tick: 0,
+    });
+    let mut hash = SpatialHash::new(18_000 * K, 32_000 * K, 1000 * K).with_strict_circles(calib.circles_are_strict());
+    hash.rebuild(&ents);
+    let (mut out, mut nb) = (DamageBuffer::default(), Vec::new());
+    splash_passing_sq(&ents, &hash, Team::Blue, n(9000, 13000), 2000 * K, true, true, 10, 100, calib.crown_rounding, &mut out, &mut nb, None, None, false);
+    !out.hits.is_empty()
+}
+
 /// Plant: circle_edge_inside.
 #[test]
 fn a_unit_on_a_circles_edge_is_not_taken() {
     // How far inside the edge a unit must stand, at the least, to be taken.
-    let edge = |arm: CircleReach, golem: bool| (-3..=60).find(|short| lost(arm, golem, *short) > 0);
-    for golem in [true, false] {
-        assert_eq!((edge(CircleReach::Client16635Strict, golem), edge(CircleReach::EdgeTaken, golem)), (Some(1), Some(0)), "golem {golem}: the new arm and the old");
-    }
+    let spell = |arm: CircleReach| (-3..=60).find(|short| lost(arm, *short) > 0);
+    let splash = |arm: CircleReach| (-3..=60).find(|short| splashed(arm, *short));
+    let (new, old) = (CircleReach::Client16635Strict, CircleReach::EdgeTaken);
+    assert_eq!((spell(new), spell(old)), (Some(1), Some(0)), "a Fireball, the new arm and the old");
+    assert_eq!((splash(new), splash(old)), (Some(1), Some(0)), "a splash, the new arm and the old");
     assert_eq!(config().calib.circle_reach, CircleReach::Client16635Strict, "shipped");
 }
 

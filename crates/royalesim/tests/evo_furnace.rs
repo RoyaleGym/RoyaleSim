@@ -224,15 +224,14 @@ fn a_walking_furnaces_spirit_is_launched_from_its_point_before_the_move() {
         let (new, old) = (walking_launches(Client16635StartOfTick, kill), walking_launches(AfterTheMove, kill));
         for (a, b) in new.iter().zip(&old) {
             assert_eq!(a.1, b.1, "the Furnace's step on the launch's tick");
-            let gap = b.0 .1 - a.0 .1;
-            // the two spirits' own first steps differ by a few
-            assert!((gap - a.1).abs() <= 15, "killed at {kill}: {a:?} and {b:?}");
             if a.1 > 30 {
-                walked += 1;
+                // the points apart by that step; the two spirits' own first steps may differ, by a few or in whole
+                walked += usize::from((b.0 .1 - a.0 .1 - a.1).abs() <= 15);
                 break; // the battles part on it
             }
+            assert_eq!(a.0, b.0, "killed at {kill}: launched by a standing Furnace");
         }
     }
-    assert!(walked > 0, "no scene launched its first spirit from a walking Furnace");
+    assert!(walked > 0, "no spirit of a walking Furnace came down one of its steps apart");
     assert_eq!(config().calib.evo_furnace_launch_point, Client16635StartOfTick, "shipped");
 }
