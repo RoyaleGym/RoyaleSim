@@ -6420,6 +6420,25 @@
       "promotion_rules": "The test file (crates/royalesim/tests/idle_buff.rs) passes. The return is settled by a hit landing within a few ticks of a Super Knight's attack ending; the reach by an own troop and an own princess tower within 8000 of an idle Super Knight taking known hits.",
       "engine": "state.rs idle_buff_pass (end of Resolve: the return, entity.rs idle_back; the area, cast through spell.rs cast from CardDef::idle_area); combat.rs idle_on and damage_reduction_of (the own shape). card.rs idle_buff_of loads the block that tools/extract_cards.py idle_buff_block writes, and refuses every other shape and a row whose BuffWhenNotAttacking the file carries no reading of. Test: crates/royalesim/tests/idle_buff.rs. client16635_off_with_the_hit: state.rs idle_guard_visit, called from phase_attack_for (plant idle_buff_through_own_hit); tests/idle_buff.rs."
     },
+    "AFTER_HIT_BUFF_ON_MISS": {
+      "value": "client16635_none",
+      "candidates": ["counts", "client16635_none"],
+      "status": "measured",
+      "confidence": "HIGH for client16635_none on client 16.635: 11 of 11 recorded bites of Evo Bats that dealt nothing, their target far past reach or in a dash, were followed by no heal; every bite that landed healed, the farthest on a target 1,346 past reach. Shipped in RoyaleSim 0.1.73 for the tables of client 16.635 and newer. The Evo Skeletons' copy and the Evo Barbarians' rage read the same count in the reference engine; no recorded case of theirs was read.",
+      "provenance": "MEASURED on recorded 16.635 battles: the hitpoints of Evo Bats 10 and 20 ticks after each completed bite. In the reference engine, which replays those battles unit for unit, the count goes up when the target's hit points let the hit through.",
+      "meaning": "counts: each completed hit counts toward the unit's buff after hits. client16635_none: one whose target stands more than targeting.LOGIC_CANCEL_HIT_FROM_LONG_DISTANCE_RANGE past the attacker's reach, or is immune to damage in its dash, counts nothing: no heal, no rage, no copy. It acts on the tables of client 16.635 and newer (Calib::missed_hit_earns_none).",
+      "open": "A dash that begins on the tick of the hit itself is read as not yet begun.",
+      "engine": "state.rs evo_after_fire, combat.rs direct_hit_cancelled, selected by Calib::missed_hit_earns_none (plant missed_bite_heals); tests/evo_bats.rs."
+    },
+    "EVO_BARBARIAN_RAGE_LENGTH": {
+      "value": "client16635_tick_longer",
+      "candidates": ["from_the_hit", "client16635_tick_longer"],
+      "status": "measured",
+      "confidence": "MEDIUM-HIGH for client16635_tick_longer on client 16.635: two Evo Barbarians of two recorded battles, none against, and the reference engine. Shipped in RoyaleSim 0.1.73 for the tables of client 16.635 and newer.",
+      "provenance": "MEASURED on recorded 16.635 battles: an Evo Barbarian whose last hit fell on tick 2843 still stepped at its raged speed on 2943, where the engine's slowed on that tick. The reference engine applies the buff after every visit of the hit's tick and counts it down from the next.",
+      "meaning": "How long the rage the Evo Battle Ram's Barbarians give themselves on a hit lasts. from_the_hit: its BuffAfterHitsTime with the hit's tick counted. client16635_tick_longer: a tick more, so it is in force on every one of the 100 ticks after the hit. It acts on the tables of client 16.635 and newer (Calib::hit_rage_tick_longer).",
+      "engine": "state.rs evo_after_fire, selected by Calib::hit_rage_tick_longer (plant barbarian_rage_99); tests/evo_barbarians.rs."
+    },
     "WAITED_PRESS_CAST": {
       "value": "client_after_move",
       "candidates": ["status_start", "client_after_move"],

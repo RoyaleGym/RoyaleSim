@@ -2552,6 +2552,14 @@ pub struct Calib {
     /// SNAPSHOT_FORMAT 20; the default is the old arm, one_tick_short, what a battle saved before it ran.
     #[serde(default = "instant_hit_default")]
     pub instant_hit: InstantHit,
+    /// status.AFTER_HIT_BUFF_ON_MISS (whether a hit that dealt nothing earns a buff after hits, `evo_after_fire`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, counts, what a battle saved before it ran.
+    #[serde(default = "after_hit_buff_on_miss_default")]
+    pub after_hit_buff_on_miss: AfterHitBuffOnMiss,
+    /// status.EVO_BARBARIAN_RAGE_LENGTH (how long a rage after hits lasts, `evo_after_fire`). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, from_the_hit, what a battle saved before it ran.
+    #[serde(default = "evo_barbarian_rage_length_default")]
+    pub evo_barbarian_rage_length: EvoBarbarianRageLength,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2863,6 +2871,28 @@ impl Calib {
         let on = self.centre_lane_frame == CentreLaneFrame::Client16635LeastDxFirstCreated && self.first_tower_pick != FirstTowerPick::ClientSpawnLaneOwnFrame;
         #[cfg(clash_plant = "centre_tie_own_left")]
         let on = false; // PLANT (regression): the new arm still sends a red unit on the line to its own left.
+        on
+    }
+
+    /// Does a hit that deals nothing earn its unit no buff after hits (status.AFTER_HIT_BUFF_ON_MISS = client16635_none on a table of
+    /// client 16.635 or a newer one; `BattleState::evo_after_fire`)?
+    #[inline]
+    pub fn missed_hit_earns_none(&self) -> bool {
+        #[cfg(not(clash_plant = "missed_bite_heals"))]
+        let on = self.after_hit_buff_on_miss == AfterHitBuffOnMiss::Client16635None && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "missed_bite_heals")]
+        let on = false; // PLANT (regression): the new arm's missed bite still heals the bat.
+        on
+    }
+
+    /// Does a rage after hits last a tick longer than its time counted from the hit (status.EVO_BARBARIAN_RAGE_LENGTH =
+    /// client16635_tick_longer on a table of client 16.635 or a newer one; `BattleState::evo_after_fire`)?
+    #[inline]
+    pub fn hit_rage_tick_longer(&self) -> bool {
+        #[cfg(not(clash_plant = "barbarian_rage_99"))]
+        let on = self.evo_barbarian_rage_length == EvoBarbarianRageLength::Client16635TickLonger && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "barbarian_rage_99")]
+        let on = false; // PLANT (regression): the new arm's rage still ends a tick early.
         on
     }
 
@@ -4023,6 +4053,14 @@ fn sight_clip_behind_default() -> SightClipBehind {
 
 fn hit_started_flag_default() -> HitStartedFlag {
     HitStartedFlag::ProgressAlone
+}
+
+fn after_hit_buff_on_miss_default() -> AfterHitBuffOnMiss {
+    AfterHitBuffOnMiss::Counts
+}
+
+fn evo_barbarian_rage_length_default() -> EvoBarbarianRageLength {
+    EvoBarbarianRageLength::FromTheHit
 }
 
 fn instant_hit_default() -> InstantHit {
@@ -13805,6 +13843,28 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// status.AFTER_HIT_BUFF_ON_MISS -- whether a hit that dealt nothing counts toward a unit's buff after hits (card.rs `HitRageDef`,
+    /// `DuplicationDef`; state.rs `evo_after_fire`): the Evo Bats' heal, the Evo Barbarians' rage, the Evo Skeletons' copy.
+    AfterHitBuffOnMiss {
+        /// The engine's to RoyaleSim 0.1.72: every completed hit counts, whether it dealt anything or not.
+        Counts = "counts",
+        /// Client 16.635 (11 of 11 such bites of recorded Evo Bats, and the reference engine): a hit that deals nothing, its
+        /// target past the long-distance cancel or immune in a dash, counts for no buff after hits.
+        Client16635None = "client16635_none",
+    }
+);
+calib_enum!(
+    /// status.EVO_BARBARIAN_RAGE_LENGTH -- how long a rage after hits lasts (card.rs `HitRageDef` without a pulse; state.rs
+    /// `evo_after_fire`), as status.AFTER_HITS_HEAL_PULSE has it for a heal.
+    EvoBarbarianRageLength {
+        /// The engine's to RoyaleSim 0.1.72: the buff's time counts from the hit's own tick.
+        FromTheHit = "from_the_hit",
+        /// Client 16.635 (two recorded Evo Barbarians): from the tick after it, so a rage of 5,000 ms from a hit on h speeds the
+        /// unit on h + 1 to h + 100.
+        Client16635TickLonger = "client16635_tick_longer",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
@@ -14717,6 +14777,8 @@ impl Calib {
             attack_range_rule: pick(&v, &["targeting", "ATTACK_RANGE_RULE", "value"], AttackRangeRule::from_calibration_name)?,
             attack_cycle: pick(&v, &["combat", "ATTACK_CYCLE", "value"], AttackCycle::from_calibration_name)?,
             hit_started_flag: pick(&v, &["combat", "HIT_STARTED_FLAG", "value"], HitStartedFlag::from_calibration_name)?,
+            after_hit_buff_on_miss: pick(&v, &["status", "AFTER_HIT_BUFF_ON_MISS", "value"], AfterHitBuffOnMiss::from_calibration_name)?,
+            evo_barbarian_rage_length: pick(&v, &["status", "EVO_BARBARIAN_RAGE_LENGTH", "value"], EvoBarbarianRageLength::from_calibration_name)?,
             instant_hit: pick(&v, &["combat", "INSTANT_HIT", "value"], InstantHit::from_calibration_name)?,
             special_lost_target: pick(&v, &["combat", "SPECIAL_LOST_TARGET", "value"], SpecialLostTarget::from_calibration_name)?,
             hook_drag_aim: pick(&v, &["combat", "HOOK_DRAG_AIM", "value"], HookDragAim::from_calibration_name)?,
@@ -19699,6 +19761,13 @@ impl BattleState {
         let cards = self.cfg.cards.clone();
         let Some(evo) = cards.get(self.ents.card[i]).evo.as_ref() else { return };
         let id = self.ents.id_of(i);
+        // status.AFTER_HIT_BUFF_ON_MISS = client16635_none: a direct hit that deals nothing, cancelled for distance or on a unit its
+        // dash makes immune, earns no buff after hits (the heal or rage and the copy below).
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/WorldEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // (WorldEntity.countHit; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        let missed = self.cfg.calib.missed_hit_earns_none()
+            && cards.get(self.ents.card[i]).projectile.is_none()
+            && (combat::direct_hit_cancelled(&self.ents, &cards, &self.cfg.calib, i, hit) || self.ents.dash_immune(hit.index as usize, self.tick));
         // THE EVO GIANT'S COUNT (card.rs `RageAreasDef`): each hit once its rage has begun (OnHitTargetAction, run while
         // giant_evo_started_rage > 0).
         #[cfg(not(clash_plant = "evo_rage_hits_uncounted"))]
@@ -19793,7 +19862,7 @@ impl BattleState {
         }
         // The count starts at the unit's first hit: a death spawn is created by `materialise_released`, not through
         // `evo_created`, so the entry is made here, on whatever path made the unit.
-        if let Some(r) = evo.hit_rage {
+        if let Some(r) = evo.hit_rage.filter(|_| !missed) {
             let n = match self.evo.rages.iter_mut().find(|(m, _)| *m == id) {
                 Some((_, n)) => {
                     *n += 1;
@@ -19821,6 +19890,10 @@ impl BattleState {
                     0 // PLANT: a buff after hits never pulses.
                 };
                 let mut h = crate::status::BuffHit::plain(id, r.apply.buff, r.apply.time_ms, pulse);
+                // status.EVO_BARBARIAN_RAGE_LENGTH = client16635_tick_longer: a rage's time runs from the tick after the hit.
+                if pulse == 0 && self.cfg.calib.hit_rage_tick_longer() {
+                    h.time_ms += self.cfg.calib.tick_ms;
+                }
                 #[cfg(not(clash_plant = "hit_heal_a_period_out"))]
                 if pulse != 0 {
                     // status.AFTER_HITS_HEAL_PULSE = client16402_a_period_out: a whole HitFrequency out, the buff a tick
@@ -19841,7 +19914,7 @@ impl BattleState {
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
             }
         }
-        if let Some(d) = evo.duplication {
+        if let Some(d) = evo.duplication.filter(|_| !missed) {
             if let Some(&(_, g)) = self.evo.members.iter().find(|(m, _)| *m == id) {
                 let n = match self.evo.hits.iter_mut().find(|(k, _)| *k == g) {
                     Some((_, n)) => {
@@ -51523,6 +51596,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///       new state. A blob names the arm it ran.
 /// 20, unchanged, status.IDLE_BUFF = client16635_off_with_the_hit (RoyaleSim 0.1.73): an arm; under it entity.rs `idle_back` of a
 ///       unit whose idle buff is its own holds a state in place of a tick (IDLE_GUARD_*), saved and hashed as before.
+/// 20, unchanged, status.AFTER_HIT_BUFF_ON_MISS and status.EVO_BARBARIAN_RAGE_LENGTH (RoyaleSim 0.1.73): Calib gained
+///       after_hit_buff_on_miss and evo_barbarian_rage_length (serde default the old arms, counts and from_the_hit), no new state, so a
+///       blob saved before them deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arms.
 /// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
 ///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
 ///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
@@ -52245,6 +52321,10 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("drill_pending_line".into(), serde_json::to_value(DrillPendingLine::HitpointsAlone).map_err(|e| e.to_string())?);
     sh.insert("sight_clip_behind".into(), serde_json::to_value(SightClipBehind::TroopsOnly).map_err(|e| e.to_string())?);
     sh.insert("hit_started_flag".into(), serde_json::to_value(HitStartedFlag::ProgressAlone).map_err(|e| e.to_string())?);
+    // status.AFTER_HIT_BUFF_ON_MISS: a format-3 battle ran its old arm.
+    sh.insert("after_hit_buff_on_miss".into(), serde_json::to_value(AfterHitBuffOnMiss::Counts).map_err(|e| e.to_string())?);
+    // status.EVO_BARBARIAN_RAGE_LENGTH: a format-3 battle ran its old arm.
+    sh.insert("evo_barbarian_rage_length".into(), serde_json::to_value(EvoBarbarianRageLength::FromTheHit).map_err(|e| e.to_string())?);
     // combat.INSTANT_HIT: a format-3 battle ran its old arm.
     sh.insert("instant_hit".into(), serde_json::to_value(InstantHit::OneTickShort).map_err(|e| e.to_string())?);
     // combat.SPECIAL_LOST_TARGET: a format-3 battle ran its old arm.
