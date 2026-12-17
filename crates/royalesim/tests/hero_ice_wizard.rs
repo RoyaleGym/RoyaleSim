@@ -1631,15 +1631,16 @@ fn held_giants_first_area(arm: royalesim::state::EvoRageClock) -> u32 {
     s.press_ability_button(Team::Blue, 0).expect("the press");
     hit(&mut s, max);
     assert!(s.debug_set_hp(hero, 0), "the hero killed after the find");
-    let (mut seen, mut last) = (false, None);
+    let (mut seen, mut last) = (0, None);
     for _ in 0..250u32 {
-        hit(&mut s, if seen { max * 40 / 100 } else { max });
+        // under half once the cube's freeze holds him, 2 ticks after its first frame
+        hit(&mut s, if seen > 5 { max * 40 / 100 } else { max });
         let t = s.tick_count();
         let here = cube(&s).is_some();
-        if seen && !here && last.is_none() {
+        if seen > 0 && !here && last.is_none() {
             last = Some(t - 1);
         }
-        seen |= here;
+        seen += u32::from(here);
         if s.spells().iter().any(|x| x.team == Team::Red && x.card == form) {
             return t - last.expect("an area before the cube went");
         }

@@ -38,33 +38,19 @@ fn battle(circle: CircleReach, blast: DeathBlastCrownReach) -> BattleState {
 fn lost(circle: CircleReach, golem: bool, short: i32) -> i32 {
     // a tile's centre, where a spell lands as tapped, out of every blue tower's reach
     let at = n(9500, 20500);
-    let new = || battle(circle, DeathBlastCrownReach::Client16635SquareStrict);
-    let mut s = new();
+    let mut s = battle(circle, DeathBlastCrownReach::Client16635SquareStrict);
     let radius = match &card_stat(&s, "Fireball").spell.as_ref().expect("a spell").shape {
         royalesim::card::SpellShape::Projectile { hit: Some(h), .. } => h.radius,
         _ => panic!("the Fireball's shape"),
     };
     let radius = if golem { card_stat(&s, "Golem").death_damage_radius } else { radius };
     let p = Vec2::new(at.x + radius + card_stat(&s, "Knight").collision_radius - short * K, at.y);
-    let mut golem_id = None;
-    let before = if golem {
-        golem_id = Some(s.scenario_spawn_now(Team::Blue, "Golem", at, None).expect("the Golem"));
-        3
-    } else {
-        // the Fireball's flight, on a Knight that stands under it
-        let mut dry = new();
-        let k = dry.scenario_spawn_now(Team::Red, "Knight", at, None).expect("the Knight");
-        dry.spawn_unit(Team::Blue, "Fireball", at, None).expect("the Fireball");
-        let mut flight = 0;
-        while dry.entity(k).is_some_and(|e| e.hp == e.max_hp) {
-            assert!(dry.debug_set_pos(k, at) && flight < 200, "the Fireball never landed");
-            dry.tick();
-            flight += 1;
-        }
+    let golem_id = golem.then(|| s.scenario_spawn_now(Team::Blue, "Golem", at, None).expect("the Golem"));
+    if !golem {
         s.spawn_unit(Team::Blue, "Fireball", at, None).expect("the Fireball");
-        flight - 3
-    };
-    for _ in 0..before {
+    }
+    // The Fireball flies some 28 ticks: the Knight, put down 12 in, still deploys (20 ticks) as it lands.
+    for _ in 0..if golem { 3 } else { 12 } {
         if let Some(g) = golem_id {
             assert!(s.debug_set_pos(g, at));
         }
@@ -74,20 +60,24 @@ fn lost(circle: CircleReach, golem: bool, short: i32) -> i32 {
     if let Some(g) = golem_id {
         assert!(s.debug_set_pos(g, at) && s.debug_set_hp(g, 0));
     }
-    for _ in 0..5 {
+    for _ in 0..if golem { 5 } else { 30 } {
         assert!(s.debug_set_pos(k, p));
         s.tick();
+        let e = s.entity(k).expect("the Knight lives");
+        if e.hp < e.max_hp {
+            return e.max_hp - e.hp;
+        }
     }
-    s.entity(k).map_or(99_999, |e| e.max_hp - e.hp)
+    0
 }
 
 /// Plant: circle_edge_inside.
 #[test]
 fn a_unit_on_a_circles_edge_is_not_taken() {
-    for golem in [false, true] {
-        assert_eq!(lost(CircleReach::Client16635Strict, golem, 0), 0, "golem {golem}: exactly on the edge");
-        assert!(lost(CircleReach::Client16635Strict, golem, 1) > 0, "golem {golem}: one unit inside it");
-        assert!(lost(CircleReach::EdgeTaken, golem, 0) > 0, "golem {golem}: the old arm takes the edge");
+    // How far inside the edge a unit must stand, at the least, to be taken.
+    let edge = |arm: CircleReach, golem: bool| (-3..=60).find(|short| lost(arm, golem, *short) > 0);
+    for golem in [true, false] {
+        assert_eq!((edge(CircleReach::Client16635Strict, golem), edge(CircleReach::EdgeTaken, golem)), (Some(1), Some(0)), "golem {golem}: the new arm and the old");
     }
     assert_eq!(config().calib.circle_reach, CircleReach::Client16635Strict, "shipped");
 }

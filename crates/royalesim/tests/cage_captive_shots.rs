@@ -139,7 +139,8 @@ fn the_tower_holds_the_captive_through_the_tick_after_the_snap() {
 fn a_shot_already_flying_lands_on_the_tick_after_the_snap_and_on_none_after_it() {
     let on = |arm: CageCaptiveShots| {
         let mut lost = [0; 4]; // scenes with a loss on G + 16 .. G + 19
-        for j in 0..40 {
+        // she is put down with him in her reach already, so that her shots fall on every tick of her 20
+        for j in 40..80 {
             let (_, hps, held, g) = scene_with(arm, Some(j));
             assert_eq!((held[g + 17], held[g + 18]), (true, false), "{arm:?}, {j}: the tower's hold on G + 17 and G + 18");
             for (k, l) in lost.iter_mut().enumerate() {
