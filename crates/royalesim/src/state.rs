@@ -13720,7 +13720,8 @@ calib_enum!(
         ThrowerEachTick = "thrower_each_tick",
         /// Clients 16.635 and 17.456 (36 of 37 recorded drags to the unit): the aim is fixed as the hook takes the victim,
         /// on the line to the thrower short of him by DragMargin and both radii, each axis truncated; every step goes at
-        /// it, and the drag is over, with no step, once a step would reach it.
+        /// it, and the drag is over, with no step, once a step would reach it. A thrower a building pulls (8 of 8) goes at
+        /// the point his hook stopped on before it, until he is within both radii of that point.
         Client16635FixedAtLanding = "client16635_fixed_at_landing",
     }
 );
@@ -38595,7 +38596,19 @@ impl BattleState {
                 let (p, q) = (self.ents.pos[i], self.ents.pos[bi]);
                 let d = q.sub(p);
                 let len = isqrt(d.len2()) as i32;
-                let left = len - (sp.drag_margin + self.ents.radius[i] + self.ents.radius[bi]);
+                // combat.HOOK_DRAG_AIM = client16635_fixed_at_landing: whole steps at the point the hook stopped on, short of the
+                // building by less than its own step (`hook_aim`), until the thrower is within both radii of it; native, each axis
+                // truncated. PLANT (regression) hook_aim_follows, as below.
+                let to_hook = self.ents.hook_aim[i].filter(|_| self.cfg.calib.hook_aim_fixed() && cfg!(not(clash_plant = "hook_aim_follows"))).map(|(hx, hy)| {
+                    let (dx, dy) = (i64::from(hx - p.x.div_euclid(K)), i64::from(hy - p.y.div_euclid(K)));
+                    (dx, dy, isqrt(dx * dx + dy * dy))
+                });
+                let radii = self.ents.radius[i] + self.ents.radius[bi];
+                let left = match to_hook {
+                    Some((_, _, gap)) if gap <= i64::from(radii / K) => 0,
+                    Some(_) => HOOK_SELF_DRAG_STEP * K,
+                    None => len - (sp.drag_margin + radii),
+                };
                 if left <= 0 {
                     self.ents.hooked_by[i] = None;
                     self.end_special(i);
@@ -38603,7 +38616,13 @@ impl BattleState {
                     continue;
                 }
                 let step = (HOOK_SELF_DRAG_STEP * K).min(left);
-                let np = Vec2::new(p.x + ((d.x as i64) * (step as i64) / (len as i64)) as i32, p.y + ((d.y as i64) * (step as i64) / (len as i64)) as i32);
+                let np = match to_hook {
+                    Some((dx, dy, gap)) => {
+                        let part = |v: i64| (v * i64::from(HOOK_SELF_DRAG_STEP) / gap) as i32 * K;
+                        Vec2::new(p.x + part(dx), p.y + part(dy))
+                    }
+                    None => Vec2::new(p.x + ((d.x as i64) * (step as i64) / (len as i64)) as i32, p.y + ((d.y as i64) * (step as i64) / (len as i64)) as i32),
+                };
                 self.ents.pos[i] = Vec2::new(np.x.clamp(0, width), np.y.clamp(0, height));
                 moved = true;
                 continue;
@@ -40062,6 +40081,9 @@ impl BattleState {
             // tick (`step_hook_drags`); the thrower is held by the building it hooked.
             if pulls_self(&self.ents, &self.cfg.calib, vi) {
                 self.ents.hooked_by[bi] = Some(v);
+                // combat.HOOK_DRAG_AIM = client16635_fixed_at_landing: to where the hook stopped.
+                let k = crate::fixed::SUBTILE_PER_MILLITILE;
+                self.ents.hook_aim[bi] = self.cfg.calib.hook_aim_fixed().then(|| (hook_at.x.div_euclid(k), hook_at.y.div_euclid(k)));
                 continue;
             }
             #[cfg(not(clash_plant = "hook_drag_unread"))]

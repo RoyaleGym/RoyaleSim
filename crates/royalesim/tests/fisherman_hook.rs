@@ -5,12 +5,14 @@
 //! THE LAWS, read on recorded 16.635 and 17.456 battles. The drag (36 of 37 recorded drags to the unit): as the hook takes the
 //! victim at P0, v the thrower less P0 and L the integer root of v.v, the aim is P0 + v x (L - 200 - both radii) / L, each axis
 //! truncated, and stays; on each later tick r, the integer root of the distance to it, at most the step ends the drag with no
-//! move, else the victim moves (aim - p) x step / r, each axis truncated. The lost target (11 of 11), L the first frame without
+//! move, else the victim moves (aim - p) x step / r, each axis truncated. A hook that takes a building stops where it stood before
+//! its last step, and pulls the Fisherman there, 450 a tick, until he is within both radii of it. The lost target (11 of 11), L the first frame without
 //! it: a hook in flight holds him through L + 1 and he takes his next target on L + 2; still winding up, on L + 1. On the tick he
 //! takes one inside the hook's band he does not step, and the new wind-up starts.
 //!
 //! WHAT IS PINNED:
-//!   1. every point of a Knight's drag from some 5,200 off, by the law worked here; thrower_each_tick takes another track;
+//!   1. every point of a Knight's drag from some 5,200 off, and of the Fisherman's own way to a Cannon, by the law worked here;
+//!      thrower_each_tick takes another track;
 //!   2. the target gone in the wind-up: the Fisherman holds the second Knight, in the band, on L + 1 and stands from L on; under
 //!      takes_at_once he steps;
 //!   3. the target gone with the hook in flight: none on L + 1, the second Knight on L + 2, standing throughout;
@@ -117,6 +119,61 @@ fn a_hooked_knight_is_pulled_to_the_point_fixed_at_the_catch() {
         assert!(got.len() > 4, "the scene drifted: a short drag: {got:?}");
         assert_eq!(got, law(got[0], ME), "client16635_fixed_at_landing from {from:?}");
         apart += usize::from(drag(OLD_AIM, from).0 != got);
+    }
+    assert!(apart > 0, "vacuous: thrower_each_tick takes the same four tracks");
+}
+
+/// The Fisherman's points from the tick his hook takes a red Cannon on `to`, and the point the hook stood on before that tick.
+fn pulled(aim: HookDragAim, to: P) -> (Vec<P>, P) {
+    let (mut s, f) = battle(aim, LOST, ME);
+    let cannon = s.scenario_spawn_now(Team::Red, "Cannon", n(to), None).expect("the Cannon");
+    let mut hook: Option<P> = None;
+    let mut out = Vec::new();
+    for _ in 0..120 {
+        if hook.is_none() {
+            assert!(s.debug_set_pos(f, n(ME)));
+        }
+        let top = s.entity(f).expect("him").max_hp;
+        assert!(s.debug_set_hp(f, top));
+        // His hook is the one shot at the Cannon.
+        let flying = s.projectiles().iter().find(|p| p.target == cannon).map(|p| (p.pos.x.div_euclid(K), p.pos.y.div_euclid(K)));
+        s.tick();
+        if out.is_empty() {
+            if let (Some(h), false) = (flying, s.projectiles().iter().any(|p| p.target == cannon)) {
+                hook = Some(h);
+                out.push(at(&s, f));
+            }
+        } else {
+            let p = at(&s, f);
+            if p == *out.last().expect("a point") {
+                return (out, hook.expect("the hook's last point"));
+            }
+            out.push(p);
+        }
+    }
+    panic!("the scene drifted: no pull, or no end to it: {out:?}");
+}
+
+/// (1) Plant: hook_aim_follows.
+#[test]
+fn a_fisherman_is_pulled_to_where_his_hook_took_the_cannon() {
+    let mut apart = 0;
+    for to in [(10300, 13600), (7100, 13300), (11800, 12700), (9000, 13900)] {
+        let (got, h) = pulled(AIM, to);
+        // 450 a tick at the hook until he is within his radius and the Cannon's of it.
+        let (mut want, (mut x, mut y)) = (vec![ME], (i64::from(ME.0), i64::from(ME.1)));
+        loop {
+            let (dx, dy) = (i64::from(h.0) - x, i64::from(h.1) - y);
+            let gap = isqrt(dx * dx + dy * dy);
+            if gap <= 500 + 600 {
+                break;
+            }
+            (x, y) = (x + dx * 450 / gap, y + dy * 450 / gap);
+            want.push((x as i32, y as i32));
+        }
+        assert!(want.len() > 4, "the scene drifted: a short pull: {want:?}");
+        assert_eq!(got, want, "client16635_fixed_at_landing to {to:?}, the hook on {h:?}");
+        apart += usize::from(pulled(OLD_AIM, to).0 != got);
     }
     assert!(apart > 0, "vacuous: thrower_each_tick takes the same four tracks");
 }

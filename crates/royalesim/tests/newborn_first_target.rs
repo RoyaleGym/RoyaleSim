@@ -190,8 +190,9 @@ fn a_clone_on_the_tick_the_ram_breaks_the_hut_copies_no_ram() {
         let (_, broke, none) = broken_hut_cloned(table, arm, None);
         assert_eq!(none, 0, "{arm:?}: no Ram without a Clone");
         // The last cast whose copy stands after the break is made the tick before it; every later one finds the Ram dead.
-        let after: Vec<usize> = (0..=broke).map(|c| broken_hut_cloned(table, arm, Some(c))).filter(|r| r.1 == broke).map(|r| r.2).collect();
-        let last = after.iter().rposition(|n| *n > 0).unwrap_or_else(|| panic!("vacuous: {arm:?}: no Clone copied the Ram: {after:?}"));
+        let all: Vec<(usize, usize)> = (0..=broke).map(|c| broken_hut_cloned(table, arm, Some(c))).map(|r| (r.1, r.2)).collect();
+        let after: Vec<usize> = all.iter().filter(|r| r.0 == broke).map(|r| r.1).collect();
+        let last = after.iter().rposition(|n| *n > 0).unwrap_or_else(|| panic!("vacuous: {arm:?}: no Clone copied the Ram: broken on {broke}; per cast (broken on, Rams) {all:?}"));
         assert!(after[last..].len() > 1, "{arm:?}: a Clone on the break's own tick copied the dead Ram: {after:?}");
         if arm == NewbornFirstTarget::Client15535TickSurvivors {
             let new: Vec<usize> = (0..=broke).map(|c| broken_hut_cloned(table, NewbornFirstTarget::Client172612006KamikazeSeen, Some(c))).filter(|r| r.1 == broke).map(|r| r.2).collect();

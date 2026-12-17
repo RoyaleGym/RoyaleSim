@@ -84,23 +84,27 @@ fn hold(s: &mut BattleState, id: EntityId, p: (i32, i32)) {
     assert!(s.debug_set_pos(id, n(p)) && s.debug_set_hp(id, top));
 }
 
-/// The Knight's frames from the Golem's death on.
-fn thrown(arm: PostKillWaitClock) -> Vec<Frame> {
+/// The Knight's frames from the Golem's death on, and a red Knight held in his sight all along, farther than the Golem.
+fn thrown(arm: PostKillWaitClock) -> (Vec<Frame>, EntityId) {
     let mut s = battle(arm, CastEndsWait::Client16635Cleared);
     let (k_at, g_at) = ((9000, 12000), (9000, 14200));
     let knight = s.scenario_spawn_now(Team::Blue, "Knight", n(k_at), None).expect("the Knight");
     let golem = s.scenario_spawn_now(Team::Red, "Golem", n(g_at), None).expect("the Golem");
+    let o_at = (13500, 11000);
+    let other = s.scenario_spawn_now(Team::Red, "Knight", n(o_at), None).expect("the red Knight");
     for _ in 0..200 {
         hold(&mut s, knight, k_at);
+        hold(&mut s, other, o_at);
         assert!(s.debug_set_pos(golem, n(g_at)) && s.debug_set_hp(golem, 1));
         s.tick();
         if s.entity(golem).is_none() {
             let mut out = vec![frame(&s, knight)];
             for _ in 0..8 {
+                hold(&mut s, other, o_at);
                 s.tick();
                 out.push(frame(&s, knight));
             }
-            return out;
+            return (out, other);
         }
     }
     panic!("the scene drifted: the Knight never killed the Golem");
@@ -109,14 +113,14 @@ fn thrown(arm: PostKillWaitClock) -> Vec<Frame> {
 /// (1) Plant: wait_ended_by_knock.
 #[test]
 fn a_knight_thrown_by_the_golem_he_killed_holds_his_progress_through_the_wait() {
-    let f = thrown(NEW);
+    let (f, other) = thrown(NEW);
     let p = f[0].ms;
     assert!(p > 0, "client16635_visits_from_removal: the knock dropped the swing: {f:?}");
     assert!(f[..5].iter().all(|x| x.ms == p && x.target.is_none()), "L .. L + 4 hold {p} and no target: {f:?}");
     assert!(f[2..6].iter().all(|x| x.at != f[0].at), "the scene drifted: the death blow did not throw him: {f:?}");
     assert!(f[5].ms == 0 && f[5].target.is_none(), "L + 5 reads 0: {f:?}");
-    assert!(f[6].target.is_some(), "L + 6 holds the next target: {f:?}");
-    assert_eq!(thrown(OLD)[0].ms, 0, "from_the_find: the knock's tick reads 0");
+    assert_eq!(f[6].target, Some(other), "L + 6 holds the next target: {f:?}");
+    assert_eq!(thrown(OLD).0[1].ms, 0, "from_the_find: the knock's tick reads 0");
 }
 
 /// The Musketeer's frames from the Guard's death on, his shield at `shield` while her shot flies; and the next enemy.
