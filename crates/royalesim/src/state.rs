@@ -48179,10 +48179,12 @@ impl BattleState {
     }
 
     /// DEBUG / TEST: the attack selector's entry for entity `id`'s swing under way (card.rs `AttackSelectDef`: 0 the
-    /// projectile, 1 the melee entry), or None when the entity is gone or its card carries no selector.
+    /// projectile, 1 the melee entry; `FarShotDef`: 1 the far arrow), or None when the entity is gone or its card carries no
+    /// selector.
     pub fn attack_entry(&self, id: EntityId) -> Option<u8> {
         let i = id.index as usize;
-        (self.ents.is_alive(id) && self.cfg.cards.get(self.ents.card[i]).attack_select.is_some()).then(|| self.ents.attack_seq[i])
+        let selects = |c: &crate::card::CardDef| c.attack_select.is_some() || c.evo.as_ref().is_some_and(|v| v.far_shot.is_some());
+        (self.ents.is_alive(id) && selects(self.cfg.cards.get(self.ents.card[i]))).then(|| self.ents.attack_seq[i])
     }
 
     // -----------------------------------------------------------------------

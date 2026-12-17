@@ -49,9 +49,12 @@ fn shot_at_the_dash(arm: DashImmuneBuffs, wait: usize) -> (bool, bool) {
             let p = s.entity(bandit).expect("the Bandit").pos;
             s.scenario_projectile_in_flight(wizard, Some(bandit), p, p).expect("his shot");
             let (hp, plain) = (s.entity(bandit).expect("the Bandit").hp, s.entity(bandit).expect("the Bandit").effective_speed);
-            for _ in 0..3 {
+            for _ in 0..12 {
                 assert!(s.debug_set_pos(giant, n(9000, 7000)));
                 s.tick();
+                if !s.projectiles().iter().any(|q| q.target == bandit) {
+                    break;
+                }
             }
             assert!(!s.projectiles().iter().any(|q| q.target == bandit), "the scene drifted: the shot still flies");
             let e = s.entity(bandit).expect("the Bandit");

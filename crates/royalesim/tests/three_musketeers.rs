@@ -310,12 +310,12 @@ fn entry_after_a_switch(arm: AttackSelectMoment) -> Option<u8> {
     let mut s = BattleState::new(0, cfg);
     past_deploy_lockout(&mut s);
     let m = s.scenario_spawn_now(Team::Blue, CARD, at(MUSKETEER_AT), None).expect("set the musketeer down");
-    let far = s.scenario_spawn_now(Team::Red, "Giant", at((9000, 16000)), None).expect("the far Giant");
+    let far = s.scenario_spawn_now(Team::Red, "Giant", at((9000, 17500)), None).expect("the far Giant");
     let near = s.scenario_spawn_now(Team::Red, "Giant", at((17000, 30000)), None).expect("the other Giant");
     let (mut begun, mut entry) = (0, None);
     for _ in 0..80 {
         let switched = begun >= 4;
-        let (f, b) = if switched { ((1000, 30000), (9000, 13000)) } else { ((9000, 16000), (17000, 30000)) };
+        let (f, b) = if switched { ((1000, 30000), (9000, 13000)) } else { ((9000, 17500), (17000, 30000)) };
         assert!(s.debug_set_pos(m, at(MUSKETEER_AT)) && s.debug_set_pos(far, at(f)) && s.debug_set_pos(near, at(b)));
         s.tick();
         let e = s.entity(m).expect("the musketeer");

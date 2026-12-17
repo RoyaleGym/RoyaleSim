@@ -1671,10 +1671,11 @@ fn under_client16402_guard_charge_unheld_a_zap_in_his_guards_charge_does_not_hol
     assert!((a + 5..=a + 8).any(|k| row(&c, k).1 > 0), "a Zap after the charge holds the guard: {c:?}");
 }
 
-/// Since parity r83 (client16402_guard_charge_unheld from parity r82).
+/// Since RoyaleSim 0.1.73; client16402_guard_charge_unslowed, from parity r83, still on the older tables.
 #[test]
-fn the_shipped_dash_immune_buffs_is_client16402_guard_charge_unslowed() {
-    assert_eq!(royalesim::state::Calib::shipped().dash_immune_buffs, DashImmuneBuffs::Client16402GuardChargeUnslowed);
+fn the_shipped_dash_immune_buffs_is_client16635_every_dasher_unbuffed() {
+    assert_eq!(royalesim::state::Calib::shipped().dash_immune_buffs, DashImmuneBuffs::Client16635EveryDasherUnbuffed);
+    assert_eq!(BattleState::new(0, config()).config().calib.dash_immune_buffs, DashImmuneBuffs::Client16402GuardChargeUnslowed);
 }
 
 /// Under combat.PRESS_LOAD_TIMER = `arm` on the 16.635 table: he shoots at a red Golem held 5000 ahead and presses his guard on
