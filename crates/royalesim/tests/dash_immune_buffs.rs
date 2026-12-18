@@ -76,9 +76,9 @@ fn shot_at_the_dash(arm: DashImmuneBuffs, wait: usize) -> (bool, bool) {
     panic!("the scene drifted: the Bandit never dashed");
 }
 
-/// Her own side's Rage cast on her point `wait` ticks after her dash began: does she carry a buff on the first tick she stands
-/// again?
-fn raged_through_the_dash(arm: DashImmuneBuffs, wait: usize) -> bool {
+/// Her own side's Rage cast on (9000, 10500), across her dash's path, `cast` ticks after she is put down (its bottle lands 500 ms
+/// later): does she carry a buff on the first tick she stands again after her dash?
+fn raged_through_the_dash(arm: DashImmuneBuffs, cast: usize) -> bool {
     let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
     cfg.calib.dash_immune_buffs = arm;
     let mut s = BattleState::new(3, cfg);
@@ -90,34 +90,31 @@ fn raged_through_the_dash(arm: DashImmuneBuffs, wait: usize) -> bool {
     let giant = s.scenario_spawn_now(Team::Blue, "Giant", n(9000, 7000), None).expect("a Giant to dash at");
     let bandit = s.scenario_spawn_now(Team::Red, "Assassin", n(9000, 12800), None).expect("the Bandit");
     let mut at = s.entity(bandit).expect("the Bandit").pos;
-    let mut dashing = None;
-    for _ in 0..120 {
+    let mut dashing = false;
+    for k in 0..160 {
         assert!(s.debug_set_pos(giant, n(9000, 7000)));
-        if dashing == Some(wait) {
-            s.spawn_unit(Team::Red, "Rage", at, None).expect("her side's Rage");
+        if k == cast {
+            s.spawn_unit(Team::Red, "Rage", n(9000, 10500), None).expect("her side's Rage");
         }
         s.tick();
         let p = s.entity(bandit).expect("the Bandit").pos;
         let moved = (at.y - p.y).abs() > 400 * K;
-        dashing = match dashing {
-            Some(k) if !moved => {
-                assert!(k > wait, "the scene drifted: the dash ended before the Rage was cast");
-                return s.entity(bandit).expect("the Bandit").buffs.iter().any(|b| b.id != 0);
-            }
-            Some(k) => Some(k + 1),
-            None if moved => Some(0),
-            None => None,
-        };
+        if dashing && !moved {
+            return s.entity(bandit).expect("the Bandit").buffs.iter().any(|b| b.id != 0);
+        }
+        dashing |= moved;
         at = p;
     }
     panic!("the scene drifted: the Bandit never dashed");
 }
 
-/// The new arm leaves an own side's buff alone. Plant: own_buff_dropped_on_dash.
+/// The new arm leaves an own side's buff alone: a Rage whose pulses fall in her dash alone rages her, where
+/// client16402_area_buffs_unslowed drops them; one that met her before the dash rages her under both. Plant: own_buff_dropped_on_dash.
 #[test]
 fn her_own_sides_rage_lands_on_a_dashing_bandit() {
-    assert!(raged_through_the_dash(NEW, 0), "client16635_every_dasher_unbuffed: her Rage lands in the dash");
-    assert!(!raged_through_the_dash(DashImmuneBuffs::Client16402AreaBuffsUnslowed, 0), "client16402_area_buffs_unslowed: no area buff in the dash");
+    let runs: Vec<(bool, bool)> = (0..40).map(|c| (raged_through_the_dash(NEW, c), raged_through_the_dash(DashImmuneBuffs::Client16402AreaBuffsUnslowed, c))).collect();
+    assert!(runs.iter().all(|(new, old)| *new || !*old), "what rages her under the old arm rages her under the new: {runs:?}");
+    assert!(runs.iter().any(|(new, old)| *new && !*old), "client16635_every_dasher_unbuffed: a Rage met only in the dash rages her: {runs:?}");
 }
 
 /// Plant: dashing_bandit_slowed.

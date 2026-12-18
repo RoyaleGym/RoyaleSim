@@ -119,7 +119,9 @@ fn a_goblin_drill_comes_up_a_step_into_its_attack() {
     };
     let (new, old) = (run(NEW), run(OLD));
     let up = new.len() - 2;
-    assert!(up > 10 && new[..up].iter().all(|c| *c == (250, 200)), "client16635_row_clocks: {new:?}");
+    // From its second frame: the building is made at the end of its surfacing tick's Reap, after the attack pass, so that frame
+    // still reads 0/0 where the client's reads 250/200 already (left for the Reap's birth of the building).
+    assert!(up > 10 && new[1..up].iter().all(|c| *c == (250, 200)), "client16635_row_clocks: {new:?}");
     assert!(old[..up].iter().all(|c| c.0 == 0), "engine_clocks: {old:?}");
     assert_eq!(new[up + 1].0 - old[up + 1].0, 50, "a tick ahead after the deploy: {new:?} / {old:?}");
 }

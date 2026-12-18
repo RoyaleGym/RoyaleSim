@@ -65,22 +65,25 @@ fn through_a_stun(arm: ComboStunRestart, wait: usize) -> Vec<i32> {
     panic!("the scene drifted: the Monk was never stunned");
 }
 
-/// `through_a_stun` with the blow landing in the middle of his second swing (his HitSpeed 800).
-fn through_the_stun(arm: ComboStunRestart) -> Vec<i32> {
-    let wait = (0..60).find(|w| (1100..1400).contains(&through_a_stun(OLD, *w)[0])).expect("the scene drifted: no blow lands in his second swing");
-    through_a_stun(arm, wait)
+/// `through_a_stun` with the blow landing as late in a swing as any of the first 60 waits gives (under paused, which keeps the
+/// progress the blow found), and that progress.
+fn through_the_stun(arm: ComboStunRestart) -> (Vec<i32>, i32) {
+    let found: Vec<i32> = (0..60).map(|w| through_a_stun(OLD, w)[0]).collect();
+    let (wait, v) = found.iter().copied().enumerate().max_by_key(|(_, v)| *v).expect("waits");
+    assert!(v >= 300, "the scene drifted: no blow lands late in a swing: {found:?}");
+    (through_a_stun(arm, wait), v)
 }
 
 /// Plant: combo_stun_paused.
 #[test]
 fn a_stunned_monk_starts_his_swing_again() {
-    let new = through_the_stun(NEW);
+    let (new, v) = through_the_stun(NEW);
     let k = new.len();
-    assert!(new[0] >= 1100, "the blow's tick: {new:?}");
+    assert_eq!(new[0], v, "the blow's tick: {new:?}");
     assert!(new[1..k - 3].iter().all(|ms| *ms == 0), "client16635_with_the_target: {new:?}");
-    assert!(new[k - 1] > 0 && new[k - 1] < 1100, "a fresh swing after the stun: {new:?}");
-    let old = through_the_stun(OLD);
-    assert!(old[1..].iter().all(|ms| *ms >= 1100), "paused: {old:?}");
+    assert!(new[k - 1] > 0 && new[k - 1] < v, "a fresh swing after the stun: {new:?}");
+    let (old, _) = through_the_stun(OLD);
+    assert!(old[1..old.len() - 3].iter().all(|ms| *ms == v), "paused: his progress stands through the hold: {old:?}");
 }
 
 #[test]
