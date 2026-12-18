@@ -34832,8 +34832,16 @@ impl BattleState {
             if only.is_none() {
                 self.warps.push_tags.retain(|t| t.1 + 1 == tick && self.ents.is_alive(t.0));
                 let last = std::mem::take(&mut self.warps.push_tags);
-                for (i, t) in tags.iter().enumerate().filter(|(_, t)| t.0 || t.1) {
-                    self.warps.push_tags.push((self.ents.id_of(i), tick, t.0, t.1));
+                // A buff row of the card table carries one of the two tags and outlasts its buff; the engine's own rows that stand
+                // for an ability's NO_MOVE tags carry both (the Monk's stay, a root) and end with it: recorded on client 16.635,
+                // the Monk is first pushed on the tick after his stay, as under the old arm.
+                let buffs = &self.cfg.cards.buffs;
+                for (i, _) in tags.iter().enumerate().filter(|(_, t)| t.0 || t.1) {
+                    let rows = self.ents.buffs_of(buffs, i).filter(|b| !(b.no_pushed_by_ally && b.no_pushed_by_enemy));
+                    let (ally, enemy) = rows.fold((false, false), |(a, e), b| (a || b.no_pushed_by_ally, e || b.no_pushed_by_enemy));
+                    if ally || enemy {
+                        self.warps.push_tags.push((self.ents.id_of(i), tick, ally, enemy));
+                    }
                 }
                 for (id, _, ally, enemy) in last {
                     let t = &mut tags[id.index as usize];
