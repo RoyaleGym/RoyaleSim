@@ -6729,6 +6729,17 @@
       "promotion_rules": "client16635_stun SHIPS for clients 16.402 and 16.635 since parity r102 (2026-11-29). Before: The test file passes. Score client16635_stun by override on il-mg-16635 (the 23 Evo Tesla battles). Registered prediction: 9d3b9433 (t2695, the Tesla gone early in the engine to the Cannon's kept shots) and e40efdc4 (t4213) move later; no battle earlier.",
       "engine": "state.rs `ring_pass` (`land_stun` after `land_buff` for a full-stop stop; the load timer's tick under client16635_load_runs_on_landing), selected by Calib::ring_stop_landing, kept at client16635_stun on older tables by Calib::older_tables_keep_their_area_arms; tests/ring_stop_landing.rs (plants ring_stop_buff_only, ring_stops_load_at_once)."
     },
+    "DELEVEL_PULSE_AGE": {
+      "value": "client16635_after_the_moves",
+      "status": "measured",
+      "candidates": ["start_of_tick", "client16635_after_the_moves"],
+      "confidence": "HIGH on client 16.635: 50 of 57 recorded Evo Electro Giant pulses took units on other ticks than the engine's start-of-tick reading (3b748eff t2790, c0739445 t1958, a1d5db18 t4186, 12ba043b t2489); the pulse made on M reaches 6000 x 50 n / 550 on M + n, on the points after that tick's moves; after a hold the engine's tick was right 10 of 10, its clock a tick later than without one.",
+      "provenance": "Recorded battles of client 16.635.",
+      "meaning": "start_of_tick: at the Target phase's start, on start-of-tick points, a pulse made on M is (n - 1) x 50 ms old on M + n; the Giant's clock stands while he is held. client16635_after_the_moves: in the Move phase after the move pass (and the Evo Battle Ram's push), on the points it left, n x 50 ms old; the clock stands while he is held and one tick more after.",
+      "open": "The Evo Tesla's ring keeps its own reading (107 of 110 agree). Client 17.456 plays the same content; not read there.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `pulse_pass` (the clock, EvoBoard::pulse_holds) and `pulse_take`, selected by Calib::delevel_pulse_age; tests/evo_electro_giant.rs (plant pulse_a_tick_late)."
+    },
     "LIFT_DESCENT_STEP": {
       "value": "client16635_goal_cell_step",
       "status": "measured",

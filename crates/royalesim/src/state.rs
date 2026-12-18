@@ -785,6 +785,10 @@ pub struct Calib {
     /// saved before it ran.
     #[serde(default = "wind_end_default")]
     pub wind_end: WindEnd,
+    /// status.DELEVEL_PULSE_AGE (state.rs `pulse_pass`, `pulse_take`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle
+    /// saved before it ran.
+    #[serde(default = "delevel_pulse_age_default")]
+    pub delevel_pulse_age: DelevelPulseAge,
     /// status.DAMAGE_REDUCTION_PASSES (state.rs `buff_pulse_pass`, spell.rs `reduce_at_writer`). Added after SNAPSHOT_FORMAT 20; the default is the
     /// old arm, what a battle saved before it ran.
     #[serde(default = "damage_reduction_passes_default")]
@@ -2972,6 +2976,7 @@ impl Calib {
         keep(&mut self.capture_release_spread, CaptureReleaseSpread::Client16635None, CaptureReleaseSpread::PairApart150);
         keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
+        keep(&mut self.delevel_pulse_age, DelevelPulseAge::Client16635AfterTheMoves, DelevelPulseAge::StartOfTick);
         keep(&mut self.damage_reduction_passes, DamageReductionPasses::Client16635TwiceForAreasAndBuffs, DamageReductionPasses::Once);
         keep(&mut self.warp_drops_shots, WarpDropsShots::Client16635FirstStep, WarpDropsShots::Kept);
         keep(&mut self.ram_push_foot, RamPushFoot::Client16635FromPushCentre, RamPushFoot::RamLine);
@@ -3989,6 +3994,10 @@ fn capture_on_strike_default() -> CaptureOnStrike {
 
 fn wind_end_default() -> WindEnd {
     WindEnd::SpanAlone
+}
+
+fn delevel_pulse_age_default() -> DelevelPulseAge {
+    DelevelPulseAge::StartOfTick
 }
 
 fn damage_reduction_passes_default() -> DamageReductionPasses {
@@ -12875,6 +12884,18 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// status.DELEVEL_PULSE_AGE -- when an Evo Electro Giant's pulse takes and how old it is then (state.rs `pulse_pass`, `pulse_take`)
+    DelevelPulseAge {
+        /// The engine's: the pulse takes at the Target phase's start on start-of-tick points, (n - 1) x 50 ms old on its making + n; a hold stops the
+        /// Giant's clock for the held ticks alone.
+        StartOfTick = "start_of_tick",
+        /// Client 16.635 (recorded battles: 50 of 57 pulses' takes wrong under start_of_tick, 10 of 10 after a hold right): the pulse takes after the
+        /// move pass on the points it left, n x 50 ms old on its making + n; a hold costs the Giant's clock one tick more, its first free one. On the
+        /// tables of clients before 16.635 it plays as start_of_tick.
+        Client16635AfterTheMoves = "client16635_after_the_moves",
+    }
+);
+calib_enum!(
     /// spells.WIND_END -- the last update an Evo Baby Dragon's wind hands out its buffs on (state.rs `wind_pass`)
     WindEnd {
         /// The engine's: the last one within its span, the 2000 ms after its dragon's death or its own 6000.
@@ -14647,6 +14668,7 @@ impl Calib {
             capture_release_spread: pick(&v, &["spells", "CAPTURE_RELEASE_SPREAD", "value"], CaptureReleaseSpread::from_calibration_name)?,
             capture_on_strike: pick(&v, &["spells", "CAPTURE_ON_STRIKE", "value"], CaptureOnStrike::from_calibration_name)?,
             wind_end: pick(&v, &["spells", "WIND_END", "value"], WindEnd::from_calibration_name)?,
+            delevel_pulse_age: pick(&v, &["status", "DELEVEL_PULSE_AGE", "value"], DelevelPulseAge::from_calibration_name)?,
             damage_reduction_passes: pick(&v, &["status", "DAMAGE_REDUCTION_PASSES", "value"], DamageReductionPasses::from_calibration_name)?,
             warp_drops_shots: pick(&v, &["combat", "WARP_DROPS_SHOTS", "value"], WarpDropsShots::from_calibration_name)?,
             ram_push_foot: pick(&v, &["knockback", "RAM_PUSH_FOOT", "value"], RamPushFoot::from_calibration_name)?,
@@ -15896,6 +15918,11 @@ pub struct EvoBoard {
     /// under that arm alone; absent in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hold_lags: Vec<(EntityId, u32)>,
+    /// status.DELEVEL_PULSE_AGE = client16635_after_the_moves: each Evo Electro Giant held on the last tick his pulse
+    /// clock read (`pulse_pass`), whose clock stands one tick more once he is free. Written under that arm alone; absent in
+    /// older snapshots, and hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pulse_holds: Vec<EntityId>,
     /// Each Evo Princess's count of volleys (card.rs `FreezeVolleyDef`, `evo_after_fire`). `default` so a battle saved
     /// before it still loads; hashed only when not empty.
     #[serde(default)]
@@ -16233,6 +16260,7 @@ impl EvoBoard {
             && self.freed.is_empty()
             && self.spawn_gates.is_empty()
             && self.hold_lags.is_empty()
+            && self.pulse_holds.is_empty()
             && self.volleys.is_empty()
             && self.nets.is_empty()
             && self.poisons.is_empty()
@@ -31907,16 +31935,28 @@ impl BattleState {
     /// Read off the table, not measured (Oracle request 27): whether the clock runs through his deploy, the ring after
     /// his death, a 0-damage hit's side effects (a king tower woken, a ghost's first hit).
     fn pulse_pass(&mut self) {
-        use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let (tick, tick_ms) = (self.tick, self.cfg.calib.tick_ms.max(1));
         let cards = self.cfg.cards.clone();
         let def = |card: u16| cards.get(card).evo.as_ref().and_then(|v| v.delevel_pulse);
+        let after_moves = self.pulse_after_the_moves();
         let mut clocks = std::mem::take(&mut self.evo.pulse_clocks);
         clocks.retain(|(id, _)| self.ents.is_alive(*id));
+        if after_moves {
+            let ents = &self.ents;
+            self.evo.pulse_holds.retain(|g| ents.is_alive(*g));
+        }
         for (id, left) in clocks.iter_mut() {
             let i = id.index as usize;
             let Some(d) = def(self.ents.card[i]) else { continue };
             if self.ents.held(&cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun) {
+                if after_moves && !self.evo.pulse_holds.contains(id) {
+                    self.evo.pulse_holds.push(*id);
+                }
+                continue;
+            }
+            // status.DELEVEL_PULSE_AGE = client16635_after_the_moves: a hold costs his clock one tick more, its first free one.
+            if after_moves && self.evo.pulse_holds.contains(id) {
+                self.evo.pulse_holds.retain(|g| g != id);
                 continue;
             }
             let dt = if d.hit_speed_scaled { self.ents.buffed(&cards.buffs, i, Sel::HitSpeed, tick_ms) } else { tick_ms };
@@ -31932,15 +31972,36 @@ impl BattleState {
             }
         }
         self.evo.pulse_clocks = clocks;
+        if !after_moves {
+            self.pulse_take(false);
+        }
+    }
+
+    /// status.DELEVEL_PULSE_AGE = client16635_after_the_moves in force (client 16.635: 50 of 57 pulses' takes were wrong under
+    /// the old arm, 10 of 10 after a hold right). PLANT (regression) pulse_a_tick_late: the new arm plays as the old one.
+    fn pulse_after_the_moves(&self) -> bool {
+        self.cfg.calib.delevel_pulse_age == DelevelPulseAge::Client16635AfterTheMoves && cfg!(not(clash_plant = "pulse_a_tick_late"))
+    }
+
+    /// The Evo Electro Giants' pulses' takes (`pulse_pass`): under status.DELEVEL_PULSE_AGE = client16635_after_the_moves
+    /// (`after_moves`), in the Move phase after the move pass, on the points it left, a pulse made on M being n x 50 ms old on
+    /// M + n (its radius 6000 x 50 n / 550 there); under start_of_tick, at the Target phase's start on start-of-tick points,
+    /// (n - 1) x 50 ms old.
+    fn pulse_take(&mut self, after_moves: bool) {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        let (tick, tick_ms) = (self.tick, self.cfg.calib.tick_ms.max(1));
+        let cards = self.cfg.cards.clone();
+        let def = |card: u16| cards.get(card).evo.as_ref().and_then(|v| v.delevel_pulse);
+        let older = u32::from(!after_moves);
         let mut pulses = std::mem::take(&mut self.evo.pulses);
-        pulses.retain(|r| def(r.card).is_some_and(|d| tick <= r.made || ((tick - r.made - 1) as i64) * (tick_ms as i64) <= d.life_ms as i64));
+        pulses.retain(|r| def(r.card).is_some_and(|d| tick <= r.made || ((tick - r.made - older) as i64) * (tick_ms as i64) <= d.life_ms as i64));
         let mut drops = Vec::new();
         for r in pulses.iter_mut().filter(|r| tick > r.made) {
             let d = def(r.card).expect("kept above");
             if self.ents.is_alive(r.id) {
                 r.at = self.ents.pos[r.id.index as usize];
             }
-            let age = ((tick - r.made - 1) as i64) * (tick_ms as i64);
+            let age = ((tick - r.made - older) as i64) * (tick_ms as i64);
             let radius = d.min_radius as i64 + (d.max_radius - d.min_radius) as i64 * age / d.life_ms as i64;
             for j in 0..self.ents.capacity() {
                 let e = &self.ents;
@@ -37678,6 +37739,11 @@ impl BattleState {
         // this tick's Resolve, its pushes step from the next tick.
         if !self.evo.rams.is_empty() {
             self.ram_pass();
+        }
+        // THE EVO ELECTRO GIANTS' PULSES' TAKES under status.DELEVEL_PULSE_AGE = client16635_after_the_moves (`pulse_take`), on
+        // the points the move pass left.
+        if !self.evo.pulses.is_empty() && self.pulse_after_the_moves() {
+            self.pulse_take(true);
         }
         // THE EVO INFERNO DRAGON'S COUNT (`stages_pass`): its decay and COMBAT_DISABLED.
         if !self.evo.stages.is_empty() {
@@ -50156,6 +50222,14 @@ impl BattleState {
                     h.u32(*t);
                 }
             }
+            // status.DELEVEL_PULSE_AGE = client16635_after_the_moves: the Evo Electro Giants just held, only when there are some.
+            if !b.pulse_holds.is_empty() {
+                h.u32(0x5048_4f4c);
+                h.u32(b.pulse_holds.len() as u32);
+                for g in &b.pulse_holds {
+                    h.id(*g);
+                }
+            }
             // spawner.EVO_WITCH_WAVE_SPAWN_SPEED = client16635_buffed: the Evo Witches' ms clocks, only when there are some.
             if !b.witch_wave_ms.is_empty() {
                 h.u32(0x5757_4d53);
@@ -53237,6 +53311,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("capture_release_spread".into(), serde_json::to_value(capture_release_spread_default()).map_err(|e| e.to_string())?);
     sh.insert("capture_on_strike".into(), serde_json::to_value(capture_on_strike_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
+    sh.insert("delevel_pulse_age".into(), serde_json::to_value(delevel_pulse_age_default()).map_err(|e| e.to_string())?);
     sh.insert("damage_reduction_passes".into(), serde_json::to_value(damage_reduction_passes_default()).map_err(|e| e.to_string())?);
     sh.insert("warp_drops_shots".into(), serde_json::to_value(warp_drops_shots_default()).map_err(|e| e.to_string())?);
     sh.insert("ram_push_foot".into(), serde_json::to_value(ram_push_foot_default()).map_err(|e| e.to_string())?);
