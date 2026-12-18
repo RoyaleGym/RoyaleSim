@@ -3079,7 +3079,15 @@ impl Calib {
     /// client16635_plans)?
     #[inline]
     pub fn held_first_tick_plans(&self) -> bool {
-        self.held_first_tick_route == HeldFirstTickRoute::Client16635Plans && self.card_table.follows_client_16635()
+        matches!(self.held_first_tick_route, HeldFirstTickRoute::Client16635Plans | HeldFirstTickRoute::Client172612006PlansKept)
+            && self.card_table.follows_client_16635()
+    }
+
+    /// Does the hold's reached test leave alone the route a unit planned on the hold's first tick (movement.HELD_FIRST_TICK_ROUTE =
+    /// client172612006_plans_kept, client 17.456's tables alone)?
+    #[inline]
+    pub fn held_plan_route_kept(&self) -> bool {
+        self.held_first_tick_route == HeldFirstTickRoute::Client172612006PlansKept && self.card_table.is_client_17456()
     }
 
     /// Does a unit plan its route as it takes a new target (pathfinding.PLAN_ON_NEW_TARGET = client16635_at_the_take)?
@@ -5664,6 +5672,10 @@ calib_enum!(
         /// segment unless the new target's goal is another cell. Measured on client 16.635 (recorded battles): 34 of 34
         /// units caught with their target out of reach held a route.
         Client16635Plans = "client16635_plans",
+        /// The same plan, but the hold's reached test leaves the route it made alone: its first node is still there as the unit
+        /// walks again, and it walks at it. Measured on client 17.456 (recorded battles): a Mini Pekka held 19 ticks kept a node
+        /// 678 ahead and walked at it, twice. The 16.635 client drops such a node in the hold.
+        Client172612006PlansKept = "client172612006_plans_kept",
     }
 );
 calib_enum!(
@@ -16856,7 +16868,8 @@ pub struct WarpBoard {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dashers_held: Vec<(EntityId, u32)>,
     /// What each unit a stun, a freeze or another hold kept still on the last move pass was doing as the hold began
-    /// (`BattleState::held_moves`), with that tick: `HELD_ATTACKS`, `HELD_WALKS` or `HELD_RESUMES`. Written under
+    /// (`BattleState::held_moves`), with that tick: `HELD_ATTACKS`, `HELD_WALKS`, `HELD_RESUMES` or `HELD_PLANNED` (that one under
+    /// movement.HELD_FIRST_TICK_ROUTE = client172612006_plans_kept alone). Written under
     /// movement.HELD_FIRST_TICK_ROUTE, movement.BLOCKER_STATES and collision.HELD_UNIT_AVOIDANCE's client16635 arms alone; absent
     /// in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -17195,6 +17208,9 @@ pub struct AttackRoute {
 const HELD_ATTACKS: u8 = 0;
 const HELD_WALKS: u8 = 1;
 const HELD_RESUMES: u8 = 2;
+/// A walker under the hold whose route was planned on the hold's first tick (movement.HELD_FIRST_TICK_ROUTE =
+/// client172612006_plans_kept alone).
+const HELD_PLANNED: u8 = 3;
 
 /// One unit's hold on this move pass (`BattleState::held_moves`).
 #[derive(Clone, Copy, Default)]
@@ -17206,6 +17222,8 @@ struct HeldMove {
     walks: bool,
     /// It plans its route on this tick, the hold's first: to `target`, or to its default tower.
     plans: bool,
+    /// Its route was planned in this hold, and the hold's reached test leaves it alone (client172612006_plans_kept).
+    planned: bool,
     target: Option<EntityId>,
 }
 
@@ -34048,6 +34066,7 @@ impl BattleState {
             let taken = if renewed { None } else { taken };
             let mut what = match before.filter(|_| taken.is_none()) {
                 Some(HELD_ATTACKS) => HELD_ATTACKS,
+                Some(HELD_PLANNED) => HELD_PLANNED,
                 Some(_) => HELD_WALKS,
                 None => {
                     let card: &CardDef = self.cfg.cards.get(e.card[i]);
@@ -34086,8 +34105,14 @@ impl BattleState {
             if cfg!(clash_plant = "stunned_dasher_masked") && self.cfg.cards.get(e.card[i]).dash.is_some() && calib.attack_holds(e.attack_phase[i]) {
                 what = HELD_ATTACKS;
             }
-            m.walks = what == HELD_WALKS;
             m.plans &= plans_on && !cfg!(clash_plant = "held_walker_plans_on_release");
+            // movement.HELD_FIRST_TICK_ROUTE = client172612006_plans_kept: the route planned now is the hold's own to its end.
+            if m.plans && calib.held_plan_route_kept() {
+                what = HELD_PLANNED;
+            }
+            m.walks = what == HELD_WALKS || what == HELD_PLANNED;
+            // PLANT (regression) held_plan_route_tested: the 17.456 arm still runs the hold's reached test on it.
+            m.planned = what == HELD_PLANNED && !cfg!(clash_plant = "held_plan_route_tested");
             if !plans_on && what == HELD_WALKS && calib.attack_holds(self.ents.attack_phase[i]) && self.ents.route_goal[i].is_none() && self.cfg.cards.get(self.ents.card[i]).dash.is_none() {
                 // without the plan the attack's end is not read either
                 (what, m.walks) = (HELD_ATTACKS, false);
@@ -37300,7 +37325,7 @@ impl BattleState {
                 // keeps the bookkeeping too: the reached test runs on the point the contact law moved it to.
                 // PLANT (regression) held_waypoint_test_skipped: a held unit tests nothing under the new arm.
                 #[cfg(not(clash_plant = "held_waypoint_test_skipped"))]
-                let held_runs = calib.held_waypoint_test == HeldWaypointTest::Client15535Run && held_faces_waypoint && routes[i].last().is_some() && !deploying && !attacking;
+                let held_runs = calib.held_waypoint_test == HeldWaypointTest::Client15535Run && held_faces_waypoint && routes[i].last().is_some() && !deploying && !attacking && !held_moves[i].planned;
                 #[cfg(clash_plant = "held_waypoint_test_skipped")]
                 let held_runs = false;
                 let bookkeeping = speed > 0 || (zero_step_runs && walks_route) || held_runs;
