@@ -21,7 +21,7 @@
 //!      does not;
 //!   7. the flight columns carry the hero form rows (ProjectileStartZ, Gravity);
 //!   8. a crown tower's arrow flies at the heights a second engine's has in two recorded battles, at a ground unit and at a
-//!      flier that stood still.
+//!      flier that stood still, and each tick's height is the last one's and the `vz` it gave.
 //!
 //! Plants (`clash_plant`), each turning its items red:
 //!   - shot_row_by_card (combat.rs `ObjTag::fired`) -> 1 (the Princess, the Evo Princess, the Evo Archer, the Hero
@@ -689,12 +689,14 @@ fn the_flight_columns_carry_the_hero_form_rows() {
 // ---------------------------------------------------------------------------
 // 8. heights
 
-/// The points and heights of the first arrow a red or blue crown tower shoots at `unit`, held at `at`.
+/// The points and heights of the first arrow a red or blue crown tower shoots at `unit`, held at `at`. Each tick's height
+/// is the one before and the `vz` it gave (`shot_heights`): its time in flight is counted from where it was launched, so
+/// the tick its step falls short of a whole tick's flight it stays where it was, and its `vz` says so.
 fn arrow_at(team: Team, unit: &str, at: (i32, i32), tower: (i32, i32)) -> Vec<(i32, i32, i64)> {
     let (mut s, r) = scene(CardTable::Client160635007Nov03, "Giant", 0);
     let id = s.scenario_spawn_now(team, unit, n(at.0, at.1), None).expect("the unit");
     let by = s.entities().find(|e| e.pos == n(tower.0, tower.1)).expect("the crown tower").id;
-    let (mut uid, mut out) = (None, Vec::new());
+    let (mut uid, mut out, mut said) = (None, Vec::new(), None);
     for _ in 0..80 {
         let full = s.entity(id).expect("it lives").max_hp;
         assert!(s.debug_set_pos(id, n(at.0, at.1)) && s.debug_set_hp(id, full));
@@ -702,7 +704,14 @@ fn arrow_at(team: Team, unit: &str, at: (i32, i32), tower: (i32, i32)) -> Vec<(i
         let v = progress(&s, &r);
         for (p, q) in v["projectiles"].as_array().unwrap().iter().zip(s.projectiles()) {
             if q.firer == Some(by) && *uid.get_or_insert(p["uid"].as_u64()) == p["uid"].as_u64() {
-                out.push((q.pos.x / K, q.pos.y / K, p["z"].as_i64().expect("a height")));
+                let z = p["z"].as_i64().expect("a height");
+                let (_, own, vz) = s.shot_heights(q, &r.shot_flight(q));
+                assert_eq!(own, z, "the row's height is the one the engine gives");
+                if let Some(next) = said {
+                    assert_eq!(z, next, "the height the last tick's vz said, at {out:?}");
+                }
+                said = Some(z + vz);
+                out.push((q.pos.x / K, q.pos.y / K, z));
             }
         }
     }

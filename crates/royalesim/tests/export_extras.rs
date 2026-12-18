@@ -28,8 +28,9 @@
 //!      holder_unread;
 //!  13. land_ticks, land_x, land_y: a Hog Rider's leap and a Bandit's dash -- landing_unread;
 //!  14. a taunt, a Ronin's counter, an Evo Mega Knight's uppercut, a newborn -- special_unread;
-//!  15. a shot lands on the tick ticks_left says for the damage it says, on a troop and on a crown tower --
-//!      shot_damage_no_tower_share, shot_ticks_short;
+//!  15. a shot lands on the tick ticks_left says for the damage it says, on a troop and on a crown tower, and a shot whose
+//!      crown tower takes only a share of it (a Hero Bowler's siege shell, half) says that share -- shot_damage_no_tower_share,
+//!      shot_ticks_short;
 //!  16. the spell objects: each does its next thing on effect_ticks and is gone on left_ticks; every arrow of the Arrows
 //!      lands on its own -- spell_effect_unread, arrows_unlisted;
 //!  17. what is coming down has a countdown, and what it becomes stands there then -- area_unlisted;
@@ -1065,17 +1066,49 @@ fn a_shot_lands_when_it_says_for_what_it_says() {
         }
         assert!(landed >= 2, "{unit} at {foe}: {landed} landings");
     }
+    // A Musketeer's shot deals its whole damage to a crown tower, so the share is not seen above. A Hero Bowler's siege
+    // shells take half theirs off one (tests/hero_bowler.rs: 192 of 384 at level 11): each says the half, and every
+    // drop of the tower is what a shell said.
+    let mut s = scene(T635, &[("Bowler", FORM_HERO)]);
+    let tower = s.entities().find(|e| e.team == Team::Red && e.kind == royalesim::entity::EntityKind::PrincessTower && e.pos.x < n(9000, 0).x).expect("red's left princess tower").id;
+    let hero = played(&mut s, Team::Blue, "Bowler_hero", 3500, 14500);
+    for _ in 0..40 {
+        hold(&mut s, hero, 3500, 14500);
+        s.tick();
+    }
+    s.press_ability_button(Team::Blue, 0).unwrap_or_else(|e| panic!("the press: {e:?}"));
+    let (mut said, mut drops) = (std::collections::BTreeSet::new(), Vec::new());
+    for _ in 0..200 {
+        let before = hp(&s, tower);
+        s.tick();
+        let lost = before - hp(&s, tower);
+        for j in 0..s.projectiles().len() {
+            let q = &s.projectiles()[j];
+            if q.firer == Some(hero) && q.target == tower {
+                let m = s.shot_extras(j, &FlightRow::default()).unwrap();
+                assert!(m.crown_damage < m.unit_damage, "the scene drifted: the shell's whole damage on the tower: {m:?}");
+                assert_eq!(m.damage, m.crown_damage, "a shell at a crown tower says the tower's share: {m:?}");
+                said.insert(m.damage);
+            }
+        }
+        if lost > 0 {
+            drops.push(lost);
+        }
+    }
+    assert!(!said.is_empty() && drops.len() >= 2, "vacuous: {said:?} said, {drops:?} dropped");
+    assert!(drops.iter().all(|d| said.contains(d)), "the tower lost {drops:?}, the shells said {said:?}");
 }
 
 // ---------------------------------------------------------------------------------------------------------------- 16. spells
 
 /// Cast `spell` at (x, y) and follow each object: effect_ticks and left_ticks fall by one a tick, and the object is gone on
-/// the tick left_ticks names. Returns what it cast did to `foe` on the ticks an effect was said for.
-fn follows(table: CardTable, spell: &str, at: (i32, i32), foe: &str, ticks: u32) -> (usize, usize, i64) {
+/// the tick left_ticks names. Returns what it cast did to `foe` on the ticks an effect was said for, and how many effects
+/// were said for a tick the object stays past.
+fn follows(table: CardTable, spell: &str, at: (i32, i32), foe: &str, ticks: u32) -> (usize, usize, i64, usize) {
     let mut s = scene(table, &[(spell, 0), (foe, 0)]);
     let id = put(&mut s, Team::Red, foe, at.0, at.1);
     s.spawn_unit(Team::Blue, spell, n(at.0, at.1), None).unwrap_or_else(|e| panic!("{spell}: {e:?}"));
-    let (mut gone, mut effects, mut lost_then) = (0, 0, 0);
+    let (mut gone, mut effects, mut lost_then, mut early) = (0, 0, 0, 0);
     for k in 0..ticks {
         hold(&mut s, id, at.0, at.1);
         let a: Vec<SpellExtras> = (0..s.spells().len()).map(|j| s.spell_extras(j, &FlightRow::default()).unwrap()).collect();
@@ -1096,19 +1129,22 @@ fn follows(table: CardTable, spell: &str, at: (i32, i32), foe: &str, ticks: u32)
             if q.effect_ticks == 1 {
                 effects += 1;
                 lost_then += lost;
+                early += usize::from(q.left_ticks > 1);
             }
         }
         let said: i64 = a.iter().filter(|q| q.effect_ticks == 1).count() as i64;
         assert!(lost == 0 || said > 0 || bolt || a.iter().all(|q| q.damage == 0), "{spell}: tick {k}: {lost} lost and no effect said: {a:?}");
     }
-    (gone, effects, lost_then)
+    (gone, effects, lost_then, early)
 }
 
 #[test]
 fn a_spell_object_does_its_next_thing_when_it_says() {
     for (table, spell) in [(T635, "Fireball"), (T635, "Rocket"), (T635, "Lightning"), (T635, "Snowball"), (T635, "Arrows"), (T635, "Poison"), (T456, "Fireball"), (T456, "Arrows")] {
-        let (gone, effects, lost) = follows(table, spell, (9000, 12000), "Golem", 260);
+        let (gone, effects, lost, early) = follows(table, spell, (9000, 12000), "Golem", 260);
         assert!(gone > 0 && effects > 0, "{table:?} {spell}: {gone} gone, {effects} effects");
+        // a pulsing area and a striking one act before they end: their next effect is not their end
+        assert!(early > 0 || !(spell == "Poison" || spell == "Lightning"), "{table:?} {spell}: every effect said for its end ({effects})");
         assert!(lost > 0 || spell == "Poison" || spell == "Lightning", "{table:?} {spell}: took nothing on the ticks it named");
     }
 }
