@@ -311,7 +311,9 @@ fn a_captive_drops_its_route_when_it_joins_the_ball_under_client15535_dropped_at
 }
 
 /// Under spells.CAPTURE_ROLL_STRIKES = `arm`: two basic plays far away, a red Knight held at `offset` from the tap, the evolved
-/// play on the tap. Returns the battle, the Knight and his point.
+/// play on the tap. Returns the battle, the Knight and his point. On the 16.635 table, which client172612006_buffs_then_strikes
+/// acts on; client16402_rolling_strikes is client 16.402's arm and runs with that client's capture (spells.CAPTURE_ON_STRIKE =
+/// second_tick_alone: the capture strikes on R + 2, the rolling strikes follow), as the older tables give it.
 fn evolved_play(arm: CaptureRollStrikes, offset: (i32, i32)) -> (BattleState, EntityId, Vec2) {
     let mut cfg: BattleConfig = config();
     cfg.decks = [vec!["Snowball".into(), "Knight".into()], vec!["Knight".into()]];
@@ -320,6 +322,9 @@ fn evolved_play(arm: CaptureRollStrikes, offset: (i32, i32)) -> (BattleState, En
     cfg.tower_level = [11, 11];
     under_16635(&mut cfg);
     cfg.calib.capture_roll_strikes = arm;
+    if arm == CaptureRollStrikes::Client16402RollingStrikes {
+        cfg.calib.capture_on_strike = CaptureOnStrike::SecondTickAlone;
+    }
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);
     for _ in 0..2 {

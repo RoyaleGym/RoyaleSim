@@ -9,7 +9,9 @@
 //! THE SCENE: a blue Knight held 2,400 from a red Electro Giant strikes it on H and is reflected. WHAT IS PINNED:
 //!   1. the Giant held there: the load timer runs once, on H + 1, and stands from H + 2 to the release; the progress stands
 //!      throughout. Under at_once the load timer stands from H + 1;
-//!   2. the Giant put 2,600 off before H + 1: progress 0 on H + 1; under at_once it stands through the stun;
+//!   2. the Giant put 2,600 off before H + 1: progress 0 on H + 1; under at_once it stands through the stun. Both arms are
+//!      read with movement.HELD_FIRST_TICK_ROUTE = plans_on_release: its shipped arm ends that same swing on H + 1 on its own
+//!      (an attack a held unit was in whose target stands out of reach is over), whichever arm this rule plays;
 //!   3. a red Knight in the blue one's reach beside the Giant that went: the swing goes on at him, and the progress stands;
 //!   4. the ledger ships the arm, and the two older tables play at_once.
 //!
@@ -21,11 +23,14 @@ mod common;
 use common::*;
 use royalesim::card::CardDb;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, ReflectHoldStart};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, HeldFirstTickRoute, ReflectHoldStart};
 use royalesim::Team;
 
 const NEW: ReflectHoldStart = ReflectHoldStart::Client16635OneMoreVisit;
 const OLD: ReflectHoldStart = ReflectHoldStart::AtOnce;
+/// movement.HELD_FIRST_TICK_ROUTE, the shipped arm and the one that leaves a held unit's swing to this rule alone.
+const PLANS: HeldFirstTickRoute = HeldFirstTickRoute::Client16635Plans;
+const NO_PLAN: HeldFirstTickRoute = HeldFirstTickRoute::PlansOnRelease;
 
 type P = (i32, i32);
 
@@ -34,10 +39,11 @@ fn n(p: P) -> Vec2 {
 }
 
 /// (progress, load timer, stunned) of the Knight on H and after each later tick to his release, the Giant on `after` from H + 1
-/// on, a second red Knight beside him when `second`.
-fn struck(arm: ReflectHoldStart, after: P, second: bool) -> Vec<(i32, i32, bool)> {
+/// on, a second red Knight beside him when `second`, movement.HELD_FIRST_TICK_ROUTE on `route`.
+fn struck(arm: ReflectHoldStart, route: HeldFirstTickRoute, after: P, second: bool) -> Vec<(i32, i32, bool)> {
     let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
     cfg.calib.reflect_hold_start = arm;
+    cfg.calib.held_first_tick_route = route;
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
     let mut s = BattleState::new(0, cfg);
@@ -79,27 +85,27 @@ fn struck(arm: ReflectHoldStart, after: P, second: bool) -> Vec<(i32, i32, bool)
 /// (1) Plant: reflect_load_stands_at_once.
 #[test]
 fn the_load_timer_of_a_reflected_unit_runs_once_more() {
-    let f = struck(NEW, (9000, 14400), false);
+    let f = struck(NEW, PLANS, (9000, 14400), false);
     let ((p, load, _), held) = (f[0], &f[1..f.len() - 1]);
     assert!(p > 0 && load > 100 && held.len() > 5, "the scene drifted: {f:?}");
     assert!(held.iter().all(|x| (x.0, x.1) == (p, load - 50)), "client16635_one_more_visit: {f:?}");
-    let f = struck(OLD, (9000, 14400), false);
+    let f = struck(OLD, PLANS, (9000, 14400), false);
     assert!(f[1..f.len() - 1].iter().all(|x| (x.0, x.1) == (f[0].0, f[0].1)), "at_once: {f:?}");
 }
 
 /// (2) Plant: reflect_load_stands_at_once.
 #[test]
 fn a_swing_whose_target_has_left_its_reach_ends_on_the_tick_after_the_hit() {
-    let f = struck(NEW, (9000, 17000), false);
+    let f = struck(NEW, NO_PLAN, (9000, 17000), false);
     assert!(f[0].0 > 0 && f[1..f.len() - 1].iter().all(|x| (x.0, x.1) == (0, f[0].1 - 50)), "client16635_one_more_visit: {f:?}");
-    let f = struck(OLD, (9000, 17000), false);
+    let f = struck(OLD, NO_PLAN, (9000, 17000), false);
     assert!(f[..f.len() - 1].iter().all(|x| x.0 == f[0].0), "at_once: {f:?}");
 }
 
 /// (3)
 #[test]
 fn the_swing_goes_on_at_another_enemy_in_its_reach() {
-    let f = struck(NEW, (9000, 17000), true);
+    let f = struck(NEW, PLANS, (9000, 17000), true);
     assert!(f[0].0 > 0 && f[..f.len() - 1].iter().all(|x| x.0 == f[0].0), "client16635_one_more_visit: {f:?}");
 }
 

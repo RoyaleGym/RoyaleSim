@@ -276,7 +276,10 @@ fn under_client16635_first_step_the_shots_at_him_are_lost_on_his_first_hop() {
         }
         let h = h.expect("the hero");
         let flying = at_him(&s, h);
-        let hp = s.entity(h).expect("the hero").hp;
+        // He carries his row's shield (kept through the dismount's rebind) and the Musketeer's first shot is the first hit on
+        // him, so a shot that lands takes the whole hit on the shield and none on his hitpoints: what he loses is read off both.
+        let e = s.entity(h).expect("the hero");
+        let hp = e.hp + e.shield;
         s.scenario_set_elixir_milli(Team::Blue, 10_000);
         s.press_ability_button(Team::Blue, 0).expect("the press, on the hero");
         s.tick();
@@ -290,7 +293,7 @@ fn under_client16635_first_step_the_shots_at_him_are_lost_on_his_first_hop() {
             s.tick();
         }
         if let Some(e) = s.entity(h) {
-            lost = hp - e.hp;
+            lost = hp - (e.hp + e.shield);
         }
         (flying, after, lost)
     };

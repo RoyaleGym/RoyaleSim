@@ -26251,22 +26251,25 @@ impl BattleState {
         let tick_ms = self.cfg.calib.tick_ms.max(1);
         let cards = &self.cfg.cards;
         let mut out = Vec::new();
-        // A ring or a pulse updates on every tick after its making while its age, (tick - made - 1) x tick_ms, is within
-        // its life, growing from its Radius to its MaxRadius over that life.
-        let ring = |kind: &'static str, r: &RingRun, min: i32, max: i32, life: i32| {
+        // A ring or a pulse updates on every tick after its making while its age, (tick - made - older) x tick_ms, is within
+        // its life, growing from its Radius to its MaxRadius over that life. `older` is 1 for a ring and for a pulse under
+        // status.DELEVEL_PULSE_AGE = start_of_tick; 0 for a pulse under client16635_after_the_moves, whose take on tick
+        // M + n is n x tick_ms old (`pulse_take`).
+        let ring = |kind: &'static str, r: &RingRun, min: i32, max: i32, life: i32, older: u32| {
             let last = self.tick.saturating_sub(1);
-            let radius = if last > r.made { min as i64 + (max - min) as i64 * (((last - r.made - 1) as i64) * tick_ms as i64) / life.max(1) as i64 } else { min as i64 };
-            let end = r.made + 1 + (life / tick_ms) as u32;
+            let radius = if last > r.made { min as i64 + (max - min) as i64 * (((last - r.made - older) as i64) * tick_ms as i64) / life.max(1) as i64 } else { min as i64 };
+            let end = r.made + older + (life / tick_ms) as u32;
             ReaderArea { kind, owner: r.id, card: r.card, team: r.team, at: r.at, made: Some(r.made), radius: Some(radius as i32), half: None, left_ticks: (end + 1).saturating_sub(self.tick) }
         };
         for r in &self.evo.rings {
             if let Some(d) = cards.get(r.card).evo.as_ref().and_then(|v| v.ring) {
-                out.push(ring("ring", r, d.min_radius, d.max_radius, d.life_ms));
+                out.push(ring("ring", r, d.min_radius, d.max_radius, d.life_ms, 1));
             }
         }
+        let pulse_older = u32::from(!self.pulse_after_the_moves());
         for r in &self.evo.pulses {
             if let Some(d) = cards.get(r.card).evo.as_ref().and_then(|v| v.delevel_pulse) {
-                out.push(ring("pulse", r, d.min_radius, d.max_radius, d.life_ms));
+                out.push(ring("pulse", r, d.min_radius, d.max_radius, d.life_ms, pulse_older));
             }
         }
         // A wind's rectangle stands `ahead` along its owner's forward from the dragon's point (where he died, once he is
