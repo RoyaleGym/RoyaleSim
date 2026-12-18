@@ -244,11 +244,11 @@ fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
     assert_eq!(LevelSetHealOrder::from_calibration_name("client172612006_rescale_then_heal"), Some(CANDIDATE));
     assert_eq!(LevelSetPhase::from_calibration_name("client172612006_rescale_then_heal"), None, "the phase key no longer names it");
     assert_eq!(Calib::shipped().level_set_heal_order, SHIPPED, "the shipped value is heal_then_rescale");
-    assert_eq!(Calib::shipped().level_set_phase, LevelSetPhase::StatusPhase, "the phase's shipped value is unchanged");
+    assert_eq!(Calib::shipped().level_set_phase, LevelSetPhase::Client16635AfterHits, "the phase's shipped value");
     let o: std::collections::BTreeMap<String, String> =
         [("status.LEVEL_SET_HEAL_ORDER".to_string(), "\"client172612006_rescale_then_heal\"".to_string())].into_iter().collect();
     let (c, _) = Calib::shipped_with_overrides(&o).expect("the candidate is in the ledger");
-    assert_eq!((c.level_set_heal_order, c.level_set_phase), (CANDIDATE, LevelSetPhase::StatusPhase), "the order alone moves");
+    assert_eq!((c.level_set_heal_order, c.level_set_phase), (CANDIDATE, LevelSetPhase::Client16635AfterHits), "the order alone moves");
     assert!(!c.level_set_rescales_first(), "on the shipped table (16.635) the order does not turn");
     // Every table the ledger lists for cards.CARD_TABLE: the order turns on the 17.456 client's tables (build 172612006,
     // its first table and any later content table of it) and on no other, under either phase.

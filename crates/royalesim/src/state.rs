@@ -2528,6 +2528,74 @@ pub struct Calib {
     pub mirror_level_beyond_max: MirrorLevelBeyondMax,
     /// combat.WARP_PICK_FILTER (what the Hero Mega Minion's mark may take and how it ranks it, state.rs `warp_pick`). Added
     /// after SNAPSHOT_FORMAT 20; the default is the old arm, `TroopsMaxHp`, what a battle saved before it ran.
+    /// combat.POST_KILL_WAIT_CLOCK (the clock of the post-kill wait, `phase_target_with`). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, from_the_find, what a battle saved before it ran.
+    #[serde(default = "post_kill_wait_clock_default")]
+    pub post_kill_wait_clock: PostKillWaitClock,
+    /// combat.CAST_ENDS_WAIT (whether a hero's cast ends his post-kill wait, `start_ability`). Added after SNAPSHOT_FORMAT
+    /// 20; the default is the old arm, waits_on, what a battle saved before it ran.
+    #[serde(default = "cast_ends_wait_default")]
+    pub cast_ends_wait: CastEndsWait,
+    /// status.REFLECT_HOLD_START (the Target phase a hit's stun still lets run, `phase_target_with`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, at_once, what a battle saved before it ran.
+    #[serde(default = "reflect_hold_start_default")]
+    pub reflect_hold_start: ReflectHoldStart,
+    /// combat.HOOK_DRAG_AIM (where a hook's drag aims, `step_hook_drags`). Added after SNAPSHOT_FORMAT 20; the default is
+    /// the old arm, thrower_each_tick, what a battle saved before it ran.
+    #[serde(default = "hook_drag_aim_default")]
+    pub hook_drag_aim: HookDragAim,
+    /// combat.SPECIAL_LOST_TARGET (a Fisherman whose hook's target dies, `special_step`). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, takes_at_once, what a battle saved before it ran.
+    #[serde(default = "special_lost_target_default")]
+    pub special_lost_target: SpecialLostTarget,
+    /// combat.INSTANT_HIT (what a hero's instant hit does to his progress, entity.rs `instant_hit`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, one_tick_short, what a battle saved before it ran.
+    #[serde(default = "instant_hit_default")]
+    pub instant_hit: InstantHit,
+    /// status.AFTER_HIT_BUFF_ON_MISS (whether a hit that dealt nothing earns a buff after hits, `evo_after_fire`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, counts, what a battle saved before it ran.
+    #[serde(default = "after_hit_buff_on_miss_default")]
+    pub after_hit_buff_on_miss: AfterHitBuffOnMiss,
+    /// status.EVO_BARBARIAN_RAGE_LENGTH (how long a rage after hits lasts, `evo_after_fire`). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, from_the_hit, what a battle saved before it ran.
+    #[serde(default = "evo_barbarian_rage_length_default")]
+    pub evo_barbarian_rage_length: EvoBarbarianRageLength,
+    /// combat.DASH_END_LOAD (the load timer a dash leaves its unit with, `end_dashes`). Added after SNAPSHOT_FORMAT 20; the default
+    /// is the old arm, always_reloads, what a battle saved before it ran.
+    #[serde(default = "dash_end_load_default")]
+    pub dash_end_load: DashEndLoad,
+    /// targeting.DOOMED_LETHAL_TEST (when the damage in flight at a unit dooms it, `doomed_by_shots_in_flight`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, hitpoints_and_shield, what a battle saved before it ran.
+    #[serde(default = "doomed_lethal_test_default")]
+    pub doomed_lethal_test: DoomedLethalTest,
+    /// combat.LOST_TARGET_SHOT_ENTRY (which swing runs on without its target, entity.rs `entry_loaded`). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, progress_and_load_sum, what a battle saved before it ran.
+    #[serde(default = "lost_target_shot_entry_default")]
+    pub lost_target_shot_entry: LostTargetShotEntry,
+    /// rider.MOUNT_HOLD (what a stun on a mount does to its attached riders). Added after SNAPSHOT_FORMAT 20; the default is the old
+    /// arm, mount_alone, what a battle saved before it ran.
+    #[serde(default = "mount_hold_default")]
+    pub mount_hold: MountHold,
+    /// status.HELD_PRESS_START (when a press that waited through a hold starts, `fire_scheduled`). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, first_free_tick, what a battle saved before it ran.
+    #[serde(default = "held_press_start_default")]
+    pub held_press_start: HeldPressStart,
+    /// targeting.TAUNTER_DEATH_STEP (what a taunted enemy does on the tick after the hero is gone). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, at_once, what a battle saved before it ran.
+    #[serde(default = "taunter_death_step_default")]
+    pub taunter_death_step: TaunterDeathStep,
+    /// combat.ATTACK_COUNTERS_SHOWN (the attack clocks of a deploying Sparky, a Goblin Cage, Hut and Drill, and of a knocked unit).
+    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, engine_clocks, what a battle saved before it ran.
+    #[serde(default = "attack_counters_shown_default")]
+    pub attack_counters_shown: AttackCountersShown,
+    /// combat.ZERO_DISTANCE_LAUNCH (where a shot at a target on the attacker's own point starts, combat.rs `launch_point`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, forward_offset, what a battle saved before it ran.
+    #[serde(default = "zero_distance_launch_default")]
+    pub zero_distance_launch: ZeroDistanceLaunch,
+    /// combat.COMBO_STUN_RESTART (what a hold does to a Monk's swing). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
+    /// paused, what a battle saved before it ran.
+    #[serde(default = "combo_stun_restart_default")]
+    pub combo_stun_restart: ComboStunRestart,
     #[serde(default = "warp_pick_filter_default")]
     pub warp_pick_filter: WarpPickFilter,
 }
@@ -2651,7 +2719,7 @@ impl Calib {
     /// Does the creation-tick update of a released unit (a death spawn, a scheduled area's, a spell's or a Skeleton
     /// King's released unit, the Hero Dark Prince's mount), a periodic emission and an Evo Skeletons copy leave out the
     /// units made during the tick after its walk began (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen on
-    /// the 17.456 client's tables, `CardTable::is_client_17456`)? Then `BattleState::first_update` hides them from its
+    /// a table of client 16.635 or a newer one, `CardTable::shares_17456_arms`)? Then `BattleState::first_update` hides them from its
     /// target pass and from both scans of its move step, and the tick's copies step apart: the reference engine
     /// registers a unit made inside a pass with its visit at once over the tick's index as its pre-pass built it, which
     /// holds none of the tick's newborns. Otherwise the update meets every unit on the board. On the older tables the
@@ -2659,7 +2727,7 @@ impl Calib {
     #[inline]
     pub fn first_update_hides_births(&self) -> bool {
         #[cfg(not(clash_plant = "first_update_sees_births"))]
-        let on = self.spawned_first_step == SpawnedFirstStep::Client172612006BirthsUnseen && self.card_table.is_client_17456();
+        let on = self.spawned_first_step == SpawnedFirstStep::Client172612006BirthsUnseen && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "first_update_sees_births")]
         let on = {
             let _ = self.spawned_first_step;
@@ -2669,8 +2737,8 @@ impl Calib {
     }
 
     /// Does a projectile troop in its attack hold its target past its keep reach only once its hit has started
-    /// (targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started on a table of the 17.456 client,
-    /// `CardTable::is_client_17456`)? Then, while its cycle has not passed its first tick (attack progress mod HitSpeed
+    /// (targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started on a table of client 16.635 or a newer one,
+    /// `CardTable::shares_17456_arms`)? Then, while its cycle has not passed its first tick (attack progress mod HitSpeed
     /// at most one tick), it keeps its target only within its keep reach and past it rescans (target.rs
     /// `holds_past_reach`), as targeting.TOWER_HOLD_HIT_STARTED lets a crown tower. Otherwise it holds to + 500 at
     /// every cycle position. On the older tables the arm plays as client_troop_in_attack.
@@ -2680,7 +2748,7 @@ impl Calib {
         let on = matches!(
             self.projectile_hold_scope,
             ProjectileHoldScope::Client172612006HitStarted | ProjectileHoldScope::Client172612006HitStartedBuildingsToo
-        ) && self.card_table.is_client_17456();
+        ) && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "troop_hold_ignores_hit_started")]
         let on = {
             let _ = self.projectile_hold_scope;
@@ -2690,90 +2758,338 @@ impl Calib {
     }
 
     /// Does a building that shoots hold its target past its keep reach only while it is in its attack with its hit started
-    /// (targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started_buildings_too on a table of the 17.456 client)? Idle,
+    /// (targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started_buildings_too on a table of client 16.635 or a newer one)? Idle,
     /// or on its cycle's first tick, it then rescans past its keep reach (target.rs `holds_past_reach`). Otherwise, and on
     /// the older tables, a building holds to + 500 on every tick. The crown towers keep targeting.TOWER_HOLD_HIT_STARTED.
     #[inline]
     pub fn building_hold_needs_hit_started(&self) -> bool {
         #[cfg(not(clash_plant = "building_holds_idle"))]
-        let on = self.projectile_hold_scope == ProjectileHoldScope::Client172612006HitStartedBuildingsToo && self.card_table.is_client_17456();
+        let on = self.projectile_hold_scope == ProjectileHoldScope::Client172612006HitStartedBuildingsToo && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "building_holds_idle")]
         let on = false; // PLANT (regression): the new arm's building still holds to + 500 on every tick.
         on
     }
 
     /// Does a Goblin Hut's pass leave out an enemy no attacker could take (spawner.LIFE_STATE_AIM_FILTER =
-    /// client172612006_acquirable on a table of the 17.456 client; `life_waker_edge`)?
+    /// client172612006_acquirable on a table of client 16.635 or a newer one; `life_waker_edge`)?
     #[inline]
     pub fn life_aim_acquirable_only(&self) -> bool {
-        self.life_state_aim_filter == LifeStateAimFilter::Client172612006Acquirable && self.card_table.is_client_17456()
+        self.life_state_aim_filter == LifeStateAimFilter::Client172612006Acquirable && self.card_table.shares_17456_arms()
     }
 
     /// Does a unit's splash reach an ordinary building by its square (combat.TROOP_SPLASH_BUILDING_REACH =
-    /// client172612006_square_strict on a table of the 17.456 client; combat.rs `splash_passing_sq`)?
+    /// client172612006_square_strict on a table of client 16.635 or a newer one; combat.rs `splash_passing_sq`)?
     #[inline]
     pub fn splash_building_square(&self) -> bool {
         #[cfg(not(clash_plant = "troop_splash_building_disc"))]
-        let on = self.troop_splash_building_reach == TroopSplashBuildingReach::Client172612006SquareStrict && self.card_table.is_client_17456();
+        let on = self.troop_splash_building_reach == TroopSplashBuildingReach::Client172612006SquareStrict && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "troop_splash_building_disc")]
         let on = false; // PLANT (regression): the new arm still reaches a building by the disc.
         on
     }
 
     /// Does an Evo Goblin Drill's building test its line on the shots flying at it too (hide.DRILL_PENDING_LINE =
-    /// client172612006_pending_damage_too on a table of the 17.456 client; `drill_pass`)?
+    /// client172612006_pending_damage_too on a table of client 16.635 or a newer one; `drill_pass`)?
     #[inline]
     pub fn drill_reads_pending(&self) -> bool {
         #[cfg(not(clash_plant = "drill_pending_unread"))]
-        let on = self.drill_pending_line == DrillPendingLine::Client172612006PendingDamageToo && self.card_table.is_client_17456();
+        let on = self.drill_pending_line == DrillPendingLine::Client172612006PendingDamageToo && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "drill_pending_unread")]
         let on = false; // PLANT (regression): the new arm's building is held until its hitpoints reach the line.
         on
     }
 
     /// Does a troop's scan pass over an ordinary building far behind it (targeting.SIGHT_CLIP_BEHIND =
-    /// client172612006_buildings_too on a table of the 17.456 client; target.rs `scan_with`)?
+    /// client172612006_buildings_too on a table of client 16.635 or a newer one; target.rs `scan_with`)?
     #[inline]
     pub fn sight_clips_buildings(&self) -> bool {
         #[cfg(not(clash_plant = "sight_clip_takes_buildings"))]
-        let on = self.sight_clip_behind == SightClipBehind::Client172612006BuildingsToo && self.card_table.is_client_17456();
+        let on = self.sight_clip_behind == SightClipBehind::Client172612006BuildingsToo && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "sight_clip_takes_buildings")]
         let on = false; // PLANT (regression): the new arm's troop still turns back for a building past the clip.
         on
     }
 
     /// Does the hit that ends a swing leave none under way, however far its step ran past it (combat.HIT_STARTED_FLAG =
-    /// client172612006_cleared_by_hit on a table of the 17.456 client; combat.rs `attack_step_progress`)?
+    /// client172612006_cleared_by_hit on a table of client 16.635 or a newer one; combat.rs `attack_step_progress`)?
     #[inline]
     pub fn hit_clears_started(&self) -> bool {
         #[cfg(not(clash_plant = "hit_overshoot_starts_swing"))]
-        let on = self.hit_started_flag == HitStartedFlag::Client172612006ClearedByHit && self.card_table.is_client_17456();
+        let on = self.hit_started_flag == HitStartedFlag::Client172612006ClearedByHit && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "hit_overshoot_starts_swing")]
         let on = false; // PLANT (regression): the new arm still reads a raged hit's overshoot as a swing under way.
         on
     }
 
     /// Does a unit in its attack lay its death ring along the heading its last attack tick turned it to
-    /// (spawner.DEATH_RING_DIRECTION = client172612006_start_of_tick on a table of the 17.456 client; `phase_reap`)?
+    /// (spawner.DEATH_RING_DIRECTION = client172612006_start_of_tick on a table of client 16.635 or a newer one; `phase_reap`)?
     #[inline]
     pub fn ring_keeps_attack_heading(&self) -> bool {
         #[cfg(not(clash_plant = "death_ring_from_moved_point"))]
-        let on = self.death_ring_direction == DeathRingDirection::Client172612006StartOfTick && self.card_table.is_client_17456();
+        let on = self.death_ring_direction == DeathRingDirection::Client172612006StartOfTick && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "death_ring_from_moved_point")]
         let on = false; // PLANT (regression): the new arm still reads the direction from the point the move left it on.
         on
     }
 
     /// Do the units left by a death a kamikaze's own hit caused see that kamikaze in their creation-tick target pass
-    /// (targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen on a table of the 17.456 client; `phase_reap`,
+    /// (targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen on a table of client 16.635 or a newer one; `phase_reap`,
     /// `materialise_released`)?
     #[inline]
     pub fn newborn_sees_kamikaze(&self) -> bool {
         #[cfg(not(clash_plant = "newborn_misses_kamikaze"))]
-        let on = self.newborn_first_target == NewbornFirstTarget::Client172612006KamikazeSeen && self.card_table.is_client_17456();
+        let on = self.newborn_first_target == NewbornFirstTarget::Client172612006KamikazeSeen && self.card_table.shares_17456_arms();
         #[cfg(clash_plant = "newborn_misses_kamikaze")]
         let on = false; // PLANT (regression): the new arm's newborn finds the kamikaze gone.
         on
+    }
+
+    /// Does the post-kill wait start from the target's removal and count the unit's own Target phases
+    /// (combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal on a table of client 16.635 or a newer one;
+    /// `BattleState::phase_target_with`, `swing_outlives_loss`)?
+    #[inline]
+    pub fn wait_counts_visits(&self) -> bool {
+        self.post_kill_wait_clock == PostKillWaitClock::Client16635VisitsFromRemoval && self.card_table.follows_client_16635()
+    }
+
+    /// Does a cast a hero starts inside his post-kill wait end it (combat.CAST_ENDS_WAIT = client16635_cleared on a table of
+    /// client 16.635 or a newer one; `BattleState::start_ability`)?
+    #[inline]
+    pub fn cast_clears_wait(&self) -> bool {
+        #[cfg(not(clash_plant = "wait_after_cast"))]
+        let on = self.cast_ends_wait == CastEndsWait::Client16635Cleared && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "wait_after_cast")]
+        let on = false; // PLANT (regression): the new arm's cast leaves the rest of the wait to serve.
+        on
+    }
+
+    /// Does a hit's stun, an Electro Giant's reflect among them, leave its victim one whole Target phase more
+    /// (status.REFLECT_HOLD_START = client16635_one_more_visit on a table of client 16.635 or a newer one;
+    /// `BattleState::phase_target_with`, `land_reflect_stun`)?
+    #[inline]
+    pub fn hit_hold_visits(&self) -> bool {
+        self.reflect_hold_start == ReflectHoldStart::Client16635OneMoreVisit && self.card_table.follows_client_16635()
+    }
+
+    /// Is the aim of a hook's drag fixed where the hook takes its victim (combat.HOOK_DRAG_AIM = client16635_fixed_at_landing
+    /// on a table of client 16.635 or a newer one; `BattleState::step_hook_drags`)?
+    #[inline]
+    pub fn hook_aim_fixed(&self) -> bool {
+        self.hook_drag_aim == HookDragAim::Client16635FixedAtLanding && self.card_table.follows_client_16635()
+    }
+
+    /// Does a thrown hook's loss hold its thrower a tick, and a target taken inside the band stand him on that tick
+    /// (combat.SPECIAL_LOST_TARGET = client16635_resets_then_takes on a table of client 16.635 or a newer one;
+    /// `BattleState::special_step`)?
+    #[inline]
+    pub fn special_loss_waits(&self) -> bool {
+        #[cfg(not(clash_plant = "hook_retarget_steps"))]
+        let on = self.special_lost_target == SpecialLostTarget::Client16635ResetsThenTakes && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "hook_retarget_steps")]
+        let on = false; // PLANT (regression): the new arm's Fisherman walks on the tick after the loss.
+        on
+    }
+
+    /// Does a hero's instant hit leave his progress alone and round it up on his next step (combat.INSTANT_HIT =
+    /// client16635_rounds_up on a table of client 16.635 or a newer one; `BattleState::set_instant_hit`)?
+    #[inline]
+    pub fn instant_hit_rounds_up(&self) -> bool {
+        self.instant_hit == InstantHit::Client16635RoundsUp && self.card_table.follows_client_16635()
+    }
+
+    /// Does a unit on x = W/2 read that line in the arena's frame, its default tower the one at the lower x and the lane it is
+    /// made in the tilemap's own (targeting.CENTRE_LANE_FRAME = client16635_least_dx_first_created; on an older table
+    /// `older_tables_keep_their_arms` has turned it back)? Not beside targeting.FIRST_TOWER_PICK = client_spawn_lane_own_frame,
+    /// which asks for a board that is the same for both seats.
+    #[inline]
+    pub fn centre_tie_first_created(&self) -> bool {
+        #[cfg(not(clash_plant = "centre_tie_own_left"))]
+        let on = self.centre_lane_frame == CentreLaneFrame::Client16635LeastDxFirstCreated && self.first_tower_pick != FirstTowerPick::ClientSpawnLaneOwnFrame;
+        #[cfg(clash_plant = "centre_tie_own_left")]
+        let on = false; // PLANT (regression): the new arm still sends a red unit on the line to its own left.
+        on
+    }
+
+    /// Does a hit that deals nothing earn its unit no buff after hits (status.AFTER_HIT_BUFF_ON_MISS = client16635_none on a table of
+    /// client 16.635 or a newer one; `BattleState::evo_after_fire`)?
+    #[inline]
+    pub fn missed_hit_earns_none(&self) -> bool {
+        #[cfg(not(clash_plant = "missed_bite_heals"))]
+        let on = self.after_hit_buff_on_miss == AfterHitBuffOnMiss::Client16635None && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "missed_bite_heals")]
+        let on = false; // PLANT (regression): the new arm's missed bite still heals the bat.
+        on
+    }
+
+    /// Does a rage after hits last a tick longer than its time counted from the hit (status.EVO_BARBARIAN_RAGE_LENGTH =
+    /// client16635_tick_longer on a table of client 16.635 or a newer one; `BattleState::evo_after_fire`)?
+    #[inline]
+    pub fn hit_rage_tick_longer(&self) -> bool {
+        #[cfg(not(clash_plant = "barbarian_rage_99"))]
+        let on = self.evo_barbarian_rage_length == EvoBarbarianRageLength::Client16635TickLonger && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "barbarian_rage_99")]
+        let on = false; // PLANT (regression): the new arm's rage still ends a tick early.
+        on
+    }
+
+    /// Does a dash at one target that struck nobody leave its unit's load timer as it was (combat.DASH_END_LOAD =
+    /// client16635_only_if_struck on a table of client 16.635 or a newer one; `BattleState::end_dashes`)?
+    #[inline]
+    pub fn dash_loads_if_struck(&self) -> bool {
+        #[cfg(not(clash_plant = "dash_always_reloads"))]
+        let on = self.dash_end_load == DashEndLoad::Client16635OnlyIfStruck && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "dash_always_reloads")]
+        let on = false; // PLANT (regression): the new arm's empty dash still reloads.
+        on
+    }
+
+    /// Does the doomed set ask the client's whole lethal test (targeting.DOOMED_LETHAL_TEST = client16635_shield_and_reduction on a
+    /// table of client 16.635 or a newer one; combat.rs `lethal_in_flight`)?
+    #[inline]
+    pub fn doom_is_lethal(&self) -> bool {
+        #[cfg(not(clash_plant = "doomed_adds_shield"))]
+        let on = self.doomed_lethal_test == DoomedLethalTest::Client16635ShieldAndReduction && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "doomed_adds_shield")]
+        let on = false; // PLANT (regression): the new arm still adds the shield to the hitpoints.
+        on
+    }
+
+    /// Is a swing that runs on without its target known by the mark its attack's start left (combat.LOST_TARGET_SHOT_ENTRY =
+    /// client16635_flag_at_entry on a table of client 16.635 or a newer one; `BattleState::phase_target_with`)?
+    #[inline]
+    pub fn lost_shot_flagged(&self) -> bool {
+        #[cfg(not(clash_plant = "lost_shot_by_sum"))]
+        let on = self.lost_target_shot_entry == LostTargetShotEntry::Client16635FlagAtEntry && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "lost_shot_by_sum")]
+        let on = false; // PLANT (regression): the new arm still reads the sum on the loss frame.
+        on
+    }
+
+    /// Does a stun that lands on a mount land on its attached riders too (rider.MOUNT_HOLD = client16635_held_with_mount on a table of
+    /// client 16.635 or a newer one; `BattleState::apply_effects`, `land_reflect_stun`)?
+    #[inline]
+    pub fn riders_held_with_mount(&self) -> bool {
+        #[cfg(not(clash_plant = "rider_clock_runs_on"))]
+        let on = self.mount_hold == MountHold::Client16635HeldWithMount && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "rider_clock_runs_on")]
+        let on = false; // PLANT (regression): the new arm still holds the mount alone.
+        on
+    }
+
+    /// Does a press that waited through a hit's stun start on the hero's second free tick (status.HELD_PRESS_START =
+    /// client16635_a_tick_later on a table of client 16.635 or a newer one; `BattleState::fire_scheduled`)?
+    #[inline]
+    pub fn held_press_later(&self) -> bool {
+        #[cfg(not(clash_plant = "held_press_on_release"))]
+        let on = self.held_press_start == HeldPressStart::Client16635ATickLater && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "held_press_on_release")]
+        let on = false; // PLANT (regression): the new arm's press still starts on the first free tick.
+        on
+    }
+
+    /// Does an enemy stand a tick when the hero whose taunt it is under leaves the battle (targeting.TAUNTER_DEATH_STEP =
+    /// client16635_stands_a_tick on a table of client 16.635 or a newer one; `BattleState::phase_target_with`)?
+    #[inline]
+    pub fn taunt_locks_a_tick_more(&self) -> bool {
+        #[cfg(not(clash_plant = "taunted_step_at_once"))]
+        let on = self.taunter_death_step == TaunterDeathStep::Client16635StandsATick && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "taunted_step_at_once")]
+        let on = false; // PLANT (regression): the new arm's enemy still decides at once.
+        on
+    }
+
+    /// Do the attack clocks read as the client's where nothing hangs on them (combat.ATTACK_COUNTERS_SHOWN =
+    /// client16635_row_clocks on a table of client 16.635 or a newer one)?
+    #[inline]
+    pub fn row_clocks(&self) -> bool {
+        #[cfg(not(clash_plant = "sparky_deploys_unloaded"))]
+        let on = self.attack_counters_shown == AttackCountersShown::Client16635RowClocks && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "sparky_deploys_unloaded")]
+        let on = false; // PLANT (regression): the new arm shows the engine's own clocks.
+        on
+    }
+
+    /// Does a shot at a target on the attacker's own point start there (combat.ZERO_DISTANCE_LAUNCH = client16635_on_the_point on a
+    /// table of client 16.635 or a newer one; combat.rs `launch_point`)?
+    #[inline]
+    pub fn zero_launch_on_point(&self) -> bool {
+        #[cfg(not(clash_plant = "zero_vector_offset"))]
+        let on = self.zero_distance_launch == ZeroDistanceLaunch::Client16635OnThePoint && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "zero_vector_offset")]
+        let on = false; // PLANT (regression): the new arm's shot still starts in front of the attacker.
+        on
+    }
+
+    /// Does a hold that takes a Monk's target end his swing (combat.COMBO_STUN_RESTART = client16635_with_the_target on a table of
+    /// client 16.635 or a newer one; `combo_swing_lost`)?
+    #[inline]
+    pub fn combo_restarts(&self) -> bool {
+        #[cfg(not(clash_plant = "combo_stun_paused"))]
+        let on = self.combo_stun_restart == ComboStunRestart::Client16635WithTheTarget && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "combo_stun_paused")]
+        let on = false; // PLANT (regression): the new arm's Monk still runs his swing on.
+        on
+    }
+
+    /// THE ARMS SHIPPED FROM CLIENT 16.635'S BATTLES, ON AN OLDER TABLE (RoyaleSim 0.1.73): on the 15.535.29 and 16.402
+    /// tables (`CardTable::follows_client_16635` false) each of them plays as the arm its key shipped before, with the new
+    /// arm forced there by an override too, so those tables' battles do not move. Those clients were measured for the old
+    /// arms and showed nothing of the new ones. A battle is built with the result (`BattleState::try_new`), so every reader
+    /// of one of these fields sees the arm in force and asks for no table itself; the arms that keep a method of their own
+    /// (`first_update_hides_births` and those after it, through `CardTable::shares_17456_arms`) are gated there instead.
+    /// Any other value of a key is left as it is. A save keeps the calibration it was written with.
+    pub fn older_tables_keep_their_arms(&mut self) {
+        if self.card_table.follows_client_16635() {
+            return;
+        }
+        fn keep<T: PartialEq>(arm: &mut T, shipped: T, before: T) {
+            if *arm == shipped {
+                *arm = before;
+            }
+        }
+        keep(&mut self.replan_drop_segment, ReplanDropSegment::Client172612006FrozenAtPlan, ReplanDropSegment::FrozenAtStep);
+        keep(&mut self.scheduled_unit_first_update, ScheduledUnitFirstUpdate::Client172612006StartOfTick, ScheduledUnitFirstUpdate::ClientCreationTick);
+        keep(&mut self.first_step_dying_contact, FirstStepDyingContact::Client172612006ReapDeadPush, FirstStepDyingContact::Client15535AvoidanceOnly);
+        keep(&mut self.life_state_aim_on_hold, LifeStateAimOnHold::Client172612006Lost, LifeStateAimOnHold::Kept);
+        keep(&mut self.ice_release_load_timer, IceReleaseLoadTimer::Client16635HeldNextTick, IceReleaseLoadTimer::Runs);
+        keep(&mut self.ice_release_walk, IceReleaseWalk::Client16635RouteKeptFliersToo, IceReleaseWalk::Client16635RouteKept);
+        keep(&mut self.level_set_phase, LevelSetPhase::Client16635AfterHits, LevelSetPhase::StatusPhase);
+        keep(&mut self.damage_multiplier_last_tick, DamageMultiplierLastTick::Client172612006Off, DamageMultiplierLastTick::Counts);
+        keep(&mut self.hit_stun_press_start, HitStunPressStart::Client172612006BeforeTheHold, HitStunPressStart::WaitsForTheHold);
+        keep(&mut self.deflect_trigger_tick, DeflectTriggerTick::Client16635LastPartialTick, DeflectTriggerTick::WholeTicks);
+        keep(&mut self.keep_target_cast_search, KeepTargetCastSearch::Client172612006NoSearch, KeepTargetCastSearch::Searches);
+        keep(&mut self.warp_walk_step, WarpWalkStep::Client172612006OrdinaryWalk, WarpWalkStep::Client16402WalkToScannedTarget);
+        keep(&mut self.warp_return_free, WarpReturnFree::Client172612006OrdinaryWalk, WarpReturnFree::Held);
+        keep(&mut self.chain_hop_reach, ChainHopReach::Client16635Strict, ChainHopReach::Inclusive);
+        keep(&mut self.retarget_wait_while_held, RetargetWaitWhileHeld::Client172612006HoldFirstAtLoss, RetargetWaitWhileHeld::Client16402FirstHeldCounts);
+        keep(&mut self.cage_captive_drag, CageCaptiveDrag::Client172612006PullCentre, CageCaptiveDrag::PinnedFittedShares);
+        keep(&mut self.collision_hits, CollisionHits::Client16635FirstUnit, CollisionHits::EveryUnitInReach);
+        keep(&mut self.deflect_return_tower_share, DeflectReturnTowerShare::Client16635TowerQuarter, DeflectReturnTowerShare::Whole);
+        keep(&mut self.siege_entry_pick, SiegeEntryPick::Client172612006AgainOnNewTarget, SiegeEntryPick::AtSwingStart);
+        keep(&mut self.dash_stand_knock, DashStandKnock::Client172612006CountRuns, DashStandKnock::StandEnds);
+        keep(&mut self.spin_reach_step, SpinReachStep::Client16635OneMoreChaseStep, SpinReachStep::Client16635OneMoreStep);
+        keep(&mut self.lost_target_shot, LostTargetShot::Client172612006KeptPoint, LostTargetShot::Client16402PointFirstAttackFires);
+        keep(&mut self.guard_charge_attract, GuardChargeAttract::Client16635UnpulledInCharge, GuardChargeAttract::Pulled);
+        keep(&mut self.capture_roll_strikes, CaptureRollStrikes::Client172612006BuffsThenStrikes, CaptureRollStrikes::Client16402RollingStrikes);
+        keep(&mut self.reroll_hold_end, RerollHoldEnd::Client16635CastEndClock, RerollHoldEnd::HeldToLanding);
+        keep(&mut self.area_spawned_area_start, AreaSpawnedAreaStart::Client172612006LifeFromNextTick, AreaSpawnedAreaStart::OnParentFirstUpdate);
+        keep(&mut self.attached_area_timing, AttachedAreaTiming::Client172612006EveryTickToo, AttachedAreaTiming::Client16402OffsetlessFirstUpdate);
+        keep(&mut self.spawn_area_first_pulse, SpawnAreaFirstPulse::Client16402TwoTicksLater, SpawnAreaFirstPulse::FrequencyLessTick);
+        keep(&mut self.barrage_landing_phase, BarrageLandingPhase::Client172612006NewbornUnseen, BarrageLandingPhase::Client16635BeforeAttack);
+        keep(&mut self.rider_offset_facing, RiderOffsetFacing::Client16635AfterAttack, RiderOffsetFacing::TickStart);
+        keep(&mut self.rider_dismount_point, RiderDismountPoint::RiderPosition, RiderDismountPoint::MountPositionPlusOffset);
+        keep(&mut self.line_side_margin, LineSideMargin::Client172612006RowMargin, LineSideMargin::HalfTileOff);
+        keep(&mut self.launch_beyond_keep, LaunchBeyondKeep::Client16635ProgressAlone, LaunchBeyondKeep::Client15535PlainKeep);
+        keep(&mut self.launch_beyond_cancel_range, LaunchBeyondCancelRange::Client16635NoRecoilEither, LaunchBeyondCancelRange::NotLaunched);
+        keep(&mut self.attack_select_moment, AttackSelectMoment::Client16635StartHitAndNewTarget, AttackSelectMoment::AtSwingStart);
+        keep(&mut self.far_shot_select_moment, FarShotSelectMoment::Client16635StartHitAndNewTarget, FarShotSelectMoment::Client15535AtLoadStart);
+        keep(&mut self.centre_lane_frame, CentreLaneFrame::Client16635LeastDxFirstCreated, CentreLaneFrame::OwnFrameTieLeft);
+        keep(&mut self.idle_buff, IdleBuffLaw::Client16635OffWithTheHit, IdleBuffLaw::Client16402OnThroughDeploy);
+        keep(&mut self.dash_immune_buffs, DashImmuneBuffs::Client16635EveryDasherUnbuffed, DashImmuneBuffs::Client16402GuardChargeUnslowed);
+        keep(&mut self.doomed_drop_spear_members, DoomedDropSpearMembers::Client16635MeleeHitCounts, DoomedDropSpearMembers::Client15535Projectile);
+        keep(&mut self.chain_hop_dead_target, ChainHopDeadTarget::Client16635FiredShotToo, ChainHopDeadTarget::Client16402HopsOnFromLastPoint);
+        keep(&mut self.chase_hold_backwards, ChaseHoldBackwards::Client16635EveryWalker, ChaseHoldBackwards::Client16402BackwardsPathStoredAll);
+        keep(&mut self.chase_drop_range, ChaseDropRange::Client16635BehindOnly, ChaseDropRange::ClientSightMinus1000);
     }
 }
 
@@ -3096,7 +3412,14 @@ fn fallen_lane_tower_pick_default() -> FallenLaneTowerPick {
 /// there, and a Minions or Skeleton Army deploy on x = 9 puts a member there). Nothing measured stands there: the
 /// ledger's `open` says no measured unit tests it. Read here, it takes its own right on both seats. Blue reads
 /// exactly as before, so every first pick measured on client 15.535.29 and in the 16.402 corpus is unchanged.
-fn creation_lane(arena: &Arena, team: Team, pos: Vec2) -> u8 {
+///
+/// `arena_frame` (targeting.CENTRE_LANE_FRAME = client16635_least_dx_first_created, `Calib::centre_tie_first_created`): the
+/// tilemap read where the unit stands, whatever its side, so a red unit made on x = W/2 takes the engine-right lane too.
+/// Measured on client 16.635: a red Evo Furnace's spirit made on x 9000 walked for the tower at x 14500.
+fn creation_lane(arena: &Arena, team: Team, pos: Vec2, arena_frame: bool) -> u8 {
+    if arena_frame {
+        return crate::formation::nearest_lane(arena, pos);
+    }
     let own = crate::formation::nearest_lane(arena, arena.to_frame(team, pos));
     match team {
         Team::Blue => own,
@@ -3867,6 +4190,74 @@ fn sight_clip_behind_default() -> SightClipBehind {
 
 fn hit_started_flag_default() -> HitStartedFlag {
     HitStartedFlag::ProgressAlone
+}
+
+fn after_hit_buff_on_miss_default() -> AfterHitBuffOnMiss {
+    AfterHitBuffOnMiss::Counts
+}
+
+fn evo_barbarian_rage_length_default() -> EvoBarbarianRageLength {
+    EvoBarbarianRageLength::FromTheHit
+}
+
+fn dash_end_load_default() -> DashEndLoad {
+    DashEndLoad::AlwaysReloads
+}
+
+fn doomed_lethal_test_default() -> DoomedLethalTest {
+    DoomedLethalTest::HitpointsAndShield
+}
+
+fn lost_target_shot_entry_default() -> LostTargetShotEntry {
+    LostTargetShotEntry::ProgressAndLoadSum
+}
+
+fn mount_hold_default() -> MountHold {
+    MountHold::MountAlone
+}
+
+fn held_press_start_default() -> HeldPressStart {
+    HeldPressStart::FirstFreeTick
+}
+
+fn taunter_death_step_default() -> TaunterDeathStep {
+    TaunterDeathStep::AtOnce
+}
+
+fn attack_counters_shown_default() -> AttackCountersShown {
+    AttackCountersShown::EngineClocks
+}
+
+fn zero_distance_launch_default() -> ZeroDistanceLaunch {
+    ZeroDistanceLaunch::ForwardOffset
+}
+
+fn combo_stun_restart_default() -> ComboStunRestart {
+    ComboStunRestart::Paused
+}
+
+fn instant_hit_default() -> InstantHit {
+    InstantHit::OneTickShort
+}
+
+fn special_lost_target_default() -> SpecialLostTarget {
+    SpecialLostTarget::TakesAtOnce
+}
+
+fn hook_drag_aim_default() -> HookDragAim {
+    HookDragAim::ThrowerEachTick
+}
+
+fn reflect_hold_start_default() -> ReflectHoldStart {
+    ReflectHoldStart::AtOnce
+}
+
+fn cast_ends_wait_default() -> CastEndsWait {
+    CastEndsWait::WaitsOn
+}
+
+fn post_kill_wait_clock_default() -> PostKillWaitClock {
+    PostKillWaitClock::FromTheFind
 }
 
 fn mana_triple_after_overtime_s_default() -> i32 {
@@ -5843,7 +6234,7 @@ calib_enum!(
     DrillPendingLine {
         /// The engine's: it tests its hitpoints alone.
         HitpointsAlone = "hitpoints_alone",
-        /// Client 17.456, on its tables alone (`Calib::drill_reads_pending`): while those hitpoints would reach the line it
+        /// Clients 16.635 and 17.456, on their tables (`Calib::drill_reads_pending`): while those hitpoints would reach the line it
         /// stays up and nobody may take or keep it as a target, from the second tick after the launch.
         Client172612006PendingDamageToo = "client172612006_pending_damage_too",
     }
@@ -5953,7 +6344,7 @@ calib_enum!(
     /// targeting.CENTRE_LANE_FRAME: which frame decides a unit's lane for default tower
     /// targeting, and which way the centre line itself falls.
     ///
-    /// NEITHER ARM IS MEASURED AND NEITHER IS REFUTED, whatever an earlier version of
+    /// OF THE TWO OLDER ARMS NEITHER IS MEASURED ON CLIENT 15.535.29, whatever an earlier version of
     /// these comments said. The two rules disagree at exactly one point -- a unit standing
     /// on the centre line on side 0 -- which no tap can produce, and 310,150 corpus
     /// unit-ticks contain no tick where they differ. The ledger entry is `hypothesis` and
@@ -5967,6 +6358,12 @@ calib_enum!(
         /// is the expression the targeting code hard-coded before this key existed: the
         /// key changed nothing at the value it ships with.
         OwnFrameTieLeft = "own_frame_tie_left",
+        /// Client 16.635 (recorded battles, and the reference engine that replays them): the enemy princess tower with the
+        /// smaller distance in x, the first created, the one at x 3500, on a tie, for both sides; and a troop made on x = W/2
+        /// takes the lane the tilemap gives that point, the right one, for both sides. Not seat-symmetric on x = W/2, so under
+        /// targeting.FIRST_TOWER_PICK = client_spawn_lane_own_frame, the setting of the seat-symmetry gates, it plays as
+        /// own_frame_tie_left (`Calib::centre_tie_first_created`).
+        Client16635LeastDxFirstCreated = "client16635_least_dx_first_created",
     }
 );
 calib_enum!(
@@ -6459,7 +6856,8 @@ calib_enum!(
         /// 225.3 past its reach takes a wave member on its 8th frame, 5,304.3 from it); in its attack it kept the
         /// target on 13 of 14 (the 14th had launched at it from beyond its reach).
         ClientTroopInAttack = "client_troop_in_attack",
-        /// Client 17.456 (parity r117, 42 recorded 17.456 battles): as client_troop_in_attack, and on the 17.456 table
+        /// Client 17.456 (parity r117, 42 recorded 17.456 battles): as client_troop_in_attack, and on the tables of
+        /// client 16.635 and newer
         /// (`Calib::troop_hold_needs_hit_started`) a troop in its attack holds past its keep reach only once its hit has
         /// started: while its cycle has not passed its first tick (attack progress mod HitSpeed at most one tick, the
         /// launch's next Target phase and the one after) it keeps its target only within Range + both radii +
@@ -6469,7 +6867,7 @@ calib_enum!(
         /// reach 3,775, took a Knight 2,793 off), kept 421 of 423 later in the cycle. On the older tables it plays as
         /// client_troop_in_attack.
         Client172612006HitStarted = "client172612006_hit_started",
-        /// client172612006_hit_started, with buildings: on the 17.456 table (`Calib::building_hold_needs_hit_started`) a
+        /// client172612006_hit_started, with buildings: on the same tables (`Calib::building_hold_needs_hit_started`) a
         /// building that shoots holds past its keep reach only while it is in its attack with its hit started. Idle, or on
         /// its cycle's first tick, it rescans, so an X-Bow whose tower stands past its reach takes the first enemy that
         /// comes into it.
@@ -6653,6 +7051,12 @@ calib_enum!(
         /// of 31 such ticks in the chase scenarios kept it). Its later scans take that troop again only within the
         /// same limit, measured the same way; every other enemy is a candidate at plain sight.
         ClientSightMinus1000 = "client_sight_minus_1000",
+        /// Client 16.635 (135,454 held targets of 78 recorded battles, none against): a unit whose target is out of its
+        /// attack's reach selects afresh on every tick among the enemies in its round sight, SightRange + both radii, the
+        /// one it holds like any other, and only one standing BEHIND it, toward its own side, by more than that less
+        /// target::CHASE_DROP_SHORT_OF_SIGHT along y is no candidate (a crown tower always is). So a runner ahead is kept
+        /// to the full round sight however it moves.
+        Client16635BehindOnly = "client16635_behind_only",
     }
 );
 calib_enum!(
@@ -6955,6 +7359,9 @@ calib_enum!(
         /// within 633 past; on client 15.535.29 launches stood up to 1,191 past. Shipped on both clients (Sim's ruling,
         /// 2026-10-04): the threshold is HIT_BEYOND_CANCEL_RANGE's, this key bracketing it only to (633, 2,393] past reach.
         NotLaunched = "not_launched",
+        /// Clients 16.635 and newer: the same launch is not made, and its attacker does not recoil from it
+        /// (knockback.ATTACK_PUSHBACK; a Firecracker): the recoil is thrown with the projectile.
+        Client16635NoRecoilEither = "client16635_no_recoil_either",
     }
 );
 calib_enum!(
@@ -7342,8 +7749,7 @@ impl CardTable {
     }
 
     /// Is this a table of the 17.456 client (build 172612006)? The arms measured on that client's battles and gated on
-    /// its table (`Calib::made_clock_lag`, `level_set_rescales_first`, `first_update_hides_births`,
-    /// `troop_hold_needs_hit_started`) act on every table of that client and on no other: a content push of the client
+    /// its table (`Calib::made_clock_lag`, `level_set_rescales_first`) act on every table of that client and on no other: a content push of the client
     /// carries the same rows: the 17.456 table (cards-172612006) and the Season 90 table (cards-172612006-20261207),
     /// both on content 17.456.261210. The match names every table and has no catch-all, so a table added to
     /// `CardTable` must be placed here before the crate builds.
@@ -7359,7 +7765,8 @@ impl CardTable {
 
     /// Is this a table of client 16.635 or of a newer client: the 16.635 table and both 17.456 tables? The shipped arms
     /// measured on those clients' battles alone are gated on it (`Calib::spark_aim_tested`,
-    /// `Calib::spell_no_deploy_cells_open`, `Calib::catch_ground_onset_ms`): they act on these tables and on neither older one (15.535.29 and the 16.402
+    /// `Calib::spell_no_deploy_cells_open`, `Calib::catch_ground_onset_ms`, the arms of `Calib::older_tables_keep_their_arms`
+    /// and those of `shares_17456_arms`): they act on these tables and on neither older one (15.535.29 and the 16.402
     /// install table), whose clients showed nothing of the kind, so those play as they did before the arms shipped. The
     /// match names every table and has no catch-all, so a table added to `CardTable` must be placed here before the crate
     /// builds.
@@ -7370,6 +7777,20 @@ impl CardTable {
             // (a Firecracker's spark tested on its aim step, a Barbarian Barrel taken on its own NO_DEPLOY cells).
             CardTable::Client15535 | CardTable::Client160402017Install => cfg!(clash_plant = "older_tables_take_the_16635_arms"),
         }
+    }
+
+    /// Do the arms first measured on client 17.456 and read on client 16.635's battles too act on this table (RoyaleSim
+    /// 0.1.73): `follows_client_16635`. Asked by `Calib::first_update_hides_births`, `troop_hold_needs_hit_started`,
+    /// `building_hold_needs_hit_started`, `life_aim_acquirable_only`, `splash_building_square`, `drill_reads_pending`,
+    /// `sight_clips_buildings`, `hit_clears_started`, `ring_keeps_attack_heading` and `newborn_sees_kamikaze`, which to
+    /// RoyaleSim 0.1.72 acted on the 17.456 tables alone.
+    #[inline]
+    pub fn shares_17456_arms(self) -> bool {
+        #[cfg(not(clash_plant = "gate_still_17456"))]
+        let on = self.follows_client_16635();
+        #[cfg(clash_plant = "gate_still_17456")]
+        let on = self.is_client_17456(); // PLANT (tests/shipped_on_16635.rs): the arms stay shut on the 16.635 table.
+        on
     }
 }
 
@@ -8255,6 +8676,9 @@ calib_enum!(
         AtSwingStart = "at_swing_start",
         /// At the hit itself.
         AtFire = "at_fire",
+        /// Clients 16.635 and 17.456 (recorded battles, and the reference engine, which replays the first client's): at the
+        /// swing's start as above, and again when a swing under way passes to a new target already in the attack's reach.
+        Client16635StartHitAndNewTarget = "client16635_start_hit_and_new_target",
     }
 );
 calib_enum!(
@@ -9039,6 +9463,10 @@ calib_enum!(
         /// (her target since t1067) where the engine's took 112 (the Knight 2,925 off at the hit before); archer 25's of
         /// t1021 took 140 (5,735 at t1013) though its launch saw 5,250.
         Client15535AtLoadStart = "client15535_at_load_start",
+        /// Clients 16.635 and 17.456 (205 of 205 arrows of nine recorded battles, where the load start gives 183): on the tick
+        /// her attack starts, on each tick a hit of hers completes, for the next arrow, and when a swing under way passes to a
+        /// new target already in her reach; each time on the positions that tick's moves leave.
+        Client16635StartHitAndNewTarget = "client16635_start_hit_and_new_target",
     }
 );
 calib_enum!(
@@ -9279,7 +9707,7 @@ calib_enum!(
     SightClipBehind {
         /// The engine's: troops alone (targeting.CHASE_RESCAN_PASS_OVER); a building in sight is taken wherever it stands.
         TroopsOnly = "troops_only",
-        /// Client 17.456, on its tables alone (`Calib::sight_clips_buildings`): an ordinary building too.
+        /// Clients 16.635 and 17.456, on their tables (`Calib::sight_clips_buildings`): an ordinary building too.
         Client172612006BuildingsToo = "client172612006_buildings_too",
     }
 );
@@ -9668,7 +10096,7 @@ calib_enum!(
         /// recorded tick 114.1 and its target 116 (`Client15535WalkStep` lost 232 hp there); the 12 other walking deaths
         /// stepped along their heading, each ring within 1 degree of its death tick's step.
         Client15535Facing = "client15535_facing",
-        /// Client 17.456, on its tables alone (`Calib::ring_keeps_attack_heading`): as client15535_facing, and a unit in its attack
+        /// Clients 16.635 and 17.456, on their tables (`Calib::ring_keeps_attack_heading`): as client15535_facing, and a unit in its attack
         /// on its death tick lays it along the heading that tick's attack turned it to, from the points both stood on before
         /// the tick's move, not from where the move's push left it. The ring's centre stays its point after the move.
         Client172612006StartOfTick = "client172612006_start_of_tick",
@@ -10065,6 +10493,9 @@ calib_enum!(
         /// 15.535.29: post-throw rescans passed the spear's doomed victim 6 of 6 and retook an undoomed one 13 of 13;
         /// sp-form-AngryBarbarians-evo-s0 t885's post-wait scan passed a doomed Skeleton for a Musketeer 4,452 off.
         Client15535Projectile = "client15535_projectile",
+        /// Client 16.635 (one recorded pair, and the reference engine): as client15535_projectile, and a member's melee hit counts
+        /// as its having hit its target, so it keeps one the shots in flight doom, as it keeps one it has thrown its spear at.
+        Client16635MeleeHitCounts = "client16635_melee_hit_counts",
     }
 );
 calib_enum!(
@@ -10238,6 +10669,11 @@ calib_enum!(
         /// reach kept it (8 of 8), 26 to 100 past let it go (5 of 5); sp-il-2c295ac9 t2649, a Hero Musketeer that
         /// launched 4 past her reach kept her target and stepped to it.
         Client15535PlainKeep = "client15535_plain_keep",
+        /// Client 16.635 (one recorded launch, and the reference engine): the launch itself ends nothing. Whether a troop
+        /// holds its target past its keep reach is read off its progress alone, past one tick into a HitSpeed
+        /// (targeting.PROJECTILE_HOLD_SCOPE): a launch leaves it there at 50 a step, and a quicker step can run more than
+        /// 50 past the launch, and then the hold goes on.
+        Client16635ProgressAlone = "client16635_progress_alone",
     }
 );
 calib_enum!(
@@ -10760,7 +11196,7 @@ calib_enum!(
     LifeStateAimFilter {
         /// The engine's: every enemy troop and building in reach but one under ground, a rider and a crown tower.
         EveryEnemy = "every_enemy",
-        /// Client 17.456, on its tables alone (`Calib::life_aim_acquirable_only`): not one no attacker could take, a unit
+        /// Clients 16.635 and 17.456, on their tables (`Calib::life_aim_acquirable_only`): not one no attacker could take, a unit
         /// still inside targeting.SPAWNED_UNIT_ACQUIRE_DELAY (a death's newborn before its 8th frame) or an invisible one
         /// (target.rs `invisible_at`).
         Client172612006Acquirable = "client172612006_acquirable",
@@ -10853,6 +11289,12 @@ calib_enum!(
         /// `idle_back`; client 15.535.29, sweep-SuperKnight). A unit whose idle buff is its own (IdleBuffDef::own: the Evo
         /// Knight's) carries it through its deploy as well: 8 of 8 deploy-window hits at 40 %.
         Client16402OnThroughDeploy = "client16402_on_through_deploy",
+        /// Clients 16.635 and 17.456 (recorded battles, and the reference engine that replays the first client's): a unit whose
+        /// idle buff is its own loses it with its own hit, before that tick's damage lands; a hit cancelled for distance takes
+        /// nothing off. It is on again on the first tick the unit is out of its attack, a post-kill wait counting as attack, with
+        /// no target in its attack's reach (`BattleState::idle_guard_visit`). Through the deploy, and the area form, as
+        /// client16402_on_through_deploy.
+        Client16635OffWithTheHit = "client16635_off_with_the_hit",
     }
 );
 calib_enum!(
@@ -11227,7 +11669,7 @@ calib_enum!(
     TroopSplashBuildingReach {
         /// The engine's: by the disc, the centre distance at most the splash's radius plus the building's.
         Disc = "disc",
-        /// Client 17.456, on its tables alone (`Calib::splash_building_square`): by the square of half-side its collision radius,
+        /// Clients 16.635 and 17.456, on their tables (`Calib::splash_building_square`): by the square of half-side its collision radius,
         /// the distance from the splash's centre to it strictly below the splash's radius, as spells.BUILDING_SPELL_REACH
         /// reaches it. A troop keeps the disc.
         Client172612006SquareStrict = "client172612006_square_strict",
@@ -12018,7 +12460,8 @@ calib_enum!(
         /// from the emission point on its first frame, and a dying Tombstone's four Skeletons
         /// stand together on one point one step past it.
         SameTick = "client16402_same_tick",
-        /// Client 17.456 (parity r118, 42 recorded 17.456 battles): as client16402_same_tick, and on the 17.456 table
+        /// Client 17.456 (parity r118, 42 recorded 17.456 battles): as client16402_same_tick, and on the tables
+        /// of client 16.635 and newer
         /// (`Calib::first_update_hides_births`) the update of a released unit (a death spawn, a scheduled area's, a
         /// spell's or a Skeleton King's released unit, the mount), a periodic emission and an Evo Skeletons copy does
         /// not meet the units made during the tick after its walk began (`BattleState::first_update`): they
@@ -12443,6 +12886,10 @@ calib_enum!(
         /// within the chain's radius (`chain_next`), waiting and flying as any hop does; the dead target counts as one of
         /// the chain's hits. The fired shot, and the Evo Electro Dragon's own chain, are unchanged.
         Client16402HopsOnFromLastPoint = "client16402_hops_on_from_last_point",
+        /// Clients 16.635 and 17.456 (every such shot of the recorded battles with an enemy in the hop's reach): the fired
+        /// shot too, so a chain whose first target dies in the flight lands on its last point, hits nothing there and hops
+        /// on as any hop does.
+        Client16635FiredShotToo = "client16635_fired_shot_too",
     }
 );
 calib_enum!(
@@ -13129,6 +13576,12 @@ calib_enum!(
         Client16402AreaBuffsUnheld = "client16402_area_buffs_unheld",
         /// Both: client16402_guard_charge_unslowed and client16402_area_buffs_unheld.
         Client16402AreaBuffsUnslowed = "client16402_area_buffs_unslowed",
+        /// Client 16.635 (22 shots landing on 18 dashing Bandits, Boss Bandits and Golden Knights of recorded battles, one area a
+        /// tick after a dash, and the reference engine): client16402_area_buffs_unslowed, and no buff or stun of a hit's or an
+        /// area's lands on a unit its dash makes immune, the immunity left after the dash included. A buff that lands before its
+        /// hit's damage asks for the dash alone. A friend's buff (a Rage, a wind: one that neither slows, holds, hurts,
+        /// pulls, curses nor charms) lands as on any unit: the client's own-side areas leave no dasher out.
+        Client16635EveryDasherUnbuffed = "client16635_every_dasher_unbuffed",
     }
 );
 calib_enum!(
@@ -13418,6 +13871,9 @@ calib_enum!(
         Client16402BackwardsPathStoredTroops = "client16402_backwards_path_stored_troops",
         /// Client 16.402 (parity r87): as client16402_backwards_path_stored, the flag also written for a building target.
         Client16402BackwardsPathStoredAll = "client16402_backwards_path_stored_all",
+        /// Client 16.635 (recorded battles): as client16402_backwards_path_stored_all, and a walker that shoots holds by
+        /// the flag too, not by the chase limit; a unit with no such route turns to its tower on that tick.
+        Client16635EveryWalker = "client16635_every_walker",
     }
 );
 impl ChaseHoldBackwards {
@@ -13429,6 +13885,7 @@ impl ChaseHoldBackwards {
                 | Self::Client16402BackwardsPathStored
                 | Self::Client16402BackwardsPathStoredTroops
                 | Self::Client16402BackwardsPathStoredAll
+                | Self::Client16635EveryWalker
         )
     }
 
@@ -13436,14 +13893,18 @@ impl ChaseHoldBackwards {
     pub fn rewrites_path_flag(&self) -> bool {
         matches!(
             self,
-            Self::Client16402BackwardsPathStored | Self::Client16402BackwardsPathStoredTroops | Self::Client16402BackwardsPathStoredAll
+            Self::Client16402BackwardsPathStored
+                | Self::Client16402BackwardsPathStoredTroops
+                | Self::Client16402BackwardsPathStoredAll
+                | Self::Client16635EveryWalker
         )
     }
 
-    /// Do the path searches write the flag for a building target too (client16402_backwards_path_stored_all)? PLANT
+    /// Do the path searches write the flag for a building target too (client16402_backwards_path_stored_all and
+    /// client16635_every_walker)? PLANT
     /// (regression) building_flag_unwritten: that arm still writes none for a building.
     pub fn flags_buildings(&self) -> bool {
-        matches!(self, Self::Client16402BackwardsPathStoredAll) && !cfg!(clash_plant = "building_flag_unwritten")
+        matches!(self, Self::Client16402BackwardsPathStoredAll | Self::Client16635EveryWalker) && !cfg!(clash_plant = "building_flag_unwritten")
     }
 }
 calib_enum!(
@@ -13482,12 +13943,225 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.POST_KILL_WAIT_CLOCK -- what the post-kill wait (combat.POST_KILL_RETARGET_WAIT, entity.rs `retarget_wait`)
+    /// starts from and counts (state.rs `phase_target_with`, `land_stun`, the knock landings).
+    PostKillWaitClock {
+        /// The engine's to RoyaleSim 0.1.72: the wait starts on the first Target phase that finds the target dead, on what
+        /// that phase finds: a knock or a stun that landed with the kill has set the progress to 0 and there is none; a
+        /// hold pauses it by combat.RETARGET_WAIT_WHILE_HELD; shots in flight that cover the target free the unit, whatever
+        /// it did about them.
+        FromTheFind = "from_the_find",
+        /// Client 16.635 (the waits of 450 recorded battles): the target's going starts it, on a progress of 1 or more as
+        /// the tick's swing left it, unless the unit's last Target phase kept that target only because it had hit it, the
+        /// shots in flight being lethal to it. It counts the Target phases the unit takes, one on every tick its load timer
+        /// runs: four hold the progress, the fifth clears it, the next one selects. A knock does not end it, nor does a
+        /// stun that lands with the kill or inside it.
+        Client16635VisitsFromRemoval = "client16635_visits_from_removal",
+    }
+);
+calib_enum!(
+    /// combat.CAST_ENDS_WAIT -- whether a cast a hero starts inside his post-kill wait (entity.rs `retarget_wait`) ends the
+    /// wait (state.rs `start_ability`).
+    CastEndsWait {
+        /// The engine's to RoyaleSim 0.1.72: the wait goes on after the cast.
+        WaitsOn = "waits_on",
+        /// Client 16.635 (a Hero Mini P.E.K.K.A. in two recorded battles, pressed on the tick after a kill): the cast's
+        /// start ends it, so on the first tick after the cast the hero takes a target and walks.
+        Client16635Cleared = "client16635_cleared",
+    }
+);
+calib_enum!(
+    /// status.REFLECT_HOLD_START -- the tick after a hit's stun lands, an Electro Giant's reflect among them (state.rs
+    /// `reflect_melee_hit`, `reflect_landed_shot`, `phase_target_with`).
+    ReflectHoldStart {
+        /// The engine's to RoyaleSim 0.1.72: a reflect's stun stands the load timer from the next tick, where every other
+        /// hit's lets it run once more (combat.LOAD_TIMER_TARGET_LOSS = client16402_hit_hold_lag), and under neither does
+        /// the unit look at its target again.
+        AtOnce = "at_once",
+        /// Client 16.635 (121 of 121 reflected units of recorded battles, 17 of 17 out of reach): the victim of a hit's
+        /// stun, a reflect's too, has one whole Target phase more, on the tick after the hit: its load timer runs and it
+        /// decides its target; a swing the decision would drop is dropped, and the rest stands to the release.
+        Client16635OneMoreVisit = "client16635_one_more_visit",
+    }
+);
+calib_enum!(
+    /// combat.HOOK_DRAG_AIM -- the point a hook's drag pulls its victim to (state.rs `step_hook_drags`, entity.rs
+    /// `hook_aim`).
+    HookDragAim {
+        /// The engine's to RoyaleSim 0.1.72: each step goes straight at the thrower's centre from where the victim stands,
+        /// and the drag stops before the step that would bring the two within DragMargin and both radii.
+        ThrowerEachTick = "thrower_each_tick",
+        /// Clients 16.635 and 17.456 (36 of 37 recorded drags to the unit): the aim is fixed as the hook takes the victim,
+        /// on the line to the thrower short of him by DragMargin and both radii, each axis truncated; every step goes at
+        /// it, and the drag is over, with no step, once a step would reach it. A thrower a building pulls (8 of 8) goes at
+        /// the point his hook stopped on before it, until he is within both radii of that point.
+        Client16635FixedAtLanding = "client16635_fixed_at_landing",
+    }
+);
+calib_enum!(
+    /// combat.SPECIAL_LOST_TARGET -- what a unit does when the target of its special, a Fisherman's hook, dies (state.rs
+    /// `special_step`, `phase_target_with`).
+    SpecialLostTarget {
+        /// The engine's to RoyaleSim 0.1.72: the special ends on the first attack pass after the loss, whatever stage it
+        /// was at, and the unit walks on that tick; a new one starts on the next.
+        TakesAtOnce = "takes_at_once",
+        /// Clients 16.635 and 17.456 (11 of 11 recorded losses): a hook already thrown holds its thrower one tick more, so
+        /// his next target comes a tick later; and a target taken inside the hook's band starts the new wind-up on that
+        /// tick, so he does not step.
+        Client16635ResetsThenTakes = "client16635_resets_then_takes",
+    }
+);
+calib_enum!(
+    /// combat.INSTANT_HIT -- a hero's instant hit, the action of a Hero Wizard's lift and a Hero Mega Minion's landing
+    /// (state.rs `fire_ability`, `land_warps`; combat.rs `attack_step_progress`).
+    InstantHit {
+        /// The engine's to RoyaleSim 0.1.72: the press (a Hero Wizard's lift) or the landing (a Hero Mega Minion's warp)
+        /// sets the progress to HitSpeed less a tick, so an unslowed hero's next free tick hits.
+        OneTickShort = "one_tick_short",
+        /// Client 16.635 (recorded battles, two slowed heroes among them): the progress stays as it is and the hero's next
+        /// step takes it to the next multiple of HitSpeed, whatever his hit-speed buffs, so the hit leaves on his first
+        /// free tick.
+        Client16635RoundsUp = "client16635_rounds_up",
+    }
+);
+calib_enum!(
+    /// status.AFTER_HIT_BUFF_ON_MISS -- whether a hit that dealt nothing counts toward a unit's buff after hits (card.rs `HitRageDef`,
+    /// `DuplicationDef`; state.rs `evo_after_fire`): the Evo Bats' heal, the Evo Barbarians' rage, the Evo Skeletons' copy.
+    AfterHitBuffOnMiss {
+        /// The engine's to RoyaleSim 0.1.72: every completed hit counts, whether it dealt anything or not.
+        Counts = "counts",
+        /// Client 16.635 (11 of 11 such bites of recorded Evo Bats, and the reference engine): a hit that deals nothing, its
+        /// target past the long-distance cancel or immune in a dash, counts for no buff after hits.
+        Client16635None = "client16635_none",
+    }
+);
+calib_enum!(
+    /// status.EVO_BARBARIAN_RAGE_LENGTH -- how long a rage after hits lasts (card.rs `HitRageDef` without a pulse; state.rs
+    /// `evo_after_fire`), as status.AFTER_HITS_HEAL_PULSE has it for a heal.
+    EvoBarbarianRageLength {
+        /// The engine's to RoyaleSim 0.1.72: the buff's time counts from the hit's own tick.
+        FromTheHit = "from_the_hit",
+        /// Client 16.635 (two recorded Evo Barbarians): from the tick after it, so a rage of 5,000 ms from a hit on h speeds the
+        /// unit on h + 1 to h + 100.
+        Client16635TickLonger = "client16635_tick_longer",
+    }
+);
+calib_enum!(
+    /// combat.DASH_END_LOAD -- the load timer a dash leaves its unit with (state.rs `end_dashes`).
+    DashEndLoad {
+        /// The engine's to RoyaleSim 0.1.72: every dash's end sets the load timer to LoadTime.
+        AlwaysReloads = "always_reloads",
+        /// Client 16.635 (8 of 8 recorded dashes that struck nobody, 177 of 177 that did): the end of a dash at one target (a
+        /// Bandit's, a Boss Bandit's) sets it only when the dash dealt its blow; otherwise the timer runs on as it stood. A timed jump
+        /// (the Mega Knight's) always reloads.
+        Client16635OnlyIfStruck = "client16635_only_if_struck",
+    }
+);
+calib_enum!(
+    /// targeting.DOOMED_LETHAL_TEST -- when the damage in flight at a unit dooms it, for the attackers that let a doomed target go or
+    /// pass it over (combat.rs `doomed_by_shots_in_flight`).
+    DoomedLethalTest {
+        /// The engine's to RoyaleSim 0.1.72: the pending damage covers the unit's hitpoints and its shield together.
+        HitpointsAndShield = "hitpoints_and_shield",
+        /// Clients 16.635 and 17.456 (recorded Guards with their shield up, and the reference engine's code): nothing in flight is
+        /// lethal to a unit with a shield up, immune in or after its dash, or held at 1 hitpoint by a buff; otherwise the pending
+        /// damage, less the unit's damage reduction and at least 1, covers its hitpoints. Nor is a unit doomed whose dash wind-up
+        /// ends no later than the damage lands, when its row makes the dash immune.
+        Client16635ShieldAndReduction = "client16635_shield_and_reduction",
+    }
+);
+calib_enum!(
+    /// combat.LOST_TARGET_SHOT_ENTRY -- how a point-aimed shooter's swing is known for one that runs on without its target
+    /// (combat.LOST_TARGET_SHOT; entity.rs `entry_loaded`).
+    LostTargetShotEntry {
+        /// The engine's to RoyaleSim 0.1.72: read off the loss frame, progress plus load timer at 2 x LoadTime and a tick.
+        ProgressAndLoadSum = "progress_and_load_sum",
+        /// Client 16.635 (8 of 8 recorded swings entered with the load timer run out and not yet fired ran on, a slowed Furnace's, one
+        /// begun on another target and a Wall Breaker's charge among them; 10 of 10 that had fired and 68 of 68 entered short
+        /// waited): a mark set as the attack starts, kept through a change of target in reach, a slow and a rage, and cleared by the
+        /// hit, by a tick a stun or a freeze holds and by the attack's end.
+        Client16635FlagAtEntry = "client16635_flag_at_entry",
+    }
+);
+calib_enum!(
+    /// rider.MOUNT_HOLD -- what a stun on a mount does to its attached riders (entity.rs `attached_to`; state.rs `apply_effects`,
+    /// `land_reflect_stun`).
+    MountHold {
+        /// The engine's to RoyaleSim 0.1.72: a stun on the mount stops an attached rider's progress (rider.MOUNT_BUFFS_ON_CLOCK) and
+        /// nothing else of it.
+        MountAlone = "mount_alone",
+        /// Clients 16.635 and 17.456 (seven recorded mounts held with a rider on them, and the reference engine, which hands every
+        /// buff on a mount to its riders): the rider is stunned with its mount, as a unit the same stun struck would be: one more
+        /// step of its load timer on the tick after a hit, then its timer, its progress and its post-kill wait stand and it holds no
+        /// target to the release.
+        Client16635HeldWithMount = "client16635_held_with_mount",
+    }
+);
+calib_enum!(
+    /// status.HELD_PRESS_START -- on which tick a hero's press that waited through a hold starts (state.rs `fire_scheduled`).
+    HeldPressStart {
+        /// The engine's to RoyaleSim 0.1.72: on the hero's first free tick.
+        FirstFreeTick = "first_free_tick",
+        /// Clients 16.635 and 17.456 (three recorded presses, one on the first client and two on the second): a tick later when the hold
+        /// was a hit's stun. A press with no cast of its own (the Golden Knight's) that waited through a Hero Ice Wizard's cube starts a
+        /// tick after status.ICE_RELEASE_PRESS has it too (one recorded press of client 16.635). An area's stun is as before.
+        Client16635ATickLater = "client16635_a_tick_later",
+    }
+);
+calib_enum!(
+    /// targeting.TAUNTER_DEATH_STEP -- what an enemy whose taunt was still running does on the tick after the hero that taunted it is
+    /// gone (card.rs `TauntDef`; state.rs `taunt_pass`, `phase_target_with`).
+    TaunterDeathStep {
+        /// The engine's to RoyaleSim 0.1.72: it decides on the tick after the hero is gone, as with any dead target.
+        AtOnce = "at_once",
+        /// Clients 16.635 and 17.456 (a crown tower on the first, six units on the second, and the reference engine, whose taunt
+        /// locks its victim's search for one step more): if it serves no post-kill wait it stands that tick with no target, its
+        /// attack over, and takes its next target on the one after.
+        Client16635StandsATick = "client16635_stands_a_tick",
+    }
+);
+calib_enum!(
+    /// combat.ATTACK_COUNTERS_SHOWN -- attack clocks a reader of the state sees that cost nobody a hitpoint (entity.rs `attack_ms`,
+    /// `attack_load_ms`; state.rs `phase_attack_for`, target.rs `fixed_ring_attacker`).
+    AttackCountersShown {
+        /// The engine's to RoyaleSim 0.1.72: the counters where its own rules need them.
+        EngineClocks = "engine_clocks",
+        /// Client 16.635 (recorded battles, some 6,000 unit-ticks whose point and hitpoints agreed): a LoadFirstHit unit deploys with
+        /// its load timer at LoadTime; a building with a Range and a HitSpeed and no damage (the Goblin Cage, its evolution, the
+        /// Goblin Hut) takes targets and runs an attack that never lands, as the Goblin Drill's does; a Goblin Drill that comes up with
+        /// an enemy in reach has one step of its attack behind it and keeps it through its deploy; and a tick that ends an attack by a
+        /// knock or a recoil still reads the progress it ended at.
+        Client16635RowClocks = "client16635_row_clocks",
+    }
+);
+calib_enum!(
+    /// combat.ZERO_DISTANCE_LAUNCH -- where the shot of an attacker standing on its target's own point starts (combat.rs
+    /// `launch_point`).
+    ZeroDistanceLaunch {
+        /// The engine's to RoyaleSim 0.1.72: a homing shot starts its radius out along its side's forward and flies back.
+        ForwardOffset = "forward_offset",
+        /// Client 17.456 (2 of 2 recorded shots) and the reference engine's code, read on client 16.635's battles: it starts on the
+        /// point itself and lands on the next tick.
+        Client16635OnThePoint = "client16635_on_the_point",
+    }
+);
+calib_enum!(
+    /// combat.COMBO_STUN_RESTART -- what a stun or a freeze does to the swing of a row with a combo (card.rs `ComboDef`: the Monk).
+    ComboStunRestart {
+        /// The engine's to RoyaleSim 0.1.72: his swing stands through the hold and runs on at the release.
+        Paused = "paused",
+        /// Client 16.635 (one recorded Monk, and the reference engine, whose rule covers every row with an attack sequence): his
+        /// swing is over as the hold takes his target from him, and he enters afresh after it. His count of blows runs on.
+        Client16635WithTheTarget = "client16635_with_the_target",
+    }
+);
+calib_enum!(
     /// combat.HIT_STARTED_FLAG -- when a swing whose target has left the attack's reach runs on (combat.rs
     /// `attack_step_progress`'s hit-started test, combat.ATTACK_CYCLE = progress_credit).
     HitStartedFlag {
         /// The engine's: while its progress mod HitSpeed is past one tick, whatever its last step did.
         ProgressAlone = "progress_alone",
-        /// Client 17.456, on its tables alone (`Calib::hit_clears_started`): not on the step after one that landed its hit, however
+        /// Clients 16.635 and 17.456, on their tables (`Calib::hit_clears_started`): not on the step after one that landed its hit, however
         /// far that step ran past the hit.
         Client172612006ClearedByHit = "client172612006_cleared_by_hit",
     }
@@ -14394,6 +15068,23 @@ impl Calib {
             attack_range_rule: pick(&v, &["targeting", "ATTACK_RANGE_RULE", "value"], AttackRangeRule::from_calibration_name)?,
             attack_cycle: pick(&v, &["combat", "ATTACK_CYCLE", "value"], AttackCycle::from_calibration_name)?,
             hit_started_flag: pick(&v, &["combat", "HIT_STARTED_FLAG", "value"], HitStartedFlag::from_calibration_name)?,
+            after_hit_buff_on_miss: pick(&v, &["status", "AFTER_HIT_BUFF_ON_MISS", "value"], AfterHitBuffOnMiss::from_calibration_name)?,
+            evo_barbarian_rage_length: pick(&v, &["status", "EVO_BARBARIAN_RAGE_LENGTH", "value"], EvoBarbarianRageLength::from_calibration_name)?,
+            dash_end_load: pick(&v, &["combat", "DASH_END_LOAD", "value"], DashEndLoad::from_calibration_name)?,
+            doomed_lethal_test: pick(&v, &["targeting", "DOOMED_LETHAL_TEST", "value"], DoomedLethalTest::from_calibration_name)?,
+            lost_target_shot_entry: pick(&v, &["combat", "LOST_TARGET_SHOT_ENTRY", "value"], LostTargetShotEntry::from_calibration_name)?,
+            mount_hold: pick(&v, &["rider", "MOUNT_HOLD", "value"], MountHold::from_calibration_name)?,
+            held_press_start: pick(&v, &["status", "HELD_PRESS_START", "value"], HeldPressStart::from_calibration_name)?,
+            taunter_death_step: pick(&v, &["targeting", "TAUNTER_DEATH_STEP", "value"], TaunterDeathStep::from_calibration_name)?,
+            attack_counters_shown: pick(&v, &["combat", "ATTACK_COUNTERS_SHOWN", "value"], AttackCountersShown::from_calibration_name)?,
+            zero_distance_launch: pick(&v, &["combat", "ZERO_DISTANCE_LAUNCH", "value"], ZeroDistanceLaunch::from_calibration_name)?,
+            combo_stun_restart: pick(&v, &["combat", "COMBO_STUN_RESTART", "value"], ComboStunRestart::from_calibration_name)?,
+            instant_hit: pick(&v, &["combat", "INSTANT_HIT", "value"], InstantHit::from_calibration_name)?,
+            special_lost_target: pick(&v, &["combat", "SPECIAL_LOST_TARGET", "value"], SpecialLostTarget::from_calibration_name)?,
+            hook_drag_aim: pick(&v, &["combat", "HOOK_DRAG_AIM", "value"], HookDragAim::from_calibration_name)?,
+            reflect_hold_start: pick(&v, &["status", "REFLECT_HOLD_START", "value"], ReflectHoldStart::from_calibration_name)?,
+            cast_ends_wait: pick(&v, &["combat", "CAST_ENDS_WAIT", "value"], CastEndsWait::from_calibration_name)?,
+            post_kill_wait_clock: pick(&v, &["combat", "POST_KILL_WAIT_CLOCK", "value"], PostKillWaitClock::from_calibration_name)?,
             charged_hit_timing: pick(&v, &["charge", "CHARGED_HIT_TIMING", "value"], ChargedHitTiming::from_calibration_name)?,
             projectile_launch: pick(&v, &["combat", "PROJECTILE_LAUNCH", "value"], ProjectileLaunch::from_calibration_name)?,
             launch_past_target: pick(&v, &["combat", "LAUNCH_PAST_TARGET", "value"], LaunchPastTarget::from_calibration_name)?,
@@ -15935,6 +16626,12 @@ pub struct WarpBoard {
     /// Written under that arm alone; absent in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hit_held: Vec<(EntityId, u32)>,
+    /// status.HELD_PRESS_START = client16635_a_tick_later: the heroes a hit's stun holds (`apply_effects`), and those without a cast
+    /// an ice cube let go on the last tick: a press that waited through the hold starts a tick after the first free one
+    /// (`fire_scheduled`, which takes each out on that first tick). Written under that arm alone; absent in older snapshots, and
+    /// hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hit_holds: Vec<EntityId>,
     /// status.ICE_FIND_OWN_MARK = client16635_own_shot: each (Hero Ice Wizard, enemy its shot slowed, the tick the slow's
     /// BuffTime ends) (`ice_mark_own`), read by that hero's find (`ice_pick`). Written under that arm alone; absent in older
     /// snapshots, and hashed only when not empty.
@@ -16166,6 +16863,8 @@ impl WarpBoard {
             && self.marks.is_empty()
             // status.HIT_STUN_PRESS_START = client172612006_before_the_hold: a hero a hit's stun has just reached, too.
             && self.hit_held.is_empty()
+            // status.HELD_PRESS_START = client16635_a_tick_later: a hero a hit's stun holds, too.
+            && self.hit_holds.is_empty()
     }
 
     /// A surge's recovery holds its hero's attack (card.rs `SurgeDef::no_attack_ms`; `surge_pass` sets `hold_until`): from
@@ -17183,6 +17882,9 @@ struct Scratch {
     /// spells.BARRAGE_LANDING_PHASE = client16635_before_attack: the units an Evo Cannon bomb's damage strikes down on the tick
     /// noted (`land_barrage_before_attack`), held out of that tick's attack pass.
     barrage_down: Vec<(EntityId, u32)>,
+    /// combat.DASH_END_LOAD = client16635_only_if_struck: the dashers whose blow at one target `land_dash_blows` dealt in this
+    /// move pass, taken by `end_dashes` at its end. Empty between ticks.
+    dash_struck: Vec<usize>,
     /// spells.ROLL_RELEASE_WATER_POINT = client16635_end_point_first_push: the roll units `materialise_released` made on the
     /// roll's end this call, moved off the water by `first_update`'s position write (`roll_release_water_fix`) or, with no
     /// creation-tick update, at the end of `materialise_released`. Empty between calls.
@@ -17326,6 +18028,12 @@ struct Scratch {
     /// decision in its Target phase (`phase_target_with`). Cleared at the top of every Status phase
     /// (`fire_scheduled`), before anything can fill it, so it never outlives its tick and is not state.
     switched_reset: Vec<EntityId>,
+    /// combat.ATTACK_SELECT_MOMENT and combat.FAR_SHOT_SELECT_MOMENT = client16635_start_hit_and_new_target: the units whose attack
+    /// entry is chosen once this tick's moves are done (`pick_entry`, `picks_after_moves`). Empty between ticks.
+    entry_picks: Vec<EntityId>,
+    /// targeting.TAUNTER_DEATH_STEP = client16635_stands_a_tick: the enemies whose taunt was running as its hero left the battle
+    /// (`taunt_pass`), read by this tick's decisions. Filled and emptied within the Target phase, so it is not state.
+    taunt_orphans: Vec<EntityId>,
     /// spawner.ABILITY_UNIT_FIRST_UPDATE = client_next_tick: the units an action made (`action_made`) that THIS tick's
     /// Spawn phase created (`phase_spawn`: a hero's button's turret; an Evo Ghost's pair, flagged too, its contact on that
     /// tick unmeasured), no contact body in its move pass (`phase_path16402_for`). Emptied at the top of
@@ -18031,6 +18739,42 @@ fn land_buff(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, h: &crate::s
     full_stop
 }
 
+/// entity.rs `idle_back` of a unit whose idle buff is its own under status.IDLE_BUFF = client16635_off_with_the_hit
+/// (`BattleState::idle_guard_visit`): off until its attack is over.
+const IDLE_GUARD_OFF: u32 = u32::MAX;
+/// On, and the unit is in an attack it has not hit in yet.
+const IDLE_GUARD_ATTACKING: u32 = 1;
+/// On, its countdown loaded by an attack left without a hit: the next attack takes it off on its first tick.
+const IDLE_GUARD_LOADED: u32 = 2;
+
+/// DOES A LOST TARGET LEAVE UNIT `i` A POST-KILL WAIT TO SERVE, whatever else it does on that tick: a row that hits again and
+/// keeps no finish of its own (combat.POST_KILL_RETARGET_WAIT's (a) and (d))? `phase_target_with` asks the rest.
+fn serves_kill_wait(calib: &Calib, cards: &CardDb, e: &Entities, i: usize) -> bool {
+    let c = cards.get(e.card[i]);
+    calib.post_kill_wait == PostKillWait::AttackFinish
+        && c.hit_speed_ms > 1
+        && !(calib.post_kill_wait_override_units.contains(&c.unit_name) || c.override_attack_finish || wears_finish_override(cards, e, i))
+        && !(c.load_first_hit && calib.load_first_hit_kill_wait == LoadFirstHitKillWait::Client15535Skipped)
+}
+
+/// DOES UNIT `i`'s SWING OUTLIVE A KNOCK OR A HIT'S STUN THAT LANDS NOW (combat.POST_KILL_WAIT_CLOCK =
+/// client16635_visits_from_removal)? It does while the unit waits after a kill, and when the tick that lands it has taken the
+/// target off the board: the wait then starts from the progress the swing had. Not for a target its last Target phase kept
+/// only because it had hit it (`target_doomed`): no wait follows, and the knock drops the swing as any other. Read in the
+/// Resolve and Reap phases, where a target this tick's damage has killed stands at 0 hitpoints or is gone already.
+/// PLANT (regression) wait_ended_by_knock: the knock or the stun drops the swing, and no wait follows.
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/RemovalNotice.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+// (RemovalNotice.entityRemoved, retargetLoad; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+fn swing_outlives_loss(e: &Entities, cards: &CardDb, calib: &Calib, i: usize) -> bool {
+    #[cfg(not(clash_plant = "wait_ended_by_knock"))]
+    let on = calib.wait_counts_visits();
+    #[cfg(clash_plant = "wait_ended_by_knock")]
+    let on = false;
+    on && e.attack_ms[i] > 0
+        && (e.retarget_wait[i] > 0
+            || (e.target[i].is_some_and(|t| !e.is_alive(t) || e.hp[t.index as usize] <= 0) && !e.target_doomed[i] && serves_kill_wait(calib, cards, e, i)))
+}
+
 /// A HOLD OF `ms` LANDING on entity `i`: merged into `stun_ms` by status.SAME_BUFF_REAPPLY, the
 /// target lock released for the resume rescan (status.STUN_RETARGET_ON_RESUME), the attack cycle
 /// paused or reset (status.STUN_ATTACK_TIMER_MODEL), a damage ramp restarted
@@ -18039,6 +18783,10 @@ fn land_buff(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, h: &crate::s
 /// `apply_effects` and `reflect_melee_hit`.
 /// `by_hit`: a hit or a reflect delivered the hold (status.STUN_CLEARS_TARGET = client16402_hit_hold_next_tick).
 fn land_stun(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, ms: i32, by_hit: bool) {
+    // combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal: a swing that has just lost its target, or that waits after a
+    // kill, stands through a hit's stun, a ramp with it (an Inferno Tower kept progress 2800 through a Lightning's stun that
+    // landed as its Knight died, and for four ticks more).
+    let outlives = by_hit && swing_outlives_loss(e, cards, c, i) || c.wait_counts_visits() && e.retarget_wait[i] > 0;
     #[cfg(not(clash_plant = "stun_replace"))]
     let reapply = c.same_buff_reapply;
     #[cfg(clash_plant = "stun_replace")]
@@ -18078,6 +18826,9 @@ fn land_stun(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, ms: i32, by_
         } else {
             e.target[i] = None;
             e.target_locked[i] = false;
+            if !outlives {
+                combo_swing_lost(e, cards, c, i);
+            }
         }
     }
     #[cfg(clash_plant = "stun_keeps_target")]
@@ -18105,7 +18856,7 @@ fn land_stun(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, ms: i32, by_
         let _ = cards;
         false // PLANT (regression): a stun pauses the ramp, so a Zapped Inferno resumes in its second stage.
     };
-    if ramp_restarts {
+    if ramp_restarts && !outlives {
         e.attack_phase[i] = AttackPhase::Idle;
         e.attack_ms[i] = 0;
         e.target_locked[i] = false;
@@ -18120,7 +18871,7 @@ fn land_stun(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, ms: i32, by_
     let lp_restarts = c.ramp_stun_restart == RampStunRestart::Client15535Restart && cards.get(e.card[i]).ramp.is_some();
     #[cfg(clash_plant = "ramp_stun_paused")]
     let lp_restarts = false;
-    if lp_restarts {
+    if lp_restarts && !outlives {
         e.attack_phase[i] = AttackPhase::Idle;
         e.attack_ms[i] = 0;
         e.target_locked[i] = false;
@@ -18159,6 +18910,43 @@ fn land_stun(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize, ms: i32, by_
             e.load_hold[i] = 3;
         }
     }
+}
+
+/// combat.COMBO_STUN_RESTART = client16635_with_the_target: a hold has just taken unit `i`'s target: a row with a combo loses its
+/// swing with it, but for one that serves or is about to serve a post-kill wait.
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/ReferenceSetter.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+// (ReferenceSetter.setReference; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+fn combo_swing_lost(e: &mut Entities, cards: &CardDb, c: &Calib, i: usize) {
+    if c.combo_restarts() && cards.get(e.card[i]).combo.is_some() && e.retarget_wait[i] == 0 {
+        e.attack_phase[i] = AttackPhase::Idle;
+        e.attack_ms[i] = 0;
+        e.target_locked[i] = false;
+    }
+}
+
+/// A REFLECT'S STUN OF `ms` LANDS ON UNIT `a` (`land_stun`), a hit's like any other: under status.REFLECT_HOLD_START =
+/// client16635_one_more_visit a unit no stun held before has the Target phase of the next tick, its load timer running
+/// (entity.rs `load_hold` 3), as `apply_effects` gives it after every other hit's. PLANT (regression)
+/// reflect_load_stands_at_once: the new arm's reflect holds the load timer at once.
+fn land_reflect_stun(e: &mut Entities, cards: &CardDb, c: &Calib, a: usize, ms: i32) {
+    let recharges = c.load_first_hit_hold == LoadFirstHitHold::Client16402HoldRecharges && cards.get(e.card[a]).load_first_hit;
+    let visits = c.hit_hold_visits() && e.stun_ms[a] <= 0 && !recharges && cfg!(not(clash_plant = "reflect_load_stands_at_once"));
+    land_stun(e, cards, c, a, ms, true);
+    if visits {
+        e.load_hold[a] = 3;
+    }
+    // rider.MOUNT_HOLD = client16635_held_with_mount: and on the riders it carries.
+    if c.riders_held_with_mount() {
+        for r in riders_of(e, a) {
+            land_reflect_stun(e, cards, c, r, ms);
+        }
+    }
+}
+
+/// The attached riders of the unit in slot `m` (entity.rs `attached_to`), in slot order; empty for a unit that carries none.
+fn riders_of(e: &Entities, m: usize) -> Vec<usize> {
+    let id = e.id_of(m);
+    (0..e.capacity()).filter(|&r| e.alive[r] && e.attached_to[r] == Some(id)).collect()
 }
 
 /// spawner.LIFE_STATE_WAKE_REACH = range_plus_radii_buildings_plus_228: how much further than a troop an enemy building
@@ -18237,6 +19025,8 @@ impl BattleState {
         config.calib.validate()?;
         // cards.CLIENT16402_VALUES: the card data this battle runs (`with_card_values`).
         let mut config = config;
+        // The arms shipped from client 16.635's battles play as the old arms on the two older tables.
+        config.calib.older_tables_keep_their_arms();
         config.cards = with_card_values(&config.calib, config.cards.clone())?;
         let cards = config.cards.clone();
         let c = &config.calib;
@@ -18630,7 +19420,7 @@ impl BattleState {
         // `summon_lane_flip`. Its default tower comes from that lane while it deploys and for
         // target::FIRST_PICK_LANE_WINDOW_MS after (`on_deployed` sets the end). Not written under the old arm.
         if self.cfg.calib.first_tower_pick.spawn_lane() && kind == EntityKind::Troop {
-            self.ents.spawn_lane[i] = creation_lane(&self.cfg.arena, team, pos);
+            self.ents.spawn_lane[i] = creation_lane(&self.cfg.arena, team, pos, self.cfg.calib.centre_tie_first_created());
             self.ents.lane_window_end[i] = u32::MAX;
         }
         // THE RIDERS (card.rs `AttachDef`): created here, where every creation of the mount passes,
@@ -19315,6 +20105,13 @@ impl BattleState {
         let cards = self.cfg.cards.clone();
         let Some(evo) = cards.get(self.ents.card[i]).evo.as_ref() else { return };
         let id = self.ents.id_of(i);
+        // status.AFTER_HIT_BUFF_ON_MISS = client16635_none: a direct hit that deals nothing, cancelled for distance or on a unit its
+        // dash makes immune, earns no buff after hits (the heal or rage and the copy below).
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/WorldEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // (WorldEntity.countHit; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        let missed = self.cfg.calib.missed_hit_earns_none()
+            && cards.get(self.ents.card[i]).projectile.is_none()
+            && (combat::direct_hit_cancelled(&self.ents, &cards, &self.cfg.calib, i, hit) || self.ents.dash_immune(hit.index as usize, self.tick));
         // THE EVO GIANT'S COUNT (card.rs `RageAreasDef`): each hit once its rage has begun (OnHitTargetAction, run while
         // giant_evo_started_rage > 0).
         #[cfg(not(clash_plant = "evo_rage_hits_uncounted"))]
@@ -19409,7 +20206,7 @@ impl BattleState {
         }
         // The count starts at the unit's first hit: a death spawn is created by `materialise_released`, not through
         // `evo_created`, so the entry is made here, on whatever path made the unit.
-        if let Some(r) = evo.hit_rage {
+        if let Some(r) = evo.hit_rage.filter(|_| !missed) {
             let n = match self.evo.rages.iter_mut().find(|(m, _)| *m == id) {
                 Some((_, n)) => {
                     *n += 1;
@@ -19437,6 +20234,10 @@ impl BattleState {
                     0 // PLANT: a buff after hits never pulses.
                 };
                 let mut h = crate::status::BuffHit::plain(id, r.apply.buff, r.apply.time_ms, pulse);
+                // status.EVO_BARBARIAN_RAGE_LENGTH = client16635_tick_longer: a rage's time runs from the tick after the hit.
+                if pulse == 0 && self.cfg.calib.hit_rage_tick_longer() {
+                    h.time_ms += self.cfg.calib.tick_ms;
+                }
                 #[cfg(not(clash_plant = "hit_heal_a_period_out"))]
                 if pulse != 0 {
                     // status.AFTER_HITS_HEAL_PULSE = client16402_a_period_out: a whole HitFrequency out, the buff a tick
@@ -19457,7 +20258,7 @@ impl BattleState {
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
             }
         }
-        if let Some(d) = evo.duplication {
+        if let Some(d) = evo.duplication.filter(|_| !missed) {
             if let Some(&(_, g)) = self.evo.members.iter().find(|(m, _)| *m == id) {
                 let n = match self.evo.hits.iter_mut().find(|(k, _)| *k == g) {
                     Some((_, n)) => {
@@ -19681,7 +20482,7 @@ impl BattleState {
     /// its whole first update on this tick (`first_update`, spawner.SPAWNED_FIRST_STEP): it acquires, enters its attack
     /// on a target in reach or else takes one walk step, and the contact law pushes it out of what it overlaps. The
     /// copies of one tick meet each other in it, except under spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen
-    /// on the 17.456 table, where each steps apart and meets none of the tick's newborns.
+    /// on a table of client 16.635 or newer, where each steps apart and meets none of the tick's newborns.
     /// Measured on client 15.535.29: the copy exists on the hit's own frame, with a target, at full hp. A copy is made
     /// while the group holds fewer than GroupMaxSize living skeletons (8 alive: measured that copying stopped at 8;
     /// whether dead members still count is not separated) and, under SpawnerAliveRequired, while its hitter lives.
@@ -20069,7 +20870,7 @@ impl BattleState {
 
     fn snipe_pass(&mut self) {
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
-        let doomed = combat::doomed_by_shots_in_flight(&self.ents, &self.projectiles, self.cfg.calib.crown_rounding, self.cfg.calib.tick_ms, target::DOOMED_ETA_LIMIT_MS, self.cfg.calib.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus(), self.doom_heal());
+        let doomed = combat::doomed_by_shots_in_flight(&self.ents, &self.projectiles, self.cfg.calib.crown_rounding, self.cfg.calib.tick_ms, target::DOOMED_ETA_LIMIT_MS, self.cfg.calib.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus(), self.doom_heal(), self.doom_lethal());
         let mut snipers = std::mem::take(&mut self.evo.snipers);
         for s in snipers.iter_mut() {
             let (id, ammo, kept) = *s;
@@ -22435,7 +23236,7 @@ impl BattleState {
     /// out) joins the board: both scans meet them at their current positions. Measured on client 16.402 on
     /// the two corpus births beside such a unit, each to the native unit.
     ///
-    /// THE TICK'S OTHER NEWBORNS (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen, on the 17.456 table):
+    /// THE TICK'S OTHER NEWBORNS (spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen, on a table of client 16.635 or newer):
     /// `hide_births` (under that arm: every released unit's update in `materialise_released`, a periodic emission's and
     /// an Evo Skeletons copy's; the Spectrals and a thrown unit's landing pass false) leaves out
     /// every unit made during the tick after its walk began, other than `fresh` (`births_unseen`): at 0 hitpoints for the
@@ -22858,6 +23659,7 @@ impl BattleState {
         }
         // status.ATTRACT_VICTIM_ONSET: no attract pre-pass has run in this tick yet (`Scratch::attract_seen`).
         self.scratch.attract_seen = false;
+        self.read_tags.ended_ms.clear();
         // The last tick's report of presses given back (`refunds_run`).
         self.refunds_run.clear();
         // What was put down since the last tick (a scenario's unit, shot or cast) is tagged before anything moves.
@@ -22965,6 +23767,9 @@ impl BattleState {
                     // positions the tick's moves left (`enchant_look_late`).
                     if self.enchant_look_late() {
                         self.enchant_pass_with(true);
+                    }
+                    if !self.scratch.entry_picks.is_empty() {
+                        self.picks_after_moves();
                     }
                 }
                 Phase::Attack => {
@@ -23912,6 +24717,19 @@ impl BattleState {
             let tick = self.tick;
             self.warps.hit_held.retain(|(_, t)| *t + 1 == tick);
         }
+        // status.HELD_PRESS_START = client16635_a_tick_later: the heroes whose hit's stun is over on this tick.
+        let later = self.cfg.calib.held_press_later();
+        let mut just_freed: Vec<EntityId> = Vec::new();
+        if !self.warps.hit_holds.is_empty() {
+            let (ents, buffs, arm) = (&self.ents, &self.cfg.cards.buffs, self.cfg.calib.full_stop_buff_is_stun);
+            self.warps.hit_holds.retain(|id| {
+                let held = ents.is_alive(*id) && ents.held(buffs, id.index as usize, arm);
+                if !held {
+                    just_freed.push(*id);
+                }
+                held
+            });
+        }
         if self.scheduled.is_empty() {
             return;
         }
@@ -23943,6 +24761,7 @@ impl BattleState {
         } else {
             Vec::new()
         };
+        let mut cube_freed: Vec<EntityId> = Vec::new();
         let (ents, cards, hit_held) = (&self.ents, &self.cfg.cards, &self.warps.hit_held);
         self.scheduled.retain_mut(|s| {
             if let ScheduledAction::Ability { hero, team, cost, started, waited, card } = &mut s.action {
@@ -23954,7 +24773,15 @@ impl BattleState {
                 if !*started {
                     let hold_unseen = hit_held.iter().any(|(id, _)| id == hero);
                     if !hero_free(ents, cards, hero.index as usize, dash_ends.contains(hero), hold_unseen) || let_go.contains(hero) {
+                        // A press with no cast that an ice cube held waits one tick more (status.HELD_PRESS_START).
+                        let uncast = cards.get(ents.card[hero.index as usize]).ability.as_ref().is_some_and(|a| a.cast_ms <= 0);
+                        if later && *waited && uncast && let_go.contains(hero) {
+                            cube_freed.push(*hero);
+                        }
                         *waited |= after_move;
+                        return true;
+                    }
+                    if *waited && just_freed.contains(hero) {
                         return true;
                     }
                     *started = true;
@@ -23969,6 +24796,7 @@ impl BattleState {
                 true
             }
         });
+        self.warps.hit_holds.extend(cube_freed);
         for (hero, waited) in starts {
             // PLANT (regression): a waited press starts its hold here, as a free one does, whatever the arm.
             #[cfg(clash_plant = "waited_press_casts_before_move")]
@@ -25005,7 +25833,7 @@ impl BattleState {
                 self.ents.deploy_ms[i] = deploy_ms;
                 if self.cfg.calib.first_tower_pick.spawn_lane() && self.ents.kind[i] == EntityKind::Troop {
                     let team = self.ents.team[i];
-                    self.ents.spawn_lane[i] = creation_lane(&self.cfg.arena, team, dest);
+                    self.ents.spawn_lane[i] = creation_lane(&self.cfg.arena, team, dest, self.cfg.calib.centre_tie_first_created());
                     self.ents.lane_window_end[i] = u32::MAX;
                 }
                 if deploy_ms == 0 {
@@ -25400,12 +26228,32 @@ impl BattleState {
         let troops_only = false;
         #[cfg(clash_plant = "stun_kill_cleared")]
         let kill_first = false;
+        // combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal: the dead target of any unit that will wait for it.
+        let clock = self.cfg.calib.wait_counts_visits();
+        // status.REFLECT_HOLD_START = client16635_one_more_visit: the units a hit's stun landed on last tick, each with the Target
+        // phase it still has, its stun and its resume rescan put aside for the decisions below; its target goes after them.
+        let one_more = self.cfg.calib.hit_hold_visits();
+        let mut visits_held: Vec<(usize, i32, bool)> = Vec::new();
         for i in 0..self.ents.stun_clear_due.len() {
             if self.ents.stun_clear_due[i] && only.map_or(true, |o| o.contains(&i)) {
                 self.ents.stun_clear_due[i] = false;
-                let kill_first = kill_first && !(troops_only && self.ents.kind[i] != EntityKind::Troop);
+                let waits = clock && serves_kill_wait(&self.cfg.calib, &self.cfg.cards, &self.ents, i) && !self.ents.target_doomed[i];
+                if one_more
+                    && self.ents.load_hold[i] == 3
+                    && self.ents.target[i].is_some_and(|t| self.ents.is_alive(t) || !waits)
+                    && !self.hero_units.iter().any(|u| u.casting && u.id == self.ents.id_of(i))
+                {
+                    visits_held.push((i, self.ents.stun_ms[i], self.ents.retarget_on_resume[i]));
+                    continue;
+                }
+                let kill_first = if clock && serves_kill_wait(&self.cfg.calib, &self.cfg.cards, &self.ents, i) {
+                    !self.ents.target_doomed[i]
+                } else {
+                    kill_first && !(troops_only && self.ents.kind[i] != EntityKind::Troop)
+                };
                 if !(kill_first && self.ents.target[i].is_some_and(|t| !self.ents.is_alive(t))) {
                     self.ents.target[i] = None;
+                    combo_swing_lost(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i);
                 }
             }
         }
@@ -25444,7 +26292,7 @@ impl BattleState {
         // and in the Path phase (`Scratch::lane_doomed`, target.rs `lane_fallen`).
         let lane = self.cfg.calib.doomed_lane_tower != DoomedLaneTower::Standing;
         let doomed_drop: Vec<bool> = if self.cfg.calib.doomed_target_drop.drops() || lane {
-            combat::doomed_by_shots_in_flight(&self.ents, in_flight, self.cfg.calib.crown_rounding, self.cfg.calib.tick_ms, target::DOOMED_ETA_LIMIT_MS, self.cfg.calib.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus(), self.doom_heal())
+            combat::doomed_by_shots_in_flight(&self.ents, in_flight, self.cfg.calib.crown_rounding, self.cfg.calib.tick_ms, target::DOOMED_ETA_LIMIT_MS, self.cfg.calib.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus(), self.doom_heal(), self.doom_lethal())
         } else {
             Vec::new()
         };
@@ -25472,6 +26320,10 @@ impl BattleState {
         // back before anything else reads it.
         for &(i, _) in &casting {
             self.ents.stun_ms[i] = 0;
+        }
+        for &(i, _, _) in &visits_held {
+            self.ents.stun_ms[i] = 0;
+            self.ents.retarget_on_resume[i] = false;
         }
         let slap_air = self.slap_air_mask();
         #[allow(unused_mut)]
@@ -25547,6 +26399,10 @@ impl BattleState {
         }
         for &(i, ms) in &casting {
             self.ents.stun_ms[i] = ms;
+        }
+        for &(i, ms, resumes) in &visits_held {
+            self.ents.stun_ms[i] = ms;
+            self.ents.retarget_on_resume[i] = resumes;
         }
         // A TAUNTED ENEMY takes the hero that taunted it (`taunt_override`).
         if !self.taunts.taunted.is_empty() {
@@ -25668,6 +26524,15 @@ impl BattleState {
         let siege_repicks = self.cfg.calib.siege_entry_pick == SiegeEntryPick::Client172612006AgainOnNewTarget;
         #[cfg(clash_plant = "siege_entry_kept")]
         let siege_repicks = false;
+        // combat.ATTACK_SELECT_MOMENT and combat.FAR_SHOT_SELECT_MOMENT = client16635_start_hit_and_new_target: a Three Musketeers'
+        // member, an Evo Archer and an Evo Inferno Dragon run their rows' starting-attack action again too (`select_attack`,
+        // `stage_restart`).
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/ReferenceSetter.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // (ReferenceSetter.setReference; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        let select_repicks = self.cfg.calib.attack_select_moment == AttackSelectMoment::Client16635StartHitAndNewTarget;
+        let far_repicks = self.cfg.calib.far_shot_select_moment == FarShotSelectMoment::Client16635StartHitAndNewTarget;
+        let mut entries_repicked: Vec<usize> = Vec::new();
+        let taunt_orphans = std::mem::take(&mut self.scratch.taunt_orphans);
         let mut sieges_repicked: Vec<usize> = Vec::new();
         for &(i, d) in &decisions {
             let e = &mut self.ents;
@@ -25680,6 +26545,20 @@ impl BattleState {
                 let kept = e.target[i].filter(|t| e.is_alive(*t));
                 e.target[i] = kept;
                 continue;
+            }
+            // combat.SPECIAL_LOST_TARGET = client16635_resets_then_takes: the target of a hook already thrown is gone: the thrower
+            // decides nothing on this phase (`special_step` holds him through its tick), and on the next his special is over.
+            if let Some(v) = e.special_on[i] {
+                if e.special_ms[i] < 0 {
+                    e.special_on[i] = None;
+                    e.special_ms[i] = 0;
+                    e.attack_phase[i] = AttackPhase::Idle;
+                    e.attack_ms[i] = 0;
+                } else if e.special_ms[i] == 0 && !e.is_alive(v) && calib.special_loss_waits() {
+                    e.target[i] = None;
+                    e.target_locked[i] = false;
+                    continue;
+                }
             }
             // spells.REROLL_HIDE_WINDOW = client16635_holders_let_go_next_tick: a holder of a Barbarian its re-roll hid on this
             // tick (`reroll_fresh_hides`) keeps it, and its swing, through this phase; on the next, `decide` refuses it (the
@@ -25762,7 +26641,11 @@ impl BattleState {
                         && lt <= c.hit_speed_ms
                         && e.attack_ms[i] < c.hit_speed_ms
                         && (entry_low..=calib.tick_ms).contains(&(e.attack_ms[i] + e.attack_load_ms[i] - 2 * lt));
-                    let point = c.projectile.is_some() && !c.projectile_homing && !c.kamikaze && c.attack_select.is_none();
+                    // combat.LOST_TARGET_SHOT_ENTRY = client16635_flag_at_entry: the mark its attack's start left, a Wall Breaker's
+                    // charge in the scope.
+                    let flagged = calib.lost_shot_flagged();
+                    let first = if flagged { e.attack_phase[i] == AttackPhase::Windup && e.entry_loaded[i] } else { first };
+                    let point = c.projectile.is_some() && !c.projectile_homing && (flagged || !c.kamikaze) && c.attack_select.is_none();
                     let finish = override_units.contains(&c.unit_name) || c.override_attack_finish || wears_finish_override(cards, e, i);
                     let corpse = e.generation[t.index as usize] == t.generation;
                     if first && point && !finish && corpse {
@@ -25804,7 +26687,22 @@ impl BattleState {
             }
             // client16402_attack_finish: while the target lives, remember whether it is doomed, so
             // that at the loss this holds its last live tick.
-            if wait_mode == PostKillWait::AttackFinish {
+            // Under combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal it remembers instead whether this decision
+            // kept the target only because the unit has hit it: the shots in flight are lethal to it, so targeting.
+            // DOOMED_TARGET_DROP would have let it go. Lethal is that key's reading with no shield up. A target already gone
+            // leaves the last phase's answer.
+            if clock {
+                if !e.target[i].is_some_and(|t| !e.is_alive(t)) {
+                    let spear = calib.doomed_drop_spear_members == DoomedDropSpearMembers::Client16635MeleeHitCounts
+                        && cards.get(e.card[i]).evo.as_ref().is_some_and(|v| v.spear.is_some());
+                    e.target_doomed[i] = (cards.get(e.card[i]).projectile.is_some() || spear)
+                        && d.target == e.target[i]
+                        && e.target[i].is_some_and(|t| {
+                            let ti = t.index as usize;
+                            doomed_drop.get(ti).copied().unwrap_or(false) && e.shield[ti] <= 0
+                        });
+                }
+            } else if wait_mode == PostKillWait::AttackFinish {
                 if let Some(t) = e.target[i].filter(|t| e.is_alive(*t)) {
                     e.target_doomed[i] = doomed_now[t.index as usize] && !cube_units.contains(&e.card[t.index as usize]);
                 }
@@ -25840,6 +26738,10 @@ impl BattleState {
                     let _ = (held_now, counted);
                     false // PLANT (regression): the new arm counts the held ticks too.
                 };
+                // combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal: a phase counts when the unit's load timer runs on
+                // the tick, the one after a hit's stun landed included.
+                let visits = !clock || reroll_ride.contains(&i) || !combat::load_timer_held(e, cards, calib, i);
+                let paused = if clock { e.retarget_wait[i] > 0 && !visits } else { paused };
                 // spells.REROLL_HOLD_END (its new arms): its stand-up deploy after its landing's tick counts no wait
                 // (`reroll_standing_up`).
                 if paused || (e.retarget_wait[i] > 0 && standing_up.contains(&i)) {
@@ -25975,13 +26877,14 @@ impl BattleState {
                             let lf_skips = false; // PLANT (regression): the new arm's Sparky serves the wait.
                             !(override_units.contains(&c.unit_name) || c.override_attack_finish || wears_finish_override(cards, e, i))
                                 && e.attack_ms[i] != 0
-                                && !(c.projectile.is_some() && e.target_doomed[i])
+                                && !((clock || c.projectile.is_some()) && e.target_doomed[i])
+                                && !(clock && c.hit_speed_ms < 2)
                                 && !lf_skips
                         }
                         PostKillWait::None => false,
                     }
                 {
-                    e.retarget_wait[i] = wait_ticks - 1;
+                    e.retarget_wait[i] = if visits { wait_ticks - 1 } else { wait_ticks };
                     // combat.RETARGET_WAIT_WHILE_HELD = client172612006_hold_first_at_loss: a hold already on here counted.
                     if hold_own_first {
                         e.wait_held[i] = held_any;
@@ -25992,6 +26895,18 @@ impl BattleState {
                         continue;
                     }
                 }
+            }
+            // targeting.TAUNTER_DEATH_STEP = client16635_stands_a_tick: the taunt's lock lasts one step more than its hero: with no
+            // post-kill wait to serve (above) its enemy's attack ends and it stands through this tick, a wait of one.
+            // Ported from crforge core/src/main/java/org/crforge/core/battle/action/Taunt.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+            // (Taunt; its run is battle/unit/TauntRun.java, closeStep; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+            if taunt_orphans.contains(&e.id_of(i)) {
+                e.target[i] = None;
+                e.target_locked[i] = false;
+                e.attack_phase[i] = AttackPhase::Idle;
+                e.attack_ms[i] = 0;
+                e.retarget_wait[i] = 1;
+                continue;
             }
             // spells.REROLL_HOLD_END = client16635_cast_end_clock: on its cast's end a re-rolled Barbarian's swing that no
             // wait holds (a wait has `continue`d above) starts over, its target kept (`reroll_hold_marks`; client 16.635,
@@ -26169,13 +27084,22 @@ impl BattleState {
             // The launch beyond reach has had its re-evaluation (target.rs `decide`).
             e.launched_beyond[i] = false;
             e.target[i] = d.target;
-            if siege_repicks && changed && e.attack_phase[i] != AttackPhase::Idle && e.attack_ms[i] > 0 && cards.siege_of(e.card[i]).is_some() {
+            let sieges = siege_repicks && cards.siege_of(e.card[i]).is_some();
+            let selects = (select_repicks || far_repicks) && {
+                let c = cards.get(e.card[i]);
+                let evo = c.evo.as_ref();
+                (select_repicks && (c.attack_select.is_some() || evo.is_some_and(|v| v.stages.is_some()))) || (far_repicks && evo.is_some_and(|v| v.far_shot.is_some()))
+            };
+            if (sieges || selects) && changed && e.attack_phase[i] != AttackPhase::Idle && e.attack_ms[i] > 0 {
                 let in_reach = d.target.filter(|t| e.is_alive(*t)).is_some_and(|t| {
                     let ti = t.index as usize;
                     target::in_attack_range(calib, e.pos[i], cards.get(e.card[i]).range, e.radius[i], e.pos[ti], e.radius[ti])
                 });
-                if in_reach {
+                if in_reach && sieges {
                     sieges_repicked.push(i);
+                }
+                if in_reach && selects {
+                    entries_repicked.push(i);
                 }
             }
             // targeting.CHASE_DROP_RANGE = client_sight_minus_1000: remember the troop the chase drop let go of, which the
@@ -26192,16 +27116,48 @@ impl BattleState {
             // the old arm.
             let inside = target::chase_inside(calib, cards, e, i, d.target);
             e.chase_inside[i] = inside;
-            if wait_mode == PostKillWait::AttackFinish {
+            if clock {
+                // A target taken now is not one the unit has hit (combat.POST_KILL_WAIT_CLOCK).
+                if changed {
+                    e.target_doomed[i] = false;
+                }
+            } else if wait_mode == PostKillWait::AttackFinish {
                 if let Some(t) = d.target.filter(|t| e.is_alive(*t)) {
                     e.target_doomed[i] = doomed_now[t.index as usize] && !cube_units.contains(&e.card[t.index as usize]);
                 }
             }
         }
+        // status.REFLECT_HOLD_START = client16635_one_more_visit: the swing of a unit in its stun's first phase goes on if a free
+        // unit's would at the target decided for it; a building that finds none keeps it. Its target goes with the phase.
+        for (i, _, _) in visits_held {
+            let e = &mut self.ents;
+            let t = e.target[i].filter(|t| e.is_alive(*t));
+            let goes_on = match t {
+                Some(t) => combat::swing_goes_on(e, cards, calib, i, t),
+                None => e.kind[i].is_building(),
+            };
+            // Nor does a thrower whose throw is out, or a hook's, whose phase decides nothing.
+            let out = waiting.get(i).copied().unwrap_or(false) || e.special_on[i].is_some() || e.lost_target[i].is_some();
+            if !goes_on && !out && e.retarget_wait[i] == 0 && e.attack_phase[i] != AttackPhase::Idle {
+                e.attack_phase[i] = AttackPhase::Idle;
+                e.attack_ms[i] = 0;
+            }
+            e.target[i] = None;
+            e.target_locked[i] = false;
+            combo_swing_lost(e, cards, calib, i);
+        }
         self.scratch.decisions = decisions;
         self.scratch.nb = nb;
         for i in sieges_repicked {
             self.siege_entry(i);
+        }
+        for i in entries_repicked {
+            let c = self.cfg.cards.get(self.ents.card[i]);
+            if c.attack_select.is_some() || c.evo.as_ref().is_some_and(|v| v.far_shot.is_some()) {
+                self.pick_entry(i);
+            } else {
+                self.stage_restart(self.ents.id_of(i));
+            }
         }
     }
 
@@ -28855,11 +29811,25 @@ impl BattleState {
             let ti = t.index as usize;
             #[cfg(not(clash_plant = "warp_no_instant_hit"))]
             if target::in_attack_range(&self.cfg.calib, self.ents.pos[ti], w.instant_range, self.ents.radius[i], self.ents.pos[ti], self.ents.radius[ti]) {
-                let hs = self.cfg.cards.get(self.ents.card[i]).hit_speed_ms;
-                self.ents.attack_phase[i] = AttackPhase::Windup;
-                self.ents.attack_ms[i] = (hs - tick_ms).max(tick_ms);
+                self.set_instant_hit(i, self.ents.card[i]);
             }
         }
+    }
+
+    /// A HERO'S INSTANT HIT (combat.INSTANT_HIT): unit `i`, whose attack is row `card`'s, hits on its next free tick. Under
+    /// one_tick_short its progress stands a tick short of HitSpeed from here; under client16635_rounds_up its next attack step
+    /// takes it there from wherever it stands. PLANT (regression) instant_hit_scaled: the new arm sets the progress too.
+    // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/AttackTimerAdvance.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (AttackTimerAdvance.advance; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    fn set_instant_hit(&mut self, i: usize, card: u16) {
+        #[cfg(not(clash_plant = "instant_hit_scaled"))]
+        if self.cfg.calib.instant_hit_rounds_up() {
+            self.ents.instant_hit[i] = true;
+            return;
+        }
+        let (hs, tick) = (self.cfg.cards.get(card).hit_speed_ms, self.cfg.calib.tick_ms.max(1));
+        self.ents.attack_phase[i] = AttackPhase::Windup;
+        self.ents.attack_ms[i] = (hs - tick).max(tick);
     }
 
     /// A SWING STARTS for unit `i` (`phase_attack_for`: a fresh cycle's first tick, and right after each shot, when the
@@ -31185,6 +32155,11 @@ impl BattleState {
         let (tick, tick_ms) = (self.tick, self.cfg.calib.tick_ms.max(1));
         let cards = self.cfg.cards.clone();
         let e = &self.ents;
+        // targeting.TAUNTER_DEATH_STEP = client16635_stands_a_tick: the taunts still running whose hero is gone.
+        if self.cfg.calib.taunt_locks_a_tick_more() {
+            let gone = self.taunts.taunted.iter().filter(|t| t.until > tick && !e.is_alive(t.by) && e.is_alive(t.victim) && e.target[t.victim.index as usize] == Some(t.by));
+            self.scratch.taunt_orphans.extend(gone.map(|t| t.victim));
+        }
         self.taunts.taunted.retain(|t| {
             t.until > tick
                 && e.is_alive(t.by)
@@ -32331,6 +33306,7 @@ impl BattleState {
                         let kind = self.ents.kind[t.index as usize];
                         let amount = combat::damage_against(kind, amount, pct, self.cfg.calib.crown_rounding);
                         self.dmg.hits.push(Hit { target: t, amount, ignores_hide: false, own: false, shot: false });
+                        self.scratch.dash_struck.push(a);
                     }
                 }
                 Some(r) => {
@@ -32461,14 +33437,22 @@ impl BattleState {
 
     fn end_dashes(&mut self, ended: Vec<usize>) {
         let tk = self.cfg.calib.tick_ms.max(1);
+        let only_if_struck = self.cfg.calib.dash_loads_if_struck();
+        let struck = std::mem::take(&mut self.scratch.dash_struck);
         for i in ended {
             let card = self.cfg.cards.get(self.ents.card[i]);
             self.ents.attack_phase[i] = AttackPhase::Idle;
             self.ents.attack_ms[i] = 0;
+            // combat.DASH_END_LOAD = client16635_only_if_struck: a dash that dealt no blow leaves the timer as it stands.
+            // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+            // (CharacterEntity.landDash, landingEnd; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+            let reloads = !only_if_struck || struck.contains(&i) || card.dash.is_some_and(|d| d.constant_time_ms.is_some());
             #[cfg(not(clash_plant = "dash_keeps_the_cycle"))]
-            {
+            if reloads {
                 self.ents.attack_load_ms[i] = card.load_time_ms.max(0);
             }
+            #[cfg(clash_plant = "dash_keeps_the_cycle")]
+            let _ = reloads;
             self.ents.target_locked[i] = false;
             self.ents.dash_immune_until[i] = match card.dash.and_then(|d| d.immune_ms) {
                 Some(ms) => self.tick + (ms / tk) as u32,
@@ -36972,6 +37956,38 @@ impl BattleState {
         u8::from(near && combat::melee_target_ok(e, ti, sel))
     }
 
+    /// Unit `i`'s attack entry is chosen on this tick (`select_attack`): at once, on the start-of-tick points, or under
+    /// combat.ATTACK_SELECT_MOMENT and combat.FAR_SHOT_SELECT_MOMENT = client16635_start_hit_and_new_target once the tick's moves are
+    /// done (`picks_after_moves`): the client queues the row's starting-attack action, and it runs on the points the moves leave. The
+    /// tick's own hit has gone by then, so the entry serves the next.
+    /// Measured on recorded battles of client 16.635: an Evo Archer whose target stood 5,780 off before the tick of her hit and 5,721
+    /// after it, her near reach of it 5,750, loosed the near arrow next; one whose first swing started with her target 5,549 and then
+    /// 5,499 off, the reach 5,500, the near one too.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (CharacterEntity.startingAttack; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    fn pick_entry(&mut self, i: usize) {
+        let c = self.cfg.cards.get(self.ents.card[i]);
+        let late = if c.evo.as_ref().is_some_and(|v| v.far_shot.is_some()) {
+            self.cfg.calib.far_shot_select_moment == FarShotSelectMoment::Client16635StartHitAndNewTarget
+        } else {
+            self.cfg.calib.attack_select_moment == AttackSelectMoment::Client16635StartHitAndNewTarget
+        };
+        if late {
+            self.scratch.entry_picks.push(self.ents.id_of(i));
+        } else {
+            self.ents.attack_seq[i] = self.select_attack(i);
+        }
+    }
+
+    /// The entries `pick_entry` left to the end of the tick's moves.
+    fn picks_after_moves(&mut self) {
+        for id in std::mem::take(&mut self.scratch.entry_picks) {
+            if self.ents.is_alive(id) {
+                self.ents.attack_seq[id.index as usize] = self.select_attack(id.index as usize);
+            }
+        }
+    }
+
     /// The Attack phase, for every unit or for a first update's fresh units alone.
     /// combat.WARP_RETURN_FREE = client16402_walks_and_retargets: a return warp does not hold its hero. Measured on client
     /// 16.402 (parity r84, live14): the return's steps carried the hero's walk on 55 of 72 ticks and 8 of 12 landings, its swing
@@ -37033,6 +38049,9 @@ impl BattleState {
         let reroll_clock = self.cfg.calib.reroll_hold_end == RerollHoldEnd::Client16635CastEndClock && !cfg!(clash_plant = "reroll_clock_unread");
         let (_, reroll_ride, _) = if reroll_clock { self.reroll_hold_marks() } else { Default::default() };
         let reroll_standing = if reroll_clock { self.reroll_standing_up() } else { Vec::new() };
+        let row_clocks = self.cfg.calib.row_clocks();
+        let shot_flags = self.cfg.calib.lost_shot_flagged();
+        let idle_guards = self.cfg.calib.idle_buff == IdleBuffLaw::Client16635OffWithTheHit;
         for i in 0..self.ents.capacity() {
             if !self.ents.alive[i] || self.cfg.cards.get(self.ents.card[i]).hit_speed_ms <= 0 || !only.map_or(true, |o| o.contains(&i)) {
                 continue;
@@ -37159,6 +38178,14 @@ impl BattleState {
                 Some((pct, _, false)) => combat::attack_step_scaled(&self.ents, &self.cfg.cards, &self.cfg.calib, i, can_act, pct),
                 None => combat::attack_step(&self.ents, &self.cfg.cards, &self.cfg.calib, i, can_act),
             };
+            // combat.LOST_TARGET_SHOT_ENTRY = client16635_flag_at_entry: the mark a swing that may run on without its target bears.
+            if shot_flags {
+                let e = &self.ents;
+                let kept = step.phase != AttackPhase::Idle && step.fired_at.is_none() && !e.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun);
+                let starts = e.attack_ms[i] == 0 && step.ms > 0;
+                let marked = kept && if starts { combat::entry_loaded(e, &self.cfg.cards, &self.cfg.calib, i) } else { e.entry_loaded[i] };
+                self.ents.entry_loaded[i] = marked;
+            }
             // spawner.FIXED_RING_FACING = client16635_building_target: a damage-less building on the fixed death ring's list
             // (target.rs `fixed_ring_attacker`, the Goblin Drill's) never lands its swing: on the tick its progress crosses
             // HitSpeed it stays in its windup, its clock running on, with no hit and none of a hit's hooks (it still faces its
@@ -37212,7 +38239,9 @@ impl BattleState {
             // PLANT (regression) far_shot_at_swing_start: the new arm still picks as ATTACK_SELECT_MOMENT does.
             #[cfg(not(clash_plant = "far_shot_at_swing_start"))]
             let far_at_load = card_i.evo.as_ref().is_some_and(|v| v.far_shot.is_some())
-                && self.cfg.calib.far_shot_select_moment == FarShotSelectMoment::Client15535AtLoadStart;
+                && (self.cfg.calib.far_shot_select_moment == FarShotSelectMoment::Client15535AtLoadStart
+                    // PLANT (regression) far_shot_at_load_start: client16635_start_hit_and_new_target still picks at the load start.
+                    || cfg!(clash_plant = "far_shot_at_load_start"));
             #[cfg(clash_plant = "far_shot_at_swing_start")]
             let far_at_load = false;
             if select {
@@ -37224,12 +38253,12 @@ impl BattleState {
                     step.phase != AttackPhase::Idle && is >= mark && was < mark
                 } else {
                     match self.cfg.calib.attack_select_moment {
-                        AttackSelectMoment::AtSwingStart => fresh,
+                        AttackSelectMoment::AtSwingStart | AttackSelectMoment::Client16635StartHitAndNewTarget => fresh,
                         AttackSelectMoment::AtFire => step.fired_at.is_some(),
                     }
                 };
                 if now {
-                    self.ents.attack_seq[i] = self.select_attack(i);
+                    self.pick_entry(i);
                 }
             }
             // THE HERO BOWLER'S SIEGE (card.rs `SiegeDef`; its row's OnStartingAttackAction): each swing's start picks its
@@ -37302,8 +38331,16 @@ impl BattleState {
                     }
                 }
             }
+            let load_was = self.ents.attack_load_ms[i];
             self.ents.attack_ms[i] = step.ms;
             self.ents.attack_load_ms[i] = step.load_ms;
+            if row_clocks && !can_act && self.ents.deploy_ms[i] > 0 {
+                self.deploying_clocks(i, load_was);
+            }
+            // combat.INSTANT_HIT: the step that rounds the progress up is the one that hits.
+            if step.fired_at.is_some() {
+                self.ents.instant_hit[i] = false;
+            }
             // targeting.INVISIBILITY = client16402_idle_after_attack: an invisible-when-idle unit still attacking at this
             // tick's end can turn Idle on the next at the earliest (target.rs `invisible_at` counts its idle time from it).
             if step.phase != AttackPhase::Idle
@@ -37450,7 +38487,14 @@ impl BattleState {
                 self.note_parry(i, strike_from);
                 // targeting.DOOMED_TARGET_DROP = projectile_attackers: a projectile attacker has now
                 // launched at its target, so it keeps that target even once it is doomed.
-                if self.cfg.calib.doomed_target_drop.drops() && shot {
+                // targeting.DOOMED_DROP_SPEAR_MEMBERS = client16635_melee_hit_counts: an Evo Elite Barbarian's blow counts too.
+                // PLANT (regression) spear_blow_unseen: the new arm reads its throws alone.
+                // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/HitApplication.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+                // (HitApplication.apply; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+                let blow = self.cfg.calib.doomed_drop_spear_members == DoomedDropSpearMembers::Client16635MeleeHitCounts
+                    && cfg!(not(clash_plant = "spear_blow_unseen"))
+                    && self.cfg.cards.get(self.ents.card[i]).evo.as_ref().is_some_and(|v| v.spear.is_some());
+                if self.cfg.calib.doomed_target_drop.drops() && (shot || blow) {
                     self.ents.fired_at[i] = Some(t);
                 }
                 // targeting.LOGIC_PRESERVE_TARGET_IF_HIT_STARTED = "projectile_attackers_only": a projectile
@@ -37540,7 +38584,12 @@ impl BattleState {
                 self.start_kamikaze_drain(i);
                 // knockback.ATTACK_PUSHBACK = ladder_away_from_target: the launch recoils a unit
                 // whose row sets AttackPushBack (`attack_recoil`).
-                if self.cfg.calib.attack_pushback == AttackPushback::LadderAwayFromTarget {
+                // combat.LAUNCH_BEYOND_CANCEL_RANGE = client16635_no_recoil_either: a launch that was not made throws nobody back.
+                // PLANT (regression) cancelled_launch_recoils: it does under the new arm too.
+                let not_made = self.cfg.calib.launch_beyond_cancel_range == LaunchBeyondCancelRange::Client16635NoRecoilEither
+                    && cfg!(not(clash_plant = "cancelled_launch_recoils"))
+                    && combat::launch_cancelled(&self.ents, &self.cfg.cards, &self.cfg.calib, i, t);
+                if !not_made && self.cfg.calib.attack_pushback == AttackPushback::LadderAwayFromTarget {
                     self.attack_recoil(i, t);
                     // An Evo Battle Ram's recoil: its charge rides through the ladder (`charge_pass`).
                     let (me, pushed) = (self.ents.id_of(i), self.ents.push_active[i]);
@@ -37550,8 +38599,8 @@ impl BattleState {
                 }
                 // combat.ATTACK_SELECT_MOMENT = at_swing_start: the hit ends this swing and starts the next, whose entry is
                 // chosen now, on the start-of-tick positions.
-                if select && !far_at_load && self.cfg.calib.attack_select_moment == AttackSelectMoment::AtSwingStart {
-                    self.ents.attack_seq[i] = self.select_attack(i);
+                if select && !far_at_load && self.cfg.calib.attack_select_moment != AttackSelectMoment::AtFire {
+                    self.pick_entry(i);
                 }
                 #[cfg(clash_plant = "inline_damage")]
                 for h in self.dmg.hits.drain(..) {
@@ -37562,6 +38611,11 @@ impl BattleState {
                         self.ents.hp[h.target.index as usize] -= h.amount;
                     }
                 }
+            }
+            // status.IDLE_BUFF = client16635_off_with_the_hit: the Evo Knight's guard, after his attack's turn and before any of
+            // this tick's damage lands.
+            if idle_guards && self.cfg.cards.get(self.ents.card[i]).idle_buff.is_some_and(|b| b.own.is_some()) {
+                self.idle_guard_visit(i, step.fired_at);
             }
         }
         // combat.UPPERCUT_FINISH (the top of this pass): the swing that ran on, or the one that entered, ends; his load timer
@@ -37825,7 +38879,7 @@ impl BattleState {
                 #[cfg(clash_plant = "landed_reflect_stun_from_landing")]
                 let span = false;
                 let ms = if span { b.time_ms + self.cfg.calib.tick_ms } else { b.time_ms };
-                land_stun(&mut self.ents, &self.cfg.cards, &self.cfg.calib, a, ms, true);
+                land_reflect_stun(&mut self.ents, &self.cfg.cards, &self.cfg.calib, a, ms);
             }
         }
     }
@@ -37887,7 +38941,7 @@ impl BattleState {
                 #[cfg(clash_plant = "hit_stun_from_landing")]
                 let span = false;
                 let ms = if span { b.time_ms + self.cfg.calib.tick_ms } else { b.time_ms };
-                land_stun(&mut self.ents, &self.cfg.cards, &self.cfg.calib, a, ms, true);
+                land_reflect_stun(&mut self.ents, &self.cfg.cards, &self.cfg.calib, a, ms);
             }
             // PLANT (regression): the stun through the effect buffer, landed in Resolve.
             #[cfg(clash_plant = "reflect_stun_buffered")]
@@ -37934,6 +38988,7 @@ impl BattleState {
             0
         };
         let load_time = card.load_time_ms.max(0);
+        let first_hit = card.load_first_hit;
         if strength <= 0 {
             return;
         }
@@ -37960,6 +39015,11 @@ impl BattleState {
         }
         #[cfg(not(clash_plant = "attack_pushback_keeps_cycle"))]
         {
+            // A LoadFirstHit row's shot (the Sparky's) reads 0 on its recoil's tick, where a Firecracker's launch reads HitSpeed
+            // (recorded 16.635 battles: the Sparky's shot tick 0/3000).
+            if !first_hit {
+                self.note_ended(i);
+            }
             let e = &mut self.ents;
             e.attack_phase[i] = AttackPhase::Idle;
             e.attack_ms[i] = 0;
@@ -37967,7 +39027,66 @@ impl BattleState {
             e.attack_load_ms[i] = load_time;
         }
         #[cfg(clash_plant = "attack_pushback_keeps_cycle")]
-        let _ = load_time; // PLANT (regression): the recoil leaves the cycle running, held through the ladder's 8 ticks, so launches are 88 ticks apart.
+        let _ = (load_time, first_hit); // PLANT (regression): the recoil leaves the cycle running, held through the ladder's 8 ticks, so launches are 88 ticks apart.
+    }
+
+    /// combat.ATTACK_COUNTERS_SHOWN = client16635_row_clocks: unit `i`'s attack ends in the middle of a tick, whose frame still reads
+    /// the progress it had (`ReadTags::ended_ms`). Nothing but a reader of the state sees it.
+    fn note_ended(&mut self, i: usize) {
+        if self.cfg.calib.row_clocks() && self.ents.attack_ms[i] > 0 {
+            self.read_tags.ended_ms.push((i as u32, self.ents.attack_ms[i]));
+        }
+    }
+
+    /// combat.ATTACK_COUNTERS_SHOWN = client16635_row_clocks: the clocks of unit `i` while it deploys, on its attack's turn, `load` its
+    /// load timer as the turn found it. A LoadFirstHit unit's timer stands at LoadTime. A Goblin Drill's building (a damage-less row
+    /// on the fixed ring's list) that came up on this tick or the last with an enemy in its reach has started its attack, and its
+    /// clocks stand.
+    fn deploying_clocks(&mut self, i: usize, load: i32) {
+        let cards = self.cfg.cards.clone();
+        let card = cards.get(self.ents.card[i]);
+        if card.load_first_hit {
+            self.ents.attack_load_ms[i] = card.load_time_ms.max(0);
+            return;
+        }
+        if !card.inert_attack_row || !self.cfg.calib.death_ring_units.contains(&card.unit_name) {
+            return;
+        }
+        self.ents.attack_load_ms[i] = load;
+        if self.ents.attack_ms[i] > 0 || self.tick > self.ents.spawn_tick[i].saturating_add(1) {
+            return;
+        }
+        let mut nb = std::mem::take(&mut self.scratch.nb);
+        let ctx = TargetCtx {
+            ents: &self.ents,
+            hash: &self.hash,
+            cards: &self.cfg.cards,
+            arena: &self.cfg.arena,
+            calib: &self.cfg.calib,
+            reading: self.cfg.tower_sight_reading,
+            towers: &self.towers,
+            king_active: self.king_active,
+            tick: self.tick,
+            doomed: &[],
+            lane_doomed: &[],
+            slap_air: &[],
+            upper_air: &[],
+            chase_walked: &[],
+            became_building: &[],
+        };
+        let found = target::scan(&ctx, i, &mut nb);
+        self.scratch.nb = nb;
+        let e = &mut self.ents;
+        let near = found.is_some_and(|t| {
+            let ti = t.index as usize;
+            target::in_attack_range(&self.cfg.calib, e.pos[i], card.range, e.radius[i], e.pos[ti], e.radius[ti])
+        });
+        if near {
+            let lt = card.load_time_ms.max(0);
+            e.attack_phase[i] = AttackPhase::Windup;
+            e.attack_ms[i] = lt + self.cfg.calib.tick_ms;
+            e.attack_load_ms[i] = lt;
+        }
     }
 
     /// THE SPECIAL (calibration combat.SPECIAL_HOOK = client_hook_drag; card.rs `SpecialDef`),
@@ -37997,9 +39116,23 @@ impl BattleState {
         let tick = self.cfg.calib.tick_ms;
         if let Some(v) = self.ents.special_on[i] {
             if !self.ents.is_alive(v) {
+                // combat.SPECIAL_LOST_TARGET = client16635_resets_then_takes: a hook already thrown holds its thrower this one
+                // tick more (special_ms -1, which the next Target phase ends); one still to be thrown ends now, and a target taken
+                // on this tick inside the band starts the next one below.
+                let waits = self.cfg.calib.special_loss_waits();
+                if waits && self.ents.special_ms[i] == 0 {
+                    self.ents.special_ms[i] = -1;
+                    self.ents.attack_load_ms[i] = (self.ents.attack_load_ms[i] - tick).max(0);
+                    self.ents.attack_phase[i] = AttackPhase::Windup;
+                    return true;
+                }
                 self.end_special(i);
-                return false;
+                if !waits {
+                    return false;
+                }
             }
+        }
+        if let Some(v) = self.ents.special_on[i] {
             self.ents.attack_load_ms[i] = (self.ents.attack_load_ms[i] - tick).max(0);
             if self.ents.special_ms[i] > 0 && can_act {
                 self.ents.special_ms[i] = (self.ents.special_ms[i] - tick).max(0);
@@ -38112,6 +39245,25 @@ impl BattleState {
         HOOK_DRAG_STEP
     }
 
+    /// combat.HOOK_DRAG_AIM = client16635_fixed_at_landing: the point, native, the hook of unit `bi` pulls unit `vi` to from where
+    /// it has just taken it: on the line to the thrower, short of him by the hook's DragMargin and both radii, each axis
+    /// truncated. None when the two stand on one point.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/projectile/ProjectileFlight.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (ProjectileFlight.hook, advance; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    fn hook_aim(&self, vi: usize, bi: usize) -> Option<(i32, i32)> {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        let e = &self.ents;
+        let sp = self.cfg.cards.get(e.card[bi]).special?;
+        let (p, q) = ((e.pos[vi].x.div_euclid(K), e.pos[vi].y.div_euclid(K)), (e.pos[bi].x.div_euclid(K), e.pos[bi].y.div_euclid(K)));
+        let (vx, vy) = (i64::from(q.0 - p.0), i64::from(q.1 - p.1));
+        let len = isqrt(vx * vx + vy * vy);
+        if len <= 0 {
+            return None;
+        }
+        let part = len - i64::from((sp.drag_margin + e.radius[vi] + e.radius[bi]) / K);
+        Some((p.0 + (vx * part / len) as i32, p.1 + (vy * part / len) as i32))
+    }
+
     fn step_hook_drags(&mut self) {
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let (width, height) = (self.cfg.arena.width, self.cfg.arena.height);
@@ -38140,7 +39292,19 @@ impl BattleState {
                 let (p, q) = (self.ents.pos[i], self.ents.pos[bi]);
                 let d = q.sub(p);
                 let len = isqrt(d.len2()) as i32;
-                let left = len - (sp.drag_margin + self.ents.radius[i] + self.ents.radius[bi]);
+                // combat.HOOK_DRAG_AIM = client16635_fixed_at_landing: whole steps at the point the hook stopped on, short of the
+                // building by less than its own step (`hook_aim`), until the thrower is within both radii of it; native, each axis
+                // truncated. PLANT (regression) hook_aim_follows, as below.
+                let to_hook = self.ents.hook_aim[i].filter(|_| self.cfg.calib.hook_aim_fixed() && cfg!(not(clash_plant = "hook_aim_follows"))).map(|(hx, hy)| {
+                    let (dx, dy) = (i64::from(hx - p.x.div_euclid(K)), i64::from(hy - p.y.div_euclid(K)));
+                    (dx, dy, isqrt(dx * dx + dy * dy))
+                });
+                let radii = self.ents.radius[i] + self.ents.radius[bi];
+                let left = match to_hook {
+                    Some((_, _, gap)) if gap <= i64::from(radii / K) => 0,
+                    Some(_) => HOOK_SELF_DRAG_STEP * K,
+                    None => len - (sp.drag_margin + radii),
+                };
                 if left <= 0 {
                     self.ents.hooked_by[i] = None;
                     self.end_special(i);
@@ -38148,7 +39312,13 @@ impl BattleState {
                     continue;
                 }
                 let step = (HOOK_SELF_DRAG_STEP * K).min(left);
-                let np = Vec2::new(p.x + ((d.x as i64) * (step as i64) / (len as i64)) as i32, p.y + ((d.y as i64) * (step as i64) / (len as i64)) as i32);
+                let np = match to_hook {
+                    Some((dx, dy, gap)) => {
+                        let part = |v: i64| (v * i64::from(HOOK_SELF_DRAG_STEP) / gap) as i32 * K;
+                        Vec2::new(p.x + part(dx), p.y + part(dy))
+                    }
+                    None => Vec2::new(p.x + ((d.x as i64) * (step as i64) / (len as i64)) as i32, p.y + ((d.y as i64) * (step as i64) / (len as i64)) as i32),
+                };
                 self.ents.pos[i] = Vec2::new(np.x.clamp(0, width), np.y.clamp(0, height));
                 moved = true;
                 continue;
@@ -38187,8 +39357,18 @@ impl BattleState {
             let stop = sp.drag_margin + self.ents.radius[i] + self.ents.radius[bi];
             let drag = self.hook_drag_step(i);
             let step = drag * K;
+            // combat.HOOK_DRAG_AIM = client16635_fixed_at_landing: what is left to the aim the hook fixed as it took the victim
+            // (`hook_aim`), native: (dx, dy, its length). PLANT (regression) hook_aim_follows: the new arm still goes at the
+            // thrower.
+            #[cfg(not(clash_plant = "hook_aim_follows"))]
+            let to_aim = self.ents.hook_aim[i].filter(|_| self.cfg.calib.hook_aim_fixed()).map(|(ax, ay)| {
+                let (dx, dy) = (i64::from(ax - p.x.div_euclid(K)), i64::from(ay - p.y.div_euclid(K)));
+                (dx, dy, isqrt(dx * dx + dy * dy))
+            });
+            #[cfg(clash_plant = "hook_aim_follows")]
+            let to_aim: Option<(i64, i64, i64)> = None;
             #[cfg(not(clash_plant = "hook_drag_steps_inside_margin"))]
-            let room = len - step >= stop;
+            let room = to_aim.map_or(len - step >= stop, |(_, _, left)| left > i64::from(drag));
             #[cfg(clash_plant = "hook_drag_steps_inside_margin")]
             let room = len > stop; // PLANT (regression): the drag takes the step that ends inside the margin.
             if !room || len <= 0 {
@@ -38230,7 +39410,9 @@ impl BattleState {
             let native = self.cfg.calib.hook_drag_rounding == HookDragRounding::Client16402NativeAxes;
             #[cfg(clash_plant = "hook_drag_subtile_step")]
             let native = false;
-            let np = if native {
+            let np = if let Some((dx, dy, left)) = to_aim {
+                Vec2::new(p.x + (dx * i64::from(drag) / left) as i32 * K, p.y + (dy * i64::from(drag) / left) as i32 * K)
+            } else if native {
                 let (nx, ny) = ((q.x.div_euclid(K) - p.x.div_euclid(K)) as i64, (q.y.div_euclid(K) - p.y.div_euclid(K)) as i64);
                 let ln = isqrt(nx * nx + ny * ny).max(1);
                 Vec2::new(p.x + (nx * drag as i64 / ln) as i32 * K, p.y + (ny * drag as i64 / ln) as i32 * K)
@@ -39167,6 +40349,7 @@ impl BattleState {
                 | DashImmuneBuffs::Client16402GuardChargeUnslowed
                 | DashImmuneBuffs::Client16402AreaBuffsUnheld
                 | DashImmuneBuffs::Client16402AreaBuffsUnslowed
+                | DashImmuneBuffs::Client16635EveryDasherUnbuffed
         );
         #[cfg(clash_plant = "charge_holds_land")]
         let drop_holds = false;
@@ -39174,7 +40357,7 @@ impl BattleState {
         // live13): 5 of 5 guards whose slows all landed in the charge walked at full speed after it (the engine slowed 3 of 3).
         // PLANT (regression) guard_charge_slows_land: the new arm's slow still lands.
         #[cfg(not(clash_plant = "guard_charge_slows_land"))]
-        let drop_slows = drop_holds && matches!(c.dash_immune_buffs, DashImmuneBuffs::Client16402GuardChargeUnslowed | DashImmuneBuffs::Client16402AreaBuffsUnslowed);
+        let drop_slows = drop_holds && matches!(c.dash_immune_buffs, DashImmuneBuffs::Client16402GuardChargeUnslowed | DashImmuneBuffs::Client16402AreaBuffsUnslowed | DashImmuneBuffs::Client16635EveryDasherUnbuffed);
         #[cfg(clash_plant = "guard_charge_slows_land")]
         let drop_slows = false;
         // status.DASH_IMMUNE_BUFFS = client16402_area_buffs_unheld: no area buff on a dash-immune unit, nor on a guard on its
@@ -39182,7 +40365,7 @@ impl BattleState {
         // Knight's chain or a Boss Bandit's dash were followed by no pulse, 14 of 14; the engine pulsed 6 of 6. PLANT
         // (regression) area_buff_lands_on_dash: the new arm's area buff still lands.
         #[cfg(not(clash_plant = "area_buff_lands_on_dash"))]
-        let drop_area = drop_holds && matches!(c.dash_immune_buffs, DashImmuneBuffs::Client16402AreaBuffsUnheld | DashImmuneBuffs::Client16402AreaBuffsUnslowed);
+        let drop_area = drop_holds && matches!(c.dash_immune_buffs, DashImmuneBuffs::Client16402AreaBuffsUnheld | DashImmuneBuffs::Client16402AreaBuffsUnslowed | DashImmuneBuffs::Client16635EveryDasherUnbuffed);
         #[cfg(clash_plant = "area_buff_lands_on_dash")]
         let drop_area = false;
         let guard_rows: Vec<u16> = if drop_holds {
@@ -39200,6 +40383,36 @@ impl BattleState {
         };
         let tick = self.tick;
         let unheld = |e: &Entities, i: usize| drop_holds && e.dash_immune(i, tick) && guard_rows.contains(&e.card[i]);
+        // status.DASH_IMMUNE_BUFFS = client16635_every_dasher_unbuffed: nothing lands on a dasher's immune ticks, its damage being
+        // dropped on the same ones (combat::resolve). A Little Prince guard's charge keeps the reading above.
+        // PLANT (regression) dashing_bandit_slowed: the new arm's hit still slows a dashing unit.
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/HitQueue.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // (HitQueue.buffOnDamage and the drain of a projectile hit; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/AreaEffectEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // (AreaEffectEntity.buffReaches; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        let dasher_unbuffed = c.dash_immune_buffs == DashImmuneBuffs::Client16635EveryDasherUnbuffed && cfg!(not(clash_plant = "dashing_bandit_slowed"));
+        let dash_drops = |e: &Entities, i: usize, before_damage: bool| {
+            dasher_unbuffed && e.dash_immune(i, tick) && (!before_damage || e.dash_immune_until[i] == u32::MAX) && !guard_rows.contains(&e.card[i])
+        };
+        // An own side's buff still lands on its dasher: the filters of the client's own-side areas (a Rage, an Evo Barbarian's
+        // rage, an Evo Baby Dragon's wind, a Heal) leave out no dash, its enemy areas' and its hits' do. A buff row that slows,
+        // holds, hurts, pulls, curses or charms is an enemy's; any other is a friend's. Recorded on client 16.635: 3 of 3 dashing
+        // Bandits raged or blown on through their dash by their own side's areas.
+        // PLANT (regression) own_buff_dropped_on_dash: the new arm drops a friend's buff as an enemy's.
+        let every_dasher = c.dash_immune_buffs == DashImmuneBuffs::Client16635EveryDasherUnbuffed && cfg!(not(clash_plant = "own_buff_dropped_on_dash"));
+        let friends_buff = |buff: u16| {
+            every_dasher
+                && self.cfg.cards.buffs.get(buff as usize).is_some_and(|d| {
+                    d.speed_pct >= 0
+                        && d.hit_speed_pct >= 0
+                        && d.spawn_speed_pct >= 0
+                        && d.damage_per_second <= 0
+                        && d.attract_pct == 0
+                        && d.death_spawn.is_none()
+                        && !d.switch_team
+                        && !buff_full_stop(d, &c)
+                })
+        };
         // BUFFS (status.rs), before the stun merge, because a FULL-STOP buff feeds
         // it. ONE SLOT PER BUFF ROW (status.BUFF_STACKING): an application either
         // refreshes the slot that already holds that row or takes a free one, and
@@ -39274,6 +40487,14 @@ impl BattleState {
             if unheld(&self.ents, i) && self.cfg.cards.buffs.get(b.buff as usize).is_some_and(|d| buff_full_stop(d, &c)) {
                 continue;
             }
+            // An action's buff (a counter's or a pull's stun, a scheduled one, a hero's own: `BuffHit::plain`, no caster level) asks
+            // no dash: its action's own filter decides (the reference engine's spawned buffs test no immunity). A hit's buff carries
+            // `by_hit`, an area's its caster's level (spell.rs).
+            // PLANT (regression) action_buff_dropped_on_dash: the new arm drops an action's buff as an area's.
+            let action_buff = every_dasher && !b.by_hit && b.src_level == 0 && cfg!(not(clash_plant = "action_buff_dropped_on_dash"));
+            if dash_drops(&self.ents, i, b.before_damage) && !friends_buff(b.buff) && !action_buff {
+                continue;
+            }
             // status.DASH_IMMUNE_BUFFS = client16402_guard_charge_unslowed: nor a slow on a charging guard.
             if drop_slows
                 && unheld(&self.ents, i)
@@ -39283,7 +40504,7 @@ impl BattleState {
             }
             // status.DASH_IMMUNE_BUFFS = client16402_area_buffs_unheld: no area buff on a dash-immune unit, nor on a guard on its
             // birth frames (Entities::passes_over, written in the Move phase before this Resolve).
-            if drop_area && !b.by_hit && (self.ents.dash_immune(i, tick) || (guard_rows.contains(&self.ents.card[i]) && self.ents.passes_over(i))) {
+            if drop_area && !b.by_hit && !friends_buff(b.buff) && !action_buff && (self.ents.dash_immune(i, tick) || (guard_rows.contains(&self.ents.card[i]) && self.ents.passes_over(i))) {
                 continue;
             }
             // The slot and the full-stop test are `land_buff`'s, shared with the reflect's
@@ -39376,10 +40597,26 @@ impl BattleState {
         // status.STUN_CLEARS_TARGET = client16402_hit_hold_next_tick: these are areas' holds (a Zap's), which clear on landing.
         let mut stun_area = vec![false; cap];
         for &(id, ms) in &fx.stuns {
-            if survivor(&self.ents, id) && !unheld(&self.ents, id.index as usize) {
+            if survivor(&self.ents, id) && !unheld(&self.ents, id.index as usize) && !dash_drops(&self.ents, id.index as usize, false) {
                 let i = id.index as usize;
                 stun_new[i] = stun_new[i].max(ms);
                 stun_area[i] = true;
+            }
+        }
+        // rider.MOUNT_HOLD = client16635_held_with_mount: a stun on a mount lands on its attached riders too, a hit's as a hit's.
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/BuffComponent.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // (BuffComponent.handOver; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        if c.riders_held_with_mount() && stun_new.iter().any(|&ms| ms > 0) {
+            for r in 0..cap {
+                let Some(m) = self.ents.attached_to[r].filter(|m| self.ents.alive[r] && self.ents.is_alive(*m)).map(|m| m.index as usize) else { continue };
+                if stun_new[m] > stun_new[r] {
+                    stun_new[r] = stun_new[m];
+                    stun_area[r] = stun_area[m];
+                    if track {
+                        hit_hold[r] = hit_hold[m];
+                        area_hold[r] = area_hold[m];
+                    }
+                }
             }
         }
         for (i, &ms) in stun_new.iter().enumerate() {
@@ -39393,6 +40630,15 @@ impl BattleState {
             if by_hit && !pre_held[i] && self.press_before_hold() && self.cfg.cards.get(self.ents.card[i]).ability.is_some() {
                 let (id, tick) = (self.ents.id_of(i), self.tick);
                 self.warps.hit_held.push((id, tick));
+            }
+            // status.HELD_PRESS_START = client16635_a_tick_later: whether the stun that holds a hero is a hit's.
+            if c.held_press_later() && self.cfg.cards.get(self.ents.card[i]).ability.is_some() {
+                let id = self.ents.id_of(i);
+                if !by_hit {
+                    self.warps.hit_holds.retain(|h| *h != id);
+                } else if !pre_held[i] && !self.warps.hit_holds.contains(&id) {
+                    self.warps.hit_holds.push(id);
+                }
             }
             // combat.LOAD_TIMER_TARGET_LOSS = client16402_hit_hold_lag: a hold a hit's buff alone landed on an unheld unit
             // lets its timer run on the next tick (combat.rs `attack_step_progress`; cleared after that step).
@@ -39496,7 +40742,7 @@ impl BattleState {
             };
             #[cfg(clash_plant = "knockback_keeps_windup")]
             let resets = false; // PLANT: a push leaves the windup running.
-            let resets = resets && !keep_wait.get(i).copied().unwrap_or(false);
+            let resets = resets && !keep_wait.get(i).copied().unwrap_or(false) && !swing_outlives_loss(e, &self.cfg.cards, &c, i);
             // knockback.LADDER_PATH_REQUEST = client15535_on_release: the knocked unit is noted with the target it holds; a
             // fight the knock ends (its attack running or its target locked) owes it one request (`phase_path16402_for`).
             if c.ladder_path_request == LadderPathRequest::Client15535OnRelease && !e.flying[i] {
@@ -39506,6 +40752,9 @@ impl BattleState {
                 self.ladder_asks.push((id, last, owed));
             }
             if resets {
+                if c.row_clocks() && e.attack_ms[i] > 0 {
+                    self.read_tags.ended_ms.push((i as u32, e.attack_ms[i]));
+                }
                 e.attack_phase[i] = AttackPhase::Idle;
                 e.attack_ms[i] = 0;
                 e.target_locked[i] = false;
@@ -39595,6 +40844,9 @@ impl BattleState {
             // tick (`step_hook_drags`); the thrower is held by the building it hooked.
             if pulls_self(&self.ents, &self.cfg.calib, vi) {
                 self.ents.hooked_by[bi] = Some(v);
+                // combat.HOOK_DRAG_AIM = client16635_fixed_at_landing: to where the hook stopped.
+                let k = crate::fixed::SUBTILE_PER_MILLITILE;
+                self.ents.hook_aim[bi] = self.cfg.calib.hook_aim_fixed().then(|| (hook_at.x.div_euclid(k), hook_at.y.div_euclid(k)));
                 continue;
             }
             #[cfg(not(clash_plant = "hook_drag_unread"))]
@@ -39611,6 +40863,8 @@ impl BattleState {
                     self.ents.pos[vi] = Vec2::new(hook_at.x.clamp(0, w), hook_at.y.clamp(0, h));
                     self.hash.rebuild(&self.ents);
                 }
+                // combat.HOOK_DRAG_AIM = client16635_fixed_at_landing: the drag's end, from where the victim now stands.
+                self.ents.hook_aim[vi] = if self.cfg.calib.hook_aim_fixed() { self.hook_aim(vi, bi) } else { None };
             }
             #[cfg(clash_plant = "hook_drag_unread")]
             self.end_special(bi); // PLANT (regression): the hook lands and drags nothing.
@@ -39757,7 +41011,7 @@ impl BattleState {
             KnockAttackReset::ResetAttackKeepTarget => e.attack_phase[i] != AttackPhase::Idle,
             KnockAttackReset::ResetWindupKeepTarget | KnockAttackReset::ResetWindupClearTarget => e.attack_phase[i] == AttackPhase::Windup,
         };
-        if !resets {
+        if !resets || swing_outlives_loss(e, &self.cfg.cards, c, i) {
             return;
         }
         e.attack_phase[i] = AttackPhase::Idle;
@@ -39993,6 +41247,58 @@ impl BattleState {
         self.scratch.heals = heals;
     }
 
+    /// THE EVO KNIGHT'S GUARD (status.IDLE_BUFF = client16635_off_with_the_hit; card.rs `IdleBuffDef::own`), once a tick for a unit
+    /// that carries one, after its attack's turn, so before any of the tick's damage lands: `hit`, whom it struck on this tick.
+    /// Its state is entity.rs `idle_back`, read by combat.rs `idle_on` as the tick the buff is on from:
+    ///   - its own hit, one not cancelled for distance (combat.rs `direct_hit_cancelled`), takes the buff off (IDLE_GUARD_OFF);
+    ///   - while it attacks (its post-kill wait included) a buff that is off stays off, and one that is on stays on
+    ///     (IDLE_GUARD_ATTACKING);
+    ///   - out of its attack, a buff that is off is on again from this tick unless the unit holds a target inside its attack's
+    ///     reach;
+    ///   - an attack left without a hit loads the buff's countdown with the buff still on (IDLE_GUARD_LOADED), so the next attack
+    ///     takes it off on its first tick.
+    /// Measured on recorded battles of clients 16.635 and 17.456: five blows landing on the tick of an Evo Knight's own hit and six in his
+    /// post-kill wait were whole, 56 others read the same under the arm before. PLANT (regression) idle_buff_through_own_hit: the
+    /// buff goes off with the tick after the hit.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (CharacterEntity.notAttackingSection, hitAllowed; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    fn idle_guard_visit(&mut self, i: usize, hit: Option<EntityId>) {
+        let struck = hit.is_some_and(|t| !combat::direct_hit_cancelled(&self.ents, &self.cfg.cards, &self.cfg.calib, i, t));
+        let e = &self.ents;
+        let back = e.idle_back[i];
+        let on = back <= self.tick || matches!(back, IDLE_GUARD_ATTACKING | IDLE_GUARD_LOADED);
+        let attacking = e.attack_phase[i] != AttackPhase::Idle || e.retarget_wait[i] > 0;
+        #[cfg(clash_plant = "idle_buff_through_own_hit")]
+        if struck && on {
+            self.ents.idle_back[i] = IDLE_GUARD_LOADED; // PLANT: still on through this tick; its next attacking tick takes it off.
+            return;
+        }
+        let next = if attacking {
+            match back {
+                _ if struck => IDLE_GUARD_OFF,
+                IDLE_GUARD_LOADED => IDLE_GUARD_OFF,
+                _ if on => IDLE_GUARD_ATTACKING,
+                _ => back,
+            }
+        } else if back == IDLE_GUARD_ATTACKING {
+            IDLE_GUARD_LOADED
+        } else if on {
+            back
+        } else {
+            let card = self.cfg.cards.get(e.card[i]);
+            let in_reach = e.target[i].filter(|t| e.is_alive(*t)).is_some_and(|t| {
+                let ti = t.index as usize;
+                target::in_attack_range(&self.cfg.calib, e.pos[i], card.range, e.radius[i], e.pos[ti], e.radius[ti])
+            });
+            if in_reach {
+                back
+            } else {
+                self.tick.max(IDLE_GUARD_LOADED + 1)
+            }
+        };
+        self.ents.idle_back[i] = next;
+    }
+
     /// THE IDLE BUFF (status.IDLE_BUFF = off_after_hit_while_attacking; card.rs `IdleBuffDef`), at the end of Resolve,
     /// once this tick's damage has landed, for every live unit whose card carries one:
     ///   1. THE RETURN MOVES (entity.rs `idle_back`): a unit whose hit landed this tick (its attack phase is Cooldown),
@@ -40024,6 +41330,10 @@ impl BattleState {
             }
             let card = self.ents.card[i];
             let Some(ib) = cards.get(card).idle_buff else { continue };
+            // status.IDLE_BUFF = client16635_off_with_the_hit: a unit's own buff has had its turn with its attack (`idle_guard_visit`).
+            if ib.own.is_some() && self.cfg.calib.idle_buff == IdleBuffLaw::Client16635OffWithTheHit {
+                continue;
+            }
             let phase = self.ents.attack_phase[i];
             let on_now = combat::idle_on(&self.ents, &cards, &self.cfg.calib, tick, i);
             if phase == AttackPhase::Cooldown || (phase != AttackPhase::Idle && !on_now) {
@@ -44839,6 +46149,15 @@ impl BattleState {
                 r.clear();
             }
         }
+        // combat.CAST_ENDS_WAIT = client16635_cleared: the cast takes him out of his attack, and the post-kill wait he is serving,
+        // or has yet to start for a target gone last tick, with it.
+        if self.cfg.calib.cast_clears_wait() {
+            self.ents.retarget_wait[i] = 0;
+            if self.ents.target[i].is_some_and(|t| !self.ents.is_alive(t)) {
+                self.ents.target[i] = None;
+                self.ents.target_locked[i] = false;
+            }
+        }
         let mut hold = whole_ticks_ms(a.cast_ms, tick);
         #[cfg(not(clash_plant = "deflect_walks"))]
         if let crate::card::AbilityEffect::Deflect { active_ms, .. } = a.effect {
@@ -45155,18 +46474,14 @@ impl BattleState {
                 let lost_primes = false;
                 #[cfg(not(clash_plant = "instant_hit_dropped"))]
                 if lost_primes {
-                    let (hs, tick) = (self.cfg.cards.get(card).hit_speed_ms, self.cfg.calib.tick_ms);
-                    self.ents.attack_phase[i] = AttackPhase::Windup;
-                    self.ents.attack_ms[i] = (hs - tick).max(tick);
+                    self.set_instant_hit(i, card);
                     if let Some(l) = self.lifts.iter_mut().find(|l| l.id == hero) {
                         l.primed = true;
                     }
                 } else if let Some(t) = self.ents.target[i].filter(|t| self.ents.is_alive(*t)) {
                     let ti = t.index as usize;
                     if target::in_attack_range(&self.cfg.calib, pos, instant_range, self.ents.radius[i], self.ents.pos[ti], self.ents.radius[ti]) {
-                        let (hs, tick) = (self.cfg.cards.get(card).hit_speed_ms, self.cfg.calib.tick_ms);
-                        self.ents.attack_phase[i] = AttackPhase::Windup;
-                        self.ents.attack_ms[i] = (hs - tick).max(tick);
+                        self.set_instant_hit(i, card);
                         if let Some(l) = self.lifts.iter_mut().find(|l| l.id == hero) {
                             l.primed = true;
                         }
@@ -46544,7 +47859,7 @@ impl BattleState {
     /// targeting.DOOMED_DROP_SPEAR_MEMBERS = client15535_projectile: an Evo Elite Barbarian's spear in flight counts in the
     /// doomed set (combat.rs `shots_in_flight_at`).
     fn spears_doom(&self) -> bool {
-        self.cfg.calib.doomed_drop_spear_members == DoomedDropSpearMembers::Client15535Projectile
+        self.cfg.calib.doomed_drop_spear_members != DoomedDropSpearMembers::Melee
     }
 
     /// targeting.DOOMED_ENCHANT_BONUS: does a homing shot's enchant bonus count in the doomed sums? False under
@@ -46566,6 +47881,12 @@ impl BattleState {
         #[cfg(clash_plant = "doomed_set_counts_every_shot")]
         let on = false;
         on.then_some(&self.cfg.cards)
+    }
+
+    /// targeting.DOOMED_LETHAL_TEST = client16635_shield_and_reduction: what the doomed set's lethal test reads (combat.rs
+    /// `doomed_by_shots_in_flight`'s `lethal`); None under hitpoints_and_shield.
+    fn doom_lethal(&self) -> Option<(&CardDb, &Calib, u32)> {
+        self.cfg.calib.doom_is_lethal().then_some((&*self.cfg.cards, &self.cfg.calib, self.tick))
     }
 
     /// targeting.DOOMED_HEAL_BUFF = client16402_max_hp_while_healing: the buff table the doomed set reads (combat.rs
@@ -46591,7 +47912,7 @@ impl BattleState {
         let c = &self.cfg.calib;
         let i = id.index as usize;
         let (pending, last_ms) = combat::shots_in_flight_at(&self.ents, &self.projectiles, c.crown_rounding, c.tick_ms, c.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus());
-        let doomed = combat::doomed_by_shots_in_flight(&self.ents, &self.projectiles, c.crown_rounding, c.tick_ms, target::DOOMED_ETA_LIMIT_MS, c.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus(), self.doom_heal());
+        let doomed = combat::doomed_by_shots_in_flight(&self.ents, &self.projectiles, c.crown_rounding, c.tick_ms, target::DOOMED_ETA_LIMIT_MS, c.projectile_step, self.homing_only(), self.spears_doom(), self.doom_bonus(), self.doom_heal(), self.doom_lethal());
         Some(DoomReading { pending: pending[i], last_ms: last_ms[i], hp: self.ents.hp[i].max(0) + self.ents.shield[i].max(0), doomed: doomed[i] })
     }
     /// Live spell objects (in flight, rolling, or an area effect about to apply).
@@ -46635,7 +47956,7 @@ impl BattleState {
             target: e.target[i],
             attack_phase: e.attack_phase[i],
             team_seq: e.team_seq[i],
-            attack_ms: e.attack_ms[i],
+            attack_ms: self.read_tags.ended_ms.iter().find(|(s, _)| *s as usize == i).map_or(e.attack_ms[i], |(_, ms)| *ms),
             attack_load_ms: e.attack_load_ms[i],
             deploy_ms: e.deploy_ms[i],
             target_locked: e.target_locked[i],
@@ -46973,10 +48294,12 @@ impl BattleState {
     }
 
     /// DEBUG / TEST: the attack selector's entry for entity `id`'s swing under way (card.rs `AttackSelectDef`: 0 the
-    /// projectile, 1 the melee entry), or None when the entity is gone or its card carries no selector.
+    /// projectile, 1 the melee entry; `FarShotDef`: 1 the far arrow), or None when the entity is gone or its card carries no
+    /// selector.
     pub fn attack_entry(&self, id: EntityId) -> Option<u8> {
         let i = id.index as usize;
-        (self.ents.is_alive(id) && self.cfg.cards.get(self.ents.card[i]).attack_select.is_some()).then(|| self.ents.attack_seq[i])
+        let selects = |c: &crate::card::CardDef| c.attack_select.is_some() || c.evo.as_ref().is_some_and(|v| v.far_shot.is_some());
+        (self.ents.is_alive(id) && selects(self.cfg.cards.get(self.ents.card[i]))).then(|| self.ents.attack_seq[i])
     }
 
     // -----------------------------------------------------------------------
@@ -47196,6 +48519,14 @@ impl BattleState {
                 if e.wait_out[i] != 0 {
                     h.u32(0x5754_4f55);
                     h.i32(e.wait_out[i] as i32);
+                }
+                // combat.LOST_TARGET_SHOT_ENTRY: an attack started on a full load, only when set.
+                if e.entry_loaded[i] {
+                    h.u32(0x454e_4c44);
+                }
+                // combat.INSTANT_HIT: a hit waiting for his next step, only when set.
+                if e.instant_hit[i] {
+                    h.u32(0x494e_5348);
                 }
                 // knockback.UPPERCUT_FLIGHT_HOLD: in an uppercut's flight, only when set.
                 if e.throw_flight[i] {
@@ -47467,6 +48798,11 @@ impl BattleState {
                 }
                 // combat.SPECIAL_HOOK: only while a special or a drag runs, so a battle with none
                 // (every battle under the shipped not_read) hashes as it did before the columns.
+                if let (Some(_), Some((x, y))) = (e.hooked_by[i], e.hook_aim[i]) {
+                    h.u32(0x484b_4149);
+                    h.i32(x);
+                    h.i32(y);
+                }
                 if e.special_on[i].is_some() || e.special_ms[i] != 0 {
                     h.opt_id(e.special_on[i]);
                     h.i32(e.special_ms[i]);
@@ -48472,6 +49808,13 @@ impl BattleState {
                 for (id, t) in &self.warps.hit_held {
                     h.id(*id);
                     h.u32(*t);
+                }
+            }
+            if !self.warps.hit_holds.is_empty() {
+                h.u32(0x4849_5450);
+                h.u32(self.warps.hit_holds.len() as u32);
+                for id in &self.warps.hit_holds {
+                    h.id(*id);
                 }
             }
             // The Barbarian Kings' arc pulls and rage quests (client 17.456), only when there are some.
@@ -50842,6 +52185,70 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    client16635_can_place_on_buildings, gated on the tables of client 16.635 and newer (`CardTable::follows_client_16635`).
 ///    No field and no state: a blob carries the calibration it was saved with, so one saved before it loads and plays on
 ///    at its old arms. migrate_v3 runs a migrated battle at the old arms.
+/// 20, unchanged, combat.POST_KILL_WAIT_CLOCK and combat.CAST_ENDS_WAIT (RoyaleSim 0.1.73): Calib gained
+///    post_kill_wait_clock and cast_ends_wait (serde defaults the old arms, from_the_find and waits_on), no new state (the new
+///    arms write the saved retarget_wait and target_doomed on other ticks), so a blob saved before them deserializes and
+///    hashes as it did. migrate_v3 runs a migrated battle at the old arms.
+/// 20, unchanged, targeting.CHASE_DROP_RANGE = client16635_behind_only and targeting.CHASE_HOLD_BACKWARDS =
+///    client16635_every_walker (RoyaleSim 0.1.73): an arm each, no new field and no new state (under the first
+///    Entities::chase_dropped and chase_inside stay empty). A blob names the arms it ran.
+/// 20, unchanged, status.REFLECT_HOLD_START (RoyaleSim 0.1.73): Calib gained reflect_hold_start (serde default the old arm,
+///    at_once), no new state (the new arm writes the saved load_hold after a reflect), so a blob saved before it deserializes
+///    and hashes as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.HOOK_DRAG_AIM and combat.SPECIAL_LOST_TARGET (RoyaleSim 0.1.73): Calib gained hook_drag_aim and
+///    special_lost_target (serde defaults the old arms, thrower_each_tick and takes_at_once), Entities gained hook_aim (serde
+///    default empty, sized on load, written and hashed only under the new arm), and under the second key's new arm special_ms
+///    reads -1 for the tick a thrown hook's loss holds its thrower. A blob saved before them deserializes and hashes as it
+///    did. migrate_v3 runs a migrated battle at the old arms.
+/// 20, unchanged, combat.ATTACK_SELECT_MOMENT and combat.FAR_SHOT_SELECT_MOMENT = client16635_start_hit_and_new_target (RoyaleSim
+///    0.1.73): two arms, no new field and no new state. A blob names the arms it ran.
+/// 20, unchanged, targeting.CENTRE_LANE_FRAME = client16635_least_dx_first_created (RoyaleSim 0.1.73): an arm, no new field and no
+///    new state. A blob names the arm it ran.
+/// 20, unchanged, status.IDLE_BUFF = client16635_off_with_the_hit (RoyaleSim 0.1.73): an arm; under it entity.rs `idle_back` of a
+///    unit whose idle buff is its own holds a state in place of a tick (IDLE_GUARD_*), saved and hashed as before.
+/// 20, unchanged, status.AFTER_HIT_BUFF_ON_MISS and status.EVO_BARBARIAN_RAGE_LENGTH (RoyaleSim 0.1.73): Calib gained
+///    after_hit_buff_on_miss and evo_barbarian_rage_length (serde default the old arms, counts and from_the_hit), no new state, so a
+///    blob saved before them deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arms.
+/// 20, unchanged, status.DASH_IMMUNE_BUFFS = client16635_every_dasher_unbuffed (RoyaleSim 0.1.73): an arm, no new field and no new
+///    state. A blob names the arm it ran.
+/// 20, unchanged, combat.DASH_END_LOAD (RoyaleSim 0.1.73): Calib gained dash_end_load (serde default the old arm, always_reloads), no
+///    new state, so a blob saved before it deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, targeting.DOOMED_LETHAL_TEST (RoyaleSim 0.1.73): Calib gained doomed_lethal_test (serde default the old arm,
+///    hitpoints_and_shield), no new state, so a blob saved before it deserializes and runs as it did. migrate_v3 runs a migrated battle
+///    at the old arm.
+/// 20, unchanged, combat.LOST_TARGET_SHOT_ENTRY (RoyaleSim 0.1.73): Calib gained lost_target_shot_entry (serde default the old arm,
+///    progress_and_load_sum), Entities gained entry_loaded (serde default empty, sized on load, set only under the new arm, hashed only
+///    when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, rider.MOUNT_HOLD (RoyaleSim 0.1.73): Calib gained mount_hold (serde default the old arm, mount_alone), no new state
+///    (a held rider carries the hold's own columns), so a blob saved before it deserializes and runs as it did. migrate_v3 runs a
+///    migrated battle at the old arm.
+/// 20, unchanged, status.HELD_PRESS_START (RoyaleSim 0.1.73): Calib gained held_press_start (serde default the old arm,
+///    first_free_tick), WarpBoard gained hit_holds (serde default empty, skipped when empty, written under the new arm alone, hashed
+///    only when not empty), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old
+///    arm.
+/// 20, unchanged, targeting.TAUNTER_DEATH_STEP (RoyaleSim 0.1.73): Calib gained taunter_death_step (serde default the old arm,
+///    at_once), no new state (the stand is a post-kill wait of one tick), so a blob saved before it deserializes and runs as it did.
+///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.ATTACK_COUNTERS_SHOWN (RoyaleSim 0.1.73): Calib gained attack_counters_shown (serde default the old arm,
+///    engine_clocks), ReadTags gained ended_ms (serde default and skipped when empty, no phase reads it, not hashed), so a blob saved
+///    before it deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.ZERO_DISTANCE_LAUNCH (RoyaleSim 0.1.73): Calib gained zero_distance_launch (serde default the old arm,
+///    forward_offset), no new state, so a blob saved before it deserializes and runs as it did. migrate_v3 runs a migrated battle at
+///    the old arm.
+/// 20, unchanged, targeting.DOOMED_DROP_SPEAR_MEMBERS = client16635_melee_hit_counts (RoyaleSim 0.1.73): an arm, no new field and no
+///    new state. A blob names the arm it ran.
+/// 20, unchanged, combat.COMBO_STUN_RESTART (RoyaleSim 0.1.73): Calib gained combo_stun_restart (serde default the old arm, paused),
+///    no new state, so a blob saved before it deserializes and runs as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.INSTANT_HIT (RoyaleSim 0.1.73): Calib gained instant_hit (serde default the old arm,
+///    one_tick_short), Entities gained instant_hit (serde default empty, sized on load, set only under the new arm, hashed
+///    only when set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
+///    old arm.
+/// 20, unchanged, combat.CHAIN_HOP_DEAD_TARGET = client16635_fired_shot_too (RoyaleSim 0.1.73): an arm, no new field and no
+///    new state. A blob names the arm it ran.
+/// 20, unchanged, combat.LAUNCH_BEYOND_CANCEL_RANGE = client16635_no_recoil_either (RoyaleSim 0.1.73): an arm, no new field
+///    and no new state. A blob names the arm it ran.
+/// 20, unchanged, targeting.LAUNCH_BEYOND_KEEP = client16635_progress_alone (RoyaleSim 0.1.73): an arm, no new field and no
+///    new state. A blob names the arm it ran.
 /// 20, unchanged, combat.NET_GROUND_ONSET (RoyaleSim 0.1.72): Calib gained net_ground_onset (serde default the old arm,
 ///    landing_tick), Projectile ground_onset_ms and Entities ground_onset_ms (serde default 0, the latter sized on load),
 ///    each hashed only when positive, and EffectBuffer grounds a descent (the buffer is empty in every save), so a blob
@@ -51053,6 +52460,10 @@ pub struct ReadTags {
     pub deploy_total_ms: Vec<i32>,
     #[serde(default)]
     pub leap_ticks: Vec<u16>,
+    /// combat.ATTACK_COUNTERS_SHOWN = client16635_row_clocks: (slot, progress) of each unit whose attack a knock or a recoil ended on
+    /// the last tick, which that tick's frame still reads (`view`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ended_ms: Vec<(u32, i32)>,
 }
 
 /// A SPELL OBJECT'S CLOCKS FOR A READER (`BattleState::spell_timing`), each in ticks still to run, counting the tick its
@@ -51371,7 +52782,12 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     // 1. Calib.
     let calib = o.get_mut("calib").and_then(Value::as_object_mut).ok_or_else(|| bad("no calib"))?;
     let troop_speed = calib.get("speed_to_subtiles_per_tick").cloned().ok_or_else(|| bad("no speed_to_subtiles_per_tick"))?;
-    let mut shipped = serde_json::to_value(Calib::shipped()).map_err(|e| e.to_string())?;
+    // A format-3 battle ran the 15.535.29 table (`card_table_default`), where the arms shipped from client 16.635's battles
+    // play as the ones before them: it takes those.
+    let mut old_table = Calib::shipped();
+    old_table.card_table = card_table_default();
+    old_table.older_tables_keep_their_arms();
+    let mut shipped = serde_json::to_value(old_table).map_err(|e| e.to_string())?;
     let sh = shipped.as_object_mut().expect("Calib serializes to an object");
     sh.insert("projectile_speed_to_subtiles_per_tick".into(), troop_speed);
     sh.insert("crown_rounding".into(), serde_json::to_value(CrownRounding::Floor).map_err(|e| e.to_string())?);
@@ -51549,6 +52965,40 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("drill_pending_line".into(), serde_json::to_value(DrillPendingLine::HitpointsAlone).map_err(|e| e.to_string())?);
     sh.insert("sight_clip_behind".into(), serde_json::to_value(SightClipBehind::TroopsOnly).map_err(|e| e.to_string())?);
     sh.insert("hit_started_flag".into(), serde_json::to_value(HitStartedFlag::ProgressAlone).map_err(|e| e.to_string())?);
+    // status.AFTER_HIT_BUFF_ON_MISS: a format-3 battle ran its old arm.
+    sh.insert("after_hit_buff_on_miss".into(), serde_json::to_value(AfterHitBuffOnMiss::Counts).map_err(|e| e.to_string())?);
+    // status.EVO_BARBARIAN_RAGE_LENGTH: a format-3 battle ran its old arm.
+    sh.insert("evo_barbarian_rage_length".into(), serde_json::to_value(EvoBarbarianRageLength::FromTheHit).map_err(|e| e.to_string())?);
+    // combat.DASH_END_LOAD: a format-3 battle ran its old arm.
+    sh.insert("dash_end_load".into(), serde_json::to_value(DashEndLoad::AlwaysReloads).map_err(|e| e.to_string())?);
+    // targeting.DOOMED_LETHAL_TEST: a format-3 battle ran its old arm.
+    sh.insert("doomed_lethal_test".into(), serde_json::to_value(DoomedLethalTest::HitpointsAndShield).map_err(|e| e.to_string())?);
+    // combat.LOST_TARGET_SHOT_ENTRY: a format-3 battle ran its old arm.
+    sh.insert("lost_target_shot_entry".into(), serde_json::to_value(LostTargetShotEntry::ProgressAndLoadSum).map_err(|e| e.to_string())?);
+    // rider.MOUNT_HOLD: a format-3 battle ran its old arm.
+    sh.insert("mount_hold".into(), serde_json::to_value(MountHold::MountAlone).map_err(|e| e.to_string())?);
+    // status.HELD_PRESS_START: a format-3 battle ran its old arm.
+    sh.insert("held_press_start".into(), serde_json::to_value(HeldPressStart::FirstFreeTick).map_err(|e| e.to_string())?);
+    // targeting.TAUNTER_DEATH_STEP: a format-3 battle ran its old arm.
+    sh.insert("taunter_death_step".into(), serde_json::to_value(TaunterDeathStep::AtOnce).map_err(|e| e.to_string())?);
+    // combat.ATTACK_COUNTERS_SHOWN: a format-3 battle ran its old arm.
+    sh.insert("attack_counters_shown".into(), serde_json::to_value(AttackCountersShown::EngineClocks).map_err(|e| e.to_string())?);
+    // combat.ZERO_DISTANCE_LAUNCH: a format-3 battle ran its old arm.
+    sh.insert("zero_distance_launch".into(), serde_json::to_value(ZeroDistanceLaunch::ForwardOffset).map_err(|e| e.to_string())?);
+    // combat.COMBO_STUN_RESTART: a format-3 battle ran its old arm.
+    sh.insert("combo_stun_restart".into(), serde_json::to_value(ComboStunRestart::Paused).map_err(|e| e.to_string())?);
+    // combat.INSTANT_HIT: a format-3 battle ran its old arm.
+    sh.insert("instant_hit".into(), serde_json::to_value(InstantHit::OneTickShort).map_err(|e| e.to_string())?);
+    // combat.SPECIAL_LOST_TARGET: a format-3 battle ran its old arm.
+    sh.insert("special_lost_target".into(), serde_json::to_value(SpecialLostTarget::TakesAtOnce).map_err(|e| e.to_string())?);
+    // combat.HOOK_DRAG_AIM: a format-3 battle ran its old arm.
+    sh.insert("hook_drag_aim".into(), serde_json::to_value(HookDragAim::ThrowerEachTick).map_err(|e| e.to_string())?);
+    // status.REFLECT_HOLD_START: a format-3 battle ran its old arm.
+    sh.insert("reflect_hold_start".into(), serde_json::to_value(ReflectHoldStart::AtOnce).map_err(|e| e.to_string())?);
+    // combat.CAST_ENDS_WAIT: a format-3 battle ran its old arm.
+    sh.insert("cast_ends_wait".into(), serde_json::to_value(CastEndsWait::WaitsOn).map_err(|e| e.to_string())?);
+    // combat.POST_KILL_WAIT_CLOCK: a format-3 battle ran its old arm.
+    sh.insert("post_kill_wait_clock".into(), serde_json::to_value(PostKillWaitClock::FromTheFind).map_err(|e| e.to_string())?);
     // spawner.ABILITY_UNIT_FIRST_UPDATE: a format-3 battle held no hero; it keeps the old arm whatever the ledger ships.
     sh.insert("ability_unit_first_update".into(), serde_json::to_value(AbilityUnitFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
     // status.WAITED_PRESS_CAST: the same.
@@ -52376,6 +53826,9 @@ impl BattleState {
         snap.ents.charge_fresh.resize(n, false);
         snap.ents.landing_until.resize(n, 0);
         snap.ents.wait_out.resize(n, 0);
+        snap.ents.hook_aim.resize(n, None);
+        snap.ents.instant_hit.resize(n, false);
+        snap.ents.entry_loaded.resize(n, false);
         snap.ents.throw_flight.resize(n, false);
         snap.ents.press_stun_ms.resize(n, 0);
         snap.ents.stun_clear_due.resize(n, false);

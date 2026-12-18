@@ -1671,10 +1671,11 @@ fn under_client16402_guard_charge_unheld_a_zap_in_his_guards_charge_does_not_hol
     assert!((a + 5..=a + 8).any(|k| row(&c, k).1 > 0), "a Zap after the charge holds the guard: {c:?}");
 }
 
-/// Since parity r83 (client16402_guard_charge_unheld from parity r82).
+/// Since RoyaleSim 0.1.73; client16402_guard_charge_unslowed, from parity r83, still on the older tables.
 #[test]
-fn the_shipped_dash_immune_buffs_is_client16402_guard_charge_unslowed() {
-    assert_eq!(royalesim::state::Calib::shipped().dash_immune_buffs, DashImmuneBuffs::Client16402GuardChargeUnslowed);
+fn the_shipped_dash_immune_buffs_is_client16635_every_dasher_unbuffed() {
+    assert_eq!(royalesim::state::Calib::shipped().dash_immune_buffs, DashImmuneBuffs::Client16635EveryDasherUnbuffed);
+    assert_eq!(BattleState::new(0, config()).config().calib.dash_immune_buffs, DashImmuneBuffs::Client16402GuardChargeUnslowed);
 }
 
 /// Under combat.PRESS_LOAD_TIMER = `arm` on the 16.635 table: he shoots at a red Golem held 5000 ahead and presses his guard on
@@ -2308,7 +2309,11 @@ fn under_client16635_latest_replaces_his_guards_newest_ladder_replaces_the_runni
 /// east and 2,000 ahead of his guard on its age 6 (the tick before its first charge frame): the guard's points on its ages 7
 /// .. 14, its charge.
 fn guard_charge_track(arm: royalesim::state::GuardChargeAttract, tornado: bool) -> Vec<Vec2> {
-    let (mut s, lp, _) = scene_cfg(|c| c.calib.guard_charge_attract = arm, &[]);
+    let cfg = |c: &mut BattleConfig| {
+        under_16635(c);
+        c.calib.guard_charge_attract = arm;
+    };
+    let (mut s, lp, _) = scene_cfg(cfg, &[]);
     s.press_ability_button(Team::Blue, 0).expect("the press");
     let mut first: Option<u32> = None;
     let mut track = Vec::new();

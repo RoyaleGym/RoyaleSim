@@ -16,13 +16,18 @@
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test taunt_after_update`):
 //!   * `taunt_takes_older_at_once` -- an enemy made before the area is held from the take tick: (1) goes red.
+//!   * `taunted_step_at_once` -- targeting.TAUNTER_DEATH_STEP = client16635_stands_a_tick still decides at once: (4) goes red.
+//!
+//!   4. targeting.TAUNTER_DEATH_STEP = client16635_stands_a_tick (recorded battles of clients 16.635 and 17.456): the hero killed with
+//!      his taunt on the red Knight, the Knight stands a tick with no target and walks at the Giant from the next; under at_once, and
+//!      once the taunt is over, he walks at once.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::card::{CardDb, FORM_HERO};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CardTable, TauntEndsWait};
+use royalesim::state::{BattleConfig, BattleState, CardTable, TauntEndsWait, TaunterDeathStep};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -39,9 +44,15 @@ type Row = ((i32, i32), Option<EntityId>, i32);
 
 /// The scene: the hero, the Giant, and a row a tick from the red Knight's first tick on.
 fn scene() -> (EntityId, EntityId, Vec<Row>) {
+    scene_under(TaunterDeathStep::Client16635StandsATick, None)
+}
+
+/// `scene` under targeting.TAUNTER_DEATH_STEP = `arm`, the hero put to 0 hitpoints `dies` ticks after his press.
+fn scene_under(arm: TaunterDeathStep, dies: Option<usize>) -> (EntityId, EntityId, Vec<Row>) {
     let table = CardTable::Client160635007Nov03;
     let mut cfg = BattleConfig::with_cards(CardDb::load_table(table).expect("the table loads"));
     cfg.calib.card_table = table;
+    cfg.calib.taunter_death_step = arm;
     let deck: Vec<String> = DECK.iter().map(|c| c.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
@@ -57,7 +68,7 @@ fn scene() -> (EntityId, EntityId, Vec<Row>) {
     s.tick();
     let hero = find_live(&s, Team::Blue, "Knight_hero")[0].id;
     let hold = |s: &mut BattleState| {
-        assert!(s.debug_set_pos(hero, n(HERO_AT.0, HERO_AT.1)));
+        s.debug_set_pos(hero, n(HERO_AT.0, HERO_AT.1));
         assert!(s.debug_set_pos(giant, n(GIANT_AT.0, GIANT_AT.1)));
         let max = s.entity(giant).expect("the Giant").max_hp;
         assert!(s.debug_set_hp(giant, max));
@@ -74,14 +85,17 @@ fn scene() -> (EntityId, EntityId, Vec<Row>) {
         assert!(s.debug_set_hp(red, max));
         s.tick();
         let r = s.entity(red).expect("the red Knight");
-        out.push(((r.pos.x / K, r.pos.y / K), r.target, s.entity(hero).expect("the hero").shield));
+        out.push(((r.pos.x / K, r.pos.y / K), r.target, s.entity(hero).map_or(0, |h| h.shield)));
     };
     for _ in 0..6 {
         run(&mut s, &mut rows);
     }
     assert_eq!(rows.last().and_then(|r| r.1), Some(giant), "the scene drifted: the red Knight is not on the Giant: {rows:?}");
     s.press_ability_button(Team::Blue, 0).expect("the press");
-    for _ in 0..20 {
+    for k in 0..dies.map_or(20, |d| d + 8) {
+        if dies == Some(k) {
+            assert!(s.debug_set_hp(hero, 0) && s.debug_set_shield(hero, 0));
+        }
         run(&mut s, &mut rows);
     }
     (hero, giant, rows)
@@ -123,4 +137,23 @@ fn from_the_next_tick_it_targets_the_hero_and_turns_to_him() {
 #[test]
 fn the_shipped_taunt_ends_wait_is_client16402_taunt_ends_wait() {
     assert_eq!(royalesim::state::Calib::shipped().taunt_ends_wait, TauntEndsWait::Client16402TauntEndsWait);
+}
+
+/// The red Knight's (target, whether it moved) on the tick the hero leaves the battle and the three after it.
+fn after_the_hero(arm: TaunterDeathStep, dies: usize) -> Vec<(Option<EntityId>, bool)> {
+    let (_, _, rows) = scene_under(arm, Some(dies));
+    let gone = 6 + dies;
+    (gone..gone + 4).map(|k| (rows[k].1, step(&rows, k) != (0, 0))).collect()
+}
+
+/// Plant: taunted_step_at_once.
+#[test]
+fn an_enemy_whose_taunter_dies_stands_a_tick() {
+    let giant = scene().1;
+    let new = after_the_hero(TaunterDeathStep::Client16635StandsATick, 20);
+    assert_eq!(new[1], (None, false), "the tick after: no target, no step: {new:?}");
+    assert_eq!(new[2], (Some(giant), true), "the one after it: on its way to the Giant: {new:?}");
+    let old = after_the_hero(TaunterDeathStep::AtOnce, 20);
+    assert_eq!(old[1], (Some(giant), true), "at_once: {old:?}");
+    assert_eq!(royalesim::state::Calib::shipped().taunter_death_step, TaunterDeathStep::Client16635StandsATick);
 }

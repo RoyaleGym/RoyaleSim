@@ -9,6 +9,7 @@
 //! evo_bats`):
 //!   - hit_heal_no_pulse, hit_heal_a_period_out, overheal_capped_at_max (138 is over the 122) and hit_heal_pulse_15535 ->
 //!     `under_client16402_a_period_out_each_hit_heals_it_ten_and_twenty_ticks_on` red.
+//!   - missed_bite_heals -> `a_bite_that_deals_nothing_heals_nothing` red.
 //!
 //! status.AFTER_HITS_HEAL_PULSE: client 16.402 (parity r75, live13: the heal on the hit + 10 in 294 fires and + 20 in 51,
 //! never + 9 or + 19) heals a tick later than the 15.535.29 measurements above, client16402_a_period_out.
@@ -17,7 +18,9 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{AfterHitsHealPulse, BattleConfig, BattleState};
+use royalesim::card::CardDb;
+use royalesim::entity::AttackPhase;
+use royalesim::state::{AfterHitBuffOnMiss, AfterHitsHealPulse, BattleConfig, BattleState, Calib, CardTable};
 use royalesim::Team;
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -86,4 +89,57 @@ fn under_client16402_a_period_out_each_hit_heals_it_ten_and_twenty_ticks_on() {
     }
     let (hc, cap) = after_a_hit_under(AfterHitsHealPulse::Client16402APeriodOut, 230);
     assert_eq!((cap[hc + 9], cap[hc + 10], cap[hc + 23]), (230, 244, 244), "client16402_a_period_out: the cap, the hit on {hc}: {:?}", &cap[hc..]);
+}
+
+/// On the 16.635 table under status.AFTER_HIT_BUFF_ON_MISS = `arm`: an Evo Bat at 100 hitpoints in the middle of a bite as its
+/// Knight is moved `away` from it: the bat's hitpoints 25 ticks after the bite ended, and whether it dealt anything.
+fn after_a_far_bite(arm: AfterHitBuffOnMiss, away: i32) -> (i32, bool) {
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    cfg.calib.after_hit_buff_on_miss = arm;
+    cfg.decks = [vec!["Bats".into(), "Knight".into()], vec!["Knight".into()]];
+    cfg.forms = [vec![1, 0], Vec::new()];
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    for k in [1, 2] {
+        s.scenario_set_tower_hp(Team::Blue, k, 0).expect("a princess tower down");
+    }
+    s.tick();
+    let (at, near) = (n(9000, 12500), n(9000, 13700));
+    let bat = s.scenario_spawn_now(Team::Blue, "Bats_EV1", at, None).expect("an Evo Bat");
+    let knight = s.scenario_spawn_now(Team::Red, "Knight", near, None).expect("a red Knight");
+    let top = s.entity(knight).expect("the Knight").max_hp;
+    let mut swinging = 0;
+    for _ in 0..120 {
+        assert!(s.debug_set_pos(bat, at) && s.debug_set_hp(bat, 100) && s.debug_set_hp(knight, top));
+        assert!(s.debug_set_pos(knight, if swinging >= 4 { n(9000, 12500 + away) } else { near }));
+        s.tick();
+        match s.entity(bat).expect("the bat").attack_phase {
+            AttackPhase::Windup => swinging += 1,
+            AttackPhase::Cooldown => {
+                assert!(swinging >= 4, "the scene drifted: it bit before the Knight was moved");
+                let dealt = s.entity(knight).expect("the Knight").hp < top;
+                for _ in 0..25 {
+                    assert!(s.debug_set_pos(knight, n(1000, 30000)));
+                    s.tick();
+                }
+                return (s.entity(bat).expect("the bat").hp, dealt);
+            }
+            AttackPhase::Idle => assert_eq!(swinging, 0, "the scene drifted: the bite was dropped"),
+        }
+    }
+    panic!("the scene drifted: the bat never bit");
+}
+
+/// Plant: missed_bite_heals.
+#[test]
+fn a_bite_that_deals_nothing_heals_nothing() {
+    let (new, old) = (AfterHitBuffOnMiss::Client16635None, AfterHitBuffOnMiss::Counts);
+    // 1,200 + both radii (500 each) is its reach: 1,300 past it the bite lands, 1,700 past it nothing does.
+    let (healed, dealt) = after_a_far_bite(new, 3500);
+    assert!(dealt && healed > 100, "a bite that lands heals: {healed}");
+    assert_eq!(after_a_far_bite(new, 3900), (100, false), "client16635_none");
+    assert_eq!(after_a_far_bite(old, 3900), (healed, false), "counts");
+    assert_eq!(Calib::shipped().after_hit_buff_on_miss, new);
 }

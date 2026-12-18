@@ -660,7 +660,8 @@ pub fn fixed_ring_attacker(calib: &Calib, card: &CardDef) -> bool {
     let on = calib.fixed_ring_facing == crate::state::FixedRingFacing::Client16635BuildingTarget;
     #[cfg(clash_plant = "drill_building_inert")]
     let on = false;
-    on && card.inert_attack_row && calib.death_ring_units.contains(&card.unit_name)
+    // combat.ATTACK_COUNTERS_SHOWN = client16635_row_clocks: every such building row, the Goblin Cage's and Hut's too.
+    card.inert_attack_row && (on && calib.death_ring_units.contains(&card.unit_name) || calib.row_clocks())
 }
 
 /// Can attacker `a` ever target `c` (ignoring distance)? `keeping` is true when `c` is `a`'s current
@@ -830,7 +831,7 @@ fn drops_when_doomed(ctx: &TargetCtx, a: usize, c: usize, keeping: bool) -> bool
     // victim 6 of 6; sp-form-AngryBarbarians-evo-s0 t885).
     // PLANT (regression) spear_members_scan_as_melee: the new arm's members take doomed units as melee units do.
     #[cfg(not(clash_plant = "spear_members_scan_as_melee"))]
-    let spear = ctx.calib.doomed_drop_spear_members == crate::state::DoomedDropSpearMembers::Client15535Projectile
+    let spear = ctx.calib.doomed_drop_spear_members != crate::state::DoomedDropSpearMembers::Melee
         && card.evo.as_ref().is_some_and(|v| v.spear.is_some());
     #[cfg(clash_plant = "spear_members_scan_as_melee")]
     let spear = false;
@@ -1093,16 +1094,58 @@ fn behind_on_rescan(ctx: &TargetCtx, a: usize, c: usize, dropped: Option<EntityI
 /// passed over an Evo Goblin Drill's building 5,543 behind it (the clip 5,500) for its tower, where a side-0 Valkyrie turned
 /// back for one 5,374 behind; a building past the clip was taken on 0 of 65 ticks, one as far ahead on 166. The reference
 /// engine clips every candidate but a crown tower, for every unit but a building.
+///
+/// targeting.CHASE_DROP_RANGE = client16635_behind_only: and a troop by the same rule, the one `a` holds among them; it takes
+/// the place of every other chase rule of the scan. PLANT (regression) chase_drop_ahead_too: the new arm clips a troop as far
+/// ahead of `a` too.
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/CandidateSelector.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+// (CandidateSelector.select; Apache-2.0, see THIRD_PARTY_NOTICES.md)
 #[inline]
-fn building_clipped_behind(ctx: &TargetCtx, a: usize, c: usize) -> bool {
+fn clipped_behind(ctx: &TargetCtx, a: usize, c: usize) -> bool {
     let e = ctx.ents;
-    if !ctx.calib.sight_clips_buildings() || e.kind[a] != EntityKind::Troop || e.kind[c] != EntityKind::Building {
+    let clips = match e.kind[c] {
+        EntityKind::Building => ctx.calib.sight_clips_buildings(),
+        EntityKind::Troop => ctx.calib.chase_drop_range == ChaseDropRange::Client16635BehindOnly,
+        _ => false,
+    };
+    if !clips || e.kind[a] != EntityKind::Troop {
         return false;
     }
     let dy = e.pos[c].y as i64 - e.pos[a].y as i64;
     let back = if e.team[a] == Team::Blue { -dy } else { dy };
+    #[cfg(clash_plant = "chase_drop_ahead_too")]
+    let back = if e.kind[c] == EntityKind::Troop { dy.abs() } else { back };
     let clip = sight_toward(ctx, a, c) as i64 + e.radius[a] as i64 + e.radius[c] as i64 - (CHASE_DROP_SHORT_OF_SIGHT as i64) * (crate::fixed::SUBTILE_PER_MILLITILE as i64);
     back > clip.max(0)
+}
+
+/// targeting.CHASE_HOLD_BACKWARDS: does unit `a` keep its target `t`, which its selection no longer finds, when that finds nobody?
+/// The client's search keeps it only while the holder's path to it goes backwards (entity.rs `path_backwards`); a melee walker
+/// without that flag, and a flyer (no path), takes its lane tower. Measured on client 16.402 (parity r86, live14): 223 of 230
+/// flagged holds kept, 110 of 122 unflagged let go, flyers 15 of 15; 16.635 47 of 48, 7 of 7. A holder the arm leaves out is
+/// kept within the chase-drop limit (targeting.CHASE_HOLD_PAST_LIMIT = inside_only). PLANT (regression)
+/// chase_hold_backwards_unread: every holder on the chase limit.
+fn held_by_route(ctx: &TargetCtx, a: usize, t: EntityId) -> bool {
+    use crate::state::ChaseHoldBackwards as H;
+    let (e, ti) = (ctx.ents, t.index as usize);
+    let inside = !past_chase_limit(ctx.calib, ctx.cards, e, a, ti);
+    if cfg!(clash_plant = "chase_hold_backwards_unread") {
+        return inside;
+    }
+    let shoots = ctx.cards.get(e.card[a]).projectile.is_some();
+    // client16402_flyers_let_go (parity r87): the flyers' half alone; every walker keeps chase_limit.
+    match ctx.calib.chase_hold_backwards {
+        // client16402_backwards_path_stored_troops (parity r87): a building target keeps chase_limit (the oracle's
+        // sp-side-Knight-11500-s0: a Knight holds a Cannon across the centre line round by the bridge). PLANT
+        // (regression) building_target_backwards_rule: the building target still under the backwards rule.
+        H::Client16402BackwardsPathStoredTroops if e.kind[ti].is_building() && !cfg!(clash_plant = "building_target_backwards_rule") => inside,
+        _ if e.flying[a] => false,
+        H::Client16402FlyersLetGo => inside,
+        // client16635_every_walker: a shooter by the flag too; nothing that stands.
+        H::Client16635EveryWalker => !e.kind[a].is_building() && e.path_backwards[a] == Some(t),
+        _ if !shoots && !e.kind[a].is_building() => e.path_backwards[a] == Some(t),
+        _ => inside,
+    }
 }
 
 /// targeting.CHASE_DROP_MEASURE: the measure of offset `d` (c - a) the chase-drop limit is compared with: max(|dx|,
@@ -1384,8 +1427,9 @@ fn scan_with(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>, dropped: Option<
         } {
             continue;
         }
-        // targeting.SIGHT_CLIP_BEHIND = client172612006_buildings_too (`building_clipped_behind`).
-        if building_clipped_behind(ctx, a, c) {
+        // targeting.SIGHT_CLIP_BEHIND = client172612006_buildings_too and targeting.CHASE_DROP_RANGE = client16635_behind_only
+        // (`clipped_behind`).
+        if clipped_behind(ctx, a, c) {
             continue;
         }
         // targeting.MINIMUM_RANGE = client16402_edge_distance: never TAKE a target inside the minimum range.
@@ -1470,7 +1514,7 @@ pub fn enemy_in_wake_range(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) ->
 /// Hog Rider and a nearer Cannon, most of them; 1 took the Cannon after a launch beyond reach, 1 Ram Rider dropped to
 /// no target).
 ///
-/// Under client172612006_hit_started (on the 17.456 table, `Calib::troop_hold_needs_hit_started`) a troop in its attack
+/// Under client172612006_hit_started (on a table of client 16.635 or newer, `Calib::troop_hold_needs_hit_started`) a troop in its attack
 /// holds only once its hit has started (`troop_cycle_start`): on its cycle's first tick it keeps its target within its
 /// keep reach and past it rescans. On the older tables the arm plays as client_troop_in_attack.
 /// client172612006_hit_started_buildings_too reads the same for a building that shoots (not a crown tower).
@@ -1497,8 +1541,8 @@ fn holds_past_reach(ctx: &TargetCtx, a: usize) -> bool {
     !scoped || !(e.kind[a] == EntityKind::Troop || building) || (ctx.calib.attack_holds(e.attack_phase[a]) && !troop_cycle_start(ctx, a))
 }
 
-/// targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started (`Calib::troop_hold_needs_hit_started`, the 17.456 table
-/// only): has projectile troop `a`'s attack cycle not passed its first tick (attack progress mod HitSpeed at most one tick
+/// targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started (`Calib::troop_hold_needs_hit_started`, the tables of
+/// client 16.635 and newer): has projectile troop `a`'s attack cycle not passed its first tick (attack progress mod HitSpeed at most one tick
 /// at this Target phase: the launch's next tick, 0, and the one after, 50)? Its hit has not started, so it holds nothing
 /// past its keep reach (`holds_past_reach`): the client's hit-started test (LOGIC_PRESERVE_TARGET_IF_HIT_STARTED), which
 /// targeting.TOWER_HOLD_HIT_STARTED reads for the crown towers, on the troop's own attack timer. An idle timer (progress
@@ -1781,8 +1825,14 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
                     false
                 };
                 let cycle_out = cycle_start && !in_attack_range(ctx.calib, e.pos[a], card.range, e.radius[a], e.pos[ti], e.radius[ti]);
+                // targeting.LAUNCH_BEYOND_KEEP = client16635_progress_alone: a troop's launch ends no hold; `holds_past_reach` has
+                // read its progress. PLANT (regression) overshoot_lets_go: the new arm still asks the launch.
+                let progress_alone = ctx.calib.launch_beyond_keep == crate::state::LaunchBeyondKeep::Client16635ProgressAlone
+                    && cfg!(not(clash_plant = "overshoot_lets_go"))
+                    && e.kind[a] == EntityKind::Troop;
                 let launched_out = cycle_out
                     || (e.launched_beyond[a]
+                        && !progress_alone
                         && (!launch_judged_after_move(ctx.calib, e, a) || !in_attack_range(ctx.calib, e.pos[a], card.range, e.radius[a], e.pos[ti], e.radius[ti])));
                 if !launched_out && in_attack_range(ctx.calib, e.pos[a], hold, keep_own_radius(ctx, a, card), e.pos[ti], e.radius[ti]) {
                     return TargetDecision { target: Some(t), cancel_attack: false, resumed: false, chase_dropped: None };
@@ -1791,7 +1841,7 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
                 // reach, not the plain keep (Range + both radii + LOGIC_RANGE_EXTENSION_TO_KEEP_TARGET).
                 // PLANT (regression) launch_beyond_drops_plain_keep: the new arm still rescans past the reach.
                 #[cfg(not(clash_plant = "launch_beyond_drops_plain_keep"))]
-                let plain = ctx.calib.launch_beyond_keep == crate::state::LaunchBeyondKeep::Client15535PlainKeep;
+                let plain = ctx.calib.launch_beyond_keep != crate::state::LaunchBeyondKeep::Rescan;
                 #[cfg(clash_plant = "launch_beyond_drops_plain_keep")]
                 let plain = false;
                 if launched_out
@@ -1892,29 +1942,9 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
             if ctx.calib.chase_drop_range == ChaseDropRange::ClientSightMinus1000
                 && !in_attack_range(ctx.calib, e.pos[a], sight_toward(ctx, a, ti), e.radius[a], e.pos[ti], e.radius[ti])
             {
-                // targeting.CHASE_HOLD_PAST_LIMIT = inside_only: the hold stops at the chase-drop limit.
-                let holds = !past_chase_limit(ctx.calib, ctx.cards, e, a, ti);
-                // targeting.CHASE_HOLD_BACKWARDS = client16402_backwards_path: the client's search keeps a target it no longer
-                // sees only while the holder's path to it goes backwards; a melee walker without that
-                // flag, and a flyer (no path), takes its lane tower. Measured on client 16.402 (parity r86, live14): 223 of 230
-                // flagged holds kept, 110 of 122 unflagged let go, flyers 15 of 15; 16.635 47 of 48, 7 of 7. PLANT (regression)
-                // chase_hold_backwards_unread: the new arm still holds on the chase limit.
-                #[cfg(not(clash_plant = "chase_hold_backwards_unread"))]
-                // client16402_flyers_let_go (parity r87): the flyers' half alone; every walker keeps chase_limit.
-                let holds = match ctx.calib.chase_hold_backwards {
-                    // client16402_backwards_path_stored_troops (parity r87): a building target keeps chase_limit (the oracle's
-                    // sp-side-Knight-11500-s0: a Knight holds a Cannon across the centre line round by the bridge). PLANT
-                    // (regression) building_target_backwards_rule: the building target still under the backwards rule.
-                    crate::state::ChaseHoldBackwards::Client16402BackwardsPathStoredTroops
-                        if e.kind[ti].is_building() && !cfg!(clash_plant = "building_target_backwards_rule") =>
-                    {
-                        holds
-                    }
-                    _ if e.flying[a] => false,
-                    crate::state::ChaseHoldBackwards::Client16402FlyersLetGo => holds,
-                    _ if card.projectile.is_none() && !e.kind[a].is_building() => e.path_backwards[a] == Some(t),
-                    _ => holds,
-                };
+                // targeting.CHASE_HOLD_PAST_LIMIT = inside_only: the hold stops at the chase-drop limit, and targeting.
+                // CHASE_HOLD_BACKWARDS puts the walkers on their stored route instead (`held_by_route`).
+                let holds = held_by_route(ctx, a, t);
                 // targeting.CHASE_HOLD_SCOPE = client15535_walkers_only: a holder still in its attack (its projectile hold
                 // just ended by a launch from beyond reach) lets the target go: client 15.535.29, 16 of 19 such holders
                 // took a tower (sp-form-RoyalHogs-evo-s0 t1268: a Musketeer's shot at an Evo Royal Hog 7,263 away).
@@ -1935,6 +1965,11 @@ pub fn decide(ctx: &TargetCtx, a: usize, scratch: &mut Vec<u32>) -> TargetDecisi
                 if holds && !attacking && !thrown_let_go {
                     held_past_sight = Some(t);
                 }
+            }
+            // targeting.CHASE_DROP_RANGE = client16635_behind_only: the target was one candidate of the selection below among the
+            // others; with nobody found it is kept only by its holder's route.
+            if ctx.calib.chase_drop_range == ChaseDropRange::Client16635BehindOnly && held_by_route(ctx, a, t) && can_target(ctx, a, ti, false) {
+                held_past_sight = Some(t);
             }
         } else if (e.target_locked[a] && !dropped_for_doom(ctx, a, t)) || too_close {
             cancel = true;
@@ -2061,7 +2096,14 @@ pub fn default_tower(ctx: &TargetCtx, a: usize) -> Option<EntityId> {
         // ONE function for the unit and for the candidate tower. Reading them in different
         // frames compares an own-frame lane with an engine-frame one, and then the rule is
         // neither of its two candidates.
+        // targeting.CENTRE_LANE_FRAME = client16635_least_dx_first_created: the least distance in x, the tower at the lower x
+        // on a tie, for both sides.
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/DefaultTargetSelection.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // (DefaultTargetSelection.selectDefaultTarget; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+        let first_created = ctx.calib.centre_tie_first_created();
         let lane_of = |p: Vec2| match frame {
+            CentreLaneFrame::Client16635LeastDxFirstCreated if first_created => ctx.arena.lane_by_x(p.x),
+            CentreLaneFrame::Client16635LeastDxFirstCreated => ctx.arena.lane_by_x(ctx.arena.to_frame(team, p).x),
             CentreLaneFrame::OwnFrameTieLeft => ctx.arena.lane_by_x(ctx.arena.to_frame(team, p).x),
             // KEPT RUNNABLE, NOT SHIPPED: flip the ledger to this and the seat-rotation gates
             // go red at x = W/2. Whoever measures what the client does with a unit standing on

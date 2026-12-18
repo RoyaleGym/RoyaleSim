@@ -215,7 +215,7 @@ fn under_client16402_first_held_counts_the_holds_first_phase_counts() {
 fn the_shipped_values_are_the_new_arms() {
     let c = Calib::shipped();
     assert_eq!(c.retarget_wait_reach_loss, RetargetWaitReachLoss::Client15535AfterReachLossVariableRows, "the c4 flip ships the 15.535.29 arm");
-    assert_eq!(c.retarget_wait_while_held, RetargetWaitWhileHeld::Client16402FirstHeldCounts, "the shipped arm: client 16.402's");
+    assert_eq!(c.retarget_wait_while_held, RetargetWaitWhileHeld::Client172612006HoldFirstAtLoss, "the shipped arm");
 }
 
 /// (8) combat.RETARGET_WAIT_REACH_LOSS = client15535_after_reach_loss_variable_rows (client 15.535.29: 4 of 4 Inferno

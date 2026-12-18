@@ -87,10 +87,9 @@ fn under_client16635_before_attack_a_unit_a_barrage_bomb_kills_does_not_strike_o
 
 /// Since parity r96 for clients 16.402 and 16.635.
 #[test]
-fn the_shipped_arm_is_client16635_before_attack() {
+fn the_shipped_arm_is_client172612006_newborn_unseen() {
     assert_eq!(
         royalesim::state::Calib::shipped().barrage_landing_phase,
-        royalesim::state::BarrageLandingPhase::Client16635BeforeAttack
+        royalesim::state::BarrageLandingPhase::Client172612006NewbornUnseen
     );
-    assert_eq!(config().calib.barrage_landing_phase, royalesim::state::BarrageLandingPhase::Client16635BeforeAttack);
 }

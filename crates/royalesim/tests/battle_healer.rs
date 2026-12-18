@@ -50,6 +50,7 @@ fn rises(g: &[i32]) -> Vec<(usize, i32)> {
 fn spawn_train(arm: SpawnAreaFirstPulse) -> Vec<(usize, i32)> {
     let mut cfg = config();
     cfg.calib.spawn_area_first_pulse = arm;
+    under_16635(&mut cfg);
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
     let mut s = BattleState::new(3, cfg);

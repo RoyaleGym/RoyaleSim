@@ -8,13 +8,15 @@
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! evo_barbarians`):
-//!   - form_hit_rage_dropped -> `its_barbarians_rage_from_the_tick_after_their_first_hit` red.
+//!   - form_hit_rage_dropped -> `its_barbarians_rage_from_the_tick_after_their_first_hit` red;
+//!   - barbarian_rage_99 -> `the_rage_lasts_the_hundred_ticks_after_the_hit` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState};
+use royalesim::card::CardDb;
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, EvoBarbarianRageLength};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -59,4 +61,36 @@ fn its_barbarians_rage_from_the_tick_after_their_first_hit() {
         .expect("a Barbarian hits");
     assert_eq!(p[hit + 1] - p[hit], 65, "raged from the tick after its first hit: {:?}", &p[hit.saturating_sub(3)..hit + 3]);
     assert!(p[hit.saturating_sub(4)..hit].windows(2).all(|w| w[1] - w[0] == 50), "unraged before it: {:?}", &p[hit.saturating_sub(4)..hit + 1]);
+}
+
+/// On the 16.635 table under status.EVO_BARBARIAN_RAGE_LENGTH = `arm`: on how many frames from its one hit's on an Evo Barbarian
+/// stands at a raged speed.
+fn raged_frames(arm: EvoBarbarianRageLength) -> usize {
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    cfg.calib.evo_barbarian_rage_length = arm;
+    cfg.decks = [vec!["Barbarians".into(), "Knight".into()], vec!["Knight".into()]];
+    cfg.forms = [vec![1, 0], Vec::new()];
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    let barb = s.scenario_spawn_now(Team::Blue, "Barbarians_EV1", n(9000, 8000), None).expect("the Evo Barbarian");
+    let red = s.scenario_spawn_now(Team::Red, "Skeleton", n(9000, 9000), None).expect("a Skeleton");
+    let plain = s.entity(barb).expect("the Barbarian").effective_speed;
+    let mut raged = 0;
+    for _ in 0..260 {
+        if s.entity(red).is_some() {
+            assert!(s.debug_set_pos(red, n(9000, 9000)) && s.debug_set_pos(barb, n(9000, 8000)) && s.debug_set_hp(red, 1));
+        }
+        s.tick();
+        raged += usize::from(s.entity(barb).expect("the Barbarian").effective_speed > plain);
+    }
+    assert!(s.entity(red).is_none(), "the scene drifted: the Barbarian never hit");
+    raged
+}
+
+/// Plant: barbarian_rage_99.
+#[test]
+fn the_rage_lasts_the_hundred_ticks_after_the_hit() {
+    let (new, old) = (EvoBarbarianRageLength::Client16635TickLonger, EvoBarbarianRageLength::FromTheHit);
+    assert_eq!((raged_frames(new), raged_frames(old)), (100, 99), "the frames after the hit, and after each tick that follows it");
+    assert_eq!(Calib::shipped().evo_barbarian_rage_length, new);
 }

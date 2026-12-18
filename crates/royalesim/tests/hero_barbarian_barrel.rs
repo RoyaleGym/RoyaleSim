@@ -405,7 +405,10 @@ fn stand_row(rows: &[StandRow], k: u32) -> StandRow {
 /// Barbarian, the Knight, its point and P. The press's times, as `its_press_slides_it_back_heals_it_and_rides_it_2800_on`
 /// pins them: the trigger P + 1, its cast (CastTime 950) to P + 19, the cast's end P + 20, the landing P + 23.
 fn pressed_on_a_knight(arm: RerollHoldEnd, loaded: bool) -> (BattleState, EntityId, EntityId, Vec2, u32) {
-    let (mut s, b) = barbarian_with(|c| c.reroll_hold_end = arm);
+    let (mut s, b) = barbarian_with(|c| {
+        c.reroll_hold_end = arm;
+        c.card_table = royalesim::state::CardTable::Client160635007Nov03; // tests/common `under_16635`
+    });
     let (at, kn_at) = (n(3500, 9500), n(3500, 10700));
     let kn = s.scenario_spawn_now(Team::Red, "Knight", kn_at, Some(5000)).expect("the Knight");
     let max = s.entity(b).expect("the Barbarian").max_hp;
@@ -549,10 +552,8 @@ fn under_client16635_cast_end_clock_the_stand_up_reenters_on_the_load_timer_the_
     }
 }
 
-/// spells.REROLL_HOLD_END ships held_to_landing: its new arms are parity r100 candidates (client 15.535.29 keeps
-/// held_to_landing).
+/// spells.REROLL_HOLD_END ships client16635_cast_end_clock (RoyaleSim 0.1.73).
 #[test]
-fn the_shipped_arm_is_held_to_landing() {
-    assert_eq!(Calib::shipped().reroll_hold_end, RerollHoldEnd::HeldToLanding);
-    assert_eq!(config().calib.reroll_hold_end, RerollHoldEnd::HeldToLanding);
+fn the_shipped_arm_is_client16635_cast_end_clock() {
+    assert_eq!(Calib::shipped().reroll_hold_end, RerollHoldEnd::Client16635CastEndClock);
 }

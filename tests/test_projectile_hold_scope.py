@@ -260,9 +260,10 @@ def test_a_troop_in_its_attack_holds_a_leaving_target(arm):
     assert not lost, f"{arm}: the Musketeer in its attack let the leaving Hog go inside its hold: {lost}"
 
 
-def test_the_shipped_value_is_the_new_arm():
+def test_the_shipped_value_keeps_the_new_arms_troops_half():
     entry = json.loads(LEDGER.read_text(encoding="utf-8"))["targeting"]["PROJECTILE_HOLD_SCOPE"]
-    assert entry["value"] == NEW_ARM
+    # Since RoyaleSim 0.1.73, on the tables of client 16.635 and newer; on an older table it plays as NEW_ARM.
+    assert entry["value"] == "client172612006_hit_started_buildings_too"
     assert entry["candidates"][:2] == [OLD_ARM, NEW_ARM]
-    # client 17.456's candidates (crates/royalesim/tests/projectile_hold_hit_started.rs)
+    # the two later arms (crates/royalesim/tests/projectile_hold_hit_started.rs)
     assert entry["candidates"][2:] == ["client172612006_hit_started", "client172612006_hit_started_buildings_too"]

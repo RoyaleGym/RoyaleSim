@@ -211,7 +211,11 @@ fn its_first_shell_comes_on_the_press_plus_60_under_client15535_two_tick_hold() 
 /// off, the red princess tower on (14500, 25500). Its first shell made, the next swing under way, the Knight dies four ticks
 /// in. Returns the next shell's first distance from the hero and the ticks it flies before the tower loses hitpoints.
 fn shell_after_the_knight(arm: SiegeEntryPick) -> (i64, u32) {
-    let (mut s, hero, reds) = start_cfg_at(|c| c.calib.siege_entry_pick = arm, (10500, 14500), &[("Knight", (12000, 12600))]);
+    let cfg = |c: &mut BattleConfig| {
+        under_16635(c);
+        c.calib.siege_entry_pick = arm;
+    };
+    let (mut s, hero, reds) = start_cfg_at(cfg, (10500, 14500), &[("Knight", (12000, 12600))]);
     let tower = s
         .entities()
         .find(|e| e.team == Team::Red && e.kind == royalesim::entity::EntityKind::PrincessTower && e.pos == n(14500, 25500))
@@ -264,7 +268,7 @@ fn a_swing_begun_on_a_near_knight_shoots_the_tower_from_the_far_entry() {
     let (from, flight) = shell_after_the_knight(SiegeEntryPick::AtSwingStart);
     assert!((from - 2000).abs() <= 2, "at_swing_start keeps the near entry: {from}");
     assert_eq!(flight, 25, "(11704 - 2000) / 400, rounded up");
-    assert_eq!(royalesim::state::Calib::shipped().siege_entry_pick, SiegeEntryPick::AtSwingStart, "the shipped arm");
+    assert_eq!(royalesim::state::Calib::shipped().siege_entry_pick, SiegeEntryPick::Client172612006AgainOnNewTarget, "the shipped arm");
 }
 
 /// What `siege_end` read: the siege's first tick `on` (its trigger, the press + 4), the first later tick the hero's own row

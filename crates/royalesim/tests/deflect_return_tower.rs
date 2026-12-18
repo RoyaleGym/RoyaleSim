@@ -105,8 +105,8 @@ fn under_client16635_tower_quarter_a_returned_tower_arrow_deals_its_tower_a_quar
     assert!(new.iter().all(|d| *d == quarter), "client16635_tower_quarter: each return deals the tower {quarter} (F = {full}): {new:?}");
 }
 
-/// combat.DEFLECT_RETURN_TOWER_SHARE ships at whole (client16635_tower_quarter is a candidate until scored).
+/// combat.DEFLECT_RETURN_TOWER_SHARE ships at client16635_tower_quarter (RoyaleSim 0.1.73).
 #[test]
-fn the_shipped_arm_is_whole() {
-    assert_eq!(Calib::shipped().deflect_return_tower_share, DeflectReturnTowerShare::Whole);
+fn the_shipped_arm_is_client16635_tower_quarter() {
+    assert_eq!(Calib::shipped().deflect_return_tower_share, DeflectReturnTowerShare::Client16635TowerQuarter);
 }

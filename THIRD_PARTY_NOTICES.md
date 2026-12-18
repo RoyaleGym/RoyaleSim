@@ -6,7 +6,7 @@ Version 2.0. Each ported function or block carries a comment naming the crforge 
 ## crforge
 
 - Source: https://github.com/voonhous/crforge
-- Commit read: f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de
+- Commits read: f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de and 1f4243c4aec474199ba83edc329b651686c350c6 (each ported block names its own)
 - Licence: Apache License, Version 2.0 (full text below)
 
 Files ported from, and where the adapted code lives in this repository:
@@ -14,21 +14,37 @@ Files ported from, and where the adapted code lives in this repository:
 - `core/src/main/java/org/crforge/core/battle/action/Taunt.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/projectile/CaptureRun.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/projectile/ProjectileChain.java`: `crates/royalesim/src/spell.rs`
-- `core/src/main/java/org/crforge/core/battle/projectile/ProjectileFlight.java`: `crates/royalesim/src/spell.rs`
+- `core/src/main/java/org/crforge/core/battle/projectile/ProjectileFlight.java`: `crates/royalesim/src/spell.rs`, `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/battle/spawn/SpawnAreaEffect.java`: `crates/royalesim/src/spell.rs`
+- `core/src/main/java/org/crforge/core/battle/unit/AreaEffectEntity.java`: `crates/royalesim/src/spell.rs`, `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/battle/unit/BattleValidatorQueries.java`: `crates/royalesim/src/combat.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/BattleWorld.java`: `crates/royalesim/src/combat.rs`, `crates/royalesim/src/spell.rs`, `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/battle/unit/BuffComponent.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java`: `crates/royalesim/src/state.rs`, `crates/royalesim/src/target.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/CharacterSpawns.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/GroundToAirRun.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/battle/unit/HitQueue.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/battle/unit/TauntRun.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/battle/unit/WorldEntity.java`: `crates/royalesim/src/spell.rs`, `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/GridEntityState.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/combat/AreaDamage.java`: `crates/royalesim/src/spell.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/index/SegmentTests.java`: `crates/royalesim/src/combat.rs`
-- `core/src/main/java/org/crforge/core/pathfinding/math/FixedMath.java`: `crates/royalesim/src/spell.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/math/FixedMath.java`: `crates/royalesim/src/combat.rs`, `crates/royalesim/src/spell.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/move/BuffPush.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/move/Displacement.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/move/MovementGates.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/move/MovementVisit.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/move/PushbackRequest.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/move/RouteFollower.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/state/HideHandler.java`: `crates/royalesim/src/target.rs`
-- `core/src/main/java/org/crforge/core/pathfinding/target/AttackTimerAdvance.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/target/AttackTimerAdvance.java`: `crates/royalesim/src/combat.rs`, `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/target/CandidateSelector.java`: `crates/royalesim/src/target.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/target/DefaultTargetSelection.java`: `crates/royalesim/src/target.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/target/HitApplication.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/target/ReferenceSetter.java`: `crates/royalesim/src/state.rs`
 - `core/src/main/java/org/crforge/core/pathfinding/target/ReferenceValidator.java`: `crates/royalesim/src/target.rs`
-- `core/src/main/java/org/crforge/core/pathfinding/target/TargetingVisit.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/target/RemovalNotice.java`: `crates/royalesim/src/state.rs`
+- `core/src/main/java/org/crforge/core/pathfinding/target/TargetingVisit.java`: `crates/royalesim/src/state.rs`, `crates/royalesim/src/target.rs`
 
 crforge's NOTICE file, reproduced:
 

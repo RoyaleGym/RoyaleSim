@@ -107,8 +107,8 @@ fn a_knocked_stand_counts_on_and_the_dash_leaves_on_time_or_right_after_the_knoc
 
 /// (2)
 #[test]
-fn the_arms_read_by_their_ledger_names_and_none_is_shipped() {
+fn the_arms_read_by_their_ledger_names_and_the_ledger_ships_count_runs() {
     assert_eq!(DashStandKnock::from_calibration_name("client172612006_count_runs"), Some(ALL));
     assert_eq!(DashStandKnock::from_calibration_name("stand_ends"), Some(OLD));
-    assert_eq!(Calib::shipped().dash_stand_knock, OLD);
+    assert_eq!(Calib::shipped().dash_stand_knock, ALL);
 }

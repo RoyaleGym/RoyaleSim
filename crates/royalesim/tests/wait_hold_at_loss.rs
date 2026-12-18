@@ -27,14 +27,17 @@
 //! point at the earliest tick that still lets the shot leave on S, so its stun lands on S, after her shot, as the
 //! Electro Wizard's last zap landed on the Knight on H: she is held on the phase that starts her wait.
 //!
+//! combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal, shipped since RoyaleSim 0.1.73, counts every wait by one clock and
+//! leaves this key nothing to say (tests/post_kill_wait_clock.rs); both scenes run from_the_find, under which it speaks.
+//!
 //! WHAT IS PINNED:
 //!   1. under client172612006_hold_first_at_loss the Knight's attack progress holds its kill-tick value through H + 13,
 //!      reads 0 on H + 14, and his first step is on H + 15: the set's Knight;
-//!   2. under client16402_first_held_counts (the shipped arm) it reads 0 on H + 13 and he steps on H + 14;
+//!   2. under client16402_first_held_counts (the arm before it) it reads 0 on H + 13 and he steps on H + 14;
 //!   3. a zap landing inside the wait pauses it, and both arms give the same ticks;
-//!   4. the arm reads by its ledger name and the shipped value is unchanged;
+//!   4. the arm reads by its ledger name and the ledger ships it;
 //!   5. the second scene: under the candidate the Firecracker's wait counts its start, S + 1, as the hold's first phase
-//!      and she takes her next target on S + 15, the Knight's H + 15; under the shipped arm on S + 14. Not measured on a
+//!      and she takes her next target on S + 15, the Knight's H + 15; under client16402_first_held_counts on S + 14. Not measured on a
 //!      client: the arm's own law at the third place a wait starts.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
@@ -50,9 +53,10 @@ use common::*;
 use royalesim::card::CardDb;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::entity::AttackPhase;
-use royalesim::state::{BattleConfig, BattleState, CardTable, LostTargetShot, RetargetWaitWhileHeld};
+use royalesim::state::{BattleConfig, BattleState, CardTable, LostTargetShot, PostKillWaitClock, RetargetWaitWhileHeld};
 use royalesim::Team;
 
+/// The arm every client's battles ran to RoyaleSim 0.1.72.
 const SHIPPED: RetargetWaitWhileHeld = RetargetWaitWhileHeld::Client16402FirstHeldCounts;
 const CANDIDATE: RetargetWaitWhileHeld = RetargetWaitWhileHeld::Client172612006HoldFirstAtLoss;
 
@@ -79,6 +83,7 @@ fn scene(arm: RetargetWaitWhileHeld, wait: u32) -> Option<Run> {
     let mut cfg = BattleConfig::with_cards(db);
     cfg.calib = calib;
     cfg.calib.retarget_wait_while_held = arm;
+    cfg.calib.post_kill_wait_clock = PostKillWaitClock::FromTheFind;
     cfg.card_level = [15, 16];
     cfg.tower_level = [16, 16];
     let mut s = BattleState::new(0, cfg);
@@ -181,14 +186,14 @@ fn a_stun_landing_inside_the_wait_is_counted_as_before() {
     assert_eq!(new, old, "client172612006_hold_first_at_loss: a hold landing inside the wait moved");
 }
 
-/// (4): the ledger's own names, and the shipped value untouched.
+/// (4): the ledger's own names, and the shipped value.
 #[test]
-fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
+fn the_arm_reads_by_its_ledger_name_and_the_ledger_ships_it() {
     assert_eq!(RetargetWaitWhileHeld::from_calibration_name("client172612006_hold_first_at_loss"), Some(CANDIDATE));
     assert_eq!(
         royalesim::state::Calib::shipped().retarget_wait_while_held,
-        SHIPPED,
-        "the shipped value is client16402_first_held_counts; the candidate is selectable by override alone"
+        CANDIDATE,
+        "the shipped value since RoyaleSim 0.1.73"
     );
     let o: std::collections::BTreeMap<String, String> =
         [("combat.RETARGET_WAIT_WHILE_HELD".to_string(), "\"client172612006_hold_first_at_loss\"".to_string())].into_iter().collect();
@@ -214,6 +219,7 @@ fn shot_scene(arm: RetargetWaitWhileHeld, zap: Option<u32>) -> ShotRun {
     let mut cfg = BattleConfig::with_cards(db);
     cfg.calib = calib;
     cfg.calib.retarget_wait_while_held = arm;
+    cfg.calib.post_kill_wait_clock = PostKillWaitClock::FromTheFind;
     cfg.calib.lost_target_shot = LostTargetShot::Client172612006KeptPoint;
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];

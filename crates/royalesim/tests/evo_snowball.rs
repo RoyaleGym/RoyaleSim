@@ -305,6 +305,7 @@ fn evolved_play(arm: CaptureRollStrikes, offset: (i32, i32)) -> (BattleState, En
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
+    under_16635(&mut cfg);
     cfg.calib.capture_roll_strikes = arm;
     let mut s = BattleState::new(7, cfg);
     past_deploy_lockout(&mut s);

@@ -1,4 +1,4 @@
-//! targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started: on the 17.456 table a projectile troop in its attack
+//! targeting.PROJECTILE_HOLD_SCOPE = client172612006_hit_started: on the tables of client 16.635 and newer a projectile troop in its attack
 //! holds its target past its keep reach only once its hit has started (target.rs `holds_past_reach` /
 //! `troop_cycle_start`, state.rs `Calib::troop_hold_needs_hit_started`).
 //!
@@ -23,9 +23,9 @@
 //!      zeroes its swing and steps toward A;
 //!   2. one tick later in the cycle (50) the candidate takes B, client_troop_in_attack holds A;
 //!   3. two ticks later (100) both hold A;
-//!   4. on the 16.635 table the candidate plays as client_troop_in_attack (it holds A at 0);
-//!   5. the arm reads by its ledger name, the shipped value is client_troop_in_attack, and the test turns only on the
-//!      17.456 table.
+//!   4. on the 16.635 table the candidate lets A go at 0 too (RoyaleSim 0.1.73);
+//!   5. the arm reads by its ledger name, the shipped value is client172612006_hit_started_buildings_too, and the test turns
+//!      on no table older than the 16.635 one.
 //!
 //! client172612006_hit_started_buildings_too (state.rs `Calib::building_hold_needs_hit_started`): the same for a building that
 //! shoots, idle or on its cycle's first tick. The recorded case, client 17.456: an X-Bow on (11500, 12500), idle, its target a
@@ -35,12 +35,12 @@
 //!   6. under the new arm that X-Bow takes the Goblin Hut on the first tick it stands there; under client172612006_hit_started
 //!      it holds the tower through 60 ticks; with no Hut the new arm's X-Bow keeps taking the tower;
 //!   7. in mid-cycle it keeps a Knight that steps past its keep reach with another inside it;
-//!   8. the arm keeps the troops' half (1), and on the 16.635 table plays as client_troop_in_attack.
+//!   8. the arm keeps the troops' half (1), on the 16.635 table too.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! projectile_hold_hit_started`):
 //!   * `troop_hold_ignores_hit_started` -- the candidate's troop still holds at every cycle position: (1), (2) and (5) go
-//!     red, (3) and (4) stay green.
+//!     red, (3) stays green.
 //!   * `building_holds_idle` -- the new arm's building still holds to + 500 on every tick: (6) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
@@ -52,6 +52,7 @@ use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{BattleConfig, BattleState, CardTable, ProjectileHoldScope};
 use royalesim::{EntityId, Team};
 
+/// The arm every client's battles ran to RoyaleSim 0.1.72.
 const SHIPPED: ProjectileHoldScope = ProjectileHoldScope::ClientTroopInAttack;
 const CANDIDATE: ProjectileHoldScope = ProjectileHoldScope::Client172612006HitStarted;
 const T17: CardTable = CardTable::Client172612006;
@@ -176,25 +177,25 @@ fn two_ticks_into_the_cycle_both_arms_hold() {
 
 /// (4)
 #[test]
-fn on_the_16635_table_the_candidate_plays_as_client_troop_in_attack() {
+fn on_the_16635_table_the_candidate_lets_go_too() {
     let r = after_launch(T16, CANDIDATE, 0);
-    assert!(r.held_a, "client172612006_hit_started on the 16.635 table: the Minion let Knight A go: {r:?}");
+    assert!(r.took_b && r.stood, "client172612006_hit_started on the 16.635 table: the Minion held Knight A: {r:?}");
 }
 
 /// (5) Plant: troop_hold_ignores_hit_started.
 #[test]
-fn the_arm_reads_by_its_ledger_name_and_the_default_is_unchanged() {
+fn the_arm_reads_by_its_ledger_name_and_the_older_tables_play_the_old_one() {
     assert_eq!(ProjectileHoldScope::from_calibration_name("client172612006_hit_started"), Some(CANDIDATE));
-    assert_eq!(royalesim::state::Calib::shipped().projectile_hold_scope, SHIPPED, "the shipped value is client_troop_in_attack");
+    assert_eq!(royalesim::state::Calib::shipped().projectile_hold_scope, BUILDINGS, "the shipped value");
     let o: std::collections::BTreeMap<String, String> =
         [("targeting.PROJECTILE_HOLD_SCOPE".to_string(), "\"client172612006_hit_started\"".to_string())].into_iter().collect();
     let (c, _) = royalesim::state::Calib::shipped_with_overrides(&o).expect("the candidate is in the ledger");
     assert_eq!(c.projectile_hold_scope, CANDIDATE);
-    assert!(!c.troop_hold_needs_hit_started(), "on the shipped table (16.635) the test is off");
-    for older in [CardTable::Client15535, CardTable::Client160402017Install, T16] {
+    assert!(c.troop_hold_needs_hit_started(), "on the shipped table (16.635) the test reads");
+    for older in [CardTable::Client15535, CardTable::Client160402017Install] {
         let mut o = c.clone();
         o.card_table = older;
-        assert!(!o.troop_hold_needs_hit_started(), "{older:?}: the test reads only on the 17.456 table");
+        assert!(!o.troop_hold_needs_hit_started(), "{older:?}: the test reads on no table older than the 16.635 one");
     }
     let mut c17 = c.clone();
     c17.card_table = T17;
@@ -290,10 +291,10 @@ fn a_cannon_keeps_a_target_past_its_reach_only_once_its_hit_has_started() {
 
 /// (8)
 #[test]
-fn the_buildings_arm_keeps_the_troops_half_and_the_16635_table() {
-    let r = after_launch(T17, BUILDINGS, 0);
-    assert!(r.took_b && r.stood, "{r:?}");
-    assert!(after_launch(T16, BUILDINGS, 0).held_a);
-    assert!(xbow_targets(T16, BUILDINGS, true, 60).iter().all(|t| *t == 't'), "the 16.635 table's X-Bow holds its tower");
+fn the_buildings_arm_keeps_the_troops_half_on_both_tables() {
+    for table in [T17, T16] {
+        let r = after_launch(table, BUILDINGS, 0);
+        assert!(r.took_b && r.stood, "{table:?}: {r:?}");
+    }
     assert_eq!(ProjectileHoldScope::from_calibration_name("client172612006_hit_started_buildings_too"), Some(BUILDINGS));
 }

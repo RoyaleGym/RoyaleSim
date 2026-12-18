@@ -129,8 +129,8 @@ fn table_17456() -> CardDb {
     CardDb::load_table(CardTable::Client172612006).unwrap_or_else(|e| panic!("the 17.456 table does not load: {e}"))
 }
 
-/// A battle on `db` under its own client's arms (tests/common `calib_for_table`), the pull's four keys at their shipped
-/// values (the module note).
+/// A battle on `db` under its own client's arms (tests/common `calib_for_table`), the pull's three keys at their shipped
+/// values and targeting.KEEP_TARGET_CAST_SEARCH at `searches` (the module note).
 fn battle(db: CardDb, blue: &[&str], red: &[&str]) -> BattleState {
     let (calib, shipped) = (calib_for_table(&db), Calib::shipped());
     let mut cfg = BattleConfig::with_cards(db);
@@ -138,7 +138,8 @@ fn battle(db: CardDb, blue: &[&str], red: &[&str]) -> BattleState {
     cfg.calib.arc_pull_clock = shipped.arc_pull_clock;
     cfg.calib.arc_pull_landing = shipped.arc_pull_landing;
     cfg.calib.arc_pull_contact = shipped.arc_pull_contact;
-    cfg.calib.keep_target_cast_search = shipped.keep_target_cast_search;
+    // before RoyaleSim 0.1.73 the shipped one
+    cfg.calib.keep_target_cast_search = royalesim::state::KeepTargetCastSearch::Searches;
     cfg.decks = [blue.iter().map(|s| s.to_string()).collect(), red.iter().map(|s| s.to_string()).collect()];
     cfg.card_level = [LEVEL, LEVEL];
     cfg.tower_level = [LEVEL, LEVEL];

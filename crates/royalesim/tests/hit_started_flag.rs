@@ -118,9 +118,15 @@ fn later_in_the_swing_it_runs_on_under_both() {
 
 /// (3)
 #[test]
-fn on_the_16635_table_the_arm_plays_as_progress_alone_which_the_ledger_ships() {
+fn the_ledger_ships_the_arm_and_the_older_tables_play_it_as_progress_alone() {
     let t16 = CardTable::Client160635007Nov03;
-    assert_eq!(walked_out(t16, NEW, 0), walked_out(t16, OLD, 0));
-    assert_eq!(Calib::shipped().hit_started_flag, OLD);
+    assert_ne!(walked_out(t16, NEW, 0), walked_out(t16, OLD, 0), "the 16.635 table");
+    let mut c = Calib::shipped();
+    assert_eq!(c.hit_started_flag, NEW);
+    assert!(c.hit_clears_started());
+    for older in [CardTable::Client15535, CardTable::Client160402017Install] {
+        c.card_table = older;
+        assert!(!c.hit_clears_started(), "{older:?}");
+    }
     assert_eq!(HitStartedFlag::from_calibration_name("client172612006_cleared_by_hit"), Some(NEW));
 }

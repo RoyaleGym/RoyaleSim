@@ -62,7 +62,7 @@ fn shipped() -> BattleConfig {
     c.card_level = [LEVEL, LEVEL];
     c.tower_level = [LEVEL, LEVEL];
     assert_eq!(c.calib.rider_offset_law, RiderOffsetLaw::ArcBehindMount, "the shipped rider.OFFSET_LAW");
-    assert_eq!(c.calib.rider_dismount_point, RiderDismountPoint::MountPositionPlusOffset, "the shipped rider.DISMOUNT_POINT");
+    assert_eq!(c.calib.rider_dismount_point, RiderDismountPoint::RiderPosition, "the shipped rider.DISMOUNT_POINT, which this file's 15.535.29 cards play as mount_position_plus_offset");
     c
 }
 
@@ -319,6 +319,7 @@ type TurnRow = (u32, Vec2, Vec2, bool, [Vec2; 2]);
 fn attack_turn(arm: RiderOffsetFacing) -> (u32, Vec<TurnRow>) {
     let mut cfg = shipped();
     cfg.calib.rider_offset_facing = arm;
+    under_16635(&mut cfg);
     let mut s = BattleState::new(0, cfg);
     let g = s.scenario_spawn_now(Team::Red, "GoblinGiant", at((9000, 13000)), None).expect("the Giant");
     let rs = riders(&s, g);
@@ -421,9 +422,8 @@ fn under_both_offset_facing_arms_a_walking_giants_riders_take_its_last_ticks_fac
     }
 }
 
-/// rider.OFFSET_FACING ships at tick_start (client16635_after_attack is a candidate until scored).
+/// rider.OFFSET_FACING ships at client16635_after_attack (RoyaleSim 0.1.73).
 #[test]
-fn the_shipped_arm_is_tick_start() {
-    assert_eq!(royalesim::state::Calib::shipped().rider_offset_facing, RiderOffsetFacing::TickStart);
-    assert_eq!(shipped().calib.rider_offset_facing, RiderOffsetFacing::TickStart);
+fn the_shipped_arm_is_client16635_after_attack() {
+    assert_eq!(royalesim::state::Calib::shipped().rider_offset_facing, RiderOffsetFacing::Client16635AfterAttack);
 }

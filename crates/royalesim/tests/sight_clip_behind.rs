@@ -1,6 +1,6 @@
 //! targeting.SIGHT_CLIP_BEHIND = client172612006_buildings_too: on the 17.456 tables a troop's scan passes over an ordinary
 //! building that stands behind it, toward its own side, by more than SightRange + both radii - 1000 along y (target.rs
-//! `building_clipped_behind`), as it does a troop (targeting.CHASE_RESCAN_PASS_OVER).
+//! `clipped_behind`), as it does a troop (targeting.CHASE_RESCAN_PASS_OVER).
 //!
 //! THE MEASUREMENTS, client 17.456: a red Knight on (4201, 17457) walked on past the blue Evo Goblin Drill's building on
 //! (3000, 23000), 5,543 behind it (the clip 5,500, both inside its round sight of 6,500); a blue Valkyrie with the other
@@ -52,7 +52,7 @@ const BEHIND: (i32, i32) = (3000, 23000);
 /// (1) Plant: sight_clip_takes_buildings.
 #[test]
 fn a_knight_walks_on_past_a_building_5543_behind_it() {
-    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006, CardTable::Client172612006Dec07] {
         assert!(!takes(table, NEW, Team::Red, "Knight", KNIGHT, BEHIND), "{table:?}");
         assert!(takes(table, OLD, Team::Red, "Knight", KNIGHT, BEHIND), "troops_only: the engine's Knight turns back");
     }
@@ -69,8 +69,13 @@ fn a_building_nearer_behind_or_as_far_ahead_is_taken() {
 
 /// (3)
 #[test]
-fn on_the_16635_table_the_arm_plays_as_troops_only_which_the_ledger_ships() {
-    assert!(takes(CardTable::Client160635007Nov03, NEW, Team::Red, "Knight", KNIGHT, BEHIND));
-    assert_eq!(Calib::shipped().sight_clip_behind, OLD);
+fn the_ledger_ships_the_arm_and_the_older_tables_play_it_as_troops_only() {
+    let mut c = Calib::shipped();
+    assert_eq!(c.sight_clip_behind, NEW);
+    assert!(c.sight_clips_buildings());
+    for older in [CardTable::Client15535, CardTable::Client160402017Install] {
+        c.card_table = older;
+        assert!(!c.sight_clips_buildings(), "{older:?}");
+    }
     assert_eq!(SightClipBehind::from_calibration_name("client172612006_buildings_too"), Some(NEW));
 }

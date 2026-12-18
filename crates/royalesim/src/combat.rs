@@ -1174,6 +1174,85 @@ pub fn attack_step_scaled(ents: &Entities, cards: &CardDb, calib: &Calib, a: usi
     }
 }
 
+/// DOES UNIT `a`'s SWING AT `t` GO ON from where the two stand: `t` in its attack's reach, or the swing under way? Read by its
+/// attack step, and by the Target phase a hit's stun still lets run (status.REFLECT_HOLD_START, state.rs `phase_target_with`).
+pub fn swing_goes_on(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, t: EntityId) -> bool {
+    let card = cards.get(ents.card[a]);
+    let ti = t.index as usize;
+    // targeting.VARIABLE_DAMAGE_WALK_REACH: a unit that walked on the previous tick (it still holds a walking goal,
+    // entity.rs `route_goal`) is gated at the reach it walks to, which adds no own radius for an Inferno Dragon under
+    // client16402_no_own_radius_walking (target.rs `walking_own_radius`); a standing one at Range + both radii.
+    // client16402_deploy_end_walks_every_row: a just-deployed unit that has not walked yet is gated so too (`walks_for_reach`).
+    let own = if walks_for_reach(
+        calib,
+        card,
+        ents.deploy_ms[a],
+        ents.move_ticks[a],
+        ents.reach_settled.get(a).copied().unwrap_or(false),
+        ents.walked_prev.get(a).copied().unwrap_or(false),
+        ents.route_goal[a].is_some(),
+    ) { walking_own_radius(calib, card, ents.radius[a]) } else { ents.radius[a] };
+    let in_range = in_attack_range(calib, ents.pos[a], attack_reach(ents, card, a), own, ents.pos[ti], ents.radius[ti]);
+    // THE HIT-STARTED TEST, `progress % HitSpeed > TICK_MS` -- a FLAT constant and
+    // not the buffed advance, so a slowed unit's swing is still under way. `>=
+    // TICK_MS` would be off by one and reachable on EVERY cycle of EVERY card: a
+    // fire leaves the progress on an exact multiple of HitSpeed, so the tick after
+    // the cycle restarts has remainder exactly 50 (Knight 1250 % 1200, Prince
+    // 1450 % 1400, Musketeer 1050 % 1000), which is "not started" and lets the
+    // range gate cancel (combat.ATTACK_CYCLE's boundary note).
+    // combat.HIT_STARTED_FLAG = client172612006_cleared_by_hit: nor is one under way on the step after a hit (`phase`
+    // Cooldown, which the hit's own step leaves), however far that step ran past it. At 50 a step a hit leaves at most 50,
+    // so both readings agree; a raged Berserker's 150 a step can leave 100. Measured on client 17.456: 8 of 8 raged
+    // Berserkers whose target had stepped out of reach as such a hit landed stopped and walked after it (one hit at progress
+    // 4,900 of 600 a swing, its target then 2,056 off against a reach of 2,000: progress 0 on the next tick), and 18 of 18
+    // past reach later in the swing ran on. The reference engine writes the flag after each step and clears it at the hit.
+    let hit_started = ents.attack_ms[a] % card.hit_speed_ms.max(1) > calib.tick_ms && !(calib.hit_clears_started() && ents.attack_phase[a] == AttackPhase::Cooldown);
+    in_range || hit_started
+}
+
+/// DOES UNIT `a`'s LOAD TIMER STAND ON THIS TICK FOR A HOLD (combat.LOAD_TIMER_TARGET_LOSS)? Read by its attack step, and by
+/// the post-kill wait under combat.POST_KILL_WAIT_CLOCK = client16635_visits_from_removal, which counts the ticks it runs
+/// (state.rs `phase_target_with`).
+pub fn load_timer_held(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize) -> bool {
+    // combat.LOAD_TIMER_TARGET_LOSS = client15535_stands_while_held: a unit stunned, frozen or knocked back keeps its load
+    // timer on every tick of the hold (client 15.535.29: 10-tick stuns 33 of 33, 22-tick freezes 39 of 39; every loss
+    // with no hold ran on).
+    // PLANT (regression) held_load_runs_on: the new arm's held unit still runs its timer down.
+    // A knockback LADDER (`push_active`) is not a hold: the timer runs on through it (client 15.535.29,
+    // ladder_load_census.py: 108 of 112 ladders over a running timer ran on; the 4 that stood were the Hero Giant's slap,
+    // whose flight is a stun, `held`).
+    // PLANT (regression) ladder_load_stands: the new arm still holds the timer through a ladder.
+    #[cfg(not(clash_plant = "ladder_load_stands"))]
+    let knock_holds = ents.knocked(a) && !ents.push_active[a];
+    #[cfg(clash_plant = "ladder_load_stands")]
+    let knock_holds = ents.knocked(a);
+    // combat.LOAD_TIMER_TARGET_LOSS = client16402_hit_hold_lag: the same hold, but the first tick of a hold a hit's buff
+    // landed (entity.rs `load_hold` 3, state.rs `apply_effects`) runs the timer once more.
+    #[cfg(not(clash_plant = "held_load_runs_on"))]
+    let stands = matches!(
+        calib.load_timer_target_loss,
+        crate::state::LoadTimerTargetLoss::Client16402HitHoldLag
+    ) && (ents.held(&cards.buffs, a, calib.full_stop_buff_is_stun) || knock_holds)
+        && !(calib.load_timer_target_loss == crate::state::LoadTimerTargetLoss::Client16402HitHoldLag && ents.load_hold[a] == 3);
+    #[cfg(clash_plant = "held_load_runs_on")]
+    let stands = false;
+    // knockback.UPPERCUT_FLIGHT_HOLD = client16402_reset_from_hit_plus_1: a thrown unit's timer runs on through its flight's hold
+    // (Entities::throw_flight), as through a knock ladder.
+    let stands = stands && !ents.throw_flight.get(a).copied().unwrap_or(false);
+    // combat.PRESS_LOAD_TIMER = client16402_runs_through_cast: the Little Prince's timer runs through his press's cast while he
+    // holds a target (Entities::press_load_runs).
+    // client16402_runs_unless_stunned: it runs every tick of the cast, whatever his target, unless a hold landed on him in it
+    // (Entities::press_stun_ms).
+    let cast_runs = ents.press_load_runs.get(a).copied().unwrap_or(false)
+        && match calib.press_load_timer {
+            crate::state::PressLoadTimer::Client16402RunsThroughCast => ents.target[a].is_some(),
+            crate::state::PressLoadTimer::Client16402RunsUnlessStunned | crate::state::PressLoadTimer::Client16402RunsEveryCast => {
+                ents.press_stun_ms.get(a).copied().unwrap_or(0) == 0
+            }
+        };
+    stands && !cast_runs
+}
+
 /// THE SHIPPED CYCLE (combat.ATTACK_CYCLE = progress_credit; module doc), the
 /// attack pass of one tick for entity `a`:
 ///
@@ -1245,44 +1324,7 @@ fn attack_step_progress(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize
     let held = ents.load_hold[a] == 2;
     #[cfg(clash_plant = "load_hold_unread")]
     let held = false;
-    // combat.LOAD_TIMER_TARGET_LOSS = client15535_stands_while_held: a unit stunned, frozen or knocked back keeps its load
-    // timer on every tick of the hold (client 15.535.29: 10-tick stuns 33 of 33, 22-tick freezes 39 of 39; every loss
-    // with no hold ran on).
-    // PLANT (regression) held_load_runs_on: the new arm's held unit still runs its timer down.
-    // A knockback LADDER (`push_active`) is not a hold: the timer runs on through it (client 15.535.29,
-    // ladder_load_census.py: 108 of 112 ladders over a running timer ran on; the 4 that stood were the Hero Giant's slap,
-    // whose flight is a stun, `held`).
-    // PLANT (regression) ladder_load_stands: the new arm still holds the timer through a ladder.
-    #[cfg(not(clash_plant = "ladder_load_stands"))]
-    let knock_holds = ents.knocked(a) && !ents.push_active[a];
-    #[cfg(clash_plant = "ladder_load_stands")]
-    let knock_holds = ents.knocked(a);
-    // combat.LOAD_TIMER_TARGET_LOSS = client16402_hit_hold_lag: the same hold, but the first tick of a hold a hit's buff
-    // landed (entity.rs `load_hold` 3, state.rs `apply_effects`) runs the timer once more.
-    #[cfg(not(clash_plant = "held_load_runs_on"))]
-    let stands = matches!(
-        calib.load_timer_target_loss,
-        crate::state::LoadTimerTargetLoss::Client16402HitHoldLag
-    ) && (ents.held(&cards.buffs, a, calib.full_stop_buff_is_stun) || knock_holds)
-        && !(calib.load_timer_target_loss == crate::state::LoadTimerTargetLoss::Client16402HitHoldLag && ents.load_hold[a] == 3);
-    #[cfg(clash_plant = "held_load_runs_on")]
-    let stands = false;
-    // knockback.UPPERCUT_FLIGHT_HOLD = client16402_reset_from_hit_plus_1: a thrown unit's timer runs on through its flight's hold
-    // (Entities::throw_flight), as through a knock ladder.
-    let stands = stands && !ents.throw_flight.get(a).copied().unwrap_or(false);
-    // combat.PRESS_LOAD_TIMER = client16402_runs_through_cast: the Little Prince's timer runs through his press's cast while he
-    // holds a target (Entities::press_load_runs).
-    // client16402_runs_unless_stunned: it runs every tick of the cast, whatever his target, unless a hold landed on him in it
-    // (Entities::press_stun_ms).
-    let cast_runs = ents.press_load_runs.get(a).copied().unwrap_or(false)
-        && match calib.press_load_timer {
-            crate::state::PressLoadTimer::Client16402RunsThroughCast => ents.target[a].is_some(),
-            crate::state::PressLoadTimer::Client16402RunsUnlessStunned | crate::state::PressLoadTimer::Client16402RunsEveryCast => {
-                ents.press_stun_ms.get(a).copied().unwrap_or(0) == 0
-            }
-        };
-    let stands = stands && !cast_runs;
-    let held = held || stands;
+    let held = held || load_timer_held(ents, cards, calib, a);
     let mut load = if held { ents.attack_load_ms[a] } else { (ents.attack_load_ms[a] - calib.tick_ms).max(0) };
     let phase = ents.attack_phase[a];
     let mut progress = ents.attack_ms[a];
@@ -1327,36 +1369,7 @@ fn attack_step_progress(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize
     if hs <= 0 {
         return idle(load);
     }
-    let ti = t.index as usize;
-    // targeting.VARIABLE_DAMAGE_WALK_REACH: a unit that walked on the previous tick (it still holds a walking goal,
-    // entity.rs `route_goal`) is gated at the reach it walks to, which adds no own radius for an Inferno Dragon under
-    // client16402_no_own_radius_walking (target.rs `walking_own_radius`); a standing one at Range + both radii.
-    // client16402_deploy_end_walks_every_row: a just-deployed unit that has not walked yet is gated so too (`walks_for_reach`).
-    let own = if walks_for_reach(
-        calib,
-        card,
-        ents.deploy_ms[a],
-        ents.move_ticks[a],
-        ents.reach_settled.get(a).copied().unwrap_or(false),
-        ents.walked_prev.get(a).copied().unwrap_or(false),
-        ents.route_goal[a].is_some(),
-    ) { walking_own_radius(calib, card, ents.radius[a]) } else { ents.radius[a] };
-    let in_range = in_attack_range(calib, ents.pos[a], attack_reach(ents, card, a), own, ents.pos[ti], ents.radius[ti]);
-    // THE HIT-STARTED TEST, `progress % HitSpeed > TICK_MS` -- a FLAT constant and
-    // not the buffed advance, so a slowed unit's swing is still under way. `>=
-    // TICK_MS` would be off by one and reachable on EVERY cycle of EVERY card: a
-    // fire leaves the progress on an exact multiple of HitSpeed, so the tick after
-    // the cycle restarts has remainder exactly 50 (Knight 1250 % 1200, Prince
-    // 1450 % 1400, Musketeer 1050 % 1000), which is "not started" and lets the
-    // range gate cancel (combat.ATTACK_CYCLE's boundary note).
-    // combat.HIT_STARTED_FLAG = client172612006_cleared_by_hit: nor is one under way on the step after a hit (`phase`
-    // Cooldown, which the hit's own step leaves), however far that step ran past it. At 50 a step a hit leaves at most 50,
-    // so both readings agree; a raged Berserker's 150 a step can leave 100. Measured on client 17.456: 8 of 8 raged
-    // Berserkers whose target had stepped out of reach as such a hit landed stopped and walked after it (one hit at progress
-    // 4,900 of 600 a swing, its target then 2,056 off against a reach of 2,000: progress 0 on the next tick), and 18 of 18
-    // past reach later in the swing ran on. The reference engine writes the flag after each step and clears it at the hit.
-    let hit_started = progress % hs > calib.tick_ms && !(calib.hit_clears_started() && phase == AttackPhase::Cooldown);
-    if !(in_range || hit_started) {
+    if !swing_goes_on(ents, cards, calib, a, t) {
         return idle(load);
     }
     let cycle_before = progress / hs;
@@ -1371,7 +1384,10 @@ fn attack_step_progress(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize
         && calib.charged_hit_timing == ChargedHitTiming::Client16402AfterAChargedStep
         && !fresh;
     let mut charge_snapped = false;
-    if progress == 0 && !snap {
+    // combat.INSTANT_HIT = client16635_rounds_up: a hero's instant hit takes the progress to the next whole HitSpeed on this step,
+    // whatever the step's own length (state.rs `set_instant_hit`).
+    let instant = ents.instant_hit.get(a).copied().unwrap_or(false);
+    if progress == 0 && !snap && !instant {
         if lt <= hs {
             progress = lt - load;
             load = lt;
@@ -1386,6 +1402,8 @@ fn attack_step_progress(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize
     } else if snap {
         progress += hs - progress % hs;
         charge_snapped = true;
+    } else if instant {
+        progress += hs - progress % hs;
     } else {
         progress += tick;
     }
@@ -1539,6 +1557,54 @@ pub fn shot_kind(cards: &CardDb, calib: &Calib, card: u16) -> &'static str {
     "flies"
 }
 
+/// DOES UNIT `a`'S ATTACK, STARTING ON THIS TICK, START WITH ITS LOAD TIMER RUN OUT (combat.LOST_TARGET_SHOT_ENTRY =
+/// client16635_flag_at_entry)? Read before the attack pass writes the step's timers. A row whose LoadTime is longer than its
+/// HitSpeed starts once the timer is within one HitSpeed.
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/AttackTimerAdvance.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+// (AttackTimerAdvance.advance; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+pub fn entry_loaded(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize) -> bool {
+    let card = cards.get(ents.card[a]);
+    let held = ents.load_hold[a] == 2 || load_timer_held(ents, cards, calib, a);
+    let load = if held { ents.attack_load_ms[a] } else { (ents.attack_load_ms[a] - calib.tick_ms).max(0) };
+    let left = if card.load_time_ms <= card.hit_speed_ms { 0 } else { card.hit_speed_ms };
+    // PLANT (regression) lost_shot_partial_credit: an attack started a tick or two short of its full load counts too.
+    let left = left + if cfg!(clash_plant = "lost_shot_partial_credit") { 2 * calib.tick_ms } else { 0 };
+    load <= left
+}
+
+/// Is unit `a`'s due direct hit at `target` one cancelled for distance, the target more than
+/// targeting.LOGIC_CANCEL_HIT_FROM_LONG_DISTANCE_RANGE past its reach on this tick's start positions
+/// (combat.HIT_BEYOND_CANCEL_RANGE = no_damage; `fire` voids it)? The hit's hooks ask it: the Evo Knight's guard
+/// (status.IDLE_BUFF) and the buffs after hits (status.AFTER_HIT_BUFF_ON_MISS).
+pub fn direct_hit_cancelled(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, target: EntityId) -> bool {
+    let (card, ti) = (cards.get(ents.card[a]), target.index as usize);
+    calib.hit_beyond_cancel_range == HitBeyondCancelRange::NoDamage
+        && card.projectile.is_none()
+        && !ents.kind[a].is_building()
+        && !in_attack_range(calib, ents.pos[a], card.range + calib.cancel_hit_from_long_distance_range, ents.radius[a], ents.pos[ti], ents.radius[ti])
+}
+
+/// combat.LAUNCH_BEYOND_CANCEL_RANGE (`fire` has the rule and its evidence): is unit `a`'s due launch at `target` one that is not
+/// made, the target more than targeting.LOGIC_CANCEL_HIT_FROM_LONG_DISTANCE_RANGE past its reach?
+pub fn launch_cancelled(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, target: EntityId) -> bool {
+    let (card, ti) = (cards.get(ents.card[a]), target.index as usize);
+    cfg!(not(clash_plant = "launch_beyond_cancel_launched"))
+        && calib.launch_beyond_cancel_range != LaunchBeyondCancelRange::Launched
+        && card.projectile.is_some()
+        && !card.kamikaze
+        && card.attack_select.is_none()
+        && card.evo.is_none()
+        && !ents.kind[a].is_crown_tower()
+        && !in_attack_range(
+            calib,
+            ents.pos[a],
+            card.range + calib.cancel_hit_from_long_distance_range,
+            ents.radius[a],
+            kept_point(ents, calib, a, target).unwrap_or(ents.pos[ti]),
+            ents.radius[ti],
+        )
+}
+
 /// Turn a completed windup into damage: a projectile, or an instant hit.
 ///
 /// `rng` is drawn only for the release delays of a fan (combat.MULTIPLE_PROJECTILES =
@@ -1578,17 +1644,7 @@ pub fn fire(
     // (targeting.TOWER_CANCEL_HIT_FROM_LONG_DISTANCE_RANGE), kamikazes, selector cards (their melee entry) and evolved
     // forms launch as before.
     // PLANT (regression) launch_beyond_cancel_launched: the new arm still launches past the cancel range.
-    #[cfg(not(clash_plant = "launch_beyond_cancel_launched"))]
-    let cancelled = calib.launch_beyond_cancel_range == LaunchBeyondCancelRange::NotLaunched
-        && card.projectile.is_some()
-        && !card.kamikaze
-        && card.attack_select.is_none()
-        && card.evo.is_none()
-        && !ents.kind[a].is_crown_tower()
-        && !in_attack_range(calib, ents.pos[a], card.range + calib.cancel_hit_from_long_distance_range, ents.radius[a], at, ents.radius[ti]);
-    #[cfg(clash_plant = "launch_beyond_cancel_launched")]
-    let cancelled = false;
-    if cancelled {
+    if launch_cancelled(ents, cards, calib, a, target) {
         return;
     }
     // THE ENCHANT BONUS of this attack (`enchant_bonus`): zero for every attacker that carries no enchant and on every
@@ -2372,6 +2428,10 @@ fn launch_point(ents: &Entities, calib: &Calib, start_radius: i32, y_offset: i32
                 false // PLANT (regression): the new arm's shot still starts no farther than its target.
             };
             let r = if unclamped { start_radius.max(0) } else { start_radius.min(len.max(0)) };
+            // combat.ZERO_DISTANCE_LAUNCH = client16635_on_the_point: on the target's own point there is no line to start out on.
+            // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/math/FixedMath.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+            // (FixedMath.normalize; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+            let r = if calib.zero_launch_on_point() && at.x / K == ents.pos[a].x / K && at.y / K == ents.pos[a].y / K { 0 } else { r };
             // combat.PROJECTILE_STEP = client_native_truncated: the same point by the
             // client's arithmetic, src + trunc0(v * R / isqrt(v.v)) in NATIVE units
             // (measured on client 15.535.29: 6,695 of 6,813 launches), so the shot sits
@@ -2743,7 +2803,7 @@ pub fn idle_on(ents: &Entities, cards: &CardDb, calib: &Calib, tick: u32, v: usi
     // Measured on client 16.402 (parity r76, live13): 8 of 8 hits on a deploying Evo Knight at 40 %, the engine's whole.
     // PLANT (regression) idle_buff_off_while_deploying: the new arm's own buff is still off while the unit deploys.
     #[cfg(not(clash_plant = "idle_buff_off_while_deploying"))]
-    let through = calib.idle_buff == IdleBuffLaw::Client16402OnThroughDeploy && cards.get(ents.card[v]).idle_buff.is_some_and(|b| b.own.is_some());
+    let through = matches!(calib.idle_buff, IdleBuffLaw::Client16402OnThroughDeploy | IdleBuffLaw::Client16635OffWithTheHit) && cards.get(ents.card[v]).idle_buff.is_some_and(|b| b.own.is_some());
     #[cfg(clash_plant = "idle_buff_off_while_deploying")]
     let through = false;
     (ents.deploy_ms[v] <= 0 || through) && tick >= back
@@ -3327,10 +3387,13 @@ pub fn step_projectiles(
         // combat.CHAIN_HOP_DEAD_TARGET = client16402_hops_on_from_last_point: a hop (not the fired shot: it has hit one
         // unit before this one) of a plain chain whose target died before it landed goes on from the target's last point.
         // PLANT (regression) dead_hop_ends: the new arm's chain still ends on a dead target.
+        // client16635_fired_shot_too: the fired shot goes on as well. PLANT (regression) leap_dies_with_target: it still ends.
+        #[cfg(not(clash_plant = "leap_dies_with_target"))]
+        let fired_too = calib.chain_hop_dead_target == crate::state::ChainHopDeadTarget::Client16635FiredShotToo;
+        #[cfg(clash_plant = "leap_dies_with_target")]
+        let fired_too = false;
         #[cfg(not(clash_plant = "dead_hop_ends"))]
-        let dead_hop_goes_on = !alive
-            && calib.chain_hop_dead_target == crate::state::ChainHopDeadTarget::Client16402HopsOnFromLastPoint
-            && p.chain.as_ref().is_some_and(|c| c.left > 0 && c.evo.is_none() && c.hit.len() >= 2);
+        let dead_hop_goes_on = !alive && p.chain.as_ref().is_some_and(|c| c.left > 0 && c.evo.is_none() && (fired_too || c.hit.len() >= 2));
         #[cfg(clash_plant = "dead_hop_ends")]
         let dead_hop_goes_on = false;
         // combat.DEFLECT_CATCH = client16635_flight_height: a splash shot his area caught lands on him alone, as a
@@ -3845,7 +3908,7 @@ pub fn doom_eta_ms(ents: &Entities, p: &Projectile, step: ProjectileStep, tick_m
 /// HealPerSecond > 0 is doomed only when the damage also covers its maximum hitpoints (the 16.402 client's doomed
 /// test).
 #[allow(clippy::too_many_arguments)]
-pub fn doomed_by_shots_in_flight(ents: &Entities, projectiles: &[Projectile], rounding: CrownRounding, tick_ms: i32, limit_ms: i32, step: ProjectileStep, homing_only: Option<&CardDb>, spears: bool, bonus: bool, heal: Option<&[crate::status::BuffDef]>) -> Vec<bool> {
+pub fn doomed_by_shots_in_flight(ents: &Entities, projectiles: &[Projectile], rounding: CrownRounding, tick_ms: i32, limit_ms: i32, step: ProjectileStep, homing_only: Option<&CardDb>, spears: bool, bonus: bool, heal: Option<&[crate::status::BuffDef]>, lethal: Option<(&CardDb, &Calib, u32)>) -> Vec<bool> {
     let cap = ents.capacity();
     let (pending, last_ms) = shots_in_flight_at(ents, projectiles, rounding, tick_ms, step, homing_only, spears, bonus);
     #[cfg(not(clash_plant = "doomed_eta_ignored"))]
@@ -3858,11 +3921,42 @@ pub fn doomed_by_shots_in_flight(ents: &Entities, projectiles: &[Projectile], ro
     (0..cap)
         .map(|t| {
             pending[t] > 0
-                && pending[t] >= (ents.hp[t].max(0) + ents.shield[t].max(0)) as i64
+                && match lethal {
+                    Some((cards, calib, tick)) => lethal_in_flight(ents, cards, calib, tick, t, pending[t], last_ms[t]),
+                    None => pending[t] >= (ents.hp[t].max(0) + ents.shield[t].max(0)) as i64,
+                }
                 && within(t)
                 && heal.map_or(true, |tb| pending[t] >= ents.max_hp[t].max(0) as i64 || !ents.buffs_of(tb, t).any(|b| b.heals()))
         })
         .collect()
+}
+
+/// Is the summed damage `pending` of the shots in flight at unit `t`, the last of them `last_ms` from landing, lethal to it at the
+/// start of `tick` (targeting.DOOMED_LETHAL_TEST = client16635_shield_and_reduction)?
+// Ported from crforge core/src/main/java/org/crforge/core/battle/unit/BattleValidatorQueries.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+// (BattleValidatorQueries.lethal, pendingDamageIsRecent; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+fn lethal_in_flight(ents: &Entities, cards: &CardDb, calib: &Calib, tick: u32, t: usize, pending: i64, last_ms: i32) -> bool {
+    // The immunity as the last tick's Resolve read it: the timers have not run on this one yet.
+    if ents.shield[t] > 0 || ents.dash_immune(t, tick.saturating_sub(1)) || ents.buffs_of(&cards.buffs, t).any(|b| b.unkillable) {
+        return false;
+    }
+    let r = damage_reduction_of(ents, cards, calib, tick, t);
+    let dealt = reduce_hit(i32::try_from(pending).unwrap_or(i32::MAX), r, calib.damage_reduction);
+    if dealt < ents.hp[t].max(0) {
+        return false;
+    }
+    // A dasher whose stand is over no later than the damage lands is out of its way.
+    let stand_left = match cards.get(ents.card[t]).dash {
+        Some(d) if d.immune_ms.is_some_and(|ms| ms > 0) && ents.dash_state[t] == crate::entity::DashState::Standing => {
+            if calib.dash_stand_clock == crate::state::DashStandClock::Client16635HitSpeedScaled {
+                (d.cooldown_ms - ents.dash_stand_ms.get(t).copied().unwrap_or(0)).max(0)
+            } else {
+                (ents.dash_mark[t] + 1).saturating_sub(tick) as i32 * calib.tick_ms
+            }
+        }
+        _ => 0,
+    };
+    !(stand_left > 0 && stand_left <= last_ms)
 }
 
 /// The two quantities `doomed_by_shots_in_flight` weighs, per slot: the summed damage of the shots in flight at the

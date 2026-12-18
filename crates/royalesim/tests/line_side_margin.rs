@@ -109,5 +109,5 @@ fn no_other_line_shares_a_width_that_has_a_margin() {
 fn the_arms_read_by_their_ledger_names() {
     assert_eq!(LineSideMargin::from_calibration_name("client172612006_row_margin"), Some(NEW));
     assert_eq!(LineSideMargin::from_calibration_name("half_tile_off"), Some(OLD));
-    assert_eq!(Calib::shipped().line_side_margin, OLD);
+    assert_eq!(Calib::shipped().line_side_margin, NEW);
 }

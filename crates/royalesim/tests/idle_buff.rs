@@ -41,7 +41,7 @@ mod common;
 use common::*;
 use royalesim::card::{CardDb, CardSource, IdleBuffDef, SpellShape};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, IdleBuffLaw};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, IdleBuffLaw};
 use royalesim::{EntityId, Team};
 
 fn at(p: (i32, i32)) -> Vec2 {
@@ -215,4 +215,91 @@ fn the_idle_buffs_return_is_state() {
     let back = v["ents"]["idle_back"][i].as_u64().expect("the snapshot carries the idle buff's return");
     assert!(back > 0, "vacuous: the Super Knight never hit, so its return is 0");
     assert!(edit_is_hashed(&d.state, |v| v["ents"]["idle_back"][i] = serde_json::Value::from(back + 1)), "idle_back is not hashed");
+}
+
+// ---------------------------------------------------------------------------
+// (5) status.IDLE_BUFF = client16635_off_with_the_hit, on the 16.635 table: the Evo Knight's guard goes with his own hit, before
+// that tick's damage lands, stays off through his post-kill wait and is back on the first tick out of it. Read on recorded
+// battles of clients 16.635 and 17.456. Plant: idle_buff_through_own_hit -> the first two red.
+
+/// A level-11 battle on the 16.635 table under `arm`, the princess towers down.
+fn guards(arm: IdleBuffLaw) -> BattleState {
+    let mut cfg = level11(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    cfg.calib.idle_buff = arm;
+    let deck: Vec<String> = vec!["Knight".into(), "Skeletons".into()];
+    cfg.decks = [deck.clone(), deck];
+    cfg.forms = [vec![1, 0], vec![1, 0]];
+    let mut s = BattleState::new(0, cfg);
+    past_deploy_lockout(&mut s);
+    for team in [Team::Blue, Team::Red] {
+        for k in [1, 2] {
+            s.scenario_set_tower_hp(team, k, 0).expect("a princess tower down");
+        }
+    }
+    s.tick();
+    s
+}
+
+/// What two Evo Knights held 1,200 apart lose to each other's first two blows, the hits falling on one tick.
+fn first_blows(arm: IdleBuffLaw) -> Vec<(i32, i32)> {
+    let mut s = guards(arm);
+    let (p, q) = (at((9000, 11000)), at((9000, 12200)));
+    let a = s.scenario_spawn_now(Team::Blue, "Knight_EV1", p, None).expect("a blue Evo Knight");
+    let b = s.scenario_spawn_now(Team::Red, "Knight_EV1", q, None).expect("a red Evo Knight");
+    let mut out = Vec::new();
+    for _ in 0..90 {
+        assert!(s.debug_set_pos(a, p) && s.debug_set_pos(b, q));
+        let hp = |s: &BattleState, id: EntityId| s.entity(id).expect("a Knight").hp;
+        let was = (hp(&s, a), hp(&s, b));
+        s.tick();
+        let lost = (was.0 - hp(&s, a), was.1 - hp(&s, b));
+        if lost != (0, 0) {
+            out.push(lost);
+        }
+    }
+    out
+}
+
+/// Plant: idle_buff_through_own_hit.
+#[test]
+fn two_evo_knights_that_strike_on_one_tick_both_take_the_whole_blow() {
+    let new = first_blows(IdleBuffLaw::Client16635OffWithTheHit);
+    let full = new[1].0;
+    assert_eq!(new[..2], [(full, full), (full, full)], "client16635_off_with_the_hit: {new:?}");
+    let old = first_blows(IdleBuffLaw::Client16402OnThroughDeploy);
+    assert_eq!(old[..2], [(full * 40 / 100, full * 40 / 100), (full, full)], "client16402_on_through_deploy: the first blow is cut: {old:?}");
+}
+
+/// Plant: idle_buff_through_own_hit.
+#[test]
+fn the_guard_stays_off_through_the_wait_after_a_kill() {
+    let mut s = guards(IdleBuffLaw::Client16635OffWithTheHit);
+    let (p, q) = (at((9000, 11000)), at((9000, 12200)));
+    let k = s.scenario_spawn_now(Team::Blue, "Knight_EV1", p, None).expect("the Evo Knight");
+    let sk = s.scenario_spawn_now(Team::Red, "Skeleton", q, None).expect("a Skeleton");
+    let on = |s: &BattleState| s.idle_buff_shown(k.index as usize).is_some();
+    let mut dead = false;
+    for _ in 0..60 {
+        assert!(s.debug_set_pos(k, p) && s.debug_set_pos(sk, q) && s.debug_set_hp(sk, 1));
+        assert!(on(&s), "the guard is on until his first hit");
+        s.tick();
+        if s.entity(sk).is_none() {
+            dead = true;
+            break;
+        }
+    }
+    assert!(dead, "the scene drifted: he never killed the Skeleton");
+    // L, this frame, and the five after it: his progress stands, then reads 0; on L + 6 he is out of his attack.
+    let mut seen = vec![on(&s)];
+    for _ in 0..7 {
+        s.tick();
+        seen.push(on(&s));
+    }
+    assert_eq!(seen, [false, false, false, false, false, false, true, true], "from the kill on");
+}
+
+#[test]
+fn the_ledger_ships_client16635_off_with_the_hit_and_the_older_table_plays_the_arm_before() {
+    assert_eq!(Calib::shipped().idle_buff, IdleBuffLaw::Client16635OffWithTheHit);
+    assert_eq!(BattleState::new(0, config()).config().calib.idle_buff, IdleBuffLaw::Client16402OnThroughDeploy);
 }

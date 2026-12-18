@@ -169,6 +169,6 @@ fn the_old_arm_runs_a_push_behind_on_a_crown_tower() {
 }
 
 #[test]
-fn the_shipped_value_is_client_creation_tick() {
-    assert_eq!(Calib::shipped().scheduled_unit_first_update, NEW);
+fn the_shipped_value_is_client172612006_start_of_tick() {
+    assert_eq!(Calib::shipped().scheduled_unit_first_update, ScheduledUnitFirstUpdate::Client172612006StartOfTick);
 }
