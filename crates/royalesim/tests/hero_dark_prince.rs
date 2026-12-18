@@ -11,7 +11,7 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! hero_dark_prince`): dismount_never, dismount_never_hops, mount_never_held, mount_blow_never, dismount_collides,
 //! press_during_jump,
-//! early_trigger_late.
+//! early_trigger_late, leap_keeps_shots (`under_client16635_first_step_the_shots_at_him_are_lost_on_his_first_hop` red).
 #![allow(unexpected_cfgs)]
 // THE c4 FLIP (parity r66): this file's scenes were written on the engine before it, so they run its old arms
 // (common::config_pre_flip); each flipped key's own tests read both arms.
@@ -222,4 +222,82 @@ fn its_mounts_blow_takes_307_off_a_knight_2200_away_on_the_press_plus_12_and_kno
     let steps: Vec<i32> = (13..=22).map(|k| r(k).2 - r(k - 1).2).collect();
     assert_eq!(steps, vec![250, 225, 200, 175, 150, 125, 100, 75, 50, 25], "the knock-back, P + 13 .. P + 22: {rows:?}");
     assert!(rows.iter().all(|x| x.3 == full), "the Knight 4000 off untouched: {rows:?}");
+}
+
+/// combat.WARP_DROPS_SHOTS = client16635_first_step (recorded battles of client 16.635: 3 of 3 presses with shots in flight at
+/// him; the client's dismount is a warp whose row resets the damage pending on him): a red Musketeer held 5000 ahead of the
+/// held hero shoots him; pressed on the tick after one of its shots is launched, the shots homing on him are gone on P + 1,
+/// his first hop back, and he loses nothing to them; under kept they fly on and land. Plant: leap_keeps_shots.
+#[test]
+fn under_client16635_first_step_the_shots_at_him_are_lost_on_his_first_hop() {
+    use royalesim::state::WarpDropsShots;
+    let watch = |arm: WarpDropsShots| -> (usize, usize, i32) {
+        let mut cfg = config();
+        under_16635(&mut cfg);
+        assert_eq!(cfg.calib.warp_drops_shots, WarpDropsShots::Client16635FirstStep, "shipped");
+        cfg.calib.warp_drops_shots = arm;
+        let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
+        cfg.decks = [deck.clone(), deck];
+        cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0]];
+        cfg.card_level = [11, 11];
+        cfg.tower_level = [11, 11];
+        let mut s = BattleState::try_new(7, cfg).unwrap_or_else(|e| panic!("the deck does not load: {e}"));
+        past_deploy_lockout(&mut s);
+        let at = n(14500, 11500);
+        s.scenario_set_elixir_milli(Team::Blue, 10_000);
+        s.deploy(Team::Blue, "DarkPrince", at).expect("the play");
+        let (mut h, mut mus) = (None, None);
+        let mus_at = n(14500, 16500);
+        let at_him = |s: &BattleState, h: EntityId| s.projectiles().iter().filter(|q| q.target == h && q.straight.is_none()).count();
+        let mut before = 0;
+        for k in 0..400 {
+            if h.is_none() {
+                h = find_live(&s, Team::Blue, HERO).first().filter(|e| !e.deploying).map(|e| e.id);
+                if h.is_some() {
+                    mus = Some(s.scenario_spawn_now(Team::Red, "Musketeer", mus_at, None).expect("a red Musketeer"));
+                }
+            }
+            if let Some(m) = mus {
+                let full = s.entity(m).expect("the Musketeer").max_hp;
+                assert!(s.debug_set_pos(m, mus_at) && s.debug_set_hp(m, full));
+            }
+            if let Some(id) = h {
+                assert!(s.debug_set_pos(id, at));
+            }
+            s.tick();
+            if let Some(id) = h {
+                let now = at_him(&s, id);
+                if now > before && k > 0 {
+                    break;
+                }
+                before = now;
+            }
+            assert!(k < 399, "the scene drifted: no shot at the hero");
+        }
+        let h = h.expect("the hero");
+        let flying = at_him(&s, h);
+        let hp = s.entity(h).expect("the hero").hp;
+        s.scenario_set_elixir_milli(Team::Blue, 10_000);
+        s.press_ability_button(Team::Blue, 0).expect("the press, on the hero");
+        s.tick();
+        let after = at_him(&s, h);
+        // the hops take him out of the Musketeer's reach (its next shot is a second away): what he loses here is the shot in flight
+        let mut lost = 0;
+        for _ in 0..19 {
+            if let Some(m) = mus.filter(|m| s.entity(*m).is_some()) {
+                assert!(s.debug_set_pos(m, mus_at));
+            }
+            s.tick();
+        }
+        if let Some(e) = s.entity(h) {
+            lost = hp - e.hp;
+        }
+        (flying, after, lost)
+    };
+    let (flying, after, lost) = watch(WarpDropsShots::Client16635FirstStep);
+    assert!(flying >= 1, "the scene drifted: no shot in flight at him at the press");
+    assert_eq!((after, lost), (0, 0), "client16635_first_step: the shots at him gone on his first hop, nothing lost");
+    let (flying, after, lost) = watch(WarpDropsShots::Kept);
+    assert!(flying >= 1 && after >= 1, "kept: the shots fly on past his first hop ({flying}, {after})");
+    assert!(lost > 0, "kept: a shot lands on him");
 }

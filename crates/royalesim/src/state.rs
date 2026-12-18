@@ -12861,12 +12861,13 @@ calib_enum!(
     }
 );
 calib_enum!(
-    /// combat.WARP_DROPS_SHOTS -- what the shots homing on a warping Hero Mega Minion do (state.rs `warp_pass`)
+    /// combat.WARP_DROPS_SHOTS -- what the shots homing on a warping Hero Mega Minion or a hopping Hero Dark Prince do (state.rs `warp_pass`, `dismount_hops`)
     WarpDropsShots {
         /// The engine's: the shots homing on a warping Hero Mega Minion fly on and land on him.
         Kept = "kept",
         /// Client 16.635 (12 of 12 recorded warps with shots in flight): on the first step of each of his warps, out and back, every shot homing on
-        /// him loses him and lands on nobody. On the tables of clients before 16.635 it plays as kept.
+        /// him loses him and lands on nobody; the same on a Hero Dark Prince's first hop back (3 of 3, `dismount_hops`). On the tables of clients
+        /// before 16.635 it plays as kept.
         Client16635FirstStep = "client16635_first_step",
     }
 );
@@ -41630,6 +41631,14 @@ impl BattleState {
                 }
                 #[cfg(clash_plant = "mount_meets_no_hero")]
                 let _ = meets;
+            }
+            // combat.WARP_DROPS_SHOTS = client16635_first_step: the hops are the client's warp (its row's ResetPendingDamageAtWarp),
+            // so on the first one every shot homing on the hero loses him and lands on nobody, as at a Hero Mega Minion's warp
+            // (`warp_pass`). Recorded on client 16.635: 3 of 3 presses with shots in flight at him (a princess tower's arrow fired
+            // five ticks before the press never landed). PLANT (regression) leap_keeps_shots: the new arm's shots still land.
+            if age == 0 && self.cfg.calib.warp_drops_shots == WarpDropsShots::Client16635FirstStep && cfg!(not(clash_plant = "leap_keeps_shots")) {
+                let id = r.id;
+                self.projectiles.retain(|q| q.target != id || q.straight.is_some());
             }
             let to = Vec2::new(p.x, p.y + hop_y * spell::forward_dy(r.team) * crate::fixed::SUBTILE_PER_MILLITILE);
             let flying = self.ents.flying[i];
