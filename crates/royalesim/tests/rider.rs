@@ -556,52 +556,46 @@ fn the_shipped_arm_is_client16635_mount_buffs() {
     assert_eq!(config().calib.mount_buffs_on_clock, royalesim::state::MountBuffsOnClock::Client16635MountBuffs);
 }
 
-/// The standing scene under rider.MOUNT_HOLD = `arm` with the 16.635 table's arms, a red Zappy far away: once the rider has thrown a
-/// bola and her load timer reads 550, the Zappy's shot lands on the Ram. From the tick it lands on: the rider's (load timer, attack
-/// progress, whether she holds a target), and how many ticks the Ram stood stunned.
-fn held_ram(arm: MountHold) -> (Vec<(i32, i32, bool)>, usize) {
+/// The standing scene under rider.MOUNT_HOLD = `arm` with the 16.635 table's arms, a red Zappy put down behind the Cannon after
+/// `wait` ticks. From the tick its first blow stuns the Ram on: the rider's (load timer, attack progress, whether she holds a
+/// target), and how many ticks the Ram stood stunned.
+fn held_ram_after(arm: MountHold, wait: usize) -> (Vec<(i32, i32, bool)>, usize) {
     let mut c = cfg();
     c.calib.mount_hold = arm;
     under_16635(&mut c);
     let (mut s, ram, rider) = standing(c, &[("Musketeer", (900, 2400))]);
-    let zappy = s.scenario_spawn_now(Team::Red, "MiniSparkys", Vec2::new(17000 * K, 31000 * K), None).expect("a red Zappy");
-    let mut thrown = false;
-    for _ in 0..300 {
+    for k in 0..200 {
+        if k == wait {
+            s.scenario_spawn_now(Team::Red, "MiniSparkys", t(1100, 2150), None).expect("a red Zappy");
+        }
         s.tick();
-        let e = s.entity(rider).expect("the rider lives");
-        thrown |= e.attack_phase == AttackPhase::Cooldown;
-        if thrown && e.attack_load_ms == 550 {
-            let p = s.entity(ram).expect("the Ram").pos;
-            s.scenario_projectile_in_flight(zappy, Some(ram), p, p).expect("its shot");
-            for _ in 0..4 {
-                s.tick();
-                if s.entity(ram).expect("the Ram").stun_ms > 0 {
-                    break;
-                }
-            }
+        if s.entity(ram).expect("the Ram").stun_ms > 0 {
             let (mut out, mut held) = (Vec::new(), 0);
-            for _ in 0..20 {
+            for _ in 0..16 {
                 let e = s.entity(rider).expect("the rider lives");
                 out.push((e.attack_load_ms, e.attack_ms, e.target.is_some()));
                 held += usize::from(s.entity(ram).expect("the Ram").stun_ms > 0);
                 s.tick();
             }
-            assert!(held >= 8, "the scene drifted: the Ram was not stunned");
             return (out, held);
         }
     }
-    panic!("the scene drifted: the rider never threw");
+    panic!("the scene drifted: the Zappy never struck the Ram");
 }
 
 /// rider.MOUNT_HOLD = client16635_held_with_mount (recorded battles of clients 16.635 and 17.456): the rider's load timer steps once
 /// more on the tick after the hit, then it and her progress stand with the Ram and she holds no target. Plant: rider_clock_runs_on.
 #[test]
 fn a_stunned_rams_rider_is_held_with_it() {
-    let (new, held) = held_ram(MountHold::Client16635HeldWithMount);
-    let (load, ms, _) = new[0];
-    assert!(new[1..held].iter().all(|x| *x == (load - 50, ms, false)), "held {held} ticks: {new:?}");
-    let (old, _) = held_ram(MountHold::MountAlone);
-    assert!(old[held - 1].0 <= load - 50 * (held as i32 - 1) || old[held - 1].0 == 0, "mount_alone: her timer runs on: {old:?}");
-    assert!(old[1..held].iter().any(|x| x.2), "mount_alone: she keeps or takes a target: {old:?}");
-    assert_eq!(royalesim::state::Calib::shipped().mount_hold, MountHold::Client16635HeldWithMount);
+    let (new, old) = (MountHold::Client16635HeldWithMount, MountHold::MountAlone);
+    // A blow that lands with at least eight ticks of her load timer still to run.
+    let wait = (0..60).find(|w| held_ram_after(old, *w).0[0].0 >= 400).expect("the scene drifted: no blow lands on a running timer");
+    let (n, held) = held_ram_after(new, wait);
+    assert!(held >= 8, "the scene drifted: the Ram held {held} ticks");
+    let (load, ms, _) = n[0];
+    assert!(n[1..held].iter().all(|x| *x == (load - 50, ms, false)), "held {held} ticks: {n:?}");
+    let (o, _) = held_ram_after(old, wait);
+    assert_eq!(o[7].0, load - 350, "mount_alone: her timer runs on: {o:?}");
+    assert!(o[1..held].iter().any(|x| x.2), "mount_alone: she keeps or takes a target: {o:?}");
+    assert_eq!(royalesim::state::Calib::shipped().mount_hold, new);
 }

@@ -70,8 +70,8 @@ fn a_sparky_deploys_with_its_load_still_to_run() {
 fn a_goblin_cage_turns_to_its_enemy_and_never_hits_it() {
     let run = |arm| {
         let mut s = battle(arm);
-        let cage = s.scenario_spawn_now(Team::Blue, "GoblinCage", n(9500, 10500), None).expect("a Goblin Cage");
-        let at = n(13000, 10500);
+        let cage = s.scenario_spawn_now(Team::Blue, "GoblinCage", n(9500, 13500), None).expect("a Goblin Cage");
+        let at = n(13000, 13500);
         let knight = s.scenario_spawn_now(Team::Red, "Giant", at, None).expect("a Giant");
         for k in [1, 2] {
             s.scenario_set_tower_hp(Team::Blue, k, 0).expect("a princess tower down");
@@ -104,12 +104,12 @@ fn a_goblin_drill_comes_up_a_step_into_its_attack() {
         let mut out = Vec::new();
         for _ in 0..200 {
             s.tick();
-            let up = s.entities().find(|e| e.team == Team::Blue && e.card == "GoblinDrill" && e.tunnel_dest.is_none() && e.kind.is_building()).map(|e| (e.deploying, e.attack_ms, e.attack_load_ms));
+            let up = s.entities().find(|e| e.team == Team::Blue && e.card == "units.GoblinDrill").map(|e| (e.deploying, e.attack_ms, e.attack_load_ms));
             if let Some((deploying, ms, load)) = up {
                 out.push((ms, load));
                 if !deploying {
                     s.tick();
-                    let e = s.entities().find(|e| e.team == Team::Blue && e.card == "GoblinDrill" && e.kind.is_building()).expect("the Drill");
+                    let e = s.entities().find(|e| e.team == Team::Blue && e.card == "units.GoblinDrill").expect("the Drill");
                     out.push((e.attack_ms, e.attack_load_ms));
                     return out;
                 }

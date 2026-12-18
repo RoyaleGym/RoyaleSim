@@ -74,15 +74,15 @@ fn swing_after_kill(ready: i32) -> (i32, i32, Vec<i32>) {
     let b = s.scenario_spawn_now(Team::Red, "Skeleton", n(OUT_AT), None).expect("the second target");
     let lt = card_stat(&s, "Firecracker").load_time_ms;
     let hs = card_stat(&s, "Firecracker").hit_speed_ms;
-    // 1. S's first swing at A, to its shot; then A gone. The attack clock never reads HitSpeed at a tick's end: the shot
-    // is its wrap (HitSpeed - 50, then 0 on the next tick).
+    // 1. S's first swing at A, to its shot; then A gone. The shot's tick is the one after HitSpeed - 50: its frame reads HitSpeed
+    // (combat.ATTACK_COUNTERS_SHOWN), the recoil having ended the swing.
     let mut shot = false;
     let mut was = 0;
     for _ in 0..300 {
         hold(&mut s, fc, a, b, n(OUT_AT));
         s.tick();
         let now = s.entity(fc).expect("the shooter").attack_ms;
-        if was == hs - 50 && now == 0 {
+        if was == hs - 50 && now == hs {
             shot = true;
             break;
         }
