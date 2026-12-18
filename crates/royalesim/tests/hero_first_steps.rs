@@ -170,35 +170,51 @@ fn a_golden_knight_swings_two_ticks_after_his_chain() {
     assert_eq!(knights_swing(DashChainEnd::Client16635OneTickLess) + 1, knights_swing(DashChainEnd::ClientNoTargetTwoTicks));
 }
 
-/// The ticks from the press to a Golden Knight's first dash step at a Giant held out of his sight until the press's `arrive`th tick
-/// (0: put down 8 ticks before the press), then 4000 in front of him.
-fn first_dash(arm: DashChainPress, arrive: u32) -> u32 {
+/// The ticks from the press to a Golden Knight's first dash step at a Giant held 4000 in front of him, a red Zap put down on him and the
+/// press made `delay` ticks after it (None: no Zap, the Giant his target well before the press). The Zap's stun takes his target; on
+/// the tick it lets him go he takes the Giant again, and a press that fires then finds him with no target as the tick began.
+fn first_dash(arm: DashChainPress, delay: Option<u32>) -> Option<u32> {
     let (mut s, hero) = battle(|c| c.calib.dash_chain_press = arm, "GoldenKnight", 0, "GoldenKnight");
     let at = s.entity(hero).expect("the Golden Knight").pos.add(n(0, 4000));
-    let away = n(16000, 30000);
-    let giant = s.scenario_spawn_now(Team::Red, "Giant", if arrive == 0 { at } else { away }, None).expect("a red Giant");
+    let giant = s.scenario_spawn_now(Team::Red, "Giant", at, None).expect("a red Giant");
     for _ in 0..8 {
-        assert!(s.debug_set_pos(giant, if arrive == 0 { at } else { away }));
+        assert!(s.debug_set_pos(giant, at) && s.debug_set_hp(giant, 3000));
         s.tick();
     }
-    s.press_ability_button(Team::Blue, 0).expect("the press");
-    for k in 1..40 {
-        assert!(s.debug_set_pos(giant, if arrive == 0 || k >= arrive { at } else { away }));
+    if delay.is_some() {
+        let p = s.entity(hero).expect("the Golden Knight").pos;
+        s.spawn_unit(Team::Red, "Zap", p, None).expect("the Zap");
+    }
+    let wait = delay.unwrap_or(0);
+    for k in 0..wait + 40 {
+        if k == wait {
+            s.scenario_set_elixir_milli(Team::Blue, 10_000);
+            if s.press_ability_button(Team::Blue, 0).is_err() {
+                return None; // refused under the hold
+            }
+        }
+        assert!(s.debug_set_pos(giant, at) && s.debug_set_hp(giant, 3000));
         let p = s.entity(hero).expect("the Golden Knight").pos;
         s.tick();
-        if s.entity(hero).expect("the Golden Knight").pos.dist(p) / K > 300 {
-            return k;
+        if k >= wait && s.entity(hero).expect("the Golden Knight").pos.dist(p) / K > 300 {
+            return Some(k - wait);
         }
     }
-    panic!("{arm:?} ({arrive}): the scene drifted: he never dashed");
+    panic!("{arm:?} ({delay:?}): the scene drifted: he never dashed");
 }
 
 /// (3) Plant: chain_press_dashes_at_once.
 #[test]
 fn a_golden_knight_pressed_as_he_takes_a_target_dashes_a_tick_later() {
     let (new, old) = (DashChainPress::Client16635WaitsForTarget, DashChainPress::DashesNextTick);
-    assert_eq!(first_dash(new, 0), first_dash(old, 0), "a target held before the press");
-    let gaps: Vec<i32> = (1..5).map(|a| first_dash(new, a) as i32 - first_dash(old, a) as i32).collect();
+    let held = first_dash(new, None);
+    assert!(held.is_some() && held == first_dash(old, None), "a target held before the press: {held:?}");
+    let gaps: Vec<i32> = (0..24)
+        .filter_map(|d| match (first_dash(new, Some(d)), first_dash(old, Some(d))) {
+            (Some(a), Some(b)) => Some(a as i32 - b as i32),
+            _ => None,
+        })
+        .collect();
     assert!(gaps.iter().all(|g| (0..=1).contains(g)) && gaps.contains(&1), "{gaps:?}");
 }
 

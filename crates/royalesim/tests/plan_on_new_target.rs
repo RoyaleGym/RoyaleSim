@@ -71,10 +71,10 @@ fn most_walkers_track_alike_under_both_arms() {
 fn a_unit_that_changes_its_target_in_its_attack_plans_to_the_new_one() {
     for (arm, routes) in [(NEW, 1), (OLD, 0)] {
         let mut s = battle(arm);
-        let at = n(9000, 10000);
-        // the Golem in his reach (1200 and both radii: 2450) and farther than the Giant, but his own cell's centre (9250) is no goal
-        // cell (1200 and his 500: 1700 from it), the next one's (8750) is
-        let (first, second) = (n(9000, 11700), n(7200, 10000));
+        // the Golem 2440 off: in his reach (1200 and both radii: 2450) and farther than the Giant; the goal cells (their centres within 1200
+        // and his 500 of it) end at the column of 7750, 1090 from him, so the route keeps a node past the reached test's 1000
+        let at = n(8840, 10250);
+        let (first, second) = (n(8840, 11950), n(6400, 10250));
         let knight = s.scenario_spawn_now(Team::Blue, "Knight", at, None).expect("the Knight");
         let a = s.scenario_spawn_now(Team::Red, "Giant", first, None).expect("a Giant");
         let b = s.scenario_spawn_now(Team::Red, "Golem", second, None).expect("a Golem");
@@ -83,7 +83,7 @@ fn a_unit_that_changes_its_target_in_its_attack_plans_to_the_new_one() {
             s.tick();
         }
         assert_eq!(s.entity(knight).expect("the Knight").target, Some(a), "the scene drifted");
-        assert!(s.debug_set_pos(knight, at) && s.debug_set_pos(b, second) && s.debug_set_pos(a, n(9000, 15000)));
+        assert!(s.debug_set_pos(knight, at) && s.debug_set_pos(b, second) && s.debug_set_pos(a, n(8840, 14500)));
         s.tick();
         assert_eq!(s.entity(knight).expect("the Knight").target, Some(b), "{arm:?}: the scene drifted: he did not turn to the Golem");
         let v: serde_json::Value = serde_json::from_slice(&s.save()).expect("a snapshot is JSON");
