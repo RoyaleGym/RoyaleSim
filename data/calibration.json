@@ -1019,6 +1019,17 @@
       "promotion_rules": "client16635_swing_start SHIPS for clients 16.402 and 16.635 since parity r102 (2026-11-29). Before: Score by override on il-mg-16635; the registered prediction is the first divergences of 045f75f1 (t1989), 0e26ab2f (t2902) and d38edb89 (t3217) later, nothing earlier.",
       "engine": "state.rs evo_after_fire (the Evo Royal Ghost's pair), selected by Calib::ghost_pair_hidden, reading the reveal the attack pass clears on a swing begun while hidden (targeting.INVISIBILITY); tests/ghost_pair_hidden.rs."
     },
+    "GHOST_PAIR_HIDE": {
+      "value": "client16635_idle_plus_one",
+      "status": "measured",
+      "candidates": ["idle_from_birth", "client16635_idle_plus_one"],
+      "confidence": "HIGH on client 16.635: 11 of 11 recorded pair members that had not attacked hid on their birth + 41, the engine's on + 40.",
+      "provenance": "Recorded battles of client 16.635.",
+      "meaning": "idle_from_birth: a member visible from its creation (StartWithBuffWhenNotAttacking false) counts its idle time from it and hides on birth + 40 at 2000 ms. client16635_idle_plus_one: its idle time counts as from an attack that ended on its creation tick, so it hides on birth + 41.",
+      "open": "Client 17.456 plays the same content; not checked there.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `spawn_with` (Entities::attack_idle_from), read by target.rs `invisible_at`, selected by Calib::ghost_pair_hide; tests/evo_royal_ghost.rs (plant pair_hides_at_40)."
+    },
     "DOOMED_LIFETIME_TARGET": {
       "value": "client16635_lifetime_kept",
       "status": "measured",
@@ -6725,6 +6736,17 @@
       "open": "Whether the client keeps a dropped swing's progress for the tag's end (the reference engine clears it, and so does this reading); whether a LoadFirstHit unit whose windup is dropped under the tag gets it back on its load timer, as on a leave (this reading; no scene of the tests drops one mid-windup); whether the client's has_data reads a unit's own row only (the engine matches the unit row its record puts on the board, CardDef::unit_name); and whether the client's clock leaves a tick between the pull's two holds: on the engine's (status.ARC_PULL_CLOCK) the start's 700 ms row still reads 50 ms in the Attack phase of S + 14, and the landing's 250 ms row lands in that tick's Resolve, so a spared unit is held from S + 1 to S + 19 without a gap.",
       "promotion_rules": "A client 17.456.261210 capture of a Barbarian King's pull taking a Sparky or an Evo Inferno Dragon: the unit's attack state and load timer (or its AttackCount) on each tick from the pull's start to the tick after its landing buff ends, and its first shot or hit after that.",
       "engine": "status.rs BuffDef::no_attack; card.rs ArcPullSpared and arc_pull_spared_stun (the row's tags read); combat.rs no_attack_buffed, attack_step_progress and attack_step_windup; state.rs pull_stun_for and land_buff; read with only() in Calib::from_json; tests/barbarian_king.rs, tests/test_barbarian_king_pull.py."
+    },
+    "RAGE_GHOST_LAPSE": {
+      "value": "client16635_six_ticks",
+      "status": "measured",
+      "candidates": ["five_ticks", "client16635_six_ticks"],
+      "confidence": "HIGH on client 16.635: 5 of 5 recorded Evo Lumberjack ghosts that left their Rage lived a frame longer than the engine's (98 frames where it gave 97); ghosts that stayed in the Rage their whole life agree already (110).",
+      "provenance": "Recorded battles of client 16.635.",
+      "meaning": "five_ticks: a ghost out of the Rage is gone on its last reached pulse + the Rage's BuffTime + 5 ticks. client16635_six_ticks: + 6 ticks.",
+      "open": "Client 17.456 plays the same content; no ghost of its recordings left the Rage in step.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `rage_ghost_pass`, selected by Calib::rage_ghost_lapse; tests/evo_lumberjack.rs (plant ghost_lapses_early)."
     },
     "BUILDING_DAMAGE_PER_HIT": {
       "value": "building_figure",

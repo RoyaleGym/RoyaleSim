@@ -785,6 +785,14 @@ pub struct Calib {
     /// saved before it ran.
     #[serde(default = "wind_end_default")]
     pub wind_end: WindEnd,
+    /// targeting.GHOST_PAIR_HIDE (state.rs `spawn_with`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it
+    /// ran.
+    #[serde(default = "ghost_pair_hide_default")]
+    pub ghost_pair_hide: GhostPairHide,
+    /// status.RAGE_GHOST_LAPSE (state.rs `rage_ghost_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before
+    /// it ran.
+    #[serde(default = "rage_ghost_lapse_default")]
+    pub rage_ghost_lapse: RageGhostLapse,
     /// spells.WIND_BOX (state.rs `wind_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle
     /// saved before it ran.
     #[serde(default = "wind_box_default")]
@@ -2940,6 +2948,8 @@ impl Calib {
         keep(&mut self.capture_release_spread, CaptureReleaseSpread::Client16635None, CaptureReleaseSpread::PairApart150);
         keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
+        keep(&mut self.ghost_pair_hide, GhostPairHide::Client16635IdlePlusOne, GhostPairHide::IdleFromBirth);
+        keep(&mut self.rage_ghost_lapse, RageGhostLapse::Client16635SixTicks, RageGhostLapse::FiveTicks);
         keep(&mut self.wind_box, WindBox::Client16635StrictRound, WindBox::InclusiveSquare);
     }
 
@@ -3947,6 +3957,14 @@ fn capture_on_strike_default() -> CaptureOnStrike {
 
 fn wind_end_default() -> WindEnd {
     WindEnd::SpanAlone
+}
+
+fn ghost_pair_hide_default() -> GhostPairHide {
+    GhostPairHide::IdleFromBirth
+}
+
+fn rage_ghost_lapse_default() -> RageGhostLapse {
+    RageGhostLapse::FiveTicks
 }
 
 fn wind_box_default() -> WindBox {
@@ -12694,6 +12712,28 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// status.RAGE_GHOST_LAPSE -- the ticks past the Rage's hold before an Evo Lumberjack's ghost out of it is gone (state.rs `rage_ghost_pass`)
+    RageGhostLapse {
+        /// The engine's: a ghost out of the Rage is gone its last reached pulse + the Rage's BuffTime + 5 ticks (RAGE_GHOST_LAPSE_EXTRA_TICKS, fitted
+        /// on one run of client 15.535.29).
+        FiveTicks = "five_ticks",
+        /// Client 16.635 (5 of 5 recorded ghosts out of the Rage): + 6 ticks, one tick later. On the tables of clients before 16.635 it plays as
+        /// five_ticks.
+        Client16635SixTicks = "client16635_six_ticks",
+    }
+);
+calib_enum!(
+    /// targeting.GHOST_PAIR_HIDE -- when an Evo Royal Ghost's pair member that has not attacked hides (state.rs `spawn_with`, target.rs
+    /// `invisible_at`)
+    GhostPairHide {
+        /// The engine's: a member that has not attacked hides its idle time after its creation, birth + 40.
+        IdleFromBirth = "idle_from_birth",
+        /// Client 16.635 (11 of 11 recorded members): it hides a tick later, birth + 41, as if its attack had ended on its creation tick. On the
+        /// tables of clients before 16.635 it plays as idle_from_birth.
+        Client16635IdlePlusOne = "client16635_idle_plus_one",
+    }
+);
+calib_enum!(
     /// spells.WIND_END -- the last update an Evo Baby Dragon's wind hands out its buffs on (state.rs `wind_pass`)
     WindEnd {
         /// The engine's: the last one within its span, the 2000 ms after its dragon's death or its own 6000.
@@ -14466,6 +14506,8 @@ impl Calib {
             capture_release_spread: pick(&v, &["spells", "CAPTURE_RELEASE_SPREAD", "value"], CaptureReleaseSpread::from_calibration_name)?,
             capture_on_strike: pick(&v, &["spells", "CAPTURE_ON_STRIKE", "value"], CaptureOnStrike::from_calibration_name)?,
             wind_end: pick(&v, &["spells", "WIND_END", "value"], WindEnd::from_calibration_name)?,
+            ghost_pair_hide: pick(&v, &["targeting", "GHOST_PAIR_HIDE", "value"], GhostPairHide::from_calibration_name)?,
+            rage_ghost_lapse: pick(&v, &["status", "RAGE_GHOST_LAPSE", "value"], RageGhostLapse::from_calibration_name)?,
             wind_box: pick(&v, &["spells", "WIND_BOX", "value"], WindBox::from_calibration_name)?,
             evo_barrel_drop_tick: pick(&v, &["spawner", "EVO_BARREL_DROP_TICK", "value"], EvoBarrelDropTick::from_calibration_name)?,
             evo_barrel_blow_tick: pick(&v, &["spawner", "EVO_BARREL_BLOW_TICK", "value"], EvoBarrelBlowTick::from_calibration_name)?,
@@ -19253,6 +19295,12 @@ impl BattleState {
         #[cfg(not(clash_plant = "pair_starts_hidden"))]
         if c.starts_visible {
             self.ents.reveal_from[i] = self.tick;
+            // targeting.GHOST_PAIR_HIDE = client16635_idle_plus_one: its idle time runs as from an attack that ended on its
+            // creation tick, so it hides a tick later (client 16.635: 11 of 11 on birth + 41, the engine's + 40).
+            // PLANT (regression) pair_hides_at_40: the new arm's member still hides on birth + 40.
+            if self.cfg.calib.ghost_pair_hide == GhostPairHide::Client16635IdlePlusOne && cfg!(not(clash_plant = "pair_hides_at_40")) {
+                self.ents.attack_idle_from[i] = self.tick;
+            }
         }
         // A TIMED TRANSFORMATION CHAIN (card.rs `StageDef`, the Goblin Rocket Silo's): each stage scheduled from the unit's
         // creation (`fire_scheduled`, at the top of the tick), dropped when the unit is gone first (AbortIfInstigatorDies).
@@ -41625,7 +41673,10 @@ impl BattleState {
             if age % pulse == 0 && age < rg.area_ms as u32 / tick_ms && self.ents.pos[g.index as usize].dist2(r.pos) <= reach * reach {
                 r.last_in = self.tick;
             }
-            let lapse = r.last_in + rg.buff_time_ms as u32 / tick_ms + crate::card::RAGE_GHOST_LAPSE_EXTRA_TICKS;
+            // status.RAGE_GHOST_LAPSE = client16635_six_ticks: a tick more (client 16.635: 5 of 5 ghosts out of the Rage).
+            // PLANT (regression) ghost_lapses_early: the new arm's ghost still goes on + 5.
+            let extra = if self.cfg.calib.rage_ghost_lapse == RageGhostLapse::Client16635SixTicks && cfg!(not(clash_plant = "ghost_lapses_early")) { 1 } else { 0 };
+            let lapse = r.last_in + rg.buff_time_ms as u32 / tick_ms + crate::card::RAGE_GHOST_LAPSE_EXTRA_TICKS + extra;
             #[cfg(not(clash_plant = "rage_ghost_never_killed"))]
             if age >= rg.life_ms as u32 / tick_ms || self.tick >= lapse {
                 if !self.death_queue.contains(&g) {
@@ -52948,6 +52999,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("capture_release_spread".into(), serde_json::to_value(capture_release_spread_default()).map_err(|e| e.to_string())?);
     sh.insert("capture_on_strike".into(), serde_json::to_value(capture_on_strike_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
+    sh.insert("ghost_pair_hide".into(), serde_json::to_value(ghost_pair_hide_default()).map_err(|e| e.to_string())?);
+    sh.insert("rage_ghost_lapse".into(), serde_json::to_value(rage_ghost_lapse_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
     sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);
     sh.insert("spawn_point_inset".into(), serde_json::to_value(spawn_point_inset_default()).map_err(|e| e.to_string())?);
