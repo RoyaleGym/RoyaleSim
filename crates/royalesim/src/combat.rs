@@ -1206,6 +1206,10 @@ pub fn splash_passing_sq(
             if own != Some(ents.id_of(v)) && ents.landing_unscanned(v, t, shot) {
                 continue;
             }
+            // spells.AREA_NEWBORN = client16635_unseen_until_next: a splash or a blast passes over a unit made during its tick.
+            if ents.unindexed(v, t) {
+                continue;
+            }
         }
         #[cfg(clash_plant = "acquire_delay_blocks_splash")]
         if ents.acquirable_from[v] > 0 {
@@ -1218,6 +1222,8 @@ pub fn splash_passing_sq(
             crate::spell::in_crown_square_half(center, ents.pos[v], crate::spell::crown_square_half(r, ents, v), radius)
         } else if building_square && ents.kind[v] == EntityKind::Building {
             crate::spell::in_square(center, ents.pos[v], ents.radius[v], radius)
+        } else if hash.strict_circles() {
+            crate::fixed::in_range_edge_strict(center, ents.pos[v], radius, ents.radius[v])
         } else {
             in_range_edge(center, ents.pos[v], radius, ents.radius[v])
         };

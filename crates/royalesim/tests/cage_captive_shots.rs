@@ -15,10 +15,17 @@
 //!   2. client15535_before_shots_hidden_after_snap: the tower holds the Knight as its target on G + 17 and not on G + 18;
 //!      after_shots_hidden_on_snap: not on G + 17.
 //!
+//!   3. client16635_hidden_two_after_snap (client 16.635, a recorded battle: the snap on t2690, a tower's arrow took its 173 on
+//!      t2691; tables of client 16.635 and newer): over forty put-down ticks of a blue Musketeer beside the cage, some shot of
+//!      hers lands on the tick after the snap, G + 17, and none on G + 18 or G + 19; under
+//!      client15535_before_shots_hidden_after_snap none lands on G + 17; the tower lets the Knight go on G + 18 under both.
+//!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! cage_captive_shots`):
 //!   * `cage_drag_after_shots` -- the new arm's cages drag after the shots step: (1) goes red;
-//!   * `cage_hide_on_snap` -- the new arm hides the captive on the snap tick: (2) goes red.
+//!   * `cage_hide_on_snap` -- the new arm hides the captive on the snap tick: (2) goes red;
+//!   * `captive_hidden_at_snap_plus_1` -- client16635_hidden_two_after_snap still hides it before the shots of the tick after
+//!     the snap: (3) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -41,12 +48,21 @@ type Scene = (Vec<(i32, i32)>, Vec<i32>, Vec<bool>, usize);
 /// The Knight's points, hitpoints and the tower's target by tick, from the tick it is put down, and the index of its
 /// grab's tick G (its last walk step, the first whose point the next tick keeps once it has walked, + 2).
 fn scene(arm: CageCaptiveShots) -> Scene {
+    scene_with(arm, None)
+}
+
+/// `scene`, on the 16.635 table and with a blue Musketeer put down 4000 left of the cage `musk` ticks after the Knight, held
+/// there and topped up, when `musk` is some.
+fn scene_with(arm: CageCaptiveShots, musk: Option<usize>) -> Scene {
     let mut cfg: BattleConfig = config();
     cfg.decks = [vec!["GoblinCage".into(), "Knight".into()], vec!["Knight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
     cfg.calib.cage_captive_shots = arm;
+    if musk.is_some() {
+        under_16635(&mut cfg);
+    }
     // The shipped take and hold, client 16.402's (tests/evo_goblin_cage.rs; client 15.535.29's on_deploy_end and at_grab,
     // this file's measurements, were removed in RoyaleSim 0.1.62).
     cfg.calib.cage_deploy_take = CageDeployTake::Client16402AfterDeployTick;
@@ -74,9 +90,18 @@ fn scene(arm: CageCaptiveShots) -> Scene {
     }
     let knight: EntityId = knight.expect("the red Knight");
     let (mut pts, mut hps, mut held) = (Vec::new(), Vec::new(), Vec::new());
-    for _ in 0..160 {
+    let mut gunner: Option<EntityId> = None;
+    for at in 0..160 {
+        if musk == Some(at) {
+            gunner = Some(s.scenario_spawn_now(Team::Blue, "Musketeer", n(CAGE.0 - 4000, CAGE.1), None).expect("the Musketeer"));
+        }
+        if let Some(m) = gunner {
+            let top = s.entity(m).expect("the Musketeer").max_hp;
+            assert!(s.debug_set_pos(m, n(CAGE.0 - 4000, CAGE.1)) && s.debug_set_hp(m, top));
+        }
         s.tick();
-        let k = s.entity(knight).expect("the Knight");
+        // The cage's blows kill him long after the ticks read here.
+        let Some(k) = s.entity(knight) else { break };
         pts.push((k.pos.x / K, k.pos.y / K));
         hps.push(k.hp);
         held.push(s.entity(tower).expect("the tower").target == Some(knight));
@@ -107,4 +132,26 @@ fn the_tower_holds_the_captive_through_the_tick_after_the_snap() {
     assert_eq!((held[g + 17], held[g + 18]), (true, false), "client15535_before_shots_hidden_after_snap: the tower's hold on G + 17 and G + 18");
     let (_, _, old, h) = scene(CageCaptiveShots::AfterShotsHiddenOnSnap);
     assert!(!old[h + 17], "after_shots_hidden_on_snap: the tower still held the hidden Knight on G + 17");
+}
+
+/// Plant: captive_hidden_at_snap_plus_1.
+#[test]
+fn a_shot_already_flying_lands_on_the_tick_after_the_snap_and_on_none_after_it() {
+    let on = |arm: CageCaptiveShots| {
+        let mut lost = [0; 4]; // scenes with a loss on G + 16 .. G + 19
+        // she is put down with him in her reach already, so that her shots fall on every tick of her 20
+        for j in 40..80 {
+            let (_, hps, held, g) = scene_with(arm, Some(j));
+            assert_eq!((held[g + 17], held[g + 18]), (true, false), "{arm:?}, {j}: the tower's hold on G + 17 and G + 18");
+            for (k, l) in lost.iter_mut().enumerate() {
+                *l += i32::from(hps[g + 16 + k] < hps[g + 15 + k]);
+            }
+        }
+        lost
+    };
+    let new = on(CageCaptiveShots::Client16635HiddenTwoAfterSnap);
+    assert!(new[1] > 0 && new[2..] == [0, 0], "client16635_hidden_two_after_snap: scenes with a loss on G + 16 .. G + 19: {new:?}");
+    let old = on(CageCaptiveShots::Client15535BeforeShotsHiddenAfterSnap);
+    assert!(old[1..] == [0, 0, 0], "client15535_before_shots_hidden_after_snap: {old:?}");
+    assert_eq!(config().calib.cage_captive_shots, CageCaptiveShots::Client16635HiddenTwoAfterSnap, "shipped");
 }

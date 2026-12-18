@@ -24,6 +24,7 @@
 //!   - throw_pick_troops_only -> `under_client16402_ground_targets_edge_in_radius_it_throws_at_a_cannon_and_past_the_radius` red;
 //!   - thrown_first_update_next_tick -> `under_client16635_landing_tick_the_trooper_is_pushed_off_its_pick_on_its_landing_frame`
 //!     red;
+//!   - throw_blow_on_the_aim -> `the_landing_blow_is_cast_from_where_the_trooper_stands` red;
 //!   - throw_blow_on_landing -> `under_client16635_landing_plus_2_the_landing_blow_strikes_two_ticks_after_the_landing` red.
 #![allow(unexpected_cfgs)]
 mod common;
@@ -335,12 +336,68 @@ fn under_client16635_landing_plus_2_the_landing_blow_strikes_two_ticks_after_the
     assert!(new[2] > new[0].max(new[1]), "client16635_landing_plus_2: the blow did not strike on L + 2 (losses on L, L + 1, L + 2: {new:?})");
 }
 
-/// Since parity r99 for clients 16.402 and 16.635 (landing_tick before it; client 15.535.29 keeps landing_tick).
+/// The scene of one red golem held on GOLEM and the hero's press on the 16.635 table under `arm`, with a red Knight held on
+/// `knight` from the 11th frame: the trooper's point and the golem's on the landing frame, and what the Knight loses two
+/// frames on.
+fn bystander(arm: ThrowLandingBlow, kat: Option<Vec2>) -> (Vec2, Vec2, i32) {
+    let mut s = battle_with(|c| {
+        c.calib.throw_landing_blow = arm;
+        under_16635(c);
+    });
+    s.spawn_unit(Team::Blue, "Balloon_hero", n(BALLOON.0, BALLOON.1), None).expect("the hero");
+    s.spawn_unit_resolved(Team::Red, "IceGolemite", n(GOLEM.0, GOLEM.1), None).expect("the golem");
+    s.tick();
+    let (hero, golem) = (find_live(&s, Team::Blue, "Balloon_hero")[0].id, find_live(&s, Team::Red, "IceGolemite")[0].id);
+    let hold = |s: &mut BattleState| assert!(s.debug_set_pos(hero, n(BALLOON.0, BALLOON.1)) && s.debug_set_pos(golem, n(GOLEM.0, GOLEM.1)));
+    for _ in 0..40 {
+        hold(&mut s);
+        s.tick();
+    }
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    let (mut knight, mut land) = (None, None);
+    for k in 0..40usize {
+        hold(&mut s);
+        if let Some(kat) = kat {
+            if k == 10 {
+                knight = Some(s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight"));
+            }
+            if let Some(id) = knight {
+                assert!(s.debug_set_pos(id, kat));
+            }
+        }
+        let hp = |s: &BattleState| knight.and_then(|id| s.entity(id)).map_or(0, |e| e.hp);
+        let before = hp(&s);
+        s.tick();
+        let trooper = s.entities().find(|e| e.card == "SkeletonTrooper").map(|e| e.pos);
+        if let (None, Some(p)) = (land, trooper) {
+            land = Some((k, p, s.entity(golem).expect("the golem").pos));
+        }
+        if let Some((l, p, g)) = land {
+            if k == l + 2 {
+                return (p, g, before - hp(&s));
+            }
+        }
+    }
+    panic!("no landing");
+}
+
+/// combat.THROW_LANDING_BLOW = client16635_landing_plus_2_where_it_stands (client 16.635, a recorded trooper pushed 150 as it
+/// landed, its blow on a princess tower only its second point reaches): the blow (2000 and the Knight's 500) is cast from where
+/// the trooper stands after its landing tick, 150 off the golem it came down on, so it takes a Knight 2575 from the golem on
+/// that side, whom the old arm's passes. Plant: throw_blow_on_the_aim.
 #[test]
-fn the_shipped_arm_is_client16635_landing_plus_2() {
-    assert_eq!(
-        royalesim::state::Calib::shipped().throw_landing_blow,
-        royalesim::state::ThrowLandingBlow::Client16635LandingPlus2
-    );
-    assert_eq!(config().calib.throw_landing_blow, royalesim::state::ThrowLandingBlow::Client16635LandingPlus2);
+fn the_landing_blow_is_cast_from_where_the_trooper_stands() {
+    let (p, g, _) = bystander(ThrowLandingBlow::Client16635WhereItStands, None);
+    let (dx, dy) = ((p.x - g.x) / K, (p.y - g.y) / K);
+    let d = royalesim::fixed::isqrt(i64::from(dx * dx + dy * dy)) as i32;
+    assert!((140..160).contains(&d), "the scene: the trooper pushed ({dx}, {dy}) off the golem");
+    let kat = n(g.x / K + dx * 2575 / d, g.y / K + dy * 2575 / d);
+    let (new, old) = (bystander(ThrowLandingBlow::Client16635WhereItStands, Some(kat)).2, bystander(ThrowLandingBlow::Client16635LandingPlus2, Some(kat)).2);
+    assert!(new - old > 100, "the Knight's loss on L + 2: {new} against {old}");
+}
+
+/// Since RoyaleSim 0.1.73 for client 16.635 and newer (client16635_landing_plus_2 before it and on the older tables).
+#[test]
+fn the_shipped_arm_is_client16635_landing_plus_2_where_it_stands() {
+    assert_eq!(config().calib.throw_landing_blow, ThrowLandingBlow::Client16635WhereItStands);
 }

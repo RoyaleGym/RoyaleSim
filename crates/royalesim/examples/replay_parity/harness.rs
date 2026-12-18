@@ -515,6 +515,20 @@ pub fn scenario_building_tap(d: &Deploy, db: &CardDb) -> Option<[i32; 2]> {
 /// tap tick): a scenario building row from its tap (`scenario_building_tap`, `spawn_unit_tapped`), a corpus troop row
 /// seen where it stood (`observed_row`, `spawn_unit_resolved`), every other row through `spawn_unit`.
 pub fn issue_row(s: &mut BattleState, db: &CardDb, d: &Deploy, team: Team, name: &str, pos: Vec2) -> Result<(), DeployError> {
+    // A MIRROR row's copy is put down as a Mirror's play (formation.MIRROR_STAGGER, `BattleState::scenario_mirror_play`).
+    let mirror = d.kind == "mirror";
+    if mirror {
+        s.scenario_mirror_play(true);
+    }
+    let r = issue_row_as_played(s, db, d, team, name, pos);
+    if mirror {
+        s.scenario_mirror_play(false);
+    }
+    r
+}
+
+/// `issue_row` for its card.
+fn issue_row_as_played(s: &mut BattleState, db: &CardDb, d: &Deploy, team: Team, name: &str, pos: Vec2) -> Result<(), DeployError> {
     if let Some([x, y]) = scenario_building_tap(d, db) {
         return s.spawn_unit_tapped(team, name, from_native(x, y), d.level);
     }

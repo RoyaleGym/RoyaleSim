@@ -46,6 +46,9 @@
 //!     `under_client16635_press_next_tick_a_press_waiting_through_the_hold_starts_a_tick_after_the_let_go` red;
 //!   - ice_release_load_runs ->
 //!     `under_client16635_held_next_tick_a_let_go_knight_keeps_its_load_timer_on_the_let_go_tick` red;
+//!   - furnace_held_at_release ->
+//!     `under_client16635_rows_held_a_let_go_furnace_steps_its_clock_on_the_let_go_tick_and_a_witch_does_not` red;
+//!   - rage_clock_runs_at_release -> `a_let_go_evo_giants_rage_clock_stands_one_tick_more` red;
 //!   - ice_release_spawner_runs ->
 //!     `under_client16635_held_next_tick_a_let_go_witch_keeps_her_spawn_clock_on_the_let_go_tick` red;
 //!   - ice_cube_one_life_clock, ice_cube_drain_from_kill, ice_after_slow_kept, ice_after_slow_required ->
@@ -1360,6 +1363,11 @@ fn after_spawn_step() -> i32 {
 /// cube's hold catches her clock far from a wave.
 /// (the cube's first frame c, its last frame L, and per tick from the press's: (tick, her spawn_ms, her spawn_wave_left)).
 fn released_witch(arm: IceReleaseSpawner) -> (u32, u32, ClockRows) {
+    released_spawner("Witch", arm)
+}
+
+/// `released_witch` with another red spawner in her place.
+fn released_spawner(card: &str, arm: IceReleaseSpawner) -> (u32, u32, ClockRows) {
     let mut s = battle_with(|c| {
         c.calib.ice_release_attack = IceReleaseAttack::Client16635AttackNextTick;
         c.calib.ice_release_target = IceReleaseTarget::Client16635TargetNextTick;
@@ -1367,7 +1375,7 @@ fn released_witch(arm: IceReleaseSpawner) -> (u32, u32, ClockRows) {
     });
     let hero = hero_in(&mut s);
     let (wat, gat) = (n(AT.0, AT.1 + 4000), n(AT.0, AT.1 + 3000));
-    let witch = s.scenario_spawn_now(Team::Red, "Witch", wat, None).expect("the Witch");
+    let witch = s.scenario_spawn_now(Team::Red, card, wat, None).expect("the Witch");
     let giant = s.scenario_spawn_now(Team::Blue, "Giant", gat, None).expect("the Giant");
     let (wmax, gmax) = (s.entity(witch).expect("the Witch").max_hp, s.entity(giant).expect("the Giant").max_hp);
     let hold = |s: &mut BattleState| {
@@ -1450,12 +1458,34 @@ fn under_client16635_held_next_tick_a_let_go_witch_keeps_her_spawn_clock_on_the_
     assert_eq!(ms0 - clocks_on(&new, g + 1).0, step, "client16635_held_next_tick: her clock steps on G + 1 at the let-go slow's rate");
 }
 
-/// status.ICE_RELEASE_LOAD_TIMER ships at client16635_held_next_tick (RoyaleSim 0.1.73), spawner.ICE_RELEASE_SPAWNER at runs.
+/// spawner.ICE_RELEASE_SPAWNER = client16635_rows_held (client 16.635, recorded battles: 5 of 5 Witches and Night Witches held
+/// their clock on the let-go tick G, 4 of 4 Furnaces stepped it): a Witch's clock, a Spawn* row's, stands on G as under
+/// client16635_held_next_tick; a Furnace's, an interval action's, steps on it. Plant: furnace_held_at_release.
 #[test]
-fn the_shipped_arms_hold_the_load_timer_and_run_the_spawner() {
+fn under_client16635_rows_held_a_let_go_furnace_steps_its_clock_on_the_let_go_tick_and_a_witch_does_not() {
+    let arm = IceReleaseSpawner::Client16635RowsHeld;
+    let (c, l, witch) = released_witch(arm);
+    assert_eq!((c, l, witch), released_witch(IceReleaseSpawner::Client16635HeldNextTick), "the Witch, tick for tick");
+    let step = after_spawn_step();
+    let on_g = |arm: IceReleaseSpawner| {
+        let (_, l, rows) = released_spawner("FirespiritHut", arm);
+        let g = l + 2;
+        let ms = clocks_on(&rows, g - 1).0;
+        assert!(ms > 3 * step, "the scene drifted: the Furnace's clock reads {ms} on G - 1");
+        (ms - clocks_on(&rows, g).0, clocks_on(&rows, g).0 - clocks_on(&rows, g + 1).0)
+    };
+    assert_eq!(on_g(arm), (step, step), "the Furnace steps on G and on G + 1");
+    assert_eq!(on_g(IceReleaseSpawner::Runs), (step, step), "as under runs");
+    assert_eq!(on_g(IceReleaseSpawner::Client16635HeldNextTick), (0, step), "client16635_held_next_tick holds it on G");
+}
+
+/// status.ICE_RELEASE_LOAD_TIMER ships at client16635_held_next_tick, spawner.ICE_RELEASE_SPAWNER at client16635_rows_held
+/// (RoyaleSim 0.1.73).
+#[test]
+fn the_shipped_arms_hold_the_load_timer_and_the_rows_clock() {
     let c = royalesim::state::Calib::shipped();
-    assert_eq!((c.ice_release_load_timer, c.ice_release_spawner), (IceReleaseLoadTimer::Client16635HeldNextTick, IceReleaseSpawner::Runs));
-    assert_eq!(config().calib.ice_release_spawner, IceReleaseSpawner::Runs);
+    assert_eq!((c.ice_release_load_timer, c.ice_release_spawner), (IceReleaseLoadTimer::Client16635HeldNextTick, IceReleaseSpawner::Client16635RowsHeld));
+    assert_eq!(config().calib.ice_release_spawner, IceReleaseSpawner::Client16635RowsHeld);
 }
 
 /// One frame of `cube_scene`: the cube's (hitpoints, maximum, deploying) while it stands; the Knight's point, its speed
@@ -1569,4 +1599,59 @@ fn on_the_16635_table_the_cube_lasts_100_ticks_and_its_knight_walks_slowed_for_4
         let speed = if i < 140 { 756 } else { 1080 };
         assert_eq!((r.3, r.2, &r.4), (1080, speed, &want), "16.635: the Knight on c + {i}: its own speed, its speed through its buffs, its buffs");
     }
+}
+
+/// Ticks from a cube's last frame to the first Rage area of the red Evo Giant it held, whose hitpoints fell under half in the
+/// hold, on the 16.635 table under spells.EVO_RAGE_CLOCK = `arm`.
+fn held_giants_first_area(arm: royalesim::state::EvoRageClock) -> u32 {
+    let db = CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table");
+    let mut s = battle_from(BattleConfig::with_cards(db), |c| {
+        c.calib.card_table = CardTable::Client160635007Nov03;
+        c.calib.evo_rage_clock = arm;
+    });
+    let hero = hero_in(&mut s);
+    let gat = n(AT.0, AT.1 + 4000);
+    let g = s.scenario_spawn_now(Team::Red, "Giant_EV1", gat, None).expect("the Evo Giant");
+    let form = s.cards().index("Giant_EV1").expect("the form");
+    let max = s.entity(g).expect("the Giant").max_hp;
+    let hit = |s: &mut BattleState, hp: i32| {
+        assert!(s.debug_set_pos(g, gat) && s.debug_set_hp(g, hp));
+        s.tick();
+        s.entity(g).expect("the Giant lives").hp < hp
+    };
+    let mut marked = false;
+    for _ in 0..200 {
+        marked = hit(&mut s, max);
+        if marked {
+            break;
+        }
+    }
+    assert!(marked, "the hero never shot the Giant");
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    hit(&mut s, max);
+    assert!(s.debug_set_hp(hero, 0), "the hero killed after the find");
+    let (mut seen, mut last) = (0, None);
+    for _ in 0..250u32 {
+        // under half once the cube's freeze holds him, 2 ticks after its first frame
+        hit(&mut s, if seen > 5 { max * 40 / 100 } else { max });
+        let t = s.tick_count();
+        let here = cube(&s).is_some();
+        if seen > 0 && !here && last.is_none() {
+            last = Some(t - 1);
+        }
+        seen += u32::from(here);
+        if s.spells().iter().any(|x| x.team == Team::Red && x.card == form) {
+            return t - last.expect("an area before the cube went");
+        }
+    }
+    panic!("no area (cube seen {seen}, gone after {last:?})");
+}
+
+/// spells.EVO_RAGE_CLOCK = client16635_free_tick_plus_2 (client 16.635, a recorded Giant let go at the end of t3106, his first
+/// area on t3108): the rage clock of a Giant a dead cube lets go stands one tick more. Plant: rage_clock_runs_at_release.
+#[test]
+fn a_let_go_evo_giants_rage_clock_stands_one_tick_more() {
+    use royalesim::state::EvoRageClock::{Client16635FreeTickPlus2, StandsWhileHeld};
+    let (new, old) = (held_giants_first_area(Client16635FreeTickPlus2), held_giants_first_area(StandsWhileHeld));
+    assert_eq!(new, old + 1, "ticks from the cube's last frame to the first area");
 }

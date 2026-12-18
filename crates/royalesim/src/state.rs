@@ -769,8 +769,68 @@ pub struct Calib {
     pub warp_law: WarpLaw,
     /// spells.ATTACHED_AREA_TIMING (a hero's ability area with no HitSpeedOffset: its first hit and its life, spell.rs `attached_area`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub attached_area_timing: AttachedAreaTiming,
+    /// spells.CAPTURE_DRAG (spell.rs `capture_roll`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a
+    /// battle saved before it ran.
+    #[serde(default = "capture_drag_default")]
+    pub capture_drag: CaptureDrag,
+    /// spells.CAPTURE_RELEASE_SPREAD (spell.rs `capture_roll`). Added after SNAPSHOT_FORMAT 20; the default is the old
+    /// arm, what a battle saved before it ran.
+    #[serde(default = "capture_release_spread_default")]
+    pub capture_release_spread: CaptureReleaseSpread,
+    /// spells.CAPTURE_ON_STRIKE (spell.rs `capture_roll`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
+    /// what a battle saved before it ran.
+    #[serde(default = "capture_on_strike_default")]
+    pub capture_on_strike: CaptureOnStrike,
+    /// spells.WIND_END (state.rs `wind_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle
+    /// saved before it ran.
+    #[serde(default = "wind_end_default")]
+    pub wind_end: WindEnd,
+    /// status.DELEVEL_PULSE_AGE (state.rs `pulse_pass`, `pulse_take`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle
+    /// saved before it ran.
+    #[serde(default = "delevel_pulse_age_default")]
+    pub delevel_pulse_age: DelevelPulseAge,
+    /// status.DAMAGE_REDUCTION_PASSES (state.rs `buff_pulse_pass`, spell.rs `reduce_at_writer`). Added after SNAPSHOT_FORMAT 20; the default is the
+    /// old arm, what a battle saved before it ran.
+    #[serde(default = "damage_reduction_passes_default")]
+    pub damage_reduction_passes: DamageReductionPasses,
+    /// combat.WARP_DROPS_SHOTS (state.rs `warp_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "warp_drops_shots_default")]
+    pub warp_drops_shots: WarpDropsShots,
+    /// knockback.RAM_PUSH_FOOT (state.rs `ram_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "ram_push_foot_default")]
+    pub ram_push_foot: RamPushFoot,
+    /// spells.SELECTOR_TIE_BREAK (spell.rs `catch`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "selector_tie_break_default")]
+    pub selector_tie_break: SelectorTieBreak,
+    /// status.QUEST_BAR (state.rs `quest_pass`, `quest_hit`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before
+    /// it ran.
+    #[serde(default = "quest_bar_default")]
+    pub quest_bar: QuestBar,
+    /// spells.SOUL_REDRAWS (state.rs `soul_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "soul_redraws_default")]
+    pub soul_redraws: SoulRedraws,
+    /// formation.MIRROR_STAGGER (state.rs `formation_members_with`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved
+    /// before it ran.
+    #[serde(default = "mirror_stagger_default")]
+    pub mirror_stagger: MirrorStagger,
+    /// targeting.GHOST_PAIR_HIDE (state.rs `spawn_with`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it
+    /// ran.
+    #[serde(default = "ghost_pair_hide_default")]
+    pub ghost_pair_hide: GhostPairHide,
+    /// status.RAGE_GHOST_LAPSE (state.rs `rage_ghost_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before
+    /// it ran.
+    #[serde(default = "rage_ghost_lapse_default")]
+    pub rage_ghost_lapse: RageGhostLapse,
+    /// spells.WIND_BOX (state.rs `wind_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle
+    /// saved before it ran.
+    #[serde(default = "wind_box_default")]
+    pub wind_box: WindBox,
     /// spawner.EVO_BARREL_DROP_TICK (when the Evo Skeleton Barrel's drops land, `barrel_pass`, `phase_reap`). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub evo_barrel_drop_tick: EvoBarrelDropTick,
+    /// spawner.EVO_BARREL_BLOW_TICK (spell.rs `step_spells`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
+    /// what a battle saved before it ran.
+    #[serde(default = "evo_barrel_blow_tick_default")]
+    pub evo_barrel_blow_tick: EvoBarrelBlowTick,
     /// status.LIFT_TIMING (the Hero Wizard's lift: its onset in the air and its descent, `lift_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
     /// `EngineReading`, what a battle saved before it ran.
     #[serde(default = "lift_timing_default")]
@@ -913,6 +973,10 @@ pub struct Calib {
     pub capture_roll_strikes: CaptureRollStrikes,
     /// combat.DEATH_BLOW_VICTIM_POINT (the tick whose positions a death blow's disc is tested against). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub death_blow_victim_point: DeathBlowVictimPoint,
+    /// combat.DEATH_BLAST_CROWN_REACH (state.rs `blow_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
+    /// what a battle saved before it ran.
+    #[serde(default = "death_blast_crown_reach_default")]
+    pub death_blast_crown_reach: DeathBlastCrownReach,
     /// status.AFTER_HITS_HEAL_PULSE (when a heal after hits (the Evo Bats') first pulses). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub after_hits_heal_pulse: AfterHitsHealPulse,
     /// hide.HIDING_DAMAGE_WINDOW (how long a Tesla going under still takes damage). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
@@ -931,6 +995,10 @@ pub struct Calib {
     pub leap_target_scan: LeapTargetScan,
     /// status.BUFF_DEATH_SPAWN_FACING (the facing a buff's death spawn starts with, which its first avoidance scan reads). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub buff_death_spawn_facing: BuffDeathSpawnFacing,
+    /// spawner.DEPLOYING_CHILD_FACING (state.rs `child_facing_of`, `ghost_pair`). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "deploying_child_facing_default")]
+    pub deploying_child_facing: DeployingChildFacing,
     /// combat.STRAIGHT_SHOT_RANGE_END (whether a one-way straight shot tests the step that reaches its range point). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub straight_shot_range_end: StraightShotRangeEnd,
     /// spells.STRIKE_DASH_IMMUNE (whether a strike's pick passes over a Little Prince guard in its charge). Added after SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
@@ -2336,6 +2404,14 @@ pub struct Calib {
     /// spawner.THROWN_UNIT_FIRST_UPDATE (a thrown trooper's first update, `throw_pass`). Added after SNAPSHOT_FORMAT 20;
     /// a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub thrown_unit_first_update: ThrownUnitFirstUpdate,
+    /// spawner.SPAWN_POINT_INSET (state.rs `spawn_inset`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what
+    /// a battle saved before it ran.
+    #[serde(default = "spawn_point_inset_default")]
+    pub spawn_point_inset: SpawnPointInset,
+    /// spawner.EVO_FURNACE_LAUNCH_POINT (state.rs `furnace_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old
+    /// arm, what a battle saved before it ran.
+    #[serde(default = "evo_furnace_launch_point_default")]
+    pub evo_furnace_launch_point: EvoFurnaceLaunchPoint,
     /// combat.THROW_LANDING_BLOW (a throw's landing blow, `throw_pass`, BattleState::throw_blows). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub throw_landing_blow: ThrowLandingBlow,
@@ -2369,6 +2445,10 @@ pub struct Calib {
     /// spawner.SPAWN_SPEED_READ (the tick a spawner's clock reads its buffs on, `spawner_pass`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub spawn_speed_read: SpawnSpeedRead,
+    /// spawner.HIT_HOLD_START (state.rs `spawner_hold_lag`: `spawner_pass`, `witch_wave_due_ms`, `life_state_pass`). Added
+    /// after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spawner_hit_hold_start_default")]
+    pub spawner_hit_hold_start: SpawnerHitHoldStart,
     /// combat.SIEGE_ENTRY_PICK (the Hero Bowler's siege entry on a new target, `siege_entry`). Added after SNAPSHOT_FORMAT 20;
     /// the default is the old arm, what a battle saved before it ran.
     #[serde(default = "siege_entry_pick_default")]
@@ -2409,6 +2489,23 @@ pub struct Calib {
     /// spells.FIREWORKS_SCHEDULE (the Evo Firecracker's fireworks schedule, spell.rs `attached_area`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub fireworks_schedule: FireworksSchedule,
+    /// spells.EVO_RAGE_PULSES (spell.rs `attached_area`, state.rs `phase_projectile`). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "evo_rage_pulses_default")]
+    pub evo_rage_pulses: EvoRagePulses,
+    /// spells.EVO_RAGE_CLOCK (state.rs `rage_area_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what
+    /// a battle saved before it ran.
+    #[serde(default = "evo_rage_clock_default")]
+    pub evo_rage_clock: EvoRageClock,
+    /// spells.AREA_NEWBORN (entity.rs `unindexed`: spell.rs `impact`, combat.rs `splash_passing_sq`, state.rs `ring_pass`).
+    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "area_newborn_default")]
+    pub area_newborn: AreaNewborn,
+    /// spells.CIRCLE_REACH (spell.rs `impact`, combat.rs `splash_passing_sq` through entity.rs SpatialHash::strict,
+    /// state.rs `ring_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it
+    /// ran.
+    #[serde(default = "circle_reach_default")]
+    pub circle_reach: CircleReach,
     /// status.ARC_PULL_CLOCK, status.ARC_PULL_LANDING and collision.ARC_PULL_CONTACT (the Barbarian King's pull, `pull_heads`,
     /// `pull_pass`, `pull_landing`, the move pass's `pulled`). Added after SNAPSHOT_FORMAT 20; each default is the old arm,
     /// what a battle saved before it ran.
@@ -2581,6 +2678,10 @@ pub struct Calib {
     /// the default is the old arm, what a battle saved before it ran.
     #[serde(default = "cage_captive_drag_default")]
     pub cage_captive_drag: CageCaptiveDrag,
+    /// combat.CAGE_STRIKE_CLOCK (state.rs `cage_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a
+    /// battle saved before it ran.
+    #[serde(default = "cage_strike_clock_default")]
+    pub cage_strike_clock: CageStrikeClock,
     /// status.LEVEL_SET_HEAL_ORDER (the order of the heal and the rescale in the hero's level set, `level_up`). Added
     /// after SNAPSHOT_FORMAT 20; the default is the old arm, `HealThenRescale`, what a battle saved before it ran.
     #[serde(default = "level_set_heal_order_default")]
@@ -3475,6 +3576,75 @@ impl Calib {
     #[inline]
     pub fn holds_the_dead(&self) -> bool {
         self.births_meet_hit_order() || self.newborns_aim_in_hit_order() || self.spectrals_meet_the_dead()
+    }
+}
+
+impl Calib {
+    /// spawner.RELEASE_WATER_POINT = client16635_x_plus_1 on a table of client 16.635 or a newer one
+    /// (`CardTable::follows_client_16635`): one unit spawned on a refused point stands one unit to its right (state.rs
+    /// `single_spawn_point`). On the older tables the arm plays as client16635_kept_on_water.
+    #[inline]
+    pub fn wet_spawn_steps_right(&self) -> bool {
+        self.release_water_point == ReleaseWaterPoint::Client16635XPlus1 && self.card_table.follows_client_16635()
+    }
+
+    /// spells.CIRCLE_REACH = client16635_strict: a circle takes no unit whose edge it just touches. Measured on client 16.635
+    /// (recorded battles): 5 of 5 units standing exactly on an edge kept their hitpoints. PLANT (regression)
+    /// circle_edge_inside: the new arm still takes them.
+    #[inline]
+    pub fn circles_are_strict(&self) -> bool {
+        self.circle_reach == CircleReach::Client16635Strict && cfg!(not(clash_plant = "circle_edge_inside"))
+    }
+
+    /// The spawner and area arms shipped from client 16.635's battles, on an older table: each plays as the arm its key shipped
+    /// before, as `older_tables_keep_their_arms` has it for the others, so those tables' battles do not move.
+    pub fn older_tables_keep_their_area_arms(&mut self) {
+        if self.card_table.follows_client_16635() {
+            return;
+        }
+        fn keep<T: PartialEq>(arm: &mut T, shipped: T, before: T) {
+            if *arm == shipped {
+                *arm = before;
+            }
+        }
+        keep(&mut self.release_water_point, ReleaseWaterPoint::Client16635XPlus1, ReleaseWaterPoint::Client16635KeptOnWater);
+        keep(&mut self.spawn_point_inset, SpawnPointInset::Client16635Inset250, SpawnPointInset::EachPathsOwn);
+        keep(&mut self.evo_furnace_launch_point, EvoFurnaceLaunchPoint::Client16635StartOfTick, EvoFurnaceLaunchPoint::AfterTheMove);
+        keep(&mut self.spawn_speed_read, SpawnSpeedRead::Client16635IntervalStartOfTick, SpawnSpeedRead::Client16635EndOfTick);
+        keep(&mut self.spawner_hit_hold_start, SpawnerHitHoldStart::Client16635OneMoreStep, SpawnerHitHoldStart::HoldsAtOnce);
+        keep(&mut self.ice_release_spawner, IceReleaseSpawner::Client16635RowsHeld, IceReleaseSpawner::Runs);
+        keep(&mut self.circle_reach, CircleReach::Client16635Strict, CircleReach::EdgeTaken);
+        keep(&mut self.death_blast_crown_reach, DeathBlastCrownReach::Client16635SquareStrict, DeathBlastCrownReach::Disc);
+        keep(&mut self.throw_landing_blow, ThrowLandingBlow::Client16635WhereItStands, ThrowLandingBlow::Client16635LandingPlus2);
+        keep(&mut self.area_newborn, AreaNewborn::Client16635UnseenUntilNext, AreaNewborn::LiveSpawnsPassedByPulses);
+        keep(&mut self.evo_rage_pulses, EvoRagePulses::Client16635AfterTheMoves, EvoRagePulses::ATickShort);
+        keep(&mut self.evo_rage_clock, EvoRageClock::Client16635FreeTickPlus2, EvoRageClock::StandsWhileHeld);
+        keep(&mut self.cage_strike_clock, CageStrikeClock::Client16635HitSpeed, CageStrikeClock::EveryTwentyTicks);
+        keep(&mut self.cage_captive_shots, CageCaptiveShots::Client16635HiddenTwoAfterSnap, CageCaptiveShots::Client15535BeforeShotsHiddenAfterSnap);
+        keep(&mut self.deploying_child_facing, DeployingChildFacing::Client16635Parents, DeployingChildFacing::OwnForward);
+        keep(&mut self.evo_barrel_blow_tick, EvoBarrelBlowTick::Client16635WithTheUnits, EvoBarrelBlowTick::TickAfterTheUnits);
+        keep(&mut self.capture_drag, CaptureDrag::Client16635EasedShare, CaptureDrag::FittedShares);
+        keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
+        keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
+        keep(&mut self.delevel_pulse_age, DelevelPulseAge::Client16635AfterTheMoves, DelevelPulseAge::StartOfTick);
+        keep(&mut self.damage_reduction_passes, DamageReductionPasses::Client16635TwiceForAreasAndBuffs, DamageReductionPasses::Once);
+        keep(&mut self.warp_drops_shots, WarpDropsShots::Client16635FirstStep, WarpDropsShots::Kept);
+        keep(&mut self.ram_push_foot, RamPushFoot::Client16635FromPushCentre, RamPushFoot::RamLine);
+        keep(&mut self.ring_stop_landing, RingStopLanding::Client16635LoadRunsOnLanding, RingStopLanding::Client16635Stun);
+        keep(&mut self.selector_tie_break, SelectorTieBreak::Client16635NearestCentre, SelectorTieBreak::EarliestCreated);
+        keep(&mut self.quest_bar, QuestBar::Client16635KeepsOverflow, QuestBar::ResetAtFill);
+        keep(&mut self.soul_redraws, SoulRedraws::Client16635Five, SoulRedraws::One);
+        keep(&mut self.mirror_stagger, MirrorStagger::Client16635None, MirrorStagger::AsPlayed);
+        keep(&mut self.ghost_pair_hide, GhostPairHide::Client16635IdlePlusOne, GhostPairHide::IdleFromBirth);
+        keep(&mut self.rage_ghost_lapse, RageGhostLapse::Client16635SixTicks, RageGhostLapse::FiveTicks);
+        keep(&mut self.wind_box, WindBox::Client16635StrictRound, WindBox::InclusiveSquare);
+    }
+
+    /// spawner.SPAWN_POINT_INSET = client16635_250 on a table of client 16.635 or a newer one: every spawned unit is held
+    /// inside the arena (state.rs `spawn_inset`).
+    #[inline]
+    pub fn spawn_points_held(&self) -> bool {
+        self.spawn_point_inset == SpawnPointInset::Client16635Inset250 && self.card_table.follows_client_16635()
     }
 }
 
@@ -4439,6 +4609,106 @@ fn damage_multiplier_last_tick_default() -> DamageMultiplierLastTick {
     DamageMultiplierLastTick::Counts
 }
 
+fn death_blast_crown_reach_default() -> DeathBlastCrownReach {
+    DeathBlastCrownReach::Disc
+}
+
+fn evo_rage_pulses_default() -> EvoRagePulses {
+    EvoRagePulses::ATickShort
+}
+
+fn evo_rage_clock_default() -> EvoRageClock {
+    EvoRageClock::StandsWhileHeld
+}
+
+fn area_newborn_default() -> AreaNewborn {
+    AreaNewborn::LiveSpawnsPassedByPulses
+}
+
+fn circle_reach_default() -> CircleReach {
+    CircleReach::EdgeTaken
+}
+
+fn deploying_child_facing_default() -> DeployingChildFacing {
+    DeployingChildFacing::OwnForward
+}
+
+fn evo_barrel_blow_tick_default() -> EvoBarrelBlowTick {
+    EvoBarrelBlowTick::TickAfterTheUnits
+}
+
+fn capture_drag_default() -> CaptureDrag {
+    CaptureDrag::FittedShares
+}
+
+fn capture_release_spread_default() -> CaptureReleaseSpread {
+    CaptureReleaseSpread::PairApart150
+}
+
+fn capture_on_strike_default() -> CaptureOnStrike {
+    CaptureOnStrike::SecondTickAlone
+}
+
+fn wind_end_default() -> WindEnd {
+    WindEnd::SpanAlone
+}
+
+fn delevel_pulse_age_default() -> DelevelPulseAge {
+    DelevelPulseAge::StartOfTick
+}
+
+fn damage_reduction_passes_default() -> DamageReductionPasses {
+    DamageReductionPasses::Once
+}
+
+fn warp_drops_shots_default() -> WarpDropsShots {
+    WarpDropsShots::Kept
+}
+
+fn ram_push_foot_default() -> RamPushFoot {
+    RamPushFoot::RamLine
+}
+
+fn selector_tie_break_default() -> SelectorTieBreak {
+    SelectorTieBreak::EarliestCreated
+}
+
+fn quest_bar_default() -> QuestBar {
+    QuestBar::ResetAtFill
+}
+
+fn soul_redraws_default() -> SoulRedraws {
+    SoulRedraws::One
+}
+
+fn mirror_stagger_default() -> MirrorStagger {
+    MirrorStagger::AsPlayed
+}
+
+fn ghost_pair_hide_default() -> GhostPairHide {
+    GhostPairHide::IdleFromBirth
+}
+
+fn rage_ghost_lapse_default() -> RageGhostLapse {
+    RageGhostLapse::FiveTicks
+}
+
+fn wind_box_default() -> WindBox {
+    WindBox::InclusiveSquare
+}
+
+fn spawner_hit_hold_start_default() -> SpawnerHitHoldStart {
+    SpawnerHitHoldStart::HoldsAtOnce
+}
+
+fn spawn_point_inset_default() -> SpawnPointInset {
+    SpawnPointInset::EachPathsOwn
+}
+
+fn evo_furnace_launch_point_default() -> EvoFurnaceLaunchPoint {
+    EvoFurnaceLaunchPoint::AfterTheMove
+}
+
 fn surge_end_without_recovery_default() -> SurgeEndWithoutRecovery {
     SurgeEndWithoutRecovery::SwingDropped
 }
@@ -4556,6 +4826,10 @@ fn dash_stand_knock_default() -> DashStandKnock {
 
 fn cage_captive_drag_default() -> CageCaptiveDrag {
     CageCaptiveDrag::PinnedFittedShares
+}
+
+fn cage_strike_clock_default() -> CageStrikeClock {
+    CageStrikeClock::EveryTwentyTicks
 }
 
 fn level_set_heal_order_default() -> LevelSetHealOrder {
@@ -5661,6 +5935,11 @@ calib_enum!(
         /// ring, 12 of them a new one): a full-stop stop lands as a stun (`land_stun`, an area's hold): the target is
         /// cleared on the ring's tick, the hold timer runs the buff's time and the first free Target phase rescans.
         Client16635Stun = "client16635_stun",
+        /// Client 16.635 (recorded battles: 44 of 44 ring victims, a Minion Giant's load timer at 700 where the engine's
+        /// stood at 750): client16635_stun, and the victim's load timer still runs a tick's worth on the landing tick,
+        /// whose Attack phase the stop makes it miss; it stands from the next. On the tables of clients before 16.635 it
+        /// plays as client16635_stun.
+        Client16635LoadRunsOnLanding = "client16635_load_runs_on_landing",
     }
 );
 calib_enum!(
@@ -6243,6 +6522,19 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.CAGE_STRIKE_CLOCK -- the clock an Evo Goblin Cage's blows on its captive run on (state.rs `cage_pass`,
+    /// CageRun::hit_ms)
+    CageStrikeClock {
+        /// The engine's: one blow every HitFrequency (1000 ms, 20 ticks) from the grab, whatever the cage carries.
+        EveryTwentyTicks = "fixed_ticks",
+        /// Client 16.635 (a recorded cage under a Hero Ice Wizard's slow: its blows 29 ticks apart, 35 of 50 ms a tick;
+        /// three unslowed cages 20 apart): a timer that gains a tick at the cage's own hit speed from the grab on, strikes
+        /// on the tick it is found at HitFrequency and starts over there. A cage held by a stun or a freeze stands it. On
+        /// the tables of clients before 16.635 it plays as fixed_ticks.
+        Client16635HitSpeed = "client16635_hit_speed",
+    }
+);
+calib_enum!(
     /// status.LEVEL_SET_HEAL_ORDER -- the order of the heal and the rescale in a hero's level set (state.rs `level_up`,
     /// the Hero Mini PEKKA's), in whichever phase status.LEVEL_SET_PHASE runs it
     LevelSetHealOrder {
@@ -6269,6 +6561,60 @@ calib_enum!(
         /// application HitSpeed + a tick after the area is made (its sixth update) and the life a tick longer, so the slow,
         /// the pulses and the last application all come a tick later.
         Client16635ATickLater = "client16635_a_tick_later",
+    }
+);
+calib_enum!(
+    /// spells.EVO_RAGE_PULSES -- on which of its ticks an evolved unit's Rage area pulses: an Evo Giant's (spell.rs
+    /// `attached_area`), an Evo Elite Barbarian's spear's trail (state.rs `phase_projectile`)
+    EvoRagePulses {
+        /// The engine's: made on M, a Giant's on M + 1 and then every 300 ms less the first tick (M + 6, 12, 18, 24), a
+        /// spear's from M + 6.
+        ATickShort = "a_tick_short",
+        /// Client 16.635 (13 of 13 recorded first rages of a unit that walked in late): on M + 1, 7, 13, 19 and 25 and on
+        /// its last update, M + 31, a spear's on to M + 37, as a Rage spell's, on the points that tick's moves left. On the
+        /// tables of clients before 16.635 it plays as a_tick_short.
+        Client16635AfterTheMoves = "client16635_after_the_moves",
+    }
+);
+calib_enum!(
+    /// spells.EVO_RAGE_CLOCK -- when an Evo Giant's rage clock steps again after a hold (state.rs `rage_area_pass`)
+    EvoRageClock {
+        /// The engine's: on the first tick nothing holds him.
+        StandsWhileHeld = "stands_while_held",
+        /// Client 16.635 (13 of 13 recorded Giants' area dates): a tick later when a Hero Ice Wizard's dead cube lets him go,
+        /// as his attack does (status.ICE_RELEASE_ATTACK); as stands_while_held after a hold that runs out. On the tables of
+        /// clients before 16.635 it plays as stands_while_held.
+        Client16635FreeTickPlus2 = "client16635_free_tick_plus_2",
+    }
+);
+calib_enum!(
+    /// spells.AREA_NEWBORN -- whether an area, a ring, a splash or a death blast takes a unit on the tick it is made
+    /// (entity.rs `unindexed`; spell.rs `impact`, combat.rs `splash_passing_sq`, state.rs `ring_pass`)
+    AreaNewborn {
+        /// The engine's: a pulsing area passes over a unit a live spawner made this tick (spells.LIVE_SPAWN_AREA_BIRTH);
+        /// every other area, a splash and a blast take any unit on the board, and an Evo Tesla's ring takes one made on the
+        /// tick before and marks a squad member still waiting out its stagger.
+        LiveSpawnsPassedByPulses = "live_spawns_passed_by_pulses",
+        /// Client 16.635 (13 of 13 recorded cases): none of them takes a unit made during its tick, after the plays of the
+        /// tick were put down, nor the character a deploy area makes (an Ice Wizard, an Electro Wizard, their hero forms)
+        /// on the tick of its play; the next one does. A ring lands a tick after it is read, so it takes a played unit from
+        /// its second frame and a released one from its third, and neither takes nor marks a member that waits. A rolling
+        /// or a flying-through shot still takes them. On the tables of clients before 16.635 it plays as
+        /// live_spawns_passed_by_pulses.
+        Client16635UnseenUntilNext = "client16635_unseen_until_next",
+    }
+);
+calib_enum!(
+    /// spells.CIRCLE_REACH -- whether a spell's, an area's, a splash's, a ring's or a blast's circle takes a unit whose
+    /// edge it just touches (spell.rs `impact`, combat.rs `splash_passing_sq`, state.rs `ring_pass`)
+    CircleReach {
+        /// The engine's: a centre distance of exactly the circle's radius and the unit's own is inside (a pulsing area's
+        /// applications aside, spells.PULSE_EDGE).
+        EdgeTaken = "edge_taken",
+        /// Client 16.635 (5 of 5 recorded units standing exactly on an edge: none taken): the centre distance is below the
+        /// two radii. A crown tower or a building reached by its square was strict already. On the tables of clients before
+        /// 16.635 it plays as edge_taken.
+        Client16635Strict = "client16635_strict",
     }
 );
 calib_enum!(
@@ -6429,6 +6775,24 @@ calib_enum!(
         /// a slot whose time runs out on T does not. Full-stop rows and stuns keep their holds; the release, its units'
         /// creation and their first update stay in Move.
         Client16635EndOfTick = "client16635_end_of_tick",
+        /// Client 16.635 (recorded battles, 35 of 39 slowed Furnace intervals, where client16635_end_of_tick gives 24): as
+        /// client16635_end_of_tick for a Spawn* row's clock, while an interval action's (a Furnace's, an Evo Goblin Giant's)
+        /// reads the buffs the tick started with, less those that run out on it: a slow of 50 ticks a shot lands on h slows
+        /// its steps of h + 1 to h + 49, and not h's. On the tables of clients before 16.635 it plays as
+        /// client16635_end_of_tick.
+        Client16635IntervalStartOfTick = "client16635_interval_start_of_tick",
+    }
+);
+calib_enum!(
+    /// spawner.HIT_HOLD_START -- from which tick a hit's stun stands a spawner's clock (state.rs `spawner_hold_lag`)
+    SpawnerHitHoldStart {
+        /// The engine's: from the tick after the hit, as an area's stun does.
+        HoldsAtOnce = "holds_at_once",
+        /// Clients 16.635 and 17.456 (7 of 7 recorded waves): the clock still takes its step on the tick after the hit and
+        /// stands from the next, so a hold of 10 ticks puts the wave back by 9. Every spawner's: a Witch's, a Night
+        /// Witch's, a hut's, a Furnace's, a Goblin Hut's controller's, an Evo Witch's interval wave. An area's stun (a Zap)
+        /// keeps standing it at once. On the tables of clients before 16.635 it plays as holds_at_once.
+        Client16635OneMoreStep = "client16635_one_more_step",
     }
 );
 calib_enum!(
@@ -6441,6 +6805,10 @@ calib_enum!(
         /// divergences, and a Night Witch's after one, came a tick later than the engine's): its clock holds on the let-go
         /// tick and runs from the next.
         Client16635HeldNextTick = "client16635_held_next_tick",
+        /// Client 16.635 (recorded battles, Witches and Night Witches 5 of 5, Furnaces 4 of 4 the other way): a Spawn* row's
+        /// clock holds on the let-go tick; an interval action's (a Furnace's) steps on it. On the tables of clients before
+        /// 16.635 it plays as runs.
+        Client16635RowsHeld = "client16635_rows_held",
     }
 );
 calib_enum!(
@@ -6582,6 +6950,11 @@ calib_enum!(
         /// landing point at the head of `throw_pass` THROW_LANDING_BLOW_TICKS ticks later, striking in that tick's spells
         /// step on the enemies where they stand then.
         Client16635LandingPlus2 = "client16635_landing_plus_2",
+        /// Client 16.635 (a recorded trooper landing at (641, 4760) and pushed to (641, 4910) on that tick: its blow of 2000
+        /// took 40 off the princess tower whose square is 1,950 from the second point and 2,001 from the first): as
+        /// client16635_landing_plus_2, cast from where the trooper stands after its landing tick's update, as the area its
+        /// own starting action makes is. On the tables of clients before 16.635 it plays as client16635_landing_plus_2.
+        Client16635WhereItStands = "client16635_landing_plus_2_where_it_stands",
     }
 );
 calib_enum!(
@@ -6981,6 +7354,39 @@ calib_enum!(
         /// that neither slides nor bursts from a container (the Battle Ram's Barbarians), and a buff's death spawn (a
         /// Goblin Curse goblin): 11 of 11 first frames on water.
         Client16635KeptOnWater = "client16635_kept_on_water",
+        /// Client 16.635 (recorded battles, 100 of 100 births on water): as client16635_kept_on_water, and ONE unit spawned on
+        /// a point whose square (the cells under it and under the point one left and one down) holds water or leaves the
+        /// arena stands one unit to its right, whatever its side (`single_spawn_point`): a Furnace's or an Evo Goblin Giant's
+        /// unit, a Graveyard's Skeleton, a Hero Ice Wizard's cube, an Evo Royal Ghost's pair. A bridge cell is dry. On the
+        /// tables of clients before 16.635 it plays as client16635_kept_on_water.
+        Client16635XPlus1 = "client16635_x_plus_1",
+    }
+);
+calib_enum!(
+    /// spawner.SPAWN_POINT_INSET -- whether every unit a spawner, an action, an area or a death makes is held 250 inside
+    /// the arena (state.rs `spawn_inset`: `materialise_released`, `create_emissions`, the Evo Royal Ghost pair and a thrown
+    /// trooper)
+    SpawnPointInset {
+        /// The engine's: only the paths that clamp do (a scheduled area's units, a spawner's ring, a spell's release, the
+        /// sliding rings' ends); the others stand where their point falls.
+        EachPathsOwn = "each_paths_own",
+        /// Client 16.635 (recorded battles, 22 of 22 such births beyond the line: an Evo Furnace's spirit at x 17999 stands
+        /// at 17750): x is held to 250 .. 17750 and y to 250 .. 31750. A member of a played card's squad is not held, nor a
+        /// death ring's member that slides out from the dead unit. On the tables of clients before 16.635 it plays as
+        /// each_paths_own.
+        Client16635Inset250 = "client16635_250",
+    }
+);
+calib_enum!(
+    /// spawner.EVO_FURNACE_LAUNCH_POINT -- from where an Evo Furnace's launched spirit's point is counted (state.rs
+    /// `furnace_pass`)
+    EvoFurnaceLaunchPoint {
+        /// The engine's: from where the Furnace stands after the launch tick's move.
+        AfterTheMove = "after_the_move",
+        /// Client 16.635 (5 of 5 recorded spirits launched by a walking Furnace, born one of its steps off the engine's
+        /// point): from where it stood as the launch tick started. On the tables of clients before 16.635 it plays as
+        /// after_the_move.
+        Client16635StartOfTick = "client16635_start_of_tick",
     }
 );
 calib_enum!(
@@ -7133,6 +7539,19 @@ calib_enum!(
         /// centre: 1,420 of 1,420 first frames. Every other spawned unit starts facing its side's forward at length 256
         /// (entity.rs `initial_facing`; the plain barrel's 889 and the Suspicious Bush's 152 at 256 in both).
         Client16635UnitForward = "client16635_unit_forward",
+    }
+);
+calib_enum!(
+    /// spawner.DEPLOYING_CHILD_FACING -- which way a unit a living unit makes with a deploy time of its own faces at birth
+    /// (state.rs `child_facing_of`: `spawner_pass`, `drill_pass`; `ghost_pair`)
+    DeployingChildFacing {
+        /// The engine's: its side's forward, as every fresh unit.
+        OwnForward = "own_forward",
+        /// Client 16.635 (recorded battles, 301 of 301): as the unit that made it faces on that tick: a Furnace's spirit,
+        /// an Evo Goblin Drill's hide Goblins, a broken Goblin Cage's Brawler; an Evo Royal Ghost's pair faces the point
+        /// between them, the hit unit's. Its first avoidance look is along that facing. On the tables of clients before
+        /// 16.635 it plays as own_forward.
+        Client16635Parents = "client16635_parents",
     }
 );
 calib_enum!(
@@ -9836,6 +10255,11 @@ calib_enum!(
         /// Skeleton living on hidden in the cage); the tower held the captive as its target through the tick after the
         /// snap; a shot arriving later landed on nothing (sp-grab-Knight-12500-12500-s0).
         Client15535BeforeShotsHiddenAfterSnap = "client15535_before_shots_hidden_after_snap",
+        /// Client 16.635 (a recorded battle: the snap on t2690, a tower's arrow took its 173 on t2691): as
+        /// client15535_before_shots_hidden_after_snap, but the hide lands after the hits of the tick after the snap, so a shot
+        /// already flying lands on that tick too and on none after it; the enemies that hold it let go when they did. On the
+        /// tables of clients before 16.635 it plays as client15535_before_shots_hidden_after_snap.
+        Client16635HiddenTwoAfterSnap = "client16635_hidden_two_after_snap",
     }
 );
 calib_enum!(
@@ -13540,6 +13964,175 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// spells.CAPTURE_DRAG -- how far an Evo Giant Snowball's captive is dragged a tick (spell.rs `capture_roll`)
+    CaptureDrag {
+        /// The engine's: the capture distance times CAPTURE_DRAG_PER_10000, a fit of client 15.535.29's drags.
+        FittedShares = "fitted_shares",
+        /// Client 16.635 (48 of 57 recorded captives within 2, the others pushed by a neighbour): the capture distance
+        /// less the hide distance, by the sine of the drag's share of a quarter turn in whole degrees; nearer than the
+        /// hide distance, or once the drag's 300 ms have passed, on the ball's point. A captive that dies leaves its
+        /// distance behind, so those after it read the one before theirs. On the tables of clients before 16.635 it plays
+        /// as fitted_shares.
+        Client16635EasedShare = "client16635_eased_share",
+    }
+);
+calib_enum!(
+    /// spells.CAPTURE_RELEASE_SPREAD -- where an Evo Giant Snowball sets two captives down together (spell.rs
+    /// `capture_roll`)
+    CaptureReleaseSpread {
+        /// The engine's: 150 ahead of and behind the ball's end point, the first made ahead (two scenes of client
+        /// 15.535.29).
+        PairApart150 = "pair_apart_150",
+        /// The reference engine's (client 16.635): every captive on the end point; bodies on one point part by the ordinary
+        /// contact push, which the client runs on the release tick and the engine a tick later. A candidate, not shipped.
+        Client16635None = "client16635_none",
+    }
+);
+calib_enum!(
+    /// spells.CAPTURE_ON_STRIKE -- which units an Evo Giant Snowball takes along (spell.rs `capture_roll`)
+    CaptureOnStrike {
+        /// The engine's: those within its reach on its second tick.
+        SecondTickAlone = "second_tick_alone",
+        /// Client 16.635 (4 of 4 in scenes, and 34 captures after a ball's second tick in 46 recorded rolls): the whole
+        /// roll long, every enemy troop within reach of the ball's point at a tick's end is taken on the tick after. On
+        /// the tables of clients before 16.635 it plays as second_tick_alone.
+        Client16635EveryVictim = "client16635_every_victim",
+    }
+);
+calib_enum!(
+    /// status.RAGE_GHOST_LAPSE -- the ticks past the Rage's hold before an Evo Lumberjack's ghost out of it is gone (state.rs `rage_ghost_pass`)
+    RageGhostLapse {
+        /// The engine's: a ghost out of the Rage is gone its last reached pulse + the Rage's BuffTime + 5 ticks (RAGE_GHOST_LAPSE_EXTRA_TICKS, fitted
+        /// on one run of client 15.535.29).
+        FiveTicks = "five_ticks",
+        /// Client 16.635 (5 of 5 recorded ghosts out of the Rage): + 6 ticks, one tick later. On the tables of clients before 16.635 it plays as
+        /// five_ticks.
+        Client16635SixTicks = "client16635_six_ticks",
+    }
+);
+calib_enum!(
+    /// targeting.GHOST_PAIR_HIDE -- when an Evo Royal Ghost's pair member that has not attacked hides (state.rs `spawn_with`, target.rs
+    /// `invisible_at`)
+    GhostPairHide {
+        /// The engine's: a member that has not attacked hides its idle time after its creation, birth + 40.
+        IdleFromBirth = "idle_from_birth",
+        /// Client 16.635 (11 of 11 recorded members): it hides a tick later, birth + 41, as if its attack had ended on its creation tick. On the
+        /// tables of clients before 16.635 it plays as idle_from_birth.
+        Client16635IdlePlusOne = "client16635_idle_plus_one",
+    }
+);
+calib_enum!(
+    /// formation.MIRROR_STAGGER -- whether the units of a Mirror's play deploy staggered (state.rs `formation_members_with`)
+    MirrorStagger {
+        /// The engine's: a Mirror's units deploy with the card's own stagger, as a play by hand.
+        AsPlayed = "as_played",
+        /// Client 16.635 (recorded battles: six Goblins of a Goblin Gang and two Wall Breakers, every one of a Mirror's plays): no stagger, all end
+        /// their deploy on one tick. On the tables of clients before 16.635 it plays as as_played.
+        Client16635None = "client16635_none",
+    }
+);
+calib_enum!(
+    /// spells.SOUL_REDRAWS -- how often a Skeleton King's soul whose point is refused is drawn again (state.rs `soul_pass`)
+    SoulRedraws {
+        /// The engine's: a refused point is drawn anew once and the copy put there unchecked (client 15.535.29: the 8 refused copies of its scenes
+        /// each took one redraw).
+        One = "one",
+        /// Client 16.635: while the point is refused and fewer than five redraws were made, angle and radius are drawn again; after the fifth the
+        /// copy is put where it fell. On the tables of clients before 16.635 it plays as one.
+        Client16635Five = "client16635_five",
+    }
+);
+calib_enum!(
+    /// status.QUEST_BAR -- how a hero's quest bar fills (the Hero Mini PEKKA's; state.rs `quest_pass`, `quest_hit`)
+    QuestBar {
+        /// The engine's: 50 a tick from the start delay, a hit's share on top, held or not, and the bar emptied at a fill.
+        ResetAtFill = "reset_at_fill",
+        /// Client 16.635 (the reference engine's TimerQuest, which plays the recorded battles exactly): 50 a tick, or the hit's share in its place on
+        /// a tick a hit counts; a fill takes the interval off and keeps the rest; the bar stands while its hero is held. On the tables of clients
+        /// before 16.635 it plays as reset_at_fill.
+        Client16635KeepsOverflow = "client16635_keeps_overflow",
+    }
+);
+calib_enum!(
+    /// spells.SELECTOR_TIE_BREAK -- which of the Vines' tied candidates a catch takes (spell.rs `catch`)
+    SelectorTieBreak {
+        /// The engine's: of the Vines' candidates with the same hitpoints plus shield, the earliest created is caught.
+        EarliestCreated = "earliest_created",
+        /// Clients 16.635 and 17.456 (4 of 4 recorded ties where the two differ): the one nearest the area's centre, an exact distance tie to the
+        /// earliest created, as spells.STRIKE_TIE_BREAK's nearest arm does for the Lightning. On the tables of clients before 16.635 it plays as
+        /// earliest_created.
+        Client16635NearestCentre = "client16635_nearest_centre",
+    }
+);
+calib_enum!(
+    /// knockback.RAM_PUSH_FOOT -- the point an Evo Battle Ram's charge push runs from (state.rs `ram_pass`)
+    RamPushFoot {
+        /// The engine's: the foot on the ram's own line through its centre, the projection of the troop on its facing in whole units.
+        RamLine = "ram_line",
+        /// Client 16.635 (7 of 8 recorded whole ladders exact, the eighth meeting a body; the reference engine's DamagingPushBackRun): the foot on
+        /// the line through the push's centre, offset ahead of the ram, by a 10000-scaled projection, and a troop on it pushed from 10 to its side.
+        /// On the tables of clients before 16.635 it plays as ram_line.
+        Client16635FromPushCentre = "client16635_from_push_centre",
+    }
+);
+calib_enum!(
+    /// combat.WARP_DROPS_SHOTS -- what the shots homing on a warping Hero Mega Minion or a hopping Hero Dark Prince do (state.rs `warp_pass`, `dismount_hops`)
+    WarpDropsShots {
+        /// The engine's: the shots homing on a warping Hero Mega Minion fly on and land on him.
+        Kept = "kept",
+        /// Client 16.635 (12 of 12 recorded warps with shots in flight): on the first step of each of his warps, out and back, every shot homing on
+        /// him loses him and lands on nobody; the same on a Hero Dark Prince's first hop back (3 of 3, `dismount_hops`). On the tables of clients
+        /// before 16.635 it plays as kept.
+        Client16635FirstStep = "client16635_first_step",
+    }
+);
+calib_enum!(
+    /// status.DAMAGE_REDUCTION_PASSES -- how often a hit goes through its target's damage reduction (state.rs `buff_pulse_pass`, spell.rs
+    /// `step_spells`, combat.rs `resolve`)
+    DamageReductionPasses {
+        /// The engine's: every hit goes through its target's damage reduction once, as it lands.
+        Once = "once",
+        /// Client 16.635 (5 of 5 recorded hits; the reference engine): a buff's pulse and an area effect's hit go through it at the writer as well
+        /// (truncated, a hit cut to 0 not dealt), then once more as they land; shots, blows and splashes once. On the tables of clients before 16.635
+        /// it plays as once.
+        Client16635TwiceForAreasAndBuffs = "client16635_twice_for_areas_and_buffs",
+    }
+);
+calib_enum!(
+    /// status.DELEVEL_PULSE_AGE -- when an Evo Electro Giant's pulse takes and how old it is then (state.rs `pulse_pass`, `pulse_take`)
+    DelevelPulseAge {
+        /// The engine's: the pulse takes at the Target phase's start on start-of-tick points, (n - 1) x 50 ms old on its making + n; a hold stops the
+        /// Giant's clock for the held ticks alone.
+        StartOfTick = "start_of_tick",
+        /// Client 16.635 (recorded battles: 50 of 57 pulses' takes wrong under start_of_tick, 10 of 10 after a hold right): the pulse takes after the
+        /// move pass on the points it left, n x 50 ms old on its making + n; a hold costs the Giant's clock one tick more, its first free one. On the
+        /// tables of clients before 16.635 it plays as start_of_tick.
+        Client16635AfterTheMoves = "client16635_after_the_moves",
+    }
+);
+calib_enum!(
+    /// spells.WIND_END -- the last update an Evo Baby Dragon's wind hands out its buffs on (state.rs `wind_pass`)
+    WindEnd {
+        /// The engine's: the last one within its span, the 2000 ms after its dragon's death or its own 6000.
+        SpanAlone = "span_alone",
+        /// Client 16.635 (30 of 30 recorded winds): one update more, so the units inside keep its slow or its speed one
+        /// tick longer, whether the dragon has died or only stopped attacking. On the tables of clients before 16.635 it
+        /// plays as span_alone.
+        Client16635LastUpdateToo = "client16635_last_update_too",
+    }
+);
+calib_enum!(
+    /// spells.WIND_BOX -- which units an Evo Baby Dragon's wind's 8000 by 9000 box takes (state.rs `wind_pass`)
+    WindBox {
+        /// The engine's: the box grown by the unit's radius on each axis, its edge and its square corners included.
+        InclusiveSquare = "inclusive_square",
+        /// Client 16.635: a unit whose radius is longer than the distance from its centre to the box's nearest point, so
+        /// one exactly its radius outside is not taken and the grown box's corners are round. On the tables of clients
+        /// before 16.635 it plays as inclusive_square.
+        Client16635StrictRound = "client16635_strict_round",
+    }
+);
+calib_enum!(
     /// spawner.EVO_BARREL_DROP_TICK -- see `barrel_pass` and `phase_reap`'s death bomb (card.rs `BarrelDef`): when the
     /// Evo Skeleton Barrel's two drops (at its health line, at its death) land.
     EvoBarrelDropTick {
@@ -13547,6 +14140,18 @@ calib_enum!(
         /// line crossed on t974, its Skeletons on t988; the barrel gone on t1033, its Skeletons on t1046; the base
         /// Skeleton Barrel's container unchanged (12 frames).
         Client16402TickLater = "client16402_tick_later",
+    }
+);
+calib_enum!(
+    /// spawner.EVO_BARREL_BLOW_TICK -- when the blow of an Evo Skeleton Barrel's two drops lands (spell.rs `step_spells`, a
+    /// container's fuse end; card.rs `BarrelDef`)
+    EvoBarrelBlowTick {
+        /// The engine's: on the tick after its seven Skeletons come out, as the base barrel's container lands its own.
+        TickAfterTheUnits = "tick_after_the_units",
+        /// Clients 16.635 and 17.456 (86 of 86 recorded victims, in 29 battles and one on 17.456): damage and push land on
+        /// the tick the Skeletons appear, the drop's 13th. The base barrel's blow stays a tick after its Skeletons (184 of
+        /// 184). On the tables of clients before 16.635 it plays as tick_after_the_units.
+        Client16635WithTheUnits = "client16635_with_the_units",
     }
 );
 calib_enum!(
@@ -14194,6 +14799,19 @@ calib_enum!(
         /// Client 16.402: the landing tick's own positions, after its move, at the head of its Resolve (under
         /// DEATH_DAMAGE_TICK = next_tick).
         Client16402LandingTick = "client16402_landing_tick",
+    }
+);
+calib_enum!(
+    /// combat.DEATH_BLAST_CROWN_REACH -- how a troop's death blast reaches a crown tower or a building (state.rs
+    /// `blow_pass`)
+    DeathBlastCrownReach {
+        /// The engine's: by its circle, as a troop.
+        Disc = "disc",
+        /// Client 16.635 (a recorded Golem dying 3,048 from a princess tower, past 2000 + 1000, and 1,633 from its square,
+        /// took its 359 off it; 17 other deaths near that band agree under both): by the square a spell and a splash read,
+        /// half-side 1000 for a crown tower (spells.CROWN_SQUARE_HALF_SIDE) and the collision radius for a building,
+        /// strictly. On the tables of clients before 16.635 it plays as disc.
+        Client16635SquareStrict = "client16635_square_strict",
     }
 );
 calib_enum!(
@@ -15503,7 +16121,23 @@ impl Calib {
             deflect_buff_landing: pick(&v, &["status", "DEFLECT_BUFF_LANDING", "value"], DeflectBuffLanding::from_calibration_name)?,
             warp_law: pick(&v, &["combat", "WARP_LAW", "value"], WarpLaw::from_calibration_name)?,
             attached_area_timing: pick(&v, &["spells", "ATTACHED_AREA_TIMING", "value"], AttachedAreaTiming::from_calibration_name)?,
+            capture_drag: pick(&v, &["spells", "CAPTURE_DRAG", "value"], CaptureDrag::from_calibration_name)?,
+            capture_release_spread: pick(&v, &["spells", "CAPTURE_RELEASE_SPREAD", "value"], CaptureReleaseSpread::from_calibration_name)?,
+            capture_on_strike: pick(&v, &["spells", "CAPTURE_ON_STRIKE", "value"], CaptureOnStrike::from_calibration_name)?,
+            wind_end: pick(&v, &["spells", "WIND_END", "value"], WindEnd::from_calibration_name)?,
+            delevel_pulse_age: pick(&v, &["status", "DELEVEL_PULSE_AGE", "value"], DelevelPulseAge::from_calibration_name)?,
+            damage_reduction_passes: pick(&v, &["status", "DAMAGE_REDUCTION_PASSES", "value"], DamageReductionPasses::from_calibration_name)?,
+            warp_drops_shots: pick(&v, &["combat", "WARP_DROPS_SHOTS", "value"], WarpDropsShots::from_calibration_name)?,
+            ram_push_foot: pick(&v, &["knockback", "RAM_PUSH_FOOT", "value"], RamPushFoot::from_calibration_name)?,
+            selector_tie_break: pick(&v, &["spells", "SELECTOR_TIE_BREAK", "value"], SelectorTieBreak::from_calibration_name)?,
+            quest_bar: pick(&v, &["status", "QUEST_BAR", "value"], QuestBar::from_calibration_name)?,
+            soul_redraws: pick(&v, &["spells", "SOUL_REDRAWS", "value"], SoulRedraws::from_calibration_name)?,
+            mirror_stagger: pick(&v, &["formation", "MIRROR_STAGGER", "value"], MirrorStagger::from_calibration_name)?,
+            ghost_pair_hide: pick(&v, &["targeting", "GHOST_PAIR_HIDE", "value"], GhostPairHide::from_calibration_name)?,
+            rage_ghost_lapse: pick(&v, &["status", "RAGE_GHOST_LAPSE", "value"], RageGhostLapse::from_calibration_name)?,
+            wind_box: pick(&v, &["spells", "WIND_BOX", "value"], WindBox::from_calibration_name)?,
             evo_barrel_drop_tick: pick(&v, &["spawner", "EVO_BARREL_DROP_TICK", "value"], EvoBarrelDropTick::from_calibration_name)?,
+            evo_barrel_blow_tick: pick(&v, &["spawner", "EVO_BARREL_BLOW_TICK", "value"], EvoBarrelBlowTick::from_calibration_name)?,
             lift_timing: pick(&v, &["status", "LIFT_TIMING", "value"], LiftTiming::from_calibration_name)?,
             tower_troop_damage_ladder: pick(&v, &["combat", "TOWER_TROOP_DAMAGE_LADDER", "value"], TowerTroopDamageLadder::from_calibration_name)?,
             spawn_pathfind_morph_area: pick(&v, &["movement", "SPAWN_PATHFIND_MORPH_AREA", "value"], SpawnPathfindMorphArea::from_calibration_name)?,
@@ -15567,6 +16201,7 @@ impl Calib {
             deploy_area_birth_contact: pick(&v, &["spells", "DEPLOY_AREA_BIRTH_CONTACT", "value"], DeployAreaBirthContact::from_calibration_name)?,
             capture_roll_strikes: pick(&v, &["spells", "CAPTURE_ROLL_STRIKES", "value"], CaptureRollStrikes::from_calibration_name)?,
             death_blow_victim_point: pick(&v, &["combat", "DEATH_BLOW_VICTIM_POINT", "value"], DeathBlowVictimPoint::from_calibration_name)?,
+            death_blast_crown_reach: pick(&v, &["combat", "DEATH_BLAST_CROWN_REACH", "value"], DeathBlastCrownReach::from_calibration_name)?,
             after_hits_heal_pulse: pick(&v, &["status", "AFTER_HITS_HEAL_PULSE", "value"], AfterHitsHealPulse::from_calibration_name)?,
             hide_hiding_damage_window: pick(&v, &["hide", "HIDING_DAMAGE_WINDOW", "value"], HidingDamageWindow::from_calibration_name)?,
             tower_hold_hit_started: pick(&v, &["targeting", "TOWER_HOLD_HIT_STARTED", "value"], TowerHoldHitStarted::from_calibration_name)?,
@@ -15576,6 +16211,7 @@ impl Calib {
             dash_kill_retarget: pick(&v, &["combat", "DASH_KILL_RETARGET", "value"], DashKillRetarget::from_calibration_name)?,
             leap_target_scan: pick(&v, &["targeting", "LEAP_TARGET_SCAN", "value"], LeapTargetScan::from_calibration_name)?,
             buff_death_spawn_facing: pick(&v, &["status", "BUFF_DEATH_SPAWN_FACING", "value"], BuffDeathSpawnFacing::from_calibration_name)?,
+            deploying_child_facing: pick(&v, &["spawner", "DEPLOYING_CHILD_FACING", "value"], DeployingChildFacing::from_calibration_name)?,
             straight_shot_range_end: pick(&v, &["combat", "STRAIGHT_SHOT_RANGE_END", "value"], StraightShotRangeEnd::from_calibration_name)?,
             strike_dash_immune: pick(&v, &["spells", "STRIKE_DASH_IMMUNE", "value"], StrikeDashImmune::from_calibration_name)?,
             clone_slide_water: pick(&v, &["spells", "CLONE_SLIDE_WATER", "value"], CloneSlideWater::from_calibration_name)?,
@@ -16050,9 +16686,14 @@ impl Calib {
             timed_jump_knock: pick(&v, &["combat", "TIMED_JUMP_KNOCK", "value"], TimedJumpKnock::from_calibration_name)?,
             dash_stand_knock: pick(&v, &["combat", "DASH_STAND_KNOCK", "value"], DashStandKnock::from_calibration_name)?,
             cage_captive_drag: pick(&v, &["combat", "CAGE_CAPTIVE_DRAG", "value"], CageCaptiveDrag::from_calibration_name)?,
+            cage_strike_clock: pick(&v, &["combat", "CAGE_STRIKE_CLOCK", "value"], CageStrikeClock::from_calibration_name)?,
             level_set_heal_order: pick(&v, &["status", "LEVEL_SET_HEAL_ORDER", "value"], LevelSetHealOrder::from_calibration_name)?,
             barrage_drop_lag: pick(&v, &["spells", "BARRAGE_DROP_LAG", "value"], BarrageDropLag::from_calibration_name)?,
             fireworks_schedule: pick(&v, &["spells", "FIREWORKS_SCHEDULE", "value"], FireworksSchedule::from_calibration_name)?,
+            evo_rage_pulses: pick(&v, &["spells", "EVO_RAGE_PULSES", "value"], EvoRagePulses::from_calibration_name)?,
+            evo_rage_clock: pick(&v, &["spells", "EVO_RAGE_CLOCK", "value"], EvoRageClock::from_calibration_name)?,
+            area_newborn: pick(&v, &["spells", "AREA_NEWBORN", "value"], AreaNewborn::from_calibration_name)?,
+            circle_reach: pick(&v, &["spells", "CIRCLE_REACH", "value"], CircleReach::from_calibration_name)?,
             crown_pulse_share: pick(&v, &["status", "CROWN_PULSE_SHARE", "value"], CrownPulseShare::from_calibration_name)?,
             kill_heal_size_level: pick(&v, &["combat", "KILL_HEAL_SIZE_LEVEL", "value"], KillHealSizeLevel::from_calibration_name)?,
             enchant_launch_targets: pick(&v, &["enchant", "LAUNCH_TARGETS", "value"], EnchantLaunchTargets::from_calibration_name)?,
@@ -16067,6 +16708,7 @@ impl Calib {
             siege_end_tick: pick(&v, &["combat", "SIEGE_END_TICK", "value"], SiegeEndTick::from_calibration_name)?,
             siege_entry_pick: pick(&v, &["combat", "SIEGE_ENTRY_PICK", "value"], SiegeEntryPick::from_calibration_name)?,
             spawn_speed_read: pick(&v, &["spawner", "SPAWN_SPEED_READ", "value"], SpawnSpeedRead::from_calibration_name)?,
+            spawner_hit_hold_start: pick(&v, &["spawner", "HIT_HOLD_START", "value"], SpawnerHitHoldStart::from_calibration_name)?,
             ice_release_spawner: pick(&v, &["spawner", "ICE_RELEASE_SPAWNER", "value"], IceReleaseSpawner::from_calibration_name)?,
             ice_release_load_timer: pick(&v, &["status", "ICE_RELEASE_LOAD_TIMER", "value"], IceReleaseLoadTimer::from_calibration_name)?,
             rider_offset_facing: pick(&v, &["rider", "OFFSET_FACING", "value"], RiderOffsetFacing::from_calibration_name)?,
@@ -16078,6 +16720,8 @@ impl Calib {
             wave_area_model: pick(&v, &["spells", "WAVE_AREA_MODEL", "value"], WaveAreaModel::from_calibration_name)?,
             throw_landing_blow: pick(&v, &["combat", "THROW_LANDING_BLOW", "value"], ThrowLandingBlow::from_calibration_name)?,
             thrown_unit_first_update: pick(&v, &["spawner", "THROWN_UNIT_FIRST_UPDATE", "value"], ThrownUnitFirstUpdate::from_calibration_name)?,
+            spawn_point_inset: pick(&v, &["spawner", "SPAWN_POINT_INSET", "value"], SpawnPointInset::from_calibration_name)?,
+            evo_furnace_launch_point: pick(&v, &["spawner", "EVO_FURNACE_LAUNCH_POINT", "value"], EvoFurnaceLaunchPoint::from_calibration_name)?,
             spin_guard_start: pick(&v, &["combat", "SPIN_GUARD_START", "value"], SpinGuardStart::from_calibration_name)?,
             spin_reach_step: pick(&v, &["combat", "SPIN_REACH_STEP", "value"], SpinReachStep::from_calibration_name)?,
             deflect_trigger_tick: pick(&v, &["status", "DEFLECT_TRIGGER_TICK", "value"], DeflectTriggerTick::from_calibration_name)?,
@@ -16773,6 +17417,16 @@ pub struct EvoBoard {
     /// clock starts (`spawner_pass`). `default` so a battle saved before it still loads; hashed only when not empty.
     #[serde(default)]
     pub spawn_gates: Vec<(EntityId, u32)>,
+    /// spawner.HIT_HOLD_START = client16635_one_more_step: each spawner a hit's hold reached and the tick it did
+    /// (`note_spawner_hold`), whose clock still steps on the next (`spawner_hold_lag`); kept through that tick. Written
+    /// under that arm alone; absent in older snapshots, and hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hold_lags: Vec<(EntityId, u32)>,
+    /// status.DELEVEL_PULSE_AGE = client16635_after_the_moves: each Evo Electro Giant held on the last tick his pulse
+    /// clock read (`pulse_pass`), whose clock stands one tick more once he is free. Written under that arm alone; absent in
+    /// older snapshots, and hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pulse_holds: Vec<EntityId>,
     /// Each Evo Princess's count of volleys (card.rs `FreezeVolleyDef`, `evo_after_fire`). `default` so a battle saved
     /// before it still loads; hashed only when not empty.
     #[serde(default)]
@@ -17081,6 +17735,11 @@ pub struct CageRun {
     pub d0: i32,
     pub from: Vec2,
     pub free_at: u32,
+    /// combat.CAGE_STRIKE_CLOCK = client16635_hit_speed: the ms toward its next blow (`cage_strike_step`), 0 without a
+    /// captive it has grabbed. Written under that arm alone; `default` so a battle saved before it still loads; hashed only
+    /// when not 0.
+    #[serde(default)]
+    pub hit_ms: i32,
 }
 
 impl EvoBoard {
@@ -17104,6 +17763,8 @@ impl EvoBoard {
             && self.cages.is_empty()
             && self.freed.is_empty()
             && self.spawn_gates.is_empty()
+            && self.hold_lags.is_empty()
+            && self.pulse_holds.is_empty()
             && self.volleys.is_empty()
             && self.nets.is_empty()
             && self.poisons.is_empty()
@@ -18828,6 +19489,8 @@ struct TickDead {
 
 /// `TickDead::hit` of a unit that died after the tick's hits. A Spectral's update runs later still (`Scratch::dead_cut` u32::MAX).
 const AFTER_THE_HITS: u32 = u32::MAX - 1;
+/// How far inside each edge of the arena a spawned unit is held, NATIVE (spawner.SPAWN_POINT_INSET = client16635_250).
+pub const SPAWN_INSET_MILLI: i32 = 250;
 
 #[derive(Default, Clone, Debug)]
 struct Scratch {
@@ -19095,6 +19758,9 @@ struct Scratch {
     /// THE EVO SKELETONS COPIES this Attack phase earned (`evo_after_fire`), made in the Reap of the same tick
     /// (`evo_copies`), so it is empty between ticks: not saved, not hashed.
     evo_copies: Vec<EvoCopy>,
+    /// formation.MIRROR_STAGGER: the play being queued is a Mirror's (`deploy_slot`, `deploy_touched`), read by
+    /// `formation_members_with`. Set and cleared around one `enqueue`: not saved, not hashed.
+    mirror_play: bool,
     /// spawner.LIFE_STATE_FIRST_LOOK_AIM = start_of_tick_on_first_wave: every live entity's start-of-tick position, in
     /// ascending index order, taken at the top of a tick on which a Goblin Hut makes its first look
     /// (`note_first_looks`) and read by that tick's life-state pass, which empties it. Empty between ticks: not saved,
@@ -20061,6 +20727,7 @@ impl BattleState {
         config.calib.older_tables_keep_their_arms();
         // Those that stand for the push between two static bodies give way to it.
         config.calib.aligned_push_replaces_its_nudge();
+        config.calib.older_tables_keep_their_area_arms();
         config.cards = with_card_values(&config.calib, config.cards.clone())?;
         let cards = config.cards.clone();
         let c = &config.calib;
@@ -20236,7 +20903,7 @@ impl BattleState {
 
         let arena = config.arena.clone();
         let mut s = BattleState {
-            hash: SpatialHash::new(arena.width, arena.height, config.bucket_subtiles),
+            hash: SpatialHash::new(arena.width, arena.height, config.bucket_subtiles).with_strict_circles(config.calib.circles_are_strict()),
             cfg: config,
             ents: Entities::new(),
             rng,
@@ -20413,6 +21080,10 @@ impl BattleState {
         if self.cfg.calib.attract_victim_onset == AttractVictimOnset::Client16635SeenLastUpdate && self.scratch.attract_seen {
             self.set_attract_from(i, self.tick + 2);
         }
+        // spells.AREA_NEWBORN = client16635_unseen_until_next: the same units are in no area's reach on this tick.
+        if self.scratch.attract_seen {
+            self.set_indexed_from(i);
+        }
         if self.lifetime_ms.len() <= i {
             self.lifetime_ms.resize(i + 1, None);
         }
@@ -20558,6 +21229,12 @@ impl BattleState {
         #[cfg(not(clash_plant = "pair_starts_hidden"))]
         if c.starts_visible {
             self.ents.reveal_from[i] = self.tick;
+            // targeting.GHOST_PAIR_HIDE = client16635_idle_plus_one: its idle time runs as from an attack that ended on its
+            // creation tick, so it hides a tick later (client 16.635: 11 of 11 on birth + 41, the engine's + 40).
+            // PLANT (regression) pair_hides_at_40: the new arm's member still hides on birth + 40.
+            if self.cfg.calib.ghost_pair_hide == GhostPairHide::Client16635IdlePlusOne && cfg!(not(clash_plant = "pair_hides_at_40")) {
+                self.ents.attack_idle_from[i] = self.tick;
+            }
         }
         // A TIMED TRANSFORMATION CHAIN (card.rs `StageDef`, the Goblin Rocket Silo's): each stage scheduled from the unit's
         // creation (`fire_scheduled`, at the top of the tick), dropped when the unit is gone first (AbortIfInstigatorDies).
@@ -20775,6 +21452,19 @@ impl BattleState {
         self.ents.attract_from[i] = t;
     }
 
+    /// spells.AREA_NEWBORN = client16635_unseen_until_next: no query over this tick's neighbours holds unit `i`, made just now
+    /// (Entities::indexed_from); the next tick's do. The column stays empty until the first write, as `attract_from`'s.
+    fn set_indexed_from(&mut self, i: usize) {
+        if self.cfg.calib.area_newborn != AreaNewborn::Client16635UnseenUntilNext {
+            return;
+        }
+        if self.ents.indexed_from.len() <= i {
+            let n = self.ents.capacity().max(i + 1);
+            self.ents.indexed_from.resize(n, 0);
+        }
+        self.ents.indexed_from[i] = self.tick + 1;
+    }
+
     /// The tick's released units, created in release order with the same per-unit steps
     /// `phase_spawn` gives a queued one -- except that nothing counts down or steps: they
     /// are created after every phase that would.
@@ -20800,7 +21490,10 @@ impl BattleState {
                 CardKind::Spell => unreachable!("a release is a unit, never a spell"),
             };
             self.spawn_source = p.source;
-            let id = self.spawn_now(p.team, p.card, p.level, p.pos, kind).expect("level validated at release");
+            // spawner.SPAWN_POINT_INSET: a released unit is held inside the arena; not one that slides out from the dead unit,
+            // nor the building a tunneller turns into where it came up.
+            let at = if p.slide_radius == 0 && !p.morph_birth { self.spawn_inset(p.pos) } else { p.pos };
+            let id = self.spawn_now(p.team, p.card, p.level, at, kind).expect("level validated at release");
             self.ents.spawned_by[id.index as usize] = p.owner;
             self.ents.stagger_ms[id.index as usize] = p.stagger_ms;
             self.ents.death_slide_centre[id.index as usize] = p.slide_centre;
@@ -21076,7 +21769,7 @@ impl BattleState {
         }
         // An Evo Goblin Cage starts with no captive (`cage_pass`).
         if evo.cage.is_some() {
-            self.evo.cages.push(CageRun { cage: id, captive: None, grab: 0, d0: 0, from: pos, free_at: 0 });
+            self.evo.cages.push(CageRun { cage: id, captive: None, grab: 0, d0: 0, from: pos, free_at: 0, hit_ms: 0 });
         }
         // An Evo Furnace starts with no quick spawn (`furnace_pass`).
         if evo.furnace.is_some() {
@@ -21467,6 +22160,13 @@ impl BattleState {
         let d = i64::from(g.distance);
         let off = if len == 0 { Vec2::default() } else { Vec2::new((dy * d / len) as i32 * K, (-dx * d / len) as i32 * K) };
         for (unit, pos) in [(g.pair[0].unit, at.add(off)), (g.pair[1].unit, at.sub(off))] {
+            // spawner.RELEASE_WATER_POINT, spawner.SPAWN_POINT_INSET
+            let pos = self.single_spawn_point(pos);
+            // spawner.DEPLOYING_CHILD_FACING = client16635_parents: each member faces the hit unit's point, the one they stand
+            // around. PLANT (regression) ghost_pair_faces_forward: the new arm's pair still faces its side's forward.
+            let toward = self.cfg.calib.deploying_child_facing == DeployingChildFacing::Client16635Parents && cfg!(not(clash_plant = "ghost_pair_faces_forward"));
+            let mut v = ((at.x - pos.x) / K, (at.y - pos.y) / K);
+            let facing = (toward && move16402::normalize_to(&mut v, 256) != 0).then_some(Vec2::new(v.0, v.1));
             self.spawn_queue.push(PendingSpawn {
                 team,
                 card: unit,
@@ -21481,7 +22181,7 @@ impl BattleState {
                 slide_end: Vec2::default(),
                 acquire_delay: false,
                 first_update: false,
-                facing: None,
+                facing,
                 summon_x: None,
                 morph_birth: false,
                 cloned: false,
@@ -21560,6 +22260,12 @@ impl BattleState {
     /// 32071, and the copy's first frame is (937, -1062) from it. `spawn_now` puts it where it puts any point off the
     /// board.
     fn evo_copies(&mut self) {
+        // The tick's copies in their hitters' creation order, the order the client lands a tick's attacks in; the attack
+        // pass runs by slot. A group's room goes to its first ones in that order. Recorded on client 16.635 and 17.456: two
+        // Evo Skeletons hit on one tick with room for one copy, the older hitter's copy is made (2 of 2); with room for
+        // both, the older one's is made first and walks first (2 battles). PLANT (regression) copies_by_slot: the slot order.
+        #[cfg(not(clash_plant = "copies_by_slot"))]
+        self.order_evo_copies();
         // spawner.EVO_COPY_TICK = client16402_next_tick: this tick makes the copies the last tick's hits earned, and this
         // tick's wait for the next (client 16.402: the copies' first frames the hit + 1, 15 of 15).
         // PLANT (regression) evo_copy_on_hit_tick: the new arm still makes them on the hit's tick.
@@ -21639,6 +22345,39 @@ impl BattleState {
         self.evo.snipe_last.retain(|(m, _)| ents.is_alive(*m));
         self.evo.spears.retain(|(m, _)| ents.is_alive(*m));
         self.evo.squads.retain(|(m, _)| ents.is_alive(*m));
+    }
+
+    /// The tick's copies (`Scratch::evo_copies`, pushed by the attack pass in slot order) sorted by their hitters' creation
+    /// order, stably; a hitter whose slot was taken over counts last. The room each group's copies had at their hits (the
+    /// first ones of the group in the pass's order) is handed out again to the group's first ones in the new order: within a
+    /// tick a group's room only falls (its living count stands, each copy with room adds one).
+    fn order_evo_copies(&mut self) {
+        let copies = &mut self.scratch.evo_copies;
+        if copies.len() < 2 {
+            return;
+        }
+        let ents = &self.ents;
+        let seq = |id: EntityId| {
+            let i = id.index as usize;
+            if i < ents.generation.len() && ents.generation[i] == id.generation { ents.creation_seq[i] } else { u32::MAX }
+        };
+        let mut rooms: Vec<(u32, usize)> = Vec::new();
+        for c in copies.iter().filter(|c| c.room) {
+            match rooms.iter_mut().find(|r| r.0 == c.group) {
+                Some(r) => r.1 += 1,
+                None => rooms.push((c.group, 1)),
+            }
+        }
+        copies.sort_by_key(|c| seq(c.hitter));
+        for c in copies.iter_mut() {
+            c.room = match rooms.iter_mut().find(|r| r.0 == c.group) {
+                Some(r) if r.1 > 0 => {
+                    r.1 -= 1;
+                    true
+                }
+                _ => false,
+            };
+        }
     }
 
     /// THE EVO MUSKETEER'S SNIPE TARGETS, in the Move phase after the move pass and before the deploy countdown, for
@@ -21758,6 +22497,33 @@ impl BattleState {
     ///   - a member waiting out its stagger (formation.STAGGER_WAIT's waiting arms) is passed over: the tenth troop, the
     ///     second of two Archers, struck two ticks after its first frame, is its 100 ms wait (the same on client 16.402,
     ///     sp-ram-side+-s0 t968 / t970).
+    /// knockback.RAM_PUSH_FOOT: the point an Evo Battle Ram's push runs from, all NATIVE: the ram at `r` facing `f`, the
+    /// troop at `v`, the push's centre `off` ahead, `half` the arena's middle x. `from_centre` (client16635_from_push_centre;
+    /// the reference engine's DamagingPushBackRun sidePoint): c = r + trunc(f x off / |f|), t = (v - c).f x 10000 / (f.f), the
+    /// foot c + trunc(f x t / 10000), and a troop on its foot is pushed from x - 10 on the left half (x <= half), x + 10 on
+    /// the right. Otherwise (ram_line): the foot on the ram's own line, its distance along in whole units.
+    /// PLANT (regression) ram_foot_from_body: the new arm still takes the foot on the ram's own line.
+    pub fn ram_push_source(r: (i64, i64), f: (i64, i64), v: (i64, i64), off: i64, from_centre: bool, half: i64) -> (i64, i64) {
+        let flen = isqrt(f.0 * f.0 + f.1 * f.1);
+        if flen == 0 {
+            return v;
+        }
+        if from_centre && cfg!(not(clash_plant = "ram_foot_from_body")) {
+            let (cx, cy) = (r.0 + f.0 * off / flen, r.1 + f.1 * off / flen);
+            let ff = f.0 * f.0 + f.1 * f.1;
+            let tt = ((v.0 - cx) * f.0 + (v.1 - cy) * f.1) * 10_000 / ff;
+            let (px, py) = (cx + f.0 * tt / 10_000, cy + f.1 * tt / 10_000);
+            if (px, py) == v {
+                (if v.0 <= half { v.0 - 10 } else { v.0 + 10 }, v.1)
+            } else {
+                (px, py)
+            }
+        } else {
+            let along = ((v.0 - r.0) * f.0 + (v.1 - r.1) * f.1) / flen;
+            (r.0 + along * f.0 / flen, r.1 + along * f.1 / flen)
+        }
+    }
+
     fn ram_pass(&mut self) {
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let mut rams = std::mem::take(&mut self.evo.rams);
@@ -21792,6 +22558,11 @@ impl BattleState {
             let rp = self.ents.pos[a];
             let off = ram.push.offset as i64;
             let centre = Vec2::new(rp.x + (f.x as i64 * off / flen) as i32, rp.y + (f.y as i64 * off / flen) as i32);
+            // knockback.RAM_PUSH_FOOT = client16635_from_push_centre (client 16.635: 7 of 8 whole ladders exact, the eighth
+            // meeting a body; the engine's line from the ram's own point 2; the reference engine's DamagingPushBackRun
+            // sidePoint). PLANT (regression) ram_foot_from_body: the new arm still takes the foot on the ram's own line.
+            let foot_from_centre = self.cfg.calib.ram_push_foot == RamPushFoot::Client16635FromPushCentre;
+            let off_native = off / K as i64;
             #[cfg(not(clash_plant = "ram_push_never"))]
             let on = true;
             #[cfg(clash_plant = "ram_push_never")]
@@ -21837,8 +22608,9 @@ impl BattleState {
                 // The point on the ram's line beside the troop, NATIVE: the push runs from it straight to the troop.
                 let (rx, ry) = ((rp.x / K) as i64, (rp.y / K) as i64);
                 let (vx, vy) = ((e.pos[v].x / K) as i64, (e.pos[v].y / K) as i64);
-                let along = ((vx - rx) * f.x as i64 + (vy - ry) * f.y as i64) / flen;
-                let src = Vec2::new((rx + along * f.x as i64 / flen) as i32, (ry + along * f.y as i64 / flen) as i32);
+                let half = (self.cfg.arena.width / K / 2) as i64;
+                let (sx, sy) = Self::ram_push_source((rx, ry), (f.x as i64, f.y as i64), (vx, vy), off_native, foot_from_centre, half);
+                let src = Vec2::new(sx as i32, sy as i32);
                 self.effects.knocks.push(spell::Knock::Push { id: vid, src, strength: ram.push.strength, caster: team, now: false });
             }
         }
@@ -21892,9 +22664,19 @@ impl BattleState {
     ///   - the rectangle keeps the arena's axes: a dragon facing 37 degrees off the axis slows the same Knight on the
     ///     tick the axis-aligned rectangle says.
     ///
-    /// Unmeasured: the x edge's exact tick, the 2000 ms after the dragon's death, the pulse clock across attacks.
+    /// Unmeasured: the x edge's exact tick, the pulse clock across attacks.
+    ///
+    /// spells.WIND_END = client16635_last_update_too: it pulses once more past its span. Measured on client 16.635 (recorded
+    /// battles): 30 of 30 winds let their units go a tick later. PLANT (regression) wind_ends_early: the new arm's wind still
+    /// ends with its span.
+    ///
+    /// spells.WIND_BOX = client16635_strict_round: it takes a unit whose centre is nearer the box than its radius. Measured on
+    /// client 16.635: a unit exactly 4500 + 500 off along y not taken, one 2 nearer taken. PLANT (regression)
+    /// wind_box_inclusive: the new arm's box still takes its edge and its square corners.
     fn wind_pass(&mut self) {
         let tick = self.cfg.calib.tick_ms;
+        let extra = if self.cfg.calib.wind_end == WindEnd::Client16635LastUpdateToo && cfg!(not(clash_plant = "wind_ends_early")) { tick } else { 0 };
+        let round = self.cfg.calib.wind_box == WindBox::Client16635StrictRound && cfg!(not(clash_plant = "wind_box_inclusive"));
         let mut winds = std::mem::take(&mut self.evo.winds);
         winds.retain_mut(|w| {
             let Some(def) = self.cfg.cards.get(w.card).evo.as_ref().and_then(|v| v.wind) else { return false };
@@ -21911,7 +22693,12 @@ impl BattleState {
                         continue;
                     }
                     let (dx, dy) = ((e.pos[v].x - c.x).abs(), (e.pos[v].y - c.y).abs());
-                    if dx > def.half_w + e.radius[v] || dy > def.half_h + e.radius[v] {
+                    if round {
+                        let (ox, oy, r) = (i64::from((dx - def.half_w).max(0)), i64::from((dy - def.half_h).max(0)), i64::from(e.radius[v]));
+                        if ox * ox + oy * oy >= r * r {
+                            continue;
+                        }
+                    } else if dx > def.half_w + e.radius[v] || dy > def.half_h + e.radius[v] {
                         continue;
                     }
                     #[cfg(not(clash_plant = "wind_ally_unbuffed"))]
@@ -21929,11 +22716,11 @@ impl BattleState {
             w.life_ms -= tick;
             if let Some(s) = w.stay_ms.as_mut() {
                 *s -= tick;
-                if *s <= 0 {
+                if *s + extra <= 0 {
                     return false;
                 }
             }
-            w.life_ms > 0
+            w.life_ms + extra > 0
         });
         self.evo.winds = winds;
     }
@@ -22626,8 +23413,23 @@ impl BattleState {
         let landing = if end_read { self.tick_landing_buffs() } else { Vec::new() };
         let mut rates: Vec<(EntityId, i32)> = Vec::new();
         self.evo.spawn_gates.retain(|(g, _)| self.ents.is_alive(*g));
-        // spawner.ICE_RELEASE_SPAWNER = client16635_held_next_tick (`ice_spawner_next`).
+        // spawner.ICE_RELEASE_SPAWNER = client16635_held_next_tick or client16635_rows_held (`ice_spawner_next`).
         let ice_held = self.ice_spawner_next();
+        // client16635_rows_held: an interval action's clock steps on the let-go tick. Measured on client 16.635 (recorded
+        // battles): 4 of 4 Furnaces, where Witches and Night Witches held 5 of 5. PLANT (regression)
+        // furnace_held_at_release: the new arm holds the Furnace's too.
+        #[cfg(not(clash_plant = "furnace_held_at_release"))]
+        let ice_rows_only = self.cfg.calib.ice_release_spawner == IceReleaseSpawner::Client16635RowsHeld;
+        #[cfg(clash_plant = "furnace_held_at_release")]
+        let ice_rows_only = false;
+        // spawner.SPAWN_SPEED_READ = client16635_interval_start_of_tick: an interval action's clock foresees no landing
+        // (`interval_spawn_step`). Measured on client 16.635 (recorded battles): 35 of 39 slowed Furnace intervals, the
+        // other 4 with a step's overshoot carried in, 24 under the end-of-tick read. PLANT (regression)
+        // furnace_slowed_at_once: the new arm's Furnace is still slowed on the hit's tick.
+        #[cfg(not(clash_plant = "furnace_slowed_at_once"))]
+        let interval_own = end_read && self.cfg.calib.spawn_speed_read == SpawnSpeedRead::Client16635IntervalStartOfTick;
+        #[cfg(clash_plant = "furnace_slowed_at_once")]
+        let interval_own = false;
         for i in 0..self.ents.capacity() {
             let e = &self.ents;
             if !e.alive[i] || e.deploy_ms[i] > 0 {
@@ -22694,11 +23496,14 @@ impl BattleState {
             // it) keeps its clock and its wave on this tick, as its attack clock does, and steps from the next. Measured
             // on client 16.635 (parity r100, the oracle's il-mg-16635 set: 4 of 4 base spawners' next waves after a cube's
             // hold a tick later than the engine's).
-            if ice_held && self.warps.ice_freed.iter().any(|(id, t)| *t + 1 == self.tick && *id == e.id_of(i)) {
+            if ice_held && !(action && ice_rows_only) && self.warps.ice_freed.iter().any(|(id, t)| *t + 1 == self.tick && *id == e.id_of(i)) {
                 continue;
             }
-            let step = if action {
+            let step = if let Some(s) = self.spawner_hold_lag(i) {
+                s // spawner.HIT_HOLD_START: the step it still takes on the tick after the hit that holds it
+            } else if action {
                 match self.cfg.calib.action_spawner_spawn_speed {
+                    ActionSpawnSpeed::Buffed if interval_own => self.interval_spawn_step(i),
                     ActionSpawnSpeed::Buffed => self.buffed_spawn_step(i, end_read, &landing, &mut rates),
                     ActionSpawnSpeed::NotApplied => dt,
                 }
@@ -22770,7 +23575,8 @@ impl BattleState {
                 }
                 // spawner.RELEASE_WATER_POINT = client16635_kept_on_water: a to-location unit (the Furnace's Fire Spirit) on its
                 // raw point, water or not (a to-location spawner is number 1, interval 0: before the arm below).
-                None if sp.to_location.is_some() && self.releases_keep_water() => vec![point],
+                // client16635_x_plus_1: one to its right on a refused point (`single_spawn_point`).
+                None if sp.to_location.is_some() && self.releases_keep_water() => vec![self.single_spawn_point(point)],
                 None if sp.interval_ms == 0 => self.formation_points(e.team[i], sp.number, unit.collision_radius, unit.is_flying(), point),
                 None => self.formation_points(e.team[i], 1, unit.collision_radius, unit.is_flying(), point),
             };
@@ -22826,7 +23632,7 @@ impl BattleState {
                     let acquire_delay = action;
                     #[cfg(clash_plant = "interval_spawn_acquired_at_once")]
                     let acquire_delay = false; // PLANT (regression): the Furnace's spirit is a target from its first frame.
-                    emissions.push((e.team[i], e.team_seq[i], k, PendingSpawn { team: e.team[i], card: wave_card, level, pos, deploy_ms, owner: Some(e.id_of(i)), stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay, first_update: false, facing: None, summon_x: None, morph_birth: false, cloned: false, action_made: false, ring_rank: 0, source: e.producer(i) }));
+                    emissions.push((e.team[i], e.team_seq[i], k, PendingSpawn { team: e.team[i], card: wave_card, level, pos, deploy_ms, owner: Some(e.id_of(i)), stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay, first_update: false, facing: self.child_facing_of(i, if action { sp.emit_deploy_ms } else { None }), summon_x: None, morph_birth: false, cloned: false, action_made: false, ring_rank: 0, source: e.producer(i) }));
                     k += 1;
                 }
                 left -= 1;
@@ -22913,7 +23719,7 @@ impl BattleState {
                     let wx = if team == Team::Blue { ox } else { -ox };
                     let at = self.ents.pos[i];
                     let point = Vec2::new(at.x + wx * crate::fixed::SUBTILE_PER_MILLITILE, at.y);
-                    let pos = self.released_point(team, unit.is_flying(), point);
+                    let pos = if self.cfg.calib.wet_spawn_steps_right() { self.single_spawn_point(point) } else { self.released_point(team, unit.is_flying(), point) };
                     // targeting.SPAWNED_UNIT_ACQUIRE_DELAY: a hide's Goblins are an action's spawn, targets for enemies from
                     // their 8th frame (`delay_acquisition`). Measured on client 15.535.29 (drill_goblin_first_target.py,
                     // deploying_target_census.py): no hide Goblin was first targeted before its F + 7 (sp-form-GoblinDrill-
@@ -22924,7 +23730,7 @@ impl BattleState {
                     let acquire_delay = true;
                     #[cfg(clash_plant = "drill_hide_acquired_at_once")]
                     let acquire_delay = false; // PLANT (regression): a hide's Goblins are targets from their first frame.
-                    emissions.push((team, self.ents.team_seq[i], k as u32, PendingSpawn { team, card: d.goblin, level, pos, deploy_ms: Some(d.goblin_deploy_ms), owner: Some(r.id), stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay, first_update: false, facing: None, summon_x: None, morph_birth: false, cloned: false, action_made: false, ring_rank: 0, source: self.ents.producer(r.id.index as usize) }));
+                    emissions.push((team, self.ents.team_seq[i], k as u32, PendingSpawn { team, card: d.goblin, level, pos, deploy_ms: Some(d.goblin_deploy_ms), owner: Some(r.id), stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay, first_update: false, facing: self.child_facing_of(i, Some(d.goblin_deploy_ms)), summon_x: None, morph_birth: false, cloned: false, action_made: false, ring_rank: 0, source: self.ents.producer(r.id.index as usize) }));
                 }
                 r.wave_at = 0;
             }
@@ -23033,7 +23839,10 @@ impl BattleState {
                 }
                 // Each launch due: its spirit in flight to the side's point, from where the Furnace stands now.
                 let fwd = spell::forward_dy(r.team);
-                let at = self.ents.pos[i];
+                // spawner.EVO_FURNACE_LAUNCH_POINT = client16635_start_of_tick: from its point before this tick's move. PLANT
+                // (regression) launch_from_moved_furnace: the new arm still counts from the moved one.
+                let before = self.cfg.calib.evo_furnace_launch_point == EvoFurnaceLaunchPoint::Client16635StartOfTick && cfg!(not(clash_plant = "launch_from_moved_furnace"));
+                let at = if before { self.start_point(i).unwrap_or(self.ents.pos[i]) } else { self.ents.pos[i] };
                 for (_, right) in r.launches.iter().filter(|(t, _)| *t <= tick) {
                     let side = if *right { 1 } else { -1 };
                     let point = Vec2::new(at.x + side * fwd * f.side_x, at.y - fwd * f.back_y);
@@ -23047,14 +23856,17 @@ impl BattleState {
             for (_, point) in r.landings.iter().filter(|(t, _)| *t <= tick) {
                 let unit = cards.get(f.spirit);
                 let level = cards.spawner_level(r.card, r.level).expect("spawner level validated at deploy");
-                let pos = self.released_point(r.team, unit.is_flying(), *point);
+                // spawner.RELEASE_WATER_POINT = client16635_x_plus_1: a shot sets it down, on its own point, held inside the arena,
+                // and moves it off the water after its first update (`shot_child_land`).
+                let pos = if self.cfg.calib.wet_spawn_steps_right() { self.spawn_inset(*point) } else { self.released_point(r.team, unit.is_flying(), *point) };
                 emissions.push((r.team, r.seq, 0, PendingSpawn { team: r.team, card: f.spirit, level, pos, deploy_ms: Some(0), owner: Some(r.id), stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay: false, first_update: false, facing: None, summon_x: None, morph_birth: false, cloned: false, action_made: false, ring_rank: 0, source: self.ents.producer(r.id.index as usize) }));
             }
             r.landings.retain(|(t, _)| *t > tick);
         }
         runs.retain(|r| self.ents.is_alive(r.id) || !r.landings.is_empty());
         self.evo.furnaces = runs;
-        self.create_emissions(emissions, true);
+        let made = self.create_emissions(emissions, true);
+        self.shot_child_land(&made);
     }
 
     /// THE EVO WITCH'S INTERVAL WAVES (card.rs `WitchWaves`), right after the spawner pass: on each Evo Witch's due tick,
@@ -23137,7 +23949,8 @@ impl BattleState {
             let rate = if self.ents.stun_ms[i] > 0 { 0 } else { self.ents.buffed(&self.cfg.cards.buffs, i, Sel::SpawnSpeed, 100).max(0) };
             #[cfg(clash_plant = "witch_wave_clock_unbuffed")]
             let rate = 100;
-            *ms -= dt * rate / 100;
+            // spawner.HIT_HOLD_START: the step she still takes on the tick after the hit that holds her
+            *ms -= self.spawner_hold_lag(i).unwrap_or(dt * rate / 100);
             if *ms <= 0 {
                 *ms += sd.waves.every_ms.max(dt);
                 due.push(*w);
@@ -23171,7 +23984,8 @@ impl BattleState {
             }
             let Some(ls) = self.cfg.cards.get(self.ents.card[i]).life_state else { continue };
             let step = match self.cfg.calib.action_spawner_spawn_speed {
-                ActionSpawnSpeed::Buffed => dt * self.ents.buffed(&self.cfg.cards.buffs, i, Sel::SpawnSpeed, 100) / 100,
+                // spawner.HIT_HOLD_START: the step it still takes on the tick after the hit that holds it
+                ActionSpawnSpeed::Buffed => self.spawner_hold_lag(i).unwrap_or_else(|| dt * self.ents.buffed(&self.cfg.cards.buffs, i, Sel::SpawnSpeed, 100) / 100),
                 ActionSpawnSpeed::NotApplied => dt,
             };
             if self.ents.life_state[i] == NOT_STARTED {
@@ -23897,12 +24711,12 @@ impl BattleState {
     /// owner, its stagger and the deploy override (activated at once on a zero one),
     /// and the spatial hash is rebuilt once if anything was emitted. `first_update`: whether
     /// the units take their first update now (`first_update`; the spawner pass always, the
-    /// Goblin Hut's controller per spawner.LIFE_STATE_FIRST_UPDATE).
-    fn create_emissions(&mut self, mut emissions: Vec<(Team, u32, u32, PendingSpawn)>, first_update: bool) {
+    /// Goblin Hut's controller per spawner.LIFE_STATE_FIRST_UPDATE). Returns the units it made, in order (none when queued).
+    fn create_emissions(&mut self, mut emissions: Vec<(Team, u32, u32, PendingSpawn)>, first_update: bool) -> Vec<usize> {
         emissions.sort_by_key(|(t, seq, k, _)| (*t as u8, *seq, *k));
         if self.emission_timing() == SpawnerEmission::SpawnPhaseNextTick {
             self.spawn_queue.extend(emissions.into_iter().map(|(_, _, _, p)| p));
-            return;
+            return Vec::new();
         }
         // move_phase_immediate: the unit EXISTS in this tick's state (a live
         // Tombstone's first Skeleton is on the board on the deploy-end tick). The
@@ -23910,7 +24724,7 @@ impl BattleState {
         // the canonical (team, the spawner's team_seq, k) order rather than
         // interleaving the creations with the pass, so the order stays slot-free.
         if emissions.is_empty() {
-            return;
+            return Vec::new();
         }
         let mut fresh: Vec<usize> = Vec::new();
         for (_, _, _, p) in emissions {
@@ -23920,7 +24734,9 @@ impl BattleState {
                 CardKind::Spell => continue, // a spawner's unit is never a spell (card.rs refuses it)
             };
             self.spawn_source = p.source;
-            let Ok(id) = self.spawn_now(p.team, p.card, p.level, p.pos, kind) else { continue };
+            // spawner.SPAWN_POINT_INSET: every spawner's unit is held inside the arena, a ring's members included.
+            let at = self.spawn_inset(p.pos);
+            let Ok(id) = self.spawn_now(p.team, p.card, p.level, at, kind) else { continue };
             let i = id.index as usize;
             fresh.push(i);
             self.ents.spawned_by[i] = p.owner;
@@ -23988,6 +24804,41 @@ impl BattleState {
                 }
             }
         }
+        fresh
+    }
+
+    /// spawner.HIT_HOLD_START = client16635_one_more_step, at the end of Resolve (`phase_resolve`): `i`, whose load timer runs
+    /// once more on the next tick because a hit's hold alone reached it (entity.rs `load_hold` 3), is noted when it has a
+    /// periodic clock (EvoBoard::hold_lags, read by `spawner_hold_lag` on the next tick).
+    pub(crate) fn note_spawner_hold(&mut self, i: usize) {
+        let on = self.cfg.calib.spawner_hit_hold_start == SpawnerHitHoldStart::Client16635OneMoreStep;
+        if !on || self.ents.load_hold[i] != 3 || self.ents.stun_ms[i] <= 0 {
+            return;
+        }
+        let def = self.cfg.cards.get(self.ents.card[i]);
+        if def.spawner.is_none() && def.life_state.is_none() && def.evo.as_ref().map_or(true, |e| e.soul_drain.is_none()) {
+            return;
+        }
+        let (id, tick) = (self.ents.id_of(i), self.tick);
+        if !self.evo.hold_lags.contains(&(id, tick)) {
+            self.evo.hold_lags.push((id, tick));
+        }
+    }
+
+    /// spawner.HIT_HOLD_START = client16635_one_more_step: the step of spawner `i`'s clock on the tick after the hit that holds
+    /// it, at the SpawnSpeed of the buffs that are no full stop; None on every other tick, whose own rule then stands. Measured
+    /// on clients 16.635 and 17.456 (recorded battles): 7 of 7 waves a hit's hold of 10 ticks put back came 9 late. PLANT
+    /// (regression) wave_held_from_h1: the new arm's clock still stands from the tick after the hit.
+    fn spawner_hold_lag(&self, i: usize) -> Option<i32> {
+        if cfg!(clash_plant = "wave_held_from_h1") || self.evo.hold_lags.is_empty() {
+            return None;
+        }
+        let (id, c) = (self.ents.id_of(i), &self.cfg.calib);
+        if !self.evo.hold_lags.iter().any(|(v, t)| *v == id && *t + 1 == self.tick) {
+            return None;
+        }
+        let pct = crate::status::compose(self.ents.buffs_of(&self.cfg.cards.buffs, i).filter(|d| !buff_full_stop(d, c)), Sel::SpawnSpeed, 100);
+        Some(c.tick_ms * pct.max(0) / 100)
     }
 
     /// spawner.SPAWN_SPEED_READ = client16635_end_of_tick (`spawner_pass`, `buffed_spawn_step`), read only under
@@ -23998,7 +24849,8 @@ impl BattleState {
     /// foresight, no correction).
     fn spawn_speed_end_of_tick(&self) -> bool {
         #[cfg(not(clash_plant = "spawn_speed_read_move_phase"))]
-        let on = self.cfg.calib.spawn_speed_read == SpawnSpeedRead::Client16635EndOfTick && self.cfg.calib.buff_expiry == BuffExpiry::CeilFromNextTick;
+        let on = matches!(self.cfg.calib.spawn_speed_read, SpawnSpeedRead::Client16635EndOfTick | SpawnSpeedRead::Client16635IntervalStartOfTick)
+            && self.cfg.calib.buff_expiry == BuffExpiry::CeilFromNextTick;
         #[cfg(clash_plant = "spawn_speed_read_move_phase")]
         let on = false;
         on
@@ -24022,6 +24874,17 @@ impl BattleState {
             rates.push((e.id_of(i), pct));
         }
         step
+    }
+
+    /// spawner.SPAWN_SPEED_READ = client16635_interval_start_of_tick: the step of interval spawner `i`'s clock this tick: TICK_MS
+    /// through the buffs it carries, a slot this tick's countdown empties left out and no landing foreseen, with no
+    /// correction at Resolve; while a full-stop row or a stun holds it, as `buffed_spawn_step` has it.
+    fn interval_spawn_step(&self, i: usize) -> i32 {
+        let (e, buffs, c) = (&self.ents, &self.cfg.cards.buffs, &self.cfg.calib);
+        if e.stun_ms[i] > 0 || e.buffs_of(buffs, i).any(|d| buff_full_stop(d, c)) {
+            return c.tick_ms * e.buffed(buffs, i, Sel::SpawnSpeed, 100) / 100;
+        }
+        c.tick_ms * self.end_of_tick_spawn_pct(i, &[]) / 100
     }
 
     /// spawner.SPAWN_SPEED_READ = client16635_end_of_tick: the SpawnSpeed rows this tick will hang, foreseen before the
@@ -25601,6 +26464,12 @@ impl BattleState {
                 if defer {
                     if self.ents.stagger_ms[i] > 0 {
                         self.scratch.stagger_step.push(i);
+                        // spells.AREA_NEWBORN = client16635_unseen_until_next: the next tick's ring reads this tick's board, where
+                        // he waits still. Measured on client 16.635 (a recorded Bat done waiting on t2838, taken by an Evo
+                        // Tesla's ring for a loss on t2840).
+                        if self.ents.stagger_ms[i] <= dt {
+                            self.set_indexed_from(i);
+                        }
                     }
                 } else {
                     let was = self.ents.stagger_ms[i];
@@ -25810,6 +26679,16 @@ impl BattleState {
                     };
                     // A slot that reaches a building hidden under ground (the Vines' snare on an idle Tesla) hits it
                     // there too (`BuffSlot::reach_hidden`); every other pulse is dropped on a hidden building.
+                    // status.DAMAGE_REDUCTION_PASSES = client16635_twice_for_areas_and_buffs: the pulse goes through its carrier's
+                    // damage reduction here, and once more as it lands (`resolve`); one cut to 0 is not dealt (the reference
+                    // engine's BuffComponent; recorded on client 16.635: 5 of 5 such hits, 417 -> 354 -> 300 at 15 %). PLANT
+                    // (regression) area_reduced_once: the new arm still takes it once.
+                    let dealt = if dealt > 0 && self.cfg.calib.damage_reduction_passes == DamageReductionPasses::Client16635TwiceForAreasAndBuffs && cfg!(not(clash_plant = "area_reduced_once")) {
+                        let r = crate::combat::damage_reduction_of(&self.ents, &self.cfg.cards, &self.cfg.calib, self.tick, i);
+                        (i64::from(dealt) * i64::from(100 - r.clamp(0, 100)) / 100) as i32
+                    } else {
+                        dealt
+                    };
                     if dealt > 0 {
                         self.dmg.hits.push(Hit { target: id, amount: dealt, ignores_hide: slot.reach_hidden, own: false, shot: false });
                     }
@@ -26710,6 +27589,8 @@ impl BattleState {
             #[cfg(clash_plant = "deploy_area_effect_unread")]
             let zaps = false; // PLANT (regression): the new arm deploys the character alone, as the old one does.
             if zaps && self.cfg.cards.get(p.card).deploy_area_effect.is_some() {
+                // spells.AREA_NEWBORN = client16635_unseen_until_next: the area makes its character during the tick.
+                self.set_indexed_from(id.index as usize);
                 let at = self.ents.pos[id.index as usize];
                 let area = spell::cast(&self.cfg.cards, &self.cfg.calib, &self.cfg.arena, p.team, p.card, p.level, at, self.tick).expect("deploy area level validated at enqueue");
                 self.spells.extend(area);
@@ -27405,8 +28286,19 @@ impl BattleState {
     /// targeting.KEEP_TARGET_CAST_SEARCH = client172612006_no_search it decides no target (`phase_target_with`).
     fn keep_cast_holds(&self, i: usize) -> bool {
         self.ents.stun_ms[i] > 0
+            && !self.reroll_rides(i)
             && self.hero_units.iter().any(|u| u.casting && u.id == self.ents.id_of(i))
             && self.cfg.cards.get(self.ents.card[i]).ability.as_ref().is_some_and(|a| a.keep_target)
+    }
+
+    /// Unit `i` is a re-rolled Barbarian past its press's cast, riding its log to the landing (`reroll_hold_marks`,
+    /// spells.REROLL_HOLD_END's new arms): the ride's hold is no cast, so it takes its Target phase there as
+    /// targeting.KEEP_TARGET_CAST_SEARCH = client172612006_no_search's other casts do once they end. Measured on client 16.635
+    /// (recorded battles, 9 of 9 re-rolls): on the press + 19 a swing with a live target or none starts over and a target may
+    /// be taken, and a target lost in the cast starts its wait. PLANT (regression) reroll_ride_is_a_cast: the ride holds its
+    /// Target phase off to the landing.
+    fn reroll_rides(&self, i: usize) -> bool {
+        cfg!(not(clash_plant = "reroll_ride_is_a_cast")) && !self.warps.rerolls.is_empty() && self.reroll_hold_marks().1.contains(&i)
     }
 
     /// Unit `i` is a Hero Wizard in his cast, in the air on his flying row (`lift_pass` rebinds him in mid-cast), whose button
@@ -28807,13 +29699,15 @@ impl BattleState {
         let mut landed = false;
         // spawner.THROWN_UNIT_FIRST_UPDATE: the slots of the troopers landed in this pass.
         let mut fresh: Vec<usize> = Vec::new();
+        // Their held blows: (the trooper's slot, the blow's place in `throw_blows`).
+        let mut blows: Vec<(usize, usize)> = Vec::new();
         // combat.THROW_LANDING_BLOW = client16635_landing_plus_2: the landing blow is held to the landing tick plus
         // THROW_LANDING_BLOW_TICKS. Measured on client 16.635 (parity r99, the oracle's il-mg-16635 set: 14 of 14 landings
         // with an enemy in the blow lost it two ticks after the landing, Ice Wizards 368, a Knight, a Barbarian, Cannons
         // 370 and 371; 7089df85's Cannon 22 stood to the landing plus 1). PLANT (regression) throw_blow_on_landing: the new
         // arm still casts the blow as the trooper appears.
         #[cfg(not(clash_plant = "throw_blow_on_landing"))]
-        let late_blow = self.cfg.calib.throw_landing_blow == ThrowLandingBlow::Client16635LandingPlus2;
+        let late_blow = matches!(self.cfg.calib.throw_landing_blow, ThrowLandingBlow::Client16635LandingPlus2 | ThrowLandingBlow::Client16635WhereItStands);
         #[cfg(clash_plant = "throw_blow_on_landing")]
         let late_blow = false;
         runs.retain_mut(|r| {
@@ -28865,7 +29759,9 @@ impl BattleState {
                 return true;
             }
             let lvl = self.cfg.cards.unit_level(r.card, unit, None, r.level).expect("the throw's unit level is validated at try_new");
-            let made = if late_blow { self.spawn_with(r.team, unit, lvl, r.aim, EntityKind::Troop, false) } else { self.spawn_now(r.team, unit, lvl, r.aim, EntityKind::Troop) };
+            // spawner.SPAWN_POINT_INSET: the trooper, and its blow with it, is held inside the arena.
+            let at = self.spawn_inset(r.aim);
+            let made = if late_blow { self.spawn_with(r.team, unit, lvl, at, EntityKind::Troop, false) } else { self.spawn_now(r.team, unit, lvl, at, EntityKind::Troop) };
             if let Ok(id) = made {
                 self.ents.deploy_ms[id.index as usize] = unit_deploy_ms;
                 self.scratch.thrown.push(id);
@@ -28873,7 +29769,8 @@ impl BattleState {
                 landed = true;
                 // The blow `spawn_with` would have cast at the creation (spawner.SPAWN_AREA_OBJECT_SCOPE = every_row), held.
                 if late_blow && self.cfg.calib.spawn_area_object_scope == SpawnAreaObjectScope::EveryRow && self.cfg.cards.get(unit).spawn_area_effect.is_some() {
-                    self.throw_blows.push(ThrowBlow { due: tick + THROW_LANDING_BLOW_TICKS, team: r.team, unit, level: lvl, at: r.aim });
+                    blows.push((id.index as usize, self.throw_blows.len()));
+                    self.throw_blows.push(ThrowBlow { due: tick + THROW_LANDING_BLOW_TICKS, team: r.team, unit, level: lvl, at });
                 }
             }
             false
@@ -28905,6 +29802,17 @@ impl BattleState {
             self.scratch.walk_step = walk_step;
             self.scratch.pushed = pushed;
             self.scratch.jumped = jumped;
+        }
+        // spawner.RELEASE_WATER_POINT = client16635_x_plus_1: a thrown trooper is a shot's child (`shot_child_land`).
+        self.shot_child_land(&fresh);
+        // combat.THROW_LANDING_BLOW = client16635_landing_plus_2_where_it_stands: the held blows of this pass go where their
+        // troopers stand now. PLANT (regression) throw_blow_on_the_aim: the new arm's stay on the landing point.
+        if self.cfg.calib.throw_landing_blow == ThrowLandingBlow::Client16635WhereItStands && cfg!(not(clash_plant = "throw_blow_on_the_aim")) {
+            for (i, k) in blows {
+                if self.ents.alive[i] {
+                    self.throw_blows[k].at = self.ents.pos[i];
+                }
+            }
         }
     }
 
@@ -29799,6 +30707,9 @@ impl BattleState {
         let mut runs = std::mem::take(&mut self.evo.cages);
         let held: Vec<EntityId> = runs.iter().filter_map(|r| r.captive).collect();
         let mut moved = false;
+        // combat.CAGE_STRIKE_CLOCK = client16635_hit_speed: the blows run on a timer at the cage's hit speed
+        // (`cage_strike_step`). PLANT (regression) cage_strikes_fixed: the new arm still strikes every 20 ticks.
+        let by_speed = self.cfg.calib.cage_strike_clock == CageStrikeClock::Client16635HitSpeed && cfg!(not(clash_plant = "cage_strikes_fixed"));
         runs.retain(|r| self.ents.is_alive(r.cage));
         for r in runs.iter_mut() {
             let ci = r.cage.index as usize;
@@ -29848,6 +30759,7 @@ impl BattleState {
                     .map(|(_, _, j)| j);
                 let Some(j) = pick else { continue };
                 r.captive = Some(self.ents.id_of(j));
+                r.hit_ms = 0;
                 // It walks on for DragDelay and a tick more, then is grabbed where it stands.
                 #[cfg(not(clash_plant = "cage_grab_at_once"))]
                 let lag = cd.grab_delay_ms / dt + crate::card::CAGE_GRAB_LAG_TICKS;
@@ -29890,6 +30802,7 @@ impl BattleState {
                     r.d0 = (crate::fixed::isqrt(from.dist2(at)) / i64::from(K)) as i32;
                 }
                 self.ents.stun_ms[ti] = i32::MAX / 4;
+                r.hit_ms = if by_speed { self.cage_strike_step(ci) } else { 0 };
                 continue;
             }
             let k = (tick - r.grab) as i32;
@@ -29932,20 +30845,36 @@ impl BattleState {
             // combat.CAGE_CAPTIVE_SHOTS = client15535_before_shots_hidden_after_snap on the tick after it (a shot landing
             // on the snap tick still hits; the enemies that hold it as their target keep it through the next tick).
             #[cfg(not(clash_plant = "cage_hide_on_snap"))]
-            let hide_late = i32::from(self.cfg.calib.cage_captive_shots == CageCaptiveShots::Client15535BeforeShotsHiddenAfterSnap);
+            let hide_late = i32::from(self.cfg.calib.cage_captive_shots != CageCaptiveShots::AfterShotsHiddenOnSnap);
             #[cfg(clash_plant = "cage_hide_on_snap")]
             let hide_late = 0; // PLANT (regression): the new arm hides the captive on the snap tick, as the old one does.
+            // combat.CAGE_CAPTIVE_SHOTS = client16635_hidden_two_after_snap: through this tick's buffer, so it lands in Resolve
+            // after the hits. PLANT (regression) captive_hidden_at_snap_plus_1: the new arm still hides it before the shots.
+            let after_hits = self.cfg.calib.cage_captive_shots == CageCaptiveShots::Client16635HiddenTwoAfterSnap && cfg!(not(clash_plant = "captive_hidden_at_snap_plus_1"));
             if k == pause + steps + 1 + hide_late {
                 let h = crate::status::BuffHit::plain(c, cd.hide, i32::MAX / 4, 0);
-                land_buff(&mut self.ents, &cards, &self.cfg.calib, ti, &h);
+                if after_hits {
+                    self.effects.buffs.push(h);
+                } else {
+                    land_buff(&mut self.ents, &cards, &self.cfg.calib, ti, &h);
+                }
             }
             if self.ents.pos[ti] != np {
                 self.ents.pos[ti] = np;
                 moved = true;
             }
             let every = (cd.hit_ms / dt).max(1);
+            let strikes = if by_speed {
+                let due = r.hit_ms >= cd.hit_ms;
+                r.hit_ms = if due { 0 } else { r.hit_ms } + self.cage_strike_step(ci);
+                due
+            } else {
+                k >= every && k % every == 0
+            };
+            #[cfg(clash_plant = "cage_hits_never")]
+            let _ = strikes; // PLANT: the cage never strikes.
             #[cfg(not(clash_plant = "cage_hits_never"))]
-            if k >= every && k % every == 0 {
+            if strikes {
                 let dmg = cards.scaled(self.ents.card[ci], self.ents.level[ci], cd.damage).unwrap_or(cd.damage);
                 self.ents.hp[ti] -= dmg;
                 // A captive this hit kills frees the cage from this tick's cooldown.
@@ -29958,6 +30887,17 @@ impl BattleState {
         self.evo.cages = runs;
         if moved {
             self.hash.rebuild(&self.ents);
+        }
+    }
+
+    /// combat.CAGE_STRIKE_CLOCK = client16635_hit_speed: what an Evo Goblin Cage `ci`'s strike timer gains on this tick: a tick
+    /// at the hit speed its buffs compose to, nothing while a stun holds it.
+    fn cage_strike_step(&self, ci: usize) -> i32 {
+        let dt = self.cfg.calib.tick_ms.max(1);
+        if self.ents.stun_ms[ci] > 0 {
+            0
+        } else {
+            self.ents.buffed(&self.cfg.cards.buffs, ci, Sel::HitSpeed, dt).max(0)
         }
     }
 
@@ -31116,6 +32056,15 @@ impl BattleState {
             if early && r.moves == 1 && (!r.back || both) {
                 let h = crate::status::BuffHit::plain(r.id, w.strike.buff, w.strike.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, r.id.index as usize, &h);
+            }
+            // combat.WARP_DROPS_SHOTS = client16635_first_step: on the first step of each of his warps (its row's
+            // ResetPendingDamageAtWarp) every shot homing on him loses him and lands on nobody, so his pending damage is 0.
+            // Recorded on client 16.635: 12 of 12 warps with shots in flight (an arrow of t2762 lost him on t2765 and ended on
+            // his last point; the engine's hit him on t2783). PLANT (regression) mega_warp_keeps_shots: the new arm's shots
+            // still home on and land.
+            if r.moves == 1 && self.cfg.calib.warp_drops_shots == WarpDropsShots::Client16635FirstStep && cfg!(not(clash_plant = "mega_warp_keeps_shots")) {
+                let id = r.id;
+                self.projectiles.retain(|p| p.target != id || p.straight.is_some());
             }
         }
         self.warps.runs = runs;
@@ -32321,6 +33270,7 @@ impl BattleState {
                     #[cfg(clash_plant = "ice_bridge_never")]
                     let _ = bridge; // PLANT: no bridge; the cube still comes.
                     if tick == cube {
+                        let at = self.single_spawn_point(at); // the cube's own point, its freeze's and its block's
                         self.ice_release_cube(&r, &d, at);
                         self.warps.ices[k].phase = IcePhase::Standing { cube: None, at, born: tick, kill: tick + (d.life_ms / self.cfg.calib.tick_ms.max(1)) as u32, empty: false };
                     }
@@ -32445,7 +33395,7 @@ impl BattleState {
                     #[cfg(not(clash_plant = "ice_death_unread"))]
                     if d.on_death {
                         if let Some(j) = self.ice_pick(r.team, r.hero_at, d.marks, r.hero) {
-                            let at = self.ice_point(j, d.ahead);
+                            let at = self.single_spawn_point(self.ice_point(j, d.ahead));
                             self.ice_release_cube(&r, &d, at);
                             let kill = tick + (d.life_ms / self.cfg.calib.tick_ms.max(1)) as u32;
                             keep.push(IceRun { phase: IcePhase::Standing { cube: None, at, born: tick, kill, empty: false }, ..r });
@@ -32463,7 +33413,7 @@ impl BattleState {
                     let f = r.found.unwrap_or(tick);
                     if tick <= f + ICE_DEATH_FIND_TICKS && d.on_death {
                         if let Some(j) = self.ice_pick(r.team, r.hero_at, d.marks, r.hero) {
-                            let at = self.ice_point(j, d.ahead);
+                            let at = self.single_spawn_point(self.ice_point(j, d.ahead));
                             self.ice_release_cube(&r, &d, at);
                             let kill = tick + (d.life_ms / self.cfg.calib.tick_ms.max(1)) as u32;
                             keep.push(IceRun { phase: IcePhase::Standing { cube: None, at, born: tick, kill, empty: false }, found: None, ..r });
@@ -32619,15 +33569,24 @@ impl BattleState {
                 let dy = down(crate::formation::sin1024(theta + 90) * radius);
                 let flying = self.cfg.cards.get(sd.unit).is_flying();
                 let first = self.soul_landing(r.team, Vec2::new(r.at.x + dx * K, r.at.y + dy * K), flying);
+                // spells.SOUL_REDRAWS = client16635_five: while the point is refused and fewer than five redraws were made, it
+                // is drawn anew (client 16.635, the reference engine's CharacterSpawns.areaSpawn); the old arm redraws once and
+                // puts the copy there unchecked. PLANT (regression) soul_one_redraw: the new arm still redraws once.
                 #[cfg(not(clash_plant = "souls_never_refused"))]
-                let p = if self.soul_point_refused(first, self.cfg.cards.get(sd.unit).collision_radius) {
-                    let theta = self.client_rnd(360) as i32;
-                    let radius = self.client_rnd((sd.area_radius / K).max(1) as u32) as i32;
-                    let dx = down(crate::formation::sin1024(theta) * radius);
-                    let dy = down(crate::formation::sin1024(theta + 90) * radius);
-                    self.soul_landing(r.team, Vec2::new(r.at.x + dx * K, r.at.y + dy * K), flying)
-                } else {
-                    first
+                let p = {
+                    let redraws = if self.cfg.calib.soul_redraws == SoulRedraws::Client16635Five && cfg!(not(clash_plant = "soul_one_redraw")) { 5 } else { 1 };
+                    let unit_cr = self.cfg.cards.get(sd.unit).collision_radius;
+                    let mut p = first;
+                    let mut made = 0;
+                    while made < redraws && self.soul_point_refused(p, unit_cr) {
+                        let theta = self.client_rnd(360) as i32;
+                        let radius = self.client_rnd((sd.area_radius / K).max(1) as u32) as i32;
+                        let dx = down(crate::formation::sin1024(theta) * radius);
+                        let dy = down(crate::formation::sin1024(theta + 90) * radius);
+                        p = self.soul_landing(r.team, Vec2::new(r.at.x + dx * K, r.at.y + dy * K), flying);
+                        made += 1;
+                    }
+                    p
                 };
                 #[cfg(clash_plant = "souls_never_refused")]
                 let p = first; // PLANT (regression): the first draw stands wherever it falls.
@@ -32660,7 +33619,7 @@ impl BattleState {
     /// the rule puts them and 3 within their first frame's push (sp-champ-SkeletonKing-s0: the draw (11212, 16174)
     /// stood on (10962, 14924)).
     fn soul_landing(&self, team: Team, to: Vec2, flying: bool) -> Vec2 {
-        let q = self.scheduled_point(team, to, crate::card::SpawnOffset::Relative { x: 0, y: 0 }, true);
+        let q = self.scheduled_put(team, to, true);
         // Whatever spells.SCHEDULED_SPAWN_INVALID_POINT says: its shipped clamp_keep_water is the Graveyard's (its
         // Skeletons measured deploying on the water), his copies' landing is measured apart.
         #[cfg(not(clash_plant = "souls_axis_eject"))]
@@ -32672,7 +33631,7 @@ impl BattleState {
         } else if grid {
             self.cfg.arena.nearest_land_grid(q, team).unwrap_or(q)
         } else {
-            self.scheduled_point(team, to, crate::card::SpawnOffset::Relative { x: 0, y: 0 }, flying)
+            self.scheduled_put(team, to, flying)
         }
     }
 
@@ -32955,7 +33914,7 @@ impl BattleState {
                 if lose {
                     self.projectiles.retain(|p| p.target != r.id);
                 }
-                self.ents.pos[i] = self.scheduled_point(r.team, to, crate::card::SpawnOffset::Relative { x: 0, y: 0 }, flying);
+                self.ents.pos[i] = self.scheduled_put(r.team, to, flying); // no unit is made: no step off the water
                 self.ents.target[i] = None;
                 self.ents.target_locked[i] = false;
                 // combat.WARP_BACK_DASH_SIGHT = client16635_fresh_sight: the Boss Bandit's warp back forgets her dash's first
@@ -33068,9 +34027,14 @@ impl BattleState {
         // one, a Cannon's a nearer Knight in place of the Tesla), their attack clocks paused, not reset; the engine kept
         // the target in 65 of 65. PLANT (regression) ring_stop_buff_only: the new arm still lands the stop as a buff alone.
         #[cfg(not(clash_plant = "ring_stop_buff_only"))]
-        let ring_stuns = self.cfg.calib.ring_stop_landing == RingStopLanding::Client16635Stun;
+        let ring_stuns = matches!(self.cfg.calib.ring_stop_landing, RingStopLanding::Client16635Stun | RingStopLanding::Client16635LoadRunsOnLanding);
         #[cfg(clash_plant = "ring_stop_buff_only")]
         let ring_stuns = false;
+        // status.RING_STOP_LANDING = client16635_load_runs_on_landing: a unit the ring stops still runs its load timer on the
+        // landing tick, whose Attack phase it misses (the ring lands in the Target phase); it stands from the next. Recorded
+        // on client 16.635: 44 of 44 (a Minion Giant's 1850 and 700 where the engine's timer stood at 750). PLANT
+        // (regression) ring_stops_load_at_once: the new arm's victim still stands its load timer on the landing tick.
+        let load_runs = self.cfg.calib.ring_stop_landing == RingStopLanding::Client16635LoadRunsOnLanding && cfg!(not(clash_plant = "ring_stops_load_at_once"));
         // spells.RING_BUILDING_REACH = client16635_building_square_strict: an ordinary building is taken once the distance
         // from the ring's point to its square (half-side its collision radius) is strictly below the ring's radius, as
         // spells.SELECTOR_REACH and spells.STRIKE_REACH read a building. Measured on client 16.635 (parity r102, the
@@ -33081,6 +34045,8 @@ impl BattleState {
         let building_square = self.cfg.calib.ring_building_reach == RingBuildingReach::Client16635BuildingSquareStrict;
         #[cfg(clash_plant = "ring_building_disc")]
         let building_square = false;
+        let strict = self.cfg.calib.circles_are_strict();
+        let late_births = self.cfg.calib.area_newborn == AreaNewborn::Client16635UnseenUntilNext && cfg!(not(clash_plant = "ring_takes_newborn"));
         for r in rings.iter_mut().filter(|r| tick > r.made) {
             let d = cards.get(r.card).evo.as_ref().and_then(|v| v.ring).expect("kept above");
             let age = ((tick - r.made - 1) as i64) * (tick_ms as i64);
@@ -33096,6 +34062,13 @@ impl BattleState {
                 if !e.alive[j] || e.team[j] == r.team || e.hp[j] <= 0 || e.underground(j) || r.taken.contains(&e.id_of(j)) {
                     continue;
                 }
+                // spells.AREA_NEWBORN = client16635_unseen_until_next: the ring reads the board the last tick left: not a unit
+                // put down on this one, nor one made during the last, nor a member that waits out its stagger. Measured on
+                // client 16.635 (recorded battles): a played Minion Giant struck on its second frame, two barrels' Skeletons
+                // on their third. PLANT (regression) ring_takes_newborn: the new arm's ring still takes and marks them.
+                if late_births && (e.spawn_tick[j] >= tick || e.indexed_from.get(j).is_some_and(|&f| f >= tick) || e.stagger_ms[j] > 0) {
+                    continue;
+                }
                 if !(if e.in_air(j) { d.hits_air } else { d.hits_ground }) {
                     continue;
                 }
@@ -33106,6 +34079,8 @@ impl BattleState {
                     let (half, rad) = ((e.radius[j] / K) as i64, radius / K as i64);
                     let (qx, qy) = ((dx.abs() - half).max(0), (dy.abs() - half).max(0));
                     qx * qx + qy * qy >= rad * rad
+                } else if strict {
+                    dx * dx + dy * dy >= reach * reach
                 } else {
                     dx * dx + dy * dy > reach * reach
                 };
@@ -33125,6 +34100,9 @@ impl BattleState {
                 let full_stop = land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, j, &h);
                 if full_stop && ring_stuns {
                     land_stun(&mut self.ents, &self.cfg.cards, &self.cfg.calib, j, d.stop.time_ms, false);
+                    if load_runs {
+                        self.ents.attack_load_ms[j] = (self.ents.attack_load_ms[j] - tick_ms).max(0);
+                    }
                 }
             }
         }
@@ -33170,13 +34148,26 @@ impl BattleState {
         let cards = self.cfg.cards.clone();
         let mut runs = std::mem::take(&mut self.evo.rage_areas);
         runs.retain(|r| self.ents.is_alive(r.id));
-        for r in runs.iter_mut().filter(|r| tick >= r.from) {
+        // spells.EVO_RAGE_CLOCK = client16635_free_tick_plus_2: the clock stands on the tick a Hero Ice Wizard's dead cube lets
+        // its giant go too (WarpBoard::ice_freed), as his attack and his load timer do; a hold that runs out ends for it on
+        // its last tick. Measured on client 16.635 (recorded battles): a Giant let go at the end of t3106 made his first area
+        // on t3108, the engine's on t3107; one whose freeze ran out on t2792 made it on t2793 in both. PLANT (regression)
+        // rage_clock_runs_at_release: the new arm's clock still steps on the let-go tick.
+        let lags = self.cfg.calib.evo_rage_clock == EvoRageClock::Client16635FreeTickPlus2 && cfg!(not(clash_plant = "rage_clock_runs_at_release"));
+        for r in runs.iter_mut() {
             let i = r.id.index as usize;
             let Some(d) = cards.get(self.ents.card[i]).evo.as_ref().and_then(|v| v.rage_areas) else { continue };
-            #[cfg(not(clash_plant = "evo_rage_clock_unheld"))]
-            if self.ents.held(&cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun) {
+            let held_now = self.ents.held(&cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun);
+            let lagging = lags && self.warps.ice_freed.iter().any(|(id, t)| *t + 1 == tick && *id == r.id);
+            if tick < r.from {
                 continue;
             }
+            #[cfg(not(clash_plant = "evo_rage_clock_unheld"))]
+            if held_now || lagging {
+                continue;
+            }
+            #[cfg(clash_plant = "evo_rage_clock_unheld")]
+            let _ = lagging;
             r.left_ms -= tick_ms;
             if r.left_ms > 0 {
                 continue;
@@ -33219,16 +34210,28 @@ impl BattleState {
     /// Read off the table, not measured (Oracle request 27): whether the clock runs through his deploy, the ring after
     /// his death, a 0-damage hit's side effects (a king tower woken, a ghost's first hit).
     fn pulse_pass(&mut self) {
-        use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let (tick, tick_ms) = (self.tick, self.cfg.calib.tick_ms.max(1));
         let cards = self.cfg.cards.clone();
         let def = |card: u16| cards.get(card).evo.as_ref().and_then(|v| v.delevel_pulse);
+        let after_moves = self.pulse_after_the_moves();
         let mut clocks = std::mem::take(&mut self.evo.pulse_clocks);
         clocks.retain(|(id, _)| self.ents.is_alive(*id));
+        if after_moves {
+            let ents = &self.ents;
+            self.evo.pulse_holds.retain(|g| ents.is_alive(*g));
+        }
         for (id, left) in clocks.iter_mut() {
             let i = id.index as usize;
             let Some(d) = def(self.ents.card[i]) else { continue };
             if self.ents.held(&cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun) {
+                if after_moves && !self.evo.pulse_holds.contains(id) {
+                    self.evo.pulse_holds.push(*id);
+                }
+                continue;
+            }
+            // status.DELEVEL_PULSE_AGE = client16635_after_the_moves: a hold costs his clock one tick more, its first free one.
+            if after_moves && self.evo.pulse_holds.contains(id) {
+                self.evo.pulse_holds.retain(|g| g != id);
                 continue;
             }
             let dt = if d.hit_speed_scaled { self.ents.buffed(&cards.buffs, i, Sel::HitSpeed, tick_ms) } else { tick_ms };
@@ -33244,15 +34247,36 @@ impl BattleState {
             }
         }
         self.evo.pulse_clocks = clocks;
+        if !after_moves {
+            self.pulse_take(false);
+        }
+    }
+
+    /// status.DELEVEL_PULSE_AGE = client16635_after_the_moves in force (client 16.635: 50 of 57 pulses' takes were wrong under
+    /// the old arm, 10 of 10 after a hold right). PLANT (regression) pulse_a_tick_late: the new arm plays as the old one.
+    fn pulse_after_the_moves(&self) -> bool {
+        self.cfg.calib.delevel_pulse_age == DelevelPulseAge::Client16635AfterTheMoves && cfg!(not(clash_plant = "pulse_a_tick_late"))
+    }
+
+    /// The Evo Electro Giants' pulses' takes (`pulse_pass`): under status.DELEVEL_PULSE_AGE = client16635_after_the_moves
+    /// (`after_moves`), in the Move phase after the move pass, on the points it left, a pulse made on M being n x 50 ms old on
+    /// M + n (its radius 6000 x 50 n / 550 there); under start_of_tick, at the Target phase's start on start-of-tick points,
+    /// (n - 1) x 50 ms old.
+    fn pulse_take(&mut self, after_moves: bool) {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        let (tick, tick_ms) = (self.tick, self.cfg.calib.tick_ms.max(1));
+        let cards = self.cfg.cards.clone();
+        let def = |card: u16| cards.get(card).evo.as_ref().and_then(|v| v.delevel_pulse);
+        let older = u32::from(!after_moves);
         let mut pulses = std::mem::take(&mut self.evo.pulses);
-        pulses.retain(|r| def(r.card).is_some_and(|d| tick <= r.made || ((tick - r.made - 1) as i64) * (tick_ms as i64) <= d.life_ms as i64));
+        pulses.retain(|r| def(r.card).is_some_and(|d| tick <= r.made || ((tick - r.made - older) as i64) * (tick_ms as i64) <= d.life_ms as i64));
         let mut drops = Vec::new();
         for r in pulses.iter_mut().filter(|r| tick > r.made) {
             let d = def(r.card).expect("kept above");
             if self.ents.is_alive(r.id) {
                 r.at = self.ents.pos[r.id.index as usize];
             }
-            let age = ((tick - r.made - 1) as i64) * (tick_ms as i64);
+            let age = ((tick - r.made - older) as i64) * (tick_ms as i64);
             let radius = d.min_radius as i64 + (d.max_radius - d.min_radius) as i64 * age / d.life_ms as i64;
             for j in 0..self.ents.capacity() {
                 let e = &self.ents;
@@ -33844,9 +34868,22 @@ impl BattleState {
             let _ = per;
             0 // PLANT: a hit fills nothing.
         };
+        let (tick, start, keeps) = (self.cfg.calib.tick_ms.max(1), quest.start_delay_ms, self.quest_bar_keeps_overflow());
+        let now = self.tick;
         if let Some(q) = self.quests.iter_mut().find(|q| q.id == id && !q.stopped) {
-            q.filled_ms += per;
+            // status.QUEST_BAR = client16635_keeps_overflow: the hit's share comes in place of this tick's 50, which the
+            // Status phase before this Attack phase has added already.
+            let counted = keeps && ((now - q.born) as i32) * tick > start;
+            q.filled_ms += if counted { per - tick } else { per };
         }
+    }
+
+    /// status.QUEST_BAR = client16635_keeps_overflow in force (client 16.635, the reference engine's TimerQuest: a fill
+    /// keeps what passed the interval, a hit adds its share in place of the tick's 50, and the bar stands while its hero is
+    /// held; recorded: 7bc494ad's three fills and five levels, 24 of 24 first presses). PLANT (regression) bar_reset_at_fill:
+    /// the new arm plays as the old one.
+    fn quest_bar_keeps_overflow(&self) -> bool {
+        self.cfg.calib.quest_bar == QuestBar::Client16635KeepsOverflow && cfg!(not(clash_plant = "bar_reset_at_fill"))
     }
 
     /// THE HEROES' QUESTS (card.rs `QuestDef`, `QuestRun`), in the Status phase: each running one fills a tick's time
@@ -33866,12 +34903,16 @@ impl BattleState {
                 continue;
             };
             if !q.stopped {
-                if ((self.tick - q.born) as i32) * tick > quest.start_delay_ms {
+                // status.QUEST_BAR = client16635_keeps_overflow: the bar stands while he is held.
+                let keeps = self.quest_bar_keeps_overflow();
+                let held = keeps && self.ents.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun);
+                if ((self.tick - q.born) as i32) * tick > quest.start_delay_ms && !held {
                     q.filled_ms += tick;
                 }
                 if q.filled_ms >= quest.interval_ms {
                     q.stack = (q.stack + 1).min(levels.len() as i32 - 1);
-                    q.filled_ms = 0;
+                    // client16635_keeps_overflow: a fill takes the interval off and the rest stays.
+                    q.filled_ms = if keeps { q.filled_ms - quest.interval_ms } else { 0 };
                     q.resets += 1;
                     q.stopped = q.resets >= quest.max_resets;
                 }
@@ -39530,6 +40571,11 @@ impl BattleState {
         if !self.evo.rams.is_empty() {
             self.ram_pass();
         }
+        // THE EVO ELECTRO GIANTS' PULSES' TAKES under status.DELEVEL_PULSE_AGE = client16635_after_the_moves (`pulse_take`), on
+        // the points the move pass left.
+        if !self.evo.pulses.is_empty() && self.pulse_after_the_moves() {
+            self.pulse_take(true);
+        }
         // THE EVO INFERNO DRAGON'S COUNT (`stages_pass`): its decay and COMBAT_DISABLED.
         if !self.evo.stages.is_empty() {
             self.stages_pass();
@@ -41366,7 +42412,7 @@ impl BattleState {
         // combat.CAGE_CAPTIVE_SHOTS = client15535_before_shots_hidden_after_snap: the Evo Goblin Cages' drags and snaps
         // move their captives before the shots step (`cage_pass`), so a homing shot flies at the moved point.
         #[cfg(not(clash_plant = "cage_drag_after_shots"))]
-        let cages_first = self.cfg.calib.cage_captive_shots == CageCaptiveShots::Client15535BeforeShotsHiddenAfterSnap;
+        let cages_first = self.cfg.calib.cage_captive_shots != CageCaptiveShots::AfterShotsHiddenOnSnap;
         #[cfg(clash_plant = "cage_drag_after_shots")]
         let cages_first = false; // PLANT (regression): the new arm drags after the shots step, as the old one does.
         if cages_first && !self.evo.cages.is_empty() {
@@ -41666,8 +42712,12 @@ impl BattleState {
             // made, whatever spells.PULSING_AREA_EFFECT ships. Measured on client 15.535.29 (sp-form-AngryBarbarians-
             // evo-s0): the area made on step 4 of a spear's flight (L + 4, L its launch tick) rages its thrower from
             // L + 11, both throwers; the rage runs' probes onset on the same pulse phase.
+            // spells.EVO_RAGE_PULSES = client16635_after_the_moves: it pulses as any standing Rage area does, on its first update
+            // and every HitSpeed after it (client 16.635, recorded battles). PLANT (regression) spear_rage_from_six: the new
+            // arm's still waits one HitSpeed.
+            let at_once = self.cfg.calib.evo_rage_pulses == EvoRagePulses::Client16635AfterTheMoves && cfg!(not(clash_plant = "spear_rage_from_six"));
             #[cfg(not(clash_plant = "spear_area_pulses_at_once"))]
-            {
+            if !at_once {
                 let cards = &self.cfg.cards;
                 if cards.get(a.card).evo.as_ref().is_some_and(|e| e.spear.is_some()) {
                     if let Some(SpellShape::PulsingAreaEffect { hit_speed_ms, .. }) = cards.get(a.card).projectile_area.as_ref().map(|d| &d.shape) {
@@ -41834,9 +42884,7 @@ impl BattleState {
     fn release_fuse_end(&mut self, f: spell::FuseEnd) {
         // spawner.AREA_SPAWN_FACING = client16635_unit_forward: is this container one of an Evo Skeleton Barrel's two drops (the
         // health line's, `BarrelDef::extra`, or the death's, the form's death spawn)?
-        let evo_drop = self.cfg.cards.cards.iter().any(|c| {
-            c.evo.as_ref().and_then(|e| e.barrel.as_ref()).is_some_and(|b| b.extra.unit == f.card || c.death_spawn.is_some_and(|d| d.unit == f.card))
-        });
+        let evo_drop = self.cfg.cards.evo_barrel_drop(f.card);
         let evo_drop_facing = self.unit_forward(f.team, evo_drop);
         let cards = &self.cfg.cards;
         let bomb = cards.get(f.card);
@@ -43116,7 +44164,19 @@ impl BattleState {
         if self.cfg.calib.buff_expiry == BuffExpiry::CeilFromNextTick {
             self.tick_status_timers();
         }
+        // spawner.HIT_HOLD_START = client16635_one_more_step: the units whose hits' buffs land now, for `note_spawner_hold`.
+        let mut held: Vec<EntityId> = Vec::new();
+        if self.cfg.calib.spawner_hit_hold_start == SpawnerHitHoldStart::Client16635OneMoreStep {
+            let tick = self.tick;
+            self.evo.hold_lags.retain(|(_, t)| *t == tick);
+            held.extend(self.effects.buffs.iter().filter(|b| b.by_hit).map(|b| b.target));
+        }
         self.apply_effects();
+        for id in held {
+            if self.ents.is_alive(id) {
+                self.note_spawner_hold(id.index as usize);
+            }
+        }
         self.release_orphaned_buffs();
         self.idle_buff_pass();
         // spawner.SPAWN_SPEED_READ = client16635_end_of_tick: the clocks stepped this tick, set to the buffs they end
@@ -43740,11 +44800,19 @@ impl BattleState {
                 #[cfg(clash_plant = "mount_meets_no_hero")]
                 let _ = meets;
             }
+            // combat.WARP_DROPS_SHOTS = client16635_first_step: the hops are the client's warp (its row's ResetPendingDamageAtWarp),
+            // so on the first one every shot homing on the hero loses him and lands on nobody, as at a Hero Mega Minion's warp
+            // (`warp_pass`). Recorded on client 16.635: 3 of 3 presses with shots in flight at him (a princess tower's arrow fired
+            // five ticks before the press never landed). PLANT (regression) leap_keeps_shots: the new arm's shots still land.
+            if age == 0 && self.cfg.calib.warp_drops_shots == WarpDropsShots::Client16635FirstStep && cfg!(not(clash_plant = "leap_keeps_shots")) {
+                let id = r.id;
+                self.projectiles.retain(|q| q.target != id || q.straight.is_some());
+            }
             let to = Vec2::new(p.x, p.y + hop_y * spell::forward_dy(r.team) * crate::fixed::SUBTILE_PER_MILLITILE);
             let flying = self.ents.flying[i];
             #[cfg(not(clash_plant = "dismount_never_hops"))]
             {
-                let q = self.scheduled_point(r.team, to, crate::card::SpawnOffset::Relative { x: 0, y: 0 }, flying);
+                let q = self.scheduled_put(r.team, to, flying);
                 // transform.DISMOUNT_HOP_WATER = client15535_land_row_centre: a ground hero's hop onto the river lands on
                 // the centre of the nearest land row, its x kept (`land_row_centre`).
                 // PLANT (regression) hop_keeps_water: the new arm still keeps the point on the water.
@@ -43793,9 +44861,13 @@ impl BattleState {
     fn blow_pass(&mut self) {
         let blows = std::mem::take(&mut self.warps.blows);
         self.hash.rebuild(&self.ents);
+        // combat.DEATH_BLAST_CROWN_REACH = client16635_square_strict: a crown tower and a building by their squares, as a
+        // splash. Measured on client 16.635 (recorded battles): a Golem dying 3,048 from a princess tower and 1,633 from its
+        // square took its 359 off it. PLANT (regression) golem_blast_disc: the new arm still reaches them by the disc.
+        let square = self.cfg.calib.death_blast_crown_reach == DeathBlastCrownReach::Client16635SquareStrict && cfg!(not(clash_plant = "golem_blast_disc"));
         for b in blows {
             let from = self.dmg.hits.len();
-            combat::splash_passing(
+            combat::splash_passing_sq(
                 &self.ents,
                 &self.hash,
                 b.team,
@@ -43809,6 +44881,8 @@ impl BattleState {
                 &mut self.dmg,
                 &mut self.scratch.nb,
                 Some((self.tick, false, None)),
+                square.then_some(self.cfg.calib.crown_square_half_side),
+                square,
             );
             if !b.exclude.is_empty() {
                 let kept: Vec<_> = self.dmg.hits.drain(from..).filter(|h| !b.exclude.contains(&h.target)).collect();
@@ -44078,7 +45152,10 @@ impl BattleState {
             if age % pulse == 0 && age < rg.area_ms as u32 / tick_ms && self.ents.pos[g.index as usize].dist2(r.pos) <= reach * reach {
                 r.last_in = self.tick;
             }
-            let lapse = r.last_in + rg.buff_time_ms as u32 / tick_ms + crate::card::RAGE_GHOST_LAPSE_EXTRA_TICKS;
+            // status.RAGE_GHOST_LAPSE = client16635_six_ticks: a tick more (client 16.635: 5 of 5 ghosts out of the Rage).
+            // PLANT (regression) ghost_lapses_early: the new arm's ghost still goes on + 5.
+            let extra = if self.cfg.calib.rage_ghost_lapse == RageGhostLapse::Client16635SixTicks && cfg!(not(clash_plant = "ghost_lapses_early")) { 1 } else { 0 };
+            let lapse = r.last_in + rg.buff_time_ms as u32 / tick_ms + crate::card::RAGE_GHOST_LAPSE_EXTRA_TICKS + extra;
             #[cfg(not(clash_plant = "rage_ghost_never_killed"))]
             if age >= rg.life_ms as u32 / tick_ms || self.tick >= lapse {
                 if !self.death_queue.contains(&g) {
@@ -45534,6 +46611,97 @@ impl BattleState {
     /// radius. A point that is still not ground -- only possible when
     /// spells.SPAWNING_SPELL_WATER_RULE lets the spell land on water -- is ejected to
     /// the nearest land, so a ground unit never materialises on the river.
+    /// WHERE ONE UNIT SPAWNED ON A POINT STANDS, world subtiles: the point, or one native unit to its right when the point is
+    /// refused (`spawn_square_refused`), then held inside the arena (`spawn_inset`). For a spawn of one unit on a point of its
+    /// own alone: no squad of a played card, no ring, no unit set down by a landing shot (that one is moved off the water
+    /// instead, `shot_child_land`).
+    ///
+    /// spawner.RELEASE_WATER_POINT = client16635_x_plus_1. Measured on client 16.635 (recorded battles): 100 of 100 such births
+    /// on river water stood at the point + 1 for both sides, 86 of 86 on a bridge's cells on the point. PLANT (regression)
+    /// wet_child_unmoved: the new arm still keeps the point.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/spawn/SpawnPlacement.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (SpawnPlacement.position; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    pub(crate) fn single_spawn_point(&self, p: Vec2) -> Vec2 {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        #[cfg(not(clash_plant = "wet_child_unmoved"))]
+        let steps = self.cfg.calib.wet_spawn_steps_right();
+        #[cfg(clash_plant = "wet_child_unmoved")]
+        let steps = {
+            let _ = self.cfg.calib.wet_spawn_steps_right();
+            false
+        };
+        self.spawn_inset(if steps && self.spawn_square_refused(p) { Vec2::new(p.x + K, p.y) } else { p })
+    }
+
+    /// Whether a spawned unit may not stand on `p` (world subtiles): the square one native unit around it leaves the arena, or
+    /// one of the cells under (x - 1 .. x, y - 1 .. y) is water. No building and no other unit is looked at, and a flier is
+    /// asked the same.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/spawn/SpawnPassable.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (SpawnPassable.passable; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    fn spawn_square_refused(&self, p: Vec2) -> bool {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        let arena = &self.cfg.arena;
+        let (x, y) = (p.x.div_euclid(K), p.y.div_euclid(K));
+        let (w, h, cell) = (arena.width / K, arena.height / K, arena.cell / K);
+        if x < 1 || y < 1 || x + 1 >= w || y + 1 >= h {
+            return true;
+        }
+        let wet = |c: i32, r: i32| arena.cell_bits(c, r) & arena.bit_water != 0;
+        ((x - 1) / cell..=x / cell).any(|c| ((y - 1) / cell..=y / cell).any(|r| wet(c, r)))
+    }
+
+    /// A spawned unit's point held SPAWN_INSET_MILLI inside each edge of the arena (spawner.SPAWN_POINT_INSET =
+    /// client16635_250): every unit a spawner, an action, an area or a death makes, a ring's members included; not a played
+    /// card's squad, nor a member that slides out from the dead unit it starts on. Measured on client 16.635 (recorded
+    /// battles): 22 of 22 births beyond the line stood on it. PLANT (regression) spawn_point_uninset: the new arm leaves the
+    /// point where it fell.
+    pub(crate) fn spawn_inset(&self, p: Vec2) -> Vec2 {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        #[cfg(not(clash_plant = "spawn_point_uninset"))]
+        let on = self.cfg.calib.spawn_points_held();
+        #[cfg(clash_plant = "spawn_point_uninset")]
+        let on = {
+            let _ = self.cfg.calib.spawn_points_held();
+            false
+        };
+        if !on {
+            return p;
+        }
+        let m = SPAWN_INSET_MILLI * K;
+        Vec2::new(p.x.clamp(m, self.cfg.arena.width - m), p.y.clamp(m, self.cfg.arena.height - m))
+    }
+
+    /// The units a landing shot set down just now (`fresh`: an Evo Furnace's launched spirit, a Hero Balloon's trooper), each
+    /// after its first update, which the rule reads: a ground one is held 250 inside the arena again and, when its own cell is
+    /// water, goes to the nearest land (move16402.rs `nearest_land`, both in one). spawner.RELEASE_WATER_POINT = client16635_x_plus_1; the reference engine's rule for a
+    /// projectile's spawned character.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterSpawns.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // (CharacterSpawns.impactSpawn; Apache-2.0, see THIRD_PARTY_NOTICES.md)
+    fn shot_child_land(&mut self, fresh: &[usize]) {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        // PLANT (regression) spawn_point_uninset holds no launched spirit inside the arena here either.
+        if !self.cfg.calib.wet_spawn_steps_right() || cfg!(clash_plant = "spawn_point_uninset") {
+            return;
+        }
+        let mut moved = false;
+        for &i in fresh {
+            if !self.ents.alive[i] || self.ents.flying[i] {
+                continue;
+            }
+            let arena = &self.cfg.arena;
+            let (x, y) = (self.ents.pos[i].x / K, self.ents.pos[i].y / K);
+            let wet = |c: i32, r: i32| arena.cell_bits(c, r) & arena.bit_water != 0;
+            let (lx, ly) = move16402::nearest_land(x, y, arena.cols, arena.rows, wet);
+            if (lx, ly) != (x, y) {
+                self.ents.pos[i] = Vec2::new(lx * K, ly * K);
+                moved = true;
+            }
+        }
+        if moved {
+            self.hash.rebuild(&self.ents);
+        }
+    }
+
     /// WHERE ONE UNIT AN ACTION PUTS AT A POINT STANDS (the Evo Furnace's launched spirit, the Evo Goblin Drill's hide
     /// Goblins): on the point, or, on ground a ground unit cannot stand on, the nearest that it can. Not the formation
     /// grid a wave takes: measured on client 15.535.29, the Drill's Goblins stood 500 from its centre exactly
@@ -45572,11 +46740,21 @@ impl BattleState {
     /// Then spells.SCHEDULED_SPAWN_INVALID_POINT: the point is clamped into the arena, SCHEDULED_EDGE_MARGIN native
     /// inside each edge (measured on the x edge; the y edge is read the same way), and kept on water
     /// (clamp_keep_water), or a ground unit's point on water is put on the nearest land (clamp_then_eject_to_land).
+    ///
+    /// spawner.RELEASE_WATER_POINT = client16635_x_plus_1: a refused point steps one unit right before the clamp
+    /// (`single_spawn_point`): a Graveyard's Skeleton on the arena's back edge, a Bush's Goblin or a Hero Goblins' dummy on
+    /// the river.
     fn scheduled_point(&self, team: Team, centre: Vec2, off: crate::card::SpawnOffset, flying: bool) -> Vec2 {
+        let p = self.scheduled_offset(team, centre, off);
+        self.scheduled_put(team, if self.cfg.calib.wet_spawn_steps_right() { self.single_spawn_point(p) } else { p }, flying)
+    }
+
+    /// `scheduled_point`'s point before the arena is asked: the centre and the entry's offset.
+    fn scheduled_offset(&self, team: Team, centre: Vec2, off: crate::card::SpawnOffset) -> Vec2 {
         use crate::card::SpawnOffset;
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let arena = &self.cfg.arena;
-        let p = match off {
+        match off {
             SpawnOffset::MirroredToWall { dx, dy } => {
                 #[cfg(not(clash_plant = "nearer_wall_unmirrored"))]
                 let s = if centre.x / K > arena.width / K / 2 { -1 } else { 1 };
@@ -45609,7 +46787,14 @@ impl BattleState {
                 };
                 Vec2::new(centre.x + wx * K, centre.y + wy * K)
             }
-        };
+        }
+    }
+
+    /// `scheduled_point`'s last step (spells.SCHEDULED_SPAWN_INVALID_POINT): `p` clamped into the arena and, under
+    /// clamp_then_eject_to_land, a ground unit's put on land.
+    fn scheduled_put(&self, team: Team, p: Vec2, flying: bool) -> Vec2 {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        let arena = &self.cfg.arena;
         let m = SCHEDULED_EDGE_MARGIN * K;
         let q = Vec2::new(p.x.clamp(m, arena.width - m), p.y.clamp(m, arena.height - m));
         match self.cfg.calib.scheduled_spawn_invalid_point {
@@ -45655,11 +46840,12 @@ impl BattleState {
     /// spawner.ICE_RELEASE_SPAWNER = client16635_held_next_tick (`spawner_pass`), read where WarpBoard::ice_freed is
     /// written (status.ICE_RELEASE_ATTACK's or status.ICE_RELEASE_TARGET's new arm). Measured on client 16.635 (parity
     /// r100, the oracle's il-mg-16635 set: 3 of 3 base-Witch waves after a cube's hold before their first divergences, and
-    /// a Night Witch's after one, a tick later than the engine's). PLANT (regression) ice_release_spawner_runs: the new
-    /// arm's let-go spawner still steps on the let-go tick.
+    /// a Night Witch's after one, a tick later than the engine's). Under client16635_rows_held a Spawn* row's clock alone
+    /// (`spawner_pass`). PLANT (regression) ice_release_spawner_runs: the new arm's let-go spawner still steps on the let-go
+    /// tick.
     fn ice_spawner_next(&self) -> bool {
         #[cfg(not(clash_plant = "ice_release_spawner_runs"))]
-        let on = self.cfg.calib.ice_release_spawner == IceReleaseSpawner::Client16635HeldNextTick && (self.ice_attack_next() || self.ice_target_next());
+        let on = self.cfg.calib.ice_release_spawner != IceReleaseSpawner::Runs && (self.ice_attack_next() || self.ice_target_next());
         #[cfg(clash_plant = "ice_release_spawner_runs")]
         let on = false;
         on
@@ -45773,6 +46959,16 @@ impl BattleState {
             false
         };
         on.then(|| Vec2::new(0, crate::spell::forward_dy(team)))
+    }
+
+    /// spawner.DEPLOYING_CHILD_FACING = client16635_parents: the birth facing of a unit that unit `parent` makes with a deploy
+    /// time of the spawn's own (`deploy_ms`, the action's or the death spawn's row's; None or 0 when it sets none): `parent`'s
+    /// as it faces now; None (its side's forward) otherwise. Measured on client 16.635 (recorded battles): 261 of 261 Furnace
+    /// spirits, 20 of 20 Goblin Cage's Brawlers, 4 of 4 hide Goblins. PLANT (regression) spirit_faces_forward: the new arm's
+    /// child still faces its side's forward.
+    pub(crate) fn child_facing_of(&self, parent: usize, deploy_ms: Option<i32>) -> Option<Vec2> {
+        let on = self.cfg.calib.deploying_child_facing == DeployingChildFacing::Client16635Parents && cfg!(not(clash_plant = "spirit_faces_forward"));
+        (on && deploy_ms.is_some_and(|d| d > 0)).then(|| self.ents.facing[parent]).filter(|f| *f != Vec2::default())
     }
 
     /// spawner.EVO_BARREL_EXTRA_AT_DEATH = client16635_with_death_drop: the line container a dying Evo Skeleton Barrel `i` (its
@@ -45958,7 +47154,7 @@ impl BattleState {
     /// (regression) release_water_to_bank: the new arm still puts the three on land.
     fn releases_keep_water(&self) -> bool {
         #[cfg(not(clash_plant = "release_water_to_bank"))]
-        let on = self.cfg.calib.release_water_point == ReleaseWaterPoint::Client16635KeptOnWater;
+        let on = matches!(self.cfg.calib.release_water_point, ReleaseWaterPoint::Client16635KeptOnWater | ReleaseWaterPoint::Client16635XPlus1);
         #[cfg(clash_plant = "release_water_to_bank")]
         let on = false;
         on
@@ -46438,11 +47634,15 @@ impl BattleState {
             }
         };
         let calib = &self.cfg.calib;
+        // formation.MIRROR_STAGGER = client16635_none: the units of a Mirror's play all end their deploy together, with no
+        // stagger (client 16.635: six Goblins free on one tick, two Wall Breakers; played by hand 57 of 57 Goblin Gangs are
+        // staggered). PLANT (regression) mirror_staggers: the new arm's Mirror still staggers its units.
+        let mirror_none = self.scratch.mirror_play && calib.mirror_stagger == MirrorStagger::Client16635None && cfg!(not(clash_plant = "mirror_staggers"));
         let stagger = |k: i32| match calib.formation_deploy_stagger {
-            DeployStagger::Client16402 => {
+            DeployStagger::Client16402 if !mirror_none => {
                 crate::formation::stagger_ms(k, n, fd.summon_deploy_delay_ms, fd.summon_deploy_delay_second_ms, card.kind == CardKind::Building)
             }
-            DeployStagger::None => 0,
+            DeployStagger::Client16402 | DeployStagger::None => 0,
         };
         // targeting.FIRST_TOWER_PICK = client_spawn_lane: a member of a troop card that deploys two or more units
         // carries the deploy point's x, which its lane is flipped against when it is created (`summon_lane_flip`).
@@ -49178,7 +50378,9 @@ impl BattleState {
             let record = if evolved { play.in_slot } else { record };
             p.last_played = Some(record);
         }
+        self.scratch.mirror_play = mirror;
         self.enqueue(team, play.card, play.level, pos);
+        self.scratch.mirror_play = false;
         Ok(pos)
     }
 
@@ -49243,8 +50445,18 @@ impl BattleState {
         if !mirror {
             p.last_played = Some(if evolved { play.in_slot } else { play.card });
         }
+        self.scratch.mirror_play = mirror;
         self.enqueue(team, play.card, play.level, pos);
+        self.scratch.mirror_play = false;
         Ok(pos)
+    }
+
+    /// A MIRROR'S COPY PUT DOWN BY A SCENARIO (formation.MIRROR_STAGGER): `spawn_unit`, `spawn_unit_resolved` or
+    /// `spawn_unit_tapped` called between `scenario_mirror_play(true)` and `scenario_mirror_play(false)` queue their units as
+    /// a Mirror's play's (`Scratch::mirror_play`), as `deploy_slot` does for a Mirror in hand. A replay's Mirror rows, which
+    /// play the copied card through those calls, take it. Not state: a scenario sets it around one call.
+    pub fn scenario_mirror_play(&mut self, on: bool) {
+        self.scratch.mirror_play = on;
     }
 
     /// Scenario/test API: place a card's units ignoring hand, elixir and deploy
@@ -50812,6 +52024,11 @@ impl BattleState {
                     h.u32(0x4154_4652);
                     h.u32(f);
                 }
+                // spells.AREA_NEWBORN = client16635_unseen_until_next: the units the next tick's rings pass over, only while an
+                // Evo Tesla's ring stands.
+                if !self.evo.rings.is_empty() && e.indexed_from.get(i).is_some_and(|&f| f >= self.tick) {
+                    h.u32(0x494e_4458);
+                }
                 // targeting.SPAWNED_UNIT_ACQUIRE_DELAY: only while the delay can still refuse a
                 // scan (`acquire_delayed` from the next tick on), so a battle with none -- every
                 // battle under the old arm, `none` -- hashes as it did before the column, and a
@@ -51221,7 +52438,7 @@ impl BattleState {
                         h.u32(7);
                         h.vec(*pos);
                     }
-                    spell::SpellMotion::CaptureRoll { pos, travelled, age, captives, struck, pending } => {
+                    spell::SpellMotion::CaptureRoll { pos, travelled, age, captives, struck, pending, claimed, lengths } => {
                         h.u32(9);
                         h.vec(*pos);
                         h.i32(*travelled);
@@ -51231,6 +52448,9 @@ impl BattleState {
                             h.id(c.id);
                             h.i32(c.d0);
                             h.bool(c.joined);
+                            if c.at != crate::card::CAPTURE_DELAY_TICKS {
+                                h.u32(c.at);
+                            }
                         }
                         if !struck.is_empty() {
                             h.u32(struck.len() as u32);
@@ -51243,6 +52463,18 @@ impl BattleState {
                             for p in pending {
                                 h.id(p.target);
                                 h.i32(p.amount);
+                            }
+                        }
+                        if !claimed.is_empty() {
+                            h.u32(claimed.len() as u32);
+                            for id in claimed {
+                                h.id(*id);
+                            }
+                        }
+                        if !lengths.is_empty() {
+                            h.u32(lengths.len() as u32);
+                            for l in lengths {
+                                h.i32(*l);
                             }
                         }
                     }
@@ -52195,6 +53427,10 @@ impl BattleState {
                     h.i32(r.from.x);
                     h.i32(r.from.y);
                     h.u32(r.free_at);
+                    if r.hit_ms != 0 {
+                        h.u32(0x4348_4954);
+                        h.u32(r.hit_ms as u32);
+                    }
                 }
             }
             // The Evo Goblin Cages' freed captives in their hold, only when there are some.
@@ -52366,6 +53602,23 @@ impl BattleState {
                 for (g, from) in &b.spawn_gates {
                     h.id(*g);
                     h.u32(*from);
+                }
+            }
+            // spawner.HIT_HOLD_START = client16635_one_more_step: the spawners a hit has just held, only when there are some.
+            if !b.hold_lags.is_empty() {
+                h.u32(0x484c_4147);
+                h.u32(b.hold_lags.len() as u32);
+                for (g, t) in &b.hold_lags {
+                    h.id(*g);
+                    h.u32(*t);
+                }
+            }
+            // status.DELEVEL_PULSE_AGE = client16635_after_the_moves: the Evo Electro Giants just held, only when there are some.
+            if !b.pulse_holds.is_empty() {
+                h.u32(0x5048_4f4c);
+                h.u32(b.pulse_holds.len() as u32);
+                for g in &b.pulse_holds {
+                    h.id(*g);
                 }
             }
             // spawner.EVO_WITCH_WAVE_SPAWN_SPEED = client16635_buffed: the Evo Witches' ms clocks, only when there are some.
@@ -54419,6 +55672,21 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, spells.CATCH_GROUND_ONSET (RoyaleSim 0.1.72): Calib gained catch_ground_onset (serde default the old arm,
 ///    catch_tick), no new state (a caught flier's descent is Entities ground_onset_ms), so a blob saved before it plays on as
 ///    it did. migrate_v3 runs a migrated battle at the old arm.
+///
+/// 20, unchanged, spawn points, spawn clocks and areas of client 16.635 (RoyaleSim 0.1.73): Calib gained
+///    spawn_point_inset, spawner_hit_hold_start, wind_end, wind_box, evo_barrel_blow_tick, deploying_child_facing,
+///    cage_strike_clock, evo_rage_pulses, evo_rage_clock, area_newborn, circle_reach, death_blast_crown_reach and
+///    evo_furnace_launch_point (serde defaults the old arms); spawner.RELEASE_WATER_POINT, spawner.SPAWN_SPEED_READ,
+///    spawner.ICE_RELEASE_SPAWNER, combat.CAGE_CAPTIVE_SHOTS and combat.THROW_LANDING_BLOW an arm each. EvoBoard gained
+///    hold_lags (serde default empty, skipped when empty, hashed only when not empty). CageRun gained hit_ms (serde default
+///    0, hashed only when not 0). Entities gained
+///    indexed_from (serde default empty, skipped when empty, hashed only while an Evo Tesla's ring stands). A blob saved
+///    before these keeps its arms and an empty list. Then Calib gained capture_drag, capture_release_spread,
+///    capture_on_strike, rage_ghost_lapse, ghost_pair_hide, mirror_stagger, soul_redraws, quest_bar, selector_tie_break,
+///    ram_push_foot, warp_drops_shots, damage_reduction_passes and delevel_pulse_age (serde defaults the old arms),
+///    status.RING_STOP_LANDING an arm; EvoBoard gained pulse_holds (serde default empty, skipped when empty, hashed only when
+///    not empty); SpellMotion::CaptureRoll gained claimed and lengths (serde default empty, skipped and hashed only when not
+///    empty) and Captive gained at (serde default the second tick, skipped and hashed only when another).
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
 mod push_model_serde {
@@ -54948,6 +56216,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     let mut old_table = Calib::shipped();
     old_table.card_table = card_table_default();
     old_table.older_tables_keep_their_arms();
+    old_table.older_tables_keep_their_area_arms();
     let mut shipped = serde_json::to_value(old_table).map_err(|e| e.to_string())?;
     let sh = shipped.as_object_mut().expect("Calib serializes to an object");
     sh.insert("projectile_speed_to_subtiles_per_tick".into(), troop_speed);
@@ -55596,6 +56865,31 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("squad_member_cast".into(), serde_json::to_value(squad_member_cast_default()).map_err(|e| e.to_string())?);
     sh.insert("siege_entry_pick".into(), serde_json::to_value(siege_entry_pick_default()).map_err(|e| e.to_string())?);
     sh.insert("damage_multiplier_last_tick".into(), serde_json::to_value(damage_multiplier_last_tick_default()).map_err(|e| e.to_string())?);
+    sh.insert("death_blast_crown_reach".into(), serde_json::to_value(death_blast_crown_reach_default()).map_err(|e| e.to_string())?);
+    sh.insert("evo_rage_pulses".into(), serde_json::to_value(evo_rage_pulses_default()).map_err(|e| e.to_string())?);
+    sh.insert("evo_rage_clock".into(), serde_json::to_value(evo_rage_clock_default()).map_err(|e| e.to_string())?);
+    sh.insert("area_newborn".into(), serde_json::to_value(area_newborn_default()).map_err(|e| e.to_string())?);
+    sh.insert("circle_reach".into(), serde_json::to_value(circle_reach_default()).map_err(|e| e.to_string())?);
+    sh.insert("deploying_child_facing".into(), serde_json::to_value(deploying_child_facing_default()).map_err(|e| e.to_string())?);
+    sh.insert("evo_barrel_blow_tick".into(), serde_json::to_value(evo_barrel_blow_tick_default()).map_err(|e| e.to_string())?);
+    sh.insert("capture_drag".into(), serde_json::to_value(capture_drag_default()).map_err(|e| e.to_string())?);
+    sh.insert("capture_release_spread".into(), serde_json::to_value(capture_release_spread_default()).map_err(|e| e.to_string())?);
+    sh.insert("capture_on_strike".into(), serde_json::to_value(capture_on_strike_default()).map_err(|e| e.to_string())?);
+    sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
+    sh.insert("delevel_pulse_age".into(), serde_json::to_value(delevel_pulse_age_default()).map_err(|e| e.to_string())?);
+    sh.insert("damage_reduction_passes".into(), serde_json::to_value(damage_reduction_passes_default()).map_err(|e| e.to_string())?);
+    sh.insert("warp_drops_shots".into(), serde_json::to_value(warp_drops_shots_default()).map_err(|e| e.to_string())?);
+    sh.insert("ram_push_foot".into(), serde_json::to_value(ram_push_foot_default()).map_err(|e| e.to_string())?);
+    sh.insert("selector_tie_break".into(), serde_json::to_value(selector_tie_break_default()).map_err(|e| e.to_string())?);
+    sh.insert("quest_bar".into(), serde_json::to_value(quest_bar_default()).map_err(|e| e.to_string())?);
+    sh.insert("soul_redraws".into(), serde_json::to_value(soul_redraws_default()).map_err(|e| e.to_string())?);
+    sh.insert("mirror_stagger".into(), serde_json::to_value(mirror_stagger_default()).map_err(|e| e.to_string())?);
+    sh.insert("ghost_pair_hide".into(), serde_json::to_value(ghost_pair_hide_default()).map_err(|e| e.to_string())?);
+    sh.insert("rage_ghost_lapse".into(), serde_json::to_value(rage_ghost_lapse_default()).map_err(|e| e.to_string())?);
+    sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
+    sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);
+    sh.insert("spawn_point_inset".into(), serde_json::to_value(spawn_point_inset_default()).map_err(|e| e.to_string())?);
+    sh.insert("evo_furnace_launch_point".into(), serde_json::to_value(evo_furnace_launch_point_default()).map_err(|e| e.to_string())?);
     sh.insert("surge_end_without_recovery".into(), serde_json::to_value(surge_end_without_recovery_default()).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_PHASE: a format-3 battle ran its old arm.
     sh.insert("level_set_phase".into(), serde_json::to_value(LevelSetPhase::StatusPhase).map_err(|e| e.to_string())?);
@@ -55674,6 +56968,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dash_stand_knock".into(), serde_json::to_value(DashStandKnock::StandEnds).map_err(|e| e.to_string())?);
     // combat.CAGE_CAPTIVE_DRAG: a format-3 battle ran its old arm.
     sh.insert("cage_captive_drag".into(), serde_json::to_value(CageCaptiveDrag::PinnedFittedShares).map_err(|e| e.to_string())?);
+    sh.insert("cage_strike_clock".into(), serde_json::to_value(cage_strike_clock_default()).map_err(|e| e.to_string())?);
     // status.LEVEL_SET_HEAL_ORDER: a format-3 battle ran its old arm.
     sh.insert("level_set_heal_order".into(), serde_json::to_value(LevelSetHealOrder::HealThenRescale).map_err(|e| e.to_string())?);
     // spells.BARRAGE_DROP_LAG: a format-3 battle ran its old arm (and its table has no dropped bomb).
@@ -56197,7 +57492,7 @@ impl BattleState {
         {
             return Err("snapshot entity tables are inconsistent".into());
         }
-        let hash = SpatialHash::new(arena.width, arena.height, snap.bucket_subtiles);
+        let hash = SpatialHash::new(arena.width, arena.height, snap.bucket_subtiles).with_strict_circles(snap.calib.circles_are_strict());
         let cfg = BattleConfig {
             calib: snap.calib,
             arena,

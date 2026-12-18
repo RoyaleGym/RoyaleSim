@@ -20,6 +20,7 @@
 //!   - level_set_on_trigger -> `the_press_sets_it_one_level_up_and_heals_30_percent_of_what_it_misses_on_p_plus_4` red;
 //!   - level_set_heals_after -> `the_heal_comes_before_the_level_as_six_scenes_measure` red;
 //!   - quest_hits_unread -> `each_hit_fills_8_seconds_of_its_bar` red;
+//!   - bar_reset_at_fill -> `under_client16635_a_fill_keeps_what_passed_the_bar` red;
 //!   - keep_target_cast_resets -> `its_cast_keeps_its_target_and_freezes_its_swing` red;
 //!   - levels_past_count_refused -> `a_level_up_climbs_the_ladder_past_the_last_level` red.
 //!
@@ -216,6 +217,91 @@ fn each_hit_fills_8_seconds_of_its_bar() {
         step(&mut s, hero, &reds);
     }
     assert_eq!(s.entity(hero).expect("the hero").level, 13, "a stack of 1: two levels");
+}
+
+/// The Golem scene of `each_hit_fills_8_seconds_of_its_bar` on the calibration of `cfg`: the steps (from the hero's
+/// creation) its blows landed on over `ticks` steps, and, pressed after step `press` when given, the levels the press
+/// gained.
+fn golem_run(cfg: BattleConfig, ticks: usize, press: Option<usize>) -> (Vec<usize>, i32) {
+    let mut s = {
+        let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
+        let mut cfg = cfg;
+        cfg.decks = [deck.clone(), deck];
+        cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
+        cfg.card_level = [11, 11];
+        cfg.tower_level = [11, 11];
+        let mut s = BattleState::try_new(7, cfg).unwrap_or_else(|e| panic!("the deck does not load: {e}"));
+        let lockout = s.config().calib.deploy_lockout_ticks as u32;
+        s.scenario_set_tick(lockout);
+        s.scenario_set_elixir_milli(Team::Blue, 10_000);
+        s
+    };
+    blue_towers_down(&mut s);
+    s.spawn_unit(Team::Blue, "MiniPekka_hero", n(AT.0, AT.1), None).expect("the hero");
+    s.spawn_unit_resolved(Team::Red, "Golem", n(9500, 13300), None).expect("the Golem");
+    s.tick();
+    let hero = find_live(&s, Team::Blue, "MiniPekka_hero")[0].id;
+    let golem = s.entities().find(|e| e.team == Team::Red && e.card == "Golem").expect("the Golem");
+    let reds = vec![(golem.id, (9500, 13300), golem.max_hp)];
+    let mut hits = Vec::new();
+    for k in 1..=ticks {
+        let top = s.entity(hero).expect("the hero").max_hp;
+        assert!(s.debug_set_hp(hero, top));
+        if step(&mut s, hero, &reds)[0] > 300 {
+            hits.push(k);
+        }
+        if press == Some(k) {
+            s.press_ability_button(Team::Blue, 0).expect("the press");
+            for _ in 0..6 {
+                step(&mut s, hero, &reds);
+            }
+            return (hits, s.entity(hero).expect("the hero").level - 11);
+        }
+    }
+    (hits, 0)
+}
+
+/// THE QUEST BAR'S LAW, written apart from the engine: the levels a press after step `press` gains, the blows on `hits`
+/// (steps from the hero's creation). From step 21 each step adds 50 in its Status phase; a blow adds 8000 in its Attack
+/// phase after it, under client16635_keeps_overflow in place of that step's 50; a full bar (22000, read in the Status
+/// phase) raises the stack, emptied (reset_at_fill) or less 22000 (keeps_overflow); three fills at most. Gains 1, 2, 3, 5.
+fn bar_gain(hits: &[usize], press: usize, keeps: bool) -> i32 {
+    let (mut bar, mut stack) = (0, 0);
+    for k in 1..=press {
+        if stack < 3 {
+            if k >= 21 {
+                bar += 50;
+            }
+            if bar >= 22_000 {
+                stack += 1;
+                bar = if keeps { bar - 22_000 } else { 0 };
+            }
+            if hits.contains(&k) {
+                bar += if keeps && k >= 21 { 7_950 } else { 8_000 };
+            }
+        }
+    }
+    [1, 2, 3, 5][stack]
+}
+
+/// status.QUEST_BAR = client16635_keeps_overflow (client 16.635, the reference engine's TimerQuest: a recorded hero's three
+/// fills and five levels where the engine's emptied bar gave three): at a press where the two laws part, on ticks where
+/// each stands for three steps either side, the 16.635 table gains what the bar that keeps its overflow gives, and the
+/// 15.535.29 table, where the arm of before plays, what the emptied bar gives. Plant: bar_reset_at_fill.
+#[test]
+fn under_client16635_a_fill_keeps_what_passed_the_bar() {
+    let mut cfg = config();
+    under_16635(&mut cfg);
+    assert_eq!(cfg.calib.quest_bar, royalesim::state::QuestBar::Client16635KeepsOverflow, "shipped");
+    let (hits, _) = golem_run(cfg.clone(), 400, None);
+    assert!(hits.len() >= 8, "the hero's blows on the Golem: {hits:?}");
+    let stable = |k: usize, keeps: bool| (k - 3..=k + 3).all(|j| bar_gain(&hits, j, keeps) == bar_gain(&hits, k, keeps));
+    let press = (30..390).find(|&k| bar_gain(&hits, k, true) != bar_gain(&hits, k, false) && stable(k, true) && stable(k, false)).expect("a press where the two laws part");
+    let (new_hits, new) = golem_run(cfg, 400, Some(press));
+    let (old_hits, old) = golem_run(config(), 400, Some(press));
+    assert_eq!((&new_hits[..], &old_hits[..]), (&hits[..new_hits.len()], &hits[..old_hits.len()]), "the same blows in every run");
+    assert_eq!(new, bar_gain(&hits, press, true), "client16635_keeps_overflow, pressed after step {press}, blows {hits:?}");
+    assert_eq!(old, bar_gain(&hits, press, false), "reset_at_fill, pressed after step {press}");
 }
 
 /// A Golem in its reach, held and topped up; pressed mid-swing, it keeps its target, and its attack progress and load

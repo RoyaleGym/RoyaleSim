@@ -1728,6 +1728,7 @@ fn tomb_clock(arm: SpawnSpeedRead, kill_at: Option<u32>, horizon: u32) -> (Vec<(
     let cfg = with_calib(|c| {
         c.spawn_spawner_spawn_speed = royalesim::state::SpawnSpawnerSpawnSpeed::Buffed;
         c.spawn_speed_read = arm;
+        c.card_table = royalesim::state::CardTable::Client160635007Nov03; // tests/common `under_16635`
     });
     assert_eq!(cfg.calib.buff_expiry, BuffExpiry::CeilFromNextTick, "the scene: the new arm reads under ceil_from_next_tick");
     let mut s = bare(cfg);
@@ -1878,12 +1879,11 @@ fn under_client16635_end_of_tick_a_shot_slow_on_the_release_tick_holds_the_relea
     assert!(!held.is_empty(), "the scene drifted: no put-down tick's first hit landed on a release tick (widen the sweep?)");
 }
 
-/// Since parity r100 for clients 16.402 and 16.635 (move_phase before it; client 15.535.29 keeps move_phase).
+/// client16635_interval_start_of_tick ships (RoyaleSim 0.1.73): a Spawn* row's clock, the Tombstone's of the tests above, reads
+/// as under client16635_end_of_tick; an interval action's is tests/spawner_clocks.rs's.
 #[test]
-fn the_shipped_arm_is_client16635_end_of_tick() {
-    assert_eq!(
-        royalesim::state::Calib::shipped().spawn_speed_read,
-        royalesim::state::SpawnSpeedRead::Client16635EndOfTick
-    );
-    assert_eq!(config().calib.spawn_speed_read, royalesim::state::SpawnSpeedRead::Client16635EndOfTick);
+fn the_shipped_arm_is_client16635_interval_start_of_tick() {
+    assert_eq!(config().calib.spawn_speed_read, SpawnSpeedRead::Client16635IntervalStartOfTick);
+    let horizon = 260;
+    assert_eq!(tomb_clock(SpawnSpeedRead::Client16635IntervalStartOfTick, Some(100), horizon), tomb_clock(SpawnSpeedRead::Client16635EndOfTick, Some(100), horizon));
 }

@@ -10,6 +10,7 @@
 //! evo_furnace`):
 //!   - furnace_quick_never -> `an_attack_starts_its_quick_spawn_22_ticks_on_then_every_47_and_48` red;
 //!   - furnace_normal_spawn_unpaused -> `walking_its_spawns_come_110_then_100_ticks_apart` red;
+//!   - launch_from_moved_furnace -> `a_walking_furnaces_spirit_is_launched_from_its_point_before_the_move` red;
 //!   - furnace_quick_never_stops -> `a_walk_of_20_ticks_ends_its_quick_spawn` red (three spirits after the walk).
 #![allow(unexpected_cfgs)]
 mod common;
@@ -170,4 +171,67 @@ fn a_walk_of_20_ticks_ends_its_quick_spawn() {
     }
     assert!(walked >= 20, "the Furnace walked {walked} ticks after the kill");
     assert!(after.len() <= 1, "spirits after the walk (ticks from the kill), quick ones among them: {quick:?} then {after:?}");
+}
+
+/// Launched spirits' points (millitiles) on their first frames, each with the Furnace's step on the launch's tick, 10 before it,
+/// under spawner.EVO_FURNACE_LAUNCH_POINT = `arm`: the form attacks a red Knight that is killed `kill` ticks into the attack
+/// and walks on.
+fn walking_launches(arm: royalesim::state::EvoFurnaceLaunchPoint, kill: usize) -> Vec<((i32, i32), i32)> {
+    let mut cfg: BattleConfig = config();
+    cfg.decks = [vec!["FirespiritHut".into(), "Knight".into()], vec!["Knight".into()]];
+    cfg.forms = [vec![1, 0], Vec::new()];
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    cfg.calib.evo_furnace_launch_point = arm;
+    under_16635(&mut cfg);
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    s.spawn_unit(Team::Blue, "FirespiritHut_EV1", n(9000, 8000), None).expect("the Furnace");
+    s.tick();
+    let f = find_live(&s, Team::Blue, "FirespiritHut_EV1")[0].id;
+    let kat = n(9000, 14500);
+    let k = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("a red Knight");
+    let (mut seen, mut start, mut ys, mut out): (Vec<EntityId>, Option<usize>, Vec<i32>, Vec<_>) = (Vec::new(), None, Vec::new(), Vec::new());
+    for t in 0..220usize {
+        if let Some(top) = s.entity(k).map(|e| e.max_hp) {
+            let hp = if start.is_some_and(|st| t >= st + kill) { 0 } else { top };
+            assert!(s.debug_set_pos(k, kat) && s.debug_set_hp(k, hp));
+        }
+        s.tick();
+        let e = s.entity(f).expect("the Furnace");
+        ys.push(e.pos.y / K);
+        if start.is_none() && e.attack_phase != AttackPhase::Idle {
+            start = Some(t);
+        }
+        let fy = e.pos.y / K;
+        for b in fresh(&s, f, &mut seen) {
+            if b.1 < fy {
+                out.push((b, ys[t - 10] - ys[t - 11]));
+            }
+        }
+    }
+    out
+}
+
+/// spawner.EVO_FURNACE_LAUNCH_POINT = client16635_start_of_tick (client 16.635, recorded battles): the spirit a walking Furnace
+/// launches comes down one of its steps short of where the old arm puts it, a standing one's on one point under both. Plant:
+/// launch_from_moved_furnace.
+#[test]
+fn a_walking_furnaces_spirit_is_launched_from_its_point_before_the_move() {
+    use royalesim::state::EvoFurnaceLaunchPoint::{AfterTheMove, Client16635StartOfTick};
+    let mut walked = 0;
+    for kill in (3..60).step_by(3) {
+        let (new, old) = (walking_launches(Client16635StartOfTick, kill), walking_launches(AfterTheMove, kill));
+        for (a, b) in new.iter().zip(&old) {
+            assert_eq!(a.1, b.1, "the Furnace's step on the launch's tick");
+            if a.1 > 30 {
+                // the points apart by that step; the two spirits' own first steps may differ, by a few or in whole
+                walked += usize::from((b.0 .1 - a.0 .1 - a.1).abs() <= 15);
+                break; // the battles part on it
+            }
+            assert_eq!(a.0, b.0, "killed at {kill}: launched by a standing Furnace");
+        }
+    }
+    assert!(walked > 0, "no spirit of a walking Furnace came down one of its steps apart");
+    assert_eq!(config().calib.evo_furnace_launch_point, Client16635StartOfTick, "shipped");
 }

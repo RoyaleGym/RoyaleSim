@@ -17,7 +17,8 @@
 //! alone, and the King's rage is another index; on the 17.456 table the ghost walks at its own speed inside his Rage too.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
-//! evo_lumberjack`): rage_ghost_never, rage_ghost_never_killed, ghost_ignore_buffs_unread, ignored_buff_merges_by_value
+//! evo_lumberjack`): ghost_lapses_early (`under_client16635_its_ghost_out_of_the_rage_goes_a_tick_later` red), rage_ghost_never,
+//! rage_ghost_never_killed, ghost_ignore_buffs_unread, ignored_buff_merges_by_value
 //! (`its_form_loads_on_the_16635_and_17456_tables_its_ghost_ignoring_the_rage_alone` and
 //! `on_the_17456_table_its_ghost_walks_at_its_own_speed_inside_his_rage` go red: the 17.456 form is refused).
 #![allow(unexpected_cfgs)]
@@ -138,6 +139,23 @@ fn its_ghost_out_of_the_rage_goes_a_second_and_five_ticks_after_the_last_pulse_t
     assert!(last_in < first + 84, "it left the Rage before its life ran out: {seen:?}");
     let last = seen.last().expect("seen").0;
     assert_eq!(last, last_in + 24, "its last frame, from its last reached pulse {last_in}");
+}
+
+/// status.RAGE_GHOST_LAPSE = client16635_six_ticks (recorded battles of client 16.635: 5 of 5 ghosts out of the Rage lived a
+/// frame longer than the engine's): on the 16.635 table the ghost out of the Rage goes a tick later, its last frame its last
+/// reached pulse + 25; the test above, on the 15.535.29 table, keeps + 24. Plant: ghost_lapses_early.
+#[test]
+fn under_client16635_its_ghost_out_of_the_rage_goes_a_tick_later() {
+    let mut cfg = config();
+    under_16635(&mut cfg);
+    assert_eq!(cfg.calib.rage_ghost_lapse, royalesim::state::RageGhostLapse::Client16635SixTicks, "shipped");
+    let (mut s, knight, _) = killed_on(cfg, "RageBarbarian_EV1");
+    let rows = ghost_rows(&mut s, knight, 150, false);
+    let seen: Vec<_> = rows.iter().filter_map(|r| r.1.map(|g| (r.0, g.0))).collect();
+    let first = seen.first().expect("a ghost").0;
+    let last_in = seen.iter().filter(|(t, p)| (t - first) % 6 == 0 && t - first < 110 && dist(*p, n(AT.0, AT.1)) <= 3000).map(|(t, _)| *t).max().expect("a pulse reached it");
+    assert!(last_in < first + 84, "it left the Rage before its life ran out: {seen:?}");
+    assert_eq!(seen.last().expect("seen").0, last_in + 25, "its last frame, from its last reached pulse {last_in}");
 }
 
 #[test]

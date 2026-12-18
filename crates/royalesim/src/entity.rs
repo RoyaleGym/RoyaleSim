@@ -607,6 +607,12 @@ pub struct Entities {
     /// as before; a value in the past is inert, so the hash reads it only while it is in the future.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attract_from: Vec<u32>,
+    /// spells.AREA_NEWBORN = client16635_unseen_until_next: the first tick a query over the tick's neighbours holds this
+    /// unit, when it was made after its tick's Spawn phase or by a card's deploy area: the tick after it was made. Empty
+    /// until that arm writes one (sized then, state.rs `set_indexed_from`), `default` and skipped when empty, so a battle
+    /// under the old arm saves and hashes as before; a value in the past is inert.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub indexed_from: Vec<u32>,
     #[serde(default)]
     pub dash_goal: Vec<Vec2>,
     #[serde(default)]
@@ -835,6 +841,13 @@ impl Entities {
     pub fn is_alive(&self, id: EntityId) -> bool {
         let i = id.index as usize;
         i < self.alive.len() && self.alive[i] && self.generation[i] == id.generation
+    }
+
+    /// spells.AREA_NEWBORN = client16635_unseen_until_next: was unit `i` made during tick `tick`, so that no area, splash or
+    /// blast of that tick holds it (`indexed_from`)? PLANT (regression) impact_takes_newborn: they do.
+    #[inline]
+    pub fn unindexed(&self, i: usize, tick: u32) -> bool {
+        cfg!(not(clash_plant = "impact_takes_newborn")) && self.indexed_from.get(i).is_some_and(|&f| f > tick)
     }
 
     /// Does `id`'s slot still hold `id`'s occupant, alive or dead (a slot freed and not taken again: `spawn` bumps the
@@ -1267,6 +1280,9 @@ impl Entities {
             if let Some(v) = self.attract_from.get_mut(i) {
                 *v = 0;
             }
+            if let Some(v) = self.indexed_from.get_mut(i) {
+                *v = 0;
+            }
             self.dash_goal[i] = Vec2::default();
             self.dash_target[i] = None;
             self.dash_blocked[i] = false;
@@ -1532,6 +1548,9 @@ impl Entities {
         if let Some(v) = self.attract_from.get_mut(i) {
             *v = 0;
         }
+        if let Some(v) = self.indexed_from.get_mut(i) {
+            *v = 0;
+        }
         self.dash_goal[i] = Vec2::default();
         self.dash_target[i] = None;
         self.dash_blocked[i] = false;
@@ -1640,6 +1659,9 @@ pub struct SpatialHash {
     starts: Vec<u32>,
     items: Vec<u32>,
     max_radius: i32,
+    /// spells.CIRCLE_REACH = client16635_strict: a splash queried here takes no unit whose edge it just touches (combat.rs
+    /// `splash_passing_sq`). Set once as the battle is built or loaded, from its calibration.
+    strict: bool,
 }
 
 impl SpatialHash {
@@ -1656,7 +1678,20 @@ impl SpatialHash {
             starts: vec![0; (cols * rows + 1) as usize],
             items: Vec::new(),
             max_radius: 0,
+            strict: false,
         }
+    }
+
+    /// This hash with spells.CIRCLE_REACH's strict edge on or off.
+    pub fn with_strict_circles(mut self, on: bool) -> Self {
+        self.strict = on;
+        self
+    }
+
+    /// Do the circles queried here leave out a unit whose edge they just touch?
+    #[inline]
+    pub fn strict_circles(&self) -> bool {
+        self.strict
     }
 
     #[inline]

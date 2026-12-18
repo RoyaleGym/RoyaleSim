@@ -22,14 +22,15 @@
 //!   - pulse_never -> 2, 3 and 4 red;
 //!   - delevel_keeps_stats -> 2, 3 and 4 red;
 //!   - delevel_stops_at_card_rarity -> 3 red;
-//!   - pulse_hits_clones -> 4 red.
+//!   - pulse_hits_clones -> 4 red;
+//!   - pulse_a_tick_late -> `under_client16635_after_the_moves_a_pulse_takes_a_tick_sooner_but_not_after_a_hold` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::card::{CardDb, CardSource, DelevelPulseDef, EMBEDDED_CARDS_160635007_20261103_JSON};
 use royalesim::fixed::{milli, Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CardTable};
+use royalesim::state::{BattleConfig, BattleState, CardTable, DelevelPulseAge};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -59,8 +60,14 @@ fn no_clones_table() -> CardDb {
 }
 
 fn battle() -> BattleState {
+    battle_at(DelevelPulseAge::Client16635AfterTheMoves)
+}
+
+/// `battle` under status.DELEVEL_PULSE_AGE = `arm`.
+fn battle_at(arm: DelevelPulseAge) -> BattleState {
     let mut cfg = BattleConfig::with_cards(table());
     cfg.calib.card_table = CardTable::Client160635007Nov03;
+    cfg.calib.delevel_pulse_age = arm;
     cfg.decks = [vec!["ElectroGiant".into(), "Knight".into()], vec!["Knight".into(), "Princess".into(), "GoldenKnight".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
     cfg.card_level = [11, 11];
@@ -115,6 +122,48 @@ fn the_16635_table_loads_the_evo_electro_giant() {
     assert_eq!(q, Some(DelevelPulseDef { skips_clones: true, ..want }), "CommonAreaDamageFilterNoClones: the same, past the copies");
 }
 
+/// The ticks (from the giant's creation) on which `each_pulse_takes_a_level_off_each_enemy_it_reaches`'s two Knights first
+/// drop a level under status.DELEVEL_PULSE_AGE = `arm`; with `freeze`, a red Freeze cast on the giant on tick 10.
+fn first_drops(arm: DelevelPulseAge, freeze: bool) -> (u32, u32) {
+    let mut s = battle_at(arm);
+    let g = giant(&mut s, (9000, 10500));
+    let a = s.scenario_spawn_now(Team::Red, "Knight", n(9000, 23000), None).expect("Knight A");
+    let b = s.scenario_spawn_now(Team::Red, "Knight", n(12000, 24000), None).expect("Knight B");
+    let mut first = [None, None];
+    for k in 1..=300u32 {
+        if freeze && k == 10 {
+            s.spawn_unit(Team::Red, "Freeze", n(9000, 20000), None).expect("the Freeze");
+        }
+        let top = s.entity(g).expect("the giant").max_hp;
+        assert!(s.debug_set_pos(g, n(9000, 20000)) && s.debug_set_hp(g, top));
+        assert!(s.debug_set_pos(a, n(9000, 23000)) && s.debug_set_pos(b, n(12000, 24000)));
+        let before = [a, b].map(|id| s.entity(id).expect("a Knight").max_hp);
+        s.tick();
+        for (w, id) in [a, b].iter().enumerate() {
+            if first[w].is_none() && s.entity(*id).expect("a Knight held alive").max_hp != before[w] {
+                first[w] = Some(k);
+            }
+        }
+    }
+    (first[0].expect("Knight A dropped"), first[1].expect("Knight B dropped"))
+}
+
+/// status.DELEVEL_PULSE_AGE = client16635_after_the_moves (recorded battles of client 16.635: 50 of 57 pulses' takes wrong
+/// under start_of_tick, 10 of 10 after a hold right): the pulse made on M is n x 50 ms old on M + n and takes on the points
+/// after the move pass, so each Knight drops a tick sooner than under start_of_tick; after a Freeze on the giant his clock
+/// stands one tick more, and the drops fall on start_of_tick's ticks. Plant: pulse_a_tick_late.
+#[test]
+fn under_client16635_after_the_moves_a_pulse_takes_a_tick_sooner_but_not_after_a_hold() {
+    let (new, old) = (first_drops(DelevelPulseAge::Client16635AfterTheMoves, false), first_drops(DelevelPulseAge::StartOfTick, false));
+    assert_eq!(old, (60, 64), "start_of_tick");
+    assert_eq!(new, (59, 63), "client16635_after_the_moves");
+    let (new, old) = (first_drops(DelevelPulseAge::Client16635AfterTheMoves, true), first_drops(DelevelPulseAge::StartOfTick, true));
+    assert!(old.0 > 64, "the scene drifted: the Freeze did not hold his clock: {old:?}");
+    assert_eq!(new, old, "after a hold the two agree");
+    let shipped = royalesim::state::Calib::shipped().delevel_pulse_age;
+    assert_eq!(shipped, DelevelPulseAge::Client16635AfterTheMoves, "shipped");
+}
+
 #[test]
 fn each_pulse_takes_a_level_off_each_enemy_it_reaches() {
     // The giant (put down on his own half, then held at (9000, 20000) on the red half, the red towers' fire topped up);
@@ -144,8 +193,9 @@ fn each_pulse_takes_a_level_off_each_enemy_it_reaches() {
         }
     }
     let ticks = |w: usize| drops[w].iter().map(|d| d.0).collect::<Vec<_>>();
-    assert_eq!(ticks(0), [60, 180], "Knight A (3000): {drops:?}");
-    assert_eq!(ticks(1), [64, 184], "Knight B (5000): {drops:?}");
+    // status.DELEVEL_PULSE_AGE = client16635_after_the_moves: a tick sooner than the reading above (start_of_tick's 60 and 64).
+    assert_eq!(ticks(0), [59, 179], "Knight A (3000): {drops:?}");
+    assert_eq!(ticks(1), [63, 183], "Knight B (5000): {drops:?}");
     assert_eq!((drops[0][0].1, drops[0][1].1), (m10, m9), "one level a pulse: {drops:?}");
     assert_eq!(drops[0][0].2, (1000_i64 * m10 as i64 / m11 as i64) as i32, "1000 of {m11} kept in proportion: {drops:?}");
 }

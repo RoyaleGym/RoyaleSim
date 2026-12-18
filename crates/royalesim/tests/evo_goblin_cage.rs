@@ -24,6 +24,7 @@
 //!     red;
 //!   - cage_takes_on_deploy_end -> `under_client16402_after_deploy_tick_a_troop_in_reach_is_taken_on_the_tick_after_the_deploy`
 //!     red;
+//!   - cage_strikes_fixed -> `a_slowed_cages_blows_come_29_ticks_apart` red (20 apart);
 //!   - cage_hold_at_grab -> `under_client16402_take_plus_2_a_captive_stands_from_the_take_plus_2` red.
 //!
 //! combat.CAGE_RELEASE_SCAN = client15535_scans_while_held (client 15.535.29, 4 of 4 captives let go): the captive takes
@@ -35,7 +36,7 @@ mod common;
 use common::*;
 use royalesim::entity::EntityKind;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CageCaptiveAvoidance, CageDeployTake, CageHoldStart, CageReleaseScan, HeldUnitAvoidance};
+use royalesim::state::{BattleConfig, BattleState, CageCaptiveAvoidance, CageDeployTake, CageHoldStart, CageReleaseScan, CageStrikeClock, HeldUnitAvoidance};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -391,4 +392,58 @@ fn under_client16402_take_plus_2_a_captive_stands_from_the_take_plus_2() {
     assert!(x >= 1 && p[x + 1] != p[x], "client16402_take_plus_2: its last step lands on X + 1: {:?}", &p[x - 1..x + 4]);
     assert!(p[x + 2..=x + 13].iter().all(|q| *q == p[x + 1]), "client16402_take_plus_2: stands X + 2 .. X + 13: {:?}", &p[x..x + 15]);
     assert!(d(p[x + 14]) < d(p[x + 13]) && p[x + 18] != CAGE && p[x + 19] == CAGE, "client16402_take_plus_2: drag X + 14, snap X + 19: {:?}", &p[x + 12..x + 21]);
+}
+
+/// The ticks between an Evo Goblin Cage's blows on a red Golem, from its third on, with a red Ice Wizard 4500 from the cage when
+/// `slowed`, both topped up after every tick, under combat.CAGE_STRIKE_CLOCK = `arm`.
+fn blow_gaps(arm: CageStrikeClock, slowed: bool) -> Vec<usize> {
+    let mut cfg: BattleConfig = config();
+    cfg.decks = [vec!["GoblinCage".into(), "Knight".into()], vec!["Knight".into()]];
+    cfg.forms = [vec![1, 0], Vec::new()];
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    cfg.calib.cage_strike_clock = arm;
+    under_16635(&mut cfg);
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    for e in s.entities().filter(|e| e.team == Team::Blue && e.kind == EntityKind::PrincessTower).map(|e| e.id).collect::<Vec<_>>() {
+        assert!(s.debug_set_hp(e, 0));
+    }
+    s.spawn_unit(Team::Blue, "GoblinCage_EV1", n(CAGE.0, CAGE.1), None).expect("the cage");
+    for _ in 0..25 {
+        s.tick();
+    }
+    let cage = find_live(&s, Team::Blue, "GoblinCage_EV1")[0].id;
+    let golem = s.scenario_spawn_now(Team::Red, "Golem", n(CAGE.0, CAGE.1 + 2000), None).expect("the Golem");
+    let wat = n(CAGE.0, CAGE.1 - 4500);
+    let wiz = slowed.then(|| s.scenario_spawn_now(Team::Red, "IceWizard", wat, None).expect("the Ice Wizard"));
+    let mut blows = Vec::new();
+    for k in 0..260usize {
+        let top = |s: &BattleState, id: EntityId| s.entity(id).expect("it stands").max_hp;
+        for id in [Some(cage), Some(golem), wiz].into_iter().flatten() {
+            let full = top(&s, id);
+            assert!(s.debug_set_hp(id, full));
+        }
+        if let Some(w) = wiz {
+            assert!(s.debug_set_pos(w, wat));
+        }
+        s.tick();
+        if s.entity(golem).expect("the Golem").hp < top(&s, golem) - 300 {
+            blows.push(k);
+        }
+    }
+    assert!(blows.len() >= 5, "the scene drifted: the cage struck on {blows:?}");
+    blows.windows(2).skip(2).map(|w| w[1] - w[0]).collect()
+}
+
+/// combat.CAGE_STRIKE_CLOCK (client 16.635, a recorded cage under a Hero Ice Wizard's slow: its blows 29 ticks apart): an Ice
+/// Wizard's slow, renewed before it runs out, gives the cage's strike timer 35 a tick, 1000 ms in 29 of them; unslowed, and
+/// under the old arm, 20. Plant: cage_strikes_fixed.
+#[test]
+fn a_slowed_cages_blows_come_29_ticks_apart() {
+    let all = |gaps: Vec<usize>, want: usize| assert!(gaps.iter().all(|g| *g == want), "every gap {want}: {gaps:?}");
+    all(blow_gaps(CageStrikeClock::Client16635HitSpeed, true), 29);
+    all(blow_gaps(CageStrikeClock::Client16635HitSpeed, false), 20);
+    all(blow_gaps(CageStrikeClock::EveryTwentyTicks, true), 20);
+    assert_eq!(config().calib.cage_strike_clock, CageStrikeClock::Client16635HitSpeed, "shipped");
 }

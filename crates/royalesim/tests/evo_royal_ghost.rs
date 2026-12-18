@@ -17,6 +17,7 @@
 //!   - ghost_pair_every_hit -> `its_next_hits_make_none_until_it_has_hidden_again` red;
 //!   - ghost_strike_dropped -> `its_blow_strikes_what_it_hit_once_on_the_hits_tick_plus_6` red;
 //!   - pair_starts_hidden -> `the_pair_starts_visible` red;
+//!   - pair_hides_at_40 -> `under_client16635_a_pair_member_that_never_attacked_hides_a_tick_later` red;
 //!   - ghost_offset_lag_unread -> `the_16402_area_strikes_on_the_hits_tick_plus_7` red (the 16.402 area at + 6).
 #![allow(unexpected_cfgs)]
 mod common;
@@ -141,6 +142,57 @@ fn the_pair_starts_visible() {
     let f = scene(40, None);
     let h = f.iter().position(|x| x.fired).expect("the form hits the tower");
     assert!(f[h + 1].pair.iter().all(|x| !x.4), "visible from its first frame (StartWithBuffWhenNotAttacking false)");
+}
+
+/// The frames from the first pair's first frame to the first one that reads it hidden, with the pair held out of every
+/// enemy's reach (it never attacks), on the table `cfg` carries.
+fn pair_hidden_after(cfg: BattleConfig) -> Vec<usize> {
+    let mut s = battle_on(cfg);
+    s.spawn_unit_resolved(Team::Blue, "Ghost_EV1", n(GHOST.0, GHOST.1), None).expect("the form");
+    s.tick();
+    let ghost = find_live(&s, Team::Blue, "Ghost_EV1")[0].id;
+    let mut pair: Vec<(EntityId, Option<usize>)> = Vec::new();
+    for f in 0..200 {
+        assert!(s.debug_set_pos(ghost, n(GHOST.0, GHOST.1)));
+        assert!(s.debug_set_hp(ghost, 1210));
+        for (k, (id, _)) in pair.iter().enumerate() {
+            s.debug_set_pos(*id, n(1500 + 3000 * k as i32, 14000));
+        }
+        s.tick();
+        if pair.is_empty() {
+            pair = s.entities().filter(|e| e.card.starts_with("Ghost_EV1_Summon")).map(|e| (e.id, None)).collect();
+            if !pair.is_empty() {
+                pair.iter_mut().for_each(|p| p.1 = Some(f));
+            }
+            continue;
+        }
+        for p in pair.iter_mut() {
+            let born = p.1.expect("its first frame");
+            if born < 1000 && s.entity(p.0).is_some_and(|e| e.status_flags & 2 != 0) {
+                p.1 = Some(1000 + f - born);
+            }
+        }
+        if pair.iter().all(|p| p.1.is_some_and(|x| x >= 1000)) {
+            return pair.iter().map(|p| p.1.unwrap() - 1000).collect();
+        }
+    }
+    panic!("the pair never hid: {pair:?}");
+}
+
+/// targeting.GHOST_PAIR_HIDE = client16635_idle_plus_one (recorded battles of client 16.635: 11 of 11 members that had not
+/// attacked hid on their birth + 41, the engine's + 40): on the 16.635 table a member hides a tick later than on the
+/// 15.535.29 table, where the arm of before plays. Plant: pair_hides_at_40.
+#[test]
+fn under_client16635_a_pair_member_that_never_attacked_hides_a_tick_later() {
+    let mut cfg = config();
+    under_16635(&mut cfg);
+    assert_eq!(cfg.calib.ghost_pair_hide, royalesim::state::GhostPairHide::Client16635IdlePlusOne, "shipped");
+    let old = pair_hidden_after(config());
+    let new = pair_hidden_after(cfg);
+    assert_eq!(old.len(), 2, "a pair");
+    assert!(old.iter().all(|&f| f == old[0]) && new.iter().all(|&f| f == new[0]), "both members alike: {old:?} {new:?}");
+    // the bit reads what the next tick's targeting acts on: hidden from the birth + 40 (old) or + 41 (new)
+    assert_eq!((old[0], new[0]), (39, 40), "the frames from its first frame to its first hidden one");
 }
 
 #[test]

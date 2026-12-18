@@ -13,6 +13,7 @@
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! evo_skeleton_barrel`):
+//!   - evo_blow_a_tick_late -> `its_drops_blow_lands_on_the_tick_their_skeletons_appear` red.
 //!   - barrel_drop_never -> `under_75_percent_it_drops_seven_skeletons_13_ticks_on` red.
 //!   - barrel_point_before_move -> `under_client15535_after_move_the_drop_falls_a_step_further` red.
 //!   - evo_barrel_drop_on_fuse -> `under_client16402_tick_later_both_drops_land_a_tick_later` red.
@@ -375,4 +376,66 @@ fn the_shipped_arm_is_client16635_with_death_drop() {
         royalesim::state::EvoBarrelExtraAtDeath::Client16635WithDeathDrop
     );
     assert_eq!(config().calib.evo_barrel_extra_at_death, royalesim::state::EvoBarrelExtraAtDeath::Client16635WithDeathDrop);
+}
+
+/// Per frame from 0, whether blue Skeletons stand and what a red Knight held 1500 ahead of the barrel lost, under
+/// spawner.EVO_BARREL_BLOW_TICK = `arm`: the barrel (`form`) set to `hp` of its hitpoints before frame 5 (0 kills it).
+fn blow(arm: royalesim::state::EvoBarrelBlowTick, form: &str, hp: i32) -> (usize, Vec<(usize, i32)>) {
+    let mut cfg: BattleConfig = config();
+    cfg.calib.evo_barrel_blow_tick = arm;
+    under_16635(&mut cfg);
+    cfg.decks = [vec!["SkeletonBalloon".into(), "Knight".into()], vec!["Knight".into()]];
+    cfg.forms = [vec![1, 0], Vec::new()];
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    s.spawn_unit(Team::Blue, form, n(AT.0, AT.1), None).expect("the barrel");
+    s.tick();
+    let barrel = find_live(&s, Team::Blue, form)[0].id;
+    for _ in 0..25 {
+        assert!(s.debug_set_pos(barrel, n(AT.0, AT.1)));
+        s.tick();
+    }
+    let kat = n(AT.0, AT.1 + 1500);
+    let knight = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight");
+    let (mut born, mut lost) = (None, Vec::new());
+    for k in 0..30usize {
+        if s.entity(barrel).is_some() {
+            assert!(s.debug_set_pos(barrel, n(AT.0, AT.1)));
+        }
+        if k == 5 {
+            assert!(s.debug_set_hp(barrel, hp));
+        }
+        assert!(s.debug_set_pos(knight, kat));
+        let before = s.entity(knight).expect("the Knight lives").hp;
+        s.tick();
+        let after = s.entity(knight).expect("the Knight lives").hp;
+        if after < before {
+            lost.push((k, before - after));
+        }
+        if born.is_none() && !find_live(&s, Team::Blue, "Skeleton").is_empty() {
+            born = Some(k);
+        }
+    }
+    (born.expect("its Skeletons came"), lost)
+}
+
+/// spawner.EVO_BARREL_BLOW_TICK (clients 16.635 and 17.456, recorded battles: 86 of 86 victims): a Knight 1500 from the barrel
+/// loses the drop's blow on the first frame of its Skeletons, from the drop at the health line as from the one at its death; the
+/// base barrel's a frame after its own. Plant: evo_blow_a_tick_late.
+#[test]
+fn its_drops_blow_lands_on_the_tick_their_skeletons_appear() {
+    use royalesim::state::EvoBarrelBlowTick::{Client16635WithTheUnits as With, TickAfterTheUnits as After};
+    assert_eq!(config().calib.evo_barrel_blow_tick, With, "shipped");
+    for hp in [448, 0] {
+        let (born, lost) = blow(With, "SkeletonBalloon_EV1", hp);
+        let (born_old, lost_old) = blow(After, "SkeletonBalloon_EV1", hp);
+        assert!(!lost.is_empty() && lost.len() == lost_old.len(), "hp {hp}: {lost:?} against {lost_old:?}");
+        assert_eq!(born, born_old, "hp {hp}: the Skeletons come on one frame under both arms");
+        assert_eq!(lost[0].0, born, "hp {hp}: the blow with the Skeletons: {lost:?}");
+        assert_eq!((lost_old[0].0, lost_old[0].1), (born + 1, lost[0].1), "hp {hp}: the old arm's, a frame later, the same blow");
+    }
+    let (born, lost) = blow(With, "SkeletonBalloon", 0);
+    assert_eq!(lost.first().map(|l| l.0), Some(born + 1), "the base barrel's blow: {lost:?}");
 }

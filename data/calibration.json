@@ -1045,6 +1045,17 @@
       "promotion_rules": "client16635_swing_start SHIPS for clients 16.402 and 16.635 since parity r102 (2026-11-29). Before: Score by override on il-mg-16635; the registered prediction is the first divergences of 045f75f1 (t1989), 0e26ab2f (t2902) and d38edb89 (t3217) later, nothing earlier.",
       "engine": "state.rs evo_after_fire (the Evo Royal Ghost's pair), selected by Calib::ghost_pair_hidden, reading the reveal the attack pass clears on a swing begun while hidden (targeting.INVISIBILITY); tests/ghost_pair_hidden.rs."
     },
+    "GHOST_PAIR_HIDE": {
+      "value": "client16635_idle_plus_one",
+      "status": "measured",
+      "candidates": ["idle_from_birth", "client16635_idle_plus_one"],
+      "confidence": "HIGH on client 16.635: 11 of 11 recorded pair members that had not attacked hid on their birth + 41, the engine's on + 40.",
+      "provenance": "Recorded battles of client 16.635.",
+      "meaning": "idle_from_birth: a member visible from its creation (StartWithBuffWhenNotAttacking false) counts its idle time from it and hides on birth + 40 at 2000 ms. client16635_idle_plus_one: its idle time counts as from an attack that ended on its creation tick, so it hides on birth + 41.",
+      "open": "Client 17.456 plays the same content; not checked there.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `spawn_with` (Entities::attack_idle_from), read by target.rs `invisible_at`, selected by Calib::ghost_pair_hide; tests/evo_royal_ghost.rs (plant pair_hides_at_40)."
+    },
     "DOOMED_LIFETIME_TARGET": {
       "value": "client16635_lifetime_kept",
       "status": "measured",
@@ -2648,6 +2659,17 @@
       "open": "Small sample (4 discriminating events: edge cases near the radius are rare); the blow's centre one step on is extrapolated; under client15535_death_tick the key is not read.",
       "engine": "state.rs phase_reap (the death blow, WarpBoard::blows) and blow_pass (phase_resolve's head), selected by Calib::death_blow_victim_point; tests/death_damage_tick.rs."
     },
+    "DEATH_BLAST_CROWN_REACH": {
+      "value": "client16635_square_strict",
+      "status": "measured",
+      "candidates": ["disc", "client16635_square_strict"],
+      "confidence": "MEDIUM on client 16.635: one recorded case that tells them apart (a Golem dead at (5655, 8655), its 359 on the princess tower at (3500, 6500)), 17 that do not; the reference engine runs a death's damage through the area test every splash uses, which clamps the centre into a building's square.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine, which plays them exactly.",
+      "meaning": "disc: the centre distance at most the blast's radius and the tower's. client16635_square_strict: the distance to the tower's or the building's square below the blast's radius, as spells.CROWN_TOWER_SPELL_REACH and combat.TROOP_SPLASH_BUILDING_REACH read it.",
+      "open": "An ordinary building on a recording (the reference engine's rule).",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `blow_pass`, selected by Calib::death_blast_crown_reach; tests/circle_reach.rs."
+    },
     "RAMP_LEVEL_DROP": {
       "value": "client16402_after_the_attack",
       "status": "measured",
@@ -3596,15 +3618,26 @@
       "engine": "state.rs cage_pass, selected by Calib::cage_captive_drag; card.rs CAGE_PULL_CENTRE_Y, CAGE_HIDE_DISTANCE, CAGE_DRAG_MS; tests/cage_captive_drag.rs (plant cage_captive_pinned). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs; shipped for the tables of client 16.635 and newer, tests/shipped_on_16635.rs (plants older_tables_take_the_16635_arms)."
     },
     "CAGE_CAPTIVE_SHOTS": {
-      "value": "client15535_before_shots_hidden_after_snap",
+      "value": "client16635_hidden_two_after_snap",
       "status": "measured",
-      "candidates": ["after_shots_hidden_on_snap", "client15535_before_shots_hidden_after_snap"],
-      "confidence": "SHIPPED for client 16.402 by parity r66 (2026-10-10, the c4 flip: the 15.535.29 arm the current client shares). The 116-key set scored on the rob4 stack against ship54's c2: live +65,835 within on 223 same-end battles (129 up, 45 down), live3 +95,175, sp017 +31,705 (bar 231 -> 265 of 294), il017 +1,689. HIGH for client15535_before_shots_hidden_after_snap on client 15.535.29: every captive a crown tower shot during its drag (7 scenes, one cage point), the shot's landing tick and the tower's target exact under it. 16.402 unread (per client).",
-      "provenance": "MEASURED by parity (2026-10-02) on client 15.535.29's raw frames and projectile tracks, Oracle's sp-grab-* (an Evo Goblin Cage at (14500, 11500), 5000 from Blue's right princess tower, a red troop walked in down x 14730): the tower took the troop as it came in and fired at it after the grab (G; on G + 2 to G + 8), and its arrow (109 at level 11) LANDED: on the Knight on G + 15 (the drag's fifth step: the arrow's last point (14626, 12192) on G + 14, the Knight dragged to (14576, 12574) on G + 15), on the Giant on G + 14, on the Mini P.E.K.K.A. on G + 16 (the snap: its arrow at (14588, 10995) on G + 15, the captive set on (14500, 11500)), and on four Skeleton probes on G + 16 (81 hitpoints: each died there, the frames' last tick G + 15; each scene's first divergence, sp-grab-Skeletons-14500-11500-s0 and -d1 .. -d3, the engine's Skeleton living on hidden in the cage). The engine's arrow, stepped before the drag, aimed at the captive's point of the tick before, overshot it and landed on G + 16 after the snap's hide (the shipped arm: the Knight 1766 where the client's 1657; a probe of that scene flew the client's flight to within 5 on G + 14). The tower held the captive as its target through G + 17 (the tick after the snap) and let it go on G + 18, the engine's on G + 17. A shot arriving after that landed on nothing (sp-grab-Knight-12500-12500-s0: an arrow ending 91 from the hidden Knight on G + 22, no hp lost to it).",
-      "meaning": "after_shots_hidden_on_snap: the engine's; the cages' pass runs after the projectiles step in the Projectile phase (a homing shot flies at the captive's point before this tick's drag step), and the captive's hide (invisible, no hit lands) lands on the snap tick. client15535_before_shots_hidden_after_snap: the cages' pass runs before the projectiles step (a homing shot flies at the dragged point, and at the cage's point on the snap tick), and the hide lands on the tick after the snap.",
+      "candidates": ["after_shots_hidden_on_snap", "client15535_before_shots_hidden_after_snap", "client16635_hidden_two_after_snap"],
+      "confidence": "MEDIUM for client16635_hidden_two_after_snap on client 16.635: one recorded case (a Knight set on the cage's point on t2690, its holders letting go on t2692, a crown tower's arrow taking its 173 on t2691, where the engine's Knight lost nothing and the battle ran apart), and the reference engine, which plays that battle exactly. SHIPPED for client 16.402 by parity r66 (2026-10-10, the c4 flip: the 15.535.29 arm the current client shares). The 116-key set scored on the rob4 stack against ship54's c2: live +65,835 within on 223 same-end battles (129 up, 45 down), live3 +95,175, sp017 +31,705 (bar 231 -> 265 of 294), il017 +1,689. HIGH for client15535_before_shots_hidden_after_snap on client 15.535.29: every captive a crown tower shot during its drag (7 scenes, one cage point), the shot's landing tick and the tower's target exact under it. 16.402 unread (per client).",
+      "provenance": "client16635_hidden_two_after_snap: MEASURED on recorded battles of client 16.635. The reference engine schedules the hide as the drag completes, and its tag stands on the unit from the second tick after. MEASURED by parity (2026-10-02) on client 15.535.29's raw frames and projectile tracks, Oracle's sp-grab-* (an Evo Goblin Cage at (14500, 11500), 5000 from Blue's right princess tower, a red troop walked in down x 14730): the tower took the troop as it came in and fired at it after the grab (G; on G + 2 to G + 8), and its arrow (109 at level 11) LANDED: on the Knight on G + 15 (the drag's fifth step: the arrow's last point (14626, 12192) on G + 14, the Knight dragged to (14576, 12574) on G + 15), on the Giant on G + 14, on the Mini P.E.K.K.A. on G + 16 (the snap: its arrow at (14588, 10995) on G + 15, the captive set on (14500, 11500)), and on four Skeleton probes on G + 16 (81 hitpoints: each died there, the frames' last tick G + 15; each scene's first divergence, sp-grab-Skeletons-14500-11500-s0 and -d1 .. -d3, the engine's Skeleton living on hidden in the cage). The engine's arrow, stepped before the drag, aimed at the captive's point of the tick before, overshot it and landed on G + 16 after the snap's hide (the shipped arm: the Knight 1766 where the client's 1657; a probe of that scene flew the client's flight to within 5 on G + 14). The tower held the captive as its target through G + 17 (the tick after the snap) and let it go on G + 18, the engine's on G + 17. A shot arriving after that landed on nothing (sp-grab-Knight-12500-12500-s0: an arrow ending 91 from the hidden Knight on G + 22, no hp lost to it).",
+      "meaning": "after_shots_hidden_on_snap: the engine's; the cages' pass runs after the projectiles step in the Projectile phase (a homing shot flies at the captive's point before this tick's drag step), and the captive's hide (invisible, no hit lands) lands on the snap tick. client15535_before_shots_hidden_after_snap: the cages' pass runs before the projectiles step (a homing shot flies at the dragged point, and at the cage's point on the snap tick), and the hide lands on the tick after the snap. client16635_hidden_two_after_snap (tables of client 16.635 and newer; the older ones play client15535_before_shots_hidden_after_snap): the cages' pass before the projectiles step, and the hide lands with the buffs of the tick after the snap, after that tick's hits.",
       "open": "A captive shot from a cage out of tower reach by a troop (Musketeer, Archers): the order measured is the tower's; melee strikes on a captive during its stand (none measured). 16.402.",
-      "promotion_rules": "",
+      "promotion_rules": "client16635_hidden_two_after_snap SHIPS for client 16.635 and newer.",
       "engine": "state.rs phase_projectile (the cages' pass before or after combat::step_projectiles) and cage_pass (the hide's tick), selected by Calib::cage_captive_shots; tests/cage_captive_shots.rs."
+    },
+    "CAGE_STRIKE_CLOCK": {
+      "value": "client16635_hit_speed",
+      "status": "measured",
+      "candidates": ["fixed_ticks", "client16635_hit_speed"],
+      "confidence": "MEDIUM on client 16.635: one recorded case, a cage slowed by a Hero Ice Wizard whose blows came 29 ticks apart (the engine's 20), and three unslowed cages that agree; the reference engine runs the same timer and plays that battle exactly.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine: the capture's hit timer takes a step at its owner's hit speed on every update that finds a captive past its drag delay, and a blow sets it back to 0.",
+      "meaning": "fixed_ticks: the captive is struck on the grab + 20, + 40 and so on. client16635_hit_speed: the timer starts with a step on the grab, takes one on every tick after it (50 ms at the cage's hit speed: 35 under a slow of 30 %, 65 under Rage, 0 while it is stunned or frozen), and the tick that finds it at 1000 or more strikes and sets it to 0 before its own step. Unbuffed the two are one.",
+      "open": "A raged or a stunned cage on a recording.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `cage_pass` (CageRun::hit_ms), selected by Calib::cage_strike_clock; tests/evo_goblin_cage.rs."
     },
     "CAGE_RELEASE_SCAN": {
       "value": "client15535_scans_while_held",
@@ -3726,6 +3759,17 @@
       "open": "Whether the client hides the warping hero by its strike buff or by its warp (ActionWarpCharacter, the WARP tag): the two part only on a warp longer than the buff's time; one warp measured; 16.402 not read.",
       "promotion_rules": "",
       "engine": "state.rs warp_pass (the warp's first step) and land_warps, selected by Calib::warp_hiding; tests/warp_hiding.rs."
+    },
+    "WARP_DROPS_SHOTS": {
+      "value": "client16635_first_step",
+      "status": "measured",
+      "candidates": ["kept", "client16635_first_step"],
+      "confidence": "HIGH on client 16.635: 12 of 12 recorded warps of a Hero Mega Minion, out and back, with shots in flight at him: every such shot lost him on the warp's first step and hurt nobody (an arrow fired on t2762 lost him on t2765; the engine's hit him on t2783); 3 of 3 presses of a Hero Dark Prince with shots in flight at him (a princess tower's arrow fired five ticks before the press never landed).",
+      "provenance": "Recorded battles of client 16.635; the row's ResetPendingDamageAtWarp, read by the reference engine, which plays them exactly.",
+      "meaning": "kept: they home on and land. client16635_first_step: on the first step of each of a Hero Mega Minion's warps, and on a Hero Dark Prince's first hop back (the client's warp of his dismount), every homing shot whose target he is is gone, its damage with it (the client's shot flies on to his last point and lands on nobody); a straight shot is not touched.",
+      "open": "The row's column (ResetPendingDamageAtWarp) is not read from the tables yet: the two heroes' warps are the rows that set it.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `warp_pass` and `dismount_hops`, selected by Calib::warp_drops_shots; tests/hero_mega_minion.rs (plant mega_warp_keeps_shots), tests/hero_dark_prince.rs (plant leap_keeps_shots)."
     },
     "NET_LAUNCH": {
       "value": "client15535_edge_next_tick",
@@ -4356,15 +4400,15 @@
       "engine": "state.rs spin_pass (`SpinRun::step_at`), the move pass's in-reach branch (`spin_steps_once`), selected by Calib::spin_reach_step; tests/spin_reach_step.rs. client16635_one_more_chase_step: the move pass's `spin_chase` (state.rs phase_path16402_for); tests/spin_reach_step.rs under_client16635_one_more_chase_step_her_step_walks_her_route_to_the_goal_cell; shipped for the tables of client 16.635 and newer, tests/shipped_on_16635.rs (plants older_tables_take_the_16635_arms)."
     },
     "THROW_LANDING_BLOW": {
-      "value": "client16635_landing_plus_2",
+      "value": "client16635_landing_plus_2_where_it_stands",
       "status": "measured",
-      "candidates": ["client16635_landing_plus_2"],
-      "confidence": "client16635_landing_plus_2 SHIPPED for clients 16.402 and 16.635 by parity r99 (2026-11-23), scored by override on parity r99's candidates head (r98's gated head 7a51e5be, RoyaleSim 0.1.55 + r98, with r99's candidates at their old values); ob15: live15n = Live's 79 playable battles on client 16.635, content 160635007-20261103; ob16's live16n, the same battles; ob14: live14 = Live's 612 on the 160402017-20261006 table; same-end subsets; the oracle's il-mg-16635 set under harness v3, against landing_tick (an arm removed in RoyaleSim 0.1.62): live15n within +0 on the same-end battles (0 up, 0 down), no first divergence moved; live16n the same; live14 within +118 (2 up, 0 down), no first divergence moved. The oracle's il-mg-16635 set (450 battles): the first divergence later in 1, earlier in none, the share of each battle before it +0.15 points, within_250 -55. Before r99: HIGH on the tick for client16635_landing_plus_2 on client 16.635 (parity r99): the oracle's il-mg-16635 set, 14 of 14 landings with an enemy in the blow; MEDIUM on the centre (the landing point; no victim near the blow's edge in the set). A candidate until scored.",
+      "candidates": ["client16635_landing_plus_2", "client16635_landing_plus_2_where_it_stands"],
+      "confidence": "MEDIUM for client16635_landing_plus_2_where_it_stands on client 16.635: one recorded landing tells it apart (a trooper set down at (641, 4760) and standing at (641, 4910) after that tick: 40 off the princess tower at (3500, 6500), whose square is 1,950 from the second point and 2,001 from the first), and the reference engine, whose trooper makes the area by its own starting action, on the point it stands on. client16635_landing_plus_2 SHIPPED for clients 16.402 and 16.635 by parity r99 (2026-11-23), scored by override on parity r99's candidates head (r98's gated head 7a51e5be, RoyaleSim 0.1.55 + r98, with r99's candidates at their old values); ob15: live15n = Live's 79 playable battles on client 16.635, content 160635007-20261103; ob16's live16n, the same battles; ob14: live14 = Live's 612 on the 160402017-20261006 table; same-end subsets; the oracle's il-mg-16635 set under harness v3, against landing_tick (an arm removed in RoyaleSim 0.1.62): live15n within +0 on the same-end battles (0 up, 0 down), no first divergence moved; live16n the same; live14 within +118 (2 up, 0 down), no first divergence moved. The oracle's il-mg-16635 set (450 battles): the first divergence later in 1, earlier in none, the share of each battle before it +0.15 points, within_250 -55. Before r99: HIGH on the tick for client16635_landing_plus_2 on client 16.635 (parity r99): the oracle's il-mg-16635 set, 14 of 14 landings with an enemy in the blow; MEDIUM on the centre (the landing point; no victim near the blow's edge in the set). A candidate until scored.",
       "provenance": "MEASURED by parity (r99, 2026-11-23) on client 16.635, the oracle's il-mg-16635 set (all 17 Hero Balloon throws, the r98 traces): in 14 of 14 landings with an enemy in the blow the client's hitpoint loss came two ticks after the landing: Ice Wizards 368 (3770b7a0 t816 and t2200, 437fc4c5 t1350 and t2641, 6bd1b5b5 t2868, 7547cdb8 t2996, 9769675e t2911, 9f2e58c9 t2120, d6accfbd t3641), a Knight 368 (1b1ab528 t3131), a Barbarian 368 (db7b477a t3669), Cannons 370 and 371 (9f2e58c9 t2893, db7b477a t3669, 7089df85 t2147); 7089df85's Cannon 22 at 58 hitpoints stood to the landing plus 1 and was gone after the blow. The engine landed it on the landing tick in every landing in sync. 7089df85's first divergence (t791, the trooper) follows from its Cannon dying two ticks early in the engine. Against: 0.",
-      "meaning": "client16635_landing_plus_2: the trooper appears on its landing tick without it; the blow is held (BattleState::throw_blows) and cast from the landing point two ticks later (THROW_LANDING_BLOW_TICKS), striking in that tick's spells step on the enemies where they stand then.",
+      "meaning": "client16635_landing_plus_2: the trooper appears on its landing tick without it; the blow is held (BattleState::throw_blows) and cast from the landing point two ticks later (THROW_LANDING_BLOW_TICKS), striking in that tick's spells step on the enemies where they stand then. client16635_landing_plus_2_where_it_stands (tables of client 16.635 and newer; the older ones play client16635_landing_plus_2): the held blow is cast from where the trooper stands after its first update, the push of that update included.",
       "open": "The blow's centre two ticks after the landing (the landing point here; the trooper stands off it by then; no victim near the 2000 edge in the set); client 16.402 unread.",
-      "promotion_rules": "client16635_landing_plus_2 SHIPS for clients 16.402 and 16.635 since parity r99 (2026-11-23). Before: Score on il-mg-16635 together with spawner.THROWN_UNIT_FIRST_UPDATE (7089df85 needs both; each alone is right on its own rows) and on Live.",
-      "engine": "state.rs throw_pass (the landing's `spawn_with` without its area, the held blows cast at the pass's head), ThrowBlow, BattleState::throw_blows, THROW_LANDING_BLOW_TICKS, selected by Calib::throw_landing_blow; tests/hero_balloon.rs."
+      "promotion_rules": "client16635_landing_plus_2_where_it_stands SHIPS for client 16.635 and newer. client16635_landing_plus_2 SHIPS for clients 16.402 and 16.635 since parity r99 (2026-11-23). Before: Score on il-mg-16635 together with spawner.THROWN_UNIT_FIRST_UPDATE (7089df85 needs both; each alone is right on its own rows) and on Live.",
+      "engine": "state.rs `throw_pass`, `ThrowBlow` and BattleState::throw_blows, selected by Calib::throw_landing_blow; tests/hero_balloon.rs."
     },
     "DEFLECT_RETURN_TOWER_SHARE": {
       "value": "client16635_tower_quarter",
@@ -4999,6 +5043,39 @@
       "open": "The exact reach on a late victim (the ball's point is modelled); whether a late-struck troop is captured too (the late victims seen were killed or uncapturable heroes); fliers at the capture's edge (033637). Under client172612006_buffs_then_strikes: an enemy captured on R + 2 that the ball did not reach from its first point (its damage would come a tick or two after its capture) and a victim that leaves the reach between the find and the damage: no roll read has either.",
       "engine": "spell.rs capture_roll (SpellMotion::CaptureRoll's struck), selected by Calib::capture_roll_strikes; tests/evo_snowball.rs (plant roll_strikes_at_contact). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs; shipped for the tables of client 16.635 and newer, tests/shipped_on_16635.rs (plants older_tables_take_the_16635_arms)."
     },
+    "CAPTURE_DRAG": {
+      "value": "client16635_eased_share",
+      "status": "measured",
+      "candidates": ["fitted_shares", "client16635_eased_share"],
+      "confidence": "HIGH on client 16.635: 48 of 57 recorded captives stand within 2 of it on every drag tick, the other nine in contact with a neighbour, and the engine's fitted shares are wrong on all 57 (886 from the ball at the capture: 63 on the second drag tick, the fit's 67).",
+      "provenance": "Recorded battles of client 16.635 and the reference engine's drag, which plays them exactly.",
+      "meaning": "fitted_shares: a captive steps at the ball by its distance at the capture times .0367, .0735, .107, .13 and .146, and joins it once within the hide distance. client16635_eased_share: step j (1 to 5) is (L - 100) x sin1024(14, 29, 45, 59, 74 degrees) x 50 / 1048 / 300 in integers, L the whole distance to the ball at the capture; a captive nearer than 100, or past the fifth step, is put on the ball's point. The distances are a list of their own that a dead captive does not leave.",
+      "open": "The shifted distances after a captive's death are the reference engine's; no recorded roll was looked up for them.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "spell.rs `capture_roll`, selected by Calib::capture_drag; tests/evo_snowball.rs (plant capture_drag_fitted)."
+    },
+    "CAPTURE_RELEASE_SPREAD": {
+      "value": "pair_apart_150",
+      "status": "candidate",
+      "candidates": ["pair_apart_150", "client16635_none"],
+      "confidence": "HIGH on client 16.635: 21 of 47 recorded releases of two or more captives stood wrong with the 150 (one by 124 the other way), and the reference engine sets nobody apart.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine.",
+      "meaning": "pair_apart_150: the first two captives in creation order stand 150 ahead of and 150 behind the ball's last point along its owner's forward, the others on it. client16635_none: all stand on it, and the tick's contact pass parts them.",
+      "open": "client16635_none is the reference engine's release, but there the contact push parts the pair on the release tick itself (recorded: the first captive 150 off the end point and the second 50 to 100 off on that tick, 533f5a16 t3350, 7fdcfbe7 t1538), where the engine's release comes in the Projectile phase after the move pass and its push a tick later; so all pairs stand on one point for a tick under it. It ships once the release (or the push) is on the client's tick.",
+      "promotion_rules": "Ship client16635_none with a release on the move pass's tick: its named cases (533f5a16 t3350, 7fdcfbe7 t1538, c206207f t3618) exact.",
+      "engine": "spell.rs `capture_roll`, selected by Calib::capture_release_spread; tests/evo_snowball.rs (plant release_spread_150)."
+    },
+    "CAPTURE_ON_STRIKE": {
+      "value": "client16635_every_victim",
+      "status": "measured",
+      "candidates": ["second_tick_alone", "client16635_every_victim"],
+      "confidence": "HIGH on both clients: 4 of 4 enemies a ball rolled onto in scenes of client 17.456 were taken with its hit and first dragged on the tick after; in recorded 16.635 battles 11 of 27 rolls take somebody on the third to the fourteenth tick, which the reference engine plays exactly.",
+      "provenance": "Scenes of client 17.456, recorded battles of client 16.635, and the reference engine's capture.",
+      "meaning": "second_tick_alone: the ball captures once, on its second tick. client16635_every_victim: on every tick, after its step, it takes the units it found on the tick before (their capture distance from its point now) and looks for new ones, nearest first; a unit taken is held to the roll's end, and one taken on the last step is let go on the tick after with the others.",
+      "open": "Two balls, or a ball and an Evo Goblin Cage, that claim one unit: the client asks a lock by distance.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "spell.rs `capture_roll` (SpellMotion::CaptureRoll's claimed), selected by Calib::capture_on_strike; tests/evo_snowball.rs (plant capture_second_tick_only)."
+    },
     "DEPLOY_AREA_BIRTH_CONTACT": {
       "value": "client16635_waiting_static",
       "status": "measured",
@@ -5090,6 +5167,28 @@
       "open": "The Void's and the Vines' picks; client 15.535.29's unequal-distance ties.",
       "engine": "spell.rs strike (the pick's key), selected by Calib::strike_tie_break; tests/strikes.rs."
     },
+    "SELECTOR_TIE_BREAK": {
+      "value": "client16635_nearest_centre",
+      "status": "measured",
+      "candidates": ["earliest_created", "client16635_nearest_centre"],
+      "confidence": "HIGH on both clients: 4 of 4 recorded catches between candidates of equal hitpoints whose earliest created was not the nearest took the nearest (three on client 17.456, a Bat 943 from the centre before one 1810 from it on client 16.635); the reference engine sorts by distance, then stably by hitpoints.",
+      "provenance": "Recorded battles of clients 16.635 and 17.456, and the reference engine's selection of the biggest targets.",
+      "meaning": "earliest_created: a catch takes the candidate with the most hitpoints plus shield, a tie to the earliest created. client16635_nearest_centre: a tie to the one nearest the area's centre (native units), then to the earliest created.",
+      "open": "The Void strikes every candidate and has no pick.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "spell.rs `catch`, selected by Calib::selector_tie_break; tests/vines_tie.rs (plant vines_tie_earliest)."
+    },
+    "SOUL_REDRAWS": {
+      "value": "client16635_five",
+      "status": "measured",
+      "candidates": ["one", "client16635_five"],
+      "confidence": "HIGH on client 16.635: two recorded battles whose souls' second draws were refused again stand where the further draws put them ((2984,16574), the one redraw's (842,14826)), and the reference engine, which plays them exactly, redraws up to five times.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine's area spawn.",
+      "meaning": "one: a refused point (`soul_point_refused`) is drawn anew once, theta = rnd(360) and r = rnd(the area's radius), and the copy put there unchecked. client16635_five: drawn anew while refused, at most five times; the fifth draw stands wherever it falls.",
+      "open": "Client 17.456 plays the same content; not checked there.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `soul_pass`, selected by Calib::soul_redraws; tests/skeleton_king.rs (plant soul_one_redraw)."
+    },
     "LIVE_SPAWN_AREA_BIRTH": {
       "value": "client16402_unseen_on_birth_tick",
       "status": "measured",
@@ -5099,6 +5198,17 @@
       "meaning": "client16402_unseen_on_birth_tick: a pulsing area's application on b does not reach a unit a live spawner made on b (entity.rs spawned_by set, spawn_tick b); the next scan, b + 5 for the Poison, applies, and the first pulse comes on b + 25. Hand-played summons and death spawns are unchanged.",
       "open": "Other pulsing areas, one-shot spells and tower scans on a live spawn's birth tick; client 15.535.29.",
       "engine": "spell.rs impact (the pulsing area's victim loop), selected by Calib::live_spawn_area_birth; tests/spawner.rs."
+    },
+    "AREA_NEWBORN": {
+      "value": "client16635_unseen_until_next",
+      "status": "measured",
+      "candidates": ["live_spawns_passed_by_pulses", "client16635_unseen_until_next"],
+      "confidence": "HIGH on client 16.635: an Evo Tesla's ring 3 of 3 (a Minion Giant played inside it struck on its second frame, two landed barrels' Skeletons on their third), a Hero Ice Wizard played inside a Poison first pulsed 25 ticks on in 4 of 4 where other cards are on 20 (6 of 6), a Goblin Curse, an Evo Firecracker's fireworks, a splash and a barrel's blast one case each, two waiting squad members. None against.",
+      "provenance": "Recorded battles of client 16.635, each unit's first loss against its first frame, and the reference engine, which plays them exactly: its neighbour index is built once at the tick's start and holds no unit made after that.",
+      "meaning": "live_spawns_passed_by_pulses: as the engine had it. client16635_unseen_until_next: a unit made after the tick's Spawn phase (a spawner's, a release's, a death's), and the character a card's deploy area makes, is in no area's, ring's, splash's or blast's reach on that tick and is not marked as taken; on the next it is an ordinary unit. The Evo Tesla's ring reads the board as the tick before left it. The ring passes a member over on the tick after its wait ended too: it reads the board that tick's start left.",
+      "open": "A rolling log and a piercing shot take such a unit at once in the recordings and here.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "entity.rs `unindexed` and `indexed_from` (written by state.rs `spawn_with` and `phase_spawn`), read by spell.rs `impact`, combat.rs `splash_passing_sq` and state.rs `ring_pass`, selected by Calib::area_newborn; tests/area_newborn.rs."
     },
     "PULSING_AREA_LIFE": {
       "value": "client16402_last_update_inclusive",
@@ -5120,6 +5230,28 @@
       "open": "Other offsetless hero areas; whether a standing area (spells.PULSING_AREA_EFFECT) counts its life inclusive too. Whether the slow's last update is older than client 17.456: the reference engine, on its 16.635 tables, has it too, and no recording of client 16.635 was read for it. A Goblin Hut under that slow (client 17.456, one storm): its wave after it came a tick sooner than a clock slowed through the press + 101 gives. Its clock may read a buff a tick less than the attack clocks do (the reference engine steps the buffs before it), or the last slow may miss it; one case, not run.",
       "promotion_rules": "",
       "engine": "spell.rs attached_area, card.rs push_hero_area (`AttachedArea::offsetless_first_update`), selected by Calib::attached_area_timing; tests/hero_forms.rs; shipped for the tables of client 16.635 and newer, tests/shipped_on_16635.rs (plants older_tables_take_the_16635_arms)."
+    },
+    "WIND_END": {
+      "value": "client16635_last_update_too",
+      "status": "measured",
+      "candidates": ["span_alone", "client16635_last_update_too"],
+      "confidence": "HIGH on client 16.635: 26 of 26 winds whose dragon died let their units go 45 ticks after its last frame (allies from 1.3 to 1, enemies from 0.7 to 1) where the engine's did on 44, and 4 of 4 that ran out with the dragon alive a tick later too; 63 of 63 units that walked out of a wind earlier agreed already.",
+      "provenance": "Recorded battles of client 16.635, the step lengths of every unit in a wind before anything else in its battle had parted. An area's last update still runs its hits in the reference engine, and the Goblin Curse has the same rule.",
+      "meaning": "span_alone: the wind's last pulse is the last one within its span. client16635_last_update_too: it pulses once more, on the update that ends it, and its 100 ms buffs run on from there.",
+      "open": "Client 17.456 plays the same content; no wind of its recordings ended in step.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `wind_pass`, selected by Calib::wind_end; tests/evo_baby_dragon.rs."
+    },
+    "WIND_BOX": {
+      "value": "client16635_strict_round",
+      "status": "measured",
+      "candidates": ["inclusive_square", "client16635_strict_round"],
+      "confidence": "HIGH on client 16.635: one recorded case on the edge (a unit 5000 past the box's centre along its length, 4500 + its radius of 500, not slowed; 2 nearer, slowed), and the reference engine's test of a circle against a rectangle.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine, which plays those battles exactly.",
+      "meaning": "inclusive_square: |dx| at most 4000 + r and |dy| at most 4500 + r. client16635_strict_round: the squared distance from the unit's centre to the box is below r squared.",
+      "open": "The round corner on a recording.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `wind_pass`, selected by Calib::wind_box; tests/evo_baby_dragon.rs."
     },
     "$comment": [
       "Spell mechanics that NO shipped column settles (docs/spell-spec.md, PARTIALLY VERIFIED).",
@@ -5176,6 +5308,17 @@
       "engine": "spell.rs impact and the step_spells area picks (the reach e.radius[v] under EdgeInclusive), selected by Calib::aoe_hit_test; tests/spells.rs aoe_radius_edge_is_inclusive_to_the_subtile_under_the_registry (plant aoe_centre_to_centre).",
       "globals_role": "context",
       "open": "Projectile-spell impacts (Fireball, Arrows), pulsing areas, client 15.535.29."
+    },
+    "CIRCLE_REACH": {
+      "value": "client16635_strict",
+      "status": "measured",
+      "candidates": ["edge_taken", "client16635_strict"],
+      "confidence": "HIGH on client 16.635: a Skeleton exactly 3500 from a Hero Ice Wizard's landing and a Witch's victim exactly 2000 from her shot kept their hitpoints, and 3 of 3 units on a deploy area's edge; none against. The reference engine compares the squares strictly everywhere.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine, which plays them exactly.",
+      "meaning": "edge_taken: distance squared at most (radius + the unit's radius) squared. client16635_strict: below it.",
+      "open": "Hunter's pellets, an Executioner's axe and the other straight shots keep their own tests.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "spell.rs `impact` and the Clone's copies, combat.rs `splash_passing_sq` (SpatialHash::strict), state.rs `ring_pass`, selected by Calib::circle_reach; tests/circle_reach.rs."
     },
     "BUILDING_SPELL_REACH": {
       "value": "client_square_radius_strict",
@@ -5764,9 +5907,9 @@
       "value": "client16635_cast_end_clock",
       "status": "measured",
       "candidates": ["held_to_landing", "client16635_cast_end_wait", "client16635_cast_end_clock"],
-      "confidence": "client16635_cast_end_clock SHIPPED for client 16.635 in RoyaleSim 0.1.73 (held_to_landing before), acting on the tables of client 16.635 and newer (CardTable::follows_client_16635). On recorded 16.635 battles the two re-rolls it moves are exact under it and not under the old arm. Shipped with the forty other values of that release: on 450 recorded 16.635 battles scored tick by tick the first parting comes later in 101 of them, in 15 of those never, and earlier in none, and the unit-ticks within 250 of the recording go from 9,326,017 to 9,418,192. HIGH for client16635_cast_end_wait: 9 of 9 and every control. MEDIUM-HIGH for client16635_cast_end_clock: the client's columns are 22 of 22, 27 of 27 and 35 of 35, but its engine plumbing (the load run on the ride and the entry credit) is read off code, not scored. LOW for held_to_landing. Both new arms are parity r100 candidates until scored.",
+      "confidence": "Read again on recorded battles of client 16.635 (9 re-rolls): the swing starts over on the press + 19 with a live target or none, in 5 of 5 that had one under way, and the load timer stands, runs over the ride and stands through the deploy in 9 of 9. client16635_cast_end_clock SHIPPED for client 16.635 in RoyaleSim 0.1.73 (held_to_landing before), acting on the tables of client 16.635 and newer (CardTable::follows_client_16635). On recorded 16.635 battles the two re-rolls it moves are exact under it and not under the old arm. Shipped with the forty other values of that release: on 450 recorded 16.635 battles scored tick by tick the first parting comes later in 101 of them, in 15 of those never, and earlier in none, and the unit-ticks within 250 of the recording go from 9,326,017 to 9,418,192. HIGH for client16635_cast_end_wait: 9 of 9 and every control. MEDIUM-HIGH for client16635_cast_end_clock: the client's columns are 22 of 22, 27 of 27 and 35 of 35, but its engine plumbing (the load run on the ride and the entry credit) is read off code, not scored. LOW for held_to_landing. Both new arms are parity r100 candidates until scored.",
       "provenance": "MEASURED by parity r100 (2026-11-25) on the raw client columns of every hero Barbarian Barrel re-roll in the oracle's il-mg-16635 set (10, client 16.635) and its 16.402 replays (49). Findings: 9 of 9 whose target died in the cast with a swing under way walked on the landing + 22, the progress kept through the deploy and 0 on the landing + 21; every other re-roll acted on the landing + 21. The load timer stood through the cast, ran 50 a tick from the cast's end to the landing, and stood through the landing + 1 .. + 20 in 27 of 27. The swing was zeroed on the cast's end in 22 of 22 with a live target or none, and kept in 8 of 8 whose target died in the cast. The first swing after the stand-up matched the entry credit in 35 of 35. Examples: 3b7dab80 t275 (the engine's t274); 3352f71b t1144 progress 500 (the engine's 1300); 68139af7 t5304 335 (the engine's 1035).",
-      "meaning": "held_to_landing: the engine's. A re-rolled Barbarian decides through its press's cast as any casting hero. A loss there starts its post-kill wait on the next Target phase; the wait's first held phase counts, the ride's hold pauses it to the landing, and the stand-up deploy counts it. Its swing and its load timer stand through the ride, and the load timer runs through the deploy. client16635_cast_end_wait: through the cast (the run's trigger + 1 .. + CastTime in ticks - 1) it takes no Target phase. From the cast's end through its landing it takes one every tick, and its wait counts there although the ride holds it. Its stand-up deploy after the landing's tick counts no wait. So a swing whose target died in the cast is zeroed on the landing + 21 and the Barbarian walks on the landing + 22. client16635_cast_end_clock: client16635_cast_end_wait, and on the cast's end a swing that no wait holds (a live target, kept, or none) starts over. Its load timer runs 50 a tick from the cast's end through the ride and stands through the stand-up deploy after the landing's tick, so its first swing after it enters on LoadTime - max(0, l - 50) + step. SHIPPED SINCE RoyaleSim 0.1.73: client16635_cast_end_clock is the ledger's value, acting on the tables of client 16.635 and newer (cards.CARD_TABLE = client160635007_20261103, client172612006 or client172612006_20261207; Calib::older_tables_keep_their_arms). On the two older tables (client15535, client160402017) it plays as held_to_landing, with the arm forced there by an override too.",
+      "meaning": "held_to_landing: the engine's. A re-rolled Barbarian decides through its press's cast as any casting hero. A loss there starts its post-kill wait on the next Target phase; the wait's first held phase counts, the ride's hold pauses it to the landing, and the stand-up deploy counts it. Its swing and its load timer stand through the ride, and the load timer runs through the deploy. client16635_cast_end_wait: through the cast (the run's trigger + 1 .. + CastTime in ticks - 1) it takes no Target phase. From the cast's end through its landing it takes one every tick, and its wait counts there although the ride holds it. Its stand-up deploy after the landing's tick counts no wait. So a swing whose target died in the cast is zeroed on the landing + 21 and the Barbarian walks on the landing + 22. client16635_cast_end_clock: client16635_cast_end_wait, and on the cast's end a swing that no wait holds (a live target, kept, or none) starts over. Its load timer runs 50 a tick from the cast's end through the ride and stands through the stand-up deploy after the landing's tick, so its first swing after it enters on LoadTime - max(0, l - 50) + step. SHIPPED SINCE RoyaleSim 0.1.73: client16635_cast_end_clock is the ledger's value, acting on the tables of client 16.635 and newer (cards.CARD_TABLE = client160635007_20261103, client172612006 or client172612006_20261207; Calib::older_tables_keep_their_arms). On the two older tables (client15535, client160402017) it plays as held_to_landing, with the arm forced there by an override too. Beside targeting.KEEP_TARGET_CAST_SEARCH = client172612006_no_search, which takes a casting hero's Target phase away while its button keeps its target, the two new arms end that with the press's cast: the ride to the landing is no cast, and the Barbarian takes its Target phase there.",
       "open": "A loss on the press tick or on the cast's end .. landing (no record). A press whose cast starts late (3 re-rolls on 16.402 pressed while deploying, cast from P + 2): the arms read the run's own trigger. Client 15.535.29 unread. Whether other KeepCurrentTarget casts keep their Target phase off (not read). Scored in parity r100 and not shipped: client16635_cast_end_wait and client16635_cast_end_clock alike, the oracle's il-mg-16635 set later in 1, earlier in none (+0.01 points), but the winner agreeing in one complete battle fewer (242 of 296 against 243); Live's sets, none moved.",
       "promotion_rules": "The test file passes. Score both new arms by override on il-mg-16635. Registered prediction: client16635_cast_end_wait moves 3b7dab80 and 68139af7 alone, nothing earlier. client16635_cast_end_clock also moves the hp of 3352f71b, 68139af7 and c2a19bc7.",
       "engine": "state.rs reroll_hold_marks and reroll_standing_up, phase_target_with (the decisions filter, the wait's held_now and pause, the cast-end restart), phase_attack_for (the ride's load run and the stand-up hold, clock arm), selected by Calib::reroll_hold_end; tests/hero_barbarian_barrel.rs under_client16635_cast_end_wait_a_kill_in_the_cast_walks_on_the_landing_plus_22 and under_client16635_cast_end_clock_the_stand_up_reenters_on_the_load_timer_the_ride_left; shipped for the tables of client 16.635 and newer, tests/shipped_on_16635.rs (plants older_tables_take_the_16635_arms)."
@@ -5781,6 +5924,28 @@
       "open": "Whether the client's tick comes from the rows' HitSpeedOffset 250 (16.402 and 16.635 tables) or from the area's creation a tick after the landing: nothing else reads it here; the Evo Giant's rage areas and the other attached areas keep their timing. 16.402 unread. The 3 runs off the rule (after parts elsewhere).",
       "promotion_rules": "client16635_a_tick_later SHIPS for clients 16.402 and 16.635 since parity r102 (2026-11-29). Before: The test file passes. Score client16635_a_tick_later by override on il-mg-16635 (the 23 battles with an Evo Firecracker) and on Live's 16.635 battles. Registered prediction: the fireworks' pulses match the client tick for tick before first divergences, and the crown towers' hitpoints under them on Live (tower hp exact) move toward the client; no battle's first divergence earlier.",
       "engine": "spell.rs `attached_area` (the fireworks' first application and life) and `fireworks_a_tick_later`, selected by Calib::fireworks_schedule; tests/fireworks_schedule.rs."
+    },
+    "EVO_RAGE_PULSES": {
+      "value": "client16635_after_the_moves",
+      "status": "measured",
+      "candidates": ["a_tick_short", "client16635_after_the_moves"],
+      "confidence": "HIGH on client 16.635: 13 of 13 units that came into a Giant's area late first carried its Rage on an age of 7, 13, 19, 25 or 31 ticks, none on the engine's ages; a spear's areas the same ages; the Evo Lumberjack's area, a standing one, agreed with the engine in 14 of 14.",
+      "provenance": "Recorded battles of client 16.635, every unit's first raged step, and the reference engine, which plays them exactly and lists each area's pulses.",
+      "meaning": "Made on tick M. a_tick_short: a Giant's area on M + 1, 6, 12, 18 and 24 of its 1500 ms; a spear's on M + 6, 12 and so on of its 2000. client16635_after_the_moves: both on M + 1 and every 6 ticks after it, the update that ends the area included. The buff's time stays capped by what is left of the area (its life less its age, plus a HitSpeed).",
+      "open": "None.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "spell.rs `attached_area` and `step_spells` (`rage_area_whole`), state.rs `phase_projectile` (a spear's area), selected by Calib::evo_rage_pulses; tests/evo_giant.rs."
+    },
+    "EVO_RAGE_CLOCK": {
+      "value": "client16635_free_tick_plus_2",
+      "status": "measured",
+      "candidates": ["stands_while_held", "client16635_free_tick_plus_2"],
+      "confidence": "HIGH on client 16.635 for the dates of an unheld Giant (12 of 12, both arms), MEDIUM for the hold: one Giant a Hero Ice Wizard's cube held as he fell to half and let go at the end of t3106 (his areas on t3108, t3137 and t3167; the engine's a tick sooner), one whose freeze ran out on t2792 (his area on t2793, both arms).",
+      "provenance": "Recorded battles of client 16.635 and the reference engine, where a unit a cube lets go is free for its own update on the tick after, and one whose buff runs out in the update that counts it down.",
+      "meaning": "stands_while_held: the clock does not step on a tick that starts with a hold on him. client16635_free_tick_plus_2: nor on the tick after a cube let him go (WarpBoard::ice_freed), so his area comes two ticks after the let-go.",
+      "open": "A stun on him between two areas on a recording.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `rage_area_pass` (WarpBoard::ice_freed), selected by Calib::evo_rage_clock; tests/evo_giant.rs, tests/hero_ice_wizard.rs."
     },
     "CAPTURE_TARGETABILITY": {
       "value": "client16635_hidden_after_join",
@@ -6149,6 +6314,17 @@
       "open": "The Golem's and the Golemite's DeathPushBack (1800, 900) belong to their DeathDamage, which state.rs phase_reap splashes without a push under every value. The Giant Skeleton's bomb's push is read once, on client 15.535.29 (sp-il-323a, provenance); on client 16.402 it is scored, not traced.",
       "promotion_rules": "every_death_bomb_ladder needs a Giant Skeleton's bomb landing on units, read on the client; pre-score it before any flip, since it moves a loaded card. PER CLIENT from 2026-10-02 until RoyaleSim 0.1.62: the 15.535.29 arm list ran a client 15.535.29 capture at every_death_bomb_ladder; client 16.402 ships it too since parity r84 (scored by override on live14 before the flip).",
       "engine": "spell.rs death_bomb_push (step_spells, the Flight arm's impact); card.rs CardDef::death_pushback (cards.json death_pushback_milli); tests/skeleton_barrel.rs"
+    },
+    "RAM_PUSH_FOOT": {
+      "value": "client16635_from_push_centre",
+      "status": "measured",
+      "candidates": ["ram_line", "client16635_from_push_centre"],
+      "confidence": "HIGH on clients 16.635 and 17.456: 7 of 8 recorded whole push ladders of an Evo Battle Ram stand where this foot puts them (the eighth meets a body on the way), the engine's foot 2 of 8.",
+      "provenance": "Recorded battles of clients 16.635 and 17.456, and the reference engine's DamagingPushBackRun.sidePoint, which plays the 16.635 ones exactly.",
+      "meaning": "ram_line: the ladder runs straight away from the foot of the troop on the ram's line through its own centre, (troop - ram).f / |f| along f / |f| in native units. client16635_from_push_centre: f the ram's heading, c = ram + trunc(f x 800 / isqrt(f.f)) (its PushRadiusDirectionalOffset), t = (troop - c).f x 10000 / (f.f), the foot c + trunc(f x t / 10000), each division truncating; a troop exactly on its foot is pushed from (x - 10, y) when x <= 9000, else (x + 10, y).",
+      "open": "Two of the eight ladders are client 17.456's; none read on older clients.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `ram_pass`, selected by Calib::ram_push_foot; tests/evo_battle_ram.rs (plant ram_foot_from_body)."
     },
     "ROLLING_CONTACT_RADIUS": {
       "value": 475,
@@ -6663,6 +6839,17 @@
       "promotion_rules": "The test file (crates/royalesim/tests/idle_buff.rs) passes. The partial reduction is read at 15 and 60 and measured at 65 (provenance). Test of the 65: crates/royalesim/tests/monk_deflect.rs.",
       "engine": "combat.rs reduce_hit (the arithmetic), damage_reduction_of (the strongest of the unit's buff slots and of its own idle buff while that is on), resolve and killed_this_tick (each hit as Resolve lands it; a hit marked Hit::own lands whole). card.rs RawBuff::convert loads the column, 1..=100. Test: crates/royalesim/tests/idle_buff.rs."
     },
+    "DAMAGE_REDUCTION_PASSES": {
+      "value": "client16635_twice_for_areas_and_buffs",
+      "status": "measured",
+      "candidates": ["once", "client16635_twice_for_areas_and_buffs"],
+      "confidence": "HIGH on client 16.635: 5 of 5 recorded hits of buffs' pulses and area effects on units with a damage reduction took it twice (417 -> 354 -> 300 at 15 %; an Evo Knight 66 where the engine's once gave 166; a Monk 8 where it gave 25), and 99 of 99 shots took it once (173 -> 147), as the reference engine does.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine's BuffComponent pulse and HitQueue.drainAreaDamage, which play them exactly.",
+      "meaning": "once: a hit is cut by its target's DamageReduction as it lands (`resolve`, status.DAMAGE_REDUCTION's law). client16635_twice_for_areas_and_buffs: the damage of a buff's pulse (Poison, a curse, a freeze) and of an area effect (a one-shot area, a pulsing one such as a Tornado or an Earthquake, an area riding on a unit such as a hero's, and the Evo Cannon's barrage bombs, whose client bombs hang a damage buff) is cut at the writer too, x (100 - r) / 100 truncated, and not dealt when that leaves 0; it is cut again as it lands.",
+      "open": "A typed action's damage still takes it once. Client 17.456 plays the same content; not read there.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `buff_pulse_pass`, spell.rs `step_spells` (`reduce_at_writer`), selected by Calib::damage_reduction_passes; tests/damage_reduction_twice.rs (plant area_reduced_once)."
+    },
     "IDLE_BUFF": {
       "value": "client16635_off_with_the_hit",
       "candidates": ["not_read", "client16402_on_through_deploy", "client16635_off_with_the_hit"],
@@ -6870,15 +7057,26 @@
       "engine": "state.rs `level_up` (the heal and the rescale), selected by Calib::level_set_rescales_first (status.LEVEL_SET_HEAL_ORDER = client172612006_rescale_then_heal on a table of the 17.456 client, CardTable::is_client_17456; plants level_set_heal_before_rescale and level_set_order_tied_to_phase) in either phase (`fire_ability`, `late_level_sets`); tests/level_set_heal_order.rs. client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
     },
     "RING_STOP_LANDING": {
-      "value": "client16635_stun",
+      "value": "client16635_load_runs_on_landing",
       "status": "measured",
-      "candidates": ["client16635_stun"],
-      "confidence": "client16635_stun SHIPPED for clients 16.402 and 16.635 by parity r102 (2026-11-29), scored by override on parity r102's candidates head (RoyaleSim 0.1.59 eecd5d8a with r102's candidates at their old values); ob15: live15n = Live's 79 playable battles on client 16.635, content 160635007-20261103; ob16's live16n, the same battles; ob14: live14 = Live's 612 on the 160402017-20261006 table; same-end subsets; the oracle's il-mg-16635 set under harness v3, against buff_only (an arm removed in RoyaleSim 0.1.62): live15n within +1,050 on the same-end battles (1 up, 0 down), +3,746 on the 2 whose end moved, the first divergence later in 1, earlier in none; live16n the same; live14 within +2,227 (2 up, 0 down), -4,972 on the 5 whose end moved, the first divergence later in 4, earlier in none. The oracle's il-mg-16635 set (450 battles): the first divergence later in 5, earlier in none, the share of each battle before it +0.23 points, within_250 +8,992, the winner agreeing in 244 of 296 complete battles against 243. Before r102: HIGH for client16635_stun on client 16.635 (parity r102): 69 of 69 ring victims holding a target lost it on the ring's tick, 65 of 65 still alive held none 9 ticks on, 63 of 64 alive held one again 10 ticks after the ring; the engine kept the target in 65 of 65. A candidate until scored.",
+      "candidates": ["client16635_stun", "client16635_load_runs_on_landing"],
+      "confidence": "client16635_load_runs_on_landing (RoyaleSim 0.1.73): HIGH on client 16.635, recorded battles: 44 of 44 units a ring stopped ran their load timer 50 on the landing tick and stood from the next (a Minion Giant at 1850 and 700, the engine's timer at 750); the arm is client16635_stun otherwise and plays as it on the tables of clients before 16.635. client16635_stun SHIPPED for clients 16.402 and 16.635 by parity r102 (2026-11-29), scored by override on parity r102's candidates head (RoyaleSim 0.1.59 eecd5d8a with r102's candidates at their old values); ob15: live15n = Live's 79 playable battles on client 16.635, content 160635007-20261103; ob16's live16n, the same battles; ob14: live14 = Live's 612 on the 160402017-20261006 table; same-end subsets; the oracle's il-mg-16635 set under harness v3, against buff_only (an arm removed in RoyaleSim 0.1.62): live15n within +1,050 on the same-end battles (1 up, 0 down), +3,746 on the 2 whose end moved, the first divergence later in 1, earlier in none; live16n the same; live14 within +2,227 (2 up, 0 down), -4,972 on the 5 whose end moved, the first divergence later in 4, earlier in none. The oracle's il-mg-16635 set (450 battles): the first divergence later in 5, earlier in none, the share of each battle before it +0.23 points, within_250 +8,992, the winner agreeing in 244 of 296 complete battles against 243. Before r102: HIGH for client16635_stun on client 16.635 (parity r102): 69 of 69 ring victims holding a target lost it on the ring's tick, 65 of 65 still alive held none 9 ticks on, 63 of 64 alive held one again 10 ticks after the ring; the engine kept the target in 65 of 65. A candidate until scored.",
       "provenance": "MEASURED by parity (r102 spec, 2026-11-28) on client 16.635, the oracle's il-mg-16635 set (450 battles), the client's unit columns against the r101 gated head's traces: every enemy an Evo Tesla's ring took (its hitpoints falling by the ring's level-scaled 58 within 7500 of the Tesla while its ring grew): 75 victims in 22 battles, Minion Giants, Knights, Cannons and others. (1) 69 held a target on the tick before the ring; all 69 had none on the ring's tick H, the tick their hitpoints fell. (2) 65 of 65 still alive held none on H + 9. (3) 63 of 64 still alive held a target on H + 10 (402118df t4303 held none: nothing in sight), 12 of them a new one (9d3b9433 t2627: a Cannon on the Tesla took a nearer Knight; 806af567 t4075, b8466cdb t2820, e40efdc4 t4102 alike). (4) The attack clocks were paused through the stop, not reset (9d3b9433: the Minion Giant's progress 1350 held H to H + 9, 1400 on H + 10; the Cannon's 900 held, 950 on its new target). (5) The engine (0.1.59) kept the target in 65 of the 65 its trace shows holding one, 45 of them before their battle's first divergence. The ring's buff is a full-stop row (-100 speed, hit speed and spawn speed, as ZapFreeze), which status.FULL_STOP_BUFF_IS_STUN already reads as a stun for an area.",
-      "meaning": "client16635_stun: a full-stop stop (status.FULL_STOP_BUFF_IS_STUN's test) lands as an area's stun as well (`land_stun`, by_hit false): the target is cleared on the ring's tick, the hold timer runs the buff's time, and the first Target phase it is free on rescans (status.STUN_RETARGET_ON_RESUME); the paused windup follows status.RESUME_RETARGET_WINDUP and status.STUN_ATTACK_TIMER_MODEL, a damage ramp and a charge as a Zap's stun.",
+      "meaning": "client16635_load_runs_on_landing: client16635_stun, and the victim's load timer runs 50 on the landing tick (the ring lands in the Target phase, so the stop makes it miss that tick's Attack phase), standing from the next. client16635_stun: a full-stop stop (status.FULL_STOP_BUFF_IS_STUN's test) lands as an area's stun as well (`land_stun`, by_hit false): the target is cleared on the ring's tick, the hold timer runs the buff's time, and the first Target phase it is free on rescans (status.STUN_RETARGET_ON_RESUME); the paused windup follows status.RESUME_RETARGET_WINDUP and status.STUN_ATTACK_TIMER_MODEL, a damage ramp and a charge as a Zap's stun.",
       "open": "A ring on an Inferno Tower, a charging unit or a Sparky (the stun's ramp, charge and load resets follow from `land_stun`; none was taken by a ring in the set). The Evo Electro Giant's pulses (`pulse_pass`) were not read. Client 15.535.29 unread.",
       "promotion_rules": "client16635_stun SHIPS for clients 16.402 and 16.635 since parity r102 (2026-11-29). Before: The test file passes. Score client16635_stun by override on il-mg-16635 (the 23 Evo Tesla battles). Registered prediction: 9d3b9433 (t2695, the Tesla gone early in the engine to the Cannon's kept shots) and e40efdc4 (t4213) move later; no battle earlier.",
-      "engine": "state.rs `ring_pass` (`land_stun` after `land_buff` for a full-stop stop), selected by Calib::ring_stop_landing; tests/ring_stop_landing.rs."
+      "engine": "state.rs `ring_pass` (`land_stun` after `land_buff` for a full-stop stop; the load timer's tick under client16635_load_runs_on_landing), selected by Calib::ring_stop_landing, kept at client16635_stun on older tables by Calib::older_tables_keep_their_area_arms; tests/ring_stop_landing.rs (plants ring_stop_buff_only, ring_stops_load_at_once)."
+    },
+    "DELEVEL_PULSE_AGE": {
+      "value": "client16635_after_the_moves",
+      "status": "measured",
+      "candidates": ["start_of_tick", "client16635_after_the_moves"],
+      "confidence": "HIGH on client 16.635: 50 of 57 recorded Evo Electro Giant pulses took units on other ticks than the engine's start-of-tick reading (3b748eff t2790, c0739445 t1958, a1d5db18 t4186, 12ba043b t2489); the pulse made on M reaches 6000 x 50 n / 550 on M + n, on the points after that tick's moves; after a hold the engine's tick was right 10 of 10, its clock a tick later than without one.",
+      "provenance": "Recorded battles of client 16.635.",
+      "meaning": "start_of_tick: at the Target phase's start, on start-of-tick points, a pulse made on M is (n - 1) x 50 ms old on M + n; the Giant's clock stands while he is held. client16635_after_the_moves: in the Move phase after the move pass (and the Evo Battle Ram's push), on the points it left, n x 50 ms old; the clock stands while he is held and one tick more after.",
+      "open": "The Evo Tesla's ring keeps its own reading (107 of 110 agree). Client 17.456 plays the same content; not read there.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `pulse_pass` (the clock, EvoBoard::pulse_holds) and `pulse_take`, selected by Calib::delevel_pulse_age; tests/evo_electro_giant.rs (plant pulse_a_tick_late)."
     },
     "LIFT_DESCENT_STEP": {
       "value": "client16635_goal_cell_step",
@@ -6942,6 +7140,28 @@
       "open": "Whether the client keeps a dropped swing's progress for the tag's end (the reference engine clears it, and so does this reading); whether a LoadFirstHit unit whose windup is dropped under the tag gets it back on its load timer, as on a leave (this reading; no scene of the tests drops one mid-windup); whether the client's has_data reads a unit's own row only (the engine matches the unit row its record puts on the board, CardDef::unit_name); and whether the client's clock leaves a tick between the pull's two holds: on the engine's (status.ARC_PULL_CLOCK) the start's 700 ms row still reads 50 ms in the Attack phase of S + 14, and the landing's 250 ms row lands in that tick's Resolve, so a spared unit is held from S + 1 to S + 19 without a gap.",
       "promotion_rules": "A client 17.456.261210 capture of a Barbarian King's pull taking a Sparky or an Evo Inferno Dragon: the unit's attack state and load timer (or its AttackCount) on each tick from the pull's start to the tick after its landing buff ends, and its first shot or hit after that.",
       "engine": "status.rs BuffDef::no_attack; card.rs ArcPullSpared and arc_pull_spared_stun (the row's tags read); combat.rs no_attack_buffed, attack_step_progress and attack_step_windup; state.rs pull_stun_for and land_buff; read with only() in Calib::from_json; tests/barbarian_king.rs, tests/test_barbarian_king_pull.py."
+    },
+    "QUEST_BAR": {
+      "value": "client16635_keeps_overflow",
+      "status": "measured",
+      "candidates": ["reset_at_fill", "client16635_keeps_overflow"],
+      "confidence": "HIGH on client 16.635: a recorded Hero Mini PEKKA filled his bar on t1268, t1375 and t1439 and pressed for five levels (536 to 1667 hitpoints), where the engine's emptied bar gave three levels (1387); another's bar stood while he was frozen (t3038 to t3137); 24 of 24 first presses agree.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine's TimerQuest.",
+      "meaning": "reset_at_fill: from StartTimerDelay after his creation each tick adds 50 and each hit its share, and a fill raises the stack by one and empties the bar. client16635_keeps_overflow: each tick adds 50, or the hit's share in place of it on the tick of a hit; a fill raises the stack by one and takes the interval off, the rest staying; while he is held (a stun or freeze) the bar stands.",
+      "open": "The tick a hit's share counts on is the hit's (its Attack phase) in the engine; the reference asks its gate in the action's update, not read apart. The hit speed's scaling of the 50 under a Rage is not modelled.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `quest_pass` and `quest_hit`, selected by Calib::quest_bar; tests/hero_mini_pekka.rs (plant bar_reset_at_fill)."
+    },
+    "RAGE_GHOST_LAPSE": {
+      "value": "client16635_six_ticks",
+      "status": "measured",
+      "candidates": ["five_ticks", "client16635_six_ticks"],
+      "confidence": "HIGH on client 16.635: 5 of 5 recorded Evo Lumberjack ghosts that left their Rage lived a frame longer than the engine's (98 frames where it gave 97); ghosts that stayed in the Rage their whole life agree already (110).",
+      "provenance": "Recorded battles of client 16.635.",
+      "meaning": "five_ticks: a ghost out of the Rage is gone on its last reached pulse + the Rage's BuffTime + 5 ticks. client16635_six_ticks: + 6 ticks.",
+      "open": "Client 17.456 plays the same content; no ghost of its recordings left the Rage in step.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `rage_ghost_pass`, selected by Calib::rage_ghost_lapse; tests/evo_lumberjack.rs (plant ghost_lapses_early)."
     },
     "BUILDING_DAMAGE_PER_HIT": {
       "value": "building_figure",
@@ -7191,6 +7411,17 @@
       "open": "The 160402017 area objects' own timing (HitSpeedOffset 600) read as the fuse plus a tick; the drops' blow; the base container on 16.402 (T + 12 here).",
       "promotion_rules": "",
       "engine": "state.rs barrel_pass, phase_reap (the evo barrel's death bomb), selected by Calib::evo_barrel_drop_tick; tests/evo_skeleton_barrel.rs."
+    },
+    "EVO_BARREL_BLOW_TICK": {
+      "value": "client16635_with_the_units",
+      "status": "measured",
+      "candidates": ["tick_after_the_units", "client16635_with_the_units"],
+      "confidence": "HIGH on both clients: 16.635, 79 of 79 victims of 28 recorded battles took the blow on the first frame of the drop's Skeletons, where the engine's came a tick later; 17.456, 7 of 7. The base Skeleton Barrel's blow agreed with the engine in 184 of 184.",
+      "provenance": "Recorded battles of clients 16.635 and 17.456, every unit that lost the blow's damage with its battle in step until then. The table makes the evolved barrel's drops areas whose hit and whose spawn are one action; the base barrel's is a container with a death spawn.",
+      "meaning": "tick_after_the_units: the container's units come out as its fuse ends and its hit lands on the tick after (spawner.DEATH_BOMB_SPAWN_TIMING). client16635_with_the_units: an evolved barrel's drop (the one at its health line and the one at its death) lands its hit and its push on the fuse's end, with its units.",
+      "open": "None.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "spell.rs `step_spells` (a container whose fuse ends), card.rs `CardDb::evo_barrel_drop`, selected by Calib::evo_barrel_blow_tick; tests/evo_skeleton_barrel.rs."
     },
     "EVO_BARREL_OFFSET_FRAME": {
       "value": "client16635_x_as_written",
@@ -8050,6 +8281,17 @@
       "promotion_rules": "client16635_unit_forward SHIPS for clients 16.402 and 16.635 since parity r96 (2026-11-18).",
       "engine": "state.rs unit_forward (the scheduled loop of the spell pass; release_fuse_end, an Evo barrel's drop), selected by Calib::area_spawn_facing; tests/scheduled_area.rs, tests/evo_skeleton_barrel.rs."
     },
+    "DEPLOYING_CHILD_FACING": {
+      "value": "client16635_parents",
+      "status": "measured",
+      "candidates": ["own_forward", "client16635_parents"],
+      "confidence": "HIGH on client 16.635: 261 of 261 Furnace spirits, 20 of 20 Brawlers whose cage had turned, 4 of 4 of an Evo Goblin Drill's hide Goblins and 16 of 16 of an Evo Royal Ghost's pair took their first step and their first avoidance turn as a unit born facing so; none against.",
+      "provenance": "Recorded battles of client 16.635 and the reference engine, which plays them exactly: a spawn with a deploy time of its own hands the child its maker's facing; a Royal Ghost's summon is turned to the point it was summoned around.",
+      "meaning": "own_forward: (0, 256) for side 0 and (0, -256) for side 1. client16635_parents: a unit that a unit on the board makes by an action or a death spawn whose row gives it a deploy time starts with its maker's facing; a deploy time the child brings itself does not count. A unit an area makes faces forward at length 1 (spawner.AREA_SPAWN_FACING).",
+      "open": "A Hero Tombstone's monster's Skeletons carry such a deploy time too: their facing is unread.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `child_facing_of` (spawner_pass, drill_pass) and `ghost_pair`, selected by Calib::deploying_child_facing; tests/deploying_child_facing.rs."
+    },
     "EVO_BARREL_EXTRA_AT_DEATH": {
       "value": "client16635_with_death_drop",
       "status": "measured",
@@ -8073,15 +8315,37 @@
       "engine": "state.rs witch_wave_pass, witch_wave_due_ms (EvoBoard::witch_wave_ms), the creation's clock, selected by Calib::evo_witch_wave_spawn_speed; tests/evo_witch.rs."
     },
     "RELEASE_WATER_POINT": {
-      "value": "client16635_kept_on_water",
+      "value": "client16635_x_plus_1",
       "status": "measured",
-      "candidates": ["client16635_kept_on_water"],
-      "confidence": "client16635_kept_on_water SHIPPED for clients 16.402 and 16.635 by parity r96 (2026-11-18), scored by override on parity r96's candidates head (RoyaleSim 0.1.53 + Live patches r94, r95's and r96's candidates at their old values); ob15: live15n = Live's 79 playable battles on client 16.635, content 160635007-20261103; ob16's live16n, the same battles; ob14: live14 = Live's 612 on the 160402017-20261006 table; same-end subsets, against nearest_passable_ground (an arm removed in RoyaleSim 0.1.62): live15n within +399 on the same-end battles (1 up, 0 down), no first divergence moved; live16n the same; live14 within +157 (2 up, 0 down), +1,293 on the 3 whose end moved, no first divergence moved. The oracle's il-mg-16635 set (450 battles): the first divergence later in 8, earlier in none, the share of each battle before it +0.40 points, within_250 +14,302. Before r96: MEDIUM for client16635_kept_on_water on client 16.635 (parity r96, 2026-11-11): the oracle's il-mg-16635 set, every ground unit whose first frame lies on river water before its battle's first divergence, in three paths: 8 of 8 Furnace spirits put SpawnToLocation ahead (8af8 k34 t819 (1500, 15999) against the engine's (1499, 14999); 6dbd k28 t1029 (9501, 16999) against (9500, 17000), k32 t1129 (12535, 15746) against (12534, 14999); 804c k22 t859; 8973 k30 t1009; 90a0 k19 t929 and k22 t1029; 35f3 k47 t1669), 2 of 2 Battle Ram death Barbarians (8fbd k20 t677 (7684, 15036) against (7684, 14999); d2e5 k91 t3258), 1 of 1 Goblin Curse goblin (bc7b k39 t993 (1608, 16579) against (1607, 17000)). Against: 0. Every client first frame on an exact bank or bridge-edge point belongs to another key (Skeleton Barrel container members, spawner.CONTAINER_RING_WATER; Log Barbarians, spells.ROLL_RELEASE_WATER_POINT; deploy formations); 240 of 244 on-land Furnace spirits stood on the engine's point. Open: in the 9 to-location and curse cases the client's first x is the raw x + 1 (all Red); the 2 ring members keep the raw x. A candidate until scored.",
-      "provenance": "MEASURED by parity (2026-11-11, r96) on client 16.635, the oracle's il-mg-16635 set: a Furnace's Fire Spirit, a Battle Ram's death Barbarian and a Goblin Curse goblin released on river water stood on the water and walked off it, 11 of 11; the engine put each on the nearest bank.",
-      "meaning": "client16635_kept_on_water: an interval spawner's SpawnToLocation unit (the Furnace's Fire Spirit, on its raw point), a ground member of a death ring that neither slides nor bursts from a container (the Battle Ram's Barbarians) and a buff's death spawn (a Goblin Curse goblin) keep their point on the water; every other release (slide rings, containers, Log Barbarians, deploys) as before.",
-      "open": "The + 1 on the first x of the 9 Red to-location and curse cases (no Blue case); a slide ring's member on water (unmeasured).",
-      "promotion_rules": "client16635_kept_on_water SHIPS for clients 16.402 and 16.635 since parity r96 (2026-11-18).",
-      "engine": "state.rs releases_keep_water (spawner_pass's to-location wave, death_spawn_points, phase_reap's buff death spawn), selected by Calib::release_water_point; tests/release_water_point.rs."
+      "candidates": ["client16635_kept_on_water", "client16635_x_plus_1"],
+      "confidence": "HIGH for client16635_x_plus_1 on client 16.635: 100 of 100 single units spawned on river water, before anything else in their battle had parted, stood one unit right of the point their spawner names (67 Furnace spirits, 17 Hero Ice Wizard's cubes, 7 Goblin Curse goblins, 4 of an Evo Royal Ghost's pair, 3 of an Evo Goblin Giant's Goblins, a Hero Goblins' dummy, a Bush's Goblin), for both sides; 86 of 86 on a bridge's cells and 1,963 of 1,965 elsewhere on land stood on the point; none against. client16635_kept_on_water SHIPPED for clients 16.402 and 16.635 by parity r96 (2026-11-18), scored by override on parity r96's candidates head (RoyaleSim 0.1.53 + Live patches r94, r95's and r96's candidates at their old values); ob15: live15n = Live's 79 playable battles on client 16.635, content 160635007-20261103; ob16's live16n, the same battles; ob14: live14 = Live's 612 on the 160402017-20261006 table; same-end subsets, against nearest_passable_ground (an arm removed in RoyaleSim 0.1.62): live15n within +399 on the same-end battles (1 up, 0 down), no first divergence moved; live16n the same; live14 within +157 (2 up, 0 down), +1,293 on the 3 whose end moved, no first divergence moved. The oracle's il-mg-16635 set (450 battles): the first divergence later in 8, earlier in none, the share of each battle before it +0.40 points, within_250 +14,302. Before r96: MEDIUM for client16635_kept_on_water on client 16.635 (parity r96, 2026-11-11): the oracle's il-mg-16635 set, every ground unit whose first frame lies on river water before its battle's first divergence, in three paths: 8 of 8 Furnace spirits put SpawnToLocation ahead (8af8 k34 t819 (1500, 15999) against the engine's (1499, 14999); 6dbd k28 t1029 (9501, 16999) against (9500, 17000), k32 t1129 (12535, 15746) against (12534, 14999); 804c k22 t859; 8973 k30 t1009; 90a0 k19 t929 and k22 t1029; 35f3 k47 t1669), 2 of 2 Battle Ram death Barbarians (8fbd k20 t677 (7684, 15036) against (7684, 14999); d2e5 k91 t3258), 1 of 1 Goblin Curse goblin (bc7b k39 t993 (1608, 16579) against (1607, 17000)). Against: 0. Every client first frame on an exact bank or bridge-edge point belongs to another key (Skeleton Barrel container members, spawner.CONTAINER_RING_WATER; Log Barbarians, spells.ROLL_RELEASE_WATER_POINT; deploy formations); 240 of 244 on-land Furnace spirits stood on the engine's point. Open: in the 9 to-location and curse cases the client's first x is the raw x + 1 (all Red); the 2 ring members keep the raw x. A candidate until scored.",
+      "provenance": "client16635_x_plus_1: MEASURED on recorded battles of client 16.635, every unit's first frame against its spawner's point; the reference engine, which plays those battles exactly, tests the cells under the point and under the point one left and one down, and takes x + 1 where one is water or outside. MEASURED by parity (2026-11-11, r96) on client 16.635, the oracle's il-mg-16635 set: a Furnace's Fire Spirit, a Battle Ram's death Barbarian and a Goblin Curse goblin released on river water stood on the water and walked off it, 11 of 11; the engine put each on the nearest bank.",
+      "meaning": "client16635_kept_on_water: an interval spawner's SpawnToLocation unit (the Furnace's Fire Spirit, on its raw point), a ground member of a death ring that neither slides nor bursts from a container (the Battle Ram's Barbarians) and a buff's death spawn (a Goblin Curse goblin) keep their point on the water; every other release (slide rings, containers, Log Barbarians, deploys) as before. client16635_x_plus_1 (tables of client 16.635 and newer; the older ones play client16635_kept_on_water): besides, ONE unit spawned on a point of its own whose square is refused (a cell under x - 1 .. x, y - 1 .. y is water, or the square leaves the arena) stands one unit to its right, whatever its side, before it is held inside the arena (SPAWN_POINT_INSET); a ring's and a squad's members do not. A unit a landing shot sets down (an Evo Furnace's launched spirit, a Hero Balloon's trooper) keeps its point and goes to the nearest land after its first update.",
+      "open": "A slide ring's member on water (unmeasured). A unit a landing shot sets down on water: the reference engine's rule, no recorded case.",
+      "promotion_rules": "client16635_x_plus_1 SHIPS for client 16.635 and newer; the tables before it keep client16635_kept_on_water. One recorded single spawn on water off the point + 1 reopens it.",
+      "engine": "state.rs releases_keep_water (spawner_pass's to-location wave, death_spawn_points, phase_reap's buff death spawn), single_spawn_point (spawner_pass, scheduled_point, drill_pass, ghost_pair, the Hero Ice Wizard's cube) and shot_child_land (furnace_pass, throw_pass), selected by Calib::release_water_point and Calib::wet_spawn_steps_right; tests/release_water_point.rs, tests/spawn_point_16635.rs."
+    },
+    "SPAWN_POINT_INSET": {
+      "value": "client16635_250",
+      "status": "measured",
+      "candidates": ["each_paths_own", "client16635_250"],
+      "confidence": "HIGH on client 16.635: 22 of 22 units made beyond the line before anything else in their battle had parted stood on it (an Evo Furnace's spirit at x 17750 where its point was 17999, a Hero Balloon's trooper, a Goblin Curse goblin, a Voodoo Hog, a Hero Ice Wizard's cube, a Night Witch's Bat); none stood beyond it.",
+      "provenance": "Recorded battles of client 16.635, every unit's first frame against the point its spawner names; the reference engine, which plays these battles exactly, holds every unit its spawner makes the same way.",
+      "meaning": "each_paths_own: only the paths that clamp a point do. client16635_250: every unit a spawner, an action, an area or a death makes stands at least 250 inside the arena, a spawned ring's members included; the units of a played card, and the members of a ring that slides out from a dead unit (they start on it), are not held.",
+      "open": "Client 17.456 agrees in 2 of 2 (a Hero Ice Wizard's cube and a Furnace's spirit at 17999).",
+      "promotion_rules": "Shipped with client 16.635's tables. A recorded birth beyond the line reopens it.",
+      "engine": "state.rs `spawn_inset`, selected by Calib::spawn_points_held (tables of client 16.635 and newer); tests/spawn_point_16635.rs."
+    },
+    "EVO_FURNACE_LAUNCH_POINT": {
+      "value": "client16635_start_of_tick",
+      "status": "measured",
+      "candidates": ["after_the_move", "client16635_start_of_tick"],
+      "confidence": "HIGH on client 16.635: 5 of 5 spirits launched by a walking Furnace, the Furnace in step with the recording, were born one of its steps off the engine's point (one launched on t3773 while its Furnace walked (-41, -42) a tick: at (17770, 23792) before the inset, the engine's at (17729, 23748)); 19 of 19 launched by a standing one agree under both arms.",
+      "provenance": "Recorded battles of client 16.635; the reference engine works the launch's target expression out in the tick's first action pass, before anything moves.",
+      "meaning": "The launch tick T of a quick spirit: its point is 1500 to a side of the Furnace and 1000 behind it. after_the_move: from the Furnace's point after T's move. client16635_start_of_tick: from its point before it.",
+      "open": "Client 17.456 plays the same content.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `furnace_pass`, selected by Calib::evo_furnace_launch_point; tests/evo_furnace.rs."
     },
     "DEATH_SPAWN_BIRTH_TARGET": {
       "value": "client16635_birth_scan",
@@ -8183,26 +8447,37 @@
       "engine": "card.rs CardDef::row_attacks_ground, row_attacks_air and inert_attack_row; target.rs fixed_ring_attacker and can_target; state.rs phase_attack_for (the swing that never lands) and phase_reap (member_facing), selected by Calib::fixed_ring_facing; tests/fixed_ring_facing.rs."
     },
     "ICE_RELEASE_SPAWNER": {
-      "value": "runs",
+      "value": "client16635_rows_held",
       "status": "measured",
-      "candidates": ["runs", "client16635_held_next_tick"],
-      "confidence": "MEDIUM for client16635_held_next_tick on client 16.635 (parity r100): 4 of 4 base spawners, 2 modelled to the tick, 0 against. A candidate until scored.",
-      "provenance": "MEASURED by parity (r100 spec, 2026-11-25) on client 16.635, the oracle's il-mg-16635 set (r99 gated head traces). Of the periodic spawners a Hero Ice Wizard cube held, the base Witches' next waves before their battles' first divergence came a tick later than the engine's in 3 of 3 (8fccbdb5 1153, ad2e62d2 1053, e197e31f 1149), and a Night Witch's just after its first divergence too (e6031b38 2295). A 7000-ms clock held from the cube's first frame to its last frame + 1 in the engine reproduces the engine's waves exactly (ad2e62d2 1052, 8fccbdb5 1152). Holding the let-go tick (last frame + 2) as well gives the client's. Starting the hold a tick earlier does not. First divergences: 8fccbdb5 t1208, e197e31f t1208, ad2e62d2 t1390.",
-      "meaning": "runs: the engine's. The cube's let-go in the Reap of its death tick frees the spawner, which steps its clock on the let-go tick G at the let-go slow's rate. client16635_held_next_tick: the clock holds on G too (WarpBoard::ice_freed), as the attack clock and the load timer do, and steps from G + 1.",
+      "candidates": ["runs", "client16635_held_next_tick", "client16635_rows_held"],
+      "confidence": "HIGH for client16635_rows_held on client 16.635: 5 of 5 Witches and Night Witches let go by a dead cube held their clock on the let-go tick, 4 of 4 Furnaces stepped it. MEDIUM for client16635_held_next_tick on client 16.635 (parity r100): 4 of 4 base spawners, 2 modelled to the tick, 0 against. A candidate until scored.",
+      "provenance": "client16635_rows_held: MEASURED on recorded battles of client 16.635, each spawner's next wave after a cube's hold; the reference engine keeps a tag on the unit that stands the row's timer alone for that tick. MEASURED by parity (r100 spec, 2026-11-25) on client 16.635, the oracle's il-mg-16635 set (r99 gated head traces). Of the periodic spawners a Hero Ice Wizard cube held, the base Witches' next waves before their battles' first divergence came a tick later than the engine's in 3 of 3 (8fccbdb5 1153, ad2e62d2 1053, e197e31f 1149), and a Night Witch's just after its first divergence too (e6031b38 2295). A 7000-ms clock held from the cube's first frame to its last frame + 1 in the engine reproduces the engine's waves exactly (ad2e62d2 1052, 8fccbdb5 1152). Holding the let-go tick (last frame + 2) as well gives the client's. Starting the hold a tick earlier does not. First divergences: 8fccbdb5 t1208, e197e31f t1208, ad2e62d2 t1390.",
+      "meaning": "runs: the engine's. The cube's let-go in the Reap of its death tick frees the spawner, which steps its clock on the let-go tick G at the let-go slow's rate. client16635_held_next_tick: the clock holds on G too (WarpBoard::ice_freed), as the attack clock and the load timer do, and steps from G + 1. client16635_rows_held (tables of client 16.635 and newer; the older ones play runs): the clock of a Spawn* row (a Witch, a Night Witch, a hut) holds on G; an interval action's (a Furnace's) steps on it.",
       "open": "The Evo Witch's own wave clock (witch_wave_pass; 97c41ce3 t5056: the engine a tick late). Goblin Hut and Furnace in a cube (none in the set before a first divergence). A Freeze spell's or a stun's end on a spawner. Scored in parity r100 and not shipped: the oracle's il-mg-16635 set, the first divergence later in 3, earlier in 2 (+0.10 points, the winner agreeing in one complete battle more); Live's sets, none moved. The two earlier battles are open.",
-      "promotion_rules": "Score on il-mg-16635 and Live (the Hero Ice Wizard battles), with and apart from status.ICE_RELEASE_LOAD_TIMER and spawner.SPAWN_SPEED_READ.",
+      "promotion_rules": "client16635_rows_held SHIPS for client 16.635 and newer.",
       "engine": "state.rs spawner_pass (`ice_held`) and ice_spawner_next, selected by Calib::ice_release_spawner; tests/hero_ice_wizard.rs."
     },
     "SPAWN_SPEED_READ": {
-      "value": "client16635_end_of_tick",
+      "value": "client16635_interval_start_of_tick",
       "status": "measured",
-      "candidates": ["client16635_end_of_tick"],
-      "confidence": "client16635_end_of_tick SHIPPED for clients 16.402 and 16.635 by parity r100 (2026-11-25), scored by override on parity r100's candidates head (r99's gated head c503aea9, RoyaleSim 0.1.57, with r100's candidates at their old values); ob15: live15n = Live's 79 playable battles on client 16.635, content 160635007-20261103; ob16's live16n, the same battles; ob14: live14 = Live's 612 on the 160402017-20261006 table; same-end subsets; the oracle's il-mg-16635 set under harness v3, against move_phase (an arm removed in RoyaleSim 0.1.62): live15n within +0 on the same-end battles (0 up, 0 down), no first divergence moved; live16n the same; live14 within +51 (4 up, 0 down), no first divergence moved. The oracle's il-mg-16635 set (450 battles): the first divergence later in 3, earlier in none, the share of each battle before it +0.22 points, within_250 +12,190. Before r100: HIGH-MEDIUM for client16635_end_of_tick on client 16.635 (parity r100): 8 of 8 engine-early releases inside the window, 0 late, 0 outside; 18 of 18 calibrated model rows. The landing foresight is MEDIUM (two release-tick hits: 8b73fc79 t2921 and 84aefbf5 t5080). A candidate until scored.",
-      "provenance": "MEASURED by parity (r100 spec, 2026-11-25) on client 16.635, the oracle's il-mg-16635 set (450 battles, r99 gated head traces against the fixtures). The census covered base Witch, Night Witch and Tombstone releases holding an Ice Wizard hit on the spawner (the hp drop 143-145). Inside the client's window (the hit tick h .. h + 49): 8 releases came a tick early in the engine (223c91a3 1209, 3b748eff 1146 and 3363, 8aaf5a1c 958 and 1875, 922a134b 1239, a579a5e6 862, cc93c0d7 774) and 21 matched. Outside: 5 matched. None came late. A 50-ms clock with the slow on h .. h + 49 gives the truth's tick on 18 of 18 releases whose engine tick the same model with h + 1 .. h + 50 reproduces. The attack clock's slowed steps are h + 1 .. h + 50 in both engines (13 of 13 running swings). Only the spawner reads the end of the tick.",
-      "meaning": "client16635_end_of_tick: the step on T reads the buffs as they stand at the end of T. A slow a shot lands on T already slows T's step, foreseen before the Projectile phase (`tick_landing_buffs`, which also reads the rows already buffered for T's Resolve). A slot this tick's countdown empties no longer slows it. Any other change is corrected at the end of Resolve (`spawner_clock_correction`). A spawner a full-stop row or a stun holds as the tick starts steps at the SpawnSpeed its buffs compose to as the tick starts, so its holds keep their rules. The release, its creation and its first update stay in Move.",
+      "candidates": ["client16635_end_of_tick", "client16635_interval_start_of_tick"],
+      "confidence": "HIGH for client16635_interval_start_of_tick on client 16.635: of 39 intervals between two spirits of one Furnace with an Ice Wizard's slow in them, 35 last what a clock slowed on h + 1 to h + 49 for a 50-tick slow landing on h gives (the other 4 start inside a slow, with a step's overshoot carried), 24 what client16635_end_of_tick gives; 22 spirits came a tick early in the engine with everything else in step. client16635_end_of_tick SHIPPED for clients 16.402 and 16.635 by parity r100 (2026-11-25), scored by override on parity r100's candidates head (r99's gated head c503aea9, RoyaleSim 0.1.57, with r100's candidates at their old values); ob15: live15n = Live's 79 playable battles on client 16.635, content 160635007-20261103; ob16's live16n, the same battles; ob14: live14 = Live's 612 on the 160402017-20261006 table; same-end subsets; the oracle's il-mg-16635 set under harness v3, against move_phase (an arm removed in RoyaleSim 0.1.62): live15n within +0 on the same-end battles (0 up, 0 down), no first divergence moved; live16n the same; live14 within +51 (4 up, 0 down), no first divergence moved. The oracle's il-mg-16635 set (450 battles): the first divergence later in 3, earlier in none, the share of each battle before it +0.22 points, within_250 +12,190. Before r100: HIGH-MEDIUM for client16635_end_of_tick on client 16.635 (parity r100): 8 of 8 engine-early releases inside the window, 0 late, 0 outside; 18 of 18 calibrated model rows. The landing foresight is MEDIUM (two release-tick hits: 8b73fc79 t2921 and 84aefbf5 t5080). A candidate until scored.",
+      "provenance": "client16635_interval_start_of_tick: MEASURED on recorded battles of client 16.635; the reference engine steps an interval action in its own pass, after the tick's buffs are counted and before the tick's hits hang new ones. MEASURED by parity (r100 spec, 2026-11-25) on client 16.635, the oracle's il-mg-16635 set (450 battles, r99 gated head traces against the fixtures). The census covered base Witch, Night Witch and Tombstone releases holding an Ice Wizard hit on the spawner (the hp drop 143-145). Inside the client's window (the hit tick h .. h + 49): 8 releases came a tick early in the engine (223c91a3 1209, 3b748eff 1146 and 3363, 8aaf5a1c 958 and 1875, 922a134b 1239, a579a5e6 862, cc93c0d7 774) and 21 matched. Outside: 5 matched. None came late. A 50-ms clock with the slow on h .. h + 49 gives the truth's tick on 18 of 18 releases whose engine tick the same model with h + 1 .. h + 50 reproduces. The attack clock's slowed steps are h + 1 .. h + 50 in both engines (13 of 13 running swings). Only the spawner reads the end of the tick.",
+      "meaning": "client16635_end_of_tick: the step on T reads the buffs as they stand at the end of T. A slow a shot lands on T already slows T's step, foreseen before the Projectile phase (`tick_landing_buffs`, which also reads the rows already buffered for T's Resolve). A slot this tick's countdown empties no longer slows it. Any other change is corrected at the end of Resolve (`spawner_clock_correction`). A spawner a full-stop row or a stun holds as the tick starts steps at the SpawnSpeed its buffs compose to as the tick starts, so its holds keep their rules. The release, its creation and its first update stay in Move. client16635_interval_start_of_tick (tables of client 16.635 and newer; the older ones play client16635_end_of_tick): a Spawn* row's clock as client16635_end_of_tick; an interval action's (the Furnace's, the Evo Furnace's, the Evo Goblin Giant's) reads the buffs the spawner carries as the tick starts, less a slot this tick's countdown empties, and foresees no landing, so a slow of 50 ticks landing on h slows the steps of h + 1 to h + 49.",
       "open": "Rage, Poison, the Giant Snowball, the Ice Golem's death slow and the Hero Ice Wizard's let-go slow on a spawner: corrected under the new arm, unmeasured. A stun's and a freeze's start and end on a spawner: unchanged (spawner.ICE_RELEASE_SPAWNER covers the cube's end). The Evo Witch's wave clock (witch_wave_pass): untouched; 97c41ce3 t5056 is a tick late in the engine there. Goblin Hut and Furnace: no discriminating row. A refresh landing on a slot's expiry tick: the clock is right, but the release decision reads the expiry.",
-      "promotion_rules": "client16635_end_of_tick SHIPS for clients 16.402 and 16.635 since parity r100 (2026-11-25). Before: Score on il-mg-16635 and Live (the Witch, Night Witch and Tombstone battles), with spawner.ICE_RELEASE_SPAWNER and status.ICE_RELEASE_LOAD_TIMER together and apart.",
+      "promotion_rules": "client16635_interval_start_of_tick SHIPS for client 16.635 and newer. client16635_end_of_tick SHIPS for clients 16.402 and 16.635 since parity r100 (2026-11-25). Before: Score on il-mg-16635 and Live (the Witch, Night Witch and Tombstone battles), with spawner.ICE_RELEASE_SPAWNER and status.ICE_RELEASE_LOAD_TIMER together and apart.",
       "engine": "state.rs spawner_pass (`buffed_spawn_step`), spawn_speed_end_of_tick, tick_landing_buffs, end_of_tick_spawn_pct and spawner_clock_correction (the end of phase_resolve), selected by Calib::spawn_speed_read; tests/spawner.rs."
+    },
+    "HIT_HOLD_START": {
+      "value": "client16635_one_more_step",
+      "status": "measured",
+      "candidates": ["holds_at_once", "client16635_one_more_step"],
+      "confidence": "HIGH on both clients: 17.456, 5 of 5 waves that a hit's hold of 10 ticks put back came 9 ticks late where the engine's came 10 (a Furnace's once, Witches' four times); 16.635, 2 of 2 (a Witch's wave 1319 ticks in and not 1320, an Evo Witch's interval wave). None against.",
+      "provenance": "Recorded battles of clients 16.635 and 17.456, each spawner's waves before anything else in their battle had parted.",
+      "meaning": "holds_at_once: a stunned spawner's clock stands from the tick after the hit. client16635_one_more_step: when the hold came with a hit (a shot, a chain, an attack's buff) on a spawner that nothing held, the clock takes one more step, at the rate of the other buffs the spawner carries, on the tick after the hit, and stands from the next; a wave due on that step comes on it. It is the same tick the unit's load timer runs on (combat.LOAD_TIMER_TARGET_LOSS).",
+      "open": "An area's stun on a spawner: no recorded case, left as it is. A freeze: the same.",
+      "promotion_rules": "Shipped with client 16.635's tables. A wave put back by 10 ticks by a hit's hold of 10 reopens it.",
+      "engine": "state.rs `note_spawner_hold`, `spawner_hold_lag` (read by spawner_pass, witch_wave_due_ms and life_state_pass; EvoBoard::hold_lags), selected by Calib::spawner_hit_hold_start; tests/spawner_clocks.rs."
     },
     "DEATH_PROJECTILE_WATER_POINT": {
       "value": "client16635_nearest_land",
@@ -9457,6 +9732,17 @@
       "meaning": "client16402: the waits above. none: every member deploys on the same tick (the earlier engine).",
       "promotion_rules": "Stays measured for the waits; the flat building delay and whether a waiting member can be hit differently from a deploying one take a designed capture of a summoned building with a SummonDeployDelay and a spell landing on a staggered group before its last member is out.",
       "engine": "state.rs Calib::from_json (pick), BattleState::formation_members; formation.rs stagger_ms; tests/formations.rs"
+    },
+    "MIRROR_STAGGER": {
+      "value": "client16635_none",
+      "status": "measured",
+      "candidates": ["as_played", "client16635_none"],
+      "confidence": "HIGH on client 16.635: a Mirror's six Goblins (Goblin Gang) were freed on one tick, the play's + 20, twice, and its two Wall Breakers together, where the engine's stagger frees them 2 ticks apart; played by hand 57 of 57 Goblin Gangs are staggered.",
+      "provenance": "Recorded battles of client 16.635.",
+      "meaning": "as_played: a Mirror's play takes the card's SummonDeployDelay stagger like a play by hand. client16635_none: its units all end their deploy on the same tick, the unit's own DeployTime after the play.",
+      "open": "Client 17.456 plays the same content; not checked there. A Mirror's building or a card with a second summon was not seen.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `formation_members_with` (Scratch::mirror_play, set by `deploy_slot` and `deploy_touched`), selected by Calib::mirror_stagger; tests/mirror_stagger.rs (plant mirror_staggers)."
     },
     "STAGGER_WAIT": {
       "value": "client16402_untargetable_immovable_unhittable",

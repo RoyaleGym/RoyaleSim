@@ -22,6 +22,10 @@
 //!     `under_client16635_cast_end_wait_a_kill_in_the_cast_walks_on_the_landing_plus_22` red;
 //!   - reroll_clock_unread -> `under_client16635_cast_end_clock_the_stand_up_reenters_on_the_load_timer_the_ride_left`
 //!     red.
+//!
+//! RoyaleSim 0.1.73 (targeting.KEEP_TARGET_CAST_SEARCH = client172612006_no_search: the ride is no cast):
+//!   - reroll_ride_is_a_cast -> `under_client16635_cast_end_clock_the_stand_up_reenters_on_the_load_timer_the_ride_left` and
+//!     `under_client16635_cast_end_wait_a_kill_in_the_cast_walks_on_the_landing_plus_22` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -407,7 +411,10 @@ fn stand_row(rows: &[StandRow], k: u32) -> StandRow {
 fn pressed_on_a_knight(arm: RerollHoldEnd, loaded: bool) -> (BattleState, EntityId, EntityId, Vec2, u32) {
     let (mut s, b) = barbarian_with(|c| {
         c.reroll_hold_end = arm;
-        c.card_table = royalesim::state::CardTable::Client160635007Nov03; // tests/common `under_16635`
+        if arm != RerollHoldEnd::HeldToLanding {
+            // tests/common `under_16635`; the arm of before keeps the older table it was measured on
+            c.card_table = royalesim::state::CardTable::Client160635007Nov03;
+        }
     });
     let (at, kn_at) = (n(3500, 9500), n(3500, 10700));
     let kn = s.scenario_spawn_now(Team::Red, "Knight", kn_at, Some(5000)).expect("the Knight");

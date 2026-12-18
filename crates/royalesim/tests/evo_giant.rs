@@ -11,12 +11,15 @@
 //!      on the area's first update, its row naming no HitSpeedOffset;
 //!   4. each area is the one its hits since the rage began have reached (1, 2, 3); its hits before do not count;
 //!   5. the area stands 2500 behind the giant along its facing, on both sides;
-//!   6. a Freeze on the giant holds the clock: the next area is late by the frozen ticks;
+//!   6. a Freeze on the giant holds the clock: the next area is late by the frozen ticks and, under spells.EVO_RAGE_CLOCK =
+//!      client16635_free_tick_plus_2 (client 16.635, recorded battles), by one more;
 //!   7. an area rages own units only and deals no damage;
 //!   8. a Clone copies the giant as the base Giant;
 //!   9. its hits are its row's own damage, before and after the rage;
 //!  10. an area outlives the giant;
-//!  11. a battle saved mid-rage restores to the same hashes.
+//!  11. a battle saved mid-rage restores to the same hashes;
+//!  12. spells.EVO_RAGE_PULSES = client16635_after_the_moves (client 16.635, recorded battles: 13 of 13 units that walked in
+//!      late): an area made on M pulses on M + 1, 7, 13, 19, 25 and 31; a_tick_short on M + 1, 6, 12, 18 and 24.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! evo_giant`):
@@ -28,7 +31,8 @@
 //!   - evo_rage_clock_unheld -> 6 red;
 //!   - evo_rage_area_one_hit_speed_late -> 1 and 3 red;
 //!   - evo_rage_block_unread -> 1 red (the form is refused, so every scene of it is red too);
-//!   - clone_copies_the_form -> 8 red.
+//!   - clone_copies_the_form -> 8 red;
+//!   - rage_pulse_before_move -> 12 red (and 10, the area's life a tick short).
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -36,7 +40,7 @@ use common::*;
 use royalesim::card::{CardDb, EVO_RAGE_AREAS};
 use royalesim::fixed::{isqrt, milli, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::spell::SpellMotion;
-use royalesim::state::{BattleConfig, BattleState, CardTable};
+use royalesim::state::{BattleConfig, BattleState, CardTable, EvoRageClock, EvoRagePulses};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -48,8 +52,15 @@ fn table() -> CardDb {
 }
 
 fn battle() -> BattleState {
+    battle_under(EvoRagePulses::Client16635AfterTheMoves, EvoRageClock::Client16635FreeTickPlus2)
+}
+
+/// `battle` (the shipped arms) under spells.EVO_RAGE_PULSES = `pulses` and spells.EVO_RAGE_CLOCK = `clock`.
+fn battle_under(pulses: EvoRagePulses, clock: EvoRageClock) -> BattleState {
     let mut cfg = BattleConfig::with_cards(table());
     cfg.calib.card_table = CardTable::Client160635007Nov03;
+    cfg.calib.evo_rage_pulses = pulses;
+    cfg.calib.evo_rage_clock = clock;
     cfg.decks = [vec!["Giant".into(), "Knight".into(), "Clone".into()], vec!["Knight".into(), "Cannon".into(), "Freeze".into()]];
     cfg.forms = [vec![1, 0, 0], Vec::new()];
     cfg.card_level = [11, 11];
@@ -88,7 +99,9 @@ fn areas(s: &BattleState) -> Vec<(usize, Vec2, EntityId, i32)> {
 
 /// The areas made on the tick just run: their life is still whole (an area first updates on the tick after it is made).
 fn made(s: &BattleState) -> Vec<(usize, Vec2, EntityId)> {
-    areas(s).into_iter().filter(|a| a.3 == 1500).map(|(k, at, g, _)| (k, at, g)).collect()
+    // client16635_after_the_moves counts the area's last update into its life
+    let whole = if s.config().calib.evo_rage_pulses == EvoRagePulses::Client16635AfterTheMoves { 1550 } else { 1500 };
+    areas(s).into_iter().filter(|a| a.3 == whole).map(|(k, at, g, _)| (k, at, g)).collect()
 }
 
 /// Whether unit `id` carries the Rage buff (+30 % speed and hit speed).
@@ -114,7 +127,11 @@ const DRAIN_MAX: i32 = 2;
 /// the giant. (11-03: with the princess towers down, the woken king reached the Cannon at (9000, 12000), exactly 9000
 /// away, and shot it for 109.) (the battle, the giant, the Cannon).
 fn against_a_cannon(team: Team) -> (BattleState, EntityId, EntityId) {
-    let mut s = battle();
+    against_a_cannon_in(battle(), team)
+}
+
+/// `against_a_cannon` in the battle `s`.
+fn against_a_cannon_in(mut s: BattleState, team: Team) -> (BattleState, EntityId, EntityId) {
     let (g_at, c_at) = if team == Team::Blue { ((9000, 12700), (9000, 14200)) } else { ((9000, 19300), (9000, 17800)) };
     let g = giant(&mut s, team, g_at);
     let c = s.scenario_spawn_now(team.other(), "Cannon", n(c_at.0, c_at.1), None).expect("the Cannon");
@@ -265,27 +282,29 @@ fn the_area_stands_2500_behind_along_its_facing() {
 #[test]
 fn the_clock_holds_while_frozen() {
     // A red Freeze on the giant after its first area: the second, due 29 ticks on, comes as many ticks late as the giant
-    // is held.
-    let (mut s, g, c) = against_a_cannon(Team::Blue);
-    let at = s.entity(g).expect("the giant").pos;
-    for _ in 0..40 {
-        step(&mut s, g, c, at, 100);
+    // is held, under both arms of spells.EVO_RAGE_CLOCK (they part after a Hero Ice Wizard's cube: tests/hero_ice_wizard.rs).
+    for clock in [EvoRageClock::Client16635FreeTickPlus2, EvoRageClock::StandsWhileHeld] {
+        let (mut s, g, c) = against_a_cannon_in(battle_under(EvoRagePulses::Client16635AfterTheMoves, clock), Team::Blue);
+        let at = s.entity(g).expect("the giant").pos;
+        for _ in 0..40 {
+            step(&mut s, g, c, at, 100);
+        }
+        let (mut ticks, mut held) = (Vec::new(), 0u32);
+        for k in 1..=120u32 {
+            if k == 6 {
+                s.spawn_unit(Team::Red, "Freeze", at, None).expect("cast the Freeze");
+            }
+            step(&mut s, g, c, at, 50);
+            if !made(&s).is_empty() {
+                ticks.push(k);
+            }
+            if ticks.len() == 1 && frozen(&s, g) {
+                held += 1;
+            }
+        }
+        assert!(held > 0, "the scene drifted: the Freeze never held the giant");
+        assert_eq!(&ticks[..2], [2, 31 + held], "{clock:?}: the second area late by the {held} frozen ticks");
     }
-    let (mut ticks, mut held) = (Vec::new(), 0u32);
-    for k in 1..=120u32 {
-        if k == 6 {
-            s.spawn_unit(Team::Red, "Freeze", at, None).expect("cast the Freeze");
-        }
-        step(&mut s, g, c, at, 50);
-        if !made(&s).is_empty() {
-            ticks.push(k);
-        }
-        if ticks.len() == 1 && frozen(&s, g) {
-            held += 1;
-        }
-    }
-    assert!(held > 0, "the scene drifted: the Freeze never held the giant");
-    assert_eq!(&ticks[..2], [2, 31 + held], "the second area late by the {held} frozen ticks");
 }
 
 #[test]
@@ -368,7 +387,8 @@ fn the_attack_entries_change_nothing() {
 
 #[test]
 fn areas_outlive_the_giant() {
-    // The giant dies on the tick after its first area: the area lives out its 1500 ms and no other comes.
+    // The giant dies on the tick after its first area: the area lives out its 1500 ms, its last update on the 31st tick
+    // (client16635_after_the_moves), and no other comes.
     let (mut s, g, c) = against_a_cannon(Team::Blue);
     let at = s.entity(g).expect("the giant").pos;
     for _ in 0..40 {
@@ -390,7 +410,7 @@ fn areas_outlive_the_giant() {
             alive.push(k);
         }
     }
-    assert_eq!(alive, (1..=29).collect::<Vec<_>>(), "its area lives out its life");
+    assert_eq!(alive, (1..=30).collect::<Vec<_>>(), "its area lives out its life");
 }
 
 #[test]
@@ -416,4 +436,42 @@ fn save_and_restore_mid_rage() {
     assert!(!areas(&s).is_empty() || find_live(&s, Team::Blue, "Giant_EV1").is_empty(), "the rage ran on");
     let plain = battle().save();
     assert!(!String::from_utf8_lossy(&plain).contains("rage_areas"), "a battle with no Evo Giant saves no rage");
+}
+
+/// The age of a Giant's first area (made on M) on which a blue Knight that enters it on the tick M + `enter` first carries its
+/// Rage, under spells.EVO_RAGE_PULSES = `arm`; None when it never does. The giant is killed after the area is made, so no
+/// other area comes.
+fn raged_at(arm: EvoRagePulses, enter: u32) -> Option<u32> {
+    let (mut s, g, c) = against_a_cannon_in(battle_under(arm, EvoRageClock::Client16635FreeTickPlus2), Team::Blue);
+    let at = s.entity(g).expect("the giant").pos;
+    let away = n(3000, 3000);
+    let knight = s.scenario_spawn_now(Team::Blue, "Knight", away, None).expect("the Knight");
+    for _ in 0..40 {
+        assert!(s.debug_set_pos(knight, away));
+        step(&mut s, g, c, at, 100);
+    }
+    for _ in 0..2 {
+        assert!(s.debug_set_pos(knight, away));
+        step(&mut s, g, c, at, 50);
+    }
+    let centre = made(&s).first().expect("the first area").1;
+    assert!(s.debug_set_hp(g, 0));
+    for age in 1..=40u32 {
+        assert!(s.debug_set_pos(knight, if age >= enter { centre } else { away }));
+        s.tick();
+        if raged(&s, knight) {
+            return Some(age);
+        }
+    }
+    None
+}
+
+#[test]
+fn an_area_pulses_on_its_first_update_and_every_six_ticks_after_it() {
+    let next = |ages: &[u32], enter: u32| ages.iter().copied().find(|a| *a >= enter);
+    for enter in 1..=33 {
+        assert_eq!(raged_at(EvoRagePulses::Client16635AfterTheMoves, enter), next(&[1, 7, 13, 19, 25, 31], enter), "entered on M + {enter}");
+        assert_eq!(raged_at(EvoRagePulses::ATickShort, enter), next(&[1, 6, 12, 18, 24, 30], enter), "a_tick_short: entered on M + {enter}");
+    }
+    assert_eq!(BattleConfig::with_cards(table()).calib.evo_rage_pulses, EvoRagePulses::Client16635AfterTheMoves, "shipped");
 }
