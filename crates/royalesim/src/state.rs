@@ -785,6 +785,10 @@ pub struct Calib {
     /// saved before it ran.
     #[serde(default = "wind_end_default")]
     pub wind_end: WindEnd,
+    /// status.DAMAGE_REDUCTION_PASSES (state.rs `buff_pulse_pass`, spell.rs `reduce_at_writer`). Added after SNAPSHOT_FORMAT 20; the default is the
+    /// old arm, what a battle saved before it ran.
+    #[serde(default = "damage_reduction_passes_default")]
+    pub damage_reduction_passes: DamageReductionPasses,
     /// combat.WARP_DROPS_SHOTS (state.rs `warp_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "warp_drops_shots_default")]
     pub warp_drops_shots: WarpDropsShots,
@@ -2968,6 +2972,7 @@ impl Calib {
         keep(&mut self.capture_release_spread, CaptureReleaseSpread::Client16635None, CaptureReleaseSpread::PairApart150);
         keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
+        keep(&mut self.damage_reduction_passes, DamageReductionPasses::Client16635TwiceForAreasAndBuffs, DamageReductionPasses::Once);
         keep(&mut self.warp_drops_shots, WarpDropsShots::Client16635FirstStep, WarpDropsShots::Kept);
         keep(&mut self.ram_push_foot, RamPushFoot::Client16635FromPushCentre, RamPushFoot::RamLine);
         keep(&mut self.ring_stop_landing, RingStopLanding::Client16635LoadRunsOnLanding, RingStopLanding::Client16635Stun);
@@ -3984,6 +3989,10 @@ fn capture_on_strike_default() -> CaptureOnStrike {
 
 fn wind_end_default() -> WindEnd {
     WindEnd::SpanAlone
+}
+
+fn damage_reduction_passes_default() -> DamageReductionPasses {
+    DamageReductionPasses::Once
 }
 
 fn warp_drops_shots_default() -> WarpDropsShots {
@@ -12854,6 +12863,18 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// status.DAMAGE_REDUCTION_PASSES -- how often a hit goes through its target's damage reduction (state.rs `buff_pulse_pass`, spell.rs
+    /// `step_spells`, combat.rs `resolve`)
+    DamageReductionPasses {
+        /// The engine's: every hit goes through its target's damage reduction once, as it lands.
+        Once = "once",
+        /// Client 16.635 (5 of 5 recorded hits; the reference engine): a buff's pulse and an area effect's hit go through it at the writer as well
+        /// (truncated, a hit cut to 0 not dealt), then once more as they land; shots, blows and splashes once. On the tables of clients before 16.635
+        /// it plays as once.
+        Client16635TwiceForAreasAndBuffs = "client16635_twice_for_areas_and_buffs",
+    }
+);
+calib_enum!(
     /// spells.WIND_END -- the last update an Evo Baby Dragon's wind hands out its buffs on (state.rs `wind_pass`)
     WindEnd {
         /// The engine's: the last one within its span, the 2000 ms after its dragon's death or its own 6000.
@@ -14626,6 +14647,7 @@ impl Calib {
             capture_release_spread: pick(&v, &["spells", "CAPTURE_RELEASE_SPREAD", "value"], CaptureReleaseSpread::from_calibration_name)?,
             capture_on_strike: pick(&v, &["spells", "CAPTURE_ON_STRIKE", "value"], CaptureOnStrike::from_calibration_name)?,
             wind_end: pick(&v, &["spells", "WIND_END", "value"], WindEnd::from_calibration_name)?,
+            damage_reduction_passes: pick(&v, &["status", "DAMAGE_REDUCTION_PASSES", "value"], DamageReductionPasses::from_calibration_name)?,
             warp_drops_shots: pick(&v, &["combat", "WARP_DROPS_SHOTS", "value"], WarpDropsShots::from_calibration_name)?,
             ram_push_foot: pick(&v, &["knockback", "RAM_PUSH_FOOT", "value"], RamPushFoot::from_calibration_name)?,
             selector_tie_break: pick(&v, &["spells", "SELECTOR_TIE_BREAK", "value"], SelectorTieBreak::from_calibration_name)?,
@@ -24689,6 +24711,16 @@ impl BattleState {
                     };
                     // A slot that reaches a building hidden under ground (the Vines' snare on an idle Tesla) hits it
                     // there too (`BuffSlot::reach_hidden`); every other pulse is dropped on a hidden building.
+                    // status.DAMAGE_REDUCTION_PASSES = client16635_twice_for_areas_and_buffs: the pulse goes through its carrier's
+                    // damage reduction here, and once more as it lands (`resolve`); one cut to 0 is not dealt (the reference
+                    // engine's BuffComponent; recorded on client 16.635: 5 of 5 such hits, 417 -> 354 -> 300 at 15 %). PLANT
+                    // (regression) area_reduced_once: the new arm still takes it once.
+                    let dealt = if dealt > 0 && self.cfg.calib.damage_reduction_passes == DamageReductionPasses::Client16635TwiceForAreasAndBuffs && cfg!(not(clash_plant = "area_reduced_once")) {
+                        let r = crate::combat::damage_reduction_of(&self.ents, &self.cfg.cards, &self.cfg.calib, self.tick, i);
+                        (i64::from(dealt) * i64::from(100 - r.clamp(0, 100)) / 100) as i32
+                    } else {
+                        dealt
+                    };
                     if dealt > 0 {
                         self.dmg.hits.push(Hit { target: id, amount: dealt, ignores_hide: slot.reach_hidden, own: false, shot: false });
                     }
@@ -53201,6 +53233,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("capture_release_spread".into(), serde_json::to_value(capture_release_spread_default()).map_err(|e| e.to_string())?);
     sh.insert("capture_on_strike".into(), serde_json::to_value(capture_on_strike_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
+    sh.insert("damage_reduction_passes".into(), serde_json::to_value(damage_reduction_passes_default()).map_err(|e| e.to_string())?);
     sh.insert("warp_drops_shots".into(), serde_json::to_value(warp_drops_shots_default()).map_err(|e| e.to_string())?);
     sh.insert("ram_push_foot".into(), serde_json::to_value(ram_push_foot_default()).map_err(|e| e.to_string())?);
     sh.insert("selector_tie_break".into(), serde_json::to_value(selector_tie_break_default()).map_err(|e| e.to_string())?);

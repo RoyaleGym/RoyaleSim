@@ -2746,10 +2746,34 @@ fn volley_step(
 /// (`SpellOut`, drained by the caller): units released by landing spells in
 /// `out.released`, in `spells` order (deterministic; team_seq is per team, and a
 /// team's spells keep their cast order).
+/// status.DAMAGE_REDUCTION_PASSES = client16635_twice_for_areas_and_buffs: the hits written from `from` on, each cut by its
+/// target's damage reduction (combat.rs `damage_reduction_of`, truncated, no floor); one cut to 0 is dropped. A unit's own
+/// drain is not touched.
+fn reduce_at_writer(ctx: &SpellCtx, dmg: &mut DamageBuffer, from: usize) {
+    let mut k = from;
+    while k < dmg.hits.len() {
+        let (t, amount, own) = (dmg.hits[k].target, dmg.hits[k].amount, dmg.hits[k].own);
+        let r = if own || amount <= 0 || !ctx.ents.is_alive(t) { 0 } else { crate::combat::damage_reduction_of(ctx.ents, ctx.cards, ctx.calib, ctx.tick, t.index as usize) };
+        if r > 0 {
+            let cut = (i64::from(amount) * i64::from(100 - r.min(100)) / 100) as i32;
+            if cut <= 0 {
+                dmg.hits.remove(k);
+                continue;
+            }
+            dmg.hits[k].amount = cut;
+        }
+        k += 1;
+    }
+}
+
 pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuffer, fx: &mut EffectBuffer, out: &mut SpellOut, nb: &mut Vec<u32>) {
     let tick = ctx.calib.tick_ms;
     let mult = ctx.calib.projectile_speed_to_subtiles_per_tick;
+    let twice = ctx.calib.damage_reduction_passes == crate::state::DamageReductionPasses::Client16635TwiceForAreasAndBuffs && cfg!(not(clash_plant = "area_reduced_once"));
     spells.retain_mut(|s| {
+        let from = dmg.hits.len();
+        #[allow(clippy::redundant_closure_call)]
+        let keep = (|| -> bool {
         // AN AREA RIDING ON A UNIT (a hero's button): its own def, not the card's spell shape. It follows its parent
         // (post-Move), stays where the parent died when its row says so, hits like a pulsing area, and makes its end
         // area where it stands on the update its life runs out (that area acts from the next tick).
@@ -3338,6 +3362,17 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
             }
             _ => false,
         }
+        })();
+        // status.DAMAGE_REDUCTION_PASSES = client16635_twice_for_areas_and_buffs: an area effect's hits (a one-shot area, a
+        // pulsing one, an area riding on a unit) go through their target's damage reduction here, at the writer, and once
+        // more as they land (`resolve`); one cut to 0 is not dealt. Recorded on client 16.635: 5 of 5 (417 -> 354 -> 300 at
+        // 15 %; an Evo Knight's 66 where the engine's once gave 166); the reference engine's area damage and its buffs'
+        // pulses take it twice, its shots, blows and splashes once. PLANT (regression) area_reduced_once: the new arm
+        // still takes it once.
+        if twice && matches!(s.motion, SpellMotion::Area { .. } | SpellMotion::Attached { .. } | SpellMotion::Pulsing(_)) {
+            reduce_at_writer(ctx, dmg, from);
+        }
+        keep
     });
 }
 
