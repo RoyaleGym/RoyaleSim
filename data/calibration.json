@@ -6016,6 +6016,17 @@
       "promotion_rules": "every_death_bomb_ladder needs a Giant Skeleton's bomb landing on units, read on the client; pre-score it before any flip, since it moves a loaded card. PER CLIENT from 2026-10-02 until RoyaleSim 0.1.62: the 15.535.29 arm list ran a client 15.535.29 capture at every_death_bomb_ladder; client 16.402 ships it too since parity r84 (scored by override on live14 before the flip).",
       "engine": "spell.rs death_bomb_push (step_spells, the Flight arm's impact); card.rs CardDef::death_pushback (cards.json death_pushback_milli); tests/skeleton_barrel.rs"
     },
+    "RAM_PUSH_FOOT": {
+      "value": "client16635_from_push_centre",
+      "status": "measured",
+      "candidates": ["ram_line", "client16635_from_push_centre"],
+      "confidence": "HIGH on clients 16.635 and 17.456: 7 of 8 recorded whole push ladders of an Evo Battle Ram stand where this foot puts them (the eighth meets a body on the way), the engine's foot 2 of 8.",
+      "provenance": "Recorded battles of clients 16.635 and 17.456, and the reference engine's DamagingPushBackRun.sidePoint, which plays the 16.635 ones exactly.",
+      "meaning": "ram_line: the ladder runs straight away from the foot of the troop on the ram's line through its own centre, (troop - ram).f / |f| along f / |f| in native units. client16635_from_push_centre: f the ram's heading, c = ram + trunc(f x 800 / isqrt(f.f)) (its PushRadiusDirectionalOffset), t = (troop - c).f x 10000 / (f.f), the foot c + trunc(f x t / 10000), each division truncating; a troop exactly on its foot is pushed from (x - 10, y) when x <= 9000, else (x + 10, y).",
+      "open": "Two of the eight ladders are client 17.456's; none read on older clients.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `ram_pass`, selected by Calib::ram_push_foot; tests/evo_battle_ram.rs (plant ram_foot_from_body)."
+    },
     "ROLLING_CONTACT_RADIUS": {
       "value": 475,
       "units": "native",

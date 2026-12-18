@@ -785,6 +785,9 @@ pub struct Calib {
     /// saved before it ran.
     #[serde(default = "wind_end_default")]
     pub wind_end: WindEnd,
+    /// knockback.RAM_PUSH_FOOT (state.rs `ram_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "ram_push_foot_default")]
+    pub ram_push_foot: RamPushFoot,
     /// spells.SELECTOR_TIE_BREAK (spell.rs `catch`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "selector_tie_break_default")]
     pub selector_tie_break: SelectorTieBreak,
@@ -2962,6 +2965,7 @@ impl Calib {
         keep(&mut self.capture_release_spread, CaptureReleaseSpread::Client16635None, CaptureReleaseSpread::PairApart150);
         keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
+        keep(&mut self.ram_push_foot, RamPushFoot::Client16635FromPushCentre, RamPushFoot::RamLine);
         keep(&mut self.ring_stop_landing, RingStopLanding::Client16635LoadRunsOnLanding, RingStopLanding::Client16635Stun);
         keep(&mut self.selector_tie_break, SelectorTieBreak::Client16635NearestCentre, SelectorTieBreak::EarliestCreated);
         keep(&mut self.quest_bar, QuestBar::Client16635KeepsOverflow, QuestBar::ResetAtFill);
@@ -3976,6 +3980,10 @@ fn capture_on_strike_default() -> CaptureOnStrike {
 
 fn wind_end_default() -> WindEnd {
     WindEnd::SpanAlone
+}
+
+fn ram_push_foot_default() -> RamPushFoot {
+    RamPushFoot::RamLine
 }
 
 fn selector_tie_break_default() -> SelectorTieBreak {
@@ -12817,6 +12825,17 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// knockback.RAM_PUSH_FOOT -- the point an Evo Battle Ram's charge push runs from (state.rs `ram_pass`)
+    RamPushFoot {
+        /// The engine's: the foot on the ram's own line through its centre, the projection of the troop on its facing in whole units.
+        RamLine = "ram_line",
+        /// Client 16.635 (7 of 8 recorded whole ladders exact, the eighth meeting a body; the reference engine's DamagingPushBackRun): the foot on
+        /// the line through the push's centre, offset ahead of the ram, by a 10000-scaled projection, and a troop on it pushed from 10 to its side.
+        /// On the tables of clients before 16.635 it plays as ram_line.
+        Client16635FromPushCentre = "client16635_from_push_centre",
+    }
+);
+calib_enum!(
     /// spells.WIND_END -- the last update an Evo Baby Dragon's wind hands out its buffs on (state.rs `wind_pass`)
     WindEnd {
         /// The engine's: the last one within its span, the 2000 ms after its dragon's death or its own 6000.
@@ -14589,6 +14608,7 @@ impl Calib {
             capture_release_spread: pick(&v, &["spells", "CAPTURE_RELEASE_SPREAD", "value"], CaptureReleaseSpread::from_calibration_name)?,
             capture_on_strike: pick(&v, &["spells", "CAPTURE_ON_STRIKE", "value"], CaptureOnStrike::from_calibration_name)?,
             wind_end: pick(&v, &["spells", "WIND_END", "value"], WindEnd::from_calibration_name)?,
+            ram_push_foot: pick(&v, &["knockback", "RAM_PUSH_FOOT", "value"], RamPushFoot::from_calibration_name)?,
             selector_tie_break: pick(&v, &["spells", "SELECTOR_TIE_BREAK", "value"], SelectorTieBreak::from_calibration_name)?,
             quest_bar: pick(&v, &["status", "QUEST_BAR", "value"], QuestBar::from_calibration_name)?,
             soul_redraws: pick(&v, &["spells", "SOUL_REDRAWS", "value"], SoulRedraws::from_calibration_name)?,
@@ -20632,6 +20652,11 @@ impl BattleState {
             let rp = self.ents.pos[a];
             let off = ram.push.offset as i64;
             let centre = Vec2::new(rp.x + (f.x as i64 * off / flen) as i32, rp.y + (f.y as i64 * off / flen) as i32);
+            // knockback.RAM_PUSH_FOOT = client16635_from_push_centre (client 16.635: 7 of 8 whole ladders exact, the eighth
+            // meeting a body; the engine's line from the ram's own point 2; the reference engine's DamagingPushBackRun
+            // sidePoint). PLANT (regression) ram_foot_from_body: the new arm still takes the foot on the ram's own line.
+            let foot_from_centre = self.cfg.calib.ram_push_foot == RamPushFoot::Client16635FromPushCentre && cfg!(not(clash_plant = "ram_foot_from_body"));
+            let off_native = off / K as i64;
             #[cfg(not(clash_plant = "ram_push_never"))]
             let on = true;
             #[cfg(clash_plant = "ram_push_never")]
@@ -20677,8 +20702,25 @@ impl BattleState {
                 // The point on the ram's line beside the troop, NATIVE: the push runs from it straight to the troop.
                 let (rx, ry) = ((rp.x / K) as i64, (rp.y / K) as i64);
                 let (vx, vy) = ((e.pos[v].x / K) as i64, (e.pos[v].y / K) as i64);
-                let along = ((vx - rx) * f.x as i64 + (vy - ry) * f.y as i64) / flen;
-                let src = Vec2::new((rx + along * f.x as i64 / flen) as i32, (ry + along * f.y as i64 / flen) as i32);
+                let src = if foot_from_centre {
+                    // knockback.RAM_PUSH_FOOT = client16635_from_push_centre: the foot on the line through the push's centre
+                    // c = ram + trunc(f x offset / |f|), t = (victim - c).f x 10000 / (f.f), the foot c + trunc(f x t / 10000);
+                    // a victim on its foot is pushed from x - 10 on the left half (x <= 9000), x + 10 on the right.
+                    let (fx, fy) = (f.x as i64, f.y as i64);
+                    let (cx, cy) = (rx + fx * off_native / flen, ry + fy * off_native / flen);
+                    let ff = fx * fx + fy * fy;
+                    let tt = ((vx - cx) * fx + (vy - cy) * fy) * 10_000 / ff;
+                    let (px, py) = (cx + fx * tt / 10_000, cy + fy * tt / 10_000);
+                    if (px, py) == (vx, vy) {
+                        let half = (self.cfg.arena.width / K / 2) as i64;
+                        Vec2::new((if vx <= half { vx - 10 } else { vx + 10 }) as i32, vy as i32)
+                    } else {
+                        Vec2::new(px as i32, py as i32)
+                    }
+                } else {
+                    let along = ((vx - rx) * f.x as i64 + (vy - ry) * f.y as i64) / flen;
+                    Vec2::new((rx + along * f.x as i64 / flen) as i32, (ry + along * f.y as i64 / flen) as i32)
+                };
                 self.effects.knocks.push(spell::Knock::Push { id: vid, src, strength: ram.push.strength, caster: team, now: false });
             }
         }
@@ -53131,6 +53173,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("capture_release_spread".into(), serde_json::to_value(capture_release_spread_default()).map_err(|e| e.to_string())?);
     sh.insert("capture_on_strike".into(), serde_json::to_value(capture_on_strike_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
+    sh.insert("ram_push_foot".into(), serde_json::to_value(ram_push_foot_default()).map_err(|e| e.to_string())?);
     sh.insert("selector_tie_break".into(), serde_json::to_value(selector_tie_break_default()).map_err(|e| e.to_string())?);
     sh.insert("quest_bar".into(), serde_json::to_value(quest_bar_default()).map_err(|e| e.to_string())?);
     sh.insert("soul_redraws".into(), serde_json::to_value(soul_redraws_default()).map_err(|e| e.to_string())?);

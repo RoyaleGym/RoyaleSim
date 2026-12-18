@@ -21,6 +21,7 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! evo_battle_ram`):
 //!   - ram_push_at_charge_start -> `the_push_switches_on_16_ticks_into_the_charge_and_strikes_once` red (struck on C);
+//!   - ram_foot_from_body -> `under_client16635_a_troop_on_the_rams_line_is_pushed_from_the_foot_off_the_push_centre` red;
 //!   - ram_push_never -> `the_push_switches_on_16_ticks_into_the_charge_and_strikes_once` and
 //!     `a_struck_troop_steps_straight_off_the_rams_line` red;
 //!   - ram_charge_consumed and ram_recoil_clears_charge -> `the_ram_lives_through_its_hit_recoils_and_charges_on` red
@@ -115,7 +116,13 @@ fn the_third_play_is_the_evolved_ram() {
 /// Knight exists).
 #[allow(clippy::type_complexity)]
 fn knight_beside(off: (i32, i32), from: u32, hold: u32, frames: u32) -> Vec<Option<(i32, Vec2, Vec2)>> {
-    let (mut s, ram) = charging_ram();
+    knight_beside_in(battle(), off, from, hold, frames)
+}
+
+/// `knight_beside` in the battle `s`.
+#[allow(clippy::type_complexity)]
+fn knight_beside_in(s: BattleState, off: (i32, i32), from: u32, hold: u32, frames: u32) -> Vec<Option<(i32, Vec2, Vec2)>> {
+    let (mut s, ram) = charging_ram_in(s);
     let at = |s: &BattleState| {
         let p = s.entity(ram).expect("the ram lives").pos;
         Vec2::new(p.x + off.0 * K, p.y + off.1 * K)
@@ -175,6 +182,32 @@ fn a_struck_troop_steps_straight_off_the_rams_line() {
     for (got, want) in dx.iter().zip([250, 250, 250, 250, 225, 200]) {
         assert!((got - want).abs() <= 2, "the ladder's steps: {dx:?}");
     }
+}
+
+/// knockback.RAM_PUSH_FOOT = client16635_from_push_centre (recorded battles of clients 16.635 and 17.456: 7 of 8 whole
+/// ladders; the reference engine's sidePoint): a Knight put down on the charging ram's own line, 1965 ahead of it, the push
+/// already on. On the 16.635 table its foot is taken on the line through the push's centre, 800 ahead, with a 10000-scaled
+/// projection: 1165 past the centre, not a multiple of 16, it falls a unit short of the Knight, so the Knight is pushed
+/// straight ahead, 250 a tick. Under ram_line (the 15.535.29 table) the foot is the Knight's own point and the ladder runs
+/// nowhere. Plant: ram_foot_from_body.
+#[test]
+fn under_client16635_a_troop_on_the_rams_line_is_pushed_from_the_foot_off_the_push_centre() {
+    let ys = |s: BattleState| -> (i32, Vec<(i32, i32)>) {
+        let fr = knight_beside_in(s, (0, 1965), 20, 0, 30);
+        let first = (0..fr.len()).find(|&k| fr[k].is_some()).expect("the Knight is created");
+        let at = |k: usize| fr[k].unwrap();
+        (at(first).0, (first + 1..=first + 4).map(|k| step(at(k - 1).1, at(k).1)).collect())
+    };
+    let new = ys(battle_with(|cfg| {
+        under_16635(cfg);
+        assert_eq!(cfg.calib.ram_push_foot, royalesim::state::RamPushFoot::Client16635FromPushCentre, "shipped");
+    }));
+    assert_eq!(new.0, 1766 - 212, "struck on its first frame");
+    for (k, s) in new.1.iter().enumerate() {
+        assert!(s.0.abs() <= 2 && (s.1 - 250).abs() <= 2, "client16635_from_push_centre: straight ahead, step {k}: {:?}", new.1);
+    }
+    let old = ys(battle());
+    assert!(old.1.iter().all(|s| s.1 < 200), "ram_line: no ladder ahead: {:?}", old.1);
 }
 
 #[test]
