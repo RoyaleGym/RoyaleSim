@@ -785,6 +785,9 @@ pub struct Calib {
     /// saved before it ran.
     #[serde(default = "wind_end_default")]
     pub wind_end: WindEnd,
+    /// spells.SOUL_REDRAWS (state.rs `soul_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "soul_redraws_default")]
+    pub soul_redraws: SoulRedraws,
     /// formation.MIRROR_STAGGER (state.rs `formation_members_with`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved
     /// before it ran.
     #[serde(default = "mirror_stagger_default")]
@@ -2952,6 +2955,7 @@ impl Calib {
         keep(&mut self.capture_release_spread, CaptureReleaseSpread::Client16635None, CaptureReleaseSpread::PairApart150);
         keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
+        keep(&mut self.soul_redraws, SoulRedraws::Client16635Five, SoulRedraws::One);
         keep(&mut self.mirror_stagger, MirrorStagger::Client16635None, MirrorStagger::AsPlayed);
         keep(&mut self.ghost_pair_hide, GhostPairHide::Client16635IdlePlusOne, GhostPairHide::IdleFromBirth);
         keep(&mut self.rage_ghost_lapse, RageGhostLapse::Client16635SixTicks, RageGhostLapse::FiveTicks);
@@ -3962,6 +3966,10 @@ fn capture_on_strike_default() -> CaptureOnStrike {
 
 fn wind_end_default() -> WindEnd {
     WindEnd::SpanAlone
+}
+
+fn soul_redraws_default() -> SoulRedraws {
+    SoulRedraws::One
 }
 
 fn mirror_stagger_default() -> MirrorStagger {
@@ -12753,6 +12761,17 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// spells.SOUL_REDRAWS -- how often a Skeleton King's soul whose point is refused is drawn again (state.rs `soul_pass`)
+    SoulRedraws {
+        /// The engine's: a refused point is drawn anew once and the copy put there unchecked (client 15.535.29: the 8 refused copies of its scenes
+        /// each took one redraw).
+        One = "one",
+        /// Client 16.635: while the point is refused and fewer than five redraws were made, angle and radius are drawn again; after the fifth the
+        /// copy is put where it fell. On the tables of clients before 16.635 it plays as one.
+        Client16635Five = "client16635_five",
+    }
+);
+calib_enum!(
     /// spells.WIND_END -- the last update an Evo Baby Dragon's wind hands out its buffs on (state.rs `wind_pass`)
     WindEnd {
         /// The engine's: the last one within its span, the 2000 ms after its dragon's death or its own 6000.
@@ -14525,6 +14544,7 @@ impl Calib {
             capture_release_spread: pick(&v, &["spells", "CAPTURE_RELEASE_SPREAD", "value"], CaptureReleaseSpread::from_calibration_name)?,
             capture_on_strike: pick(&v, &["spells", "CAPTURE_ON_STRIKE", "value"], CaptureOnStrike::from_calibration_name)?,
             wind_end: pick(&v, &["spells", "WIND_END", "value"], WindEnd::from_calibration_name)?,
+            soul_redraws: pick(&v, &["spells", "SOUL_REDRAWS", "value"], SoulRedraws::from_calibration_name)?,
             mirror_stagger: pick(&v, &["formation", "MIRROR_STAGGER", "value"], MirrorStagger::from_calibration_name)?,
             ghost_pair_hide: pick(&v, &["targeting", "GHOST_PAIR_HIDE", "value"], GhostPairHide::from_calibration_name)?,
             rage_ghost_lapse: pick(&v, &["status", "RAGE_GHOST_LAPSE", "value"], RageGhostLapse::from_calibration_name)?,
@@ -31099,15 +31119,24 @@ impl BattleState {
                 let dy = down(crate::formation::sin1024(theta + 90) * radius);
                 let flying = self.cfg.cards.get(sd.unit).is_flying();
                 let first = self.soul_landing(r.team, Vec2::new(r.at.x + dx * K, r.at.y + dy * K), flying);
+                // spells.SOUL_REDRAWS = client16635_five: while the point is refused and fewer than five redraws were made, it
+                // is drawn anew (client 16.635, the reference engine's CharacterSpawns.areaSpawn); the old arm redraws once and
+                // puts the copy there unchecked. PLANT (regression) soul_one_redraw: the new arm still redraws once.
                 #[cfg(not(clash_plant = "souls_never_refused"))]
-                let p = if self.soul_point_refused(first, self.cfg.cards.get(sd.unit).collision_radius) {
-                    let theta = self.client_rnd(360) as i32;
-                    let radius = self.client_rnd((sd.area_radius / K).max(1) as u32) as i32;
-                    let dx = down(crate::formation::sin1024(theta) * radius);
-                    let dy = down(crate::formation::sin1024(theta + 90) * radius);
-                    self.soul_landing(r.team, Vec2::new(r.at.x + dx * K, r.at.y + dy * K), flying)
-                } else {
-                    first
+                let p = {
+                    let redraws = if self.cfg.calib.soul_redraws == SoulRedraws::Client16635Five && cfg!(not(clash_plant = "soul_one_redraw")) { 5 } else { 1 };
+                    let unit_cr = self.cfg.cards.get(sd.unit).collision_radius;
+                    let mut p = first;
+                    let mut made = 0;
+                    while made < redraws && self.soul_point_refused(p, unit_cr) {
+                        let theta = self.client_rnd(360) as i32;
+                        let radius = self.client_rnd((sd.area_radius / K).max(1) as u32) as i32;
+                        let dx = down(crate::formation::sin1024(theta) * radius);
+                        let dy = down(crate::formation::sin1024(theta + 90) * radius);
+                        p = self.soul_landing(r.team, Vec2::new(r.at.x + dx * K, r.at.y + dy * K), flying);
+                        made += 1;
+                    }
+                    p
                 };
                 #[cfg(clash_plant = "souls_never_refused")]
                 let p = first; // PLANT (regression): the first draw stands wherever it falls.
@@ -53030,6 +53059,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("capture_release_spread".into(), serde_json::to_value(capture_release_spread_default()).map_err(|e| e.to_string())?);
     sh.insert("capture_on_strike".into(), serde_json::to_value(capture_on_strike_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
+    sh.insert("soul_redraws".into(), serde_json::to_value(soul_redraws_default()).map_err(|e| e.to_string())?);
     sh.insert("mirror_stagger".into(), serde_json::to_value(mirror_stagger_default()).map_err(|e| e.to_string())?);
     sh.insert("ghost_pair_hide".into(), serde_json::to_value(ghost_pair_hide_default()).map_err(|e| e.to_string())?);
     sh.insert("rage_ghost_lapse".into(), serde_json::to_value(rage_ghost_lapse_default()).map_err(|e| e.to_string())?);

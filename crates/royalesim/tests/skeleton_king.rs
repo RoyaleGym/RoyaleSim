@@ -21,6 +21,7 @@
 //!   - souls_never_refused -> `a_copy_drawn_onto_a_building_is_drawn_anew` and
 //!     `a_copy_drawn_onto_a_bomb_on_its_fuse_is_drawn_anew` red;
 //!   - souls_bomb_not_a_building -> `a_copy_drawn_onto_a_bomb_on_its_fuse_is_drawn_anew` red;
+//!   - soul_one_redraw -> `under_client16635_a_copy_is_drawn_again_while_its_point_is_refused` red;
 //!   - souls_first_update_next_tick -> `a_copy_born_on_a_unit_is_pushed_on_its_first_frame` red;
 //!   - copies_pushed_while_deploying -> `a_deploying_copy_is_out_of_the_contact_law` red.
 //!   - souls_land_at_once -> `a_16402_soul_counts_once_it_has_landed` red.
@@ -62,7 +63,11 @@ type Extra<'a> = (Team, &'a str, (i32, i32), Option<i32>);
 /// creation-tick update set aside (spawner.SCHEDULED_UNIT_FIRST_UPDATE = next_tick), so a copy's first frame is its
 /// draw even where it is born on a body.
 fn scene_with(victims: usize, at: (i32, i32), extra: &[Extra], push_aside: bool) -> (BattleState, EntityId, u32) {
-    let mut cfg = config_pre_flip();
+    scene_with_on(config_pre_flip(), victims, at, extra, push_aside)
+}
+
+/// `scene_with` from the calibration and table of `cfg`.
+fn scene_with_on(mut cfg: BattleConfig, victims: usize, at: (i32, i32), extra: &[Extra], push_aside: bool) -> (BattleState, EntityId, u32) {
     if push_aside {
         cfg.calib.scheduled_unit_first_update = royalesim::state::ScheduledUnitFirstUpdate::NextTick;
     }
@@ -283,6 +288,12 @@ fn a_copy_drawn_onto_the_river_stands_where_the_clients_did() {
 /// point closer to a disc's centre (an offset from him) than its radius + 500 (his copy's) drawn anew at rnd(360)
 /// degrees and rnd(3500), unchecked.
 fn reference_copies(seed: u32, count: usize, discs: &[((i32, i32), i32)]) -> Vec<(i32, i32)> {
+    reference_copies_redrawn(seed, count, discs, 1)
+}
+
+/// `reference_copies` with a refused point drawn anew while it is refused, at most `redraws` times (spells.SOUL_REDRAWS:
+/// once before client 16.635, five times on it); the last draw stands unchecked.
+fn reference_copies_redrawn(seed: u32, count: usize, discs: &[((i32, i32), i32)], redraws: u32) -> Vec<(i32, i32)> {
     let n = count as u32 - 1;
     let mut st = seed;
     let mut perm: Vec<i32> = (0..n as i32).collect();
@@ -296,16 +307,20 @@ fn reference_copies(seed: u32, count: usize, discs: &[((i32, i32), i32)]) -> Vec
     (0..count)
         .map(|k| {
             let pt = polar(perm[(k + 38) % n as usize] * 360 / n as i32, 2500 + reference_rnd(&mut st, 500) as i32);
-            let refused = discs.iter().any(|&((x, y), r)| {
-                let (dx, dy) = (i64::from(pt.0 - x), i64::from(pt.1 - y));
-                dx * dx + dy * dy < i64::from(r + 500).pow(2)
-            });
-            if refused {
+            let refused = |pt: (i32, i32)| {
+                discs.iter().any(|&((x, y), r)| {
+                    let (dx, dy) = (i64::from(pt.0 - x), i64::from(pt.1 - y));
+                    dx * dx + dy * dy < i64::from(r + 500).pow(2)
+                })
+            };
+            let mut pt = pt;
+            let mut made = 0;
+            while made < redraws && refused(pt) {
                 let theta = reference_rnd(&mut st, 360) as i32;
-                polar(theta, reference_rnd(&mut st, 3500) as i32)
-            } else {
-                pt
+                pt = polar(theta, reference_rnd(&mut st, 3500) as i32);
+                made += 1;
             }
+            pt
         })
         .collect()
 }
@@ -338,6 +353,44 @@ fn a_copy_drawn_onto_a_building_is_drawn_anew() {
     assert_ne!(want[0], first, "the scene drifted: the first draw is not refused");
     let have: Vec<(i32, i32)> = got.iter().map(|c| (c.1.x / K - AT.0, c.1.y / K - AT.1)).collect();
     assert_eq!(have, want, "the refused copy drawn anew, the rest after it");
+}
+
+/// spells.SOUL_REDRAWS = client16635_five (client 16.635, the reference engine's area spawn): a copy whose redraw is refused
+/// too is drawn again, up to five times. Two red Cannons, one on his first copy's draw and one on its first redraw: on the
+/// 16.635 table that copy is drawn a third time and the copies after it draw on from there; the arm of before (the
+/// 15.535.29 table) leaves it on the second Cannon. Plant: soul_one_redraw.
+#[test]
+fn under_client16635_a_copy_is_drawn_again_while_its_point_is_refused() {
+    let far = |a: (i32, i32), b: (i32, i32), d: i64| i64::from(a.0 - b.0).pow(2) + i64::from(a.1 - b.1).pow(2) >= d * d;
+    // a seed whose two refused points lie clear of him and of each other
+    let (seed, first, second) = (1..200u32)
+        .map(|k| 0x1234_5678u32.wrapping_add(k * 7919))
+        .find_map(|seed| {
+            let first = reference_copies(seed, 6, &[])[0];
+            let second = reference_copies(seed, 6, &[(first, 600)])[0];
+            (far(second, (0, 0), 1800) && far(second, first, 1800)).then_some((seed, first, second))
+        })
+        .expect("a seed");
+    let discs = [(first, 600), (second, 600)];
+    let (old, new) = (reference_copies_redrawn(seed, 6, &discs, 1), reference_copies_redrawn(seed, 6, &discs, 5));
+    assert_eq!(old[0], second, "the arm of before leaves it on the second Cannon");
+    assert_ne!(new[0], second, "the scene drifted: the third draw is the second's");
+    let cannons = [(Team::Red, "Cannon", (AT.0 + first.0, AT.1 + first.1), Some(100_000)), (Team::Red, "Cannon", (AT.0 + second.0, AT.1 + second.1), Some(100_000))];
+    for (cfg, want) in [
+        {
+            let mut cfg = config_pre_flip();
+            common::under_16635(&mut cfg);
+            (cfg, new.clone())
+        },
+        (config_pre_flip(), old.clone()),
+    ] {
+        let table = cfg.calib.card_table;
+        let (mut s, king, p) = scene_with_on(cfg, 0, AT, &cannons, true);
+        s.scenario_set_client_rng(seed);
+        let got = copies(&mut s, king, p, 45);
+        let have: Vec<(i32, i32)> = got.iter().map(|c| (c.1.x / K - AT.0, c.1.y / K - AT.1)).collect();
+        assert_eq!(have, want, "{table:?}: each copy's offset from him");
+    }
 }
 
 /// A DEATH BOMB ON ITS FUSE IS A BUILDING TO HIS DRAW (client 15.535.29, sp-il-323a: a Giant Skeleton's bomb 932 and
