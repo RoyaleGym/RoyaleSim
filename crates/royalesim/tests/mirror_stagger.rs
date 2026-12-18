@@ -66,7 +66,7 @@ fn under_client16635_a_mirrors_units_end_their_deploy_together() {
     let mut cfg = config();
     under_16635(&mut cfg);
     assert_eq!(cfg.calib.mirror_stagger, MirrorStagger::Client16635None, "shipped");
-    for (card, unit, n) in [("Wallbreakers", "Wallbreakers", 2), ("GoblinGang", "Goblin", 3)] {
+    for (card, unit, n) in [("Wallbreakers", "Wallbreakers", 2), ("GoblinGang", "GoblinGang", 3)] {
         let (hand, mirror) = freed(cfg.clone(), card, unit);
         assert_eq!((hand.len(), mirror.len()), (n, n), "{card}: the units of each play");
         assert!(hand.first() < hand.last(), "{card}: the hand play stays staggered: {hand:?}");

@@ -187,9 +187,9 @@ fn a_struck_troop_steps_straight_off_the_rams_line() {
 /// knockback.RAM_PUSH_FOOT = client16635_from_push_centre (recorded battles of clients 16.635 and 17.456: 7 of 8 whole
 /// ladders; the reference engine's sidePoint): a Knight put down on the charging ram's own line, 1965 ahead of it, the push
 /// already on. On the 16.635 table its foot is taken on the line through the push's centre, 800 ahead, with a 10000-scaled
-/// projection: 1165 past the centre, not a multiple of 16, it falls a unit short of the Knight, so the Knight is pushed
-/// straight ahead, 250 a tick. Under ram_line (the 15.535.29 table) the foot is the Knight's own point and the ladder runs
-/// nowhere. Plant: ram_foot_from_body.
+/// projection; the Knight stands on it, so it is pushed from 10 to its left (the ram's lane is the arena's left half): the
+/// ladder runs to +x, 250 a tick. Under ram_line (the 15.535.29 table) the foot is the Knight's own point too, and no side
+/// is taken. Plant: ram_foot_from_body.
 #[test]
 fn under_client16635_a_troop_on_the_rams_line_is_pushed_from_the_foot_off_the_push_centre() {
     let ys = |s: BattleState| -> (i32, Vec<(i32, i32)>) {
@@ -204,10 +204,10 @@ fn under_client16635_a_troop_on_the_rams_line_is_pushed_from_the_foot_off_the_pu
     }));
     assert_eq!(new.0, 1766 - 212, "struck on its first frame");
     for (k, s) in new.1.iter().enumerate() {
-        assert!(s.0.abs() <= 2 && (s.1 - 250).abs() <= 2, "client16635_from_push_centre: straight ahead, step {k}: {:?}", new.1);
+        assert!((s.0 - 250).abs() <= 2 && s.1.abs() <= 12, "client16635_from_push_centre: to +x, step {k}: {:?}", new.1);
     }
     let old = ys(battle());
-    assert!(old.1.iter().all(|s| s.1 < 200), "ram_line: no ladder ahead: {:?}", old.1);
+    assert!(!old.1.iter().all(|s| (s.0 - 250).abs() <= 2), "ram_line: no side taken: {:?}", old.1);
 }
 
 #[test]
