@@ -32,7 +32,7 @@ fn battle(arm: PlanOnNewTarget) -> BattleState {
     s
 }
 
-/// A blue Knight's points over 40 ticks, a red Giant walking down past him from `x`, `y`.
+/// A blue Knight's points over 60 ticks, a red Hog Rider running down past him from `x`, `y` and a red Giant walking behind it.
 fn track(arm: PlanOnNewTarget, x: i32, y: i32) -> Vec<Vec2> {
     let mut s = battle(arm);
     let knight = s.scenario_spawn_now(Team::Blue, "Knight", n(3500, 9000), None).expect("the Knight");
@@ -40,7 +40,7 @@ fn track(arm: PlanOnNewTarget, x: i32, y: i32) -> Vec<Vec2> {
         s.tick();
     }
     s.scenario_spawn_now(Team::Red, "HogRider", n(x, y), None).expect("the Hog Rider");
-    s.scenario_spawn_now(Team::Red, "Giant", n(x + 900, y + 1700), None).expect("the Giant");
+    s.scenario_spawn_now(Team::Red, "Giant", n(x + 900, y - 1200), None).expect("the Giant");
     (0..60)
         .map(|_| {
             s.tick();
@@ -71,7 +71,8 @@ fn a_unit_that_changes_its_target_in_its_attack_plans_to_the_new_one() {
     for (arm, routes) in [(NEW, 1), (OLD, 0)] {
         let mut s = battle(arm);
         let at = n(9000, 10000);
-        let (first, second) = (n(9000, 11700), n(10800, 10000));
+        // the Golem in his reach (1200 and both radii: 2450) but no goal cell of his own cell's (1200 and his 500: 1700 from it)
+        let (first, second) = (n(9000, 11700), n(11300, 10000));
         let knight = s.scenario_spawn_now(Team::Blue, "Knight", at, None).expect("the Knight");
         let a = s.scenario_spawn_now(Team::Red, "Giant", first, None).expect("a Giant");
         let b = s.scenario_spawn_now(Team::Red, "Golem", second, None).expect("a Golem");

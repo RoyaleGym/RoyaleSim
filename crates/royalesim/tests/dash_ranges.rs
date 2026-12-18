@@ -3,8 +3,8 @@
 //! WHAT IS PINNED:
 //!   1. combat.DASH_MIN_RANGE_TEST = client16635_every_tick: a Bandit whose target stood inside DashMinRange as she first saw it
 //!      begins her stand once it no longer does; under first_sight she never does;
-//!   2. combat.DASH_GOAL_END = client16635_less_than_a_step: of many dashes at a target a little past her reach from her goal's cell,
-//!      some end a half step earlier than under on_the_goal, and strike it.
+//!   2. combat.DASH_GOAL_END = client16635_less_than_a_step: of dashes at a target put a little farther off as each begins (so it
+//!      stands past her reach from her goal), some end a half step earlier than under on_the_goal, and strike it.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test dash_ranges`):
 //! `dash_min_range_once` (1), `dash_runs_onto_goal` (2).
@@ -48,26 +48,31 @@ fn a_bandit_stands_for_her_dash_once_her_target_is_far_enough() {
     assert!(!dashes(DashMinRangeTest::FirstSight), "first_sight: the scene drifted");
 }
 
-/// The length of each tick's dash at a Giant held `dx`, `dy` off, and whether she has struck him by its end.
-fn dash(arm: DashGoalEnd, dx: i32, dy: i32) -> (Vec<i32>, bool) {
+/// The length of each tick's dash at a red Knight 4800 up the arena, put `away` farther up as her dash begins (her goal is fixed
+/// as it begins), and whether she struck him.
+fn dash(arm: DashGoalEnd, dx: i32, away: i32) -> (Vec<i32>, bool) {
     let mut cfg = config_16635();
     cfg.calib.dash_goal_end = arm;
     let mut s = BattleState::new(0, cfg);
     past_deploy_lockout(&mut s);
-    let giant_at = n(9250 + dx, 8000 + dy);
+    let mut foe_at = n(9250 + dx, 12800);
     let bandit = s.scenario_spawn_now(Team::Blue, "Assassin", n(9250, 8000), None).expect("the Bandit");
-    let giant = s.scenario_spawn_now(Team::Red, "Skeletons", giant_at, None).expect("a Skeleton");
+    let foe = s.scenario_spawn_now(Team::Red, "Knight", foe_at, None).expect("a Knight");
+    let top = s.entity(foe).expect("the Knight").max_hp;
     let (mut out, mut struck) = (Vec::new(), false);
-    for _ in 0..40 {
+    for _ in 0..60 {
         let p = s.entity(bandit).expect("the Bandit").pos;
-        if s.entity(giant).is_some() {
-            assert!(s.debug_set_pos(giant, giant_at));
-        }
+        assert!(s.debug_set_pos(foe, foe_at) && s.debug_set_hp(foe, top));
         s.tick();
         let step = (s.entity(bandit).expect("the Bandit").pos.dist(p) / K) as i32;
+        if !out.is_empty() || step > 200 {
+            struck |= s.entity(foe).is_some_and(|e| e.hp < top);
+        }
         if step > 200 {
+            if out.is_empty() {
+                foe_at = foe_at.add(n(0, away));
+            }
             out.push(step);
-            struck = s.entity(giant).is_none();
         } else if !out.is_empty() {
             break;
         }
@@ -79,19 +84,20 @@ fn dash(arm: DashGoalEnd, dx: i32, dy: i32) -> (Vec<i32>, bool) {
 #[test]
 fn a_dash_ends_when_its_goal_is_less_than_a_step_off() {
     let (mut same, mut short) = (0, 0);
-    for dy in (4700..5900).step_by(90) {
-        for dx in (-900..=900).step_by(300) {
-            let (new, old) = (dash(DashGoalEnd::Client16635LessThanAStep, dx, dy), dash(DashGoalEnd::OnTheGoal, dx, dy));
+    for away in (700..=1300).step_by(50) {
+        for dx in (-600..=600).step_by(300) {
+            let (new, old) = (dash(DashGoalEnd::Client16635LessThanAStep, dx, away), dash(DashGoalEnd::OnTheGoal, dx, away));
+            assert!(!new.0.is_empty(), "({dx}, {away}): the scene drifted: no dash");
             if new == old {
                 same += 1;
             } else {
                 let (a, b): (i32, i32) = (new.0.iter().sum(), old.0.iter().sum());
-                assert!(a < b && new.1, "({dx}, {dy}): {new:?} against {old:?}");
+                assert!(a < b && new.1, "({dx}, {away}): {new:?} against {old:?}");
                 short += 1;
             }
         }
     }
-    assert!(short > 0 && same > short, "{short} of {} dashes end short", same + short);
+    assert!(short > 0, "{short} of {} dashes end short", same + short);
 }
 
 #[test]

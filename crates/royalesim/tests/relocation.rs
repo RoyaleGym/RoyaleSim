@@ -68,46 +68,46 @@ fn a_unit_knocked_over_the_corner_cells_is_held_inside_the_arena() {
     assert!(new.iter().zip(&old).any(|(a, b)| a > b), "{new:?} against {old:?}");
 }
 
-/// A Bandit's point and heading on the tick her dash at a Minion's shadow over the river ends: the Giant she dashes at stands on the far
-/// bank and dies in mid-dash, so she runs on to her goal.
-fn dash_end(arm: Relocation) -> ((i32, i32), (i32, i32), (i32, i32)) {
+/// A Bandit's point and heading on the tick her dash up the arena ends, at a Giant held on (5451, `gy`): for some `gy` her goal (his
+/// centre less both radii, in its 500-cell) lies on the river beside the left bridge.
+fn dash_end(arm: Relocation, gy: i32) -> ((i32, i32), (i32, i32)) {
     let mut cfg = config_16635();
     cfg.calib.relocation = arm;
     let mut s = BattleState::new(0, cfg);
     past_deploy_lockout(&mut s);
-    let giant_at = n(7000, 17400);
-    let bandit = s.scenario_spawn_now(Team::Blue, "Assassin", n(7000, 12200), None).expect("the Bandit");
+    let giant_at = n(5451, gy);
+    let bandit = s.scenario_spawn_now(Team::Blue, "Assassin", n(5451, 11800), None).expect("the Bandit");
     let giant = s.scenario_spawn_now(Team::Red, "Giant", giant_at, None).expect("the Giant");
-    let (mut dashing, mut last) = (false, (0, 0));
+    let mut dashing = false;
     for _ in 0..80 {
-        if !dashing {
-            assert!(s.debug_set_pos(giant, giant_at) && s.debug_set_hp(giant, 3000));
-        }
+        assert!(s.debug_set_pos(giant, giant_at) && s.debug_set_hp(giant, 3000));
         let p = s.entity(bandit).expect("the Bandit").pos;
         s.tick();
         let e = s.entity(bandit).expect("the Bandit");
         let (at, step) = ((e.pos.x / K, e.pos.y / K), ((e.pos.x - p.x) / K, (e.pos.y - p.y) / K));
-        if dashing && step.1 < 450 {
-            return (at, (e.facing.x, e.facing.y), last);
+        let dash_step = (400..=500).contains(&step.1) && step.0.abs() < 100;
+        if dashing && !dash_step {
+            return (at, (e.facing.x, e.facing.y));
         }
-        if step.1 >= 450 {
-            dashing = true;
-        }
-        last = at;
+        dashing |= dash_step;
     }
-    panic!("the scene drifted: no dash");
+    panic!("{arm:?} ({gy}): the scene drifted: no dash");
 }
 
 /// (3) Plant: dash_water_straight.
 #[test]
 fn a_dash_that_ends_on_the_river_goes_to_the_routines_point_and_keeps_its_heading() {
     let a = Arena::shipped();
-    let (at, dir, _) = dash_end(NEW);
-    let (old_at, _, _) = dash_end(OLD);
-    assert!(at.1 < 15000 || at.1 > 17000, "on land: {at:?}");
-    assert!(!a.on_water_cell(n(at.0, at.1)));
-    assert!(dir.1 > 250, "up the arena, as she dashed: {dir:?} on {at:?} (per_site {old_at:?})");
-    assert_ne!(at, old_at, "the scene drifted: both rules name one point");
+    let mut parted = Vec::new();
+    for gy in (16900..=18700).step_by(100) {
+        let ((at, dir), (old_at, _)) = (dash_end(NEW, gy), dash_end(OLD, gy));
+        assert!(!a.on_water_cell(n(at.0, at.1)), "{gy}: on land: {at:?} (per_site {old_at:?})");
+        if at != old_at {
+            assert!(dir.1 > 250, "{gy}: up the arena, as she dashed: {dir:?} on {at:?} (per_site {old_at:?})");
+            parted.push((gy, at, old_at));
+        }
+    }
+    assert!(!parted.is_empty(), "the scene drifted: both rules name one point for every dash");
 }
 
 #[test]

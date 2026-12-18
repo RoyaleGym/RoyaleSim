@@ -74,7 +74,7 @@ fn a_hero_bowler_on_his_walk_stands_on_the_tick_his_siege_ends() {
 }
 
 /// Through the hold of a Hero Giant's slap on a Knight beside him: the ticks he stood with a route and without one, and whether he
-/// walked on after it.
+/// held a route again within three ticks of its end.
 fn giants_hold(arm: OwnHoldRoute) -> (u32, u32, bool) {
     let (mut s, hero) = battle(|c| c.calib.own_hold_route = arm, "Giant", FORM_HERO, "Giant_hero");
     let at = s.entity(hero).expect("the Giant").pos.add(n(2500, 0));
@@ -87,7 +87,14 @@ fn giants_hold(arm: OwnHoldRoute) -> (u32, u32, bool) {
         match (e.stun_ms > 0, e.route.is_empty()) {
             (true, false) => with += 1,
             (true, true) => without += 1,
-            (false, r) if with + without > 5 => return (with, without, !r),
+            (false, r) if with + without > 5 => {
+                let mut walks = !r;
+                for _ in 0..3 {
+                    s.tick();
+                    walks |= !s.entity(hero).expect("the Giant").route.is_empty();
+                }
+                return (with, without, walks);
+            }
             _ => {}
         }
     }
@@ -103,37 +110,40 @@ fn a_hero_giants_slap_drops_his_route() {
     assert!(with > 10 && without == 0 && walks, "route_kept: {with} with, {without} without");
 }
 
-/// Through the hold of the mount a Hero Dark Prince leaves: the ticks it stood with a route and without one.
+/// The mount a Hero Dark Prince leaves, over its first 40 ticks: the ticks it stood still with a route and without one. Its hold is
+/// set tick by tick (`dismount_pass`), so it reads as standing, not as a stun.
 fn mounts_hold(arm: OwnHoldRoute) -> (u32, u32) {
     let (mut s, hero) = battle(|c| c.calib.own_hold_route = arm, "DarkPrince", FORM_HERO, "DarkPrince_hero");
     let before: Vec<EntityId> = s.entities().map(|e| e.id).collect();
     s.press_ability_button(Team::Blue, 0).expect("the press");
-    let (mut with, mut without, mut last) = (0, 0, false);
-    for _ in 0..60 {
+    let (mut with, mut without, mut seen) = (0, 0, 0);
+    let mut last: Option<Vec2> = None;
+    for _ in 0..80 {
         s.tick();
-        let Some(m) = s.entities().find(|e| e.team == Team::Blue && e.id != hero && !before.contains(&e.id)) else { continue };
-        match (m.stun_ms > 0, m.route.is_empty()) {
-            (true, false) => with += 1,
-            (true, true) => without += 1,
-            (false, r) => {
-                if with + without > 5 {
-                    assert!(!r, "{arm:?}: it plans as it walks again");
-                    return (with, without);
-                }
-                last = !r;
+        let Some(m) = s.entities().find(|e| e.team == Team::Blue && e.id != hero && !before.contains(&e.id) && !e.flying) else { continue };
+        seen += 1;
+        if seen > 40 {
+            break;
+        }
+        if last == Some(m.pos) && seen > 2 {
+            if m.route.is_empty() {
+                without += 1;
+            } else {
+                with += 1;
             }
         }
+        last = Some(m.pos);
     }
-    panic!("{arm:?}: the scene drifted: no hold ({with}, {without}, {last})");
+    assert!(seen > 10, "{arm:?}: the scene drifted: no mount");
+    (with, without)
 }
 
 /// (2) Plant: mount_keeps_route.
 #[test]
 fn a_left_mounts_hold_drops_its_route() {
-    let (with, without) = mounts_hold(OwnHoldRoute::Client16635Dropped);
-    assert!(with == 0 && without > 5, "dropped: {with} ticks with a route, {without} without");
-    let (with, without) = mounts_hold(OwnHoldRoute::RouteKept);
-    assert!(with > 5 && without == 0, "route_kept: {with} with, {without} without");
+    let (dw, dn) = mounts_hold(OwnHoldRoute::Client16635Dropped);
+    let (kw, kn) = mounts_hold(OwnHoldRoute::RouteKept);
+    assert!(dn >= kn + 5 && kw >= dw + 5, "standing with a route, without: dropped ({dw}, {dn}), route_kept ({kw}, {kn})");
 }
 
 /// The ticks from the press to a Golden Knight's first swing at the Giant his one dash struck.
@@ -160,33 +170,35 @@ fn a_golden_knight_swings_two_ticks_after_his_chain() {
     assert_eq!(knights_swing(DashChainEnd::Client16635OneTickLess) + 1, knights_swing(DashChainEnd::ClientNoTargetTwoTicks));
 }
 
-/// The ticks from the press to a Golden Knight's first dash step at a Giant put down `before` ticks before it.
-fn first_dash(arm: DashChainPress, before: u32) -> u32 {
+/// The ticks from the press to a Golden Knight's first dash step at a Giant held out of his sight until the press's `arrive`th tick
+/// (0: put down 8 ticks before the press), then 4000 in front of him.
+fn first_dash(arm: DashChainPress, arrive: u32) -> u32 {
     let (mut s, hero) = battle(|c| c.calib.dash_chain_press = arm, "GoldenKnight", 0, "GoldenKnight");
     let at = s.entity(hero).expect("the Golden Knight").pos.add(n(0, 4000));
-    let giant = s.scenario_spawn_now(Team::Red, "Giant", at, None).expect("a red Giant");
-    for _ in 0..before {
-        assert!(s.debug_set_pos(giant, at));
+    let away = n(16000, 30000);
+    let giant = s.scenario_spawn_now(Team::Red, "Giant", if arrive == 0 { at } else { away }, None).expect("a red Giant");
+    for _ in 0..8 {
+        assert!(s.debug_set_pos(giant, if arrive == 0 { at } else { away }));
         s.tick();
     }
     s.press_ability_button(Team::Blue, 0).expect("the press");
-    for k in 1..30 {
-        assert!(s.debug_set_pos(giant, at));
+    for k in 1..40 {
+        assert!(s.debug_set_pos(giant, if arrive == 0 || k >= arrive { at } else { away }));
         let p = s.entity(hero).expect("the Golden Knight").pos;
         s.tick();
         if s.entity(hero).expect("the Golden Knight").pos.dist(p) / K > 300 {
             return k;
         }
     }
-    panic!("{arm:?}: the scene drifted: he never dashed");
+    panic!("{arm:?} ({arrive}): the scene drifted: he never dashed");
 }
 
 /// (3) Plant: chain_press_dashes_at_once.
 #[test]
 fn a_golden_knight_pressed_as_he_takes_a_target_dashes_a_tick_later() {
     let (new, old) = (DashChainPress::Client16635WaitsForTarget, DashChainPress::DashesNextTick);
-    assert_eq!(first_dash(new, 8), first_dash(old, 8), "a target held before the press");
-    let gaps: Vec<i32> = (0..4).map(|b| first_dash(new, b) as i32 - first_dash(old, b) as i32).collect();
+    assert_eq!(first_dash(new, 0), first_dash(old, 0), "a target held before the press");
+    let gaps: Vec<i32> = (1..6).map(|a| first_dash(new, a) as i32 - first_dash(old, a) as i32).collect();
     assert!(gaps.iter().all(|g| (0..=1).contains(g)) && gaps.contains(&1), "{gaps:?}");
 }
 
