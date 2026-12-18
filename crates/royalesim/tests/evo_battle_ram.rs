@@ -184,9 +184,12 @@ fn a_struck_troop_steps_straight_off_the_rams_line() {
     }
 }
 
+/// The ram's point, its facing, the Knight's point (native) and the Knight's first ladder steps.
+type Aside = ((i64, i64), (i64, i64), (i64, i64), Vec<(i32, i32)>);
+
 /// The scene of `a_struck_troop_steps_straight_off_the_rams_line` with the Knight `aside` off the ram's line: on the frame it
 /// is struck, the ram's point and facing and the Knight's point (native), and the Knight's first four ladder steps.
-fn struck_aside(s: BattleState, aside: i32) -> ((i64, i64), (i64, i64), (i64, i64), Vec<(i32, i32)>) {
+fn struck_aside(s: BattleState, aside: i32) -> Aside {
     let (mut s, ram) = charging_ram_in(s);
     let mut knight: Option<EntityId> = None;
     let mut rows: Vec<(i32, Vec2, Vec2, Vec2)> = Vec::new();

@@ -43,16 +43,21 @@ NEW_ARM, OLD_ARM = "every_row", "morph_targets_only"
 # ENTITY_FIELDS: 1 team, 3 card_id, 4 tower_slot, 7 hp
 TEAM, CARD, SLOT, HP = 1, 3, 4, 7
 HEAL, HEAL_FRAMES = 50, [4, 9, 14, 19]
-# spells.SPAWN_AREA_FIRST_PULSE = client16402_two_ticks_later (clients 16.402 and 16.635; crates/royalesim/tests/battle_healer.rs)
+# spells.SPAWN_AREA_FIRST_PULSE = client16402_two_ticks_later (clients 16.402 and 16.635;
+# crates/royalesim/tests/battle_healer.rs)
 FIRST_KEY, FIRST_ARM, LATER_ARM = "spells.SPAWN_AREA_FIRST_PULSE", "frequency_less_tick", "client16402_two_ticks_later"
 PULSE_KEY, PULSE_ARM = "status.BUFF_PULSE_AMOUNT", "scaled_per_second_times_frequency"
 
 
-def knight_gains(arm: str | None, with_healer: bool = True, ticks: int = 40, first: str = FIRST_ARM) -> list[tuple[int, int]]:
+def knight_gains(
+    arm: str | None, with_healer: bool = True, ticks: int = 40, first: str = FIRST_ARM
+) -> list[tuple[int, int]]:
     """A blue Knight at (9000, 13000) with 1,000 hp, placed at reset, and (optionally) a blue Battle Healer played from
     the hand at (11000, 13000), 2,000 away; no enemy troop, out of every tower's reach. The Knight's hp gains as (tick,
     amount), with tick 0 the tick after the play: her first frame."""
-    overrides = {} if arm is None else {KEY: json.dumps(arm), PULSE_KEY: json.dumps(PULSE_ARM), FIRST_KEY: json.dumps(first)}
+    overrides = {}
+    if arm is not None:
+        overrides = {KEY: json.dumps(arm), PULSE_KEY: json.dumps(PULSE_ARM), FIRST_KEY: json.dumps(first)}
     b = royalesim.Battle(["Knight", "BattleHealer"], [[0, 1, 2], [0, 1, 2]], calibration_overrides=overrides)
     b.reset(0, [[1] * 8, [1] * 8], 0, 200, [10_000, 10_000], None, [(0, 0, 9000 * SUB, 13000 * SUB, 1000)])
     played = b.step([(0, 0, 11000 * SUB, 13000 * SUB)] if with_healer else [], 1)

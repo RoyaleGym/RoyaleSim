@@ -107,7 +107,7 @@ def test_an_unknown_client_names_the_20261207_key(bad):
                                              ("17.456-20261207", "cards-172612006-20261207.3")])
 def test_a_battle_builds_and_plays_under_each_17456_setup_with_its_measured_arms(name, table):
     over = royalesim.client_arms(name)
-    assert len(MEASURED) == 44
+    assert len(MEASURED) == 45
     assert all(over.get(k) == v for k, v in MEASURED.items())
     b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over)
     assert b.card_table() == table

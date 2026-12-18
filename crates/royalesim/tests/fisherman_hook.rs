@@ -178,14 +178,17 @@ fn a_fisherman_is_pulled_to_where_his_hook_took_the_cannon() {
     assert!(apart > 0, "vacuous: thrower_each_tick takes the same four tracks");
 }
 
+/// The target and point on each tick of the moment, and the second Knight.
+type Lost = (Vec<(Option<EntityId>, P)>, EntityId);
+
 /// The Fisherman's target and point on L .. L + 5, his first Knight killed by a Zap so that L is the first frame without it: in the
 /// wind-up, or with the hook in flight; and the second Knight, in the band all along, farther than the first.
-fn loses(lost: SpecialLostTarget, thrown: bool) -> (Vec<(Option<EntityId>, P)>, EntityId) {
+fn loses(lost: SpecialLostTarget, thrown: bool) -> Lost {
     (0..80).find_map(|cast| loses_to_the_zap(lost, thrown, cast)).expect("the scene drifted: no Zap lands in the moment")
 }
 
 /// `loses` with the Zap cast before tick `cast`; None when it kills at another moment.
-fn loses_to_the_zap(lost: SpecialLostTarget, thrown: bool, cast: usize) -> Option<(Vec<(Option<EntityId>, P)>, EntityId)> {
+fn loses_to_the_zap(lost: SpecialLostTarget, thrown: bool, cast: usize) -> Option<Lost> {
     let (mut s, f) = battle(AIM, lost, ME);
     let (a_at, b_at) = ((9000, 13300), (10500, 13600));
     let a = s.scenario_spawn_now(Team::Red, "Knight", n(a_at), None).expect("the first Knight");

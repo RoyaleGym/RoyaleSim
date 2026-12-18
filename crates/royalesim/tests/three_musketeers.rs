@@ -24,7 +24,7 @@
 //!   6. a Minion well inside the reach takes the shot;
 //!   7. a Giant walking into the reach during the windup takes the shot under at_swing_start and the bayonet under
 //!      at_fire;
-//!   7b. under client16635_start_hit_and_new_target, on the 16.635 table, a member whose target leaves its reach in the middle of a
+//!      7b. under client16635_start_hit_and_new_target, on the 16.635 table, a member whose target leaves its reach in the middle of a
 //!      swing and who takes a Giant in its melee reach strikes with the bayonet; at_swing_start still shoots;
 //!   8. the entry of a swing under way survives a save and load: the two battles strike alike;
 //!   9. the loader takes the selector and the members only in their one shape (synthetic file).

@@ -282,7 +282,9 @@ def test_control_musketeer_does_not_recoil(arm):
 
 
 def test_old_arm_is_todays_engine():
-    rows, launches = run("ZapMachine", WALK_TAP, 1, OLD_ARM)
+    # combat.ATTACK_COUNTERS_SHOWN's row clocks (RoyaleSim 0.1.73) also stand the timer at LoadTime from the deploy's
+    # first tick, so the engine before both keys takes its engine_clocks too
+    rows, launches = run("ZapMachine", WALK_TAP, 1, OLD_ARM, extra={"combat.ATTACK_COUNTERS_SHOWN": "engine_clocks"})
     free, locked, first = first_launch_after(rows, launches)
     assert (free, locked, first) == (20, 56, 75), f"old arm: deploy end {free}, lock {locked}, first launch {first}"
     assert launches[1] - launches[0] == 80, f"old arm: launches {launches[:2]} are not 80 apart"

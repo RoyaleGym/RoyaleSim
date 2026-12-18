@@ -22576,6 +22576,7 @@ impl BattleState {
     ///   - a member waiting out its stagger (formation.STAGGER_WAIT's waiting arms) is passed over: the tenth troop, the
     ///     second of two Archers, struck two ticks after its first frame, is its 100 ms wait (the same on client 16.402,
     ///     sp-ram-side+-s0 t968 / t970).
+    ///
     /// knockback.RAM_PUSH_FOOT: the point an Evo Battle Ram's push runs from, all NATIVE: the ram at `r` facing `f`, the
     /// troop at `v`, the push's centre `off` ahead, `half` the arena's middle x. `from_centre` (client16635_from_push_centre;
     /// the reference engine's DamagingPushBackRun sidePoint): c = r + trunc(f x off / |f|), t = (v - c).f x 10000 / (f.f), the
@@ -44429,6 +44430,7 @@ impl BattleState {
     ///     reach;
     ///   - an attack left without a hit loads the buff's countdown with the buff still on (IDLE_GUARD_LOADED), so the next attack
     ///     takes it off on its first tick.
+    ///
     /// Measured on recorded battles of clients 16.635 and 17.456: five blows landing on the tick of an Evo Knight's own hit and six in his
     /// post-kill wait were whole, 56 others read the same under the arm before. PLANT (regression) idle_buff_through_own_hit: the
     /// buff goes off with the tick after the hit.

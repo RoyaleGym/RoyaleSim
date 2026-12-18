@@ -219,7 +219,11 @@ def test_a_hero_bowlers_siege_shells_leave_from_their_entries_start_heights(clie
     got = [(p["row"], p["start_z"], p["gravity"]) for p, _ in blue_shots(b, 140).values()]
     mine = [g for g in got if g[0] in BOWLER_FLIGHTS]
     assert ("BowlerHero_SiegeProjectile", 4000, 100) in mine, got
-    assert all((z, g) == BOWLER_FLIGHTS[r] for r, z, g in mine), mine
+    # on the 17.456 setups the near shell's row sets ConstantHeight 2000, and it leaves from that (CHANGELOG 0.1.73)
+    want = dict(BOWLER_FLIGHTS)
+    if client is not None:
+        want["BowlerHero_SiegeProjectile_CloseRange"] = (2000, 40)
+    assert all((z, g) == want[r] for r, z, g in mine), mine
 
 
 @pytest.mark.parametrize("client", CLIENTS)

@@ -1581,6 +1581,7 @@ pub fn unit_types_of(cards: &CardDb) -> (Vec<String>, Vec<i32>) {
 ///      makes of it;
 ///   3. A TWIN: every other column of its row equals that of a unit a card play puts down, and no play puts it down itself
 ///      (the Skeleton King's Skeletons, a Royal Delivery's Recruit).
+///
 /// What a form puts beside itself (a turret, a mount, a flag, an ice cube) is a unit of its own. `text` is the card
 /// table's; a table without those columns (the 2018 one) gives rule 1 alone.
 pub fn unit_bases_of(cards: &CardDb, text: &str, names: &[String]) -> Result<Vec<String>, String> {

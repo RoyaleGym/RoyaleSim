@@ -65,7 +65,7 @@ fn dash(arm: DashGoalEnd, dx: i32, away: i32) -> (Vec<i32>, bool) {
         let p = s.entity(bandit).expect("the Bandit").pos;
         assert!(s.debug_set_pos(foe, foe_at) && s.debug_set_hp(foe, top));
         s.tick();
-        let step = (s.entity(bandit).expect("the Bandit").pos.dist(p) / K) as i32;
+        let step = s.entity(bandit).expect("the Bandit").pos.dist(p) / K;
         if !out.is_empty() || step > 200 {
             struck |= s.entity(foe).is_some_and(|e| e.hp < top);
         }

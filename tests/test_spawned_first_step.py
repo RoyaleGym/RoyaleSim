@@ -34,7 +34,8 @@ AT = (9000, 8000)
 EMISSION_POINT = (9000, 9500)  # the Tombstone's 1000 plus the Skeleton's 500, forward for Blue
 KEY = "spawner.SPAWNED_FIRST_STEP"
 SHIPPED_ARM, NONE_ARM = "client16402_same_tick", "none"
-# The ledger's value since RoyaleSim 0.1.73 (crates/royalesim/tests/spawned_first_step.rs): SHIPPED_ARM's step, one unit at a time.
+# The ledger's value since RoyaleSim 0.1.73 (crates/royalesim/tests/spawned_first_step.rs): SHIPPED_ARM's step, one
+# unit at a time.
 LEDGER_ARM = "client172612006_births_unseen"
 # ENTITY_FIELDS: 0 uid, 1 team, 2 kind (1 = building), 4 tower_slot, 5 x, 6 y
 UID, TEAM, KIND, SLOT, X, Y = 0, 1, 2, 4, 5, 6

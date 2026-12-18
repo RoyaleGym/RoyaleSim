@@ -964,9 +964,12 @@ fn the_shipped_arm_is_client16635_next_tick() {
     assert_eq!(config().calib.became_building_target, royalesim::state::BecameBuildingTarget::Client16635NextTick);
 }
 
+/// Each tick's row, point and hitpoints of the cart, and its speed a tick.
+type CartWalk = (Vec<(String, (i32, i32), i32)>, i32);
+
 /// A red Cannon Cart walking down the left lane under `arm`, hit to just under half on one tick (and frozen by that hit, with
 /// `held`): its row, its point and its hitpoints over the frames from that tick, H, to H + 4, and its speed a tick.
-fn breaking_cart(arm: SwitchTickWalk, held: bool) -> (Vec<(String, (i32, i32), i32)>, i32) {
+fn breaking_cart(arm: SwitchTickWalk, held: bool) -> CartWalk {
     let mut cfg = level11(config());
     under_16635(&mut cfg);
     cfg.calib.switch_tick_walk = arm;

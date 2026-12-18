@@ -5067,7 +5067,7 @@
     },
     "CAPTURE_RELEASE_SPREAD": {
       "value": "pair_apart_150",
-      "status": "candidate",
+      "status": "hypothesis",
       "candidates": ["pair_apart_150", "client16635_none"],
       "confidence": "HIGH on client 16.635: 21 of 47 recorded releases of two or more captives stood wrong with the 150 (one by 124 the other way), and the reference engine sets nobody apart.",
       "provenance": "Recorded battles of client 16.635 and the reference engine.",
