@@ -32,6 +32,220 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 - A save now keeps which of the card table's rows each buff came from, where each shot was launched, and the height of a unit
   off its own. The save format does not change and no state hash does: an older save loads, and what was under way at the save
   is estimated until it is over (`docs/api.md`, Saving).
+- The ledger ships thirty-nine values that recorded battles of client 16.635 read, which until now only the 17.456 setups
+  ran or no setup did (two more come with the hit order below). Each key's value before is the one 0.1.72 shipped:
+  - twenty-seven at the value `client_arms("17.456")` gives them, as described for those setups in 0.1.69 to 0.1.72:
+    `pathfinding.REPLAN_DROP_SEGMENT`, `spawner.SCHEDULED_UNIT_FIRST_UPDATE`, `spawner.SPAWNED_FIRST_STEP`,
+    `spawner.LIFE_STATE_AIM_FILTER`, `spawner.LIFE_STATE_AIM_ON_HOLD`, `spawner.DEATH_RING_DIRECTION`,
+    `status.LEVEL_SET_PHASE`, `status.DAMAGE_MULTIPLIER_LAST_TICK`, `status.HIT_STUN_PRESS_START`,
+    `targeting.PROJECTILE_HOLD_SCOPE`, `targeting.SIGHT_CLIP_BEHIND`, `targeting.KEEP_TARGET_CAST_SEARCH`,
+    `combat.WARP_WALK_STEP`, `combat.WARP_RETURN_FREE`, `combat.TROOP_SPLASH_BUILDING_REACH`, `combat.HIT_STARTED_FLAG`,
+    `combat.RETARGET_WAIT_WHILE_HELD`, `combat.CAGE_CAPTIVE_DRAG`, `combat.SIEGE_ENTRY_PICK`, `combat.DASH_STAND_KNOCK`,
+    `combat.LOST_TARGET_SHOT`, `spells.CAPTURE_ROLL_STRIKES`, `spells.AREA_SPAWNED_AREA_START`,
+    `spells.ATTACHED_AREA_TIMING`, `spells.BARRAGE_LANDING_PHASE`, `hide.DRILL_PENDING_LINE` and
+    `formation.LINE_SIDE_MARGIN`;
+  - a unit a Hero Ice Wizard's cube lets go holds its load timer on that tick too (`status.ICE_RELEASE_LOAD_TIMER` =
+    `client16635_held_next_tick`, was `runs`), and a flier walks the route it held as a ground unit does
+    (`status.ICE_RELEASE_WALK` = `client16635_route_kept_fliers_too`, was `client16635_route_kept`);
+  - a Monk's Deflect fires on the tick whose step completes its delay (`status.DEFLECT_TRIGGER_TICK` =
+    `client16635_last_partial_tick`, was `whole_ticks`), and a shot it sends back deals a crown tower a quarter of its
+    damage (`combat.DEFLECT_RETURN_TOWER_SHARE` = `client16635_tower_quarter`, was `whole`);
+  - a chained hop passes over a unit at exactly its radius (`combat.CHAIN_HOP_REACH` = `client16635_strict`, was
+    `inclusive`), and a shot that tests collisions hits one unit (`combat.COLLISION_HITS` = `client16635_first_unit`,
+    was `every_unit_in_reach`);
+  - a Hero Valkyrie's step after her spin follows her route as a chaser's does (`combat.SPIN_REACH_STEP` =
+    `client16635_one_more_chase_step`, was `client16635_one_more_step`);
+  - no pull moves a Little Prince's guard in its charge (`combat.GUARD_CHARGE_ATTRACT` = `client16635_unpulled_in_charge`,
+    was `pulled`);
+  - a re-rolled Barbarian takes no target through its cast and one every tick from the cast's end to its landing
+    (`spells.REROLL_HOLD_END` = `client16635_cast_end_clock`, was `held_to_landing`);
+  - a spawn area's first pulse (the Battle Healer's spawn heal) comes two ticks later (`spells.SPAWN_AREA_FIRST_PULSE` =
+    `client16402_two_ticks_later`, was `frequency_less_tick`);
+  - an attacking mount's turn moves its riders on its own tick (`rider.OFFSET_FACING` = `client16635_after_attack`, was
+    `tick_start`), and a rider's death spawn comes down around the rider (`rider.DISMOUNT_POINT` = `rider_position`, was
+    `mount_position_plus_offset`).
+- The ledger ships 96 more arms measured on recorded battles of client 16.635, 67 of them on new keys, so a battle on the
+  16.635 default table plays differently wherever they come up:
+  - a unit's wait after a kill starts as its target leaves the battle and counts the ticks its load timer runs; a knock or a
+    stun landing with the kill no longer ends it, and a hero's cast started in it does (new `combat.POST_KILL_WAIT_CLOCK` =
+    `client16635_visits_from_removal`, new `combat.CAST_ENDS_WAIT` = `client16635_cleared`);
+  - a runner ahead is chased to the full sight, and only an enemy behind by more than the sight less 1000 is let go
+    (`targeting.CHASE_DROP_RANGE` = `client16635_behind_only`, was `client_sight_minus_1000`); a shooter with nobody in
+    sight holds its old target by its stored route (`targeting.CHASE_HOLD_BACKWARDS` = `client16635_every_walker`, was
+    `client16402_backwards_path_stored_all`);
+  - a Firecracker's launch that is not made throws her back no more (`combat.LAUNCH_BEYOND_CANCEL_RANGE` =
+    `client16635_no_recoil_either`, was `not_launched`), and a launch from beyond reach ends no hold by itself
+    (`targeting.LAUNCH_BEYOND_KEEP` = `client16635_progress_alone`, was `client15535_plain_keep`);
+  - a unit a hit stuns runs its load timer once more, and a swing whose target has left its reach ends on that tick (new
+    `status.REFLECT_HOLD_START` = `client16635_one_more_visit`);
+  - a Fisherman's hook pulls its victim to a point fixed at the catch, and him to where it stopped before a building (new
+    `combat.HOOK_DRAG_AIM` = `client16635_fixed_at_landing`); a Fisherman whose target dies under the flying hook stands a tick more
+    (new `combat.SPECIAL_LOST_TARGET` = `client16635_resets_then_takes`);
+  - a Hero Wizard's and a Hero Mega Minion's instant hit leaves on the first free tick under a slow too (new
+    `combat.INSTANT_HIT` = `client16635_rounds_up`);
+  - an Electro Spirit's or Electro Dragon's shot whose target dies in flight lands on its last point and hops on
+    (`combat.CHAIN_HOP_DEAD_TARGET` = `client16635_fired_shot_too`, was `client16402_hops_on_from_last_point`);
+  - an Evo Archer's stronger arrow and a Three Musketeers' bayonet are chosen as the attack starts, at each hit for the next,
+    and again for a target taken mid-swing (`combat.FAR_SHOT_SELECT_MOMENT`, was `client15535_at_load_start`, and
+    `combat.ATTACK_SELECT_MOMENT`, was `at_swing_start`, both = `client16635_start_hit_and_new_target`);
+  - a unit exactly between the lanes walks for the princess tower at x 3500, and one made there has the right lane
+    (`targeting.CENTRE_LANE_FRAME` = `client16635_least_dx_first_created`, was `own_frame_tie_left`);
+  - an Evo Knight's own hit takes his guard off before that tick's damage, and it stays off through his post-kill wait
+    (`status.IDLE_BUFF` = `client16635_off_with_the_hit`, was `client16402_on_through_deploy`);
+  - shots in flight doom a unit only when they would kill it: never through a shield, and after its damage reduction (new
+    `targeting.DOOMED_LETHAL_TEST` = `client16635_shield_and_reduction`); an Evo Elite Barbarian keeps a doomed target he
+    has struck (`targeting.DOOMED_DROP_SPEAR_MEMBERS` = `client16635_melee_hit_counts`, was `client15535_projectile`);
+  - a stun on a Ram Rider's ram or a Goblin Giant holds its riders too (new `rider.MOUNT_HOLD` = `client16635_held_with_mount`);
+  - a shooter whose shot does not home and whose attack started on a full load fires on at its dead target's point, and a Wall Breaker in its charge
+    blows up there (new `combat.LOST_TARGET_SHOT_ENTRY` = `client16635_flag_at_entry`);
+  - a bite that deals nothing heals an Evo Bat nothing (new `status.AFTER_HIT_BUFF_ON_MISS` = `client16635_none`), and an
+    Evo Barbarian's rage lasts a tick more (new `status.EVO_BARBARIAN_RAGE_LENGTH` = `client16635_tick_longer`);
+  - no enemy area's or hit's slow or stun lands on a unit in its dash, while its own side's buffs and an action's buff still
+    do (`status.DASH_IMMUNE_BUFFS` = `client16635_every_dasher_unbuffed`, was `client16402_guard_charge_unslowed`); a
+    Bandit whose dash struck nobody has no reload (new `combat.DASH_END_LOAD` = `client16635_only_if_struck`);
+  - a deploying Sparky, a Goblin Cage, Hut and Drill and a unit knocked out of its attack show the client's progress and
+    load timer, a Sparky's shot tick reads progress 0, and a Goblin Cage turns to its enemy (new
+    `combat.ATTACK_COUNTERS_SHOWN` = `client16635_row_clocks`);
+  - a hero pressed while a hit's stun holds him casts on his second free tick (new `status.HELD_PRESS_START` =
+    `client16635_a_tick_later`);
+  - an enemy whose taunter dies stands a tick before its next target (new `targeting.TAUNTER_DEATH_STEP` =
+    `client16635_stands_a_tick`);
+  - a homing shot at a target on its attacker's own point starts there and lands the next tick (new
+    `combat.ZERO_DISTANCE_LAUNCH` = `client16635_on_the_point`);
+  - a stun or freeze that takes a Monk's target ends his swing, and he enters afresh with the blow his combo had come to
+    (new `combat.COMBO_STUN_RESTART` = `client16635_with_the_target`);
+  - a unit made on a tick meets that tick's dead by the order of the hits that kill them: what a death leaves is pushed by,
+    and can aim at, those a later hit kills; an Evo Skeleton Army's Spectrals turn round all of the tick's dead; an area's
+    victims die in creation order, and a building that runs out dies before the tick's hits
+    (`spawner.FIRST_STEP_DYING_CONTACT`, was `client15535_avoidance_only`, and `targeting.NEWBORN_FIRST_TARGET`, was
+    `client15535_tick_survivors`, both = `client16635_hit_order`; `spawner.SPECTRAL_FIRST_UPDATE` =
+    `client16635_all_dead_static`, was `client15535_same_tick_apart`);
+  - a unit steering round several still bodies drops every next waypoint they cover (new `pathfinding.AVOIDANCE_DROPS` =
+    `client16635_one_an_obstacle`), and a death bomb, a Skeleton Barrel's container, a Rage's bottle and four heroes'
+    dummies make ground troops look at their route again as a building does (new `pathfinding.OCCLUDER_BODIES` =
+    `client16635_buildings_table`);
+  - an Ice Wizard or Electro Wizard that lands is an obstacle to the troops beside it for that tick
+    (`spells.DEPLOY_AREA_BIRTH_CONTACT` = `client16635_waiting_static`, was `client16402_unpushed_creation_tick`);
+  - a unit a Bowler's boulder strikes as it comes out pushes others from its first step back
+    (`knockback.CREATION_KNOCK_BODY` = `client172612006_knocked_point`, was `start_point`);
+  - an Evo Elite Barbarian raises his spear once his target is within 5,000 and walks only as far as the throw reaches (new
+    `targeting.EVO_SPEAR_LATCH` = `client16635_5000_latched`);
+  - a Cannon Cart steps on the tick it breaks (`transform.SWITCH_TICK_WALK` = `client16635_cart_steps`, was
+    `client16402_stands`);
+  - a Battle Ram that dies frozen lays its Barbarians along its own heading, a Night Witch's Bat looks ahead as it is made,
+    and a dead Goblin Giant's Spear Goblins are not pushed on their first frame (new `spawner.RAM_HEADING` =
+    `client16635_own_heading`, `spawner.DEATH_CHILD_FACING` = `client16635_forward_without_deploy`,
+    `rider.DISMOUNT_FIRST_UPDATE` = `client16635_none`);
+  - a unit in line with two buildings is pushed along both axes (new `collision.ALIGNED_STATIC_PUSH` =
+    `client16635_copied`, in place of `spawner.HERO_TOMB_EMISSION_NUDGE` there);
+  - a unit whose row sets AVOIDANCE_AS_OBSTACLE steers round nobody (`movement.AVOIDANCE_OBSTACLE_TAG` =
+    `client16635_no_scans`, was `client15535_unpushed_obstacle`); a flying target no longer opens the building boxes to a
+    ground unit's goal (new `pathfinding.GOAL_BOXES_FLYING_TARGET` = `client16635_still_avoided`);
+  - a death bomb on its fuse is a body of radius 450 and mass 5 that pushes both sides' ground units
+    (`movement.DEATH_BOMB_AVOIDANCE` = `client16635_body_mass_5`, was `client15535_static_blocker`);
+  - an avoidance offset running as a dash begins shrinks by 10 a tick (new `combat.DASH_OFFSET_DECAY` =
+    `client16635_decays`), and a unit under ground drops its next node once what is left of its segment is at most its
+    speed (new `spawner.TUNNEL_REACHED` = `client16635_by_projection`);
+  - a held unit acts on what the hold caught it doing: on a hit stun's first tick a walker plans its route, a held walker
+    scans and an attacker does not, a dash wind-up turns round nobody, and a unit frozen in its attack blocks whichever way
+    it faces (new `movement.HELD_FIRST_TICK_ROUTE` = `client16635_plans`, `movement.AVOIDANCE_GATE` =
+    `client16635_by_state`, `movement.BLOCKER_STATES` = `client16635_held_and_fired_too`;
+    `collision.HELD_UNIT_AVOIDANCE` = `client16635_walkers_scan`, was `client16635_cube_scanned`). On the 17.456 tables a
+    unit a hit's stun holds plans no route in the hold;
+  - a unit plans its route on the tick it takes a new target (new `pathfinding.PLAN_ON_NEW_TARGET` =
+    `client16635_at_the_take`);
+  - a knocked unit on a corner cell is held 250 inside the arena, and a dash's end, a chain's hop and a Skeleton King's copy
+    on the river go to the nearest land (new `knockback.RELOCATION` = `client16635_one_routine`);
+  - a Hero Bowler stands on the tick his siege ends, a Hero Giant and a Hero Dark Prince's mount drop their route as their
+    hold begins, and a Golden Knight acts two ticks after his chain's last frame (new `combat.SIEGE_END_STEP` =
+    `client16635_stands`, new `pathfinding.OWN_HOLD_ROUTE` = `client16635_dropped`, `combat.DASH_CHAIN_END` =
+    `client16635_one_tick_less`, was `client15535_no_target_two_ticks`); his later chain dashes aim where their target
+    has walked to on the tick (`combat.DASH_CHAIN_AIM` = `client16635_moved_point`, was `client15535_goal_cell`);
+  - a Hero Valkyrie's spin sees a unit from its second frame, walks on toward a target already in reach, steps on after
+    her target's death, and her guard is on from the pick (new `combat.SPIN_PICK_NEWBORN` = `client16635_second_frame`,
+    `combat.SPIN_PRESS_STEP` = `client16635_chase_step`, `combat.SPIN_DEAD_TARGET_STEP` = `client16635_walks_on`;
+    `combat.SPIN_GUARD_START` = `client172612006_on_pick`, was `with_spin`);
+  - an Evo Skeleton Army's Spectrals outlive their General by a tick (new `spawner.SPECTRALS_AFTER_GENERAL` =
+    `client16635_next_tick`);
+  - who chases a hopping Hero Dark Prince heads for where his hop has reached (new `movement.LEAP_GOAL_POINT` =
+    `client16635_moved_after_first`);
+  - an Evo Valkyrie stays unpushed a tick past her buff (new `status.NO_PUSH_TAG_END` = `client16635_tick_longer`);
+  - a Bandit whose target stood too near at first sight dashes once it no longer does, and a dash ends once its goal is
+    less than a step off (new `combat.DASH_MIN_RANGE_TEST` = `client16635_every_tick`, `combat.DASH_GOAL_END` =
+    `client16635_less_than_a_step`);
+  - a unit spawned alone on a river point stands one unit to the right, and every unit a spawner, an action, an area or a death makes (not the members of a ring that slides out of a dead unit) is held 250 inside the
+    arena (`spawner.RELEASE_WATER_POINT` = `client16635_x_plus_1`, was `client16635_kept_on_water`; new
+    `spawner.SPAWN_POINT_INSET` = `client16635_250`);
+  - a slow reaches a Furnace's spawn clock the tick after the hit, a hit's stun lets a spawner's clock take one more step,
+    and a Witch a Hero Ice Wizard's cube lets go keeps her clock still a tick more (`spawner.SPAWN_SPEED_READ` =
+    `client16635_interval_start_of_tick`, was `client16635_end_of_tick`; new `spawner.HIT_HOLD_START` =
+    `client16635_one_more_step`; `spawner.ICE_RELEASE_SPAWNER` = `client16635_rows_held`, was `runs`);
+  - an Evo Baby Dragon's wind buffs on its last update too and takes a unit by its circle, strictly (new `spells.WIND_END`
+    = `client16635_last_update_too`, `spells.WIND_BOX` = `client16635_strict_round`);
+  - an Evo Skeleton Barrel's blow lands on the tick its Skeletons appear (new `spawner.EVO_BARREL_BLOW_TICK` =
+    `client16635_with_the_units`);
+  - a unit another unit makes with a deploy time of its own faces as its maker does (new `spawner.DEPLOYING_CHILD_FACING` =
+    `client16635_parents`);
+  - an Evo Goblin Cage strikes its captive at its own hit speed (new `combat.CAGE_STRIKE_CLOCK` = `client16635_hit_speed`),
+    and a shot flying at the captive still lands the tick after the snap (`combat.CAGE_CAPTIVE_SHOTS` =
+    `client16635_hidden_two_after_snap`, was `client15535_before_shots_hidden_after_snap`);
+  - an Evo Giant's Rage areas and an Evo Elite Barbarian's spear pulse on their first update and every six ticks after,
+    the last included, and a Giant a Hero Ice Wizard's cube lets go puts down his next area a tick later (new
+    `spells.EVO_RAGE_PULSES` = `client16635_after_the_moves`, `spells.EVO_RAGE_CLOCK` = `client16635_free_tick_plus_2`);
+  - an area's pulse, a splash, a death blast and an Evo Tesla's ring pass over a unit on the tick it is made (new
+    `spells.AREA_NEWBORN` = `client16635_unseen_until_next`);
+  - a unit that only touches a circle's edge is not inside it (new `spells.CIRCLE_REACH` = `client16635_strict`), a death
+    blast reaches a crown tower or a building by its square (new `combat.DEATH_BLAST_CROWN_REACH` =
+    `client16635_square_strict`), and a Hero Balloon trooper's landing blow is centred where he stands after being pushed
+    (`combat.THROW_LANDING_BLOW` = `client16635_landing_plus_2_where_it_stands`, was `client16635_landing_plus_2`);
+  - an Evo Furnace's launched spirit comes down where the Furnace stood as the tick started (new
+    `spawner.EVO_FURNACE_LAUNCH_POINT` = `client16635_start_of_tick`);
+  - an Evo Giant Snowball takes every enemy troop it reaches all its roll long and drags each by an eased share over 300 ms
+    (new `spells.CAPTURE_ON_STRIKE` = `client16635_every_victim`, `spells.CAPTURE_DRAG` = `client16635_eased_share`);
+  - an Evo Lumberjack's ghost that has left its Rage is gone a tick later, and an Evo Royal Ghost's pair member that has not
+    attacked hides a tick later (new `status.RAGE_GHOST_LAPSE` = `client16635_six_ticks`, `targeting.GHOST_PAIR_HIDE` =
+    `client16635_idle_plus_one`);
+  - a Mirror's units all end their deploy on one tick (new `formation.MIRROR_STAGGER` = `client16635_none`);
+  - a Skeleton King's refused soul is drawn again up to five times (new `spells.SOUL_REDRAWS` = `client16635_five`);
+  - the Hero Mini P.E.K.K.A.'s quest bar keeps what passed it at a fill and stands while he is held (new
+    `status.QUEST_BAR` = `client16635_keeps_overflow`);
+  - of the Vines' tied candidates a catch takes the one nearest the centre (new `spells.SELECTOR_TIE_BREAK` =
+    `client16635_nearest_centre`);
+  - a unit an Evo Tesla's ring stops still runs its load timer on that tick (`status.RING_STOP_LANDING` =
+    `client16635_load_runs_on_landing`, was `client16635_stun`);
+  - an Evo Battle Ram's charge pushes a troop from its foot on the line through the push's centre (new
+    `knockback.RAM_PUSH_FOOT` = `client16635_from_push_centre`);
+  - on the first step of each Hero Mega Minion warp and a Hero Dark Prince's first hop back, every shot homing on him
+    loses him (new `combat.WARP_DROPS_SHOTS` = `client16635_first_step`);
+  - a buff's pulse and an area's damage go through the target's damage reduction twice, and a hit cut to 0 is not dealt
+    (new `status.DAMAGE_REDUCTION_PASSES` = `client16635_twice_for_areas_and_buffs`);
+  - an Evo Electro Giant's pulse takes units after the move pass, and a hold costs his pulse clock a tick more (new
+    `status.DELEVEL_PULSE_AGE` = `client16635_after_the_moves`).
+
+  All act only on the tables of client 16.635 and newer (`CardTable::follows_client_16635`); the 15.535.29 and 16.402
+  tables play each key's old value, as they do the thirty-nine above's.
+  `calibration_overrides` accepts every old value. A save made by 0.1.72 loads and plays on with the arms it was saved
+  with (the new keys read their old value).
+- Fixed: on the tables of client 16.635 and newer, a re-rolled Barbarian of a Hero Barbarian Barrel looks for a target as soon as its cast ends, while it still rides
+  its log, so a swing under way starts over there.
+- Fixed: two Evo Skeletons that hit on one tick with room for one copy make the older hitter's, and with room for both the
+  older one's comes first, on every table.
+- `royalesim.client_arms("17.456")` and `client_arms("17.456-20261207")` run the hit order above
+  (`client16635_hit_order` in place of `client172612006_reap_dead_push` and `client172612006_kamikaze_seen`), and name four
+  more measured arms; the ledger ships each key's older value: a Miner comes up facing his side's forward and steers
+  round nobody for two ticks (new `movement.SPAWN_PATHFIND_SURFACE_FACING` = `client172612006_faces_forward`, shipped
+  `kept`; new `movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE` = `client172612006_from_surface_plus_2`, shipped
+  `from_surface_tick`), a Bandit a stun holds in her attack scans from the hold's second tick (new
+  `collision.STUNNED_DASHER_AVOIDANCE` = `client172612006_scans_from_second_held_tick`, shipped `masked`: it acts only beside an older value of `collision.HELD_UNIT_AVOIDANCE`, whose shipped `client16635_walkers_scan` already plays it for every held unit), and a unit
+  pushed in its river jump flies on to its landing cell (new `movement.PUSHED_JUMP_GOAL` =
+  `client172612006_landing_cell`, shipped `target`).
+- Three candidates ship at their old value, so no table plays differently: a Mega Knight pushed after his jump's blow ends
+  the jump on its time, and a stand whose count runs out during a push jumps there (`combat.TIMED_JUMP_KNOCK`'s
+  `client172612006_jump_waits`, corrected; shipped `jump_ends`); a jump that arrives a native short before its blow's
+  tick steps the rest (new `combat.TIMED_JUMP_ARRIVAL`: `client172612006_steps_on`, shipped `rests_short`); and a Kamikaze
+  unit's own hit takes its buffs' death spawns off it (new `status.BUFF_DEATH_SPAWN_KAMIKAZE`:
+  `client16635_deleted_at_hit`, shipped `spawns`). A new candidate of new key `spells.CAPTURE_RELEASE_SPREAD`,
+  `client16635_none`, sets every Evo Giant Snowball captive down on the ball's last point; it ships `pair_apart_150`.
 
 ## 0.1.72 (2026-12-17)
 
