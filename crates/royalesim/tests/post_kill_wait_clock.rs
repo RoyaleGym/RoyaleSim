@@ -120,7 +120,8 @@ fn a_knight_thrown_by_the_golem_he_killed_holds_his_progress_through_the_wait() 
     assert!(f[2..6].iter().all(|x| x.at != f[0].at), "the scene drifted: the death blow did not throw him: {f:?}");
     assert!(f[5].ms == 0 && f[5].target.is_none(), "L + 5 reads 0: {f:?}");
     assert_eq!(f[6].target, Some(other), "L + 6 holds the next target: {f:?}");
-    assert_eq!(thrown(OLD).0[1].ms, 0, "from_the_find: the knock's tick reads 0");
+    // The knock's own tick reads the progress it ended at (combat.ATTACK_COUNTERS_SHOWN = client16635_row_clocks), the next 0.
+    assert_eq!(thrown(OLD).0[2].ms, 0, "from_the_find: the knock dropped the swing");
 }
 
 /// The Musketeer's frames from the Guard's death on, two blue Zaps killing him as her shot flies, his hitpoints at 1 and his shield

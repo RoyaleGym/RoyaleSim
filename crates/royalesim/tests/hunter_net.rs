@@ -147,6 +147,9 @@ fn battle_gk(table: CardTable) -> (BattleState, EntityId) {
     let db = CardDb::load_table(table).expect("the table loads");
     let mut cfg = BattleConfig::with_cards(db.clone());
     cfg.calib = calib_for_table(&db);
+    // The net's own guard alone: status.DASH_IMMUNE_BUFFS = client16635_every_dasher_unbuffed would also drop its snare on the
+    // ticks of immunity left after a dash (tests/dash_immune_buffs.rs).
+    cfg.calib.dash_immune_buffs = royalesim::state::DashImmuneBuffs::Client16402GuardChargeUnslowed;
     cfg.decks = [vec!["Hunter".into(), "Knight".into()], vec!["GoldenKnight".into(), "Knight".into()]];
     cfg.forms = [vec![1, 0], vec![0, 0]];
     cfg.card_level = [11, 11];

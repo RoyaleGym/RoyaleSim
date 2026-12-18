@@ -38988,6 +38988,7 @@ impl BattleState {
             0
         };
         let load_time = card.load_time_ms.max(0);
+        let first_hit = card.load_first_hit;
         if strength <= 0 {
             return;
         }
@@ -39014,7 +39015,11 @@ impl BattleState {
         }
         #[cfg(not(clash_plant = "attack_pushback_keeps_cycle"))]
         {
-            self.note_ended(i);
+            // A LoadFirstHit row's shot (the Sparky's) reads 0 on its recoil's tick, where a Firecracker's launch reads HitSpeed
+            // (recorded 16.635 battles: the Sparky's shot tick 0/3000).
+            if !first_hit {
+                self.note_ended(i);
+            }
             let e = &mut self.ents;
             e.attack_phase[i] = AttackPhase::Idle;
             e.attack_ms[i] = 0;
@@ -39022,7 +39027,7 @@ impl BattleState {
             e.attack_load_ms[i] = load_time;
         }
         #[cfg(clash_plant = "attack_pushback_keeps_cycle")]
-        let _ = load_time; // PLANT (regression): the recoil leaves the cycle running, held through the ladder's 8 ticks, so launches are 88 ticks apart.
+        let _ = (load_time, first_hit); // PLANT (regression): the recoil leaves the cycle running, held through the ladder's 8 ticks, so launches are 88 ticks apart.
     }
 
     /// combat.ATTACK_COUNTERS_SHOWN = client16635_row_clocks: unit `i`'s attack ends in the middle of a tick, whose frame still reads
@@ -40482,7 +40487,12 @@ impl BattleState {
             if unheld(&self.ents, i) && self.cfg.cards.buffs.get(b.buff as usize).is_some_and(|d| buff_full_stop(d, &c)) {
                 continue;
             }
-            if dash_drops(&self.ents, i, b.before_damage) && !friends_buff(b.buff) {
+            // An action's buff (a counter's or a pull's stun, a scheduled one, a hero's own: `BuffHit::plain`, no caster level) asks
+            // no dash: its action's own filter decides (the reference engine's spawned buffs test no immunity). A hit's buff carries
+            // `by_hit`, an area's its caster's level (spell.rs).
+            // PLANT (regression) action_buff_dropped_on_dash: the new arm drops an action's buff as an area's.
+            let action_buff = every_dasher && !b.by_hit && b.src_level == 0 && cfg!(not(clash_plant = "action_buff_dropped_on_dash"));
+            if dash_drops(&self.ents, i, b.before_damage) && !friends_buff(b.buff) && !action_buff {
                 continue;
             }
             // status.DASH_IMMUNE_BUFFS = client16402_guard_charge_unslowed: nor a slow on a charging guard.
@@ -40494,7 +40504,7 @@ impl BattleState {
             }
             // status.DASH_IMMUNE_BUFFS = client16402_area_buffs_unheld: no area buff on a dash-immune unit, nor on a guard on its
             // birth frames (Entities::passes_over, written in the Move phase before this Resolve).
-            if drop_area && !b.by_hit && !friends_buff(b.buff) && (self.ents.dash_immune(i, tick) || (guard_rows.contains(&self.ents.card[i]) && self.ents.passes_over(i))) {
+            if drop_area && !b.by_hit && !friends_buff(b.buff) && !action_buff && (self.ents.dash_immune(i, tick) || (guard_rows.contains(&self.ents.card[i]) && self.ents.passes_over(i))) {
                 continue;
             }
             // The slot and the full-stop test are `land_buff`'s, shared with the reflect's
