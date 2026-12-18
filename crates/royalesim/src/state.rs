@@ -20686,6 +20686,33 @@ impl BattleState {
     ///   - a member waiting out its stagger (formation.STAGGER_WAIT's waiting arms) is passed over: the tenth troop, the
     ///     second of two Archers, struck two ticks after its first frame, is its 100 ms wait (the same on client 16.402,
     ///     sp-ram-side+-s0 t968 / t970).
+    /// knockback.RAM_PUSH_FOOT: the point an Evo Battle Ram's push runs from, all NATIVE: the ram at `r` facing `f`, the
+    /// troop at `v`, the push's centre `off` ahead, `half` the arena's middle x. `from_centre` (client16635_from_push_centre;
+    /// the reference engine's DamagingPushBackRun sidePoint): c = r + trunc(f x off / |f|), t = (v - c).f x 10000 / (f.f), the
+    /// foot c + trunc(f x t / 10000), and a troop on its foot is pushed from x - 10 on the left half (x <= half), x + 10 on
+    /// the right. Otherwise (ram_line): the foot on the ram's own line, its distance along in whole units.
+    /// PLANT (regression) ram_foot_from_body: the new arm still takes the foot on the ram's own line.
+    pub fn ram_push_source(r: (i64, i64), f: (i64, i64), v: (i64, i64), off: i64, from_centre: bool, half: i64) -> (i64, i64) {
+        let flen = isqrt(f.0 * f.0 + f.1 * f.1);
+        if flen == 0 {
+            return v;
+        }
+        if from_centre && cfg!(not(clash_plant = "ram_foot_from_body")) {
+            let (cx, cy) = (r.0 + f.0 * off / flen, r.1 + f.1 * off / flen);
+            let ff = f.0 * f.0 + f.1 * f.1;
+            let tt = ((v.0 - cx) * f.0 + (v.1 - cy) * f.1) * 10_000 / ff;
+            let (px, py) = (cx + f.0 * tt / 10_000, cy + f.1 * tt / 10_000);
+            if (px, py) == v {
+                (if v.0 <= half { v.0 - 10 } else { v.0 + 10 }, v.1)
+            } else {
+                (px, py)
+            }
+        } else {
+            let along = ((v.0 - r.0) * f.0 + (v.1 - r.1) * f.1) / flen;
+            (r.0 + along * f.0 / flen, r.1 + along * f.1 / flen)
+        }
+    }
+
     fn ram_pass(&mut self) {
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let mut rams = std::mem::take(&mut self.evo.rams);
@@ -20723,7 +20750,7 @@ impl BattleState {
             // knockback.RAM_PUSH_FOOT = client16635_from_push_centre (client 16.635: 7 of 8 whole ladders exact, the eighth
             // meeting a body; the engine's line from the ram's own point 2; the reference engine's DamagingPushBackRun
             // sidePoint). PLANT (regression) ram_foot_from_body: the new arm still takes the foot on the ram's own line.
-            let foot_from_centre = self.cfg.calib.ram_push_foot == RamPushFoot::Client16635FromPushCentre && cfg!(not(clash_plant = "ram_foot_from_body"));
+            let foot_from_centre = self.cfg.calib.ram_push_foot == RamPushFoot::Client16635FromPushCentre;
             let off_native = off / K as i64;
             #[cfg(not(clash_plant = "ram_push_never"))]
             let on = true;
@@ -20770,25 +20797,9 @@ impl BattleState {
                 // The point on the ram's line beside the troop, NATIVE: the push runs from it straight to the troop.
                 let (rx, ry) = ((rp.x / K) as i64, (rp.y / K) as i64);
                 let (vx, vy) = ((e.pos[v].x / K) as i64, (e.pos[v].y / K) as i64);
-                let src = if foot_from_centre {
-                    // knockback.RAM_PUSH_FOOT = client16635_from_push_centre: the foot on the line through the push's centre
-                    // c = ram + trunc(f x offset / |f|), t = (victim - c).f x 10000 / (f.f), the foot c + trunc(f x t / 10000);
-                    // a victim on its foot is pushed from x - 10 on the left half (x <= 9000), x + 10 on the right.
-                    let (fx, fy) = (f.x as i64, f.y as i64);
-                    let (cx, cy) = (rx + fx * off_native / flen, ry + fy * off_native / flen);
-                    let ff = fx * fx + fy * fy;
-                    let tt = ((vx - cx) * fx + (vy - cy) * fy) * 10_000 / ff;
-                    let (px, py) = (cx + fx * tt / 10_000, cy + fy * tt / 10_000);
-                    if (px, py) == (vx, vy) {
-                        let half = (self.cfg.arena.width / K / 2) as i64;
-                        Vec2::new((if vx <= half { vx - 10 } else { vx + 10 }) as i32, vy as i32)
-                    } else {
-                        Vec2::new(px as i32, py as i32)
-                    }
-                } else {
-                    let along = ((vx - rx) * f.x as i64 + (vy - ry) * f.y as i64) / flen;
-                    Vec2::new((rx + along * f.x as i64 / flen) as i32, (ry + along * f.y as i64 / flen) as i32)
-                };
+                let half = (self.cfg.arena.width / K / 2) as i64;
+                let (sx, sy) = Self::ram_push_source((rx, ry), (f.x as i64, f.y as i64), (vx, vy), off_native, foot_from_centre, half);
+                let src = Vec2::new(sx as i32, sy as i32);
                 self.effects.knocks.push(spell::Knock::Push { id: vid, src, strength: ram.push.strength, caster: team, now: false });
             }
         }

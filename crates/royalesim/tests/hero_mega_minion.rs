@@ -446,15 +446,20 @@ fn shots_at_warp(arm: WarpDropsShots) -> Vec<(i64, usize)> {
     s.spawn_unit(Team::Blue, "MegaMinion_hero", n(me.0, me.1), None).expect("the hero");
     s.tick();
     let hero = find_live(&s, Team::Blue, "MegaMinion_hero")[0].id;
+    // the Skeleton is held and topped up until his strike takes it, after the warp's first step that is read here
     let hold = |s: &mut BattleState| {
-        let (hh, sh) = (s.entity(hero).expect("the hero").max_hp, s.entity(sk).expect("the Skeleton").max_hp);
-        assert!(s.debug_set_hp(hero, hh) && s.debug_set_pos(sk, sk_at) && s.debug_set_hp(sk, sh));
+        let hh = s.entity(hero).expect("the hero").max_hp;
+        assert!(s.debug_set_hp(hero, hh));
+        if let Some(sh) = s.entity(sk).map(|e| e.max_hp) {
+            assert!(s.debug_set_pos(sk, sk_at) && s.debug_set_hp(sk, sh));
+        }
     };
     for _ in 0..60 {
         hold(&mut s);
         assert!(s.debug_set_pos(hero, n(me.0, me.1)));
         s.tick();
     }
+    assert!(s.entity(sk).is_some(), "the scene drifted: the Skeleton died before the press");
     s.press_ability_button(Team::Blue, 0).expect("the press");
     let mut prev = s.entity(hero).expect("the hero").pos;
     let mut rows = Vec::new();

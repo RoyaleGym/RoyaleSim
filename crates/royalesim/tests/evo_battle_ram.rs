@@ -214,8 +214,9 @@ fn struck_aside(s: BattleState, aside: i32) -> ((i64, i64), (i64, i64), (i64, i6
 /// ladders; the reference engine's DamagingPushBackRun.sidePoint): a Knight put down 10 off the charging ram's line, 1965
 /// ahead of it, the push already on. The foot is written here apart from the engine: c = ram + trunc(f x 800 / |f|), t =
 /// (knight - c).f x 10000 / (f.f), foot = c + trunc(f x t / 10000). On the 16.635 table the Knight's first ladder step runs
-/// away from that foot, under ram_line (the 15.535.29 table) from the foot on the ram's own line; the scene's two feet
-/// differ. Plant: ram_foot_from_body.
+/// away from that foot, under ram_line (the 15.535.29 table) from the foot on the ram's own line. A ram walking straight
+/// up has the same foot under both arms but for a troop on it, so the two arms are told apart on the engine's own foot
+/// (`BattleState::ram_push_source`) at chosen points. Plant: ram_foot_from_body.
 #[test]
 fn under_client16635_a_struck_troop_is_pushed_from_the_foot_off_the_push_centre() {
     // 250 along d, each axis truncated
@@ -245,11 +246,20 @@ fn under_client16635_a_struck_troop_is_pushed_from_the_foot_off_the_push_centre(
         }),
         10,
     );
-    let (fnew, fold) = (foot_new(r, f, v), foot_old(r, f, v));
-    let (dn, dold) = ((v.0 - fnew.0, v.1 - fnew.1), (v.0 - fold.0, v.1 - fold.1));
-    assert!(dn != (0, 0) && dold != (0, 0), "the scene drifted: the Knight on a foot");
-    let (un, uo) = (unit(dn), unit(dold));
-    assert!((un.0 - uo.0).abs() > 8 || (un.1 - uo.1).abs() > 8, "the scene drifted: the two feet push alike ({fnew:?}, {fold:?} for {v:?})");
+    // The engine's foot itself, on points where the two arms part: a troop on the foot of a ram walking straight up, on
+    // either half, and a tilted ram whose whole-unit distance along rounds one unit short.
+    let src = |r: (i64, i64), f: (i64, i64), v: (i64, i64), from_centre: bool| BattleState::ram_push_source(r, f, v, 800, from_centre, 9000);
+    assert_eq!(src((3500, 12000), (0, 1000), (3500, 13965), true), (3490, 13965), "on its foot, left half: from x - 10");
+    assert_eq!(src((14500, 12000), (0, 1000), (14500, 13965), true), (14510, 13965), "on its foot, right half: from x + 10");
+    assert_eq!(src((3500, 12000), (0, 1000), (3500, 13965), false), (3500, 13965), "ram_line: the troop's own point");
+    assert_eq!(src((3500, 12000), (300, 4000), (3650, 13965), true), (3646, 13965), "tilted: the 10000-scaled foot off the centre");
+    assert_eq!(src((3500, 12000), (300, 4000), (3650, 13965), false), (3647, 13964), "ram_line: the whole-unit foot");
+    for (r, f, v) in [((3500, 12000), (0, 1000), (3510, 13965)), ((3500, 12000), (300, 4000), (3640, 13900))] {
+        assert_eq!(src(r, f, v, true), foot_new(r, f, v), "the engine's foot is the one written here");
+    }
+    let fnew = foot_new(r, f, v);
+    let dn = (v.0 - fnew.0, v.1 - fnew.1);
+    assert!(dn != (0, 0), "the scene drifted: the Knight on its foot");
     assert!(along(steps[0], dn), "client16635_from_push_centre: the first step {:?} runs from the foot {fnew:?} (the Knight at {v:?}, the ram at {r:?} facing {f:?})", steps[0]);
     let (r, f, v, steps) = struck_aside(battle(), 10);
     let fold = foot_old(r, f, v);

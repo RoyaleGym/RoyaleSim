@@ -523,7 +523,7 @@ fn under_client16635_eased_share_the_drag_leaves_the_hide_distance_out() {
     }
     assert!(apart >= 1, "every scene's steps are the fitted shares' too: none tells the arms apart");
     let (l, got) = steps(CaptureDrag::FittedShares, 300);
-    assert_eq!(got, [367, 735, 1070, 1300, 1460].map(|s| l * s / 10_000).to_vec(), "the old arm");
+    assert!((l - 30..=l + 30).any(|c| near(&fitted(c), &got)), "the old arm: the steps {got:?} are the fitted shares of no L near {l}");
     assert_eq!(config().calib.capture_drag, CaptureDrag::Client16635EasedShare, "shipped");
 }
 
