@@ -155,6 +155,7 @@ fn under_client172612006_reap_dead_push_only_the_reaps_dead_push() {
 }
 
 #[test]
-fn the_shipped_value_is_client172612006_reap_dead_push() {
-    assert_eq!(Calib::shipped().first_step_dying_contact, FirstStepDyingContact::Client172612006ReapDeadPush);
+fn the_shipped_value_is_client16635_hit_order() {
+    // what it does: tests/births_in_hit_order.rs
+    assert_eq!(Calib::shipped().first_step_dying_contact, FirstStepDyingContact::Client16635HitOrder);
 }

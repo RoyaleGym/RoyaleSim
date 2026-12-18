@@ -46,14 +46,18 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[22],
     CLIENT_17456_MEASURED[23],
     CLIENT_17456_MEASURED[24],
+    CLIENT_17456_MEASURED[25],
+    CLIENT_17456_MEASURED[26],
+    CLIENT_17456_MEASURED[27],
+    CLIENT_17456_MEASURED[28],
 ];
 
 /// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and those
 /// that read the table act on a table of the 17.456 client (state.rs `CardTable::is_client_17456`) or of client 16.635 and
 /// newer (`CardTable::follows_client_16635`). Client 16.635's battles read most of them too, and the ledger ships those
 /// itself: combat.STRAIGHT_SHOT_RANGE_END's since RoyaleSim 0.1.72, and since 0.1.73 every other one of this list except
-/// actions.SUB_TICK_DELAY_ROUNDING's, status.LEVEL_SET_HEAL_ORDER's and knockback.CREATION_KNOCK_BODY's. Those entries name
-/// the shipped value and stay listed, so the 17.456 setups' overrides do not change.
+/// actions.SUB_TICK_DELAY_ROUNDING's, status.LEVEL_SET_HEAL_ORDER's and the last four's (the movement update's). Those entries
+/// name the shipped value and stay listed, so the 17.456 setups' overrides do not change.
 ///   - RoyaleSim 0.1.69, scored together by override on six recorded 17.456 battles (within 250 0.9523 -> 0.9541, hp
 ///     exact 0.9690 -> 0.9721, two battles' first divergence later and none earlier): a Firecracker's swing outlives the
 ///     reuse of its lost target's slot and shoots and recoils from the point the target held
@@ -79,8 +83,9 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     (combat.DASH_STAND_KNOCK = client172612006_count_runs); an Evo Giant Snowball's roll strikes the tick after it finds
 ///     (spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes); a Goblin Hut aims at no enemy an attacker could
 ///     not take (spawner.LIFE_STATE_AIM_FILTER = client172612006_acquirable); a unit in its attack lays its death ring by
-///     the heading the attack gave it (spawner.DEATH_RING_DIRECTION = client172612006_start_of_tick); what a kamikaze's hit
-///     leaves still sees it (targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen); a unit's splash reaches a
+///     the heading the attack gave it (spawner.DEATH_RING_DIRECTION = client172612006_start_of_tick); what a death leaves can
+///     aim at a unit that a later hit of the tick kills, the kamikaze whose hit it was among them
+///     (targeting.NEWBORN_FIRST_TARGET = client16635_hit_order since 0.1.73); a unit's splash reaches a
 ///     building by its square (combat.TROOP_SPLASH_BUILDING_REACH = client172612006_square_strict); a hit leaves no swing
 ///     under way (combat.HIT_STARTED_FLAG = client172612006_cleared_by_hit); a troop passes over a building far behind it
 ///     (targeting.SIGHT_CLIP_BEHIND = client172612006_buildings_too); an Evo Goblin Drill's building is let go once the
@@ -90,9 +95,17 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     (knockback.CREATION_KNOCK_BODY = client172612006_knocked_point); the Goblin Curse's inner circle acts once more at its
 ///     end (spells.AREA_SPAWNED_AREA_START = client172612006_life_from_next_tick); a unit that drops its route's next node on
 ///     the tick it plans keeps the plan's direction (pathfinding.REPLAN_DROP_SEGMENT = client172612006_frozen_at_plan); the
-///     dead of its own birth tick push a newborn (spawner.FIRST_STEP_DYING_CONTACT = client172612006_reap_dead_push); and a
+///     units a later hit of its own birth tick kills push a newborn (spawner.FIRST_STEP_DYING_CONTACT =
+///     client16635_hit_order since 0.1.73); and a
 ///     stunned Goblin Hut loses its aim and takes the nearest as the stun ends (spawner.LIFE_STATE_AIM_ON_HOLD =
 ///     client172612006_lost).
+///   - RoyaleSim 0.1.73, four keys on the movement update: a Miner that comes up faces his side's forward
+///     (movement.SPAWN_PATHFIND_SURFACE_FACING = client172612006_faces_forward) and starts his avoidance scan two ticks later
+///     (movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE = client172612006_from_surface_plus_2); a Bandit a stun holds in her
+///     attack runs that scan from the hold's second tick, as a held walker does (collision.STUNNED_DASHER_AVOIDANCE =
+///     client172612006_scans_from_second_held_tick; collision.HELD_UNIT_AVOIDANCE = client16635_walkers_scan, which the
+///     ledger ships, holds the same rule for every held unit, so the key acts only beside another value of that one); and a
+///     unit pushed in its river jump flies on to its landing cell (movement.PUSHED_JUMP_GOAL = client172612006_landing_cell).
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -101,7 +114,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it. Nor is
 /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: the ledger ships the 16.635 client's client16635_can_place_on_buildings
 /// since RoyaleSim 0.1.72, which acts on both 17.456 tables too, as recorded 17.456 battles show.
-pub const CLIENT_17456_MEASURED: [(&str, &str); 25] = [
+pub const CLIENT_17456_MEASURED: [(&str, &str); 29] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -116,7 +129,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 25] = [
     ("spells.CAPTURE_ROLL_STRIKES", "\"client172612006_buffs_then_strikes\""),
     ("spawner.LIFE_STATE_AIM_FILTER", "\"client172612006_acquirable\""),
     ("spawner.DEATH_RING_DIRECTION", "\"client172612006_start_of_tick\""),
-    ("targeting.NEWBORN_FIRST_TARGET", "\"client172612006_kamikaze_seen\""),
+    ("targeting.NEWBORN_FIRST_TARGET", "\"client16635_hit_order\""),
     ("combat.TROOP_SPLASH_BUILDING_REACH", "\"client172612006_square_strict\""),
     ("combat.HIT_STARTED_FLAG", "\"client172612006_cleared_by_hit\""),
     ("targeting.SIGHT_CLIP_BEHIND", "\"client172612006_buildings_too\""),
@@ -125,15 +138,19 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 25] = [
     ("knockback.CREATION_KNOCK_BODY", "\"client172612006_knocked_point\""),
     ("spells.AREA_SPAWNED_AREA_START", "\"client172612006_life_from_next_tick\""),
     ("pathfinding.REPLAN_DROP_SEGMENT", "\"client172612006_frozen_at_plan\""),
-    ("spawner.FIRST_STEP_DYING_CONTACT", "\"client172612006_reap_dead_push\""),
+    ("spawner.FIRST_STEP_DYING_CONTACT", "\"client16635_hit_order\""),
     ("spawner.LIFE_STATE_AIM_ON_HOLD", "\"client172612006_lost\""),
+    ("movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE", "\"client172612006_from_surface_plus_2\""),
+    ("movement.SPAWN_PATHFIND_SURFACE_FACING", "\"client172612006_faces_forward\""),
+    ("collision.STUNNED_DASHER_AVOIDANCE", "\"client172612006_scans_from_second_held_tick\""),
+    ("movement.PUSHED_JUMP_GOAL", "\"client172612006_landing_cell\""),
 ];
 
 /// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
 /// and scenes made for one rule each, content 17.456.261210), which both of its setups take beside `CLIENT_17456_MEASURED`.
 /// Each is a candidate of its key. RoyaleSim 0.1.72 shipped what every setup ran before; since 0.1.73 the ledger ships the
 /// arms of KEEP_TARGET_CAST_SEARCH, ATTACHED_AREA_TIMING, SIEGE_ENTRY_PICK, LEVEL_SET_PHASE, DAMAGE_MULTIPLIER_LAST_TICK,
-/// WARP_WALK_STEP, WARP_RETURN_FREE and HIT_STUN_PRESS_START itself, read on client 16.635's battles too:
+/// WARP_WALK_STEP, WARP_RETURN_FREE, HIT_STUN_PRESS_START and SPIN_GUARD_START itself, read on client 16.635's battles too:
 ///   - the Barbarian King's pull steps from its own start, sets its units down evenly on its ring in the order it claimed
 ///     them and keeps them out of contact through the tick after their landing (status.ARC_PULL_CLOCK,
 ///     status.ARC_PULL_LANDING, collision.ARC_PULL_CONTACT);
@@ -200,6 +217,10 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[22],
     CLIENT_17456_MEASURED[23],
     CLIENT_17456_MEASURED[24],
+    CLIENT_17456_MEASURED[25],
+    CLIENT_17456_MEASURED[26],
+    CLIENT_17456_MEASURED[27],
+    CLIENT_17456_MEASURED[28],
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's

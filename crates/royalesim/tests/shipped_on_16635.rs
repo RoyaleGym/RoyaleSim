@@ -1,17 +1,18 @@
-//! THE VALUES THE LEDGER SHIPS FROM CLIENT 16.635'S BATTLES (RoyaleSim 0.1.73), and the tables they act on. Forty-one keys
-//! whose new arm 450 recorded 16.635 battles read; each key's own test file pins what its arm does.
+//! THE VALUES THE LEDGER SHIPS FROM CLIENT 16.635'S BATTLES (RoyaleSim 0.1.73), and the tables they act on. Thirty-nine keys
+//! whose new arm 450 recorded 16.635 battles read; each key's own test file pins what its arm does. Two more ship a later arm
+//! of that release (spawner.FIRST_STEP_DYING_CONTACT and targeting.NEWBORN_FIRST_TARGET: tests/births_in_hit_order.rs).
 //!
 //! WHAT IS PINNED:
 //!   1. the ledger's value of each key is its new arm, and the arm before it stays a candidate;
 //!   2. a battle on the 16.635 table or on a 17.456 one runs the new arm of every key;
 //!   3. a battle on the 15.535.29 or the 16.402 table plays every key's arm of before, with the new one forced there by an
 //!      override too: the keys of `KEYS` whose last column is false by `Calib::older_tables_keep_their_arms` as the battle is
-//!      built, the nine others by their methods (`methods`), which ask `CardTable::shares_17456_arms`;
+//!      built, the eight others by their methods (`methods`), which ask `CardTable::shares_17456_arms`;
 //!   4. a save of a battle on an older table, loaded, plays on as the battle does.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! shipped_on_16635`):
-//!   * `gate_still_17456` (state.rs `CardTable::shares_17456_arms`) -- the nine methods stay shut on the 16.635 table: (2)
+//!   * `gate_still_17456` (state.rs `CardTable::shares_17456_arms`) -- the eight methods stay shut on the 16.635 table: (2)
 //!     goes red;
 //!   * `older_tables_take_the_16635_arms` (state.rs `CardTable::follows_client_16635`) -- the older tables take the new arms:
 //!     (3) goes red.
@@ -25,10 +26,9 @@ use royalesim::Team;
 use std::collections::BTreeMap;
 
 /// Each key, the value it ships, the one it shipped to RoyaleSim 0.1.72, its `Calib` field, and whether a method gates it.
-const KEYS: [(&str, &str, &str, &str, bool); 41] = [
+const KEYS: [(&str, &str, &str, &str, bool); 39] = [
     ("pathfinding.REPLAN_DROP_SEGMENT", "client172612006_frozen_at_plan", "frozen_at_step", "replan_drop_segment", false),
     ("spawner.SCHEDULED_UNIT_FIRST_UPDATE", "client172612006_start_of_tick", "client_creation_tick", "scheduled_unit_first_update", false),
-    ("spawner.FIRST_STEP_DYING_CONTACT", "client172612006_reap_dead_push", "client15535_avoidance_only", "first_step_dying_contact", false),
     ("spawner.SPAWNED_FIRST_STEP", "client172612006_births_unseen", "client16402_same_tick", "spawned_first_step", true),
     ("spawner.LIFE_STATE_AIM_FILTER", "client172612006_acquirable", "every_enemy", "life_state_aim_filter", true),
     ("spawner.LIFE_STATE_AIM_ON_HOLD", "client172612006_lost", "kept", "life_state_aim_on_hold", false),
@@ -42,7 +42,6 @@ const KEYS: [(&str, &str, &str, &str, bool); 41] = [
     ("targeting.PROJECTILE_HOLD_SCOPE", "client172612006_hit_started_buildings_too", "client_troop_in_attack", "projectile_hold_scope", true),
     ("targeting.SIGHT_CLIP_BEHIND", "client172612006_buildings_too", "troops_only", "sight_clip_behind", true),
     ("targeting.KEEP_TARGET_CAST_SEARCH", "client172612006_no_search", "searches", "keep_target_cast_search", false),
-    ("targeting.NEWBORN_FIRST_TARGET", "client172612006_kamikaze_seen", "client15535_tick_survivors", "newborn_first_target", true),
     ("combat.WARP_WALK_STEP", "client172612006_ordinary_walk", "client16402_walk_to_scanned_target", "warp_walk_step", false),
     ("combat.WARP_RETURN_FREE", "client172612006_ordinary_walk", "held", "warp_return_free", false),
     ("combat.TROOP_SPLASH_BUILDING_REACH", "client172612006_square_strict", "disc", "troop_splash_building_reach", true),
@@ -70,7 +69,7 @@ const KEYS: [(&str, &str, &str, &str, bool); 41] = [
 ];
 
 /// The arms gated by a method, as the engine asks for them (targeting.PROJECTILE_HOLD_SCOPE's two).
-fn methods(c: &Calib) -> [bool; 10] {
+fn methods(c: &Calib) -> [bool; 9] {
     [
         c.first_update_hides_births(),
         c.troop_hold_needs_hit_started(),
@@ -81,7 +80,6 @@ fn methods(c: &Calib) -> [bool; 10] {
         c.sight_clips_buildings(),
         c.hit_clears_started(),
         c.ring_keeps_attack_heading(),
-        c.newborn_sees_kamikaze(),
     ]
 }
 
@@ -137,7 +135,7 @@ fn a_battle_on_the_16635_table_or_a_newer_one_runs_every_new_arm() {
         for (key, _, _, field, _) in KEYS {
             assert_eq!(v[field], new[field], "{table:?}: {key}");
         }
-        assert_eq!(methods(c), [true; 10], "{table:?}: the arms gated by a method");
+        assert_eq!(methods(c), [true; 9], "{table:?}: the arms gated by a method");
     }
 }
 
@@ -155,7 +153,7 @@ fn a_battle_on_an_older_table_plays_every_key_as_before() {
         for (key, _, _, field, by_method) in KEYS {
             assert!(by_method || v[field] == old[field], "{table:?}: {key} runs {} and not {}", v[field], old[field]);
         }
-        assert_eq!(methods(c), [false; 10], "{table:?}: the arms gated by a method");
+        assert_eq!(methods(c), [false; 9], "{table:?}: the arms gated by a method");
     }
 }
 

@@ -146,8 +146,13 @@ fn a_held_units_running_offset_decays_and_the_static_in_its_look_circle_does_not
 
 /// Since parity r99 the shipped value is client16635_cube_scanned: masked (NEW here) for every hold but a Hero Ice Wizard
 /// cube's (tests/hero_ice_wizard.rs) and, since parity r103, a stun's or a freeze's on a walker
-/// (tests/held_stun_avoidance.rs).
+/// (tests/held_stun_avoidance.rs); since RoyaleSim 0.1.73 client16635_walkers_scan, the same read off the unit's state
+/// (tests/held_unit_route.rs), and client16635_cube_scanned on the older tables.
 #[test]
 fn the_shipped_value_is_the_new_arm() {
-    assert_eq!(Calib::shipped().held_unit_avoidance, HeldUnitAvoidance::Client16635CubeScanned);
+    let mut c = Calib::shipped();
+    assert_eq!(c.held_unit_avoidance, HeldUnitAvoidance::Client16635WalkersScan);
+    c.card_table = royalesim::state::CardTable::Client15535;
+    c.older_tables_keep_their_arms();
+    assert_eq!(c.held_unit_avoidance, HeldUnitAvoidance::Client16635CubeScanned);
 }

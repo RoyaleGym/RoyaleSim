@@ -271,6 +271,23 @@ pub struct Contact {
 /// least two nodes (a static obstacle whose circle contains it drops that node --
 /// the returned bool asks the caller to pop it).
 pub fn avoidance_scan(index: &Index, bodies: &[Body], me: usize, con: &mut Contact, waypoint: Option<(i32, i32)>, charged: bool, scratch: &mut Vec<usize>) -> bool {
+    avoidance_scan_route(index, bodies, me, con, |k| waypoint.filter(|_| k == 0), charged, scratch) > 0
+}
+
+/// `avoidance_scan` over a route: `node(k)` is the waypoint that comes next once `k` nodes are dropped, None when fewer than two
+/// nodes are left then. Returns how many the scan drops: each body without motion, in the scan's order, drops the one that is next
+/// when its turn comes, if its circle holds it (pathfinding.AVOIDANCE_DROPS = client16635_one_an_obstacle; the caller's `node`
+/// gives one_a_scan none past the first).
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/AvoidanceHandler.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+pub fn avoidance_scan_route(
+    index: &Index,
+    bodies: &[Body],
+    me: usize,
+    con: &mut Contact,
+    node: impl Fn(usize) -> Option<(i32, i32)>,
+    charged: bool,
+    scratch: &mut Vec<usize>,
+) -> usize {
     let u = bodies[me];
     let (look_x, look_y) = (u.x + u.dir.0, u.y + u.dir.1);
     let radius = u.r.min(500);
@@ -279,7 +296,7 @@ pub fn avoidance_scan(index: &Index, bodies: &[Body], me: usize, con: &mut Conta
     let mut dyn_count = 0;
     let mut static_flag = true;
     let mut dyn_flag = true;
-    let mut pop_waypoint = false;
+    let mut drops = 0;
     for &j in scratch.iter() {
         if j == me {
             continue;
@@ -296,9 +313,9 @@ pub fn avoidance_scan(index: &Index, bodies: &[Body], me: usize, con: &mut Conta
         if !e.mover || e.avoid_static {
             // a static neighbour (a building, a tower, or a member waiting out its stagger
             // under movement.WAITING_HEADING = static_obstacle)
-            if let Some((wx, wy)) = waypoint {
+            if let Some((wx, wy)) = node(drops) {
                 if len_sq(wx - e.x, wy - e.y) < e.r * e.r {
-                    pop_waypoint = true;
+                    drops += 1;
                 }
             }
             static_count += 1;
@@ -335,7 +352,7 @@ pub fn avoidance_scan(index: &Index, bodies: &[Body], me: usize, con: &mut Conta
             con.offset = c.clamp(-200, 200);
         }
     }
-    pop_waypoint
+    drops
 }
 
 /// |offset| shrinks by 10 toward zero, every walk tick, right
@@ -407,8 +424,42 @@ pub fn separation_scan_with(index: &Index, bodies: &[Body], me: usize, con: &mut
         con.acc.1 += tdiv(dy * mag, dist);
         con.count += 1;
     }
-    // LIMIT: no tick of the corpus has a unit sharing its exact x or y with two
-    // static neighbours at once, so what happens then is unmeasured here.
+    // (a unit sharing its exact x or y with two static bodies: `align_static_push`)
+}
+
+/// How far from the unit `align_static_push` looks for the two static bodies, native (collision.ALIGNED_STATIC_PUSH, named in the
+/// key's meaning).
+pub const ALIGNED_STATIC_REACH: i32 = 1000;
+
+/// collision.ALIGNED_STATIC_PUSH = client16635_copied, at the end of a separation scan (`separation_scan_with`, the same `skip`)
+/// that met a static neighbour: when two bodies without motion of the unit's own layer, listed within `ALIGNED_STATIC_REACH` of
+/// it, stand on exactly its x or exactly its y, and one axis of the summed push is 0, that axis takes the other's value, sign and
+/// all. The bodies need not touch it, nor push at all: a dummy, or a building that died on the tick, counts.
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/AlignedStaticCheck.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+// Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/PushPass.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+pub fn align_static_push(index: &Index, bodies: &[Body], me: usize, con: &mut Contact, scratch: &mut Vec<usize>, skip: (bool, bool)) {
+    let u = bodies[me];
+    if u.r == 0 || !u.collidable || (con.acc.0 != 0) == (con.acc.1 != 0) {
+        return; // (a push along both axes, or none, stays as it is)
+    }
+    // a walker that died on the tick has no motion left, but a walker's body (`group_walker`)
+    let still = |e: &Body| !e.mover && !e.group_walker && e.air == u.air;
+    index.query(bodies, u.x, u.y, u.r + 20, scratch);
+    let met = |e: &Body| still(e) && e.collidable && e.alive && !(if e.side == u.side { skip.0 } else { skip.1 });
+    if !scratch.iter().any(|&j| j != me && met(&bodies[j])) {
+        return;
+    }
+    index.query(bodies, u.x, u.y, ALIGNED_STATIC_REACH, scratch);
+    let in_line = scratch.iter().filter(|&&j| j != me && still(&bodies[j]) && (bodies[j].x == u.x || bodies[j].y == u.y)).count();
+    // PLANT (regression) aligned_push_one_axis: the push keeps to its one axis.
+    if in_line < 2 || cfg!(clash_plant = "aligned_push_one_axis") {
+        return;
+    }
+    if con.acc.0 != 0 {
+        con.acc.1 = con.acc.0;
+    } else {
+        con.acc.0 = con.acc.1;
+    }
 }
 
 /// What `move_towards` did.
@@ -426,6 +477,18 @@ pub struct Moved {
     pub push: (i32, i32),
     /// How many neighbours contributed to that mean. 0 when nothing overlapped.
     pub push_count: i32,
+}
+
+/// THE AVOIDANCE ROTATION: the step `(sx, sy)` of length `step` turned by an avoidance offset, back at its length.
+#[inline]
+fn turned((sx, sy): (i32, i32), offset: i32, step: i32) -> (i32, i32) {
+    let a = offset.clamp(-256, 256);
+    let k = 256 - a.abs();
+    let vx = ((sx * k) >> 8) + ((a * sy) >> 8);
+    let vy = ((k * sy) >> 8) + ((-(sx * a)) >> 8);
+    let mut t = (vx, vy);
+    normalize_to(&mut t, step);
+    t
 }
 
 /// The step toward `(tx, ty)` for an ordinary walking unit (no external hit
@@ -490,15 +553,7 @@ pub fn move_towards_extra(
         }
     }
     if con.offset != 0 {
-        // the avoidance rotation
-        let a = con.offset.clamp(-256, 256);
-        let k = 256 - a.abs();
-        let vx = ((sx * k) >> 8) + ((a * sy) >> 8);
-        let vy = ((k * sy) >> 8) + ((-(sx * a)) >> 8);
-        let mut t = (vx, vy);
-        normalize_to(&mut t, step);
-        sx = t.0;
-        sy = t.1;
+        (sx, sy) = turned((sx, sy), con.offset, step);
     }
     let (push, push_count) = collision_mean(con);
     sx += push.0;
@@ -509,9 +564,7 @@ pub fn move_towards_extra(
     // the position write (flag = deploying ground unit only)
     let (nx, ny) = grid_move(x, y, sx, sy, state4_ground, &is_water, width_cells, height_cells);
     // the reached test
-    let (rx, ry) = (tx - nx, ty - ny);
-    let proj = trunc_shr8(rx.wrapping_mul(seg.0)) + trunc_shr8(ry.wrapping_mul(seg.1));
-    Moved { x: nx, y: ny, dir: new_dir, reached: proj <= 1000, push, push_count }
+    Moved { x: nx, y: ny, dir: new_dir, reached: segment_reached((nx, ny), (tx, ty), seg, REACHED), push, push_count }
 }
 
 /// THE SUB-STEP OF THE UNDERGROUND WALK under movement.SPAWN_PATHFIND_STEP = client_250_substeps (state.rs
@@ -559,6 +612,38 @@ pub fn dash_half_step(p: (i32, i32), goal: (i32, i32), len: i32) -> ((i32, i32),
         }
     };
     (q, arrived)
+}
+
+/// `dash_half_step` turned by the avoidance offset still running through the dash (combat.DASH_OFFSET_DECAY =
+/// client16635_decays), 0 for none.
+pub fn dash_half_step_turned(p: (i32, i32), goal: (i32, i32), len: i32, offset: i32) -> ((i32, i32), bool) {
+    let (q, arrived) = dash_half_step(p, goal, len);
+    if offset == 0 {
+        return (q, arrived);
+    }
+    let step = len.min(distance(p.0, p.1, goal.0, goal.1).max(1));
+    let t = turned((q.0 - p.0, q.1 - p.1), offset, step);
+    ((p.0 + t.0, p.1 + t.1), arrived)
+}
+
+/// Has a unit under ground at `p` reached `node` (spawner.TUNNEL_REACHED)? `by_projection`, `seg` the direction frozen toward it:
+/// what is left along that segment, each axis truncated, is at most `reach`; else its distance is at most `reach` + 1.
+/// PLANT (regression) tunnel_reached_by_distance: the new arm tests the distance too.
+pub fn tunnel_node_reached(p: (i32, i32), node: (i32, i32), seg: (i32, i32), reach: i32, by_projection: bool) -> bool {
+    if by_projection && !cfg!(clash_plant = "tunnel_reached_by_distance") {
+        return segment_reached(p, node, seg, reach);
+    }
+    distance(p.0, p.1, node.0, node.1) <= reach + 1
+}
+
+/// What is left to a walker's next node along its segment at most, for the node to be reached (`move_towards`).
+pub const REACHED: i32 = 1000;
+
+/// THE REACHED TEST: what is left from `p` to `node` along the segment direction `seg`, each axis truncated, is at most `reach`.
+#[inline]
+pub fn segment_reached(p: (i32, i32), node: (i32, i32), seg: (i32, i32), reach: i32) -> bool {
+    let (rx, ry) = (node.0 - p.0, node.1 - p.1);
+    trunc_shr8(rx.wrapping_mul(seg.0)) + trunc_shr8(ry.wrapping_mul(seg.1)) <= reach
 }
 
 /// THE COLLISION MEAN a separation scan left in `con`: the accumulator over its count,
@@ -1054,6 +1139,71 @@ mod tests {
         assert_eq!(con.count, 3);
         let m = move_towards((9500, 8500), 9500, 8500, 0, false, &mut con, (0, 0), false, |_, _| false, 36, 64);
         assert!((m.x - 9500).abs() <= 1 && (m.y - 8500).abs() <= 1, "the Knight's three pushes cancel: {:?}", (m.x, m.y));
+    }
+
+    #[test]
+    fn each_static_body_drops_the_waypoint_that_is_next_when_its_turn_comes() {
+        let index = Index::new(36, 64);
+        let me = Body { dir: (0, 256), ..body(9000, 12000, 500, 1, true, 0) };
+        // both beside its look circle, the left one met first (a column before the other)
+        let (left, right) = (body(8300, 12500, 500, 1, false, 0), body(9700, 12500, 500, 1, false, 0));
+        let drops = |nodes: &[(i32, i32)]| {
+            let (mut con, mut scratch) = (Contact::default(), Vec::new());
+            // (the route's next node is its last; two must be left for a drop)
+            let node = |k: usize| (nodes.len() >= 2 + k).then(|| nodes[nodes.len() - 1 - k]);
+            avoidance_scan_route(&index, &[me, left, right], 0, &mut con, node, false, &mut scratch)
+        };
+        let (in_left, in_right, clear) = ((8250, 12250), (9750, 12250), (9250, 14250));
+        assert_eq!(drops(&[clear, in_right, in_left]), 2, "the left one's, then the right one's");
+        assert_eq!(drops(&[clear, in_left, in_right]), 1, "the left one covers the second node alone when its turn comes");
+        assert_eq!(drops(&[in_right, in_left]), 1, "the last node stays");
+        assert_eq!(drops(&[clear, clear, clear]), 0);
+    }
+
+    /// Plant: aligned_push_one_axis.
+    #[test]
+    fn a_push_along_one_axis_is_copied_to_the_other_between_two_static_bodies_in_line() {
+        let index = Index::new(36, 64);
+        let me = body(9000, 12000, 500, 1, true, 0);
+        let touching = body(9000, 13400, 1000, 1, false, 0); // above it, overlapping by 100
+        let beside = body(10900, 12000, 1000, 1, false, 0); // on its row, 400 clear of it
+        let push = |others: &[Body], skip: (bool, bool)| {
+            let bodies: Vec<Body> = [me].into_iter().chain(others.iter().copied()).collect();
+            let (mut con, mut scratch) = (Contact::default(), Vec::new());
+            separation_scan_with(&index, &bodies, 0, &mut con, &mut scratch, skip);
+            align_static_push(&index, &bodies, 0, &mut con, &mut scratch, skip);
+            con.acc
+        };
+        let no = (false, false);
+        assert_eq!(push(&[touching, beside], no), (-101, -101), "sign and all");
+        assert_eq!(push(&[touching], no), (0, -101), "one body in line");
+        assert_eq!(push(&[touching, Body { mover: true, ..beside }], no), (0, -101), "a troop in line is none");
+        assert_eq!(push(&[touching, Body { y: 12001, start_y: 12001, ..beside }], no), (0, -101), "1 off the line");
+        assert_eq!(push(&[touching, Body { x: 11000, start_x: 11000, ..beside }], no), (0, -101), "at 1000 plus its radius it is out");
+        assert_eq!(push(&[touching, Body { collidable: false, alive: false, ..beside }], no), (-101, -101), "a dummy counts");
+        assert_eq!(push(&[touching, touching], no), (-202, -202), "two on one point");
+        // pushed by a troop alone it stays on its axis, whatever stands in line out of its reach
+        let troop = Body { mover: true, ..touching };
+        assert_eq!(push(&[troop, beside, Body { x: 7100, start_x: 7100, ..beside }], no), (0, -101));
+        assert_eq!(push(&[touching, beside], (true, false)), (0, 0), "a static body that may not push it");
+    }
+
+    /// Plant: tunnel_reached_by_distance.
+    #[test]
+    fn a_tunnels_node_is_reached_by_what_is_left_along_its_segment() {
+        let at = |r: (i32, i32), seg: (i32, i32), projected: bool| tunnel_node_reached((5000, 5000), (5000 + r.0, 5000 + r.1), seg, 650, projected);
+        assert!(at((0, 650), (0, 256), true) && at((0, 650), (0, 256), false));
+        assert!(!at((0, 651), (0, 256), true) && at((0, 651), (0, 256), false), "651 straight ahead");
+        assert!(at((0, -650), (0, -256), true) && !at((0, -651), (0, -256), true), "down the arena");
+        assert!(at((461, 461), (181, 181), true) && !at((462, 462), (181, 181), true), "each axis truncated: 325 + 325, 326 + 326");
+    }
+
+    #[test]
+    fn a_dashs_step_is_turned_by_the_offset_still_running() {
+        assert_eq!(dash_half_step_turned((9000, 9000), (9000, 14000), 250, 0), dash_half_step((9000, 9000), (9000, 14000), 250));
+        // (0, 250) by 40: (39, 210), back at 250
+        assert_eq!(dash_half_step_turned((9000, 9000), (9000, 14000), 250, 40), ((9045, 9246), false));
+        assert_eq!(dash_half_step_turned((9000, 9000), (9000, 14000), 250, -40).0, (8954, 9246));
     }
 
     #[test]

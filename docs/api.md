@@ -241,8 +241,8 @@ per-hit buffs need and the arms measured on that client's battles:
 - `spawner.LIFE_STATE_AIM_FILTER = "client172612006_acquirable"`: a Goblin Hut counts no enemy that nothing could target;
 - `spawner.DEATH_RING_DIRECTION = "client172612006_start_of_tick"`: a unit that dies in its attack lays its death spawn
   along the heading of that attack, whatever pushed it on the tick;
-- `targeting.NEWBORN_FIRST_TARGET = "client172612006_kamikaze_seen"`: what a Battle Ram's hit leaves of a building still
-  sees the Ram on its first frame;
+- `targeting.NEWBORN_FIRST_TARGET = "client16635_hit_order"`: what a Battle Ram's hit leaves of a building still
+  sees the Ram on its first frame, as what any death leaves sees the units a later hit of the tick kills;
 - `combat.TROOP_SPLASH_BUILDING_REACH = "client172612006_square_strict"`: a unit's splash reaches a building by its square;
 - `combat.HIT_STARTED_FLAG = "client172612006_cleared_by_hit"`: a hit leaves no swing under way, however far its step ran
   past it;
@@ -257,10 +257,17 @@ per-hit buffs need and the arms measured on that client's battles:
   at its end;
 - `pathfinding.REPLAN_DROP_SEGMENT = "client172612006_frozen_at_plan"`: a unit that plans a route and passes its first
   node on the same tick keeps the route's first direction;
-- `spawner.FIRST_STEP_DYING_CONTACT = "client172612006_reap_dead_push"`: a unit is pushed on its first frame by the units
-  that died as it was made;
+- `spawner.FIRST_STEP_DYING_CONTACT = "client16635_hit_order"`: a unit is pushed on its first frame by the units that a
+  later hit of that tick killed;
 - `spawner.LIFE_STATE_AIM_ON_HOLD = "client172612006_lost"`: a stunned Goblin Hut loses the enemy its waves aim at and
   takes the nearest as the stun ends;
+- `movement.SPAWN_PATHFIND_SURFACE_FACING = "client172612006_faces_forward"` and
+  `movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE = "client172612006_from_surface_plus_2"`: a Miner comes up facing his side's
+  forward, and steers round nobody for two ticks;
+- `collision.STUNNED_DASHER_AVOIDANCE = "client172612006_scans_from_second_held_tick"`: a Bandit stunned in her attack
+  turns toward a side from the second tick of the stun;
+- `movement.PUSHED_JUMP_GOAL = "client172612006_landing_cell"`: a Royal Hog pushed in its river jump still lands where the
+  jump was to;
 - the Barbarian King's pull: `status.ARC_PULL_CLOCK = "client172612006_first_step_on_start"`,
   `status.ARC_PULL_LANDING = "client172612006_even_ring_by_claim"` and
   `collision.ARC_PULL_CONTACT = "client172612006_out_through_landing_plus_1"`;
@@ -282,7 +289,8 @@ per-hit buffs need and the arms measured on that client's battles:
   casts all the same; a spell's stun still holds it at once;
 - `combat.SPIN_GUARD_START = "client172612006_on_pick"`: a Hero Valkyrie's guard is on a tick before she spins.
 
-The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71 and the rest in 0.1.72. Its other mechanics are the
+The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71, the Miner's and the Bandit's in 0.1.73 and the rest
+in 0.1.72. Its other mechanics are the
 ledger's. Since 0.1.72
 the ledger ships `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` itself, so the 16.635 table runs
 that arm too; the list still names it. `client_arms("17.456-20261207")` does the same with the table of that client's

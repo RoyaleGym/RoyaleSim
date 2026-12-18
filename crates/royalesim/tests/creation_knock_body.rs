@@ -10,9 +10,12 @@
 //!
 //! WHAT IS PINNED:
 //!   1. the second Knight's move of that tick differs between the arms by a push of 100 to 150 away from the knocked point;
-//!   2. the arms read by their ledger names; the shipped value is start_point.
+//!   2. a third Knight, walking the way the dead one faced, 1,205 from its knocked point and out of reach of where it stood: it
+//!      is turned by nothing (client 16.635: the knock ended the dead one's attack, so its heading counts);
+//!   3. the arms read by their ledger names; client172612006_knocked_point ships since RoyaleSim 0.1.73 and acts on the tables of
+//!      client 16.635 and newer.
 //!
-//! PLANT (`RUSTFLAGS='--cfg clash_plant="creation_knock_body_unmoved"' CARGO_TARGET_DIR=target/plant cargo test --test
+//! PLANTS: `knocked_body_still_attacks`: the knocked body turns every walker: (2) goes red. And (`RUSTFLAGS='--cfg clash_plant="creation_knock_body_unmoved"' CARGO_TARGET_DIR=target/plant cargo test --test
 //! creation_knock_body`): the new arm's body stays where it stood: (1) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
@@ -79,10 +82,51 @@ fn a_unit_a_boulder_kills_as_it_comes_out_pushes_the_units_after_it_from_its_kno
     assert!(seen >= 2, "the scene drifted: {seen} pushes");
 }
 
-/// (2)
+/// The avoidance offset of a red Knight walking down at the Bowler on the tick the first Knight, `d` ahead of the Bowler and
+/// striking him, dies of the boulder that comes out; None as `neighbour_move` has it.
+fn walker_offset(d: i32) -> Option<i32> {
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    let calib = calib_for_table(&cfg.cards);
+    cfg.set_calib(calib);
+    cfg.calib.creation_knock_body = NEW;
+    let mut s = BattleState::new(0, cfg);
+    let b_at = at((9000, 8000));
+    let (v_at, w_at) = (at((9000, 8000 + d)), at((9100, 8000 + d + 199 + 1201)));
+    let bowler = s.scenario_spawn_now(Team::Blue, "Bowler", b_at, None).expect("the Bowler");
+    let first = s.scenario_spawn_now(Team::Red, "Knight", v_at, None).expect("the first Knight");
+    let walker = s.scenario_spawn_now(Team::Red, "Knight", w_at, None).expect("the walker");
+    for _ in 0..200 {
+        let (hb, hw) = (s.entity(bowler)?.max_hp, s.entity(walker)?.max_hp);
+        assert!(s.debug_set_pos(bowler, b_at) && s.debug_set_hp(bowler, hb));
+        assert!(s.debug_set_pos(first, v_at) && s.debug_set_hp(first, 1));
+        assert!(s.debug_set_pos(walker, w_at) && s.debug_set_hp(walker, hw) && s.debug_set_avoid_offset(walker, 0));
+        let shots = s.projectiles().len();
+        let striking = s.entity(first)?.target == Some(bowler);
+        s.tick();
+        if s.entity(first).is_none() {
+            let w = s.entity(walker)?;
+            return (shots == 0 && striking && w.hp == hw).then_some(w.avoid_offset);
+        }
+    }
+    None
+}
+
+/// (2) Plant: knocked_body_still_attacks.
+#[test]
+fn a_walker_going_the_way_of_a_unit_the_boulder_knocks_is_not_turned_by_it() {
+    let seen: Vec<i32> = (1200..=1500).step_by(100).filter_map(walker_offset).collect();
+    assert!(seen.len() >= 2 && seen.iter().all(|o| *o == 0), "the walker's offsets: {seen:?}");
+}
+
+/// (3)
 #[test]
 fn the_arms_read_by_their_ledger_names() {
     assert_eq!(CreationKnockBody::from_calibration_name("client172612006_knocked_point"), Some(NEW));
     assert_eq!(CreationKnockBody::from_calibration_name("start_point"), Some(OLD));
-    assert_eq!(Calib::shipped().creation_knock_body, OLD);
+    let mut c = Calib::shipped();
+    assert!(c.creation_knock_body == NEW && c.knocked_bodies_move());
+    for older in [CardTable::Client15535, CardTable::Client160402017Install] {
+        c.card_table = older;
+        assert!(!c.knocked_bodies_move(), "{older:?}");
+    }
 }

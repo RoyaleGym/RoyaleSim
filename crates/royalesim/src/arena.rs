@@ -698,6 +698,22 @@ impl Arena {
         best.map(|(_, q)| q)
     }
 
+    /// WHERE A UNIT STANDS THAT IS PUT BACK ON ITS GROUND (calibration knockback.RELOCATION = client16635_one_routine), subtiles in and
+    /// out: held to 250 native inside the arena, and off water by the octagonal rule (move16402.rs `nearest_land`).
+    // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/grid/Relocation.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    pub fn relocated(&self, p: Vec2) -> Vec2 {
+        let k = SUBTILE / 1000;
+        let is_water = |c: i32, r: i32| self.cell_bits(c, r) & self.bit_water != 0;
+        let (x, y) = crate::move16402::nearest_land(p.x / k, p.y / k, self.cols, self.rows, is_water);
+        Vec2::new(x * k, y * k)
+    }
+
+    /// Is `p`'s own half-cell (half-open) water?
+    pub fn on_water_cell(&self, p: Vec2) -> bool {
+        let (c, r) = self.subtile_to_half(p);
+        self.cell_bits(c, r) & self.bit_water != 0
+    }
+
     /// A GROUND POINT A BARBARIAN KING'S PULL LANDS ON WATER, put on land as client 17.456 puts it (calibration
     /// status.ARC_PULL_LANDING = client172612006_even_ring_by_claim): the centre of the dry cell nearest it, squared distance
     /// from `p` to the centre, in the arena's frame; `p` itself when its own cell is dry (a bridge's included). Measured:

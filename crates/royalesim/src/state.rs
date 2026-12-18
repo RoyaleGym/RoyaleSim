@@ -2438,6 +2438,125 @@ pub struct Calib {
     /// 20; the default is the old arm, `StatusPhase`, what a battle saved before it ran.
     #[serde(default = "level_set_phase_default")]
     pub level_set_phase: LevelSetPhase,
+    /// pathfinding.OCCLUDER_BODIES (the bodies that arm the friendly-occluder replan). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "occluder_bodies_default")]
+    pub occluder_bodies: OccluderBodies,
+    /// targeting.EVO_SPEAR_LATCH's `switch_range_milli`, subtiles: the attack reach within which the spear becomes his attack.
+    #[serde(default)]
+    pub evo_spear_switch_range: i32,
+    /// targeting.EVO_SPEAR_LATCH (an Evo Elite Barbarian's thrown entry). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "evo_spear_latch_default")]
+    pub evo_spear_latch: EvoSpearLatch,
+    /// spawner.RAM_HEADING (the heading a death ring lies along). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "ram_heading_default")]
+    pub ram_heading: RamHeading,
+    /// spawner.DEATH_CHILD_FACING (the way a death spawn faces). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "death_child_facing_default")]
+    pub death_child_facing: DeathChildFacing,
+    /// rider.DISMOUNT_FIRST_UPDATE (a freed rider's creation tick). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "dismount_first_update_default")]
+    pub dismount_first_update: DismountFirstUpdate,
+    /// collision.ALIGNED_STATIC_PUSH (the push on a unit in line with two static bodies). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "aligned_static_push_default")]
+    pub aligned_static_push: AlignedStaticPush,
+    /// combat.DASH_GOAL_END (where a dash without a DashConstantTime ends short of its target). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "dash_goal_end_default")]
+    pub dash_goal_end: DashGoalEnd,
+    /// combat.DASH_MIN_RANGE_TEST (when a Bandit's or a Mega Knight's least dash range is asked). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "dash_min_range_test_default")]
+    pub dash_min_range_test: DashMinRangeTest,
+    /// status.NO_PUSH_TAG_END (the last tick a buff's no-push tags hold). Added after SNAPSHOT_FORMAT 20; the default is
+    /// the old arm, what a battle saved before it ran.
+    #[serde(default = "no_push_tag_end_default")]
+    pub no_push_tag_end: NoPushTagEnd,
+    /// movement.LEAP_GOAL_POINT (when in the tick a Hero Dark Prince's hops off his mount move him). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "leap_goal_point_default")]
+    pub leap_goal_point: LeapGoalPoint,
+    /// movement.PUSHED_JUMP_GOAL (where a unit flies on to whose river jump a push interrupts). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "pushed_jump_goal_default")]
+    pub pushed_jump_goal: PushedJumpGoal,
+    /// spawner.SPECTRALS_AFTER_GENERAL (when an Evo Skeleton Army's Spectrals go that their General leaves behind). Added
+    /// after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spectrals_after_general_default")]
+    pub spectrals_after_general: SpectralsAfterGeneral,
+    /// combat.SPIN_DEAD_TARGET_STEP (a Hero Valkyrie's step on the tick after her chain's target died). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spin_dead_target_step_default")]
+    pub spin_dead_target_step: SpinDeadTargetStep,
+    /// combat.SPIN_PRESS_STEP (what a Hero Valkyrie does whose spin's target stands in her attack reach as she moves).
+    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spin_press_step_default")]
+    pub spin_press_step: SpinPressStep,
+    /// combat.SPIN_PICK_NEWBORN (when a Hero Valkyrie's spin sees a unit that has just appeared). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spin_pick_newborn_default")]
+    pub spin_pick_newborn: SpinPickNewborn,
+    /// pathfinding.OWN_HOLD_ROUTE (the route of a Hero Giant through his slap's hold). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "own_hold_route_default")]
+    pub own_hold_route: OwnHoldRoute,
+    /// combat.SIEGE_END_STEP (the step of a Hero Bowler on the tick his siege ends). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "siege_end_step_default")]
+    pub siege_end_step: SiegeEndStep,
+    /// knockback.RELOCATION (where a unit is put that a knockback, a dash or a Skeleton King's draw leaves on a cell it
+    /// may not stand on). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "relocation_default")]
+    pub relocation: Relocation,
+    /// pathfinding.PLAN_ON_NEW_TARGET (when a unit that takes a new target plans its route to it). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "plan_on_new_target_default")]
+    pub plan_on_new_target: PlanOnNewTarget,
+    /// movement.HELD_FIRST_TICK_ROUTE (whether a unit plans its route on the first tick a hit's stun holds it). Added
+    /// after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "held_first_tick_route_default")]
+    pub held_first_tick_route: HeldFirstTickRoute,
+    /// movement.BLOCKER_STATES (which neighbours block a walker whichever way they face). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "blocker_states_default")]
+    pub blocker_states: BlockerStates,
+    /// movement.AVOIDANCE_GATE (whether a unit that stands before its dash runs its avoidance scan). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "avoidance_gate_default")]
+    pub avoidance_gate: AvoidanceGate,
+    /// spawner.TUNNEL_REACHED (when a unit under ground has reached the next node of its route). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "tunnel_reached_default")]
+    pub tunnel_reached: TunnelReached,
+    /// combat.DASH_OFFSET_DECAY (what a running avoidance offset does through a dash). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "dash_offset_decay_default")]
+    pub dash_offset_decay: DashOffsetDecay,
+    /// pathfinding.GOAL_BOXES_FLYING_TARGET (whether a ground chaser's goal cell keeps out of the building boxes while
+    /// its target flies). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "goal_boxes_flying_target_default")]
+    pub goal_boxes_flying_target: GoalBoxesFlyingTarget,
+    /// pathfinding.AVOIDANCE_DROPS (how many nodes one avoidance scan drops). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "avoidance_drops_default")]
+    pub avoidance_drops: AvoidanceDrops,
+    /// movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE (a surfacing tunneller's avoidance scan). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spawn_pathfind_surface_avoidance_default")]
+    pub spawn_pathfind_surface_avoidance: SpawnPathfindSurfaceAvoidance,
+    /// movement.SPAWN_PATHFIND_SURFACE_FACING (the heading a tunneller comes up with). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, what a battle saved before it ran.
+    #[serde(default = "spawn_pathfind_surface_facing_default")]
+    pub spawn_pathfind_surface_facing: SpawnPathfindSurfaceFacing,
+    /// collision.STUNNED_DASHER_AVOIDANCE (the avoidance scan of a Bandit stunned in her attack). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "stunned_dasher_avoidance_default")]
+    pub stunned_dasher_avoidance: StunnedDasherAvoidance,
     /// pathfinding.REPLAN_DROP_SEGMENT (the segment of a route planned and shortened by the avoidance scan on one tick). Added
     /// after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "replan_drop_segment_default")]
@@ -3090,6 +3209,272 @@ impl Calib {
         keep(&mut self.chain_hop_dead_target, ChainHopDeadTarget::Client16635FiredShotToo, ChainHopDeadTarget::Client16402HopsOnFromLastPoint);
         keep(&mut self.chase_hold_backwards, ChaseHoldBackwards::Client16635EveryWalker, ChaseHoldBackwards::Client16402BackwardsPathStoredAll);
         keep(&mut self.chase_drop_range, ChaseDropRange::Client16635BehindOnly, ChaseDropRange::ClientSightMinus1000);
+        keep(&mut self.dash_chain_aim, DashChainAim::Client16635MovedPoint, DashChainAim::Client15535GoalCell);
+        keep(&mut self.spin_guard_start, SpinGuardStart::Client172612006OnPick, SpinGuardStart::WithSpin);
+        keep(&mut self.dash_chain_end, DashChainEnd::Client16635OneTickLess, DashChainEnd::ClientNoTargetTwoTicks);
+        keep(&mut self.held_unit_avoidance, HeldUnitAvoidance::Client16635WalkersScan, HeldUnitAvoidance::Client16635CubeScanned);
+        keep(&mut self.death_bomb_avoidance, DeathBombAvoidance::Client16635BodyMass5, DeathBombAvoidance::Client15535StaticBlocker);
+        keep(&mut self.avoidance_obstacle_tag, AvoidanceObstacleTag::Client16635NoScans, AvoidanceObstacleTag::Client15535UnpushedObstacle);
+    }
+}
+
+/// THE CREATION TICK IN THE ORDER OF ITS HITS (client 16.635; `BattleState::first_update`). Each acts on the tables of client
+/// 16.635 and newer (`CardTable::follows_client_16635`); on the older ones the arm plays as the key's client15535 arm.
+impl Calib {
+    /// Does a unit made on a tick meet the tick's dead by the order of their hits (spawner.FIRST_STEP_DYING_CONTACT =
+    /// client16635_hit_order)?
+    #[inline]
+    pub fn births_meet_hit_order(&self) -> bool {
+        self.first_step_dying_contact == FirstStepDyingContact::Client16635HitOrder && self.card_table.follows_client_16635()
+    }
+
+    /// Can it take as its first target an enemy a later hit of its tick kills (targeting.NEWBORN_FIRST_TARGET =
+    /// client16635_hit_order)?
+    #[inline]
+    pub fn newborns_aim_in_hit_order(&self) -> bool {
+        self.newborn_first_target == NewbornFirstTarget::Client16635HitOrder && self.card_table.follows_client_16635()
+    }
+
+    /// Are all of the tick's dead bodies without motion to an Evo Skeleton Army's new Spectral (spawner.SPECTRAL_FIRST_UPDATE =
+    /// client16635_all_dead_static)?
+    #[inline]
+    pub fn spectrals_meet_the_dead(&self) -> bool {
+        self.spectral_first_update == SpectralFirstUpdate::Client16635AllDeadStatic && self.card_table.follows_client_16635()
+    }
+
+    /// Are the friendly-occluder replan's bodies every object of the buildings table (pathfinding.OCCLUDER_BODIES =
+    /// client16635_buildings_table; `BattleState::note_occluder_bodies`)?
+    #[inline]
+    pub fn occluders_from_the_table(&self) -> bool {
+        self.occluder_bodies == OccluderBodies::Client16635BuildingsTable && self.card_table.follows_client_16635()
+    }
+
+    /// Is the character a card's deploy area makes still to come on its creation tick (spells.DEPLOY_AREA_BIRTH_CONTACT =
+    /// client16635_waiting_static)?
+    #[inline]
+    pub fn area_character_waits(&self) -> bool {
+        self.deploy_area_birth_contact == DeployAreaBirthContact::Client16635WaitingStatic && self.card_table.follows_client_16635()
+    }
+
+    /// Does an Evo Elite Barbarian's thrown entry latch at the switch range, and his route end in the throw's reach
+    /// (targeting.EVO_SPEAR_LATCH = client16635_5000_latched)?
+    #[inline]
+    pub fn spear_latches(&self) -> bool {
+        self.evo_spear_latch == EvoSpearLatch::Client16635SwitchRangeLatched && self.card_table.follows_client_16635()
+    }
+
+    /// Does a unit that breaks into a row without Speed take its ordinary step first (transform.SWITCH_TICK_WALK =
+    /// client16635_cart_steps)?
+    #[inline]
+    pub fn carts_take_their_last_step(&self) -> bool {
+        #[cfg(not(clash_plant = "cart_stands_at_once"))]
+        let on = self.switch_tick_walk == SwitchTickWalk::Client16635CartSteps && self.card_table.follows_client_16635();
+        #[cfg(clash_plant = "cart_stands_at_once")]
+        let on = false; // PLANT (regression): the new arm's Cart is its cannon before it has stepped.
+        on
+    }
+
+    /// Does a unit that a shot's creation-tick hit knocks stand on its ladder's first step to the units updated after it
+    /// (knockback.CREATION_KNOCK_BODY = client172612006_knocked_point)?
+    #[inline]
+    pub fn knocked_bodies_move(&self) -> bool {
+        self.creation_knock_body == CreationKnockBody::Client172612006KnockedPoint && self.card_table.follows_client_16635()
+    }
+
+    /// Does each body without motion that an avoidance scan meets drop the waypoint it covers (pathfinding.AVOIDANCE_DROPS =
+    /// client16635_one_an_obstacle)? PLANT (regression) second_drop_kept: one a scan, as before.
+    #[inline]
+    pub fn each_obstacle_drops(&self) -> bool {
+        self.avoidance_drops == AvoidanceDrops::Client16635OneAnObstacle && self.card_table.follows_client_16635() && !cfg!(clash_plant = "second_drop_kept")
+    }
+
+    /// Is a push along one axis copied to the other between two static bodies in line with the unit
+    /// (collision.ALIGNED_STATIC_PUSH = client16635_copied)?
+    #[inline]
+    pub fn aligned_static_push_copied(&self) -> bool {
+        self.aligned_static_push == AlignedStaticPush::Client16635Copied && self.card_table.follows_client_16635()
+    }
+
+    /// The flag a goal choice of a ground chaser is handed for a target that flies or not (path2026.rs `avoid_buildings16402`).
+    /// PLANT (regression) boxes_open_under_flier: the new arm's flying target still opens the boxes.
+    #[inline]
+    pub fn goal_avoids_boxes(&self, target_flying: bool) -> bool {
+        let always = self.goal_avoids_boxes_always() && !cfg!(clash_plant = "boxes_open_under_flier");
+        path2026::avoid_buildings16402(target_flying && !always)
+    }
+
+    /// Does a ground chaser's goal cell keep out of the building boxes though its target flies
+    /// (pathfinding.GOAL_BOXES_FLYING_TARGET = client16635_still_avoided)?
+    #[inline]
+    pub fn goal_avoids_boxes_always(&self) -> bool {
+        self.goal_boxes_flying_target == GoalBoxesFlyingTarget::Client16635StillAvoided && self.card_table.follows_client_16635()
+    }
+
+    /// Does an avoidance offset run down through a dash, and turn its steps (combat.DASH_OFFSET_DECAY =
+    /// client16635_decays)?
+    #[inline]
+    pub fn dash_offset_decays(&self) -> bool {
+        self.dash_offset_decay == DashOffsetDecay::Client16635Decays && self.card_table.follows_client_16635()
+    }
+
+    /// Is a tunnel's node reached by what is left along the frozen segment (spawner.TUNNEL_REACHED =
+    /// client16635_by_projection)?
+    #[inline]
+    pub fn tunnel_reached_projected(&self) -> bool {
+        self.tunnel_reached == TunnelReached::Client16635ByProjection && self.card_table.follows_client_16635()
+    }
+
+    /// Does a unit winding up its dash run no avoidance scan (movement.AVOIDANCE_GATE = client16635_by_state)?
+    #[inline]
+    pub fn windup_scans_nobody(&self) -> bool {
+        self.avoidance_gate == AvoidanceGate::Client16635ByState && self.card_table.follows_client_16635()
+    }
+
+    /// Do a unit held in its attack and one that loads between its shots block a walker whichever way they face
+    /// (movement.BLOCKER_STATES = client16635_held_and_fired_too)?
+    #[inline]
+    pub fn blockers_by_state(&self) -> bool {
+        self.blocker_states == BlockerStates::Client16635HeldAndFiredToo && self.card_table.follows_client_16635()
+    }
+
+    /// Does a unit plan its route on the first tick a hit's stun holds it (movement.HELD_FIRST_TICK_ROUTE =
+    /// client16635_plans)? Client 16.635's table alone: the 17.456 client's recorded battles play plans_on_release.
+    #[inline]
+    pub fn held_first_tick_plans(&self) -> bool {
+        // PLANT (regression) held_plans_on_17456: the 17.456 tables plan in the hold too.
+        self.held_first_tick_route == HeldFirstTickRoute::Client16635Plans
+            && self.card_table.follows_client_16635()
+            && (!self.card_table.is_client_17456() || cfg!(clash_plant = "held_plans_on_17456"))
+    }
+
+    /// Does a unit plan its route as it takes a new target (pathfinding.PLAN_ON_NEW_TARGET = client16635_at_the_take)?
+    #[inline]
+    pub fn plans_at_the_take(&self) -> bool {
+        self.plan_on_new_target == PlanOnNewTarget::Client16635AtTheTake && self.card_table.follows_client_16635()
+    }
+
+    /// Is every unit off its ground put back by one routine (knockback.RELOCATION = client16635_one_routine)?
+    #[inline]
+    pub fn one_relocation(&self) -> bool {
+        self.relocation == Relocation::Client16635OneRoutine && self.card_table.follows_client_16635()
+    }
+
+    /// Does a walking Hero Bowler stand on the tick his siege ends (combat.SIEGE_END_STEP = client16635_stands)?
+    #[inline]
+    pub fn siege_end_stands(&self) -> bool {
+        self.siege_end_step == SiegeEndStep::Client16635Stands && self.card_table.follows_client_16635()
+    }
+
+    /// Does a Hero Giant's slap or a left mount's hold drop the route (pathfinding.OWN_HOLD_ROUTE = client16635_dropped)?
+    #[inline]
+    pub fn own_hold_drops_route(&self) -> bool {
+        self.own_hold_route == OwnHoldRoute::Client16635Dropped && self.card_table.follows_client_16635()
+    }
+
+    /// Does a Hero Valkyrie's spin see no unit on its first frame (combat.SPIN_PICK_NEWBORN = client16635_second_frame)?
+    #[inline]
+    pub fn spin_skips_newborns(&self) -> bool {
+        self.spin_pick_newborn == SpinPickNewborn::Client16635SecondFrame && self.card_table.follows_client_16635()
+    }
+
+    /// Does a spinning Hero Valkyrie walk on toward a target in her reach (combat.SPIN_PRESS_STEP =
+    /// client16635_chase_step)?
+    #[inline]
+    pub fn spin_chases_in_reach(&self) -> bool {
+        self.spin_press_step == SpinPressStep::Client16635ChaseStep && self.card_table.follows_client_16635()
+    }
+
+    /// Does a Hero Valkyrie whose chain's target died walk on before she takes the next (combat.SPIN_DEAD_TARGET_STEP =
+    /// client16635_walks_on)?
+    #[inline]
+    pub fn spin_walks_on(&self) -> bool {
+        self.spin_dead_target_step == SpinDeadTargetStep::Client16635WalksOn && self.card_table.follows_client_16635()
+    }
+
+    /// Do an Evo Skeleton Army's Spectrals outlive their General by a tick (spawner.SPECTRALS_AFTER_GENERAL =
+    /// client16635_next_tick)?
+    #[inline]
+    pub fn spectrals_fall_late(&self) -> bool {
+        self.spectrals_after_general == SpectralsAfterGeneral::Client16635NextTick && self.card_table.follows_client_16635()
+    }
+
+    /// Does a pushed river jumper fly on to its landing cell (movement.PUSHED_JUMP_GOAL = client172612006_landing_cell)?
+    #[inline]
+    pub fn pushed_jumper_keeps_landing(&self) -> bool {
+        self.pushed_jump_goal == PushedJumpGoal::Client172612006LandingCell && self.card_table.is_client_17456()
+    }
+
+    /// Does a Hero Dark Prince hop before the tick's targets and walks from his second hop on (movement.LEAP_GOAL_POINT =
+    /// client16635_moved_after_first)?
+    #[inline]
+    pub fn hops_before_the_tick(&self) -> bool {
+        self.leap_goal_point == LeapGoalPoint::Client16635MovedAfterFirst && self.card_table.follows_client_16635()
+    }
+
+    /// Do a buff's no-push tags outlast it by a tick (status.NO_PUSH_TAG_END = client16635_tick_longer)?
+    #[inline]
+    pub fn push_tags_outlast(&self) -> bool {
+        self.no_push_tag_end == NoPushTagEnd::Client16635TickLonger && self.card_table.follows_client_16635()
+    }
+
+    /// Is the least dash range asked on every tick (combat.DASH_MIN_RANGE_TEST = client16635_every_tick)?
+    #[inline]
+    pub fn dash_min_range_every_tick(&self) -> bool {
+        self.dash_min_range_test == DashMinRangeTest::Client16635EveryTick && self.card_table.follows_client_16635()
+    }
+
+    /// Does a dash end once its goal is less than a step off (combat.DASH_GOAL_END = client16635_less_than_a_step)?
+    #[inline]
+    pub fn dash_ends_short_of_goal(&self) -> bool {
+        self.dash_goal_end == DashGoalEnd::Client16635LessThanAStep && self.card_table.follows_client_16635()
+    }
+
+    /// spawner.HERO_TOMB_EMISSION_NUDGE is that push fitted on one case: a Hero Tombstone and its dummy stand on one point, in line
+    /// with the Skeletons it emits. A battle that runs the push itself (`BattleState::try_new`) runs no nudge. PLANT
+    /// (regression) hero_tomb_nudged_twice: it runs both.
+    pub fn aligned_push_replaces_its_nudge(&mut self) {
+        if self.aligned_static_push_copied() && !cfg!(clash_plant = "hero_tomb_nudged_twice") {
+            self.hero_tomb_emission_nudge = HeroTombEmissionNudge::None;
+        }
+    }
+
+    /// Does a dying unit's facing ring lie along the way it faces, whatever it was doing (spawner.RAM_HEADING =
+    /// client16635_own_heading)?
+    #[inline]
+    pub fn rings_lie_on_own_heading(&self) -> bool {
+        self.ram_heading == RamHeading::Client16635OwnHeading && self.card_table.follows_client_16635()
+    }
+
+    /// Does a death spawn made without a deploy time face its side's forward (spawner.DEATH_CHILD_FACING =
+    /// client16635_forward_without_deploy)?
+    #[inline]
+    pub fn undeployed_children_face_forward(&self) -> bool {
+        self.death_child_facing == DeathChildFacing::Client16635ForwardWithoutDeploy && self.card_table.follows_client_16635()
+    }
+
+    /// Does the unit a dead mount's rider leaves stand out its creation tick (rider.DISMOUNT_FIRST_UPDATE = client16635_none)?
+    #[inline]
+    pub fn freed_riders_stand(&self) -> bool {
+        self.dismount_first_update == DismountFirstUpdate::Client16635None && self.card_table.follows_client_16635()
+    }
+
+    /// Does a tunneller that has come up scan for neighbours to steer round from the second tick after
+    /// (movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE = client172612006_from_surface_plus_2)?
+    #[inline]
+    pub fn surfacing_scans_late(&self) -> bool {
+        self.spawn_pathfind_surface_avoidance == SpawnPathfindSurfaceAvoidance::Client172612006FromSurfacePlus2 && self.card_table.follows_client_16635()
+    }
+
+    /// Does it come up facing its side's forward (movement.SPAWN_PATHFIND_SURFACE_FACING = client172612006_faces_forward)?
+    #[inline]
+    pub fn tunnellers_surface_facing_forward(&self) -> bool {
+        self.spawn_pathfind_surface_facing == SpawnPathfindSurfaceFacing::Client172612006FacesForward && self.card_table.follows_client_16635()
+    }
+
+    /// Does a Reap keep its dead's slots to its end (`Scratch::tick_dead`), for one of the three above?
+    #[inline]
+    pub fn holds_the_dead(&self) -> bool {
+        self.births_meet_hit_order() || self.newborns_aim_in_hit_order() || self.spectrals_meet_the_dead()
     }
 }
 
@@ -4066,6 +4451,93 @@ fn level_set_phase_default() -> LevelSetPhase {
     LevelSetPhase::StatusPhase
 }
 
+fn occluder_bodies_default() -> OccluderBodies {
+    OccluderBodies::BuildingsOnTheBoard
+}
+fn evo_spear_latch_default() -> EvoSpearLatch {
+    EvoSpearLatch::EveryTickWithinTheThrow
+}
+fn ram_heading_default() -> RamHeading {
+    RamHeading::TargetUnlessWalking
+}
+fn death_child_facing_default() -> DeathChildFacing {
+    DeathChildFacing::ParentHeading
+}
+fn dismount_first_update_default() -> DismountFirstUpdate {
+    DismountFirstUpdate::CreationTick
+}
+fn aligned_static_push_default() -> AlignedStaticPush {
+    AlignedStaticPush::OneAxis
+}
+fn dash_goal_end_default() -> DashGoalEnd {
+    DashGoalEnd::OnTheGoal
+}
+fn dash_min_range_test_default() -> DashMinRangeTest {
+    DashMinRangeTest::FirstSight
+}
+fn no_push_tag_end_default() -> NoPushTagEnd {
+    NoPushTagEnd::WithBuff
+}
+fn leap_goal_point_default() -> LeapGoalPoint {
+    LeapGoalPoint::AfterTheWalks
+}
+fn pushed_jump_goal_default() -> PushedJumpGoal {
+    PushedJumpGoal::Target
+}
+fn spectrals_after_general_default() -> SpectralsAfterGeneral {
+    SpectralsAfterGeneral::WithHim
+}
+fn spin_dead_target_step_default() -> SpinDeadTargetStep {
+    SpinDeadTargetStep::NextTarget
+}
+fn spin_press_step_default() -> SpinPressStep {
+    SpinPressStep::Stands
+}
+fn spin_pick_newborn_default() -> SpinPickNewborn {
+    SpinPickNewborn::FirstFrame
+}
+fn own_hold_route_default() -> OwnHoldRoute {
+    OwnHoldRoute::RouteKept
+}
+fn siege_end_step_default() -> SiegeEndStep {
+    SiegeEndStep::Walks
+}
+fn relocation_default() -> Relocation {
+    Relocation::PerSite
+}
+fn plan_on_new_target_default() -> PlanOnNewTarget {
+    PlanOnNewTarget::InTheMove
+}
+fn held_first_tick_route_default() -> HeldFirstTickRoute {
+    HeldFirstTickRoute::PlansOnRelease
+}
+fn blocker_states_default() -> BlockerStates {
+    BlockerStates::EnginePhase
+}
+fn avoidance_gate_default() -> AvoidanceGate {
+    AvoidanceGate::StandingScans
+}
+fn tunnel_reached_default() -> TunnelReached {
+    TunnelReached::ByDistance
+}
+fn dash_offset_decay_default() -> DashOffsetDecay {
+    DashOffsetDecay::Held
+}
+fn goal_boxes_flying_target_default() -> GoalBoxesFlyingTarget {
+    GoalBoxesFlyingTarget::TargetFlyingOpen
+}
+fn avoidance_drops_default() -> AvoidanceDrops {
+    AvoidanceDrops::OneAScan
+}
+fn spawn_pathfind_surface_avoidance_default() -> SpawnPathfindSurfaceAvoidance {
+    SpawnPathfindSurfaceAvoidance::FromSurfaceTick
+}
+fn spawn_pathfind_surface_facing_default() -> SpawnPathfindSurfaceFacing {
+    SpawnPathfindSurfaceFacing::Kept
+}
+fn stunned_dasher_avoidance_default() -> StunnedDasherAvoidance {
+    StunnedDasherAvoidance::Masked
+}
 fn replan_drop_segment_default() -> ReplanDropSegment {
     ReplanDropSegment::FrozenAtStep
 }
@@ -5365,6 +5837,339 @@ calib_enum!(
         /// the level set waits for the tick's hits and runs at the head of its Reap (`late_level_sets`), its heal and
         /// rescale on what the hits left. A hero those hits killed takes none.
         Client16635AfterHits = "client16635_after_hits",
+    }
+);
+calib_enum!(
+    /// pathfinding.OCCLUDER_BODIES -- the bodies whose coming and going makes the ground walkers of their side search again
+    /// (state.rs `build_obstacles`, `note_occluder_bodies`; replan trigger 2 of pathfinding.REPLAN_TRIGGERS).
+    OccluderBodies {
+        /// The engine before 0.1.73: the side's buildings on the board, and a Hero Ice Wizard's cube (pathfinding.ICE_CUBE_REPLAN).
+        /// A fused death bomb stamps the path grid and arms no replan (pathfinding.DEATH_BOMB_OBSTACLE).
+        BuildingsOnTheBoard = "buildings_on_the_board",
+        /// Every object of the buildings table and every row that sets IsOccluder, as the tick's object list holds them: the
+        /// fused death bombs and the Skeleton Barrel's container, the Rage's bottle and a dying Lumberjack's, the Hero Goblins' flag,
+        /// the Hero Musketeer's dummy building beside her turret, the Hero Tombstone's two dummies, the Hero Magic Archer's. One
+        /// made by a death or an action is listed from its first frame + 1, a played one from its first frame, and each through
+        /// its last frame + 1. A walker that asks for no path on the tick the list changes misses it, and a flier always does.
+        /// Measured on client 16.635 (recorded battles): made bodies 68 of 73, gone 38 of 40, the Hero Tombstone's 79 of 82.
+        Client16635BuildingsTable = "client16635_buildings_table",
+    }
+);
+calib_enum!(
+    /// targeting.EVO_SPEAR_LATCH -- when an Evo Elite Barbarian that holds his spear takes the throw as his attack, and where he walks
+    /// then (state.rs `spear_pass`, `phase_path16402_for`'s `reach_of`).
+    EvoSpearLatch {
+        /// The engine before 0.1.73: the thrown entry while the target stands between the two reaches, read afresh every tick but
+        /// for a throw already winding up; his route ends in his melee reach all the same.
+        EveryTickWithinTheThrow = "every_tick_within_the_throw",
+        /// Within `switch_range_milli` (`Calib::spear_switch_range`) and outside the minimum the throw becomes his entry, and stays
+        /// it until the target comes inside the minimum or the spear is thrown; from the next tick he walks to the throw's own reach
+        /// (card.rs `SpearDef::max`). Measured on client 16.635 (recorded battles): 42 of 42 switches.
+        Client16635SwitchRangeLatched = "client16635_5000_latched",
+    }
+);
+calib_enum!(
+    /// spawner.RAM_HEADING -- the direction a dying unit lays its facing ring along, and the way its members face (state.rs
+    /// `phase_reap`).
+    RamHeading {
+        /// The engine before 0.1.73: spawner.DEATH_RING_DIRECTION's reading: a unit that neither walked nor attacked on its death
+        /// tick lays it toward its target, and one without a target along a heading too short to keep its degree.
+        TargetUnlessWalking = "target_unless_walking",
+        /// Along the way it faced, whatever it was doing, and the members face exactly that way. Measured on client 16.635
+        /// (recorded battles): 4 of 4 Battle Rams frozen as they died, their Barbarians at the Ram's own heading to the unit.
+        Client16635OwnHeading = "client16635_own_heading",
+    }
+);
+calib_enum!(
+    /// spawner.DEATH_CHILD_FACING -- the way a facing ring's members face as they are made (state.rs `phase_reap`).
+    DeathChildFacing {
+        /// The engine before 0.1.73: every member of a facing ring faces as the ring lies.
+        ParentHeading = "parent_heading",
+        /// A member made without a deploy time (a Night Witch's Bat) faces its side's forward, and takes the avoidance scan of its
+        /// creation tick along it; one that deploys (a Battle Ram's Barbarian) faces as the ring lies. Measured on client 16.635
+        /// (recorded battles): the first offset of 4 of 4 Bats born beside another unit.
+        Client16635ForwardWithoutDeploy = "client16635_forward_without_deploy",
+    }
+);
+calib_enum!(
+    /// rider.DISMOUNT_FIRST_UPDATE -- the unit a dead mount's rider leaves, on the tick it is made (state.rs `phase_reap`).
+    DismountFirstUpdate {
+        /// The engine before 0.1.73: a freed rider takes its first update on that tick, as any death spawn does.
+        CreationTick = "creation_tick",
+        /// None: it stands on its rider's point, unpushed, and turns round nobody. Measured on client 16.635 (recorded battles):
+        /// 38 of 38 without an offset, 18 of 18 unpushed beside another unit.
+        Client16635None = "client16635_none",
+    }
+);
+calib_enum!(
+    /// collision.ALIGNED_STATIC_PUSH -- the push on a unit in line with two static bodies (move16402.rs `align_static_push`).
+    AlignedStaticPush {
+        /// The engine before 0.1.73: the push is the sum of the neighbours' pushes, whatever stands in line with the unit.
+        OneAxis = "one_axis",
+        /// A unit a static body pushes along one axis alone, with two static bodies near it on exactly its x or its y, is pushed as
+        /// far along the other axis too. Measured on client 16.635 (recorded battles): 8 of 8, and 16 of 16 Skeletons a Hero
+        /// Tombstone emitted to its side, whose dummy stands on its own point.
+        Client16635Copied = "client16635_copied",
+    }
+);
+calib_enum!(
+    /// pathfinding.AVOIDANCE_DROPS -- how many nodes one avoidance scan takes off a route (move16402.rs `avoidance_scan_route`).
+    AvoidanceDrops {
+        /// The engine before 0.1.73: one node at the most, however many bodies cover a node of the route.
+        OneAScan = "one_a_scan",
+        /// Each body without motion, in the scan's order, drops the node that is next when its turn comes, while two are left.
+        /// Measured on client 16.635 (recorded battles): a Spectral born among the dead of its Evo Skeleton Army drops two.
+        Client16635OneAnObstacle = "client16635_one_an_obstacle",
+    }
+);
+calib_enum!(
+    /// pathfinding.GOAL_BOXES_FLYING_TARGET -- whether a ground chaser's goal cell keeps out of the building boxes while
+    /// its target flies.
+    GoalBoxesFlyingTarget {
+        /// The engine before 0.1.73: a flying target opens them, so a ground unit whose target hovers over a building
+        /// walks to the nearest cell in reach, boxed or not.
+        TargetFlyingOpen = "target_flying_open",
+        /// The chaser's own layer decides alone: a ground chaser's goal keeps out of the boxes whatever its target is, a
+        /// flying chaser's never does (pathfinding.FLYER_GOAL_BUILDINGS). Measured on client 16.635 (recorded battles, 7
+        /// of 7) and client 17.456 (6 of 6 walking ticks that can tell).
+        Client16635StillAvoided = "client16635_still_avoided",
+    }
+);
+calib_enum!(
+    /// combat.DASH_OFFSET_DECAY -- what a running avoidance offset does through a dash.
+    DashOffsetDecay {
+        /// The engine before 0.1.73: the offset waits out the dash as it was, and turns none of its steps.
+        Held = "held",
+        /// It goes 10 toward 0 on every tick of the dash, its still first one included, before the tick's steps, and
+        /// turns each of them, as a walker's does. Measured on client 17.456 (a recorded Bandit: 20, 10, 0 on her dash's
+        /// first moving ticks); the reference engine of client 16.635 does the same.
+        Client16635Decays = "client16635_decays",
+    }
+);
+calib_enum!(
+    /// spawner.TUNNEL_REACHED -- when a unit under ground has reached the next node of its route.
+    TunnelReached {
+        /// The engine before 0.1.73: within its reach plus 1 of it, by distance.
+        ByDistance = "by_distance",
+        /// When what is left to the node, along the segment as it was frozen, is at most its reach: the walk's reached
+        /// test, each axis truncated. Measured on client 17.456 (2,585 of 2,585 recorded tunnel frames, the distance
+        /// missing 2); the reference engine of client 16.635 tests the same.
+        Client16635ByProjection = "client16635_by_projection",
+    }
+);
+calib_enum!(
+    /// movement.AVOIDANCE_GATE -- whether a unit that stands before its dash runs its avoidance scan.
+    AvoidanceGate {
+        /// The engine before 0.1.73: it does, as the walker it was, so a neighbour starts it an offset of 190 that turns
+        /// its first steps after the dash.
+        StandingScans = "standing_scans",
+        /// It does not while the dash winds up: it turns round nobody; an offset that runs decays on. Measured on client
+        /// 16.635 (recorded battles): 26 of 26 units winding up a dash, or in their attack with no target, started none;
+        /// a moving dasher 14 of 14 as before.
+        Client16635ByState = "client16635_by_state",
+    }
+);
+calib_enum!(
+    /// movement.BLOCKER_STATES -- which neighbours block a walker whichever way they face.
+    BlockerStates {
+        /// The engine before 0.1.73: those in their swing. A unit frozen in its attack, or a LoadFirstHit unit between
+        /// its shots (a Sparky), whose phase reads idle, is passed over while it faces the walker's way; a Fisherman who
+        /// waits for his catch is a mover.
+        EnginePhase = "engine_phase",
+        /// Every unit in its attack: one a stun or a freeze caught there, and a LoadFirstHit unit that loads with its
+        /// target in reach, the tick of its shot included. A Fisherman whose hook drags a unit is an obstacle without
+        /// motion. Measured on client 16.635 (recorded battles): the first partings of three.
+        Client16635HeldAndFiredToo = "client16635_held_and_fired_too",
+    }
+);
+calib_enum!(
+    /// movement.HELD_FIRST_TICK_ROUTE -- whether a unit plans its route on the first tick a hit's stun holds it.
+    HeldFirstTickRoute {
+        /// The engine before 0.1.73: a held unit asks for no path; one the stun caught in its attack plans as it is let
+        /// go, from where it stands then.
+        PlansOnRelease = "plans_on_release",
+        /// A hit's stun takes the target a tick later, so on the hold's first tick a unit that walks, or whose attack
+        /// ends there because its target is out of its reach, plans to that target (or its default tower) and freezes the
+        /// segment; held, it turns to its waypoints and drops those in reach, and its first free step goes along that
+        /// segment unless the new target's goal is another cell. Measured on client 16.635 (recorded battles): 34 of 34
+        /// units caught with their target out of reach held a route. Client 16.635's table alone: on the 17.456 tables it
+        /// plays as plans_on_release.
+        Client16635Plans = "client16635_plans",
+    }
+);
+calib_enum!(
+    /// pathfinding.PLAN_ON_NEW_TARGET -- when a unit that takes a new target plans its route to it.
+    PlanOnNewTarget {
+        /// The engine before 0.1.73: once, at its turn in the move pass, toward the target as it stands by then; a goal
+        /// cell equal to the held route's keeps that route.
+        InTheMove = "in_the_move",
+        /// As it takes the target too, from both points as the tick began: a goal cell other than the held route's throws
+        /// the route away and freezes a fresh one's segment, and the move pass then plans again only if the goal has
+        /// moved on. A unit that changes its target in its attack plans as well, and walks that route when it leaves.
+        /// Measured on client 16.635 (recorded battles): a first goal equal to the held one kept the segment in 32 of 32,
+        /// another one in 0 of 11.
+        Client16635AtTheTake = "client16635_at_the_take",
+    }
+);
+calib_enum!(
+    /// knockback.RELOCATION -- where a unit is put that a knockback, a dash or a Skeleton King's draw leaves on a cell it
+    /// may not stand on.
+    Relocation {
+        /// The engine before 0.1.73: a knocked unit is moved off water alone; a dash's end, and a Skeleton King's copy,
+        /// to the nearest point of their own offset in the cell by straight distance, ties toward -x.
+        PerSite = "per_site",
+        /// One routine (move16402.rs `nearest_land`): held to 250 inside the arena, then, off water, the point + (250 +
+        /// 500 i, 250 + 500 k) of the least octagonal length, rows from the lowest, columns from the left, the first on a
+        /// tie. A knocked unit goes through it on every cell it may not stand on, the arena's corner cells included; a
+        /// dash's end on water alone, and it keeps the dash's heading. Measured on client 16.635 (recorded battles): 9 of
+        /// 9 knockbacks at the edge, and the dash ends that tell.
+        Client16635OneRoutine = "client16635_one_routine",
+    }
+);
+calib_enum!(
+    /// combat.SIEGE_END_STEP -- the step of a Hero Bowler on the tick his siege ends.
+    SiegeEndStep {
+        /// The engine before 0.1.73: his target goes, he takes the next one at once and steps at his own speed.
+        Walks = "walks",
+        /// One that walked drops his target and stands that tick, and takes his next target and plans afresh on the one
+        /// after. Measured on client 16.635 (recorded battles): 3 of 3.
+        Client16635Stands = "client16635_stands",
+    }
+);
+calib_enum!(
+    /// pathfinding.OWN_HOLD_ROUTE -- the route of a Hero Giant through his slap's hold, and of a Hero Dark Prince's mount through its own.
+    OwnHoldRoute {
+        /// The engine before 0.1.73: it waits the hold out, and he goes on along it.
+        RouteKept = "route_kept",
+        /// The hold drops it: he stands, his heading kept, and plans afresh on the first tick he walks again, so the
+        /// waypoint he had just passed leads him again. Measured on client 16.635 (recorded battles): 3 of 3 slaps, 1 mount.
+        Client16635Dropped = "client16635_dropped",
+    }
+);
+calib_enum!(
+    /// combat.SPIN_PICK_NEWBORN -- when a Hero Valkyrie's spin sees a unit that has just appeared.
+    SpinPickNewborn {
+        /// The engine before 0.1.73: on the unit's first frame.
+        FirstFrame = "first_frame",
+        /// Once the moves of the unit's second frame are made, so her chain runs at it from the third; until then she is
+        /// the fighter she was, and walks at it, or strikes it, as any other. Measured on client 16.635 (recorded
+        /// battles): four plays beside her.
+        Client16635SecondFrame = "client16635_second_frame",
+    }
+);
+calib_enum!(
+    /// combat.SPIN_PRESS_STEP -- what a Hero Valkyrie does whose spin's target stands in her attack reach as she moves.
+    SpinPressStep {
+        /// The engine before 0.1.73: she stands there, as in an attack; her spin reaches it after the move.
+        Stands = "stands",
+        /// She may not attack while she spins, so she walks: a chaser's step toward her goal cell round it at the spin's
+        /// speed, and none once she stands in that cell. Measured on client 16.635 (recorded battles): 8 of 8 presses
+        /// made in an attack.
+        Client16635ChaseStep = "client16635_chase_step",
+    }
+);
+calib_enum!(
+    /// combat.SPIN_DEAD_TARGET_STEP -- a Hero Valkyrie's step on the tick after her chain's target died.
+    SpinDeadTargetStep {
+        /// The engine before 0.1.73: she takes the next target first and steps toward it.
+        NextTarget = "next_target",
+        /// She walks on along the route she held, a whole step at the spin's speed, and takes the next target after it.
+        /// Measured on client 16.635 (recorded battles): 20 of 23, the other three held or standing.
+        Client16635WalksOn = "client16635_walks_on",
+    }
+);
+calib_enum!(
+    /// spawner.SPECTRALS_AFTER_GENERAL -- when an Evo Skeleton Army's Spectrals go that their General leaves behind.
+    SpectralsAfterGeneral {
+        /// The engine before 0.1.73, read on client 15.535.29: on the tick he dies.
+        WithHim = "with_him",
+        /// On the tick after: their last frame is his last frame + 1. They take that tick's walk and blows as ever, and
+        /// go at its end. Measured on client 16.635 (recorded battles): 36 of 36 Generals' deaths, 3 to 15 Spectrals
+        /// each.
+        Client16635NextTick = "client16635_next_tick",
+    }
+);
+calib_enum!(
+    /// movement.PUSHED_JUMP_GOAL -- where a unit flies on to whose river jump a push interrupts.
+    PushedJumpGoal {
+        /// The engine's, and the reference engine's of client 16.635: the push's end drops its route, landing cell and
+        /// all, so it flies at its target's reach point.
+        Target = "target",
+        /// Client 17.456 (one recorded Royal Hog): on to the jump's landing cell, and it lands there as it would have.
+        Client172612006LandingCell = "client172612006_landing_cell",
+    }
+);
+calib_enum!(
+    /// movement.LEAP_GOAL_POINT -- when in the tick a Hero Dark Prince's hops off his mount move him.
+    LeapGoalPoint {
+        /// The engine before 0.1.73: every hop after the tick's walks, so the units that chase him plan to the point he
+        /// left.
+        AfterTheWalks = "after_the_walks",
+        /// The first one there, every later one before anything targets or moves: who chases him plans to the point he
+        /// has reached. Measured on client 16.635 (recorded battles): 13 of 13 later ticks and 4 of 4 first ones.
+        Client16635MovedAfterFirst = "client16635_moved_after_first",
+    }
+);
+calib_enum!(
+    /// status.NO_PUSH_TAG_END -- the last tick a buff's no-push tags hold.
+    NoPushTagEnd {
+        /// The engine before 0.1.73: the buff's last.
+        WithBuff = "with_buff",
+        /// The one after: a unit's tags are those its buffs wrote on the tick before. Measured on client 16.635 (one
+        /// recorded Evo Valkyrie).
+        Client16635TickLonger = "client16635_tick_longer",
+    }
+);
+calib_enum!(
+    /// combat.DASH_MIN_RANGE_TEST -- when a Bandit's or a Mega Knight's least dash range is asked.
+    DashMinRangeTest {
+        /// The engine before 0.1.73: once, as the unit first sees its target; one seen nearer than that is walked into.
+        FirstSight = "first_sight",
+        /// On every tick it walks after the target: one whose target was too near at first sight begins its stand on the
+        /// first tick it no longer is. Measured on client 16.635 (one recorded battle).
+        Client16635EveryTick = "client16635_every_tick",
+    }
+);
+calib_enum!(
+    /// combat.DASH_GOAL_END -- where a dash without a DashConstantTime ends short of its target.
+    DashGoalEnd {
+        /// The engine before 0.1.73: on its goal, after the part step onto it, with no blow.
+        OnTheGoal = "on_the_goal",
+        /// After the half step that leaves the goal less than a whole step off, as a dash whose target is gone does
+        /// (combat.DASH_TARGET_DEATH), and the blow lands on a target within 500 of her reach. Measured on client 16.635
+        /// (one recorded battle).
+        Client16635LessThanAStep = "client16635_less_than_a_step",
+    }
+);
+calib_enum!(
+    /// movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE -- the avoidance scan of a tunneller that has come up (state.rs
+    /// `phase_path16402_for`, `surfacing`; the companion of movement.SPAWN_PATHFIND_SURFACE_CONTACT).
+    SpawnPathfindSurfaceAvoidance {
+        /// The engine before 0.1.73: from his surfacing tick, before he is a body.
+        FromSurfaceTick = "from_surface_tick",
+        /// Client 17.456 (0.1.73): from the surfacing + 2, with his body and his separation scan.
+        Client172612006FromSurfacePlus2 = "client172612006_from_surface_plus_2",
+    }
+);
+calib_enum!(
+    /// movement.SPAWN_PATHFIND_SURFACE_FACING -- the heading of a tunneller that has come up, until he walks or attacks (state.rs
+    /// `surface`); its avoidance scan looks along it.
+    SpawnPathfindSurfaceFacing {
+        /// The engine before 0.1.73: the heading of his last tunnel step.
+        Kept = "kept",
+        /// Client 17.456: his side's forward, as a unit just made; a lane switcher (the Mighty Miner) keeps his.
+        Client172612006FacesForward = "client172612006_faces_forward",
+    }
+);
+calib_enum!(
+    /// collision.STUNNED_DASHER_AVOIDANCE -- the avoidance scan of a unit whose dash has no DashConstantTime (the Bandit's) that a
+    /// stun or a freeze holds in her attack (state.rs `phase_path16402_for`, `dasher_scans`).
+    StunnedDasherAvoidance {
+        /// The engine before 0.1.73: masked out of it, as every attacking unit.
+        Masked = "masked",
+        /// Client 17.456: from the hold's second tick she is a walker, and scans as a held walker does
+        /// (collision.HELD_UNIT_AVOIDANCE = client16635_cube_scanned).
+        Client172612006ScansFromSecondHeldTick = "client172612006_scans_from_second_held_tick",
     }
 );
 calib_enum!(
@@ -7247,6 +8052,11 @@ calib_enum!(
         /// against. Since parity r103 a walker any stun or freeze holds scans as well (`stun_hold_scans`); a hold the
         /// engine sets for its own ends (a Little Prince's guard standing out its landing) still does not.
         Client16635CubeScanned = "client16635_cube_scanned",
+        /// That, read off the state the hold caught the unit in: a walking unit scans through the whole hold, one held in
+        /// its attack never does, whatever its swing's clock reads (a ramp a stun restarts reads idle), and a unit whose
+        /// row has a dash, let go of its target, is a walker from the hold's second tick. Client 16.635 and client
+        /// 17.456.
+        Client16635WalkersScan = "client16635_walkers_scan",
     }
 );
 calib_enum!(
@@ -7939,6 +8749,9 @@ calib_enum!(
         /// (entity.rs `retarget_wait`); under combat.POST_KILL_WAIT = none, which counts nothing, the target is only
         /// dropped and the next Target phase decides.
         ClientNoTargetTwoTicks = "client15535_no_target_two_ticks",
+        /// That, one tick shorter: no target on H + 2, and on H + 3 the ordinary decision, so he attacks or walks on H +
+        /// 3. Measured on client 16.635 (recorded battles): 16 of 16 attacks and 4 of 4 walks.
+        Client16635OneTickLess = "client16635_one_tick_less",
     }
 );
 calib_enum!(
@@ -9729,6 +10542,13 @@ calib_enum!(
         /// newborn's own Reap push it (`dying`); one a hit before the move pass doomed still only turns it, as under
         /// client15535_avoidance_only, which was measured on such a unit.
         Client172612006ReapDeadPush = "client172612006_reap_dead_push",
+        /// THE TICK'S HITS LAND ONE BY ONE, AND A DEATH RUNS INSIDE ITS HIT (`Calib::births_meet_hit_order`,
+        /// `BattleState::raise_dead`). A unit made before the damage lands (a spawner's, an area's, a landed barrel's, a copy)
+        /// meets every unit this tick's damage kills as the ordinary living one it still is; a unit a death leaves meets those a
+        /// later hit kills so, and those an earlier hit killed, its parent among them, as bodies without motion: they turn it
+        /// and drop its waypoint as any obstacle does, and push it nowhere. A dead unit keeps its place in the neighbour index,
+        /// a walker's the wider one of a walker. Measured on client 16.635 (recorded battles): 8 of 8 first frames that tell.
+        Client16635HitOrder = "client16635_hit_order",
     }
 );
 calib_enum!(
@@ -9871,6 +10691,9 @@ calib_enum!(
         /// centre gives the client's per-tick dash steps exactly, 43 of 45 over 11 dashes in 9 scenes (the 2 others the
         /// closing partial steps); toward the target's centre the dashes miss by up to 4 degrees.
         Client15535GoalCell = "client15535_goal_cell",
+        /// That cell, and a later dash's is taken once every unit of the tick has moved, so from the point a target made
+        /// after him has walked to. Measured on clients 16.635 and 17.456: 42 of 42 dashes.
+        Client16635MovedPoint = "client16635_moved_point",
     }
 );
 calib_enum!(
@@ -10131,6 +10954,10 @@ calib_enum!(
         /// the sp-form-Balloon-hero scenes' Musketeer t309 by a Balloon's); none of 76 whose circles stayed apart (0 to
         /// 400) turned, and the Giant crossed the bomb's circle by 200 with no push. The engine's walked through it.
         Client15535StaticBlocker = "client15535_static_blocker",
+        /// A body without motion, as a building of its radius is: the separation scan meets it too, so it pushes the
+        /// ground units of both sides with the mass its radius gives (450: 5), from the tick after it is made to the tick
+        /// before its blast. Measured on client 16.635 (recorded battles): 7 of 7 overlaps.
+        Client16635BodyMass5 = "client16635_body_mass_5",
     }
 );
 calib_enum!(
@@ -10428,6 +11255,9 @@ calib_enum!(
         /// death a kamikaze's own hit caused (a Goblin Hut a Battle Ram broke) still see that kamikaze in their creation-tick
         /// target pass: it dies of its hit after what it struck.
         Client172612006KamikazeSeen = "client172612006_kamikaze_seen",
+        /// The same order for the first target (`Calib::newborns_aim_in_hit_order`): a newborn can take an enemy a later hit of
+        /// its tick kills, and loses it with the tick; one an earlier hit killed is gone. Measured on client 16.635: 4 of 4.
+        Client16635HitOrder = "client16635_hit_order",
     }
 );
 calib_enum!(
@@ -10761,6 +11591,11 @@ calib_enum!(
         /// the separation, 6 of 17 with them seen (the engine's: the earlier-made on their frame-F points, the later on
         /// their birth points); the avoidance sign the same either way.
         Client15535SameTickApart = "client15535_same_tick_apart",
+        /// client15535_same_tick_apart, after ALL of the tick's damage (`Calib::spectrals_meet_the_dead`): every unit the tick
+        /// killed, on either side and of any card, is a body without motion to its first avoidance scan, and no unit made on
+        /// the tick is met. It takes the place of spawner.SPECTRAL_PARENT_BLOCKER, which names the dying soldiers alone.
+        /// Measured on client 16.635 (recorded battles): 71 of 72 turns, the step that is left one Spectral step in 72 of 72.
+        Client16635AllDeadStatic = "client16635_all_dead_static",
     }
 );
 calib_enum!(
@@ -11902,6 +12737,9 @@ calib_enum!(
         /// Army's General never moved by contact (93 of 93 overlapped deploy ticks, 106 walking ones); the soldiers
         /// inside both radii stood where its push puts them.
         Client15535UnpushedObstacle = "client15535_unpushed_obstacle",
+        /// That, and it runs no avoidance scan either: it turns round nobody and drops no waypoint. Client 16.635
+        /// (recorded battles): offset 0 on all 6,939 of the General's walking frames read.
+        Client16635NoScans = "client16635_no_scans",
     }
 );
 calib_enum!(
@@ -13328,6 +14166,12 @@ calib_enum!(
     DeployAreaBirthContact {
         /// Client 16.402: no separation scan of its own on its creation tick; a body to its neighbours; pushed from the next.
         Client16402UnpushedCreationTick = "client16402_unpushed_creation_tick",
+        /// Client 16.635 (`Calib::area_character_waits`): the area has yet to put it down, so on that tick it runs no avoidance
+        /// scan either (its offset stays 0), and to the units that walk past it is an obstacle without motion, whatever it
+        /// faces: one that walks its way turns all the same, and drops a waypoint under it. A unit made later on the tick can
+        /// take it as its target. From the next tick it is an ordinary deploying unit. Measured on client 16.635 (recorded
+        /// battles): offset 0 on 2,841 of 2,841 first frames, 30 of 30 walkers of its own way beside it.
+        Client16635WaitingStatic = "client16635_waiting_static",
     }
 );
 calib_enum!(
@@ -13404,6 +14248,11 @@ calib_enum!(
         /// Client 16.402 (parity r80, live13): on its switch tick it has no goal: no path request, its route dropped, no
         /// walking step (contact pushes still apply); it plans and walks from the tick after.
         Client16402Stands = "client16402_stands",
+        /// The same, and a unit that turns into a row without Speed (the Cannon Cart that breaks) takes its last update as what
+        /// it was (`Calib::carts_take_their_last_step`): its target, its attack and its step, along its old route at its old
+        /// speed, contact included, and it is its cannon as that tick's move ends. It stands from the next. Measured on client
+        /// 16.635 (recorded battles): 14 of 14 walking Carts; 5 of 5 the crossing hit also held stood.
+        Client16635CartSteps = "client16635_cart_steps",
     }
 );
 calib_enum!(
@@ -15165,6 +16014,36 @@ impl Calib {
             damage_multiplier_last_tick: pick(&v, &["status", "DAMAGE_MULTIPLIER_LAST_TICK", "value"], DamageMultiplierLastTick::from_calibration_name)?,
             surge_end_without_recovery: pick(&v, &["combat", "SURGE_END_WITHOUT_RECOVERY", "value"], SurgeEndWithoutRecovery::from_calibration_name)?,
             level_set_phase: pick(&v, &["status", "LEVEL_SET_PHASE", "value"], LevelSetPhase::from_calibration_name)?,
+            occluder_bodies: pick(&v, &["pathfinding", "OCCLUDER_BODIES", "value"], OccluderBodies::from_calibration_name)?,
+            evo_spear_switch_range: m(int(&v, &["targeting", "EVO_SPEAR_LATCH", "switch_range_milli"])?),
+            evo_spear_latch: pick(&v, &["targeting", "EVO_SPEAR_LATCH", "value"], EvoSpearLatch::from_calibration_name)?,
+            ram_heading: pick(&v, &["spawner", "RAM_HEADING", "value"], RamHeading::from_calibration_name)?,
+            death_child_facing: pick(&v, &["spawner", "DEATH_CHILD_FACING", "value"], DeathChildFacing::from_calibration_name)?,
+            dismount_first_update: pick(&v, &["rider", "DISMOUNT_FIRST_UPDATE", "value"], DismountFirstUpdate::from_calibration_name)?,
+            aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
+            dash_goal_end: pick(&v, &["combat", "DASH_GOAL_END", "value"], DashGoalEnd::from_calibration_name)?,
+            dash_min_range_test: pick(&v, &["combat", "DASH_MIN_RANGE_TEST", "value"], DashMinRangeTest::from_calibration_name)?,
+            no_push_tag_end: pick(&v, &["status", "NO_PUSH_TAG_END", "value"], NoPushTagEnd::from_calibration_name)?,
+            leap_goal_point: pick(&v, &["movement", "LEAP_GOAL_POINT", "value"], LeapGoalPoint::from_calibration_name)?,
+            pushed_jump_goal: pick(&v, &["movement", "PUSHED_JUMP_GOAL", "value"], PushedJumpGoal::from_calibration_name)?,
+            spectrals_after_general: pick(&v, &["spawner", "SPECTRALS_AFTER_GENERAL", "value"], SpectralsAfterGeneral::from_calibration_name)?,
+            spin_dead_target_step: pick(&v, &["combat", "SPIN_DEAD_TARGET_STEP", "value"], SpinDeadTargetStep::from_calibration_name)?,
+            spin_press_step: pick(&v, &["combat", "SPIN_PRESS_STEP", "value"], SpinPressStep::from_calibration_name)?,
+            spin_pick_newborn: pick(&v, &["combat", "SPIN_PICK_NEWBORN", "value"], SpinPickNewborn::from_calibration_name)?,
+            own_hold_route: pick(&v, &["pathfinding", "OWN_HOLD_ROUTE", "value"], OwnHoldRoute::from_calibration_name)?,
+            siege_end_step: pick(&v, &["combat", "SIEGE_END_STEP", "value"], SiegeEndStep::from_calibration_name)?,
+            relocation: pick(&v, &["knockback", "RELOCATION", "value"], Relocation::from_calibration_name)?,
+            plan_on_new_target: pick(&v, &["pathfinding", "PLAN_ON_NEW_TARGET", "value"], PlanOnNewTarget::from_calibration_name)?,
+            held_first_tick_route: pick(&v, &["movement", "HELD_FIRST_TICK_ROUTE", "value"], HeldFirstTickRoute::from_calibration_name)?,
+            blocker_states: pick(&v, &["movement", "BLOCKER_STATES", "value"], BlockerStates::from_calibration_name)?,
+            avoidance_gate: pick(&v, &["movement", "AVOIDANCE_GATE", "value"], AvoidanceGate::from_calibration_name)?,
+            tunnel_reached: pick(&v, &["spawner", "TUNNEL_REACHED", "value"], TunnelReached::from_calibration_name)?,
+            dash_offset_decay: pick(&v, &["combat", "DASH_OFFSET_DECAY", "value"], DashOffsetDecay::from_calibration_name)?,
+            goal_boxes_flying_target: pick(&v, &["pathfinding", "GOAL_BOXES_FLYING_TARGET", "value"], GoalBoxesFlyingTarget::from_calibration_name)?,
+            avoidance_drops: pick(&v, &["pathfinding", "AVOIDANCE_DROPS", "value"], AvoidanceDrops::from_calibration_name)?,
+            spawn_pathfind_surface_avoidance: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_AVOIDANCE", "value"], SpawnPathfindSurfaceAvoidance::from_calibration_name)?,
+            spawn_pathfind_surface_facing: pick(&v, &["movement", "SPAWN_PATHFIND_SURFACE_FACING", "value"], SpawnPathfindSurfaceFacing::from_calibration_name)?,
+            stunned_dasher_avoidance: pick(&v, &["collision", "STUNNED_DASHER_AVOIDANCE", "value"], StunnedDasherAvoidance::from_calibration_name)?,
             replan_drop_segment: pick(&v, &["pathfinding", "REPLAN_DROP_SEGMENT", "value"], ReplanDropSegment::from_calibration_name)?,
             creation_knock_body: pick(&v, &["knockback", "CREATION_KNOCK_BODY", "value"], CreationKnockBody::from_calibration_name)?,
             line_side_margin: pick(&v, &["formation", "LINE_SIDE_MARGIN", "value"], LineSideMargin::from_calibration_name)?,
@@ -16576,6 +17455,30 @@ pub struct WarpBoard {
     /// absent in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub surfaced: Vec<(EntityId, u32)>,
+    /// collision.STUNNED_DASHER_AVOIDANCE = client172612006_scans_from_second_held_tick: each dasher a stun held in her attack on
+    /// the last move pass, with that tick. Empty under masked; absent in older snapshots, and hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dashers_held: Vec<(EntityId, u32)>,
+    /// What each unit a stun, a freeze or another hold kept still on the last move pass was doing as the hold began
+    /// (`BattleState::held_moves`), with that tick: `HELD_ATTACKS`, `HELD_WALKS` or `HELD_RESUMES`. Written under
+    /// movement.HELD_FIRST_TICK_ROUTE, movement.BLOCKER_STATES and collision.HELD_UNIT_AVOIDANCE's client16635 arms alone; absent
+    /// in older snapshots, and hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_moves: Vec<(EntityId, u32, u8)>,
+    /// pathfinding.PLAN_ON_NEW_TARGET = client16635_at_the_take: the routes units in their attack planned to a target they changed
+    /// to there. Empty under the old arm; absent in older snapshots, and hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attack_routes: Vec<AttackRoute>,
+    /// status.NO_PUSH_TAG_END = client16635_tick_longer: the units whose buffs kept their own side (the first flag) or the other (the
+    /// second) from pushing them on the last move pass, with that tick. Empty under the old arm; absent in older snapshots, and
+    /// hashed only when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub push_tags: Vec<(EntityId, u32, bool, bool)>,
+    /// pathfinding.OCCLUDER_BODIES = client16635_buildings_table: the bodies of the buildings table that are no entity here, each
+    /// with the last tick it is listed on (`StillBody`). Empty under the old arm; absent in older snapshots, and hashed only
+    /// when not empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub still_bodies: Vec<StillBody>,
     /// The Little Prince's ramps (`RampRun`). Absent in older snapshots, and hashed only when not empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ramps: Vec<RampRun>,
@@ -16856,9 +17759,69 @@ pub struct FlagRun {
     pub trigger: Option<u32>,
 }
 
+/// A BODY OF THE BUILDINGS TABLE THAT IS NO ENTITY HERE (pathfinding.OCCLUDER_BODIES = client16635_buildings_table;
+/// `BattleState::note_occluder_bodies`): its side, its point and CollisionRadius (native; 0: it stamps no cell), what it is, and
+/// the last tick it is on the object list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct StillBody {
+    pub team: Team,
+    pub at: (i32, i32),
+    pub r: i32,
+    pub kind: StillKind,
+    pub until: u32,
+}
+
+/// What a `StillBody` is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum StillKind {
+    /// The Rage's bottle, or the one a dying Lumberjack drops.
+    Bottle,
+    /// The visual dummy of a Hero Tombstone, whole and then broken.
+    TombDummy,
+    /// The dummy building that puts a Hero Musketeer's turret down.
+    TurretDummy,
+}
+
+/// The ticks from the death of a Hero Tombstone's waiting monster to its broken dummy's, and from the trigger of one pressed.
+/// Measured on client 16.635: 2 and 37.
+const TOMB_DUMMY_AFTER_MONSTER_TICKS: u32 = 2;
+const TOMB_DUMMY_AFTER_PRESS_TICKS: u32 = 37;
+/// The ticks a Hero Musketeer's dummy building outlasts the first frame of the turret it puts down. Measured on client 16.635:
+/// 20 of 20 turrets.
+const TURRET_DUMMY_TICKS: u32 = 20;
+
+/// A route planned in an attack (`WarpBoard::attack_routes`): the unit, its nodes goal first, its goal cell and the segment frozen
+/// where it was planned, as `Entities::route`, `route_goal` and `seg_dir` hold a walker's.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AttackRoute {
+    pub id: EntityId,
+    pub route: Vec<Vec2>,
+    pub goal: Vec2,
+    pub seg: Vec2,
+}
+
+/// What a held unit was doing as its hold began (`WarpBoard::held_moves`): in its attack; walking or deploying; in its attack,
+/// and walking from the next tick, as a unit whose row has a dash is once it loses its target.
+const HELD_ATTACKS: u8 = 0;
+const HELD_WALKS: u8 = 1;
+const HELD_RESUMES: u8 = 2;
+
+/// One unit's hold on this move pass (`BattleState::held_moves`).
+#[derive(Clone, Copy, Default)]
+struct HeldMove {
+    /// A stun, a freeze or another hold keeps it still; or a dead ice cube let it go on the tick before, and it has not looked round
+    /// since (status.ICE_RELEASE_TARGET).
+    held: bool,
+    /// It is a walker under the hold.
+    walks: bool,
+    /// It plans its route on this tick, the hold's first: to `target`, or to its default tower.
+    plans: bool,
+    target: Option<EntityId>,
+}
+
 impl WarpBoard {
     fn is_empty(&self) -> bool {
-        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
+        self.runs.is_empty() && self.blows.is_empty() && self.strikes.is_empty() && self.magic.is_empty() && self.sieges.is_empty() && self.surges.is_empty() && self.flags.is_empty() && self.flag_plays.is_empty() && self.ramps.is_empty() && self.guards.is_empty() && self.tethers.is_empty() && self.monster_falls.is_empty() && self.surfaced.is_empty() && self.dashers_held.is_empty() && self.held_moves.is_empty() && self.attack_routes.is_empty() && self.push_tags.is_empty() && self.still_bodies.is_empty() && self.rerolls.is_empty() && self.reroll_stood.is_empty() && self.dismounts.is_empty() && self.tombs.is_empty() && self.lanes.is_empty() && self.souls.is_empty() && self.soul_runs.is_empty() && self.backs.is_empty() && self.ices.is_empty() && self.ice_marks.is_empty() && self.pulls.is_empty() && self.rages.is_empty()
             // combat.WARP_PICK = client16402_held_mark: a held mark (and its wait) alone is state to hash too.
             && self.marks.is_empty()
             // status.HIT_STUN_PRESS_START = client172612006_before_the_hold: a hero a hit's stun has just reached, too.
@@ -17849,6 +18812,23 @@ impl EntityView<'_> {
 /// Measured on client 15.535.29: 7 Graveyard slots off the arena came down at x 250.
 pub const SCHEDULED_EDGE_MARGIN: i32 = 250;
 
+/// spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: one unit this Reap takes, as the tick's newborns still meet it
+/// (`BattleState::raise_dead`, `still_dead`).
+#[derive(Clone, Debug)]
+struct TickDead {
+    id: EntityId,
+    /// The place of the hit that killed it in the tick's order (combat.rs `DamageBuffer::lethal`); `AFTER_THE_HITS` for one no hit
+    /// took to 0 (an action's kill, at the end of Resolve).
+    hit: u32,
+    /// The hitpoints it had before that hit.
+    left: i32,
+    /// Its body where the tick left it, its place in the neighbour index that of the tick's start.
+    body: move16402::Body,
+}
+
+/// `TickDead::hit` of a unit that died after the tick's hits. A Spectral's update runs later still (`Scratch::dead_cut` u32::MAX).
+const AFTER_THE_HITS: u32 = u32::MAX - 1;
+
 #[derive(Default, Clone, Debug)]
 struct Scratch {
     /// spawner.DEATH_SPAWN_BIRTH_TARGET = client16635_parent_target: per slide ring a dying parent laid this tick (`phase_reap`),
@@ -17868,6 +18848,17 @@ struct Scratch {
     /// The same arm: the dead kamikazes those units see, whose despawn waits for the end of `materialise_released`. At 0
     /// hitpoints and hidden from every walk (`first_update`), so nothing else meets them.
     kamikaze_held: Vec<EntityId>,
+    /// spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order (`Calib::holds_the_dead`): this Reap's dead, whose slots are kept
+    /// to its end (`TickDead`). Emptied there: not saved, not hashed.
+    tick_dead: Vec<TickDead>,
+    /// The same arm: the units this Reap retired, in the order they died; their slots are given up at its end.
+    retired: Vec<EntityId>,
+    /// The same arm: (the index in `released`, the place of the hit that made it) of each unit a death left this tick
+    /// (`phase_reap`, `materialise_released`).
+    hit_births: Vec<(usize, u32)>,
+    /// The same arm: the place in the tick's hits at which the creation-tick update under way runs: the dead of a later hit live
+    /// for it. None outside such an update.
+    dead_cut: Option<u32>,
     /// transform.BECAME_BUILDING_TARGET = client16635_next_tick: the units that turned into a building row this tick (the
     /// transformation in `health_triggers`), which a buildings-only attacker's decision passes over (target.rs `can_target`).
     /// Emptied with `switched_reset`.
@@ -17926,6 +18917,15 @@ struct Scratch {
     /// native point and CollisionRadius), in run order. Rebuilt every tick by
     /// `build_obstacles`, read by `Grid16402::refresh` when an epoch moves.
     cube_occluders: Vec<path16402::Occluder>,
+    /// transform.SWITCH_TICK_WALK = client16635_cart_steps: the units that change row at the end of this tick's move (the unit, the
+    /// row, whether its target is reset), filled by `health_triggers` and emptied by `late_swaps`.
+    late_swaps: Vec<(EntityId, u16, bool)>,
+    /// pathfinding.OCCLUDER_BODIES = client16635_buildings_table (`note_occluder_bodies`, rebuilt every tick): per team, the hash
+    /// of its listed bodies that are no building of `obstacles`, mixed into `occluder_epoch`; their boxes for the path grid; and
+    /// the buildings on the board the tick's list does not hold yet.
+    body_key: [u32; 2],
+    body_occluders: Vec<path16402::Occluder>,
+    unlisted: Vec<EntityId>,
     /// pathfinding.DEATH_BOMB_OBSTACLE = client15535_fused_building: a hash of the fused death bombs `build_obstacles`
     /// added (0 when there are none), mixed into the path grid's refresh key so the grid is re-stamped on the tick a bomb
     /// starts or ends its fuse. Not part of the replan epoch. Rebuilt every tick.
@@ -18040,6 +19040,18 @@ struct Scratch {
     /// every Spawn phase and read only by the move pass after it, so a snapshot that drops it changes nothing: not saved,
     /// not hashed.
     action_born: Vec<EntityId>,
+    /// The targets a hit's stun is about to take (entity.rs `stun_clear_due`), as this tick's Target phase found them (`note_targets`),
+    /// for `held_moves`. This tick's alone: not saved, not hashed.
+    stun_targets: Vec<(EntityId, Option<EntityId>)>,
+    /// Every unit's target as this tick's Target phase found it (`note_targets`), which `phase_path16402_for` tells a new one by.
+    /// This tick's alone: not saved, not hashed.
+    targets_before: Vec<Option<EntityId>>,
+    /// spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick: the Spectrals (slots) that fall at the end of this tick
+    /// (`spectrals_fall`, `army_deaths`). This tick's alone: not saved, not hashed.
+    spectral_falls: Vec<usize>,
+    /// combat.SPIN_DEAD_TARGET_STEP = client16635_walks_on: the Hero Valkyries (slots) who walk on along their route on this tick with no
+    /// target (`spin_seek`, the move pass, `spin_pass`). This tick's alone: not saved, not hashed.
+    spin_coasts: Vec<usize>,
     /// spells.DEPLOY_AREA_BIRTH_CONTACT = client16402_unpushed_creation_tick: the characters a played card's deploy area
     /// effect made in THIS tick's Spawn phase, which run no separation scan of their own in its move pass
     /// (`phase_path16402_for`). Emptied at the top of every Spawn phase and read only by the move pass after it: not saved,
@@ -18197,6 +19209,22 @@ struct GridSaved {
 }
 
 impl Grid16402 {
+    /// The route from the native point `from` to the goal cell, goal first, on the grid as it stands: a flyer's is the goal alone; none
+    /// when the unit stands in it or the search finds no way.
+    fn route_between(&mut self, arena: &Arena, from: (i32, i32), goal: (i32, i32), flying: bool, jumper: bool) -> Vec<Vec2> {
+        if flying {
+            return vec![arena.half_to_subtile_center(goal.0, goal.1)];
+        }
+        let at = (from.0 / path16402::CELL, from.1 / path16402::CELL);
+        if at == goal {
+            return Vec::new();
+        }
+        let (terrain, occ) = (&self.terrain, &self.occ_cur);
+        let cost = |c: i32, r: i32| path16402::cell_cost_for(terrain, occ, c, r, jumper);
+        let cols = arena.cols;
+        self.pf.find_path(at.0, at.1, goal.0, goal.1, true, &cost).iter().map(|&n| arena.half_to_subtile_center(n % cols, n / cols)).collect()
+    }
+
     fn new(arena: &Arena, calib: &Calib) -> Grid16402 {
         let costs = path2026::costs16402(calib);
         let terrain = path2026::terrain16402(arena, &costs);
@@ -18983,6 +20011,10 @@ fn dash_short_of_goal(p: (i32, i32), goal: (i32, i32), speed: i32) -> bool {
     return false;
 }
 
+/// combat.DASH_GOAL_END = client16635_less_than_a_step: how far past her attack range a dasher who has stopped still strikes, native.
+// Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+const DASH_HIT_EXTENSION: i32 = 500;
+
 /// combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: the `dash_goal` of a timed jump a knockback has thrown off its route,
 /// until its blow: no point of the arena, read by the dash block alone.
 const JUMP_KNOCKED_GOAL: Vec2 = Vec2 { x: i32::MIN, y: i32::MIN };
@@ -19027,6 +20059,8 @@ impl BattleState {
         let mut config = config;
         // The arms shipped from client 16.635's battles play as the old arms on the two older tables.
         config.calib.older_tables_keep_their_arms();
+        // Those that stand for the push between two static bodies give way to it.
+        config.calib.aligned_push_replaces_its_nudge();
         config.cards = with_card_values(&config.calib, config.cards.clone())?;
         let cards = config.cards.clone();
         let c = &config.calib;
@@ -19755,6 +20789,10 @@ impl BattleState {
         // targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen: the members that see the kamikaze whose hit made them.
         let kamikaze_births = std::mem::take(&mut self.scratch.kamikaze_births);
         let mut sees: Vec<(usize, EntityId, i32)> = Vec::new();
+        // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the place in the tick's hits each unit was made at (0, ahead of
+        // them all, for one no death left).
+        let holds = self.cfg.calib.holds_the_dead();
+        let mut made_at: Vec<(usize, u32)> = Vec::new();
         for (k, p) in std::mem::take(&mut self.released).into_iter().enumerate() {
             let kind = match self.cfg.cards.get(p.card).kind {
                 CardKind::Building => EntityKind::Building,
@@ -19786,6 +20824,9 @@ impl BattleState {
                     self.on_deployed(id.index as usize);
                 }
             }
+            if holds {
+                made_at.push((id.index as usize, self.scratch.hit_births.iter().find(|h| h.0 == k).map_or(0, |h| h.1)));
+            }
             let seen = kamikaze_births.iter().find(|b| b.0 == p.team && b.1 == p.card && b.2 == p.pos).map(|b| (b.3, b.4));
             if let (true, Some((r, hp))) = (p.first_update, seen) {
                 sees.push((id.index as usize, r, hp));
@@ -19816,7 +20857,7 @@ impl BattleState {
             }
         }
         if !scan_now.is_empty() {
-            self.birth_scan(&scan_now);
+            self.birth_scan_in_order(&scan_now, &made_at);
         }
         // spawner.SPAWNED_FIRST_STEP: the death spawns take their first update now.
         #[cfg(not(clash_plant = "first_step_siblings_push"))]
@@ -19844,11 +20885,11 @@ impl BattleState {
         // spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen: the update meets none of the tick's other newborns.
         let hide = self.cfg.calib.first_update_hides_births();
         if press.is_empty() {
-            self.first_update(&fresh, apart, &blockers, &dying, hide);
+            self.first_update_in_order(&fresh, &made_at, apart, &blockers, &dying, hide);
         } else {
             let rest: Vec<usize> = fresh.iter().copied().filter(|j| !press.contains(j)).collect();
             if !rest.is_empty() {
-                self.first_update(&rest, apart, &blockers, &dying, hide);
+                self.first_update_in_order(&rest, &made_at, apart, &blockers, &dying, hide);
             }
             let moved = self.ents.pos.clone();
             for j in 0..self.ents.capacity() {
@@ -19859,7 +20900,7 @@ impl BattleState {
                 }
             }
             self.hash.rebuild(&self.ents);
-            self.first_update(&press, apart, &blockers, &dying, hide);
+            self.first_update_in_order(&press, &made_at, apart, &blockers, &dying, hide);
             for (j, p) in moved.into_iter().enumerate().take(self.ents.capacity()) {
                 if !press.contains(&j) {
                     self.ents.pos[j] = p;
@@ -19905,6 +20946,25 @@ impl BattleState {
             }
             self.hash.rebuild(&self.ents);
         }
+    }
+
+    /// `first_update` for this Reap's newborns `fresh`. Under spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order one update per
+    /// place in the tick's hits, in their order, each meeting the tick's dead as they stand at that place (`Scratch::dead_cut`).
+    /// `made_at`: a unit, the place of the hit that made it, 0 for one made before any of them lands; empty under the older arms.
+    fn first_update_in_order(&mut self, fresh: &[usize], made_at: &[(usize, u32)], apart: bool, blockers: &[(i32, i32, i32, u8, bool, bool)], dying: &[move16402::Body], hide_births: bool) {
+        if made_at.is_empty() {
+            self.first_update(fresh, apart, blockers, dying, hide_births);
+            return;
+        }
+        let mut places: Vec<u32> = made_at.iter().filter(|m| fresh.contains(&m.0)).map(|m| m.1).collect();
+        places.sort_unstable();
+        places.dedup();
+        for at in places {
+            let now: Vec<usize> = fresh.iter().copied().filter(|i| made_at.contains(&(*i, at))).collect();
+            self.scratch.dead_cut = Some(at);
+            self.first_update(&now, apart, blockers, dying, hide_births);
+        }
+        self.scratch.dead_cut = None;
     }
 
     /// spawner.FIRST_STEP_DYING_BODIES = client16402_seen: entity `i`, dying in this Reap, as the contact law of a first
@@ -20563,7 +21623,10 @@ impl BattleState {
                 // spawner.SPAWNED_FIRST_STEP = client172612006_births_unseen: the tick's copies step apart, and none meets the
                 // tick's other newborns.
                 let hide = self.cfg.calib.first_update_hides_births();
+                // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: made before any of the tick's damage lands.
+                self.scratch.dead_cut = self.cfg.calib.holds_the_dead().then_some(0);
                 self.first_update(&fresh, hide, &[], &[], hide);
+                self.scratch.dead_cut = None;
             } else {
                 self.phase_target_for(Some(&fresh));
             }
@@ -20644,6 +21707,21 @@ impl BattleState {
             #[cfg(clash_plant = "spear_window_every_tick")]
             let winding = false; // PLANT (regression): a target that leaves the window mid-windup cancels the throw.
             let seq = u8::from(throws || winding);
+            // targeting.EVO_SPEAR_LATCH = client16635_5000_latched: with the spear in his hand, the throw from the first tick's end
+            // the target stands within the switch range and outside the minimum, kept whatever the target does until it is inside
+            // the minimum. A thrown spear (its cooldown running) is no entry.
+            let seq = if calib.spear_latches() {
+                let on = |range: i32, ti: usize| target::in_attack_range(calib, e.pos[a], range, e.radius[a], e.pos[ti], e.radius[ti]);
+                let held = e.attack_seq[a] == 1;
+                match e.target[a].filter(|t| e.is_alive(*t)).map(|t| t.index as usize) {
+                    _ if s.1 > 0 || e.deploy_ms[a] > 0 => 0,
+                    Some(ti) if on(sp.min, ti) => 0,
+                    Some(ti) => u8::from(held || on(calib.evo_spear_switch_range, ti)),
+                    None => u8::from(held),
+                }
+            } else {
+                seq
+            };
             if self.ents.attack_seq[a] == 1 && seq == 0 {
                 self.ents.attack_phase[a] = AttackPhase::Idle;
                 self.ents.attack_ms[a] = 0;
@@ -22876,7 +23954,7 @@ impl BattleState {
             // birth tick; sp-form-Tombstone-hero-nopress-s0 t242).
             // PLANT (regression) newborn_takes_tick_deaths: the new arm's newborn scans the board as found.
             #[cfg(not(clash_plant = "newborn_takes_tick_deaths"))]
-            let survivors = self.cfg.calib.newborn_first_target != NewbornFirstTarget::ScanAtEmission;
+            let survivors = self.cfg.calib.newborn_first_target != NewbornFirstTarget::ScanAtEmission && !self.cfg.calib.newborns_aim_in_hit_order();
             #[cfg(clash_plant = "newborn_takes_tick_deaths")]
             let survivors = false;
             if survivors {
@@ -23187,6 +24265,47 @@ impl BattleState {
         (0..self.ents.capacity()).filter(|&j| self.ents.alive[j] && !keep.contains(&j) && self.ents.creation_seq[j] >= self.scratch.pre_seq).collect()
     }
 
+    /// spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the tick's dead a later hit than `cut` killed stand on the board
+    /// again for one creation-tick update, with the hitpoints that hit found. `lay_dead` takes them off. Their slots.
+    fn raise_dead(&mut self, cut: u32) -> Vec<usize> {
+        // PLANT (regression) newborn_ignores_hit_order: every one of the tick's dead is dead to every newborn.
+        let cut = if cfg!(clash_plant = "newborn_ignores_hit_order") { u32::MAX } else { cut };
+        let up: Vec<(usize, i32)> =
+            self.scratch.tick_dead.iter().filter(|d| d.hit > cut && !self.ents.is_alive(d.id)).map(|d| (d.id.index as usize, d.left)).collect();
+        let mut raised = Vec::with_capacity(up.len());
+        for (i, left) in up {
+            self.ents.alive[i] = true;
+            self.ents.hp[i] = left;
+            raised.push(i);
+        }
+        if !raised.is_empty() {
+            self.hash.rebuild(&self.ents);
+        }
+        raised
+    }
+
+    /// Takes off the board what `raise_dead` put back on it. The caller rebuilds the hash.
+    fn lay_dead(&mut self, raised: &[usize]) {
+        for &i in raised {
+            self.ents.alive[i] = false;
+            self.ents.hp[i] = 0;
+        }
+    }
+
+    /// The same arm: the bodies of the tick's dead a hit up to `cut` killed, as a newborn's scans meet them: no motion, so an
+    /// obstacle of the avoidance scan whatever they faced, no push, and the place in the index each had as the tick began.
+    fn still_dead(&self, cut: u32) -> Vec<move16402::Body> {
+        // PLANT (regression) spectral_dead_movers: the dead are still walkers to the avoidance vote, their heading read.
+        let still = !cfg!(clash_plant = "spectral_dead_movers");
+        let dead = |d: &&TickDead| d.hit <= cut || cfg!(clash_plant = "newborn_ignores_hit_order");
+        self.scratch
+            .tick_dead
+            .iter()
+            .filter(dead)
+            .map(|d| move16402::Body { alive: false, mover: d.body.mover && !still, group_walker: d.body.mover && !d.body.avoid_static, ..d.body })
+            .collect()
+    }
+
     /// THE FIRST UPDATE OF A UNIT CREATED AFTER THE TICK'S PASSES (spawner.SPAWNED_FIRST_STEP =
     /// client16402_same_tick): a periodic emission at the end of Move (`create_emissions`, under
     /// spawner.EMISSION_TIMING = move_phase_immediate) and a death spawn at the end of Reap
@@ -23277,9 +24396,41 @@ impl BattleState {
                 *d = false;
             }
         }
+        // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the dead of a later hit than the one that made these units
+        // (`Scratch::dead_cut`) live through this update; the others, below, are bodies without motion to its move step.
+        let contact_order = if self.scratch.dead_cut == Some(u32::MAX) { self.cfg.calib.spectrals_meet_the_dead() } else { self.cfg.calib.births_meet_hit_order() };
+        let cut = self.scratch.dead_cut.filter(|_| contact_order || self.cfg.calib.newborns_aim_in_hit_order());
+        let raised: Vec<usize> = cut.map_or_else(Vec::new, |c| self.raise_dead(c));
+        // The same arm, for a unit made before the tick's hits are dealt: a building whose own drain ends on this tick is dead
+        // already, nobody's target and a body without a push (combat.rs `HitPart::Drains`).
+        let drained = if contact_order && self.scratch.dead_cut.is_none() { self.dmg.drained_out(&self.ents) } else { Vec::new() };
+        let doomed = (!drained.is_empty()).then(|| {
+            let kept = self.scratch.doomed.clone();
+            self.scratch.doomed.resize(self.ents.capacity(), false);
+            for &j in &drained {
+                self.scratch.doomed[j] = true;
+            }
+            kept
+        });
+        // spells.DEPLOY_AREA_BIRTH_CONTACT = client16635_waiting_static: the tick's deploy-area characters, which no unit of the
+        // tick's start takes before the next tick, can be these units' first target.
+        let placed: Vec<(usize, u32)> = if self.cfg.calib.area_character_waits() {
+            self.scratch.area_born.iter().filter(|id| self.ents.is_alive(**id)).map(|id| (id.index as usize, self.ents.acquirable_from[id.index as usize])).collect()
+        } else {
+            Vec::new()
+        };
+        for &(j, _) in &placed {
+            self.ents.acquirable_from[j] = self.ents.acquirable_from[j].min(self.tick);
+        }
+        // targeting.NEWBORN_FIRST_TARGET at an older arm: no target pass takes one of them.
+        let unaimed: Vec<(usize, i32)> =
+            if self.cfg.calib.newborns_aim_in_hit_order() { Vec::new() } else { raised.iter().map(|&j| (j, self.ents.hp[j])).collect() };
+        for &(j, _) in &unaimed {
+            self.ents.hp[j] = 0;
+        }
         // targeting.NEWBORN_FIRST_TARGET = client15535_tick_survivors: the tick's landing-shot deaths stand at 0 hitpoints for
         // this target pass alone (`Scratch::birth_tick_deaths`, set by `create_emissions`).
-        let tick_deaths: Vec<(usize, i32)> = self.scratch.birth_tick_deaths.iter().map(|&j| (j, self.ents.hp[j])).collect();
+        let tick_deaths: Vec<(usize, i32)> = self.scratch.birth_tick_deaths.iter().chain(&drained).map(|&j| (j, self.ents.hp[j])).collect();
         for &(j, _) in &tick_deaths {
             self.ents.hp[j] = 0;
         }
@@ -23320,9 +24471,20 @@ impl BattleState {
         for &(j, hp) in &births_hp {
             self.ents.hp[j] = hp;
         }
-        for &(j, hp) in &tick_deaths {
+        for &(j, hp) in tick_deaths.iter().chain(&unaimed) {
             self.ents.hp[j] = hp;
         }
+        for &(j, from) in &placed {
+            self.ents.acquirable_from[j] = from;
+        }
+        // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the dead of the hits before, bodies without motion, take the
+        // place of `dying` and `blockers`. Under an older arm the raised ones are met by no walk.
+        let still: Vec<move16402::Body> = match cut {
+            Some(c) if contact_order => self.still_dead(c),
+            _ => Vec::new(),
+        };
+        let (blockers, dying) = if cut.is_some() && contact_order { (&[][..], &still[..]) } else { (blockers, dying) };
+        let births: Vec<usize> = if contact_order { births } else { births.into_iter().chain(raised.iter().copied()).collect() };
         // targeting.NEWBORN_FIRST_TARGET = client172612006_kamikaze_seen: the dead kamikazes held back for a newborn's target
         // pass are met by no walk, as they were not when the Reap had taken them.
         let held: Vec<usize> = self.scratch.kamikaze_held.iter().map(|r| r.index as usize).collect();
@@ -23339,8 +24501,10 @@ impl BattleState {
             if movers.iter().any(|i| start.contains(i)) {
                 let (moved, late) = self.start_board_lay(&movers);
                 let unseen: Vec<usize> = unseen.iter().copied().chain(late.into_iter().filter(|j| !unseen.contains(j))).chain(held.iter().copied()).collect();
-                let dying = self.start_board_dying(dying);
-                let blockers = self.start_board_blockers(blockers);
+                // (client16635_hit_order: every one of the tick's dead lives for such a unit, `dead_cut` 0, and
+                // `start_board_lay` has put them there)
+                let dying = if cut.is_some() && contact_order { dying.to_vec() } else { self.start_board_dying(dying) };
+                let blockers = if cut.is_some() && contact_order { Vec::new() } else { self.start_board_blockers(blockers) };
                 self.phase_path16402_for(Some(&movers), &unseen, &blockers, &dying);
                 self.start_board_restore(moved, &movers);
             } else if !births.is_empty() {
@@ -23368,6 +24532,10 @@ impl BattleState {
                 }
             }
         }
+        if let Some(kept) = doomed {
+            self.scratch.doomed = kept;
+        }
+        self.lay_dead(&raised);
         self.hash.rebuild(&self.ents);
     }
 
@@ -23692,11 +24860,30 @@ impl BattleState {
             }
             #[cfg(clash_profile)]
             let t0 = std::time::Instant::now();
+            // The part of the tick's hits each phase writes (`DamageBuffer::begin_part`), which `resolve` orders them by.
+            match phase {
+                Phase::Status => self.dmg.begin_part(combat::HitPart::Pulses),
+                Phase::Spawn => self.dmg.begin_part(combat::HitPart::Waiting),
+                Phase::Attack => self.dmg.begin_part(combat::HitPart::Attacks),
+                Phase::Path => self.dmg.begin_part(combat::HitPart::Moves),
+                Phase::Projectile => self.dmg.begin_part(combat::HitPart::Shots),
+                Phase::Resolve => self.dmg.begin_part(combat::HitPart::Runs),
+                _ => {}
+            }
             match phase {
                 Phase::Upkeep => self.phase_upkeep(),
-                Phase::Status => self.phase_status(),
+                Phase::Status => {
+                    if !self.warps.dismounts.is_empty() {
+                        self.dismount_hops(true);
+                    }
+                    self.spectrals_fall();
+                    self.phase_status()
+                }
                 Phase::Spawn => self.phase_spawn(),
-                Phase::Target => self.phase_target(),
+                Phase::Target => {
+                    self.note_targets();
+                    self.phase_target()
+                }
                 Phase::Path => {
                     // The Barbarian Kings' pulls' claims and starts, on the points the last tick left (`pull_heads`).
                     self.pull_heads();
@@ -23711,6 +24898,7 @@ impl BattleState {
                     // The dash chains' phases for this tick's move pass (`chain_pass`).
                     self.chain_pass();
                     // The Hero Valkyrie's spins before the move (`spin_seek`).
+                    self.scratch.spin_coasts.clear();
                     if !self.spins.is_empty() {
                         self.spin_seek();
                     }
@@ -23751,13 +24939,17 @@ impl BattleState {
                     if !self.warps.magic.is_empty() {
                         self.magic_warps();
                     }
+                    // The Cannon Carts that break on this tick, after their last step (`late_swaps`).
+                    if !self.scratch.late_swaps.is_empty() {
+                        self.late_swaps();
+                    }
                     // The Little Princes' guards' charges, after the tick's walks (`guard_moves`).
                     if !self.warps.guards.is_empty() {
                         self.guard_moves();
                     }
                     // The Hero Dark Princes' hops, after the tick's walks (`dismount_hops`).
                     if !self.warps.dismounts.is_empty() {
-                        self.dismount_hops();
+                        self.dismount_hops(false);
                     }
                     // The Hero Ice Wizards' finds, bridges, cubes and freezes, after the tick's walks (`ice_finds`).
                     if !self.warps.ices.is_empty() {
@@ -23800,7 +24992,8 @@ impl BattleState {
     /// THE READERS' BOOKKEEPING (`ReadTags`), at each tick's start (`advance` false: what was put down since the last
     /// tick) and end (`advance` true): a shot or spell object not yet tagged takes the next stable id, each live unit's
     /// deploy total follows its deploy timer; at the end a shot already tagged counts one more tick in flight and a unit's
-    /// leap ticks count on. Writes only what no phase reads and the state hash leaves out.
+    /// leap ticks count on. Writes only what no phase reads and the state hash leaves out; `note_occluder_bodies` alone asks
+    /// whether a spell object is tagged yet, which is whether an earlier tick made it, in a battle loaded from a save too.
     fn tag_for_readers(&mut self, advance: bool) {
         let r = &mut self.read_tags;
         let mut next = r.next_uid.max(1);
@@ -24924,10 +26117,31 @@ impl BattleState {
             }
             now.sort_by_key(|n| n.0);
             for (_, i, into, reset_target) in now {
+                // transform.SWITCH_TICK_WALK = client16635_cart_steps: a walking row's change into one without Speed waits for
+                // the end of this tick's move (`late_swaps`).
+                let last_step = self.cfg.calib.carts_take_their_last_step()
+                    && self.transform_timing() == TransformTiming::OwnUpdate
+                    && self.ents.kind[i] == EntityKind::Troop
+                    && self.cfg.cards.get(into).speed == 0;
+                if last_step {
+                    self.scratch.late_swaps.push((self.ents.id_of(i), into, reset_target));
+                    continue;
+                }
                 self.rebind_unit(i, into, reset_target);
             }
             later.sort_by_key(|l| l.0);
             self.scheduled.extend(later.into_iter().map(|(_, s)| s));
+        }
+    }
+
+    /// transform.SWITCH_TICK_WALK = client16635_cart_steps: the changes this tick's Target phase read (`health_triggers`) that
+    /// wait for the unit's last step, at the end of the Move phase. The reference engine runs the change with the tick's actions,
+    /// after every unit's target, attack and move.
+    fn late_swaps(&mut self) {
+        for (id, into, reset_target) in std::mem::take(&mut self.scratch.late_swaps) {
+            if self.ents.is_alive(id) {
+                self.rebind_unit(id.index as usize, into, reset_target);
+            }
         }
     }
 
@@ -25504,7 +26718,7 @@ impl BattleState {
                 // Wizards unmoved on C in 28 of 29 overlapping plays, the engine's pushed 4 of 4. PLANT (regression)
                 // deploy_area_birth_pushed: the new arm still pushes it on C.
                 #[cfg(not(clash_plant = "deploy_area_birth_pushed"))]
-                if self.cfg.calib.deploy_area_birth_contact == DeployAreaBirthContact::Client16402UnpushedCreationTick {
+                if matches!(self.cfg.calib.deploy_area_birth_contact, DeployAreaBirthContact::Client16402UnpushedCreationTick | DeployAreaBirthContact::Client16635WaitingStatic) {
                     self.scratch.area_born.push(id);
                 }
                 // spells.DEPLOY_AREA_CHARACTER_FIRST_FRAME = client16635_unseen_on_creation_tick: for the same reason no unit
@@ -25724,6 +26938,7 @@ impl BattleState {
             }
             self.ents.route[i] = route;
             self.ents.route_goal[i] = Some(goal_v);
+            self.ents.seg_dir[i] = Vec2::default();
         }
         #[cfg(not(clash_plant = "tunnel_at_card_speed"))]
         let speed = pace;
@@ -25736,13 +26951,20 @@ impl BattleState {
         if self.cfg.calib.spawn_pathfind_step == SpawnPathfindStep::Client250Substeps {
             // movement.SPAWN_PATHFIND_STEP = client_250_substeps: the step is taken in sub-steps of at most 250, each
             // straight at the route's next node (shortened to it when it is nearer), and after each sub-step that one
-            // node is dropped when it is within the reach + 1. Measured on client 16.402 and client 15.535.29: every
+            // node is dropped when it is within the reach + 1 (or by spawner.TUNNEL_REACHED's test). Measured on client 16.402 and client 15.535.29: every
             // recorded tunnel position (1955 of 1955 frames), both creation offsets of the Miner by heading (611.7 west
             // and south, 646.2 north and east) and of the dig (289.4, 299.2), and every surfacing tick (37 of 37).
             let (mut x, mut y) = (ax, ay);
             let mut left = speed;
+            // spawner.TUNNEL_REACHED = client16635_by_projection: the segment's direction, frozen where it began (`seg_dir`).
+            // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/Displacement.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+            let projected = self.cfg.calib.tunnel_reached_projected();
             while left > 0 {
                 let Some(&next) = self.ents.route[i].last() else { break };
+                if projected && self.ents.seg_dir[i] == Vec2::default() {
+                    let seg = move16402::segment_dir(x, y, (next.x / K, next.y / K));
+                    self.ents.seg_dir[i] = Vec2::new(seg.0, seg.1);
+                }
                 #[cfg(not(clash_plant = "tunnel_substep_whole_speed"))]
                 let sub = left.min(move16402::TUNNEL_SUBSTEP);
                 #[cfg(clash_plant = "tunnel_substep_whole_speed")]
@@ -25753,8 +26975,12 @@ impl BattleState {
                     self.ents.facing[i] = Vec2::new(d.0, d.1);
                 }
                 left -= sub;
-                if move16402::distance(x, y, next.x / K, next.y / K) <= reach + 1 {
+                let seg = (self.ents.seg_dir[i].x, self.ents.seg_dir[i].y);
+                if move16402::tunnel_node_reached((x, y), (next.x / K, next.y / K), seg, reach, projected) {
                     self.ents.route[i].pop();
+                    if projected {
+                        self.ents.seg_dir[i] = Vec2::default();
+                    }
                 }
             }
             self.ents.pos[i] = Vec2::new(x * K, y * K);
@@ -25827,6 +27053,15 @@ impl BattleState {
                     self.ents.target_locked[i] = false;
                     self.ents.attack_phase[i] = AttackPhase::Idle;
                     self.ents.attack_ms[i] = 0;
+                }
+                // movement.SPAWN_PATHFIND_SURFACE_FACING = client172612006_faces_forward: he comes up facing his side's forward,
+                // as a unit just made does; a lane switcher (the Mighty Miner) keeps his tunnel's heading.
+                // PLANT (regression) surface_facing_kept: the new arm still leaves him on his tunnel's heading.
+                #[cfg(not(clash_plant = "surface_facing_kept"))]
+                if self.cfg.calib.tunnellers_surface_facing_forward()
+                    && !matches!(card.ability.as_ref().map(|a| &a.effect), Some(crate::card::AbilityEffect::LaneSwitch(_)))
+                {
+                    self.ents.facing[i] = crate::entity::initial_facing(self.ents.team[i]);
                 }
                 self.ents.tunnel_dest[i] = None;
                 self.ents.pos[i] = dest;
@@ -27162,6 +28397,7 @@ impl BattleState {
     }
 
     fn build_obstacles(&mut self) {
+        self.note_occluder_bodies();
         let model = self.cfg.footprint_model;
         let arena = &self.cfg.arena;
         let [blue, red] = &mut self.scratch.obstacles;
@@ -27241,7 +28477,7 @@ impl BattleState {
         }
         for (t, list) in [Team::Blue, Team::Red].into_iter().zip(self.scratch.obstacles.iter()) {
             let mut h = Fnv::new();
-            for o in list.iter().filter(|o| o.ally) {
+            for o in list.iter().filter(|o| o.ally && !self.scratch.unlisted.contains(&o.id)) {
                 let c = o.shape.center();
                 h.i32(c.x);
                 h.i32(c.y);
@@ -27261,7 +28497,7 @@ impl BattleState {
             }
             let cube_key = if standing { (cubes.finish() as u32) | 1 } else { 0 };
             self.scratch.cube_key[t as usize] = cube_key;
-            self.scratch.occluder_epoch[t as usize] = (h.finish() as u32) ^ cube_key;
+            self.scratch.occluder_epoch[t as usize] = (h.finish() as u32) ^ cube_key ^ self.scratch.body_key[t as usize];
         }
         // pathfinding.DEATH_BOMB_OBSTACLE = client15535_fused_building: each death bomb on its fuse is a building obstacle
         // of its row's CollisionRadius where it lies, seen by every plan made while it burns. Added after the epoch: a
@@ -27302,6 +28538,116 @@ impl BattleState {
             #[cfg(clash_plant = "bomb_never_restamps")]
             let _ = (any, h);
         }
+    }
+
+    /// pathfinding.OCCLUDER_BODIES = client16635_buildings_table: the bodies that occlude and are no building of the board's, as
+    /// this tick's object list holds them, hashed per side (`Scratch::body_key`) and stamped where they have a radius
+    /// (`Scratch::body_occluders`); and the buildings it does not hold yet (`Scratch::unlisted`). The list is taken as the tick
+    /// begins: what a death or an action makes joins it a tick after its first frame, and what is gone leaves it a tick after it
+    /// went. Measured on client 16.635 (recorded battles), each body's ticks read off the reference engine that replays them.
+    /// PLANT (regression) bomb_arms_no_replan: the fused bombs are out of the hash again.
+    fn note_occluder_bodies(&mut self) {
+        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+        self.scratch.body_key = [0; 2];
+        self.scratch.body_occluders.clear();
+        self.scratch.unlisted.clear();
+        if !self.cfg.calib.occluders_from_the_table() {
+            return;
+        }
+        let tick = self.tick;
+        let dt = self.cfg.calib.tick_ms.max(1);
+        let cards = &self.cfg.cards;
+        let e = &self.ents;
+        let native = |p: Vec2| (p.x / K, p.y / K);
+        let mut still = std::mem::take(&mut self.warps.still_bodies);
+        still.retain(|b| b.until >= tick);
+        let mut keep = |team: Team, at: (i32, i32), r: i32, kind: StillKind, until: u32| {
+            match still.iter_mut().find(|b| b.team == team && b.at == at && b.kind == kind) {
+                Some(b) => b.until = until,
+                None => still.push(StillBody { team, at, r, kind, until }),
+            }
+        };
+        // The turret a hero's button put down on this tick, beside the dummy building that did.
+        for &id in &self.scratch.action_born {
+            let i = id.index as usize;
+            if e.is_alive(id) && e.kind[i].is_building() {
+                self.scratch.unlisted.push(id);
+                keep(e.team[i], native(e.pos[i]), 0, StillKind::TurretDummy, tick + TURRET_DUMMY_TICKS);
+            }
+        }
+        // A unit that became a building on this tick was none as it began.
+        self.scratch.unlisted.extend(self.scratch.became_building.iter().copied());
+        // (its side, its point, its radius, what it is) of every body but the `StillBody`s.
+        let mut bodies: Vec<(Team, (i32, i32), i32, u32)> = Vec::new();
+        for sp in &self.spells {
+            let card = cards.get(sp.card);
+            match &sp.motion {
+                // A death bomb, or a container, which has no radius and leaves units. One an action dropped on this tick (the
+                // Mighty Miner's, untagged yet: `tag_for_readers`) was not there as it began.
+                spell::SpellMotion::Flight { pos, .. }
+                    if sp.uid != 0 && card.death_bomb_fuse_ms().is_some() && (card.collision_radius > 0 || card.death_spawn.is_some()) =>
+                {
+                    // An Evo Skeleton Barrel's two drops are areas, not bodies.
+                    let evo_drop = card.death_spawn.is_some()
+                        && cards.cards.iter().any(|c| {
+                            c.evo.as_ref().is_some_and(|v| v.barrel.is_some_and(|b| b.extra.unit == sp.card || c.death_spawn.is_some_and(|d| d.unit == sp.card)))
+                        });
+                    if !evo_drop && !cfg!(clash_plant = "bomb_arms_no_replan") {
+                        bodies.push((sp.team, native(*pos), card.collision_radius / K, 0x100 + u32::from(sp.card)));
+                    }
+                }
+                // A bottle: a placed one from its play; a death's runs its fuse a tick long (spells.DEATH_FUSE_START) and is put
+                // down on the tick after the death. It is on the list a tick after it burst.
+                spell::SpellMotion::Fuse { pos, ms } => {
+                    let shape = card.spell.as_ref().or(card.death_area_effect.as_ref()).map(|d| &d.shape);
+                    if matches!(shape, Some(SpellShape::Fuse { fuse_ms, .. }) if *fuse_ms > 0 && *ms <= *fuse_ms) {
+                        keep(sp.team, native(*pos), 0, StillKind::Bottle, tick + 1);
+                    }
+                }
+                _ => {}
+            }
+        }
+        for r in &self.warps.flags {
+            if e.is_alive(r.id) && !e.kind[r.id.index as usize].is_building() {
+                let i = r.id.index as usize;
+                bodies.push((e.team[i], native(e.pos[i]), 0, 2));
+            }
+        }
+        for r in &self.warps.tombs {
+            let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::TombMonster(t), .. }) = &cards.get(r.form).ability else { continue };
+            let box_r = cards.get(r.form).collision_radius / K;
+            if e.is_alive(r.monster) && r.pressed.map_or(true, |p| tick <= p) {
+                bodies.push((r.team, native(r.at), box_r, 3));
+            }
+            let until = match (r.pressed, r.tomb_gone) {
+                (Some(p), _) => p + TOMB_DUMMY_AFTER_PRESS_TICKS,
+                (None, Some(g)) => g + ((t.window_ms + t.fade_ms) / dt) as u32 + TOMB_DUMMY_AFTER_MONSTER_TICKS,
+                (None, None) => tick + 1,
+            };
+            keep(r.team, native(r.at), box_r, StillKind::TombDummy, until);
+        }
+        for r in &self.warps.magic {
+            let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::DecoyWarp(d), .. }) = &cards.get(r.card).ability else { continue };
+            for j in e.live_indices().filter(|&j| e.card[j] == d.decoy && e.team[j] == r.team && e.spawn_tick[j] >= r.made && e.spawn_tick[j] < tick) {
+                bodies.push((r.team, native(e.pos[j]), e.radius[j] / K, 4));
+            }
+        }
+        bodies.extend(still.iter().map(|b| (b.team, b.at, b.r, 0x10 + b.kind as u32)));
+        // Each body's hash is added, so their order is nothing to the epoch; in the side's own frame, as the buildings' is.
+        let (w, l) = (self.cfg.arena.width / K, self.cfg.arena.height / K);
+        for (team, at, r, what) in bodies {
+            let mut h = Fnv::new();
+            let (x, y) = if team == Team::Red { (w - at.0, l - at.1) } else { at };
+            h.i32(x);
+            h.i32(y);
+            h.u32(what);
+            let key = &mut self.scratch.body_key[team as usize];
+            *key = key.wrapping_add((h.finish() as u32) | 1);
+            if r > 0 {
+                self.scratch.body_occluders.push(path16402::Occluder { x: at.0, y: at.1, r });
+            }
+        }
+        self.warps.still_bodies = still;
     }
 
     /// THE DOOMED MASK (calibration movement.DYING_UNIT_VISIBILITY): which troops
@@ -27948,6 +29294,13 @@ impl BattleState {
                         r.target = Some(t);
                         r.phase = 1;
                         r.mark = tick;
+                        // pathfinding.OWN_HOLD_ROUTE = client16635_dropped: the hold drops his route.
+                        // PLANT (regression) slap_keeps_route: the new arm's still waits the hold out.
+                        if self.cfg.calib.own_hold_drops_route() && !cfg!(clash_plant = "slap_keeps_route") {
+                            self.ents.route[g].clear();
+                            self.ents.route_goal[g] = None;
+                            self.ents.seg_dir[g] = Vec2::default();
+                        }
                     }
                     true
                 }
@@ -30642,6 +31995,14 @@ impl BattleState {
                 self.ents.target[i] = None;
                 self.ents.target_locked[i] = false;
             }
+            // combat.SIEGE_END_STEP = client16635_stands: the tick his buff is off and his own row not yet back. One that walks drops his
+            // target and takes no decision on it (`switched_reset`), so he has no goal and stands.
+            // PLANT (regression) siege_end_walks: the new arm's still walks on it, at his own speed.
+            let walks = self.ents.attack_phase[i] == AttackPhase::Idle && self.ents.route_goal[i].is_some();
+            if self.tick == at(sg.buff.time_ms) && self.tick < end && walks && self.cfg.calib.siege_end_stands() && !cfg!(clash_plant = "siege_end_walks") {
+                self.ents.target[i] = None;
+                self.scratch.switched_reset.push(r.id);
+            }
             // combat.SIEGE_RESET_HOLD = client15535_two_tick_hold: at the reset the hero is held SIEGE_RESET_HOLD_TICKS more
             // (the stun's hold: no scan, no swing), so it takes its target back and swings later. The hold set here in Status
             // runs down in this tick's Resolve: the ticks it stands, plus that one.
@@ -31306,7 +32667,9 @@ impl BattleState {
         let grid = !flying && !self.cfg.arena.is_passable_ground(q);
         #[cfg(clash_plant = "souls_axis_eject")]
         let grid = false; // PLANT (regression): the scheduled spawn rule (shipped: kept on the water).
-        if grid {
+        if grid && self.cfg.calib.one_relocation() {
+            self.cfg.arena.relocated(q) // knockback.RELOCATION = client16635_one_routine
+        } else if grid {
             self.cfg.arena.nearest_land_grid(q, team).unwrap_or(q)
         } else {
             self.scheduled_point(team, to, crate::card::SpawnOffset::Relative { x: 0, y: 0 }, flying)
@@ -32568,7 +33931,7 @@ impl BattleState {
         let walk_own = target::walking_own_radius(calib, card, e.radius[i]);
         let actor = (e.pos[i].x / K, e.pos[i].y / K);
         let aim = (e.pos[gi].x / K, e.pos[gi].y / K);
-        let avoid = path2026::avoid_buildings16402(e.flying[gi]);
+        let avoid = calib.goal_avoids_boxes(e.flying[gi]);
         let Some((col, row)) = path16402::choose_goal_cell(&g.terrain, &g.occ_cur, actor, aim, (card.range + walk_own) / K, avoid, g.costs.building, true) else {
             return;
         };
@@ -32681,15 +34044,19 @@ impl BattleState {
     /// (target.rs `hidden_from_targeting`), a sleeping King (the filter's INACTIVE tag) or a member still in its formation
     /// stagger or before its acquire time. Under troops (the engine's) the INACTIVE tag is set by no row it takes.
     /// `tick`: the tick the pick is for (an acquire time and a cloak are read against it).
-    fn spin_pick(&self, i: usize, range: i32, reached: &[EntityId], tick: u32) -> Option<EntityId> {
+    fn spin_pick(&self, i: usize, range: i32, reached: &[EntityId], tick: u32, made_before: u32) -> Option<EntityId> {
         let e = &self.ents;
         let r2 = (range as i64) * (range as i64);
         // combat.SPIN_TARGETS = client16635_ground_characters: any enemy ground character (`spin_takes_any_ground`).
         let any_ground = self.spin_takes_any_ground();
         let calib = &self.cfg.calib;
+        // combat.SPIN_PICK_NEWBORN = client16635_second_frame: no unit made on `made_before` or later, the tick after whose moves she
+        // looks round (`spin_pass`'s own; `spin_seek`'s the last). PLANT (regression) spin_sees_newborn: the new arm still sees it.
+        let skips = calib.spin_skips_newborns() && !cfg!(clash_plant = "spin_sees_newborn");
         (0..e.capacity())
             .filter(|&j| {
                 e.alive[j]
+                    && !(skips && e.spawn_tick[j] >= made_before)
                     && e.hp[j] > 0
                     && e.team[j] != e.team[i]
                     && (e.kind[j] == EntityKind::Troop
@@ -32740,6 +34107,11 @@ impl BattleState {
     /// reached, on t214. Unmeasured: a press with nothing in the circle (the table waits, WaitForTarget).
     fn spin_seek(&mut self) {
         let tick_ms = self.cfg.calib.tick_ms.max(1);
+        self.scratch.spin_coasts.clear();
+        // combat.SPIN_DEAD_TARGET_STEP = client16635_walks_on.
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/DashingAttackChainRun.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // PLANT (regression) spin_pick_before_move: the new arm still takes the next target before the move.
+        let walks_on = self.cfg.calib.spin_walks_on() && !cfg!(clash_plant = "spin_pick_before_move");
         let mut runs = std::mem::take(&mut self.spins);
         runs.retain(|r| self.ents.is_alive(r.id));
         for r in runs.iter_mut() {
@@ -32767,7 +34139,7 @@ impl BattleState {
                 // chain waits as a spent one does.
                 let picked = r.picked.take();
                 let guarded = picked.is_some();
-                let found = picked.filter(|t| self.ents.is_alive(*t) && self.ents.hp[t.index as usize] > 0).or_else(|| self.spin_pick(i, radius, &[], self.tick));
+                let found = picked.filter(|t| self.ents.is_alive(*t) && self.ents.hp[t.index as usize] > 0).or_else(|| self.spin_pick(i, radius, &[], self.tick, self.tick.saturating_sub(1)));
                 if found.is_none() && !guarded {
                     continue;
                 }
@@ -32783,8 +34155,12 @@ impl BattleState {
                 }
                 self.ents.attack_phase[i] = AttackPhase::Idle;
                 self.ents.attack_ms[i] = 0;
+            } else if walks_on && r.chaining && !r.target.is_some_and(|t| self.ents.is_alive(t)) {
+                // she walks on along her route, and `spin_pass` takes the next
+                r.target = None;
+                self.scratch.spin_coasts.push(i);
             } else if r.chaining && !r.target.is_some_and(|t| self.ents.is_alive(t)) {
-                r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick) } else { None };
+                r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick, self.tick.saturating_sub(1)) } else { None };
                 if r.target.is_none() {
                     r.chaining = false;
                     self.drop_buff(i, chain_buff.buff);
@@ -32795,7 +34171,7 @@ impl BattleState {
                 // closest one in the circle she has not reached begins it again, its buff back on (the guard and the blows
                 // run on as they were). Measured on client 16.635 (parity r98, the oracle's il-mg-16635 set: 21 re-begins,
                 // 19 on the first tick an unreached enemy's centre stood within 5500; b20e731c t576, a Knight at 5442).
-                if let Some(t) = self.spin_pick(i, radius, &r.reached, self.tick) {
+                if let Some(t) = self.spin_pick(i, radius, &r.reached, self.tick, self.tick.saturating_sub(1)) {
                     r.chaining = true;
                     r.target = Some(t);
                     let h = crate::status::BuffHit::plain(r.id, chain_buff.buff, chain_buff.time_ms, 0);
@@ -32865,7 +34241,7 @@ impl BattleState {
                 // on the points the next tick starts from, and her guard is on from here: a hit of this very tick is cut. The
                 // spin begins on the next (`spin_seek`), as under with_spin.
                 if self.spin_guard_on_pick() && r.picked.is_none() {
-                    r.picked = self.spin_pick(i, radius, &[], self.tick + 1);
+                    r.picked = self.spin_pick(i, radius, &[], self.tick + 1, self.tick);
                     if r.picked.is_some() && cfg!(not(clash_plant = "spin_unguarded")) {
                         let h = crate::status::BuffHit::plain(r.id, guard_buff.buff, guard_buff.time_ms, 0);
                         land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
@@ -32873,14 +34249,23 @@ impl BattleState {
                 }
                 continue;
             };
-            if let Some(t) = r.target.filter(|t| r.chaining && self.ents.is_alive(*t)) {
+            if r.chaining && self.scratch.spin_coasts.contains(&i) {
+                // combat.SPIN_DEAD_TARGET_STEP = client16635_walks_on: the next target, after the step along the old route
+                r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick + 1, self.tick) } else { None };
+                self.ents.target[i] = r.target;
+                self.ents.route[i].clear();
+                if r.target.is_none() {
+                    r.chaining = false;
+                    self.drop_buff(i, chain_buff.buff);
+                }
+            } else if let Some(t) = r.target.filter(|t| r.chaining && self.ents.is_alive(*t)) {
                 let ti = t.index as usize;
                 let range = self.cfg.cards.get(card).range;
                 if target::in_attack_range(&self.cfg.calib, self.ents.pos[i], range, self.ents.radius[i], self.ents.pos[ti], self.ents.radius[ti]) {
                     #[cfg(not(clash_plant = "spin_retakes_reached"))]
                     r.reached.push(t);
                     r.left -= 1;
-                    r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick) } else { None };
+                    r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick, self.tick) } else { None };
                     self.ents.target[i] = r.target;
                     if r.target.is_none() {
                         r.chaining = false;
@@ -33225,20 +34610,23 @@ impl BattleState {
         // wait's counter holds the champion with none through the next Target phase (H + 3); the one after (H + 4)
         // takes the ordinary decision. Under keep_last_target he keeps the last dash target and attacks it.
         #[cfg(not(clash_plant = "chain_end_keeps_target"))]
-        let drop = self.cfg.calib.dash_chain_end == DashChainEnd::ClientNoTargetTwoTicks;
+        let drop = matches!(self.cfg.calib.dash_chain_end, DashChainEnd::ClientNoTargetTwoTicks | DashChainEnd::Client16635OneTickLess);
         #[cfg(clash_plant = "chain_end_keeps_target")]
         let drop = false; // PLANT (regression): the new arm keeps the last dash target.
         if drop {
             // The hold runs on the post-kill wait's counter; combat.POST_KILL_WAIT = none counts nothing, so there the
             // target is only dropped and the next Target phase (H + 3) decides.
             let hold = self.cfg.calib.post_kill_wait != PostKillWait::None;
+            // client16635_one_tick_less: the next Target phase decides already.
+            // PLANT (regression) chain_rests_two: the new arm still holds him through it.
+            let one_less = self.cfg.calib.dash_chain_end == DashChainEnd::Client16635OneTickLess && !cfg!(clash_plant = "chain_rests_two");
             for id in &ended {
                 if self.ents.is_alive(*id) {
                     let i = id.index as usize;
                     self.ents.target[i] = None;
                     self.ents.target_locked[i] = false;
                     if hold {
-                        self.ents.retarget_wait[i] = 2;
+                        self.ents.retarget_wait[i] = if one_less { 1 } else { 2 };
                     }
                 }
             }
@@ -33372,6 +34760,14 @@ impl BattleState {
         let k = crate::fixed::SUBTILE_PER_MILLITILE;
         let goal = (e.dash_goal[i].x / k, e.dash_goal[i].y / k);
         let mut p = (e.pos[i].x / k, e.pos[i].y / k);
+        // combat.DASH_OFFSET_DECAY = client16635_decays: the offset the move's steps are turned by.
+        let turn = if self.cfg.calib.dash_offset_decays() {
+            let mut con = move16402::Contact { offset: e.avoid_offset[i], ..Default::default() };
+            move16402::decay_offset(&mut con);
+            con.offset
+        } else {
+            0
+        };
         match d.constant_time_ms {
             None => {
                 let Some(t) = e.dash_target[i].filter(|t| e.is_alive(*t)) else {
@@ -33383,7 +34779,7 @@ impl BattleState {
                         }
                         // client16635_half_step_end: the end test after each half-step (`dash_half_step_end`).
                         for _ in 0..2 {
-                            let (q, arrived) = move16402::dash_half_step(p, goal, d.speed / 2);
+                            let (q, arrived) = move16402::dash_half_step_turned(p, goal, d.speed / 2, turn);
                             p = q;
                             if arrived || (self.dash_half_step_end() && dash_short_of_goal(p, goal, d.speed)) {
                                 return true;
@@ -33395,10 +34791,11 @@ impl BattleState {
                 };
                 let ti = t.index as usize;
                 for _ in 0..2 {
-                    let (q, arrived) = move16402::dash_half_step(p, goal, d.speed / 2);
+                    let (q, arrived) = move16402::dash_half_step_turned(p, goal, d.speed / 2, turn);
                     p = q;
                     let at = Vec2::new(p.0 * k, p.1 * k);
-                    if arrived || target::in_attack_range(&self.cfg.calib, at, card.range, e.radius[i], e.pos[ti], e.radius[ti]) {
+                    let short = self.cfg.calib.dash_ends_short_of_goal() && dash_short_of_goal(p, goal, d.speed);
+                    if arrived || short || target::in_attack_range(&self.cfg.calib, at, card.range, e.radius[i], e.pos[ti], e.radius[ti]) {
                         return true;
                     }
                 }
@@ -33461,6 +34858,139 @@ impl BattleState {
         }
     }
 
+    /// What the move pass reads of the tick's targets as its Target phase finds them, before it: every unit's (`Scratch::targets_before`),
+    /// and the ones a hit's stun of the last tick takes there (`Scratch::stun_targets`).
+    fn note_targets(&mut self) {
+        self.scratch.targets_before.clone_from(&self.ents.target);
+        self.scratch.stun_targets.clear();
+        for (i, due) in self.ents.stun_clear_due.iter().enumerate() {
+            if *due && self.ents.alive[i] {
+                self.scratch.stun_targets.push((self.ents.id_of(i), self.ents.target[i]));
+            }
+        }
+    }
+
+    /// WHAT EACH HELD UNIT DOES UNDER ITS HOLD (movement.HELD_FIRST_TICK_ROUTE, movement.BLOCKER_STATES and
+    /// collision.HELD_UNIT_AVOIDANCE's client16635 arms), at the head of the move pass: its state as the hold began, kept to the
+    /// hold's end (`WarpBoard::held_moves`). On the first held tick:
+    ///   - it walks if it walked (it holds a goal) or deploys;
+    ///   - a hit's stun takes its target only now, after its last look round: it attacks if that target stands within its attack range
+    ///     and both radii, or a hit at it is under way, or it waits after a kill; else it walks, its attack over, and plans on this
+    ///     tick to the target a fresh search finds, or its default tower (an area's stun took the target on its own tick: no plan);
+    ///   - a unit whose row has a dash resumes walking once its target is gone: from the second held tick of a hit's stun, from
+    ///     the first of another hold.
+    ///
+    /// PLANT (regression) held_walker_plans_on_release: nobody plans while held.
+    // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CombatGate.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/TargetingVisit.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+    fn held_moves(&mut self) -> Vec<HeldMove> {
+        let mut out = vec![HeldMove::default(); self.ents.capacity()];
+        let calib = &self.cfg.calib;
+        let plans_on = calib.held_first_tick_plans();
+        if !(plans_on || calib.blockers_by_state() || calib.held_unit_avoidance == HeldUnitAvoidance::Client16635WalkersScan) {
+            return out;
+        }
+        let tick = self.tick;
+        let was = std::mem::take(&mut self.warps.held_moves);
+        let mut now: Vec<(EntityId, u32, u8)> = Vec::new();
+        let mut over: Vec<usize> = Vec::new();
+        let ctx = TargetCtx {
+            ents: &self.ents,
+            hash: &self.hash,
+            cards: &self.cfg.cards,
+            arena: &self.cfg.arena,
+            calib: &self.cfg.calib,
+            reading: self.cfg.tower_sight_reading,
+            towers: &self.towers,
+            king_active: self.king_active,
+            tick,
+            doomed: &[],
+            lane_doomed: &self.scratch.lane_doomed,
+            slap_air: &[],
+            upper_air: &[],
+            chase_walked: &[],
+            became_building: &[],
+        };
+        let mut near: Vec<u32> = Vec::new();
+        for (i, m) in out.iter_mut().enumerate() {
+            let e = &self.ents;
+            if !e.alive[i] || e.kind[i] != EntityKind::Troop {
+                continue;
+            }
+            let id = e.id_of(i);
+            let before = was.iter().find(|(w, at, _)| *w == id && at + 1 == tick).map(|w| w.2);
+            if !e.held(&self.cfg.cards.buffs, i, calib.full_stop_buff_is_stun) {
+                // let go by a dead ice cube: in its attack still, for its neighbours
+                m.held = before == Some(HELD_ATTACKS) && self.warps.ice_freed.iter().any(|(f, t)| *f == id && *t + 1 == tick);
+                continue;
+            }
+            m.held = true;
+            // the units a hit's stun has just taken the target of: this is their hold's first tick, whatever held them before
+            let taken = self.scratch.stun_targets.iter().find(|(s, _)| *s == id).map(|(_, t)| t.filter(|t| e.is_alive(*t)));
+            // a hold renewed on a unit the last one left without a target takes nothing: what it did goes on, and it plans nothing
+            // (recorded on client 16.635, twice: a Knight stunned again in his hold kept his heading and route to its end)
+            let renewed = before.is_some() && taken.is_some_and(|t| t.is_none());
+            let taken = if renewed { None } else { taken };
+            let mut what = match before.filter(|_| taken.is_none()) {
+                Some(HELD_ATTACKS) => HELD_ATTACKS,
+                Some(_) => HELD_WALKS,
+                None => {
+                    let card: &CardDef = self.cfg.cards.get(e.card[i]);
+                    let deploying = e.deploy_ms[i] > 0;
+                    let walked = deploying || e.route_goal[i].is_some();
+                    let reaches = |t: EntityId| {
+                        let ti = t.index as usize;
+                        target::in_attack_range(calib, e.pos[i], combat::attack_reach(e, card, i), e.radius[i], e.pos[ti], e.radius[ti])
+                    };
+                    match taken {
+                        Some(_) if deploying => HELD_WALKS,
+                        // its last look round: the target it has, if that stands in its reach or a hit is under way at it; else the
+                        // one a fresh search finds
+                        Some(t) => {
+                            let under_way = calib.attack_holds(e.attack_phase[i]) && card.hit_speed_ms > 0 && e.attack_ms[i] % card.hit_speed_ms > calib.tick_ms;
+                            let mut attacks = e.retarget_wait[i] > 0 || t.is_some_and(|t| reaches(t) || (!walked && under_way));
+                            if !attacks {
+                                m.target = target::scan(&ctx, i, &mut near).or(t);
+                                attacks = m.target.is_some_and(reaches);
+                            }
+                            m.plans = !attacks;
+                            match (attacks, card.dash.is_some() && e.retarget_wait[i] == 0) {
+                                (false, _) => HELD_WALKS,
+                                (true, true) => HELD_RESUMES,
+                                (true, false) => HELD_ATTACKS,
+                            }
+                        }
+                        None => {
+                            let resumes = card.dash.is_some() && e.retarget_wait[i] == 0 && calib.attack_holds(e.attack_phase[i]);
+                            if walked || resumes { HELD_WALKS } else { HELD_ATTACKS }
+                        }
+                    }
+                }
+            };
+            // PLANT (regression) stunned_dasher_masked: a dasher held in her attack never resumes her walk (so never scans).
+            if cfg!(clash_plant = "stunned_dasher_masked") && self.cfg.cards.get(e.card[i]).dash.is_some() && calib.attack_holds(e.attack_phase[i]) {
+                what = HELD_ATTACKS;
+            }
+            m.walks = what == HELD_WALKS;
+            m.plans &= plans_on && !cfg!(clash_plant = "held_walker_plans_on_release");
+            if !plans_on && what == HELD_WALKS && calib.attack_holds(self.ents.attack_phase[i]) && self.ents.route_goal[i].is_none() && self.cfg.cards.get(self.ents.card[i]).dash.is_none() {
+                // without the plan the attack's end is not read either
+                (what, m.walks) = (HELD_ATTACKS, false);
+            }
+            if m.plans && calib.attack_holds(self.ents.attack_phase[i]) {
+                over.push(i);
+            }
+            now.push((id, tick, what));
+        }
+        for i in over {
+            self.ents.attack_phase[i] = AttackPhase::Idle;
+            self.ents.attack_ms[i] = 0;
+            self.ents.target_locked[i] = false;
+        }
+        self.warps.held_moves = now;
+        out
+    }
+
     /// The 16.402 movement update, for every troop (`only` None) or for a first update's fresh
     /// units alone (`first_update`). Those step against the board as the tick's pass left it: the
     /// obstacle set, the grid and the doomed mask are the pass's own and are not rebuilt, and a unit
@@ -33480,8 +35010,22 @@ impl BattleState {
         let mut g = self.scratch.grid16402.take().unwrap_or_else(|| Grid16402::new(&self.cfg.arena, &self.cfg.calib));
         // The grid's refresh key: the two friendly-occluder epochs, the red one mixed with the fused bombs' hash (0 when
         // there are none, so under pathfinding.DEATH_BOMB_OBSTACLE = none the key is the epochs themselves).
-        let grid_key = [self.scratch.occluder_epoch[0], self.scratch.occluder_epoch[1] ^ self.scratch.bomb_key];
-        g.refresh(grid_key, &self.scratch.obstacles[0], &self.scratch.cube_occluders);
+        // pathfinding.OCCLUDER_BODIES = client16635_buildings_table: the listed bodies that are no building join the boxes, and a
+        // building the tick's list does not hold yet stays out (`note_occluder_bodies`). The fused bombs are such bodies: their
+        // boxes come and go with the list, so that the walkers' search finds them new on the tick it is armed.
+        // PLANT (regression) bomb_box_before_the_list: a bomb an ability drops is stamped on that tick already.
+        let from_table = self.cfg.calib.occluders_from_the_table();
+        let by_list = from_table && !cfg!(clash_plant = "bomb_box_before_the_list");
+        let bomb_key = if by_list { 0 } else { self.scratch.bomb_key };
+        let grid_key = [self.scratch.occluder_epoch[0], self.scratch.occluder_epoch[1] ^ bomb_key];
+        if from_table && g.epochs != grid_key {
+            let listed: Vec<Obstacle> =
+                self.scratch.obstacles[0].iter().filter(|o| !self.scratch.unlisted.contains(&o.id) && (!by_list || self.ents.is_alive(o.id))).copied().collect();
+            let boxes: Vec<path16402::Occluder> = self.scratch.cube_occluders.iter().chain(&self.scratch.body_occluders).copied().collect();
+            g.refresh(grid_key, &listed, &boxes);
+        } else if !from_table {
+            g.refresh(grid_key, &self.scratch.obstacles[0], &self.scratch.cube_occluders);
+        }
         let cap = self.ents.capacity();
         // A UNIT IN A SLAP'S FLIGHT (`slap_pass`, the Hero Giant's) is out of this pass, as a knockback's slide is: it takes
         // no contact update of its own and no neighbour meets it. Measured on client 15.535.29 (sp-slap-Knight-*): the
@@ -33613,7 +35157,7 @@ impl BattleState {
         // (parity r80, live13): 36 of 37 Goblin Demolisher switches stood on the switch tick. PLANT (regression)
         // switch_tick_walks: the new arm still walks its lane on the switch tick.
         #[cfg(not(clash_plant = "switch_tick_walks"))]
-        let switch_stand: Vec<bool> = if self.cfg.calib.switch_tick_walk == SwitchTickWalk::Client16402Stands {
+        let switch_stand: Vec<bool> = if matches!(self.cfg.calib.switch_tick_walk, SwitchTickWalk::Client16402Stands | SwitchTickWalk::Client16635CartSteps) {
             (0..cap).map(|i| self.ents.alive[i] && self.scratch.switched_reset.contains(&self.ents.id_of(i))).collect()
         } else {
             vec![false; cap]
@@ -33644,6 +35188,67 @@ impl BattleState {
             }
             v
         };
+        // movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE = client172612006_from_surface_plus_2: nor does it run an avoidance scan.
+        // PLANT (regression) surface_avoidance_at_once: the new arm still scans on the surfacing tick.
+        #[cfg(not(clash_plant = "surface_avoidance_at_once"))]
+        let surface_unscanned = self.cfg.calib.surfacing_scans_late();
+        #[cfg(clash_plant = "surface_avoidance_at_once")]
+        let surface_unscanned = false;
+        // collision.STUNNED_DASHER_AVOIDANCE = client172612006_scans_from_second_held_tick: the units whose dash has no
+        // DashConstantTime that a stun or a freeze holds in their attack, and were so held on the last tick too
+        // (`WarpBoard::dashers_held`); each scans as a held walker does.
+        let dasher_scans: Vec<bool> = {
+            let mut v = vec![false; cap];
+            // (collision.HELD_UNIT_AVOIDANCE = client16635_walkers_scan holds the rule for every held unit: `held_moves`)
+            if self.cfg.calib.stunned_dasher_avoidance == StunnedDasherAvoidance::Client172612006ScansFromSecondHeldTick
+                && self.cfg.calib.held_unit_avoidance != HeldUnitAvoidance::Client16635WalkersScan
+            {
+                let was = std::mem::take(&mut self.warps.dashers_held);
+                for (i, scans) in v.iter_mut().enumerate() {
+                    let e = &self.ents;
+                    let held = e.alive[i]
+                        && self.cfg.cards.get(e.card[i]).dash.as_ref().is_some_and(|d| d.constant_time_ms.is_none())
+                        && e.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun)
+                        && e.knock_ms[i] == 0
+                        && e.hooked_by[i].is_none()
+                        && (self.cfg.calib.attack_holds(e.attack_phase[i]) || e.retarget_wait[i] > 0);
+                    if held {
+                        let id = e.id_of(i);
+                        // PLANT (regression) stunned_dasher_masked: the new arm still leaves her out of the scan.
+                        #[cfg(not(clash_plant = "stunned_dasher_masked"))]
+                        {
+                            *scans = was.iter().any(|(w, at)| *w == id && at + 1 == tick_now);
+                        }
+                        let _ = (&was, &scans);
+                        self.warps.dashers_held.push((id, tick_now));
+                    }
+                }
+            }
+            v
+        };
+        // pathfinding.PLAN_ON_NEW_TARGET = client16635_at_the_take: the units whose target this tick's Target phase changed, or took
+        // without another, and the routes planned in an attack.
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/ReferenceSetter.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // PLANT (regression) take_keeps_old_route: the new arm still plans in the move pass alone.
+        let take_plans = only.is_none() && self.cfg.calib.plans_at_the_take() && !cfg!(clash_plant = "take_keeps_old_route");
+        let fresh_target = |e: &Entities, before: &[Option<EntityId>], i: usize| take_plans && before.get(i).is_some_and(|b| *b != e.target[i]);
+        let mut attack_routes = std::mem::take(&mut self.warps.attack_routes);
+        attack_routes.retain(|r| self.ents.is_alive(r.id) && !self.ents.push_active[r.id.index as usize]);
+        // What each held unit does under its hold (`held_moves`); a first update's fresh units are held by nothing.
+        let held_moves: Vec<HeldMove> = if only.is_none() { self.held_moves() } else { vec![HeldMove::default(); cap] };
+        // collision.HELD_UNIT_AVOIDANCE = client16635_walkers_scan: read off that alone.
+        let walkers_scan = self.cfg.calib.held_unit_avoidance == HeldUnitAvoidance::Client16635WalkersScan;
+        // movement.BLOCKER_STATES = client16635_held_and_fired_too: a held unit's heading counts by what the hold caught it in; a
+        // LoadFirstHit unit's does not on the tick of its shot, nor while it loads with its target in reach; and a Fisherman
+        // whose hook drags a unit is an obstacle without motion.
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/AvoidanceHandler.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // PLANT (regression) frozen_attacker_faces: the new arm still passes over a unit frozen in its attack that faces the walker's way.
+        let by_state = self.cfg.calib.blockers_by_state();
+        let pulling: Vec<EntityId> = if by_state { self.ents.hooked_by.iter().flatten().copied().collect() } else { Vec::new() };
+        // movement.AVOIDANCE_GATE = client16635_by_state: a unit winding up its dash scans nobody (`windup_masked`, below).
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/MovementGates.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // PLANT (regression) windup_steers: the new arm's still does.
+        let windup_gate = self.cfg.calib.windup_scans_nobody() && !cfg!(clash_plant = "windup_steers");
         // spells.DEPLOY_AREA_BIRTH_CONTACT = client16402_unpushed_creation_tick: this tick's deploy-area characters
         // (`Scratch::area_born`) run no separation scan of their own; each stays a body.
         let area_born: Vec<bool> = {
@@ -33655,6 +35260,11 @@ impl BattleState {
             }
             v
         };
+        // spells.DEPLOY_AREA_BIRTH_CONTACT = client16635_waiting_static: on that tick each is also an obstacle without motion to
+        // every avoidance scan and to the neighbour index, and runs none of its own.
+        // PLANT (regression) landing_wizard_is_a_mover: the new arm's scans still meet it as a unit that faces a way.
+        let area_waits = self.cfg.calib.area_character_waits();
+        let area_static = area_waits && !cfg!(clash_plant = "landing_wizard_is_a_mover");
         // Measured on client 16.402 (parity r74): the attacking prince moved on 3 of 282 hold ticks; the engine pushed him on 35
         // of 67. PLANT (regression) press_attacking_pushed: the new arm still scans him while he attacks.
         #[cfg(not(clash_plant = "press_attacking_pushed"))]
@@ -34074,6 +35684,34 @@ impl BattleState {
                 (live && self.ents.buffs_of(buffs, i).any(|b| b.no_pushed_by_ally), live && self.ents.buffs_of(buffs, i).any(|b| b.no_pushed_by_enemy))
             })
             .collect();
+        // status.NO_PUSH_TAG_END = client16635_tick_longer: and one whose buff was still on at the last move pass (`WarpBoard::push_tags`).
+        // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/CharacterEntity.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // PLANT (regression) no_push_ends_with_buff: the new arm's tags end with the buff.
+        let no_ally = if self.cfg.calib.push_tags_outlast() && !cfg!(clash_plant = "no_push_ends_with_buff") {
+            let (mut tags, tick) = (no_ally, self.tick);
+            if only.is_none() {
+                self.warps.push_tags.retain(|t| t.1 + 1 == tick && self.ents.is_alive(t.0));
+                let last = std::mem::take(&mut self.warps.push_tags);
+                // A buff row of the card table carries one of the two tags and outlasts its buff; the engine's own rows that stand
+                // for an ability's NO_MOVE tags carry both (the Monk's stay, a root) and end with it: recorded on client 16.635,
+                // the Monk is first pushed on the tick after his stay, as under the old arm.
+                let buffs = &self.cfg.cards.buffs;
+                for (i, _) in tags.iter().enumerate().filter(|(_, t)| t.0 || t.1) {
+                    let rows = self.ents.buffs_of(buffs, i).filter(|b| !(b.no_pushed_by_ally && b.no_pushed_by_enemy));
+                    let (ally, enemy) = rows.fold((false, false), |(a, e), b| (a || b.no_pushed_by_ally, e || b.no_pushed_by_enemy));
+                    if ally || enemy {
+                        self.warps.push_tags.push((self.ents.id_of(i), tick, ally, enemy));
+                    }
+                }
+                for (id, _, ally, enemy) in last {
+                    let t = &mut tags[id.index as usize];
+                    (t.0, t.1) = (t.0 || ally, t.1 || enemy);
+                }
+            }
+            tags
+        } else {
+            no_ally
+        };
         // THE EVO GOBLIN CAGES' FREED CAPTIVES still in their release hold this tick (EvoBoard `freed`; the rest dropped).
         // AN EVO GOBLIN DRILL GOING UNDER (card.rs `DrillDef`): its DISABLE_PHYSICAL_INTERACTIONS_WITH_OBJECTS for HideTime from
         // the tick it went under; no unit meets its body. Measured on client 15.535.29 (sp-f4-drill-s0): its hide's Goblins
@@ -34204,11 +35842,15 @@ impl BattleState {
         // soldier 176 off with the General out of its scan).
         let mut tag_off = vec![false; self.ents.capacity()];
         #[cfg(not(clash_plant = "obstacle_tag_unread"))]
-        if self.cfg.calib.avoidance_obstacle_tag == AvoidanceObstacleTag::Client15535UnpushedObstacle {
+        if matches!(self.cfg.calib.avoidance_obstacle_tag, AvoidanceObstacleTag::Client15535UnpushedObstacle | AvoidanceObstacleTag::Client16635NoScans) {
             for i in self.ents.live_indices() {
                 tag_off[i] = self.cfg.cards.get(self.ents.card[i]).avoidance_as_obstacle;
             }
         }
+        // movement.AVOIDANCE_OBSTACLE_TAG = client16635_no_scans: nor does it run an avoidance scan.
+        // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/AvoidanceHandler.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+        // PLANT (regression) general_steers: the new arm's carrier still turns round what stands in its way.
+        let tag_scans_nobody = self.cfg.calib.avoidance_obstacle_tag == AvoidanceObstacleTag::Client16635NoScans && !cfg!(clash_plant = "general_steers");
         #[cfg(not(clash_plant = "obstacle_tag_pushes_nothing"))]
         let tag_hidden = vec![false; self.ents.capacity()];
         #[cfg(clash_plant = "obstacle_tag_pushes_nothing")]
@@ -34479,6 +36121,15 @@ impl BattleState {
             let lane_body = |i: usize| lane_firsts.contains(&i);
             // movement.GROUNDED_FLIER_BODY = client16635_ground_body: a caught flier is a ground body (`grounded_fliers_walk_the_ground`).
             let ground_fliers = self.grounded_fliers_walk_the_ground();
+            let loads_at_its_target = |i: usize| {
+                let card: &CardDef = self.cfg.cards.get(e.card[i]);
+                card.load_first_hit
+                    && e.target[i].filter(|t| e.is_alive(*t)).is_some_and(|t| {
+                        let ti = t.index as usize;
+                        e.attack_load_ms[i] >= card.load_time_ms
+                            || (!push_active[i] && target::in_attack_range(calib, e.pos[i], card.range, e.radius[i], e.pos[ti], e.radius[ti]))
+                    })
+            };
             let mut bodies: Vec<move16402::Body> = (0..cap)
                 .map(|i| {
                     let alive = e.alive[i];
@@ -34538,8 +36189,11 @@ impl BattleState {
                         // blocker, whatever DEPLOYING_HEADING says of a deploying one.
                         // A unit serving its post-kill wait is in state 2 through the wait's last tick too, where the
                         // engine's phase reads Idle (`serves_no_wait`).
-                        heading_counts: e.attack_phase[i] == AttackPhase::Idle
-                            && serves_no_wait(e, i)
+                        heading_counts: (if by_state && held_moves[i].held {
+                            held_moves[i].walks || cfg!(clash_plant = "frozen_attacker_faces")
+                        } else {
+                            e.attack_phase[i] == AttackPhase::Idle && serves_no_wait(e, i) && !(by_state && loads_at_its_target(i))
+                        })
                             && (e.deploy_ms[i] == 0 || calib.deploying_heading == DeployingHeading::Kept)
                             && !(calib.waiting_heading == WaitingHeading::Zeroed && calib.formation_stagger_wait.waits() && e.stagger_ms[i] > 0)
                             && !cast_heading_off[i]
@@ -34553,7 +36207,9 @@ impl BattleState {
                             // a deflecting Monk is a static obstacle to every avoidance scan (`deflect_off`), and so
                             // is a carrier of the AVOIDANCE_AS_OBSTACLE tag (`tag_off`)
                             || deflect_off[i]
-                            || tag_off[i],
+                            || tag_off[i]
+                            || (area_static && area_born[i])
+                            || (!pulling.is_empty() && alive && pulling.contains(&e.id_of(i))),
                         group_walker: false,
                         // creation order breaks a tie inside one group (`move16402::Index::query`): a slot is
                         // reused, a creation order is not
@@ -34567,7 +36223,21 @@ impl BattleState {
             // arena.json marks LANE_LEFT, LANE_RIGHT, NO_DEPLOY and WATER, and none of
             // them blocks a unit from STANDING where it already is; only the water bit is
             // tested here (knockback.WATER_RESOLUTION not_modelled)
-            let blocked_mask: u8 = 0;
+            // knockback.RELOCATION = client16635_one_routine: the cells no card may be put down on are none a knocked unit stands on.
+            // PLANT (regression) pushback_end_unclamped: the new arm still tests water alone.
+            let one_routine = calib.one_relocation();
+            let blocked_mask: u8 = if one_routine && !cfg!(clash_plant = "pushback_end_unclamped") { arena.bit_no_deploy } else { 0 };
+            // Where a dash that ends on `p` (native) leaves its ground unit.
+            // PLANT (regression) dash_water_straight: the new arm still takes the nearest point by straight distance.
+            let dash_lands = |p: (i32, i32), team: Team| -> (i32, i32) {
+                let at = Vec2::new(p.0 * K, p.1 * K);
+                let q = if one_routine && !cfg!(clash_plant = "dash_water_straight") {
+                    if arena.on_water_cell(at) { arena.relocated(at) } else { at }
+                } else {
+                    arena.nearest_land_grid(at, team).unwrap_or(at)
+                };
+                (q.x / K, q.y / K)
+            };
             let mut scratch: Vec<usize> = Vec::new();
             // THE UPDATE ORDER IS CREATION ORDER: on every frame pair of the live
             // corpus the units move in the order they were spawned (calibration
@@ -34615,6 +36285,15 @@ impl BattleState {
                         b.alive = false;
                     }
                 }
+                // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the neighbour index is the tick's own, each unit's place
+                // in it fixed as the tick began (`start_point`), whatever the walk did since; the geometry reads where they are.
+                if calib.births_meet_hit_order() || (self.scratch.dead_cut == Some(u32::MAX) && calib.spectrals_meet_the_dead()) {
+                    for (j, b) in bodies.iter_mut().enumerate() {
+                        if let Some(p) = self.start_point(j) {
+                            (b.start_x, b.start_y) = (p.x / K, p.y / K);
+                        }
+                    }
+                }
                 if sees_dying {
                     let from = bodies.len();
                     bodies.extend_from_slice(dying);
@@ -34654,20 +36333,54 @@ impl BattleState {
                     });
                 }
             }
+            // collision.ALIGNED_STATIC_PUSH = client16635_copied: a Hero Tombstone's dummy, no unit of the engine's, stands on its
+            // tomb's point (`StillKind::TombDummy`): met by no scan, in line with whatever the tomb pushes.
+            // PLANT (regression) tomb_dummy_out_of_line: it is no second body.
+            #[cfg(not(clash_plant = "tomb_dummy_out_of_line"))]
+            if calib.aligned_static_push_copied() {
+                for b in self.warps.still_bodies.iter().filter(|b| b.kind == StillKind::TombDummy && b.r > 0) {
+                    let (x, y) = b.at;
+                    bodies.push(move16402::Body {
+                        x,
+                        y,
+                        start_x: x,
+                        start_y: y,
+                        side: b.team as u8,
+                        r: b.r,
+                        mass: 0,
+                        air: false,
+                        mover: false,
+                        alive: false,
+                        collidable: false,
+                        offset: 0,
+                        dir: (0, 0),
+                        heading_counts: false,
+                        avoid_static: false,
+                        group_walker: false,
+                        seq: u32::MAX,
+                        separation_only: false,
+                    });
+                }
+            }
             // movement.DEATH_BOMB_AVOIDANCE = client15535_static_blocker: each death bomb on its fuse (the spell list's, as
             // `build_obstacles` reads them) joins the board as a static blocker of its row's CollisionRadius where it lies:
             // collidable, not alive, so the avoidance scan meets it and the separation scan does not. It is put on the
             // list in its parent's Reap, so the pass of the death tick does not meet it, and the blast takes it off.
             // PLANT (regression) death_bomb_unavoided: the new arm's movers still walk through a fused bomb.
             #[cfg(not(clash_plant = "death_bomb_unavoided"))]
-            let bomb_blocks = calib.death_bomb_avoidance == DeathBombAvoidance::Client15535StaticBlocker;
+            let bomb_blocks = calib.death_bomb_avoidance != DeathBombAvoidance::None;
             #[cfg(clash_plant = "death_bomb_unavoided")]
             let bomb_blocks = false;
+            // client16635_body_mass_5: the separation scan meets it too, as a building of its radius; one an action dropped on
+            // this tick (untagged yet: `tag_for_readers`) joins on the next.
+            // PLANT (regression) bomb_pushes_nobody: the new arm's bomb is still met by the avoidance scan alone.
+            let by_mass = calib.death_bomb_avoidance == DeathBombAvoidance::Client16635BodyMass5;
+            let bomb_pushes = by_mass && !cfg!(clash_plant = "bomb_pushes_nobody");
             if bomb_blocks {
                 for sp in self.spells.iter() {
                     let spell::SpellMotion::Flight { pos, delay_ms, .. } = sp.motion else { continue };
                     let c = self.cfg.cards.get(sp.card);
-                    if delay_ms <= 0 || c.death_bomb_fuse_ms().is_none() || c.collision_radius <= 0 {
+                    if delay_ms <= 0 || c.death_bomb_fuse_ms().is_none() || c.collision_radius <= 0 || (by_mass && sp.uid == 0) {
                         continue;
                     }
                     let (x, y) = (pos.x / K, pos.y / K);
@@ -34678,10 +36391,10 @@ impl BattleState {
                         start_y: y,
                         side: sp.team as u8,
                         r: c.collision_radius / K,
-                        mass: 0,
+                        mass: move16402::loaded_mass(0, c.collision_radius / K),
                         air: false,
                         mover: false,
-                        alive: false,
+                        alive: bomb_pushes,
                         collidable: true,
                         offset: 0,
                         dir: (0, 0),
@@ -34701,7 +36414,7 @@ impl BattleState {
             // The units updated after it meet its body there, dying or not.
             // PLANT (regression) creation_knock_body_unmoved: the new arm's body stays where it stood.
             #[cfg(not(clash_plant = "creation_knock_body_unmoved"))]
-            let knocked_bodies: Vec<(usize, (i32, i32))> = if calib.creation_knock_body == CreationKnockBody::Client172612006KnockedPoint {
+            let knocked_bodies: Vec<(usize, (i32, i32))> = if calib.knocked_bodies_move() {
                 self.effects
                     .knocks
                     .iter()
@@ -34726,10 +36439,48 @@ impl BattleState {
             #[cfg(clash_plant = "creation_knock_body_unmoved")]
             let knocked_bodies: Vec<(usize, (i32, i32))> = Vec::new();
             let mut updated: Option<(usize, (i32, i32))> = None;
+            // targeting.EVO_SPEAR_LATCH = client16635_5000_latched: the reach a unit walks to, its card's Range, or the throw's
+            // while an Evo Elite Barbarian's entry is the throw (combat.rs `attack_reach`).
+            // PLANT (regression) spear_route_to_melee: he walks to his melee reach with the spear raised.
+            #[cfg(not(clash_plant = "spear_route_to_melee"))]
+            let spears = calib.spear_latches();
+            #[cfg(clash_plant = "spear_route_to_melee")]
+            let spears = false;
+            let aligned = calib.aligned_static_push_copied();
+            let each_drops = calib.each_obstacle_drops();
+            let reach_of = |i: usize, card: &CardDef| match card.evo.as_ref().and_then(|v| v.spear) {
+                Some(sp) if spears && e.attack_seq[i] == 1 => sp.max,
+                _ => card.range,
+            };
+            // combat.DASH_OFFSET_DECAY = client16635_decays: a dasher's running offset, 10 nearer 0, which its steps are turned by.
+            // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/move/RouteFollower.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
+            // PLANT (regression) dash_holds_offset: the new arm still holds it.
+            // combat.DASH_CHAIN_AIM = client16635_moved_point.
+            // PLANT (regression) chain_aims_at_unmoved: the new arm still aims at his own turn.
+            // combat.DASH_MIN_RANGE_TEST = client16635_every_tick.
+            // PLANT (regression) dash_min_range_once: the new arm still asks it at first sight alone.
+            let min_every_tick = calib.dash_min_range_every_tick() && !cfg!(clash_plant = "dash_min_range_once");
+            // combat.DASH_GOAL_END = client16635_less_than_a_step.
+            // PLANT (regression) dash_runs_onto_goal: the new arm still takes the part step.
+            let short_ends = calib.dash_ends_short_of_goal() && !cfg!(clash_plant = "dash_runs_onto_goal");
+            let late_aims = calib.dash_chain_aim == DashChainAim::Client16635MovedPoint && !cfg!(clash_plant = "chain_aims_at_unmoved");
+            let dash_decays = calib.dash_offset_decays() && !cfg!(clash_plant = "dash_holds_offset");
+            let run_down = |offset: &mut i32, body: &mut move16402::Body| -> i32 {
+                if !dash_decays {
+                    return 0;
+                }
+                let mut con = move16402::Contact { acc: (0, 0), count: 0, offset: *offset, uncapped: false };
+                move16402::decay_offset(&mut con);
+                (*offset, body.offset) = (con.offset, con.offset);
+                con.offset
+            };
             for i in order {
                 // the knocked victim updated last: the units after it meet it on its knocked point
                 if let Some((v, p)) = updated.take() {
                     (bodies[v].x, bodies[v].y) = p;
+                    // The knock ended its attack, so its heading counts again: it turns no walker that goes its way.
+                    // PLANT (regression) knocked_body_still_attacks: it is an obstacle to every walker, as an attacking unit is.
+                    bodies[v].heading_counts |= !cfg!(clash_plant = "knocked_body_still_attacks");
                 }
                 updated = knocked_bodies.iter().find(|k| k.0 == i).copied();
                 if updated.is_some() && drops_doomed && doomed.get(i).copied().unwrap_or(false) {
@@ -34828,11 +36579,11 @@ impl BattleState {
                             let gated = !on_release;
                             #[cfg(clash_plant = "ladder_release_reach_gated")]
                             let gated = true;
-                            if let Some(k) = slot.filter(|_| !(gated && target::in_attack_range(calib, e.pos[i], card.range, own, e.pos[gi], e.radius[gi]))) {
+                            if let Some(k) = slot.filter(|_| !(gated && target::in_attack_range(calib, e.pos[i], reach_of(i, card), own, e.pos[gi], e.radius[gi]))) {
                                 ladder_asks[k].1 = Some(gid);
                                 ladder_asks[k].2 = false;
                             }
-                            if !(gated && target::in_attack_range(calib, e.pos[i], card.range, own, e.pos[gi], e.radius[gi])) {
+                            if !(gated && target::in_attack_range(calib, e.pos[i], reach_of(i, card), own, e.pos[gi], e.radius[gi])) {
                                 let actor = (bodies[i].x, bodies[i].y);
                                 let target = if calib.goal_target_position == GoalTargetPosition::CreationOrder { (bodies[gi].x, bodies[gi].y) } else { (e.pos[gi].x / K, e.pos[gi].y / K) };
                                 let goal_cell = path16402::choose_goal_cell(
@@ -34840,8 +36591,8 @@ impl BattleState {
                                     &g.occ_cur,
                                     actor,
                                     target,
-                                    (card.range + walk_own) / K,
-                                    path2026::avoid_buildings16402(e.flying[gi]),
+                                    (reach_of(i, card) + walk_own) / K,
+                                    calib.goal_avoids_boxes(e.flying[gi]),
                                     g.costs.building,
                                     true,
                                 );
@@ -34882,12 +36633,15 @@ impl BattleState {
                         // NO_CHECKCOLLISIONS tag is not modelled: no card here carries it)
                         if !tag_off[i] {
                             move16402::separation_scan_with(&index, &bodies, i, &mut con, &mut scratch, no_ally[i]);
+                            if aligned {
+                                move16402::align_static_push(&index, &bodies, i, &mut con, &mut scratch, no_ally[i]);
+                            }
                         }
                         // a GROUND unit standing on a blocked or water cell is put on
                         // the nearest land first (knockback.WATER_RESOLUTION =
                         // eject_to_nearest_land)
                         let (x, y) = (bodies[i].x, bodies[i].y);
-                        if !flying && move16402::blocked_or_water(x, y, arena.cols, arena.rows, arena.bit_water, blocked_mask, cell_bits) {
+                        if !flying && !(one_routine && self.cfg.cards.get(e.card[i]).hovering) && move16402::blocked_or_water(x, y, arena.cols, arena.rows, arena.bit_water, blocked_mask, cell_bits) {
                             let (nx, ny) = move16402::nearest_land(x, y, arena.cols, arena.rows, is_water);
                             bodies[i].x = nx;
                             bodies[i].y = ny;
@@ -34916,7 +36670,10 @@ impl BattleState {
                     push_active[i] = rem >= 0;
                     // knockback.LADDER_END_ROUTE = client16402_dropped: the path is dropped the tick the ladder ends, and the
                     // replan gate finds it empty next tick.
-                    if rem < 0 {
+                    // movement.PUSHED_JUMP_GOAL = client172612006_landing_cell: but for a leap's landing cell.
+                    // PLANT (regression) pushed_jumper_seeks_target: the new arm's jumper loses it too.
+                    let keeps = jumping[i] && calib.pushed_jumper_keeps_landing() && !cfg!(clash_plant = "pushed_jumper_seeks_target");
+                    if rem < 0 && !keeps {
                         routes[i].clear();
                         goals[i] = None;
                         segs[i] = Vec2::default();
@@ -34977,7 +36734,7 @@ impl BattleState {
                         if let Some(gid) = e.target[i].filter(|t| e.is_alive(*t)).or_else(|| target::default_tower(&ctx, i)) {
                             let gi = gid.index as usize;
                             let walk_own = target::walking_own_radius(calib, card, e.radius[i]);
-                            if !target::in_attack_range(calib, e.pos[i], card.range, walk_own, e.pos[gi], e.radius[gi]) {
+                            if !target::in_attack_range(calib, e.pos[i], reach_of(i, card), walk_own, e.pos[gi], e.radius[gi]) {
                                 // spawner.DEATH_SLIDE_TARGET = client16635_decides_while_sliding: only the first plan, on the first slide
                                 // tick, is made from the death point; a re-plan mid-slide starts from the member's own point.
                                 let first = ctx.tick <= e.spawn_tick[i] + 1 || calib.death_slide_target != DeathSlideTarget::Client16635DecidesWhileSliding;
@@ -34988,8 +36745,8 @@ impl BattleState {
                                     &g.occ_cur,
                                     actor,
                                     target,
-                                    (card.range + walk_own) / K,
-                                    path2026::avoid_buildings16402(e.flying[gi]),
+                                    (reach_of(i, card) + walk_own) / K,
+                                    calib.goal_avoids_boxes(e.flying[gi]),
                                     g.costs.building,
                                     true,
                                 );
@@ -35026,6 +36783,9 @@ impl BattleState {
                     let mut con = move16402::Contact { acc: (0, 0), count: 0, offset: offsets[i], uncapped: false };
                     if !tag_off[i] {
                         move16402::separation_scan_with(&index, &bodies, i, &mut con, &mut scratch, no_ally[i]);
+                        if aligned {
+                            move16402::align_static_push(&index, &bodies, i, &mut con, &mut scratch, no_ally[i]);
+                        }
                     }
                     let c = slide_c[i];
                     // spawner.DEATH_SLIDE_AIM: the shipped fixed_end_point steps toward the end point fixed at birth
@@ -35099,7 +36859,8 @@ impl BattleState {
                 // unit is out of the pass entirely. An attacking one does not WALK, and
                 // under the measured arm the contact scans still reach it -- the same
                 // scans this pass already runs for a unit that is merely in range.
-                let phase_hold = calib.attack_holds(e.attack_phase[i]) || e.retarget_wait[i] > 0 || uppercut_stand[i];
+                // (a unit a hold caught on its walk, or let go of its attack, is no attacker: `held_moves`)
+                let phase_hold = (calib.attack_holds(e.attack_phase[i]) || e.retarget_wait[i] > 0 || uppercut_stand[i]) && !held_moves[i].walks;
                 // A unit a hook is dragging (combat.SPECIAL_HOOK) is out of the pass like a slide:
                 // the Move phase steps it (`step_hook_drags`).
                 let frozen = e.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun) || e.knock_ms[i] > 0 || e.hooked_by[i].is_some() || pulled[i].arc_alone || pulled[i].stands;
@@ -35192,12 +36953,21 @@ impl BattleState {
                 // status.ICE_RELEASE_WALK = client16635_route_kept: on its let-go tick a unit has no goal and asks for no path; it
                 // walks the route it held (its next waypoint) or stands with none (the route is kept, not cleared); a flier with a
                 // route keeps the engine's walk unless the arm is client16635_route_kept_fliers_too.
-                let letgo = letgo_kept[i] && (!e.flying[i] || routes[i].is_empty() || fliers_kept);
-                let goal_id = if switch_stand[i] || letgo { None } else { e.target[i].filter(|t| e.is_alive(*t)).or_else(|| target::default_tower(&ctx, i)) };
+                // (so does a Hero Valkyrie whose chain's target has died: `Scratch::spin_coasts`)
+                let letgo = (letgo_kept[i] && (!e.flying[i] || routes[i].is_empty() || fliers_kept)) || self.scratch.spin_coasts.contains(&i);
+                let goal_id = if held_moves[i].plans {
+                    // movement.HELD_FIRST_TICK_ROUTE = client16635_plans: the target the stun has just taken
+                    held_moves[i].target.or_else(|| target::default_tower(&ctx, i))
+                } else if switch_stand[i] || letgo {
+                    None
+                } else { e.target[i].filter(|t| e.is_alive(*t)).or_else(|| target::default_tower(&ctx, i))
+                };
                 // pathfinding.ICE_CUBE_REPLAN = client16635_occluder_box: a cube arms no flier's replan (its side's fliers
                 // kept their segment through every cube's coming and going, 0 of 142), so a flier reads the epoch with
                 // the cubes' share (`Scratch::cube_key`) taken out.
                 let epoch = self.scratch.occluder_epoch[team as usize] ^ if e.flying[i] { self.scratch.cube_key[team as usize] } else { 0 };
+                // pathfinding.OCCLUDER_BODIES = client16635_buildings_table: no body arms a flier's replan.
+                let epoch = if from_table && e.flying[i] { planned[i] } else { epoch };
                 let actor = (bodies[i].x, bodies[i].y);
                 let node_centre = |p: Vec2| (p.x / K, p.y / K);
                 // ---- THE WARP (card.rs `WarpDef`, the Hero Mega Minion's): one step a tick, the run's, toward the
@@ -35221,7 +36991,7 @@ impl BattleState {
                             actor,
                             at,
                             (card.range + target::walking_own_radius(calib, card, e.radius[i])) / K,
-                            path2026::avoid_buildings16402(e.flying[gi]) && !(e.flying[i] && calib.flyer_goal_buildings == FlyerGoalBuildings::NotDemoted),
+                            calib.goal_avoids_boxes(e.flying[gi]) && !(e.flying[i] && calib.flyer_goal_buildings == FlyerGoalBuildings::NotDemoted),
                             g.costs.building,
                             !(e.flying[i] && calib.flyer_goal_water == FlyerGoalWater::NotDemoted),
                         );
@@ -35377,8 +37147,10 @@ impl BattleState {
                 // on a later one (its Poise) (`dash_goal_native`, the dash entry's cell), on this pass's positions, held to
                 // the landing. Client 15.535.29 (gk_aim_goal_census.py): 13 of 15 first dashes and 15 of 15 later ones;
                 // the walk's goal search (`choose_goal_cell`) names 10 of 30, whatever its reach or water rule.
-                if calib.dash_chain_aim == DashChainAim::Client15535GoalCell {
+                if matches!(calib.dash_chain_aim, DashChainAim::Client15535GoalCell | DashChainAim::Client16635MovedPoint) {
                     match chain_at[i] {
+                        // client16635_moved_point: a later dash's, once every unit has moved (after the loop)
+                        Some((ChainPhase::Poise, Some(_), _)) if late_aims => {}
                         Some((ph, Some(t), _)) if e.is_alive(t) && (matches!(ph, ChainPhase::Aim | ChainPhase::Poise) || (ph == ChainPhase::Dash && chain_aim[i].is_none())) => {
                             let ti = t.index as usize;
                             let rr = if ph == ChainPhase::Poise { e.radius[i] } else { e.radius[i] + e.radius[ti] };
@@ -35392,7 +37164,10 @@ impl BattleState {
                 match chain_at[i] {
                     Some((ChainPhase::Dash, Some(t), speed)) if e.is_alive(t) => {
                         let ti = t.index as usize;
+                        let dash_offset = run_down(&mut offsets[i], &mut bodies[i]);
                         let mut p = actor;
+                        // where the hop itself ended, before it was put on land
+                        let mut flown = actor;
                         let mut left = speed;
                         let mut landed = false;
                         while left > 0 {
@@ -35404,7 +37179,7 @@ impl BattleState {
                             let aim = chain_aim[i].map_or(tp, |a| (a.x / K, a.y / K));
                             #[cfg(clash_plant = "dash_aims_target_centre")]
                             let aim = tp;
-                            let (q, _) = move16402::dash_half_step(p, aim, len);
+                            let (q, _) = move16402::dash_half_step_turned(p, aim, len, dash_offset);
                             p = q;
                             left -= len;
                             #[cfg(not(clash_plant = "chain_whole_step"))]
@@ -35424,13 +37199,14 @@ impl BattleState {
                         // -delay40-s0 t225, a step ending on land, kept).
                         #[cfg(not(clash_plant = "chain_hop_ends_on_water"))]
                         if (landed || chain_target_doomed[i]) && !e.flying[i] {
-                            if let Some(q) = self.cfg.arena.nearest_land_grid(Vec2::new(p.0 * K, p.1 * K), e.team[i]) {
-                                p = (q.x / K, q.y / K);
-                            }
+                            flown = p;
+                            p = dash_lands(p, e.team[i]);
                         }
                         #[cfg(clash_plant = "chain_hop_ends_on_water")]
-                        let _ = (landed, &chain_target_doomed); // PLANT (regression): the hop's end stays over the water.
-                        let mut v = (p.0 - actor.0, p.1 - actor.1);
+                        let _ = (landed, &chain_target_doomed, &mut flown); // PLANT (regression): the hop's end stays over the water.
+                        // (knockback.RELOCATION = client16635_one_routine: the heading of the hop, not of where it was put)
+                        let end = if one_routine && flown != actor { flown } else { p };
+                        let mut v = (end.0 - actor.0, end.1 - actor.1);
                         if move16402::normalize_to(&mut v, 256) != 0 {
                             facing[i] = Vec2::new(v.0, v.1);
                             bodies[i].dir = v;
@@ -35515,7 +37291,7 @@ impl BattleState {
                                         stand_began = true;
                                     }
                                 }
-                            } else if !dash_blocked[i] && within && !held {
+                            } else if (if min_every_tick { d2(ti) >= near * near } else { !dash_blocked[i] }) && within && !held {
                                 dash_state[i] = DashState::Standing;
                                 dash_mark[i] = self.tick + ((d.cooldown_ms / tk).max(1) - 1) as u32;
                                 if stand_scaled {
@@ -35580,6 +37356,7 @@ impl BattleState {
                         #[cfg(clash_plant = "dash_first_tick_moves")]
                         let still = false; // PLANT: the Bandit moves on its entry tick.
                         if still {
+                            run_down(&mut offsets[i], &mut bodies[i]);
                             walk_step[i] = 0;
                             continue;
                         }
@@ -35617,6 +37394,7 @@ impl BattleState {
                         // combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: after the push, straight at the target while it is out
                         // of Range, standing while it is in it (or gone: not measured).
                         let thrown = dash_goal[i] == JUMP_KNOCKED_GOAL;
+                        let dash_offset = run_down(&mut offsets[i], &mut bodies[i]);
                         let goal = if thrown {
                             match live(dash_target[i]).map(|t| t.index as usize) {
                                 Some(ti) if !target::in_attack_range(calib, e.pos[i], card.range, e.radius[i], e.pos[ti], e.radius[ti]) => (e.pos[ti].x / K, e.pos[ti].y / K),
@@ -35654,7 +37432,7 @@ impl BattleState {
                                     // client16635_half_step_end: it ends on the first half-step that leaves its goal
                                     // less than a whole step off (a last tick that began 500 to 749 off moves 250).
                                     for _ in 0..2 {
-                                        let (q, arrived) = move16402::dash_half_step(p, goal, d.speed / 2);
+                                        let (q, arrived) = move16402::dash_half_step_turned(p, goal, d.speed / 2, dash_offset);
                                         p = q;
                                         if arrived || (half_end && dash_short_of_goal(p, goal, d.speed)) {
                                             ended = true;
@@ -35682,7 +37460,7 @@ impl BattleState {
                                     let pass_point = false;
                                     let tp = if pass_point { Vec2::new(bodies[ti].x * K, bodies[ti].y * K) } else { e.pos[ti] };
                                     for _ in 0..parts {
-                                        let (q, arrived) = move16402::dash_half_step(p, goal, len);
+                                        let (q, arrived) = move16402::dash_half_step_turned(p, goal, len, dash_offset);
                                         p = q;
                                         let at = Vec2::new(p.0 * K, p.1 * K);
                                         if target::in_attack_range(calib, at, card.range, e.radius[i], tp, e.radius[ti]) {
@@ -35690,7 +37468,10 @@ impl BattleState {
                                             ended = true;
                                             break;
                                         }
-                                        if arrived {
+                                        if arrived || (short_ends && dash_short_of_goal(p, goal, d.speed)) {
+                                            if short_ends && target::in_attack_range(calib, at, card.range + DASH_HIT_EXTENSION * K, e.radius[i], tp, e.radius[ti]) {
+                                                dash_blows.push((i, Some(t), at));
+                                            }
                                             ended = true;
                                             break;
                                         }
@@ -35700,7 +37481,7 @@ impl BattleState {
                             Some(ct) => {
                                 // The arrival step ends the jump's motion: the goal becomes where it came to rest, so the
                                 // later ticks hold there (measured: both jumps stay a native short of the cell centre).
-                                let (q, arrived) = move16402::dash_half_step(p, goal, d.speed);
+                                let (q, arrived) = move16402::dash_half_step_turned(p, goal, d.speed, dash_offset);
                                 p = q;
                                 if arrived && !thrown {
                                     dash_goal[i] = Vec2::new(q.0 * K, q.1 * K);
@@ -35724,17 +37505,17 @@ impl BattleState {
                         // from there.
                         // Under combat.TIMED_JUMP_BLOW_STOP = client15535_stops_at_blow the blow's tick ends the motion, and
                         // puts it on land then (sp-form-MegaKnight-evo-s0 t1041).
+                        // Under knockback.RELOCATION = client16635_one_routine it keeps the dash's heading.
+                        let flown = p;
                         #[cfg(not(clash_plant = "dash_ends_on_water"))]
                         if (ended || blow_stop) && !flying {
-                            let at = Vec2::new(p.0 * K, p.1 * K);
-                            if let Some(q) = self.cfg.arena.nearest_land_grid(at, e.team[i]) {
-                                p = (q.x / K, q.y / K);
-                                if blow_stop {
-                                    dash_goal[i] = q;
-                                }
+                            p = dash_lands(p, e.team[i]);
+                            if blow_stop {
+                                dash_goal[i] = Vec2::new(p.0 * K, p.1 * K);
                             }
                         }
-                        let mut v = (p.0 - actor.0, p.1 - actor.1);
+                        let end = if one_routine { flown } else { p };
+                        let mut v = (end.0 - actor.0, end.1 - actor.1);
                         if move16402::normalize_to(&mut v, 256) != 0 {
                             facing[i] = Vec2::new(v.0, v.1);
                             bodies[i].dir = v;
@@ -35856,6 +37637,7 @@ impl BattleState {
                 // asks for no path, and its route is cleared the same way the in-range
                 // branch below clears one (SPEC 5.3).
                 let mut attacking = phase_hold;
+                let had_goal = goals[i].is_some();
                 let mut target_abs: Option<(i32, i32)> = None;
                 // enchant.ON_BUFF_HOLD_WALK = client16402_walks_on: a Rune Giant walking on into his reach through his hold aims at
                 // his target's centre (the direct aim's reach 0).
@@ -35903,8 +37685,9 @@ impl BattleState {
                     goals[i] = None;
                     segs[i] = Vec2::default();
                 }
-                // a held unit (`held_walk`) asks for no path either: its route waits out the hold as it is
-                if let (false, false, false, Some(gid)) = (deploying, phase_hold, held_walk || stand_noplan, goal_id) {
+                // a held unit (`held_walk`) asks for no path either: its route waits out the hold as it is, but for the plan of the
+                // hold's first tick (`HeldMove::plans`)
+                if let (false, false, false, Some(gid)) = (deploying, phase_hold, (held_walk && !held_moves[i].plans) || stand_noplan, goal_id) {
                     let gi = gid.index as usize;
                     let own = if target::walks_for_reach(calib, card, e.deploy_ms[i], kticks[i], e.reach_settled[i], e.walked_prev[i], goals[i].is_some()) { walk_own } else { e.radius[i] };
                     // enchant.ON_BUFF_HOLD_WALK = client16402_walks_on: a Rune Giant in his launch's hold with no swing under way is
@@ -35922,7 +37705,7 @@ impl BattleState {
                         && e.attack_phase[i] == AttackPhase::Idle;
                     #[cfg(clash_plant = "enchant_hold_stands_in_reach")]
                     let hold_walks = false;
-                    let in_reach = target::in_attack_range(calib, e.pos[i], card.range, own, e.pos[gi], e.radius[gi]);
+                    let in_reach = target::in_attack_range(calib, e.pos[i], reach_of(i, card), own, e.pos[gi], e.radius[gi]);
                     // enchant.ON_BUFF_HOLD_WALK = client16402_walks_on_to_goal_cell: the walk-on ends in his goal cell (his last
                     // plan's goal, kept through the walk-on); from there he stands as stands_in_reach stands, his swing on L + 14.
                     // Measured on client 16.402 (parity r82, live13): 17 of 17 walk-on stops came on the tick after he entered it;
@@ -35950,6 +37733,13 @@ impl BattleState {
                     #[cfg(clash_plant = "spin_reach_step_straight")]
                     let spin_chase = false;
                     let spin_once = spin_once && !spin_chase;
+                    // combat.SPIN_PRESS_STEP = client16635_chase_step: a spin's target in her reach is chased all the same.
+                    // PLANT (regression) spin_press_stands: the new arm still stands there.
+                    let spin_walks = in_reach
+                        && calib.spin_chases_in_reach()
+                        && !cfg!(clash_plant = "spin_press_stands")
+                        && self.spins.iter().any(|r| r.id == e.id_of(i) && r.chaining && r.target == Some(gid));
+                    let spin_chase = spin_chase || spin_walks;
                     let in_reach = in_reach && !spin_chase && !lift_rewalk;
                     // Ported from crforge core/src/main/java/org/crforge/core/pathfinding/target/TargetingVisit.java @ f0659dafabfb9d2a4a8d3b22a9d14de306f5e4de (https://github.com/voonhous/crforge), adapted
                     // (TargetingVisit.attack; Apache-2.0, see THIRD_PARTY_NOTICES.md)
@@ -35989,7 +37779,7 @@ impl BattleState {
                         let as_held = false; // PLANT (regression): the new arm reads the start of the tick.
                         let target = if as_held { (bodies[gi].x, bodies[gi].y) } else { (e.pos[gi].x / K, e.pos[gi].y / K) };
                         target_abs = Some(target);
-                        let reach = (card.range + walk_own) / K;
+                        let reach = (reach_of(i, card) + walk_own) / K;
                         // pathfinding.FLYER_GOAL_WATER: whether this chaser's goal choice ranks water
                         // below dry ground. A ground chaser always does.
                         #[cfg(not(clash_plant = "flyer_water_demoted"))]
@@ -35997,19 +37787,51 @@ impl BattleState {
                         #[cfg(clash_plant = "flyer_water_demoted")]
                         let water_demoted = true; // PLANT (regression): the new arm demotes water for a flyer too.
                         // pathfinding.FLYER_GOAL_BUILDINGS: whether this chaser's goal choice ranks a cell inside a
-                        // building's box below the free ones. A ground chaser does unless its target flies
-                        // (path2026.rs avoid_buildings16402); a flyer does only under the old arm.
+                        // building's box below the free ones. A ground chaser does (under the old arm of
+                        // pathfinding.GOAL_BOXES_FLYING_TARGET unless its target flies); a flyer does only under the old arm.
                         #[cfg(not(clash_plant = "flyer_goal_boxes_demoted"))]
                         let boxes_demoted = !(flying && calib.flyer_goal_buildings == FlyerGoalBuildings::NotDemoted);
                         #[cfg(clash_plant = "flyer_goal_boxes_demoted")]
                         let boxes_demoted = true; // PLANT (regression): the new arm demotes boxed cells for a flyer too.
+                        // THE PLAN AT THE TAKE (pathfinding.PLAN_ON_NEW_TARGET = client16635_at_the_take): the route it planned in the
+                        // attack it leaves, if any; then, for a target taken on this tick, the goal cell of both points as the tick
+                        // began: another than the held route's throws that route away.
+                        if let Some(k) = attack_routes.iter().position(|r| r.id == e.id_of(i)) {
+                            let r = attack_routes.swap_remove(k);
+                            if routes[i].is_empty() && !had_goal {
+                                (routes[i], goals[i], segs[i], planned[i]) = (r.route, Some(r.goal), r.seg, epoch);
+                            }
+                        }
+                        if fresh_target(e, &self.scratch.targets_before, i) && !held_moves[i].plans {
+                            let start = (e.pos[gi].x / K, e.pos[gi].y / K);
+                            let avoid = calib.goal_avoids_boxes(e.flying[gi]) && boxes_demoted;
+                            let first = path16402::choose_goal_cell(&g.terrain, &g.occ_cur, actor, start, reach, avoid, g.costs.building, water_demoted);
+                            let first_v = first.map(|(c, r)| Vec2::new(c, r));
+                            if routes[i].is_empty() || goals[i] != first_v {
+                                routes[i] = first.map_or(Vec::new(), |goal| g.route_between(arena, actor, goal, flying, prices_water(calib, card)));
+                                segs[i] = routes[i].last().map_or(Vec2::default(), |&n| {
+                                    let s = move16402::segment_dir(actor.0, actor.1, node_centre(n));
+                                    Vec2::new(s.0, s.1)
+                                });
+                                goals[i] = first_v;
+                                planned[i] = epoch;
+                                if !flying
+                                    && calib.chase_hold_backwards.writes_path_flag()
+                                    && e.target[i] == Some(gid)
+                                    && (!e.kind[gi].is_building() || calib.chase_hold_backwards.flags_buildings())
+                                {
+                                    let long = routes[i].len() >= 2;
+                                    backwards.push((i, gid, long && Self::route_goes_backwards(&routes[i], e.pos[i], e.pos[gi]), long));
+                                }
+                            }
+                        }
                         let goal_cell = path16402::choose_goal_cell(
                             &g.terrain,
                             &g.occ_cur,
                             actor,
                             target,
                             reach,
-                            path2026::avoid_buildings16402(e.flying[gi]) && boxes_demoted,
+                            calib.goal_avoids_boxes(e.flying[gi]) && boxes_demoted,
                             g.costs.building,
                             water_demoted,
                         );
@@ -36097,6 +37919,40 @@ impl BattleState {
                             goals[i] = cell_v;
                             planned[i] = epoch;
                         }
+                        // in the goal cell, its target in her reach, a spinning Hero Valkyrie stands
+                        if spin_walks && routes[i].is_empty() {
+                            target_abs = None;
+                        }
+                    }
+                }
+                // THE PLAN AT THE TAKE of a unit already in its attack (it held no goal as the tick began): its route waits for the
+                // tick it leaves the attack (`attack_routes`); one that enters its attack now holds none.
+                if take_plans && attacking {
+                    if had_goal {
+                        attack_routes.retain(|r| r.id != e.id_of(i));
+                    } else if let Some(t) = e.target[i].filter(|t| {
+                        // (one put down beside its first target walked nowhere and held no other: it enters its attack now)
+                        let attacked = kticks[i] > 0 || self.scratch.targets_before[i].is_some();
+                        attacked && !deploying && !held_walk && e.retarget_wait[i] == 0 && e.is_alive(*t) && fresh_target(e, &self.scratch.targets_before, i)
+                    }) {
+                        let ti = t.index as usize;
+                        let start = (e.pos[ti].x / K, e.pos[ti].y / K);
+                        let avoid = calib.goal_avoids_boxes(e.flying[ti]) && !(flying && calib.flyer_goal_buildings == FlyerGoalBuildings::NotDemoted);
+                        let water = !(flying && calib.flyer_goal_water == FlyerGoalWater::NotDemoted);
+                        let goal = path16402::choose_goal_cell(&g.terrain, &g.occ_cur, actor, start, (reach_of(i, card) + walk_own) / K, avoid, g.costs.building, water);
+                        let held = attack_routes.iter().position(|r| r.id == e.id_of(i));
+                        if !held.is_some_and(|k| goal.map(|(c, r)| Vec2::new(c, r)) == Some(attack_routes[k].goal)) {
+                            if let Some(k) = held {
+                                attack_routes.swap_remove(k);
+                            }
+                            if let Some((c, r)) = goal {
+                                let route = g.route_between(arena, actor, (c, r), flying, prices_water(calib, card));
+                                if let Some(&n) = route.last() {
+                                    let s = move16402::segment_dir(actor.0, actor.1, node_centre(n));
+                                    attack_routes.push(AttackRoute { id: e.id_of(i), route, goal: Vec2::new(c, r), seg: Vec2::new(s.0, s.1) });
+                                }
+                            }
+                        }
                     }
                 }
                 // ---- 3. the contact scans
@@ -36115,7 +37971,7 @@ impl BattleState {
                     && match calib.held_unit_avoidance {
                         HeldUnitAvoidance::Scanned => false,
                         HeldUnitAvoidance::Masked => true,
-                        HeldUnitAvoidance::Client16635CubeScanned => {
+                        HeldUnitAvoidance::Client16635CubeScanned | HeldUnitAvoidance::Client16635WalkersScan => {
                             // Since parity r103 the arm also leaves in the scan a walker that a stun or a freeze holds
                             // (`stun_scans`): a hold `land_stun` landed, read off its full-stop buff's slot or its
                             // `retarget_on_resume` mark (a hit's stun outlasts its slot by a tick). The scan's gate is the
@@ -36132,7 +37988,7 @@ impl BattleState {
                                         !s.is_empty()
                                             && self.cfg.cards.buffs.get(s.id as usize - 1).is_some_and(|d| buff_full_stop(d, calib))
                                     }));
-                            !ice_held[i] && !stun_held
+                            !ice_held[i] && !stun_held || (walkers_scan && !held_moves[i].walks)
                         }
                     };
                 #[cfg(clash_plant = "held_avoidance_scanned")]
@@ -36157,7 +38013,9 @@ impl BattleState {
                 // from the tick after its log's through the tick after its landing (`reroll_bodiless_at`; on the ride
                 // `held_masked` masks it already); the decay below still runs.
                 let reroll_masked = reroll_off[i];
-                if !attacking && !held_masked && !cage_masked && !landing_masked && !reroll_masked && !pulled[i].scans_nobody {
+                let surface_masked = (surfacing[i] && surface_unscanned) || (area_waits && area_born[i]);
+                let windup_masked = windup_gate && dash_stand;
+                if ((!attacking && !held_masked) || dasher_scans[i]) && !cage_masked && !landing_masked && !reroll_masked && !pulled[i].scans_nobody && !surface_masked && !windup_masked && !(tag_off[i] && tag_scans_nobody) {
                     // The scan runs for walking and deploying units, not for an
                     // attacking one: an attacking unit is masked out of it (and a held
                     // one under collision.HELD_UNIT_AVOIDANCE = masked). A CHARGED
@@ -36165,8 +38023,10 @@ impl BattleState {
                     // `charged` is exactly that flag (charge_pass sets it at 10000
                     // permille) and is false for life on every card without a charge
                     // block.
-                    let pop = move16402::avoidance_scan(&index, &bodies, i, &mut con, waypoint, e.charged[i], &mut scratch);
-                    if pop {
+                    // pathfinding.AVOIDANCE_DROPS: past the first, under client16635_one_an_obstacle alone.
+                    let route = &routes[i];
+                    let node = |k: usize| (route.len() >= 2 + k && (k == 0 || each_drops)).then(|| node_centre(route[route.len() - 1 - k]));
+                    for _ in 0..move16402::avoidance_scan_route(&index, &bodies, i, &mut con, node, e.charged[i], &mut scratch) {
                         routes[i].pop();
                         // pathfinding.AVOIDANCE_DROP_SEGMENT = client16402_kept: the drop leaves the
                         // frozen segment as it is -- the direction toward the node just dropped --
@@ -36205,6 +38065,9 @@ impl BattleState {
                     || (buff_hold_off && e.enchant_hold[i] > 0 && self.tick <= e.enchant_hold[i] && e.attack_phase[i] != AttackPhase::Idle);
                 if !tag_off[i] && !own_scan_off {
                     move16402::separation_scan_with(&index, &bodies, i, &mut con, &mut scratch, no_ally[i]);
+                    if aligned {
+                        move16402::align_static_push(&index, &bodies, i, &mut con, &mut scratch, no_ally[i]);
+                    }
                 }
                 // ---- 4. the step (move16402::move_towards)
                 let paused = if !deploying && !attacking && !held_walk && !routes[i].is_empty() {
@@ -36269,7 +38132,7 @@ impl BattleState {
                     // Balloon's steps 355 of 355, the goal's centre 345 of 355; 20261103-224743-A's first divergence grew
                     // from one such step). PLANT (regression) fly_reach_point_centre: the new arm aims at the centre.
                     #[cfg(not(clash_plant = "fly_reach_point_centre"))]
-                    let reach = target_abs.map(|t| move16402::direct_aim(actor, t, (card.range + walk_own) / K));
+                    let reach = target_abs.map(|t| move16402::direct_aim(actor, t, (reach_of(i, card) + walk_own) / K));
                     #[cfg(clash_plant = "fly_reach_point_centre")]
                     let reach = target_abs;
                     reach
@@ -36309,7 +38172,7 @@ impl BattleState {
                         // range the unit walks at the point `reach` away from the
                         // target on the line to itself (move16402::direct_aim)
                         Some(_) if along => ((actor.0 + facing[i].x, actor.1 + facing[i].y), native_speed),
-                        Some(t) => (move16402::direct_aim(actor, t, if walk_in { 0 } else { (card.range + walk_own) / K }), native_speed),
+                        Some(t) => (move16402::direct_aim(actor, t, if walk_in { 0 } else { (reach_of(i, card) + walk_own) / K }), native_speed),
                         None => (actor, 0),
                     },
                     _ => (actor, 0),
@@ -36416,6 +38279,26 @@ impl BattleState {
                 bodies[i].y = m.y;
                 bodies[i].offset = con.offset;
                 deltas[i] = Vec2::new(m.x * K, m.y * K).sub(e.pos[i]);
+                // a route planned in its attack takes the same test, where it stands
+                if attacking && !attack_routes.is_empty() {
+                    if let Some(k) = attack_routes.iter().position(|r| r.id == e.id_of(i)) {
+                        let r = &mut attack_routes[k];
+                        let reached = r.route.last().is_some_and(|&n| move16402::segment_reached((m.x, m.y), node_centre(n), (r.seg.x, r.seg.y), move16402::REACHED));
+                        if reached {
+                            r.route.pop();
+                        }
+                        match r.route.last() {
+                            Some(&n) if reached => {
+                                let s = move16402::segment_dir(m.x, m.y, node_centre(n));
+                                r.seg = Vec2::new(s.0, s.1);
+                            }
+                            Some(_) => {}
+                            None => {
+                                attack_routes.swap_remove(k);
+                            }
+                        }
+                    }
+                }
                 // the reached test pops the last node and refreezes the segment
                 if m.reached && !routes[i].is_empty() && bookkeeping {
                     routes[i].pop();
@@ -36446,6 +38329,19 @@ impl BattleState {
                             segs[i] = Vec2::new(sg.0, sg.1);
                             jumping[i] = true;
                             bodies[i].collidable = false; // state 5 for the units updated after it
+                        }
+                    }
+                }
+            }
+            // THE LATER DASHES' AIMS of the chains that poise on this tick (combat.DASH_CHAIN_AIM = client16635_moved_point), every unit
+            // moved: the cell of the point his own radius short of the target's centre.
+            if late_aims {
+                for (i, c) in chain_at.iter().enumerate() {
+                    if let Some((ChainPhase::Poise, Some(t), _)) = c {
+                        if e.is_alive(*t) && e.alive[i] {
+                            let b = bodies[t.index as usize];
+                            let (gx, gy) = dash_goal_native((bodies[i].x, bodies[i].y), Vec2::new(b.x * K, b.y * K), (e.radius[i] / K) as i64);
+                            chain_aim[i] = Some(Vec2::new(gx * K, gy * K));
                         }
                     }
                 }
@@ -36486,6 +38382,14 @@ impl BattleState {
                 deltas[i] = Vec2::new(p.0 * K, p.1 * K).sub(e.pos[i]);
             }
         }
+        // pathfinding.OCCLUDER_BODIES = client16635_buildings_table: the list's change is read on its own tick alone, so a unit that
+        // asked for no path on it (held, attacking, deploying) has missed it.
+        // PLANT (regression) missed_change_replans: such a unit searches again when it next walks.
+        if from_table && only.is_none() && !cfg!(clash_plant = "missed_change_replans") {
+            for (i, p) in planned.iter_mut().enumerate().filter(|(i, _)| self.ents.alive[*i]) {
+                *p = self.scratch.occluder_epoch[self.ents.team[i] as usize];
+            }
+        }
         self.ents.route = routes;
         self.ents.route_goal = goals;
         self.write_backwards_flags(backwards);
@@ -36513,6 +38417,7 @@ impl BattleState {
         // A request is kept while its unit's ladder runs.
         ladder_asks.retain(|a| self.ents.is_alive(a.0) && self.ents.push_active[a.0.index as usize]);
         self.ladder_asks = ladder_asks;
+        self.warps.attack_routes = attack_routes;
         // A slide that ended this pass drops its cap with it (a container's member carries one, and a dying troop's
         // under spawner.DEATH_SLIDE_STOP = move_count), and its end point (carried under spawner.DEATH_SLIDE_AIM =
         // fixed_end_point alone).
@@ -41744,6 +43649,13 @@ impl BattleState {
                 #[cfg(not(clash_plant = "mount_never_held"))]
                 if age >= from && age <= hold_end {
                     self.ents.stun_ms[mi] = self.ents.stun_ms[mi].max(dt);
+                    // pathfinding.OWN_HOLD_ROUTE = client16635_dropped: the hold drops the mount's route, as the slap's.
+                    // PLANT (regression) mount_keeps_route: the new arm's still waits the hold out.
+                    if age == from && self.cfg.calib.own_hold_drops_route() && !cfg!(clash_plant = "mount_keeps_route") {
+                        self.ents.route[mi].clear();
+                        self.ents.route_goal[mi] = None;
+                        self.ents.seg_dir[mi] = Vec2::default();
+                    }
                 }
                 #[cfg(not(clash_plant = "mount_blow_never"))]
                 if age == blow_at {
@@ -41767,7 +43679,14 @@ impl BattleState {
     /// THE HERO DARK PRINCES' HOPS (card.rs `DismountDef::hop_y`), after the move pass: on the trigger's tick and every
     /// `hop_ms` after, `hops` in all, the hero moves `hop_y` along its side's forward (negative: back), clamped as a
     /// scheduled spawn's point is (`scheduled_point`), and drops its target (each hop's ResetTarget).
-    fn dismount_hops(&mut self) {
+    /// movement.LEAP_GOAL_POINT = client16635_moved_after_first: called at the head of the Status phase too (`head`), which makes every
+    /// hop but the first, and the Move phase's call then makes the first alone.
+    fn dismount_hops(&mut self, head: bool) {
+        // PLANT (regression) leap_goal_old_point: the new arm still hops after the walks.
+        let early = self.cfg.calib.hops_before_the_tick() && !cfg!(clash_plant = "leap_goal_old_point");
+        if head && !early {
+            return;
+        }
         let dt = self.cfg.calib.tick_ms.max(1);
         let mut moved = false;
         for k in 0..self.warps.dismounts.len() {
@@ -41779,6 +43698,14 @@ impl BattleState {
                 continue;
             }
             let i = r.id.index as usize;
+            if early && head != (age > 0) {
+                if !head {
+                    // (he holds no target through his hops)
+                    self.ents.target[i] = None;
+                    self.ents.target_locked[i] = false;
+                }
+                continue;
+            }
             let (walker, hop_y, mount_card) = (d.walker, d.hop_y, d.mount);
             // transform.DISMOUNT_LEAP_STEP = client15535_leap_lands_first: a hero left on its mounted row through its
             // trigger tick's leap step becomes its walking row now, before its first hop.
@@ -42329,7 +44256,30 @@ impl BattleState {
             // area that carries a slow and no damage of its own) and the Super Ice Golem
             // ships them with different radii, different damage and different crown
             // percents -- two columns, one death, neither one the other's carrier.
-            let mut spawned: Vec<(Team, u32, u32, PendingSpawn)> = Vec::new();
+            // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: the tick's dead by the order of the hits that killed them,
+            // kept through this Reap for the units made on the tick (`raise_dead`, `still_dead`). A rider goes with its mount.
+            let lethal = std::mem::take(&mut self.dmg.lethal);
+            let holds = self.cfg.calib.holds_the_dead();
+            if holds {
+                for id in &deaths {
+                    let i = id.index as usize;
+                    if !self.ents.is_alive(*id) {
+                        continue;
+                    }
+                    let of = |id: EntityId| lethal.iter().find(|l| l.0 == id).map(|l| (l.1, l.2));
+                    let (hit, left) = of(*id).or_else(|| self.ents.attached_to[i].and_then(of).map(|(h, _)| (h, 1))).unwrap_or((AFTER_THE_HITS, 1));
+                    let mut body = self.dying_body(i);
+                    if let Some(p) = self.start_point(i) {
+                        use crate::fixed::SUBTILE_PER_MILLITILE as K;
+                        (body.start_x, body.start_y) = (p.x / K, p.y / K);
+                    }
+                    self.scratch.tick_dead.push(TickDead { id: *id, hit, left, body });
+                }
+            }
+            let hit_of: Vec<(usize, u32)> = self.scratch.tick_dead.iter().map(|d| (d.id.index as usize, d.hit)).collect();
+            // The place of the hit that killed unit `i` (0 under the older arms, which make the tick's units by side and age).
+            let hit_of = |i: usize| hit_of.iter().find(|h| h.0 == i).map_or(0, |h| h.1);
+            let mut spawned: Vec<(u32, Team, u32, u32, PendingSpawn)> = Vec::new();
             // The dying units that release a unit this tick (their own death spawn or a buff's): the parents, which
             // spawner.FIRST_STEP_DYING_BODIES leaves out of the released units' first update.
             let mut parents: Vec<usize> = Vec::new();
@@ -42476,7 +44426,15 @@ impl BattleState {
                 } else {
                     None
                 };
-                let facing = match (walk_step.or(walk_heading), self.ents.target[i].filter(|t| self.ents.is_alive(*t))) {
+                // spawner.RAM_HEADING = client16635_own_heading: the way it faces, whatever it was doing.
+                // PLANT (regression) held_ram_along_side: the new arm's frozen Ram still lays them as before.
+                #[cfg(not(clash_plant = "held_ram_along_side"))]
+                let own_heading = Some(self.ents.facing[i]).filter(|f| self.cfg.calib.rings_lie_on_own_heading() && *f != Vec2::default());
+                #[cfg(clash_plant = "held_ram_along_side")]
+                let own_heading: Option<Vec2> = None;
+                let attack_heading = own_heading.or(attack_heading);
+                let walk_step = walk_step.or(walk_heading).filter(|_| own_heading.is_none());
+                let facing = match (walk_step, self.ents.target[i].filter(|t| self.ents.is_alive(*t))) {
                     (Some(d), _) => d,
                     (None, _) if attack_heading.is_some() => {
                         use crate::fixed::SUBTILE_PER_MILLITILE as K;
@@ -42605,10 +44563,16 @@ impl BattleState {
                 // measured on client 16.402, a Golem's Golemites exist on the death frame and are inert
                 // there, whatever this key says. Read off the row, not the slide's arm, so a Golemite
                 // laid by DEATH_SPAWN_LAYOUT under not_read is not stepped either.
+                // rider.DISMOUNT_FIRST_UPDATE = client16635_none: the unit a dead mount's rider leaves takes none either.
+                // PLANT (regression) freed_rider_pushed: the new arm's freed rider still takes it.
+                #[cfg(not(clash_plant = "freed_rider_pushed"))]
+                let freed = self.ents.attached_to[i].is_some() && self.cfg.calib.freed_riders_stand();
+                #[cfg(clash_plant = "freed_rider_pushed")]
+                let freed = false;
                 #[cfg(not(clash_plant = "first_step_moves_pushback_spawns"))]
-                let first_update = !card.death_spawn_pushback;
+                let first_update = !card.death_spawn_pushback && !freed;
                 #[cfg(clash_plant = "first_step_moves_pushback_spawns")]
-                let first_update = true; // PLANT (regression): a Golemite steps on its death frame.
+                let first_update = !freed; // PLANT (regression): a Golemite steps on its death frame.
                 // THE DYING PARENT STAYS IN ITS MEMBERS' FIRST AVOIDANCE SCAN, as a static blocker, and out of
                 // their separation push (`first_update`): a building and a troop alike, on the parent's own layer
                 // (the scan skips a body of the other one). Measured on client 15.535.29 (the members' first-frame
@@ -42656,7 +44620,16 @@ impl BattleState {
                 let listed_faces = listed && self.ents.kind[i].is_building() && self.cfg.calib.fixed_ring_facing == FixedRingFacing::Client16635BuildingTarget;
                 #[cfg(clash_plant = "fixed_ring_members_face_forward")]
                 let listed_faces = false;
-                let member_facing = if keeps_heading {
+                // spawner.DEATH_CHILD_FACING = client16635_forward_without_deploy: a member that does not deploy faces its side's
+                // forward (the way `spawn_now` gives it).
+                // PLANT (regression) bat_keeps_witch_heading: the new arm's Bat still faces as its dead parent did.
+                #[cfg(not(clash_plant = "bat_keeps_witch_heading"))]
+                let forward = self.cfg.calib.undeployed_children_face_forward() && ds.deploy_time_ms.unwrap_or(0) <= 0;
+                #[cfg(clash_plant = "bat_keeps_witch_heading")]
+                let forward = false;
+                let member_facing = if keeps_heading && forward {
+                    None
+                } else if keeps_heading {
                     heading256
                 } else if listed_faces {
                     Some(self.ents.facing[i]).filter(|f| *f != Vec2::default())
@@ -42696,7 +44669,7 @@ impl BattleState {
                     if let (Some((r, hp)), true) = (striker, first_update) {
                         self.scratch.kamikaze_births.push((team, card, p, r, hp));
                     }
-                    spawned.push((team, self.ents.team_seq[i], k as u32, PendingSpawn { team, card, level, pos: p, deploy_ms, owner: None, stagger_ms: 0, slide_centre, slide_radius, slide_ticks, slide_end, acquire_delay: true, first_update, facing: member_facing, summon_x: None, morph_birth: false, cloned: copy_spawns, action_made: false, ring_rank: 0, source: self.ents.producer(i) }));
+                    spawned.push((hit_of(i), team, self.ents.team_seq[i], k as u32, PendingSpawn { team, card, level, pos: p, deploy_ms, owner: None, stagger_ms: 0, slide_centre, slide_radius, slide_ticks, slide_end, acquire_delay: true, first_update, facing: member_facing, summon_x: None, morph_birth: false, cloned: copy_spawns, action_made: false, ring_rank: 0, source: self.ents.producer(i) }));
                 }
             }
             // THE DEATH SPAWN OF A BUFF THE DYING UNIT CARRIES (status.rs `BuffDeathSpawn`: the Mother Witch's VoodooCurse
@@ -42832,6 +44805,7 @@ impl BattleState {
                     let facing = None;
                     parents.push(i);
                     spawned.push((
+                        hit_of(i),
                         team,
                         self.ents.team_seq[i],
                         256 + k as u32,
@@ -42839,8 +44813,12 @@ impl BattleState {
                     ));
                 }
             }
-            spawned.sort_by_key(|(t, seq, k, _)| (*t as u8, *seq, *k));
-            for (_, _, _, p) in spawned {
+            // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: they are made in the order of the hits that made them.
+            spawned.sort_by_key(|(hit, t, seq, k, _)| (*hit, *t as u8, *seq, *k));
+            for (hit, _, _, _, p) in spawned {
+                if holds {
+                    self.scratch.hit_births.push((self.released.len(), hit));
+                }
                 self.release(p);
             }
             // THE HERO GOBLINS' FLAG (card.rs `FlagSpawnsDef`): an untagged unit of a flag form dying with no untagged unit of
@@ -43210,6 +45188,13 @@ impl BattleState {
                 if self.scratch.kamikaze_held.contains(&id) {
                     continue;
                 }
+                // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: off the board, its slot kept to the end of this Reap.
+                if holds {
+                    if self.ents.retire(id) {
+                        self.scratch.retired.push(id);
+                    }
+                    continue;
+                }
                 self.ents.despawn(id);
             }
             all_spectrals.extend(spectrals);
@@ -43258,13 +45243,35 @@ impl BattleState {
         if !all_spectrals.is_empty() {
             self.army_spectrals(all_spectrals);
         }
+        // spawner.FIRST_STEP_DYING_CONTACT = client16635_hit_order: every newborn has met them: the dead give up their slots.
+        self.scratch.tick_dead.clear();
+        self.scratch.hit_births.clear();
+        for id in std::mem::take(&mut self.scratch.retired) {
+            self.ents.free_slot(id);
+        }
         self.hash.rebuild(&self.ents);
+    }
+
+    /// THE SPECTRALS A GENERAL LEFT BEHIND (spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick), as the tick begins: those whose
+    /// group has no General on the board any more. They take their whole last tick, and its Reap takes them (`army_deaths`).
+    fn spectrals_fall(&mut self) {
+        self.scratch.spectral_falls.clear();
+        if self.evo.armies.is_empty() || !self.cfg.calib.spectrals_fall_late() {
+            return;
+        }
+        let armies = &self.evo.armies;
+        for m in armies.iter().filter(|m| m.role == ArmyRole::Spectral && self.ents.is_alive(m.id)) {
+            if !armies.iter().any(|g| g.group == m.group && g.role == ArmyRole::General) {
+                self.scratch.spectral_falls.push(m.id.index as usize);
+            }
+        }
     }
 
     /// THE EVO SKELETON ARMY'S DEATHS (card.rs `ArmyDef`), on this tick's dead `deaths` before they are despawned:
     ///   - a soldier (or a Spectral) of a group whose General lives and is not among the dead leaves a Spectral where it
     ///     died, made after the despawn (`army_spectrals`);
-    ///   - a General among the dead takes every living Spectral of its group with it, this tick: they join the dead.
+    ///   - a General among the dead takes every living Spectral of its group with it, this tick: they join the dead (under
+    ///     spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick the next tick takes them, `spectrals_fall`).
     ///
     /// Returns the dead to despawn and the Spectrals to make (`SpectralToMake`).
     ///
@@ -43301,6 +45308,16 @@ impl BattleState {
             let _ = fallen;
             Vec::new() // PLANT (regression): the General's death takes nothing with it.
         };
+        // spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick: this tick takes those whose General went on the last one.
+        // PLANT (regression) spectrals_die_with_him: the new arm's go on his own tick.
+        let late = self.cfg.calib.spectrals_fall_late() && !cfg!(clash_plant = "spectrals_die_with_him");
+        let fallen = if late { Vec::new() } else { fallen };
+        for &j in &self.scratch.spectral_falls {
+            let id = self.ents.id_of(j);
+            if self.ents.is_alive(id) && !deaths.contains(&id) {
+                deaths.push(id);
+            }
+        }
         for m in armies.iter().filter(|m| m.role == ArmyRole::Spectral && fallen.contains(&m.group)) {
             if self.ents.is_alive(m.id) && !deaths.contains(&m.id) {
                 deaths.push(m.id);
@@ -43366,17 +45383,22 @@ impl BattleState {
         // spawner.SPECTRAL_FIRST_UPDATE = client15535_same_tick: their whole first update now.
         // PLANT (regression) spectral_stands_first_tick: the new arm still stands them on their first tick.
         #[cfg(not(clash_plant = "spectral_stands_first_tick"))]
-        let steps = matches!(self.cfg.calib.spectral_first_update, SpectralFirstUpdate::Client15535SameTick | SpectralFirstUpdate::Client15535SameTickApart);
+        let steps = matches!(self.cfg.calib.spectral_first_update, SpectralFirstUpdate::Client15535SameTick | SpectralFirstUpdate::Client15535SameTickApart | SpectralFirstUpdate::Client16635AllDeadStatic);
         #[cfg(clash_plant = "spectral_stands_first_tick")]
         let steps = false;
         // spawner.SPECTRAL_FIRST_UPDATE = client15535_same_tick_apart: each steps with the tick's other Spectrals hidden.
         // PLANT (regression) spectral_newborns_seen: the new arm's Spectrals meet each other, as client15535_same_tick's.
         #[cfg(not(clash_plant = "spectral_newborns_seen"))]
-        let apart = self.cfg.calib.spectral_first_update == SpectralFirstUpdate::Client15535SameTickApart;
+        let apart = matches!(self.cfg.calib.spectral_first_update, SpectralFirstUpdate::Client15535SameTickApart | SpectralFirstUpdate::Client16635AllDeadStatic);
         #[cfg(clash_plant = "spectral_newborns_seen")]
         let apart = false;
+        // spawner.SPECTRAL_FIRST_UPDATE = client16635_all_dead_static: after every hit of the tick (`dead_cut` past the last), the
+        // tick's other newborns unmet.
+        let all_dead = self.cfg.calib.spectrals_meet_the_dead();
         if steps && !fresh.is_empty() {
-            self.first_update(&fresh, apart, &blockers, &[], false);
+            self.scratch.dead_cut = all_dead.then_some(u32::MAX);
+            self.first_update(&fresh, apart || all_dead, &blockers, &[], all_dead);
+            self.scratch.dead_cut = None;
         }
         let ents = &self.ents;
         self.evo.armies.retain(|m| ents.is_alive(m.id));
@@ -43691,7 +45713,7 @@ impl BattleState {
     /// masks a cube's victims.
     fn ice_hold_scans(&self) -> bool {
         #[cfg(not(clash_plant = "ice_hold_masked"))]
-        let on = self.cfg.calib.held_unit_avoidance == HeldUnitAvoidance::Client16635CubeScanned;
+        let on = matches!(self.cfg.calib.held_unit_avoidance, HeldUnitAvoidance::Client16635CubeScanned | HeldUnitAvoidance::Client16635WalkersScan);
         #[cfg(clash_plant = "ice_hold_masked")]
         let on = false;
         on
@@ -43957,6 +45979,25 @@ impl BattleState {
         #[cfg(clash_plant = "golemite_birth_scan_dropped")]
         let on = false;
         on
+    }
+
+    /// `birth_scan` for this Reap's `members`, under targeting.NEWBORN_FIRST_TARGET = client16635_hit_order those each hit made
+    /// apart (`made_at`: a member, the place of its hit), with the dead of the later hits still standing (`raise_dead`).
+    fn birth_scan_in_order(&mut self, members: &[(usize, Vec2)], made_at: &[(usize, u32)]) {
+        if !self.cfg.calib.newborns_aim_in_hit_order() {
+            self.birth_scan(members);
+            return;
+        }
+        let mut places: Vec<u32> = made_at.iter().filter(|m| members.iter().any(|b| b.0 == m.0)).map(|m| m.1).collect();
+        places.sort_unstable();
+        places.dedup();
+        for at in places {
+            let now: Vec<(usize, Vec2)> = members.iter().copied().filter(|b| made_at.contains(&(b.0, at))).collect();
+            let raised = self.raise_dead(at);
+            self.birth_scan(&now);
+            self.lay_dead(&raised);
+        }
+        self.hash.rebuild(&self.ents);
     }
 
     /// spawner.DEATH_SPAWN_BIRTH_TARGET = client16635_birth_scan: each member (`members`: its index, its ring's death point) takes
@@ -49628,6 +51669,55 @@ impl BattleState {
                     h.u32(*at);
                 }
             }
+            if !self.warps.still_bodies.is_empty() {
+                h.u32(0x5354_424f);
+                h.u32(self.warps.still_bodies.len() as u32);
+                for b in &self.warps.still_bodies {
+                    h.u32(b.team as u32);
+                    h.i32(b.at.0);
+                    h.i32(b.at.1);
+                    h.i32(b.r);
+                    h.u32(b.kind as u32);
+                    h.u32(b.until);
+                }
+            }
+            if !self.warps.dashers_held.is_empty() {
+                h.u32(0x4448_4c44);
+                h.u32(self.warps.dashers_held.len() as u32);
+                for (id, at) in &self.warps.dashers_held {
+                    h.id(*id);
+                    h.u32(*at);
+                }
+            }
+            if !self.warps.attack_routes.is_empty() {
+                h.u32(0x4154_5254);
+                h.u32(self.warps.attack_routes.len() as u32);
+                for r in &self.warps.attack_routes {
+                    h.id(r.id);
+                    h.u32(r.route.len() as u32);
+                    for &p in r.route.iter().chain([&r.goal, &r.seg]) {
+                        h.vec(p);
+                    }
+                }
+            }
+            if !self.warps.push_tags.is_empty() {
+                h.u32(0x5055_5447);
+                h.u32(self.warps.push_tags.len() as u32);
+                for (id, at, ally, enemy) in &self.warps.push_tags {
+                    h.id(*id);
+                    h.u32(*at);
+                    h.u32(u32::from(*ally) | u32::from(*enemy) << 1);
+                }
+            }
+            if !self.warps.held_moves.is_empty() {
+                h.u32(0x4845_4c44);
+                h.u32(self.warps.held_moves.len() as u32);
+                for (id, at, what) in &self.warps.held_moves {
+                    h.id(*id);
+                    h.u32(*at);
+                    h.u32(u32::from(*what));
+                }
+            }
             if !self.warps.monster_falls.is_empty() {
                 h.u32(0x4641_4c4c);
                 h.u32(self.warps.monster_falls.len() as u32);
@@ -52139,6 +54229,77 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    already did in this release. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spells.CAPTURE_ROLL_STRIKES = client172612006_buffs_then_strikes: SpellMotion::CaptureRoll
 ///    gained pending (serde default empty, skipped and unhashed when empty, written only under the new arm).
+/// 20, unchanged, spells.DEPLOY_AREA_BIRTH_CONTACT = client16635_waiting_static (RoyaleSim 0.1.73): a new arm, no new field and no
+///    new state.
+/// 20, unchanged, transform.SWITCH_TICK_WALK = client16635_cart_steps (RoyaleSim 0.1.73): a new arm, no new field and no new
+///    state (the waiting changes are gone with the tick).
+/// 20, unchanged, pathfinding.OCCLUDER_BODIES (RoyaleSim 0.1.73): Calib gained occluder_bodies (serde default the old arm,
+///    buildings_on_the_board), WarpBoard gained still_bodies (serde default empty,
+///    saved and hashed only when not empty, which only the new arm fills). migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, targeting.EVO_SPEAR_LATCH (RoyaleSim 0.1.73): Calib gained evo_spear_latch (serde default the old arm,
+///    every_tick_within_the_throw), and
+///    evo_spear_switch_range (its range, default 0, unread by the old arm). migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spawner.RAM_HEADING (RoyaleSim 0.1.73): Calib gained ram_heading (serde default the old arm,
+///    target_unless_walking), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spawner.DEATH_CHILD_FACING (RoyaleSim 0.1.73): Calib gained death_child_facing (serde default the old arm,
+///    parent_heading), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, rider.DISMOUNT_FIRST_UPDATE (RoyaleSim 0.1.73): Calib gained dismount_first_update (serde default the old arm,
+///    creation_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, collision.ALIGNED_STATIC_PUSH (RoyaleSim 0.1.73): Calib gained aligned_static_push (serde default the old arm,
+///    one_axis), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.DASH_GOAL_END (RoyaleSim 0.1.73): Calib gained dash_goal_end (serde default the old arm,
+///    on_the_goal), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.DASH_MIN_RANGE_TEST (RoyaleSim 0.1.73): Calib gained dash_min_range_test (serde default the
+///    old arm, first_sight), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, status.NO_PUSH_TAG_END (RoyaleSim 0.1.73): Calib gained no_push_tag_end (serde default the old arm, with_buff),
+///    WarpBoard gained push_tags (serde default empty, saved and hashed only when not empty, which only the new arm fills).
+///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, movement.LEAP_GOAL_POINT (RoyaleSim 0.1.73): Calib gained leap_goal_point (serde default the old
+///    arm, after_the_walks), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, movement.PUSHED_JUMP_GOAL (RoyaleSim 0.1.73): Calib gained pushed_jump_goal (serde default the old
+///    arm, target), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spawner.SPECTRALS_AFTER_GENERAL (RoyaleSim 0.1.73): Calib gained spectrals_after_general (serde
+///    default the old arm, with_him), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.73): Calib gained spin_dead_target_step (serde default
+///    the old arm, next_target), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.SPIN_PRESS_STEP (RoyaleSim 0.1.73): Calib gained spin_press_step (serde default the old arm,
+///    stands), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.SPIN_PICK_NEWBORN (RoyaleSim 0.1.73): Calib gained spin_pick_newborn (serde default the old
+///    arm, first_frame), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, pathfinding.OWN_HOLD_ROUTE (RoyaleSim 0.1.73): Calib gained own_hold_route (serde default the old arm,
+///    route_kept), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.SIEGE_END_STEP (RoyaleSim 0.1.73): Calib gained siege_end_step (serde default the old arm,
+///    walks), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, knockback.RELOCATION (RoyaleSim 0.1.73): Calib gained relocation (serde default the old arm,
+///    per_site), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, pathfinding.PLAN_ON_NEW_TARGET (RoyaleSim 0.1.73): Calib gained plan_on_new_target (serde default the old arm,
+///    in_the_move), WarpBoard gained attack_routes (serde default empty, saved and hashed only when not empty, which only the new
+///    arm fills). migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, movement.HELD_FIRST_TICK_ROUTE (RoyaleSim 0.1.73): Calib gained held_first_tick_route (serde default the old
+///    arm, plans_on_release), WarpBoard gained held_moves (serde default empty, saved and hashed only when not empty, which only
+///    the new arms fill). migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, movement.BLOCKER_STATES (RoyaleSim 0.1.73): Calib gained blocker_states (serde default the old arm,
+///    engine_phase), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, movement.AVOIDANCE_GATE (RoyaleSim 0.1.73): Calib gained avoidance_gate (serde default the old arm,
+///    standing_scans), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spawner.TUNNEL_REACHED (RoyaleSim 0.1.73): Calib gained tunnel_reached (serde default the old arm,
+///    by_distance), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.DASH_OFFSET_DECAY (RoyaleSim 0.1.73): Calib gained dash_offset_decay (serde default the old
+///    arm, held), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, pathfinding.GOAL_BOXES_FLYING_TARGET (RoyaleSim 0.1.73): Calib gained goal_boxes_flying_target
+///    (serde default the old arm, target_flying_open), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, pathfinding.AVOIDANCE_DROPS (RoyaleSim 0.1.73): Calib gained avoidance_drops (serde default the old arm,
+///    one_a_scan), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spawner.FIRST_STEP_DYING_CONTACT and targeting.NEWBORN_FIRST_TARGET = client16635_hit_order,
+///    spawner.SPECTRAL_FIRST_UPDATE = client16635_all_dead_static (RoyaleSim 0.1.73): new arms, no new field and no new state: what
+///    a Reap holds of its dead, and the order of a tick's hits (DamageBuffer's parts and lethal), is gone with the tick.
+/// 20, unchanged, movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE (RoyaleSim 0.1.73): Calib gained spawn_pathfind_surface_avoidance (serde
+///    default the old arm, from_surface_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, movement.SPAWN_PATHFIND_SURFACE_FACING (RoyaleSim 0.1.73): Calib gained spawn_pathfind_surface_facing (serde
+///    default the old arm, kept), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, collision.STUNNED_DASHER_AVOIDANCE (RoyaleSim 0.1.73): Calib gained stunned_dasher_avoidance (serde default the old
+///    arm, masked), WarpBoard gained dashers_held (serde default empty, saved and hashed only when not empty, which only the
+///    new arm fills). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, spawner.FIRST_STEP_DYING_CONTACT = client172612006_reap_dead_push (parity r127): a new arm, no new field and
 ///    no new state.
 /// 20, unchanged, status.HIT_STUN_PRESS_START, combat.SPIN_GUARD_START and spawner.LIFE_STATE_AIM_ON_HOLD (RoyaleSim 0.1.72): Calib
@@ -53442,6 +55603,65 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("hit_stun_press_start".into(), serde_json::to_value(HitStunPressStart::WaitsForTheHold).map_err(|e| e.to_string())?);
     sh.insert("spin_guard_start".into(), serde_json::to_value(SpinGuardStart::WithSpin).map_err(|e| e.to_string())?);
     sh.insert("life_state_aim_on_hold".into(), serde_json::to_value(LifeStateAimOnHold::Kept).map_err(|e| e.to_string())?);
+    // pathfinding.OCCLUDER_BODIES: a format-3 battle ran its old arm.
+    sh.insert("occluder_bodies".into(), serde_json::to_value(OccluderBodies::BuildingsOnTheBoard).map_err(|e| e.to_string())?);
+    // targeting.EVO_SPEAR_LATCH: a format-3 battle ran its old arm.
+    sh.insert("evo_spear_switch_range".into(), serde_json::Value::from(0));
+    sh.insert("evo_spear_latch".into(), serde_json::to_value(EvoSpearLatch::EveryTickWithinTheThrow).map_err(|e| e.to_string())?);
+    // spawner.RAM_HEADING: a format-3 battle ran its old arm.
+    sh.insert("ram_heading".into(), serde_json::to_value(RamHeading::TargetUnlessWalking).map_err(|e| e.to_string())?);
+    // spawner.DEATH_CHILD_FACING: a format-3 battle ran its old arm.
+    sh.insert("death_child_facing".into(), serde_json::to_value(DeathChildFacing::ParentHeading).map_err(|e| e.to_string())?);
+    // rider.DISMOUNT_FIRST_UPDATE: a format-3 battle ran its old arm.
+    sh.insert("dismount_first_update".into(), serde_json::to_value(DismountFirstUpdate::CreationTick).map_err(|e| e.to_string())?);
+    // collision.ALIGNED_STATIC_PUSH: a format-3 battle ran its old arm.
+    sh.insert("aligned_static_push".into(), serde_json::to_value(AlignedStaticPush::OneAxis).map_err(|e| e.to_string())?);
+    // combat.DASH_GOAL_END: a format-3 battle ran its old arm.
+    sh.insert("dash_goal_end".into(), serde_json::to_value(DashGoalEnd::OnTheGoal).map_err(|e| e.to_string())?);
+    // combat.DASH_MIN_RANGE_TEST: a format-3 battle ran its old arm.
+    sh.insert("dash_min_range_test".into(), serde_json::to_value(DashMinRangeTest::FirstSight).map_err(|e| e.to_string())?);
+    // status.NO_PUSH_TAG_END: a format-3 battle ran its old arm.
+    sh.insert("no_push_tag_end".into(), serde_json::to_value(NoPushTagEnd::WithBuff).map_err(|e| e.to_string())?);
+    // movement.LEAP_GOAL_POINT: a format-3 battle ran its old arm.
+    sh.insert("leap_goal_point".into(), serde_json::to_value(LeapGoalPoint::AfterTheWalks).map_err(|e| e.to_string())?);
+    // movement.PUSHED_JUMP_GOAL: a format-3 battle ran its old arm.
+    sh.insert("pushed_jump_goal".into(), serde_json::to_value(PushedJumpGoal::Target).map_err(|e| e.to_string())?);
+    // spawner.SPECTRALS_AFTER_GENERAL: a format-3 battle ran its old arm.
+    sh.insert("spectrals_after_general".into(), serde_json::to_value(SpectralsAfterGeneral::WithHim).map_err(|e| e.to_string())?);
+    // combat.SPIN_DEAD_TARGET_STEP: a format-3 battle ran its old arm.
+    sh.insert("spin_dead_target_step".into(), serde_json::to_value(SpinDeadTargetStep::NextTarget).map_err(|e| e.to_string())?);
+    // combat.SPIN_PRESS_STEP: a format-3 battle ran its old arm.
+    sh.insert("spin_press_step".into(), serde_json::to_value(SpinPressStep::Stands).map_err(|e| e.to_string())?);
+    // combat.SPIN_PICK_NEWBORN: a format-3 battle ran its old arm.
+    sh.insert("spin_pick_newborn".into(), serde_json::to_value(SpinPickNewborn::FirstFrame).map_err(|e| e.to_string())?);
+    // pathfinding.OWN_HOLD_ROUTE: a format-3 battle ran its old arm.
+    sh.insert("own_hold_route".into(), serde_json::to_value(OwnHoldRoute::RouteKept).map_err(|e| e.to_string())?);
+    // combat.SIEGE_END_STEP: a format-3 battle ran its old arm.
+    sh.insert("siege_end_step".into(), serde_json::to_value(SiegeEndStep::Walks).map_err(|e| e.to_string())?);
+    // knockback.RELOCATION: a format-3 battle ran its old arm.
+    sh.insert("relocation".into(), serde_json::to_value(Relocation::PerSite).map_err(|e| e.to_string())?);
+    // pathfinding.PLAN_ON_NEW_TARGET: a format-3 battle ran its old arm.
+    sh.insert("plan_on_new_target".into(), serde_json::to_value(PlanOnNewTarget::InTheMove).map_err(|e| e.to_string())?);
+    // movement.HELD_FIRST_TICK_ROUTE: a format-3 battle ran its old arm.
+    sh.insert("held_first_tick_route".into(), serde_json::to_value(HeldFirstTickRoute::PlansOnRelease).map_err(|e| e.to_string())?);
+    // movement.BLOCKER_STATES: a format-3 battle ran its old arm.
+    sh.insert("blocker_states".into(), serde_json::to_value(BlockerStates::EnginePhase).map_err(|e| e.to_string())?);
+    // movement.AVOIDANCE_GATE: a format-3 battle ran its old arm.
+    sh.insert("avoidance_gate".into(), serde_json::to_value(AvoidanceGate::StandingScans).map_err(|e| e.to_string())?);
+    // spawner.TUNNEL_REACHED: a format-3 battle ran its old arm.
+    sh.insert("tunnel_reached".into(), serde_json::to_value(TunnelReached::ByDistance).map_err(|e| e.to_string())?);
+    // combat.DASH_OFFSET_DECAY: a format-3 battle ran its old arm.
+    sh.insert("dash_offset_decay".into(), serde_json::to_value(DashOffsetDecay::Held).map_err(|e| e.to_string())?);
+    // pathfinding.GOAL_BOXES_FLYING_TARGET: a format-3 battle ran its old arm.
+    sh.insert("goal_boxes_flying_target".into(), serde_json::to_value(GoalBoxesFlyingTarget::TargetFlyingOpen).map_err(|e| e.to_string())?);
+    // pathfinding.AVOIDANCE_DROPS: a format-3 battle ran its old arm.
+    sh.insert("avoidance_drops".into(), serde_json::to_value(AvoidanceDrops::OneAScan).map_err(|e| e.to_string())?);
+    // movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE: a format-3 battle ran its old arm.
+    sh.insert("spawn_pathfind_surface_avoidance".into(), serde_json::to_value(SpawnPathfindSurfaceAvoidance::FromSurfaceTick).map_err(|e| e.to_string())?);
+    // movement.SPAWN_PATHFIND_SURFACE_FACING: a format-3 battle ran its old arm.
+    sh.insert("spawn_pathfind_surface_facing".into(), serde_json::to_value(SpawnPathfindSurfaceFacing::Kept).map_err(|e| e.to_string())?);
+    // collision.STUNNED_DASHER_AVOIDANCE: a format-3 battle ran its old arm.
+    sh.insert("stunned_dasher_avoidance".into(), serde_json::to_value(StunnedDasherAvoidance::Masked).map_err(|e| e.to_string())?);
     // pathfinding.REPLAN_DROP_SEGMENT: a format-3 battle ran its old arm.
     sh.insert("replan_drop_segment".into(), serde_json::to_value(ReplanDropSegment::FrozenAtStep).map_err(|e| e.to_string())?);
     // knockback.CREATION_KNOCK_BODY: a format-3 battle ran its old arm.

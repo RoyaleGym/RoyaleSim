@@ -1243,14 +1243,13 @@ fn the_shipped_arm_is_client16635_press_next_tick() {
     assert_eq!(config().calib.ice_release_press, royalesim::state::IceReleasePress::Client16635PressNextTick);
 }
 
-/// Since parity r99 for clients 16.402 and 16.635 (masked before it; client 15.535.29 keeps scanned).
+/// Since parity r99 for clients 16.402 and 16.635 (masked before it; client 15.535.29 keeps scanned); client16635_walkers_scan, which
+/// scans the cube's victims alike, since RoyaleSim 0.1.73.
 #[test]
-fn the_shipped_arm_is_client16635_cube_scanned() {
-    assert_eq!(
-        royalesim::state::Calib::shipped().held_unit_avoidance,
-        royalesim::state::HeldUnitAvoidance::Client16635CubeScanned
-    );
-    assert_eq!(config().calib.held_unit_avoidance, royalesim::state::HeldUnitAvoidance::Client16635CubeScanned);
+fn the_shipped_arm_is_client16635_walkers_scan() {
+    let walkers = royalesim::state::HeldUnitAvoidance::Client16635WalkersScan;
+    assert_eq!(royalesim::state::Calib::shipped().held_unit_avoidance, walkers);
+    assert_eq!(config().calib.held_unit_avoidance, walkers);
 }
 
 use royalesim::state::{IceReleaseLoadTimer, IceReleaseSpawner};

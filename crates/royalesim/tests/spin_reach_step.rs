@@ -41,7 +41,7 @@ use common::*;
 use royalesim::card::{CardDb, FORM_HERO};
 use royalesim::entity::EntityKind;
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CardTable, SpinReachStep, SpinTargets};
+use royalesim::state::{BattleConfig, BattleState, CardTable, SpinPressStep, SpinReachStep, SpinTargets};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -57,10 +57,12 @@ const KNIGHT_NEAR: (i32, i32) = (10500, 13000);
 /// A level-11 battle on 16.635's table under combat.SPIN_REACH_STEP = `arm` (combat.SPIN_TARGETS =
 /// client16635_ground_characters, every other key shipped), the Hero Valkyrie in blue's deck, past the opening lockout,
 /// blue's princess towers down.
-fn battle(arm: SpinReachStep) -> BattleState {
+/// Under combat.SPIN_PRESS_STEP = `press`.
+fn battle_pressed(arm: SpinReachStep, press: SpinPressStep) -> BattleState {
     let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
     cfg.calib.card_table = CardTable::Client160635007Nov03;
     cfg.calib.spin_reach_step = arm;
+    cfg.calib.spin_press_step = press;
     cfg.calib.spin_targets = SpinTargets::Client16635GroundCharacters;
     let deck: Vec<String> = DECK.iter().map(|c| c.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
@@ -91,7 +93,12 @@ struct Frame {
 /// Under `arm`: a red `enemy` held on `before` (its hp topped up every tick) while the hero is held 40 ticks on HERO, then
 /// on `after` from the press on; the press's first `count` frames (frame 0 its first), and the enemy's id.
 fn frames(arm: SpinReachStep, enemy: &str, before: (i32, i32), after: (i32, i32), count: usize) -> (Vec<Frame>, EntityId) {
-    let mut s = battle(arm);
+    frames_pressed(arm, SpinPressStep::Client16635ChaseStep, enemy, before, after, count)
+}
+
+/// `frames`, under combat.SPIN_PRESS_STEP = `press`.
+fn frames_pressed(arm: SpinReachStep, press: SpinPressStep, enemy: &str, before: (i32, i32), after: (i32, i32), count: usize) -> (Vec<Frame>, EntityId) {
+    let mut s = battle_pressed(arm, press);
     let foe = s.scenario_spawn_now(Team::Red, enemy, n(before.0, before.1), None).expect("the red unit");
     s.spawn_unit(Team::Blue, "Valkyrie_hero", n(HERO.0, HERO.1), None).expect("the hero");
     s.tick();
@@ -176,11 +183,13 @@ fn under_client16635_one_more_step_she_steps_once_after_the_last_reach() {
 
 /// The exception: a reach that leaves her centre within her Range plus the target's radius of its centre (a red Knight held
 /// 1500 to her right from the press: 1200 and its 500) stands at once under every arm (client16635_one_more_step and
-/// client16635_one_more_chase_step): from the press's first frame she does not move.
+/// client16635_one_more_chase_step): from the press's first frame she does not move. Under combat.SPIN_PRESS_STEP = stands:
+/// a chain that begins on a target in her reach is its own rule (client16635_chase_step walks her on until she stands in her goal
+/// cell; tests/spin_first_steps.rs).
 #[test]
 fn a_reach_within_her_range_and_its_radius_stands_at_once_under_both_arms() {
     for arm in [SpinReachStep::Client16635OneMoreStep, SpinReachStep::Client16635OneMoreChaseStep] {
-        let (f, knight) = frames(arm, "Knight", KNIGHT_FAR, KNIGHT_NEAR, 8);
+        let (f, knight) = frames_pressed(arm, SpinPressStep::Stands, "Knight", KNIGHT_FAR, KNIGHT_NEAR, 8);
         assert_eq!(f[2].target, Some(knight), "{arm:?}: the scene drifted: the Knight is not her target");
         let moved: Vec<i32> = (1..f.len()).map(|k| f[k].at.dist(f[k - 1].at) / K).collect();
         assert!(moved.iter().all(|&m| m == 0), "{arm:?}: she moved after the press's first frame: {moved:?}");

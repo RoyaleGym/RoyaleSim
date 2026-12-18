@@ -393,7 +393,7 @@ def test_every_evolution_of_the_table_loads(over, file_name, embedded, count):
     b.reset(9, [deck, deck], 0, 100, [10000, 10000], None, [], forms=[[1, 0, 0, 0, 0, 0, 0, 0], []])
 
 
-#: The arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69, 0.1.71 and 0.1.72);
+#: The arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69 and 0.1.71 to 0.1.73);
 #: tests/test_client_arms.py pins them one by one.
 MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "combat.LOST_TARGET_SHOT": "client172612006_kept_point",
@@ -410,7 +410,7 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "spells.CAPTURE_ROLL_STRIKES": "client172612006_buffs_then_strikes",
     "spawner.LIFE_STATE_AIM_FILTER": "client172612006_acquirable",
     "spawner.DEATH_RING_DIRECTION": "client172612006_start_of_tick",
-    "targeting.NEWBORN_FIRST_TARGET": "client172612006_kamikaze_seen",
+    "targeting.NEWBORN_FIRST_TARGET": "client16635_hit_order",
     "combat.TROOP_SPLASH_BUILDING_REACH": "client172612006_square_strict",
     "combat.HIT_STARTED_FLAG": "client172612006_cleared_by_hit",
     "targeting.SIGHT_CLIP_BEHIND": "client172612006_buildings_too",
@@ -433,8 +433,12 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "knockback.CREATION_KNOCK_BODY": "client172612006_knocked_point",
     "spells.AREA_SPAWNED_AREA_START": "client172612006_life_from_next_tick",
     "pathfinding.REPLAN_DROP_SEGMENT": "client172612006_frozen_at_plan",
-    "spawner.FIRST_STEP_DYING_CONTACT": "client172612006_reap_dead_push",
+    "spawner.FIRST_STEP_DYING_CONTACT": "client16635_hit_order",
     "spawner.LIFE_STATE_AIM_ON_HOLD": "client172612006_lost",
+    "movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE": "client172612006_from_surface_plus_2",
+    "movement.SPAWN_PATHFIND_SURFACE_FACING": "client172612006_faces_forward",
+    "collision.STUNNED_DASHER_AVOIDANCE": "client172612006_scans_from_second_held_tick",
+    "movement.PUSHED_JUMP_GOAL": "client172612006_landing_cell",
     "status.HIT_STUN_PRESS_START": "client172612006_before_the_hold",
     "combat.SPIN_GUARD_START": "client172612006_on_pick",
 }.items()}

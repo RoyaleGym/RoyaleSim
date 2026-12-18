@@ -123,9 +123,11 @@ fn a_newborn_passes_over_an_enemy_the_ticks_landing_shot_kills_under_client15535
 }
 
 #[test]
-fn the_ledger_ships_kamikaze_seen_and_the_older_tables_play_it_as_client15535_tick_survivors() {
+fn the_ledger_ships_hit_order_and_the_older_tables_play_kamikaze_seen_as_client15535_tick_survivors() {
     let mut c = Calib::shipped();
-    assert_eq!(c.newborn_first_target, NewbornFirstTarget::Client172612006KamikazeSeen);
+    // what it does: tests/births_in_hit_order.rs
+    assert_eq!(c.newborn_first_target, NewbornFirstTarget::Client16635HitOrder);
+    c.newborn_first_target = NewbornFirstTarget::Client172612006KamikazeSeen;
     assert!(c.newborn_sees_kamikaze());
     for older in [CardTable::Client15535, CardTable::Client160402017Install] {
         c.card_table = older;

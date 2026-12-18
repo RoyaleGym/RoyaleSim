@@ -27,13 +27,18 @@
 //!   - spear_area_pulses_at_once -> `the_thrower_walks_raged_from_11_frames_after_its_throw` red (raged too early);
 //!   - spear_window_every_tick -> `a_throw_under_way_is_thrown_though_its_target_leaves_the_window` red (no throw);
 //!   - spear_members_scan_as_melee -> `the_rescan_after_a_throw_passes_its_doomed_victim_under_client15535_projectile` red;
-//!   - spear_blow_unseen -> `a_member_keeps_the_doomed_target_it_has_struck` red.
+//!   - spear_blow_unseen -> `a_member_keeps_the_doomed_target_it_has_struck` red;
+//!   - spear_route_to_melee -> `the_raised_spear_ends_his_route_in_the_throws_reach_and_stays_raised` red.
+//!
+//! targeting.EVO_SPEAR_LATCH = client16635_5000_latched (client 16.635, recorded battles, 42 of 42 switches): the throw becomes a
+//! member's entry at the end of the first tick his target stands within 5000 plus both radii, stays it until the target is inside
+//! the minimum, and from the next tick he walks to the throw's reach (4500), not to his melee one.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, EvoSpearLatch};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -282,4 +287,60 @@ fn a_member_keeps_the_doomed_target_it_has_struck() {
     assert!(keeps_the_struck(D::Client16635MeleeHitCounts), "client16635_melee_hit_counts");
     assert!(!keeps_the_struck(D::Client15535Projectile), "client15535_projectile: it lets him go");
     assert_eq!(Calib::shipped().doomed_drop_spear_members, D::Client16635MeleeHitCounts);
+}
+
+/// The first member of a blue form walking up at a red Knight held 6,800 ahead of it, under `arm`: after each tick (the distance
+/// between their centres as it ended, the nodes of his route, how far its goal stands from the Knight, or he does with none). From
+/// the second tick after the distance is within 6,000 on, the Knight is held 800 farther.
+fn walk_up(arm: EvoSpearLatch) -> Vec<(i32, usize, i32)> {
+    let mut cfg = level11(config());
+    under_16635(&mut cfg);
+    cfg.calib.evo_spear_latch = arm;
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    let (x, mut y) = (3500, 10800);
+    let knight = s.scenario_spawn_now(Team::Red, "Knight", n(x, y), None).expect("the Knight");
+    // (a copy stands with its form's state: his spear in his hand)
+    let him = s.scenario_spawn_copy(&[(Team::Blue, "AngryBarbarians_EV1", n(x, 4000), None, None)]).expect("the member")[0];
+    let gap = |a: Vec2, b: Vec2| isqrt(((a.x - b.x) / K) as i64 * ((a.x - b.x) / K) as i64 + ((a.y - b.y) / K) as i64 * ((a.y - b.y) / K) as i64) as i32;
+    let (mut out, mut near) = (Vec::new(), 0);
+    for _ in 0..24 {
+        let top = s.entity(knight).expect("the Knight").max_hp;
+        assert!(s.debug_set_pos(knight, n(x, y)) && s.debug_set_hp(knight, top));
+        s.tick();
+        let (e, t) = (s.entity(him).expect("he lives"), s.entity(knight).expect("the Knight").pos);
+        let goal = e.route.first().copied().unwrap_or(e.pos);
+        out.push((gap(e.pos, t), e.route.len(), gap(goal, t)));
+        if out.last().is_some_and(|o| o.0 <= 6000) {
+            near += 1;
+            if near == 2 {
+                y += 800;
+            }
+        }
+    }
+    out
+}
+
+/// Plant: spear_route_to_melee.
+#[test]
+fn the_raised_spear_ends_his_route_in_the_throws_reach_and_stays_raised() {
+    let (new, old) = (walk_up(EvoSpearLatch::Client16635SwitchRangeLatched), walk_up(EvoSpearLatch::EveryTickWithinTheThrow));
+    let k = new.iter().position(|r| r.0 <= 6000).unwrap_or_else(|| panic!("the scene drifted: {new:?}"));
+    assert!(k > 0 && new[k - 1].0 > 6000 && new[k].1 > 5, "he walks a melee route up to the tick he comes within 5000 plus the radii: {new:?}");
+    assert!(new[k + 1].1 <= 2, "the next tick his route is the few nodes to the throw's reach: {new:?}");
+    assert!(new[k + 1..].iter().all(|r| r.2 >= 4400), "every goal from there on stands in the throw's reach, the Knight gone farther or not: {new:?}");
+    assert!(new[k + 3..].iter().any(|r| r.0 > 6000), "the scene drifted: the Knight never stood past the switch range again: {new:?}");
+    assert_eq!(new[..=k], old[..=k], "the two arms walk alike up to it");
+    assert!(old[k + 1].1 > 5 && old[k + 1].2 < 2000, "every_tick_within_the_throw: he walks on to his melee reach: {old:?}");
+    // (the Knight out of his sight, he walks at a tower, under the raised spear to the throw's reach of it)
+    assert!(new[k + 3].1 + 5 <= old[k + 3].1, "the spear stays raised: {new:?} {old:?}");
+}
+
+#[test]
+fn the_latch_ships_and_acts_on_the_tables_of_client_16635_and_newer() {
+    assert_eq!(EvoSpearLatch::from_calibration_name("client16635_5000_latched"), Some(EvoSpearLatch::Client16635SwitchRangeLatched));
+    let mut c = Calib::shipped();
+    assert!(c.spear_latches() && c.evo_spear_switch_range == 5000 * K);
+    c.card_table = CardTable::Client160402017Install;
+    assert!(!c.spear_latches());
 }

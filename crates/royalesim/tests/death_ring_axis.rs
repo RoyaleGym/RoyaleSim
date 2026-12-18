@@ -297,6 +297,8 @@ fn pushed_hit(table: CardTable, dir: DeathRingDirection) -> ((i32, i32), Vec<(i3
     let mut cfg = BattleConfig::with_cards(db);
     cfg.calib = calib;
     cfg.calib.death_ring_direction = dir;
+    // spawner.RAM_HEADING = client16635_own_heading reads the Ram's facing whatever this key says (tests/death_child_facing.rs)
+    cfg.calib.ram_heading = royalesim::state::RamHeading::TargetUnlessWalking;
     let mut s = BattleState::new(0, cfg);
     past_deploy_lockout(&mut s);
     for k in [1, 2] {
