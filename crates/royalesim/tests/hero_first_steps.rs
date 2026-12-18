@@ -170,15 +170,17 @@ fn a_golden_knight_swings_two_ticks_after_his_chain() {
     assert_eq!(knights_swing(DashChainEnd::Client16635OneTickLess) + 1, knights_swing(DashChainEnd::ClientNoTargetTwoTicks));
 }
 
-/// The ticks from the press to a Golden Knight's first dash step at a Giant held 4000 in front of him, a red Zap put down on him and the
-/// press made `delay` ticks after it (None: no Zap, the Giant his target well before the press). The Zap's stun takes his target; on
+/// The ticks from the press to a Golden Knight's first dash step at a Giant held 4000 in front of him (he is held on his point until
+/// the press), a red Zap put down on him and the press made `delay` ticks after it (None: no Zap, the Giant his target well before
+/// the press). The Zap's stun takes his target; on
 /// the tick it lets him go he takes the Giant again, and a press that fires then finds him with no target as the tick began.
 fn first_dash(arm: DashChainPress, delay: Option<u32>) -> Option<u32> {
     let (mut s, hero) = battle(|c| c.calib.dash_chain_press = arm, "GoldenKnight", 0, "GoldenKnight");
-    let at = s.entity(hero).expect("the Golden Knight").pos.add(n(0, 4000));
+    let home = s.entity(hero).expect("the Golden Knight").pos;
+    let at = home.add(n(0, 4000));
     let giant = s.scenario_spawn_now(Team::Red, "Giant", at, None).expect("a red Giant");
     for _ in 0..8 {
-        assert!(s.debug_set_pos(giant, at) && s.debug_set_hp(giant, 3000));
+        assert!(s.debug_set_pos(giant, at) && s.debug_set_hp(giant, 3000) && s.debug_set_pos(hero, home));
         s.tick();
     }
     if delay.is_some() {
@@ -187,6 +189,9 @@ fn first_dash(arm: DashChainPress, delay: Option<u32>) -> Option<u32> {
     }
     let wait = delay.unwrap_or(0);
     for k in 0..wait + 40 {
+        if k < wait {
+            assert!(s.debug_set_pos(hero, home)); // he waits where he stood, 4000 from the Giant
+        }
         if k == wait {
             s.scenario_set_elixir_milli(Team::Blue, 10_000);
             if s.press_ability_button(Team::Blue, 0).is_err() {
