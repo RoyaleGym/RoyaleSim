@@ -785,6 +785,9 @@ pub struct Calib {
     /// saved before it ran.
     #[serde(default = "wind_end_default")]
     pub wind_end: WindEnd,
+    /// combat.WARP_DROPS_SHOTS (state.rs `warp_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "warp_drops_shots_default")]
+    pub warp_drops_shots: WarpDropsShots,
     /// knockback.RAM_PUSH_FOOT (state.rs `ram_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "ram_push_foot_default")]
     pub ram_push_foot: RamPushFoot,
@@ -2965,6 +2968,7 @@ impl Calib {
         keep(&mut self.capture_release_spread, CaptureReleaseSpread::Client16635None, CaptureReleaseSpread::PairApart150);
         keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
+        keep(&mut self.warp_drops_shots, WarpDropsShots::Client16635FirstStep, WarpDropsShots::Kept);
         keep(&mut self.ram_push_foot, RamPushFoot::Client16635FromPushCentre, RamPushFoot::RamLine);
         keep(&mut self.ring_stop_landing, RingStopLanding::Client16635LoadRunsOnLanding, RingStopLanding::Client16635Stun);
         keep(&mut self.selector_tie_break, SelectorTieBreak::Client16635NearestCentre, SelectorTieBreak::EarliestCreated);
@@ -3980,6 +3984,10 @@ fn capture_on_strike_default() -> CaptureOnStrike {
 
 fn wind_end_default() -> WindEnd {
     WindEnd::SpanAlone
+}
+
+fn warp_drops_shots_default() -> WarpDropsShots {
+    WarpDropsShots::Kept
 }
 
 fn ram_push_foot_default() -> RamPushFoot {
@@ -12836,6 +12844,16 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.WARP_DROPS_SHOTS -- what the shots homing on a warping Hero Mega Minion do (state.rs `warp_pass`)
+    WarpDropsShots {
+        /// The engine's: the shots homing on a warping Hero Mega Minion fly on and land on him.
+        Kept = "kept",
+        /// Client 16.635 (12 of 12 recorded warps with shots in flight): on the first step of each of his warps, out and back, every shot homing on
+        /// him loses him and lands on nobody. On the tables of clients before 16.635 it plays as kept.
+        Client16635FirstStep = "client16635_first_step",
+    }
+);
+calib_enum!(
     /// spells.WIND_END -- the last update an Evo Baby Dragon's wind hands out its buffs on (state.rs `wind_pass`)
     WindEnd {
         /// The engine's: the last one within its span, the 2000 ms after its dragon's death or its own 6000.
@@ -14608,6 +14626,7 @@ impl Calib {
             capture_release_spread: pick(&v, &["spells", "CAPTURE_RELEASE_SPREAD", "value"], CaptureReleaseSpread::from_calibration_name)?,
             capture_on_strike: pick(&v, &["spells", "CAPTURE_ON_STRIKE", "value"], CaptureOnStrike::from_calibration_name)?,
             wind_end: pick(&v, &["spells", "WIND_END", "value"], WindEnd::from_calibration_name)?,
+            warp_drops_shots: pick(&v, &["combat", "WARP_DROPS_SHOTS", "value"], WarpDropsShots::from_calibration_name)?,
             ram_push_foot: pick(&v, &["knockback", "RAM_PUSH_FOOT", "value"], RamPushFoot::from_calibration_name)?,
             selector_tie_break: pick(&v, &["spells", "SELECTOR_TIE_BREAK", "value"], SelectorTieBreak::from_calibration_name)?,
             quest_bar: pick(&v, &["status", "QUEST_BAR", "value"], QuestBar::from_calibration_name)?,
@@ -29726,6 +29745,15 @@ impl BattleState {
             if early && r.moves == 1 && (!r.back || both) {
                 let h = crate::status::BuffHit::plain(r.id, w.strike.buff, w.strike.time_ms, 0);
                 land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, r.id.index as usize, &h);
+            }
+            // combat.WARP_DROPS_SHOTS = client16635_first_step: on the first step of each of his warps (its row's
+            // ResetPendingDamageAtWarp) every shot homing on him loses him and lands on nobody, so his pending damage is 0.
+            // Recorded on client 16.635: 12 of 12 warps with shots in flight (an arrow of t2762 lost him on t2765 and ended on
+            // his last point; the engine's hit him on t2783). PLANT (regression) mega_warp_keeps_shots: the new arm's shots
+            // still home on and land.
+            if r.moves == 1 && self.cfg.calib.warp_drops_shots == WarpDropsShots::Client16635FirstStep && cfg!(not(clash_plant = "mega_warp_keeps_shots")) {
+                let id = r.id;
+                self.projectiles.retain(|p| p.target != id || p.straight.is_some());
             }
         }
         self.warps.runs = runs;
@@ -53173,6 +53201,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("capture_release_spread".into(), serde_json::to_value(capture_release_spread_default()).map_err(|e| e.to_string())?);
     sh.insert("capture_on_strike".into(), serde_json::to_value(capture_on_strike_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
+    sh.insert("warp_drops_shots".into(), serde_json::to_value(warp_drops_shots_default()).map_err(|e| e.to_string())?);
     sh.insert("ram_push_foot".into(), serde_json::to_value(ram_push_foot_default()).map_err(|e| e.to_string())?);
     sh.insert("selector_tie_break".into(), serde_json::to_value(selector_tie_break_default()).map_err(|e| e.to_string())?);
     sh.insert("quest_bar".into(), serde_json::to_value(quest_bar_default()).map_err(|e| e.to_string())?);

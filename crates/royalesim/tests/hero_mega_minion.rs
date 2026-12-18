@@ -14,6 +14,7 @@
 //!   - ability_available_ignores_windows -> `its_button_waits_1500_ms_and_a_pick` red (the row reads available from the
 //!     hero's first tick while the check refuses the press; common.rs `assert_buttons_agree`);
 //!   - warp_swing_held_a_tick -> `the_warp_steps_up_to_its_speed_and_stands_on_its_pick` red;
+//!   - mega_warp_keeps_shots -> `under_client16635_first_step_the_shots_at_him_are_lost_as_his_warp_starts` red;
 //!   - warp_never -> `the_warp_steps_up_to_its_speed_and_stands_on_its_pick` and `its_strike_shot_takes_156` red;
 //!   - warp_full_speed -> `the_warp_steps_up_to_its_speed_and_stands_on_its_pick` red;
 //!   - warp_no_instant_hit -> the same red (the kill's tick);
@@ -42,7 +43,7 @@ use common::*;
 use royalesim::card::FORM_HERO;
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::card::CardDb;
-use royalesim::state::{BattleConfig, BattleState, CardTable, DeployError, WarpHiding, WarpLaw, WarpPick, WarpReturnFree, WarpStrikeReveal, WarpWalkStep};
+use royalesim::state::{BattleConfig, BattleState, CardTable, DeployError, WarpDropsShots, WarpHiding, WarpLaw, WarpPick, WarpReturnFree, WarpStrikeReveal, WarpWalkStep};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -430,6 +431,45 @@ fn return_rows(hide: WarpHiding, reveal: WarpStrikeReveal) -> (Vec<(i64, bool, b
     let f = shot.unwrap_or_else(|| panic!("{hide:?} {reveal:?}: the scene drifted: no strike shot"));
     let w = (a + 2..rows.len()).find(|&k| rows[k].0 >= 350).unwrap_or_else(|| panic!("{hide:?} {reveal:?}: the scene drifted: no step back: {rows:?}"));
     (rows, f, w)
+}
+
+/// Per tick from the press, on the 16.635 table under combat.WARP_DROPS_SHOTS = `arm`: (the hero's step, the homing shots
+/// flying at him). A red Musketeer held 3000 ahead of him shoots him while he stands; a red Skeleton is his pick.
+fn shots_at_warp(arm: WarpDropsShots) -> Vec<(i64, usize)> {
+    let minion = (AT.0 - 4320, AT.1 + 5760);
+    let s0 = battle_017_with(|c| c.calib.warp_drops_shots = arm);
+    let (mut s, hero, reds) = start_in(s0, &[("Musketeer", (AT.0, AT.1 + 3000)), ("Skeleton", minion)]);
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    let mut prev = s.entity(hero).expect("the hero").pos;
+    let mut rows = Vec::new();
+    for _ in 0..30 {
+        let (mus, p) = reds[0];
+        if let Some(e) = s.entity(mus) {
+            let full = e.max_hp;
+            assert!(s.debug_set_pos(mus, p));
+            assert!(s.debug_set_hp(mus, full));
+        }
+        s.tick();
+        let h = s.entity(hero).expect("the hero");
+        let (dx, dy) = (((h.pos.x - prev.x) / K) as i64, ((h.pos.y - prev.y) / K) as i64);
+        prev = h.pos;
+        rows.push((isqrt(dx * dx + dy * dy), s.projectiles().iter().filter(|q| q.target == hero && q.straight.is_none()).count()));
+    }
+    rows
+}
+
+/// combat.WARP_DROPS_SHOTS = client16635_first_step (recorded battles of client 16.635: 12 of 12 warps with shots in flight):
+/// the Musketeer's shots flying at the hero as his warp takes its first step are gone on that tick; under kept they fly on.
+/// Plant: mega_warp_keeps_shots.
+#[test]
+fn under_client16635_first_step_the_shots_at_him_are_lost_as_his_warp_starts() {
+    assert_eq!(config().calib.warp_drops_shots, WarpDropsShots::Client16635FirstStep, "shipped");
+    for (arm, lost) in [(WarpDropsShots::Client16635FirstStep, true), (WarpDropsShots::Kept, false)] {
+        let rows = shots_at_warp(arm);
+        let f = rows.iter().position(|r| r.0 >= 350).unwrap_or_else(|| panic!("{arm:?}: the scene drifted: no warp step: {rows:?}"));
+        assert!(rows[f - 1].1 >= 1, "{arm:?}: the scene drifted: no shot in flight at him before the warp: {rows:?}");
+        assert_eq!(rows[f].1 == 0, lost, "{arm:?}: the shots at him on the warp's first step: {rows:?}");
+    }
 }
 
 /// combat.WARP_HIDING = client16402_first_step_both_ways (client 16.402, parity r82, ob13: every holder let the returning hero go

@@ -3503,6 +3503,17 @@
       "promotion_rules": "",
       "engine": "state.rs warp_pass (the warp's first step) and land_warps, selected by Calib::warp_hiding; tests/warp_hiding.rs."
     },
+    "WARP_DROPS_SHOTS": {
+      "value": "client16635_first_step",
+      "status": "measured",
+      "candidates": ["kept", "client16635_first_step"],
+      "confidence": "HIGH on client 16.635: 12 of 12 recorded warps of a Hero Mega Minion, out and back, with shots in flight at him: every such shot lost him on the warp's first step and hurt nobody (an arrow fired on t2762 lost him on t2765; the engine's hit him on t2783).",
+      "provenance": "Recorded battles of client 16.635; the row's ResetPendingDamageAtWarp, read by the reference engine, which plays them exactly.",
+      "meaning": "kept: they home on and land. client16635_first_step: on the first step of each of his warps every homing shot whose target he is is gone, its damage with it (the client's shot flies on to his last point and lands on nobody); a straight shot is not touched.",
+      "open": "The Hero Dark Prince's leap drops the shots at him as it starts too (3 of 3 recorded); not written here. The row's column is not read from the tables yet: the Hero Mega Minion's warp is the one row that sets it.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `warp_pass`, selected by Calib::warp_drops_shots; tests/hero_mega_minion.rs (plant mega_warp_keeps_shots)."
+    },
     "NET_LAUNCH": {
       "value": "client15535_edge_next_tick",
       "candidates": ["extra_and_wait", "client15535_edge_next_tick"],
