@@ -4879,6 +4879,17 @@
       "open": "The Void's and the Vines' picks; client 15.535.29's unequal-distance ties.",
       "engine": "spell.rs strike (the pick's key), selected by Calib::strike_tie_break; tests/strikes.rs."
     },
+    "SELECTOR_TIE_BREAK": {
+      "value": "client16635_nearest_centre",
+      "status": "measured",
+      "candidates": ["earliest_created", "client16635_nearest_centre"],
+      "confidence": "HIGH on both clients: 4 of 4 recorded catches between candidates of equal hitpoints whose earliest created was not the nearest took the nearest (three on client 17.456, a Bat 943 from the centre before one 1810 from it on client 16.635); the reference engine sorts by distance, then stably by hitpoints.",
+      "provenance": "Recorded battles of clients 16.635 and 17.456, and the reference engine's selection of the biggest targets.",
+      "meaning": "earliest_created: a catch takes the candidate with the most hitpoints plus shield, a tie to the earliest created. client16635_nearest_centre: a tie to the one nearest the area's centre (native units), then to the earliest created.",
+      "open": "The Void strikes every candidate and has no pick.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "spell.rs `catch`, selected by Calib::selector_tie_break; tests/vines_tie.rs (plant vines_tie_earliest)."
+    },
     "SOUL_REDRAWS": {
       "value": "client16635_five",
       "status": "measured",

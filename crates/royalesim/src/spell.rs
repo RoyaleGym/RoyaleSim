@@ -2076,8 +2076,13 @@ fn catch(ctx: &SpellCtx, team: Team, card: u16, level: i32, def: &StrikeDef, sel
         let cast = (ctx.tick + 1).saturating_sub(((def.life_ms - life_ms) / tick) as u32);
         cast + (def.gaps_ms[0] / tick) as u32
     };
-    // (current hp plus shield, -team_seq, index): the greatest wins.
-    let mut best: Option<(i64, i64, usize)> = None;
+    // (current hp plus shield, -distance to the centre under SELECTOR_TIE_BREAK's nearest arm, -team_seq, index): the
+    // greatest wins. spells.SELECTOR_TIE_BREAK = client16635_nearest_centre: an hp tie goes to the candidate nearest the
+    // area's centre, an exact distance tie to the earliest created, as spells.STRIKE_TIE_BREAK's nearest arm does for the
+    // Lightning. Recorded on clients 16.635 and 17.456: 4 of 4 ties where the two differ (the reference engine sorts by
+    // distance, then stably by hitpoints). PLANT (regression) vines_tie_earliest: the new arm still breaks the tie by creation.
+    let nearest = ctx.calib.selector_tie_break == crate::state::SelectorTieBreak::Client16635NearestCentre && cfg!(not(clash_plant = "vines_tie_earliest"));
+    let mut best: Option<(i64, i64, i64, usize)> = None;
     for v in candidates {
         let id = e.id_of(v);
         if struck.binary_search(&id).is_ok() {
@@ -2091,12 +2096,18 @@ fn catch(ctx: &SpellCtx, team: Team, card: u16, level: i32, def: &StrikeDef, sel
         let rank = e.hp[v] as i64 + e.shield[v].max(0) as i64;
         #[cfg(clash_plant = "vines_rank_ignores_shield")]
         let rank = e.hp[v] as i64; // PLANT: the shield left out of the rank.
-        let key = (rank, -(e.team_seq[v] as i64), v);
-        if best.map_or(true, |b| (key.0, key.1) > (b.0, b.1)) {
+        let near = if nearest {
+            let (dx, dy) = ((e.pos[v].x / K - pos.x / K) as i64, (e.pos[v].y / K - pos.y / K) as i64);
+            -(dx * dx + dy * dy)
+        } else {
+            0
+        };
+        let key = (rank, near, -(e.team_seq[v] as i64), v);
+        if best.map_or(true, |b| (key.0, key.1, key.2) > (b.0, b.1, b.2)) {
             best = Some(key);
         }
     }
-    let Some((_, _, v)) = best else { return };
+    let Some((_, _, _, v)) = best else { return };
     let id = e.id_of(v);
     if let Err(at) = struck.binary_search(&id) {
         struck.insert(at, id);

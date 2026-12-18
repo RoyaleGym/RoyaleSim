@@ -785,6 +785,9 @@ pub struct Calib {
     /// saved before it ran.
     #[serde(default = "wind_end_default")]
     pub wind_end: WindEnd,
+    /// spells.SELECTOR_TIE_BREAK (spell.rs `catch`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
+    #[serde(default = "selector_tie_break_default")]
+    pub selector_tie_break: SelectorTieBreak,
     /// status.QUEST_BAR (state.rs `quest_pass`, `quest_hit`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before
     /// it ran.
     #[serde(default = "quest_bar_default")]
@@ -2959,6 +2962,7 @@ impl Calib {
         keep(&mut self.capture_release_spread, CaptureReleaseSpread::Client16635None, CaptureReleaseSpread::PairApart150);
         keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
+        keep(&mut self.selector_tie_break, SelectorTieBreak::Client16635NearestCentre, SelectorTieBreak::EarliestCreated);
         keep(&mut self.quest_bar, QuestBar::Client16635KeepsOverflow, QuestBar::ResetAtFill);
         keep(&mut self.soul_redraws, SoulRedraws::Client16635Five, SoulRedraws::One);
         keep(&mut self.mirror_stagger, MirrorStagger::Client16635None, MirrorStagger::AsPlayed);
@@ -3971,6 +3975,10 @@ fn capture_on_strike_default() -> CaptureOnStrike {
 
 fn wind_end_default() -> WindEnd {
     WindEnd::SpanAlone
+}
+
+fn selector_tie_break_default() -> SelectorTieBreak {
+    SelectorTieBreak::EarliestCreated
 }
 
 fn quest_bar_default() -> QuestBar {
@@ -12792,6 +12800,17 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// spells.SELECTOR_TIE_BREAK -- which of the Vines' tied candidates a catch takes (spell.rs `catch`)
+    SelectorTieBreak {
+        /// The engine's: of the Vines' candidates with the same hitpoints plus shield, the earliest created is caught.
+        EarliestCreated = "earliest_created",
+        /// Clients 16.635 and 17.456 (4 of 4 recorded ties where the two differ): the one nearest the area's centre, an exact distance tie to the
+        /// earliest created, as spells.STRIKE_TIE_BREAK's nearest arm does for the Lightning. On the tables of clients before 16.635 it plays as
+        /// earliest_created.
+        Client16635NearestCentre = "client16635_nearest_centre",
+    }
+);
+calib_enum!(
     /// spells.WIND_END -- the last update an Evo Baby Dragon's wind hands out its buffs on (state.rs `wind_pass`)
     WindEnd {
         /// The engine's: the last one within its span, the 2000 ms after its dragon's death or its own 6000.
@@ -14564,6 +14583,7 @@ impl Calib {
             capture_release_spread: pick(&v, &["spells", "CAPTURE_RELEASE_SPREAD", "value"], CaptureReleaseSpread::from_calibration_name)?,
             capture_on_strike: pick(&v, &["spells", "CAPTURE_ON_STRIKE", "value"], CaptureOnStrike::from_calibration_name)?,
             wind_end: pick(&v, &["spells", "WIND_END", "value"], WindEnd::from_calibration_name)?,
+            selector_tie_break: pick(&v, &["spells", "SELECTOR_TIE_BREAK", "value"], SelectorTieBreak::from_calibration_name)?,
             quest_bar: pick(&v, &["status", "QUEST_BAR", "value"], QuestBar::from_calibration_name)?,
             soul_redraws: pick(&v, &["spells", "SOUL_REDRAWS", "value"], SoulRedraws::from_calibration_name)?,
             mirror_stagger: pick(&v, &["formation", "MIRROR_STAGGER", "value"], MirrorStagger::from_calibration_name)?,
@@ -53097,6 +53117,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("capture_release_spread".into(), serde_json::to_value(capture_release_spread_default()).map_err(|e| e.to_string())?);
     sh.insert("capture_on_strike".into(), serde_json::to_value(capture_on_strike_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
+    sh.insert("selector_tie_break".into(), serde_json::to_value(selector_tie_break_default()).map_err(|e| e.to_string())?);
     sh.insert("quest_bar".into(), serde_json::to_value(quest_bar_default()).map_err(|e| e.to_string())?);
     sh.insert("soul_redraws".into(), serde_json::to_value(soul_redraws_default()).map_err(|e| e.to_string())?);
     sh.insert("mirror_stagger".into(), serde_json::to_value(mirror_stagger_default()).map_err(|e| e.to_string())?);

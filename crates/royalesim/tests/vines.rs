@@ -46,6 +46,8 @@
 //!     go red.
 //!   * `vines_delays_cumulative` -- the Delays read as gaps: catches on C + 18, 19 and 22: (2) and (3) go red.
 //!   * `vines_rank_ignores_shield` -- the rank leaves the shield out: (4) goes red.
+//!   * `vines_tie_earliest` -- a tie by creation alone on the 16.635 table:
+//!     `under_client16635_a_tie_goes_to_the_candidate_nearest_the_centre` goes red.
 //!   * `vines_ranked_once` -- no unit that was not on the board at the first catch is caught later: (5) goes red.
 //!   * `crown_per_hit_ignored` (tests/curse.rs's) -- a crown tower takes the percent route: (3) goes red.
 //!   * `grounding_ignored` -- a caught flier stays in the air: (6) goes red, and its status bit 9 never shows.
@@ -635,4 +637,40 @@ fn the_shipped_arm_is_client16635_ground_body() {
         royalesim::state::GroundedFlierBody::Client16635GroundBody
     );
     assert_eq!(config().calib.grounded_flier_body, royalesim::state::GroundedFlierBody::Client16635GroundBody);
+}
+
+/// spells.SELECTOR_TIE_BREAK = client16635_nearest_centre (recorded battles of clients 16.635 and 17.456: 4 of 4 ties of
+/// equal hitpoints whose earliest created was not the nearest went to the nearest): two Red Knights of equal hitpoints
+/// held, the earlier created 1200 from the tap, the later 400. On the 16.635 table the first catch (C + 18) takes the
+/// later, nearer one; under the arm of before (the 15.535.29 table) the earlier. Plant: vines_tie_earliest.
+#[test]
+fn under_client16635_a_tie_goes_to_the_candidate_nearest_the_centre() {
+    let tap = at((9000, 21500));
+    let catches = |cfg: BattleConfig| -> Vec<Option<u32>> {
+        let mut s = BattleState::new(0, cfg);
+        let far = s.scenario_spawn_now(Team::Red, "Knight", at((9000, 22700)), Some(1000)).expect("the earlier Knight");
+        let near = s.scenario_spawn_now(Team::Red, "Knight", at((9000, 21900)), Some(1000)).expect("the later Knight");
+        let mut out = vec![None; 2];
+        s.spawn_unit(Team::Blue, "Vines", tap, None).expect("cast Vines");
+        for k in 0..20u32 {
+            for (id, p) in [(far, (9000, 22700)), (near, (9000, 21900))] {
+                if s.entity(id).is_some() {
+                    assert!(s.debug_set_pos(id, at(p)));
+                    assert!(s.debug_set_hp(id, 1000));
+                }
+            }
+            s.tick();
+            for (n, id) in [far, near].into_iter().enumerate() {
+                if out[n].is_none() && s.entity(id).is_some_and(|v| v.stun_ms > 0) {
+                    out[n] = Some(k);
+                }
+            }
+        }
+        out
+    };
+    let mut cfg = shipped();
+    common::under_16635(&mut cfg);
+    assert_eq!(cfg.calib.selector_tie_break, royalesim::state::SelectorTieBreak::Client16635NearestCentre, "shipped");
+    assert_eq!(catches(cfg), vec![Some(19), Some(18)], "the nearer, later Knight first");
+    assert_eq!(catches(shipped()), vec![Some(18), Some(19)], "the arm of before: the earlier Knight first");
 }
