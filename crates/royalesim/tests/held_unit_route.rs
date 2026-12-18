@@ -137,3 +137,16 @@ fn the_arms_ship_for_client_16635_and_newer() {
     c.older_tables_keep_their_arms();
     assert!(!c.held_first_tick_plans() && c.held_unit_avoidance == HeldUnitAvoidance::Client16635CubeScanned);
 }
+
+/// Plant: held_plans_on_17456. The 17.456 client's recorded battles play plans_on_release: under client16635_plans its tables
+/// plan nothing in the hold.
+#[test]
+fn the_17456_tables_plan_nothing_in_the_hold() {
+    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+        let mut c = Calib::shipped();
+        c.card_table = table;
+        assert!(c.held_first_tick_route == NEW && !c.held_first_tick_plans(), "{table:?}");
+    }
+    let c = calib_17456();
+    assert!(!c.held_first_tick_plans(), "the 17.456 setups");
+}

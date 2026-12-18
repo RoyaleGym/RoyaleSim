@@ -3072,10 +3072,13 @@ impl Calib {
     }
 
     /// Does a unit plan its route on the first tick a hit's stun holds it (movement.HELD_FIRST_TICK_ROUTE =
-    /// client16635_plans)?
+    /// client16635_plans)? Client 16.635's table alone: the 17.456 client's recorded battles play plans_on_release.
     #[inline]
     pub fn held_first_tick_plans(&self) -> bool {
-        self.held_first_tick_route == HeldFirstTickRoute::Client16635Plans && self.card_table.follows_client_16635()
+        // PLANT (regression) held_plans_on_17456: the 17.456 tables plan in the hold too.
+        self.held_first_tick_route == HeldFirstTickRoute::Client16635Plans
+            && self.card_table.follows_client_16635()
+            && (!self.card_table.is_client_17456() || cfg!(clash_plant = "held_plans_on_17456"))
     }
 
     /// Does a unit plan its route as it takes a new target (pathfinding.PLAN_ON_NEW_TARGET = client16635_at_the_take)?
@@ -5648,7 +5651,8 @@ calib_enum!(
         /// ends there because its target is out of its reach, plans to that target (or its default tower) and freezes the
         /// segment; held, it turns to its waypoints and drops those in reach, and its first free step goes along that
         /// segment unless the new target's goal is another cell. Measured on client 16.635 (recorded battles): 34 of 34
-        /// units caught with their target out of reach held a route.
+        /// units caught with their target out of reach held a route. Client 16.635's table alone: on the 17.456 tables it
+        /// plays as plans_on_release.
         Client16635Plans = "client16635_plans",
     }
 );
