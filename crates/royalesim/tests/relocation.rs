@@ -99,7 +99,7 @@ fn dash_end(arm: Relocation, gy: i32) -> ((i32, i32), (i32, i32)) {
 fn a_dash_that_ends_on_the_river_goes_to_the_routines_point_and_keeps_its_heading() {
     let a = Arena::shipped();
     let mut parted = Vec::new();
-    for gy in (16900..=18700).step_by(100) {
+    for gy in (17100..=18900).step_by(100) {
         let ((at, dir), (old_at, _)) = (dash_end(NEW, gy), dash_end(OLD, gy));
         assert!(!a.on_water_cell(n(at.0, at.1)), "{gy}: on land: {at:?} (per_site {old_at:?})");
         if at != old_at {

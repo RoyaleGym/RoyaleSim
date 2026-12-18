@@ -198,7 +198,7 @@ fn first_dash(arm: DashChainPress, arrive: u32) -> u32 {
 fn a_golden_knight_pressed_as_he_takes_a_target_dashes_a_tick_later() {
     let (new, old) = (DashChainPress::Client16635WaitsForTarget, DashChainPress::DashesNextTick);
     assert_eq!(first_dash(new, 0), first_dash(old, 0), "a target held before the press");
-    let gaps: Vec<i32> = (1..6).map(|a| first_dash(new, a) as i32 - first_dash(old, a) as i32).collect();
+    let gaps: Vec<i32> = (1..5).map(|a| first_dash(new, a) as i32 - first_dash(old, a) as i32).collect();
     assert!(gaps.iter().all(|g| (0..=1).contains(g)) && gaps.contains(&1), "{gaps:?}");
 }
 

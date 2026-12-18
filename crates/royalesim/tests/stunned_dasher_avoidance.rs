@@ -11,7 +11,8 @@
 //! blue Knight in her place.
 //!
 //! WHAT IS PINNED:
-//!   1. client16635_cube_scanned: no offset starts while she is held; client16635_walkers_scan: none on the Zap's own tick, +-190
+//!   1. client16635_cube_scanned (with movement.HELD_FIRST_TICK_ROUTE and movement.BLOCKER_STATES at their old arms: the engine
+//!      before the held units' rule): no offset starts while she is held; client16635_walkers_scan: none on the Zap's own tick, +-190
 //!      while she is held;
 //!   2. a Knight stunned in his attack keeps 0 under both;
 //!   3. the old key's arms read by their ledger names; its shipped value is masked.
@@ -24,7 +25,7 @@ mod common;
 use common::*;
 use royalesim::card::CardDb;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, HeldUnitAvoidance, StunnedDasherAvoidance};
+use royalesim::state::{BattleConfig, BattleState, BlockerStates, Calib, CardTable, HeldFirstTickRoute, HeldUnitAvoidance, StunnedDasherAvoidance};
 use royalesim::Team;
 
 const NEW: HeldUnitAvoidance = HeldUnitAvoidance::Client16635WalkersScan;
@@ -41,6 +42,11 @@ fn held_offsets(arm: HeldUnitAvoidance, card: &str, beside: (i32, i32), cast: us
     let mut calib = calib_17456();
     calib.held_unit_avoidance = arm;
     calib.stunned_dasher_avoidance = StunnedDasherAvoidance::Masked;
+    if arm == OLD {
+        // the engine before the held units' rule: what the hold caught a unit doing is read by none of its three keys
+        calib.held_first_tick_route = HeldFirstTickRoute::PlansOnRelease;
+        calib.blocker_states = BlockerStates::EnginePhase;
+    }
     let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table"));
     cfg.set_calib(calib);
     let mut s = BattleState::new(0, cfg);

@@ -4,7 +4,8 @@
 //!   1. combat.DASH_MIN_RANGE_TEST = client16635_every_tick: a Bandit whose target stood inside DashMinRange as she first saw it
 //!      begins her stand once it no longer does; under first_sight she never does;
 //!   2. combat.DASH_GOAL_END = client16635_less_than_a_step: of dashes at a target put a little farther off as each begins (so it
-//!      stands past her reach from her goal), some end a half step earlier than under on_the_goal, and strike it.
+//!      stands past her reach from her goal), some end a half step earlier than under on_the_goal, and those within 500 of her reach
+//!      strike it.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test dash_ranges`):
 //! `dash_min_range_once` (1), `dash_runs_onto_goal` (2).
@@ -83,7 +84,7 @@ fn dash(arm: DashGoalEnd, dx: i32, away: i32) -> (Vec<i32>, bool) {
 /// (2) Plant: dash_runs_onto_goal.
 #[test]
 fn a_dash_ends_when_its_goal_is_less_than_a_step_off() {
-    let (mut same, mut short) = (0, 0);
+    let (mut same, mut short, mut struck) = (0, 0, 0);
     for away in (700..=1300).step_by(50) {
         for dx in (-600..=600).step_by(300) {
             let (new, old) = (dash(DashGoalEnd::Client16635LessThanAStep, dx, away), dash(DashGoalEnd::OnTheGoal, dx, away));
@@ -92,12 +93,13 @@ fn a_dash_ends_when_its_goal_is_less_than_a_step_off() {
                 same += 1;
             } else {
                 let (a, b): (i32, i32) = (new.0.iter().sum(), old.0.iter().sum());
-                assert!(a < b && new.1, "({dx}, {away}): {new:?} against {old:?}");
+                assert!(a < b && (new.1 || !old.1), "({dx}, {away}): {new:?} against {old:?}");
                 short += 1;
+                struck += new.1 as i32;
             }
         }
     }
-    assert!(short > 0, "{short} of {} dashes end short", same + short);
+    assert!(short > 0 && struck > 0, "{short} of {} dashes end short, {struck} of them struck", same + short);
 }
 
 #[test]
