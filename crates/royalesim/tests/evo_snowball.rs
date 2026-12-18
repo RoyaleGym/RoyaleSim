@@ -514,6 +514,8 @@ fn under_client16635_eased_share_the_drag_leaves_the_hide_distance_out() {
     for up in [-1000, -286, 300] {
         let (l, got) = steps(CaptureDrag::Client16635EasedShare, up);
         assert!((l - 100..=l + 100).any(|c| law(c) == got), "{l} from the ball two frames after the landing: the steps {got:?} fit no L near it");
+        let fitted = |l: i32| -> Vec<i32> { [367, 735, 1070, 1300, 1460].iter().map(|s| l * s / 10_000).collect() };
+        assert!(!(l - 100..=l + 100).any(|c| fitted(c) == got), "{l}: the steps {got:?} are the fitted shares' too: the scene tells the arms apart no more");
     }
     let (l, got) = steps(CaptureDrag::FittedShares, 300);
     assert_eq!(got, [367, 735, 1070, 1300, 1460].map(|s| l * s / 10_000).to_vec(), "the old arm");
