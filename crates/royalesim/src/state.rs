@@ -13579,7 +13579,8 @@ calib_enum!(
         /// Client 16.635 (22 shots landing on 18 dashing Bandits, Boss Bandits and Golden Knights of recorded battles, one area a
         /// tick after a dash, and the reference engine): client16402_area_buffs_unslowed, and no buff or stun of a hit's or an
         /// area's lands on a unit its dash makes immune, the immunity left after the dash included. A buff that lands before its
-        /// hit's damage asks for the dash alone.
+        /// hit's damage asks for the dash alone. A friend's buff (a Rage, a wind: one that neither slows, holds, hurts,
+        /// pulls, curses nor charms) lands as on any unit: the client's own-side areas leave no dasher out.
         Client16635EveryDasherUnbuffed = "client16635_every_dasher_unbuffed",
     }
 );
@@ -40388,6 +40389,25 @@ impl BattleState {
         let dash_drops = |e: &Entities, i: usize, before_damage: bool| {
             dasher_unbuffed && e.dash_immune(i, tick) && (!before_damage || e.dash_immune_until[i] == u32::MAX) && !guard_rows.contains(&e.card[i])
         };
+        // An own side's buff still lands on its dasher: the filters of the client's own-side areas (a Rage, an Evo Barbarian's
+        // rage, an Evo Baby Dragon's wind, a Heal) leave out no dash, its enemy areas' and its hits' do. A buff row that slows,
+        // holds, hurts, pulls, curses or charms is an enemy's; any other is a friend's. Recorded on client 16.635: 3 of 3 dashing
+        // Bandits raged or blown on through their dash by their own side's areas.
+        // PLANT (regression) own_buff_dropped_on_dash: the new arm drops a friend's buff as an enemy's.
+        let every_dasher = c.dash_immune_buffs == DashImmuneBuffs::Client16635EveryDasherUnbuffed && cfg!(not(clash_plant = "own_buff_dropped_on_dash"));
+        let friends_buff = |buff: u16| {
+            every_dasher
+                && self.cfg.cards.buffs.get(buff as usize).is_some_and(|d| {
+                    d.speed_pct >= 0
+                        && d.hit_speed_pct >= 0
+                        && d.spawn_speed_pct >= 0
+                        && d.damage_per_second <= 0
+                        && d.attract_pct == 0
+                        && d.death_spawn.is_none()
+                        && !d.switch_team
+                        && !buff_full_stop(d, &c)
+                })
+        };
         // BUFFS (status.rs), before the stun merge, because a FULL-STOP buff feeds
         // it. ONE SLOT PER BUFF ROW (status.BUFF_STACKING): an application either
         // refreshes the slot that already holds that row or takes a free one, and
@@ -40462,7 +40482,7 @@ impl BattleState {
             if unheld(&self.ents, i) && self.cfg.cards.buffs.get(b.buff as usize).is_some_and(|d| buff_full_stop(d, &c)) {
                 continue;
             }
-            if dash_drops(&self.ents, i, b.before_damage) {
+            if dash_drops(&self.ents, i, b.before_damage) && !friends_buff(b.buff) {
                 continue;
             }
             // status.DASH_IMMUNE_BUFFS = client16402_guard_charge_unslowed: nor a slow on a charging guard.
@@ -40474,7 +40494,7 @@ impl BattleState {
             }
             // status.DASH_IMMUNE_BUFFS = client16402_area_buffs_unheld: no area buff on a dash-immune unit, nor on a guard on its
             // birth frames (Entities::passes_over, written in the Move phase before this Resolve).
-            if drop_area && !b.by_hit && (self.ents.dash_immune(i, tick) || (guard_rows.contains(&self.ents.card[i]) && self.ents.passes_over(i))) {
+            if drop_area && !b.by_hit && !friends_buff(b.buff) && (self.ents.dash_immune(i, tick) || (guard_rows.contains(&self.ents.card[i]) && self.ents.passes_over(i))) {
                 continue;
             }
             // The slot and the full-stop test are `land_buff`'s, shared with the reflect's

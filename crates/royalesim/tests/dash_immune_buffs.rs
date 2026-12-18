@@ -9,8 +9,12 @@
 //! arm she walks on unslowed whenever it lands on a tick she is immune on, and is slowed by one that lands after; under
 //! client16402_guard_charge_unslowed she is slowed by every one. What ships, and the older table on the arm before.
 //!
+//! An own side's buff is not left out: a Rage cast on her as she dashes rages her through the dash under the new arm, where
+//! client16402_area_buffs_unslowed drops it.
+//!
 //! PLANT (`RUSTFLAGS='--cfg clash_plant="dashing_bandit_slowed"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
-//! dash_immune_buffs`): the shot's buff lands under the new arm too: the first test goes red.
+//! dash_immune_buffs`): the shot's buff lands under the new arm too: the first test goes red. PLANT `own_buff_dropped_on_dash`: her
+//! own side's Rage is dropped as an enemy's buff: the Rage test goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -70,6 +74,50 @@ fn shot_at_the_dash(arm: DashImmuneBuffs, wait: usize) -> (bool, bool) {
         at = p;
     }
     panic!("the scene drifted: the Bandit never dashed");
+}
+
+/// Her own side's Rage cast on her point `wait` ticks after her dash began: does she carry a buff on the first tick she stands
+/// again?
+fn raged_through_the_dash(arm: DashImmuneBuffs, wait: usize) -> bool {
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client160635007Nov03).expect("the 16.635 table"));
+    cfg.calib.dash_immune_buffs = arm;
+    let mut s = BattleState::new(3, cfg);
+    past_deploy_lockout(&mut s);
+    for k in [1, 2] {
+        s.scenario_set_tower_hp(Team::Blue, k, 0).expect("a princess tower down");
+    }
+    s.tick();
+    let giant = s.scenario_spawn_now(Team::Blue, "Giant", n(9000, 7000), None).expect("a Giant to dash at");
+    let bandit = s.scenario_spawn_now(Team::Red, "Assassin", n(9000, 12800), None).expect("the Bandit");
+    let mut at = s.entity(bandit).expect("the Bandit").pos;
+    let mut dashing = None;
+    for _ in 0..120 {
+        assert!(s.debug_set_pos(giant, n(9000, 7000)));
+        if dashing == Some(wait) {
+            s.spawn_unit(Team::Red, "Rage", at, None).expect("her side's Rage");
+        }
+        s.tick();
+        let p = s.entity(bandit).expect("the Bandit").pos;
+        let moved = (at.y - p.y).abs() > 400 * K;
+        dashing = match dashing {
+            Some(k) if !moved => {
+                assert!(k > wait, "the scene drifted: the dash ended before the Rage was cast");
+                return s.entity(bandit).expect("the Bandit").buffs.iter().any(|b| b.id != 0);
+            }
+            Some(k) => Some(k + 1),
+            None if moved => Some(0),
+            None => None,
+        };
+        at = p;
+    }
+    panic!("the scene drifted: the Bandit never dashed");
+}
+
+/// The new arm leaves an own side's buff alone. Plant: own_buff_dropped_on_dash.
+#[test]
+fn her_own_sides_rage_lands_on_a_dashing_bandit() {
+    assert!(raged_through_the_dash(NEW, 0), "client16635_every_dasher_unbuffed: her Rage lands in the dash");
+    assert!(!raged_through_the_dash(DashImmuneBuffs::Client16402AreaBuffsUnslowed, 0), "client16402_area_buffs_unslowed: no area buff in the dash");
 }
 
 /// Plant: dashing_bandit_slowed.
