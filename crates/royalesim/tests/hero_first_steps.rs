@@ -5,13 +5,10 @@
 //!      walks on the next;
 //!   2. pathfinding.OWN_HOLD_ROUTE = client16635_dropped: a Hero Giant, and the mount a Hero Dark Prince leaves, hold no route through
 //!      his slap's hold or its own, and plan afresh on the first tick they walk;
-//!   3. combat.DASH_CHAIN_PRESS = client16635_waits_for_target: a Golden Knight pressed on the tick he takes his first target dashes a
-//!      tick later than one who held it before;
-//!   4. combat.DASH_CHAIN_END = client16635_one_tick_less: a Golden Knight's first swing after his chain comes a tick earlier.
+//!   3. combat.DASH_CHAIN_END = client16635_one_tick_less: a Golden Knight's first swing after his chain comes a tick earlier.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test hero_first_steps`):
-//! `siege_end_walks` (1), `slap_keeps_route` and `mount_keeps_route` (2), `chain_press_dashes_at_once` (3),
-//! `chain_rests_two` (4).
+//! `siege_end_walks` (1), `slap_keeps_route` and `mount_keeps_route` (2), `chain_rests_two` (3).
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -19,7 +16,7 @@ use common::*;
 use royalesim::card::FORM_HERO;
 use royalesim::entity::AttackPhase;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, DashChainEnd, DashChainPress, OwnHoldRoute, SiegeEndStep};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, DashChainEnd, OwnHoldRoute, SiegeEndStep};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -170,64 +167,11 @@ fn a_golden_knight_swings_two_ticks_after_his_chain() {
     assert_eq!(knights_swing(DashChainEnd::Client16635OneTickLess) + 1, knights_swing(DashChainEnd::ClientNoTargetTwoTicks));
 }
 
-/// The ticks from the press to a Golden Knight's first dash step at a Giant held 4000 in front of him (he is held on his point until
-/// the press), a red Zap put down on him and the press made `delay` ticks after it (None: no Zap, the Giant his target well before
-/// the press). The Zap's stun takes his target; on
-/// the tick it lets him go he takes the Giant again, and a press that fires then finds him with no target as the tick began.
-fn first_dash(arm: DashChainPress, delay: Option<u32>) -> Option<u32> {
-    let (mut s, hero) = battle(|c| c.calib.dash_chain_press = arm, "GoldenKnight", 0, "GoldenKnight");
-    let home = s.entity(hero).expect("the Golden Knight").pos;
-    let at = home.add(n(0, 4000));
-    let giant = s.scenario_spawn_now(Team::Red, "Giant", at, None).expect("a red Giant");
-    for _ in 0..8 {
-        assert!(s.debug_set_pos(giant, at) && s.debug_set_hp(giant, 3000) && s.debug_set_pos(hero, home));
-        s.tick();
-    }
-    if delay.is_some() {
-        let p = s.entity(hero).expect("the Golden Knight").pos;
-        s.spawn_unit(Team::Red, "Zap", p, None).expect("the Zap");
-    }
-    let wait = delay.unwrap_or(0);
-    for k in 0..wait + 40 {
-        if k < wait {
-            assert!(s.debug_set_pos(hero, home)); // he waits where he stood, 4000 from the Giant
-        }
-        if k == wait {
-            s.scenario_set_elixir_milli(Team::Blue, 10_000);
-            if s.press_ability_button(Team::Blue, 0).is_err() {
-                return None; // refused under the hold
-            }
-        }
-        assert!(s.debug_set_pos(giant, at) && s.debug_set_hp(giant, 3000));
-        let p = s.entity(hero).expect("the Golden Knight").pos;
-        s.tick();
-        if k >= wait && s.entity(hero).expect("the Golden Knight").pos.dist(p) / K > 300 {
-            return Some(k - wait);
-        }
-    }
-    panic!("{arm:?} ({delay:?}): the scene drifted: he never dashed");
-}
-
-/// (3) Plant: chain_press_dashes_at_once.
-#[test]
-fn a_golden_knight_pressed_as_he_takes_a_target_dashes_a_tick_later() {
-    let (new, old) = (DashChainPress::Client16635WaitsForTarget, DashChainPress::DashesNextTick);
-    let held = first_dash(new, None);
-    assert!(held.is_some() && held == first_dash(old, None), "a target held before the press: {held:?}");
-    let gaps: Vec<i32> = (0..24)
-        .filter_map(|d| match (first_dash(new, Some(d)), first_dash(old, Some(d))) {
-            (Some(a), Some(b)) => Some(a as i32 - b as i32),
-            _ => None,
-        })
-        .collect();
-    assert!(gaps.iter().all(|g| (0..=1).contains(g)) && gaps.contains(&1), "{gaps:?}");
-}
-
 #[test]
 fn the_arms_ship_for_client_16635_and_newer() {
     let mut c = Calib::shipped();
-    assert!(c.siege_end_stands() && c.own_hold_drops_route() && c.chain_press_waits() && c.dash_chain_end == DashChainEnd::Client16635OneTickLess);
+    assert!(c.siege_end_stands() && c.own_hold_drops_route() && c.dash_chain_end == DashChainEnd::Client16635OneTickLess);
     c.card_table = CardTable::Client15535;
     c.older_tables_keep_their_arms();
-    assert!(!c.siege_end_stands() && !c.own_hold_drops_route() && !c.chain_press_waits() && c.dash_chain_end == DashChainEnd::ClientNoTargetTwoTicks);
+    assert!(!c.siege_end_stands() && !c.own_hold_drops_route() && c.dash_chain_end == DashChainEnd::ClientNoTargetTwoTicks);
 }

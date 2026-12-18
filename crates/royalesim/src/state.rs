@@ -2473,10 +2473,6 @@ pub struct Calib {
     /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "dash_min_range_test_default")]
     pub dash_min_range_test: DashMinRangeTest,
-    /// combat.DASH_CHAIN_PRESS (a Golden Knight's press on the tick he first holds a target again). Added after
-    /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
-    #[serde(default = "dash_chain_press_default")]
-    pub dash_chain_press: DashChainPress,
     /// status.NO_PUSH_TAG_END (the last tick a buff's no-push tags hold). Added after SNAPSHOT_FORMAT 20; the default is
     /// the old arm, what a battle saved before it ran.
     #[serde(default = "no_push_tag_end_default")]
@@ -3158,13 +3154,6 @@ impl Calib {
     #[inline]
     pub fn push_tags_outlast(&self) -> bool {
         self.no_push_tag_end == NoPushTagEnd::Client16635TickLonger && self.card_table.follows_client_16635()
-    }
-
-    /// Does a Golden Knight's press wait a tick when he held no target before it (combat.DASH_CHAIN_PRESS =
-    /// client16635_waits_for_target)?
-    #[inline]
-    pub fn chain_press_waits(&self) -> bool {
-        self.dash_chain_press == DashChainPress::Client16635WaitsForTarget && self.card_table.follows_client_16635()
     }
 
     /// Is the least dash range asked on every tick (combat.DASH_MIN_RANGE_TEST = client16635_every_tick)?
@@ -4217,9 +4206,6 @@ fn dash_goal_end_default() -> DashGoalEnd {
 }
 fn dash_min_range_test_default() -> DashMinRangeTest {
     DashMinRangeTest::FirstSight
-}
-fn dash_chain_press_default() -> DashChainPress {
-    DashChainPress::DashesNextTick
 }
 fn no_push_tag_end_default() -> NoPushTagEnd {
     NoPushTagEnd::WithBuff
@@ -5799,16 +5785,6 @@ calib_enum!(
         /// The one after: a unit's tags are those its buffs wrote on the tick before. Measured on client 16.635 (one
         /// recorded Evo Valkyrie).
         Client16635TickLonger = "client16635_tick_longer",
-    }
-);
-calib_enum!(
-    /// combat.DASH_CHAIN_PRESS -- a Golden Knight's press on the tick he first holds a target again.
-    DashChainPress {
-        /// The engine before 0.1.73: his first dash runs from the press's next tick, whatever he held before.
-        DashesNextTick = "dashes_next_tick",
-        /// Pressed with no target as the tick began, he dashes a tick later. Measured on client 16.635 (recorded
-        /// battles): 3 of 3 such presses, and 19 of 19 with a target before them as ever.
-        Client16635WaitsForTarget = "client16635_waits_for_target",
     }
 );
 calib_enum!(
@@ -15430,7 +15406,6 @@ impl Calib {
             aligned_static_push: pick(&v, &["collision", "ALIGNED_STATIC_PUSH", "value"], AlignedStaticPush::from_calibration_name)?,
             dash_goal_end: pick(&v, &["combat", "DASH_GOAL_END", "value"], DashGoalEnd::from_calibration_name)?,
             dash_min_range_test: pick(&v, &["combat", "DASH_MIN_RANGE_TEST", "value"], DashMinRangeTest::from_calibration_name)?,
-            dash_chain_press: pick(&v, &["combat", "DASH_CHAIN_PRESS", "value"], DashChainPress::from_calibration_name)?,
             no_push_tag_end: pick(&v, &["status", "NO_PUSH_TAG_END", "value"], NoPushTagEnd::from_calibration_name)?,
             leap_goal_point: pick(&v, &["movement", "LEAP_GOAL_POINT", "value"], LeapGoalPoint::from_calibration_name)?,
             pushed_jump_goal: pick(&v, &["movement", "PUSHED_JUMP_GOAL", "value"], PushedJumpGoal::from_calibration_name)?,
@@ -33683,16 +33658,6 @@ impl BattleState {
                         c.mark = tick;
                         c.target = Some(t);
                     }
-                }
-                // combat.DASH_CHAIN_PRESS = client16635_waits_for_target: his press's tick began with no target of his.
-                // PLANT (regression) chain_press_dashes_at_once: the new arm still dashes on the next tick.
-                ChainPhase::Aim
-                    if tick == c.mark
-                        && self.cfg.calib.chain_press_waits()
-                        && !cfg!(clash_plant = "chain_press_dashes_at_once")
-                        && self.scratch.targets_before.get(i).is_some_and(|t| t.is_none()) =>
-                {
-                    c.mark = tick + 1;
                 }
                 ChainPhase::Aim | ChainPhase::Poise => {
                     if tick > c.mark {
@@ -53032,8 +52997,6 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    on_the_goal), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.DASH_MIN_RANGE_TEST (RoyaleSim 0.1.73): Calib gained dash_min_range_test (serde default the
 ///    old arm, first_sight), no new state. migrate_v3 runs a migrated battle at the old arm.
-/// 20, unchanged, combat.DASH_CHAIN_PRESS (RoyaleSim 0.1.73): Calib gained dash_chain_press (serde default the old
-///    arm, dashes_next_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, status.NO_PUSH_TAG_END (RoyaleSim 0.1.73): Calib gained no_push_tag_end (serde default the old arm, with_buff),
 ///    WarpBoard gained push_tags (serde default empty, saved and hashed only when not empty, which only the new arm fills).
 ///    migrate_v3 runs a migrated battle at the old arm.
@@ -54301,8 +54264,6 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dash_goal_end".into(), serde_json::to_value(DashGoalEnd::OnTheGoal).map_err(|e| e.to_string())?);
     // combat.DASH_MIN_RANGE_TEST: a format-3 battle ran its old arm.
     sh.insert("dash_min_range_test".into(), serde_json::to_value(DashMinRangeTest::FirstSight).map_err(|e| e.to_string())?);
-    // combat.DASH_CHAIN_PRESS: a format-3 battle ran its old arm.
-    sh.insert("dash_chain_press".into(), serde_json::to_value(DashChainPress::DashesNextTick).map_err(|e| e.to_string())?);
     // status.NO_PUSH_TAG_END: a format-3 battle ran its old arm.
     sh.insert("no_push_tag_end".into(), serde_json::to_value(NoPushTagEnd::WithBuff).map_err(|e| e.to_string())?);
     // movement.LEAP_GOAL_POINT: a format-3 battle ran its old arm.

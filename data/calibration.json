@@ -2210,17 +2210,6 @@
       "open": "",
       "engine": "state.rs phase_path16402_for (the dash's trigger), selected by Calib::dash_min_range_every_tick; tests/dash_ranges.rs."
     },
-    "DASH_CHAIN_PRESS": {
-      "value": "client16635_waits_for_target",
-      "status": "measured",
-      "candidates": ["dashes_next_tick", "client16635_waits_for_target"],
-      "confidence": "HIGH for client16635_waits_for_target on client 16.635 (2026-12-17, recorded battles): 3 of 3 presses on the tick he took a target after a hold or a kill, 0 against in 19 others.",
-      "provenance": "client16635_waits_for_target: MEASURED on client 16.635. A Golden Knight just let out of an ice cube, pressed on the tick he took a Knight in his dash's range, stood on the next and dashed on the one after, where the engine dashed on the next.",
-      "meaning": "The first tick of a dash chain pressed with a target in range. dashes_next_tick: the press's tick + 1. client16635_waits_for_target (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as dashes_next_tick): + 2 when he held no target as the press's tick began (its Target phase gave him one).",
-      "promotion_rules": "",
-      "open": "",
-      "engine": "state.rs chain_pass (Scratch::targets_before), selected by Calib::chain_press_waits; tests/hero_first_steps.rs."
-    },
     "SPIN_DEAD_TARGET_STEP": {
       "value": "client16635_walks_on",
       "status": "measured",
