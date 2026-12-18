@@ -4778,14 +4778,14 @@
       "engine": "spell.rs `capture_roll`, selected by Calib::capture_drag; tests/evo_snowball.rs (plant capture_drag_fitted)."
     },
     "CAPTURE_RELEASE_SPREAD": {
-      "value": "client16635_none",
-      "status": "measured",
+      "value": "pair_apart_150",
+      "status": "candidate",
       "candidates": ["pair_apart_150", "client16635_none"],
       "confidence": "HIGH on client 16.635: 21 of 47 recorded releases of two or more captives stood wrong with the 150 (one by 124 the other way), and the reference engine sets nobody apart.",
       "provenance": "Recorded battles of client 16.635 and the reference engine.",
       "meaning": "pair_apart_150: the first two captives in creation order stand 150 ahead of and 150 behind the ball's last point along its owner's forward, the others on it. client16635_none: all stand on it, and the tick's contact pass parts them.",
-      "open": "None.",
-      "promotion_rules": "Shipped with client 16.635's tables.",
+      "open": "client16635_none is the reference engine's release, but there the contact push parts the pair on the release tick itself (recorded: the first captive 150 off the end point and the second 50 to 100 off on that tick, 533f5a16 t3350, 7fdcfbe7 t1538), where the engine's release comes in the Projectile phase after the move pass and its push a tick later; so all pairs stand on one point for a tick under it. It ships once the release (or the push) is on the client's tick.",
+      "promotion_rules": "Ship client16635_none with a release on the move pass's tick: its named cases (533f5a16 t3350, 7fdcfbe7 t1538, c206207f t3618) exact.",
       "engine": "spell.rs `capture_roll`, selected by Calib::capture_release_spread; tests/evo_snowball.rs (plant release_spread_150)."
     },
     "CAPTURE_ON_STRIKE": {

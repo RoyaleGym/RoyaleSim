@@ -543,7 +543,7 @@ fn under_client16635_none_a_pair_is_let_go_on_one_point() {
     let end = n(TAP.0, TAP.1 + 4000);
     assert_eq!(let_go(CaptureReleaseSpread::Client16635None), vec![end, end], "client16635_none");
     assert_eq!(let_go(CaptureReleaseSpread::PairApart150), vec![end.add(n(0, 150)), end.add(n(0, -150))], "the old arm");
-    assert_eq!(config().calib.capture_release_spread, CaptureReleaseSpread::Client16635None, "shipped");
+    assert_eq!(config().calib.capture_release_spread, CaptureReleaseSpread::PairApart150, "shipped: client16635_none waits for a release on the client's tick");
 }
 
 /// spells.CAPTURE_ON_STRIKE = client16635_every_victim (both clients): a Knight held 4100 up the roll, out of the ball's reach

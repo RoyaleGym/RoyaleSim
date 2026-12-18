@@ -2973,7 +2973,6 @@ impl Calib {
         keep(&mut self.deploying_child_facing, DeployingChildFacing::Client16635Parents, DeployingChildFacing::OwnForward);
         keep(&mut self.evo_barrel_blow_tick, EvoBarrelBlowTick::Client16635WithTheUnits, EvoBarrelBlowTick::TickAfterTheUnits);
         keep(&mut self.capture_drag, CaptureDrag::Client16635EasedShare, CaptureDrag::FittedShares);
-        keep(&mut self.capture_release_spread, CaptureReleaseSpread::Client16635None, CaptureReleaseSpread::PairApart150);
         keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
         keep(&mut self.delevel_pulse_age, DelevelPulseAge::Client16635AfterTheMoves, DelevelPulseAge::StartOfTick);
@@ -12769,8 +12768,8 @@ calib_enum!(
         /// The engine's: 150 ahead of and behind the ball's end point, the first made ahead (two scenes of client
         /// 15.535.29).
         PairApart150 = "pair_apart_150",
-        /// Client 16.635: every captive on the end point; bodies on one point part by the ordinary contact push. On the
-        /// tables of clients before 16.635 it plays as pair_apart_150.
+        /// The reference engine's (client 16.635): every captive on the end point; bodies on one point part by the ordinary
+        /// contact push, which the client runs on the release tick and the engine a tick later. A candidate, not shipped.
         Client16635None = "client16635_none",
     }
 );
