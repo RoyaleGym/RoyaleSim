@@ -508,15 +508,20 @@ fn under_client16635_eased_share_the_drag_leaves_the_hide_distance_out() {
         assert_eq!(at(8), f[r + 8].ball.unwrap().0, "on the ball's point on the sixth tick");
         (at(2).dist(f[r + 2].ball.unwrap().0) / K, (3..=7).map(|k| at(k).dist(at(k - 1)) / K).collect())
     };
-    // L is the distance as the capture reads it, on the capture's update; the frame read here is a step of the scene
-    // later, so the law is matched for the L within 100 of it that gives all five steps.
+    // L is the distance as the capture reads it, on the capture's update; the frame read here is a step of the scene later,
+    // and each step's two axes are truncated, so its length may fall a unit short: the law is matched within 1 a step, for
+    // an L within 30 of the frame's. The fitted shares are nearly the same curve: only a near captive, where the hide
+    // distance left out weighs, tells them apart, and one of the three must.
+    let near = |a: &[i32], b: &[i32]| a.iter().zip(b).all(|(x, y)| (x - y).abs() <= 1);
     let law = |l: i32| -> Vec<i32> { [248, 496, 724, 878, 984].iter().map(|s| (l - 100) * s * 50 / 1048 / 300).collect() };
+    let fitted = |l: i32| -> Vec<i32> { [367, 735, 1070, 1300, 1460].iter().map(|s| l * s / 10_000).collect() };
+    let mut apart = 0;
     for up in [-1000, -286, 300] {
         let (l, got) = steps(CaptureDrag::Client16635EasedShare, up);
-        assert!((l - 100..=l + 100).any(|c| law(c) == got), "{l} from the ball two frames after the landing: the steps {got:?} fit no L near it");
-        let fitted = |l: i32| -> Vec<i32> { [367, 735, 1070, 1300, 1460].iter().map(|s| l * s / 10_000).collect() };
-        assert!(!(l - 100..=l + 100).any(|c| fitted(c) == got), "{l}: the steps {got:?} are the fitted shares' too: the scene tells the arms apart no more");
+        assert!((l - 30..=l + 30).any(|c| near(&law(c), &got)), "{l} from the ball two frames after the landing: the steps {got:?} fit no L near it");
+        apart += usize::from(!(l - 30..=l + 30).any(|c| near(&fitted(c), &got)));
     }
+    assert!(apart >= 1, "every scene's steps are the fitted shares' too: none tells the arms apart");
     let (l, got) = steps(CaptureDrag::FittedShares, 300);
     assert_eq!(got, [367, 735, 1070, 1300, 1460].map(|s| l * s / 10_000).to_vec(), "the old arm");
     assert_eq!(config().calib.capture_drag, CaptureDrag::Client16635EasedShare, "shipped");

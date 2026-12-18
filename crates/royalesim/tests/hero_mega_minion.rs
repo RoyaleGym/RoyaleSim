@@ -433,53 +433,53 @@ fn return_rows(hide: WarpHiding, reveal: WarpStrikeReveal) -> (Vec<(i64, bool, b
     (rows, f, w)
 }
 
-/// Per tick from the press, on the 16.635 table under combat.WARP_DROPS_SHOTS = `arm`, `return_rows`'s scene (a red Musketeer
-/// held 4,240 past the Skeleton he warps to, whose reach takes him there): (the hero's step, the Musketeer's homing shots
-/// flying at him), the tick he stands on the Skeleton, and W, his first step back.
-fn shots_at_return(arm: WarpDropsShots) -> (Vec<(i64, usize)>, usize, usize) {
-    let minion = (AT.0 - 4320, AT.1 + 5760);
-    let s0 = battle_017_with(|c| c.calib.warp_drops_shots = arm);
-    let (mut s, hero, reds) = start_in(s0, &[("Knight", (AT.0, AT.1 + 3000)), ("Skeleton", minion), ("Musketeer", (minion.0, minion.1 + 4240))]);
-    let (target, mus) = (reds[1].0, reds[2].0);
+/// Per tick from the press, on the 16.635 table under combat.WARP_DROPS_SHOTS = `arm`: (the hero's step, the homing shots
+/// flying at him). He is held 6000 south of the red left princess tower, which shoots him, a red Skeleton held and topped up
+/// 3500 east of him is his pick.
+fn shots_at_warp(arm: WarpDropsShots) -> Vec<(i64, usize)> {
+    use royalesim::entity::EntityKind;
+    let mut s = battle_017_with(|c| c.calib.warp_drops_shots = arm);
+    let tower = s.entities().filter(|e| e.team == Team::Red && e.kind == EntityKind::PrincessTower).min_by_key(|e| e.pos.x).expect("a red princess tower").pos;
+    let me = (tower.x / K, tower.y / K - 6000);
+    let sk_at = n(me.0 + 3500, me.1);
+    let sk = s.scenario_spawn_now(Team::Red, "Skeleton", sk_at, None).expect("a red Skeleton");
+    s.spawn_unit(Team::Blue, "MegaMinion_hero", n(me.0, me.1), None).expect("the hero");
+    s.tick();
+    let hero = find_live(&s, Team::Blue, "MegaMinion_hero")[0].id;
+    let hold = |s: &mut BattleState| {
+        let (hh, sh) = (s.entity(hero).expect("the hero").max_hp, s.entity(sk).expect("the Skeleton").max_hp);
+        assert!(s.debug_set_hp(hero, hh) && s.debug_set_pos(sk, sk_at) && s.debug_set_hp(sk, sh));
+    };
+    for _ in 0..60 {
+        hold(&mut s);
+        assert!(s.debug_set_pos(hero, n(me.0, me.1)));
+        s.tick();
+    }
     s.press_ability_button(Team::Blue, 0).expect("the press");
     let mut prev = s.entity(hero).expect("the hero").pos;
-    let (mut rows, mut arrived) = (Vec::new(), None);
-    for f in 0..90 {
-        for (k, (id, p)) in reds.iter().enumerate() {
-            let Some(e) = s.entity(*id) else { continue };
-            if k == 1 && arrived.is_some() {
-                continue;
-            }
-            let full = e.max_hp;
-            assert!(s.debug_set_pos(*id, *p));
-            if k != 1 {
-                assert!(s.debug_set_hp(*id, full));
-            }
-        }
+    let mut rows = Vec::new();
+    for _ in 0..20 {
+        hold(&mut s);
         s.tick();
         let h = s.entity(hero).expect("the hero");
         let (dx, dy) = (((h.pos.x - prev.x) / K) as i64, ((h.pos.y - prev.y) / K) as i64);
         prev = h.pos;
-        rows.push((isqrt(dx * dx + dy * dy), s.projectiles().iter().filter(|q| q.target == hero && q.firer == Some(mus) && q.straight.is_none()).count()));
-        if arrived.is_none() && s.entity(target).is_some_and(|t| t.pos == h.pos) {
-            arrived = Some(f);
-        }
+        rows.push((isqrt(dx * dx + dy * dy), s.projectiles().iter().filter(|q| q.target == hero && q.straight.is_none()).count()));
     }
-    let a = arrived.unwrap_or_else(|| panic!("{arm:?}: the scene drifted: it never stood on the Skeleton"));
-    let w = (a + 2..rows.len()).find(|&k| rows[k].0 >= 350).unwrap_or_else(|| panic!("{arm:?}: the scene drifted: no step back: {rows:?}"));
-    (rows, a, w)
+    rows
 }
 
 /// combat.WARP_DROPS_SHOTS = client16635_first_step (recorded battles of client 16.635: 12 of 12 warps with shots in flight,
-/// out and back): the Musketeer's shots flying at the hero as his warp back takes its first step are gone on that tick;
-/// under kept they fly on. Plant: mega_warp_keeps_shots.
+/// out and back): the tower's arrows flying at the hero as his warp takes its first step are gone on that tick; under kept
+/// they fly on. Plant: mega_warp_keeps_shots.
 #[test]
 fn under_client16635_first_step_the_shots_at_him_are_lost_as_his_warp_starts() {
     assert_eq!(config().calib.warp_drops_shots, WarpDropsShots::Client16635FirstStep, "shipped");
     for (arm, lost) in [(WarpDropsShots::Client16635FirstStep, true), (WarpDropsShots::Kept, false)] {
-        let (rows, a, w) = shots_at_return(arm);
-        assert!(rows[w - 1].1 >= 1, "{arm:?}: the scene drifted: no shot in flight at him before his warp back (on the Skeleton on {a}, back on {w}): {rows:?}");
-        assert_eq!(rows[w].1 == 0, lost, "{arm:?}: the shots at him on the warp back's first step {w}: {rows:?}");
+        let rows = shots_at_warp(arm);
+        let f = rows.iter().position(|r| r.0 >= 350).unwrap_or_else(|| panic!("{arm:?}: the scene drifted: no warp step: {rows:?}"));
+        assert!(f > 0 && rows[f - 1].1 >= 1, "{arm:?}: the scene drifted: no arrow in flight at him before the warp: {rows:?}");
+        assert_eq!(rows[f].1 == 0, lost, "{arm:?}: the arrows at him on the warp's first step {f}: {rows:?}");
     }
 }
 

@@ -21,7 +21,7 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! evo_battle_ram`):
 //!   - ram_push_at_charge_start -> `the_push_switches_on_16_ticks_into_the_charge_and_strikes_once` red (struck on C);
-//!   - ram_foot_from_body -> `under_client16635_a_troop_on_the_rams_line_is_pushed_from_the_foot_off_the_push_centre` red;
+//!   - ram_foot_from_body -> `under_client16635_a_struck_troop_is_pushed_from_the_foot_off_the_push_centre` red;
 //!   - ram_push_never -> `the_push_switches_on_16_ticks_into_the_charge_and_strikes_once` and
 //!     `a_struck_troop_steps_straight_off_the_rams_line` red;
 //!   - ram_charge_consumed and ram_recoil_clears_charge -> `the_ram_lives_through_its_hit_recoils_and_charges_on` red
@@ -184,30 +184,76 @@ fn a_struck_troop_steps_straight_off_the_rams_line() {
     }
 }
 
-/// knockback.RAM_PUSH_FOOT = client16635_from_push_centre (recorded battles of clients 16.635 and 17.456: 7 of 8 whole
-/// ladders; the reference engine's sidePoint): a Knight put down on the charging ram's own line, 1965 ahead of it, the push
-/// already on. On the 16.635 table its foot is taken on the line through the push's centre, 800 ahead, with a 10000-scaled
-/// projection; the Knight stands on it, so it is pushed from 10 to its left (the ram's lane is the arena's left half): the
-/// ladder runs to +x, 250 a tick. Under ram_line (the 15.535.29 table) the foot is the Knight's own point too, and no side
-/// is taken. Plant: ram_foot_from_body.
-#[test]
-fn under_client16635_a_troop_on_the_rams_line_is_pushed_from_the_foot_off_the_push_centre() {
-    let ys = |s: BattleState| -> (i32, Vec<(i32, i32)>) {
-        let fr = knight_beside_in(s, (0, 1965), 20, 0, 30);
-        let first = (0..fr.len()).find(|&k| fr[k].is_some()).expect("the Knight is created");
-        let at = |k: usize| fr[k].unwrap();
-        (at(first).0, (first + 1..=first + 4).map(|k| step(at(k - 1).1, at(k).1)).collect())
-    };
-    let new = ys(battle_with(|cfg| {
-        under_16635(cfg);
-        assert_eq!(cfg.calib.ram_push_foot, royalesim::state::RamPushFoot::Client16635FromPushCentre, "shipped");
-    }));
-    assert_eq!(new.0, 1766 - 212, "struck on its first frame");
-    for (k, s) in new.1.iter().enumerate() {
-        assert!((s.0 - 250).abs() <= 2 && s.1.abs() <= 12, "client16635_from_push_centre: to +x, step {k}: {:?}", new.1);
+/// The scene of `a_struck_troop_steps_straight_off_the_rams_line` with the Knight `aside` off the ram's line: on the frame it
+/// is struck, the ram's point and facing and the Knight's point (native), and the Knight's first four ladder steps.
+fn struck_aside(s: BattleState, aside: i32) -> ((i64, i64), (i64, i64), (i64, i64), Vec<(i32, i32)>) {
+    let (mut s, ram) = charging_ram_in(s);
+    let mut knight: Option<EntityId> = None;
+    let mut rows: Vec<(i32, Vec2, Vec2, Vec2)> = Vec::new();
+    for k in 1..=30u32 {
+        if k == 20 {
+            let p = s.entity(ram).expect("the ram lives").pos;
+            s.spawn_unit_resolved(Team::Red, "Knight", Vec2::new(p.x + aside * K, p.y + 1965 * K), None).expect("the Knight");
+        }
+        s.tick();
+        if knight.is_none() && k >= 20 {
+            knight = find_live(&s, Team::Red, "Knight").first().map(|e| e.id);
+        }
+        if let Some(id) = knight {
+            let (e, r) = (s.entity(id).expect("the Knight lives"), s.entity(ram).expect("the ram lives"));
+            rows.push((e.hp, e.pos, r.pos, r.facing));
+        }
     }
-    let old = ys(battle());
-    assert!(!old.1.iter().all(|s| (s.0 - 250).abs() <= 2), "ram_line: no side taken: {:?}", old.1);
+    assert_eq!(rows[0].0, 1766 - 212, "struck on its first frame");
+    let nat = |v: Vec2| ((v.x / K) as i64, (v.y / K) as i64);
+    let steps = (1..=4).map(|k| step(rows[k - 1].1, rows[k].1)).collect();
+    (nat(rows[0].2), (rows[0].3.x as i64, rows[0].3.y as i64), nat(rows[0].1), steps)
+}
+
+/// knockback.RAM_PUSH_FOOT = client16635_from_push_centre (recorded battles of clients 16.635 and 17.456: 7 of 8 whole
+/// ladders; the reference engine's DamagingPushBackRun.sidePoint): a Knight put down 10 off the charging ram's line, 1965
+/// ahead of it, the push already on. The foot is written here apart from the engine: c = ram + trunc(f x 800 / |f|), t =
+/// (knight - c).f x 10000 / (f.f), foot = c + trunc(f x t / 10000). On the 16.635 table the Knight's first ladder step runs
+/// away from that foot, under ram_line (the 15.535.29 table) from the foot on the ram's own line; the scene's two feet
+/// differ. Plant: ram_foot_from_body.
+#[test]
+fn under_client16635_a_struck_troop_is_pushed_from_the_foot_off_the_push_centre() {
+    // 250 along d, each axis truncated
+    let unit = |d: (i64, i64)| -> (i64, i64) {
+        let l = isqrt(d.0 * d.0 + d.1 * d.1).max(1);
+        (250 * d.0 / l, 250 * d.1 / l)
+    };
+    let along = |s: (i32, i32), d: (i64, i64)| -> bool {
+        let u = unit(d);
+        (i64::from(s.0) - u.0).abs() <= 3 && (i64::from(s.1) - u.1).abs() <= 3
+    };
+    let foot_new = |r: (i64, i64), f: (i64, i64), v: (i64, i64)| -> (i64, i64) {
+        let fl = isqrt(f.0 * f.0 + f.1 * f.1);
+        let c = (r.0 + f.0 * 800 / fl, r.1 + f.1 * 800 / fl);
+        let tt = ((v.0 - c.0) * f.0 + (v.1 - c.1) * f.1) * 10_000 / (f.0 * f.0 + f.1 * f.1);
+        (c.0 + f.0 * tt / 10_000, c.1 + f.1 * tt / 10_000)
+    };
+    let foot_old = |r: (i64, i64), f: (i64, i64), v: (i64, i64)| -> (i64, i64) {
+        let fl = isqrt(f.0 * f.0 + f.1 * f.1);
+        let a = ((v.0 - r.0) * f.0 + (v.1 - r.1) * f.1) / fl;
+        (r.0 + a * f.0 / fl, r.1 + a * f.1 / fl)
+    };
+    let (r, f, v, steps) = struck_aside(
+        battle_with(|cfg| {
+            under_16635(cfg);
+            assert_eq!(cfg.calib.ram_push_foot, royalesim::state::RamPushFoot::Client16635FromPushCentre, "shipped");
+        }),
+        10,
+    );
+    let (fnew, fold) = (foot_new(r, f, v), foot_old(r, f, v));
+    let (dn, dold) = ((v.0 - fnew.0, v.1 - fnew.1), (v.0 - fold.0, v.1 - fold.1));
+    assert!(dn != (0, 0) && dold != (0, 0), "the scene drifted: the Knight on a foot");
+    let (un, uo) = (unit(dn), unit(dold));
+    assert!((un.0 - uo.0).abs() > 8 || (un.1 - uo.1).abs() > 8, "the scene drifted: the two feet push alike ({fnew:?}, {fold:?} for {v:?})");
+    assert!(along(steps[0], dn), "client16635_from_push_centre: the first step {:?} runs from the foot {fnew:?} (the Knight at {v:?}, the ram at {r:?} facing {f:?})", steps[0]);
+    let (r, f, v, steps) = struck_aside(battle(), 10);
+    let fold = foot_old(r, f, v);
+    assert!(along(steps[0], (v.0 - fold.0, v.1 - fold.1)), "ram_line: the first step {:?} runs from the ram's line {fold:?}", steps[0]);
 }
 
 #[test]
