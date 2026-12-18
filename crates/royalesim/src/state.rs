@@ -20241,6 +20241,12 @@ impl BattleState {
     /// 32071, and the copy's first frame is (937, -1062) from it. `spawn_now` puts it where it puts any point off the
     /// board.
     fn evo_copies(&mut self) {
+        // The tick's copies in their hitters' creation order, the order the client lands a tick's attacks in; the attack
+        // pass runs by slot. A group's room goes to its first ones in that order. Recorded on client 16.635 and 17.456: two
+        // Evo Skeletons hit on one tick with room for one copy, the older hitter's copy is made (2 of 2); with room for
+        // both, the older one's is made first and walks first (2 battles). PLANT (regression) copies_by_slot: the slot order.
+        #[cfg(not(clash_plant = "copies_by_slot"))]
+        self.order_evo_copies();
         // spawner.EVO_COPY_TICK = client16402_next_tick: this tick makes the copies the last tick's hits earned, and this
         // tick's wait for the next (client 16.402: the copies' first frames the hit + 1, 15 of 15).
         // PLANT (regression) evo_copy_on_hit_tick: the new arm still makes them on the hit's tick.
@@ -20317,6 +20323,39 @@ impl BattleState {
         self.evo.snipe_last.retain(|(m, _)| ents.is_alive(*m));
         self.evo.spears.retain(|(m, _)| ents.is_alive(*m));
         self.evo.squads.retain(|(m, _)| ents.is_alive(*m));
+    }
+
+    /// The tick's copies (`Scratch::evo_copies`, pushed by the attack pass in slot order) sorted by their hitters' creation
+    /// order, stably; a hitter whose slot was taken over counts last. The room each group's copies had at their hits (the
+    /// first ones of the group in the pass's order) is handed out again to the group's first ones in the new order: within a
+    /// tick a group's room only falls (its living count stands, each copy with room adds one).
+    fn order_evo_copies(&mut self) {
+        let copies = &mut self.scratch.evo_copies;
+        if copies.len() < 2 {
+            return;
+        }
+        let ents = &self.ents;
+        let seq = |id: EntityId| {
+            let i = id.index as usize;
+            if i < ents.generation.len() && ents.generation[i] == id.generation { ents.creation_seq[i] } else { u32::MAX }
+        };
+        let mut rooms: Vec<(u32, usize)> = Vec::new();
+        for c in copies.iter().filter(|c| c.room) {
+            match rooms.iter_mut().find(|r| r.0 == c.group) {
+                Some(r) => r.1 += 1,
+                None => rooms.push((c.group, 1)),
+            }
+        }
+        copies.sort_by_key(|c| seq(c.hitter));
+        for c in copies.iter_mut() {
+            c.room = match rooms.iter_mut().find(|r| r.0 == c.group) {
+                Some(r) if r.1 > 0 => {
+                    r.1 -= 1;
+                    true
+                }
+                _ => false,
+            };
+        }
     }
 
     /// THE EVO MUSKETEER'S SNIPE TARGETS, in the Move phase after the move pass and before the deploy countdown, for
