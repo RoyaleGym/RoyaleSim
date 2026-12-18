@@ -27,25 +27,31 @@ fn n(x: i32, y: i32) -> Vec2 {
 }
 
 /// A blue Knight who has swung at a red Giant, the Giant then put 4000 off as a shot's stun lands on him: the battle, stunned, and the
-/// Knight.
-fn caught(edit: impl FnOnce(&mut BattleConfig)) -> (BattleState, EntityId, EntityId) {
-    let mut cfg = config_16635();
-    edit(&mut cfg);
-    let mut s = BattleState::new(3, cfg);
-    past_deploy_lockout(&mut s);
-    let (at, near, far) = (n(9000, 10000), n(9000, 11600), n(9000, 14000));
-    let knight = s.scenario_spawn_now(Team::Blue, "Knight", at, None).expect("the Knight");
-    let giant = s.scenario_spawn_now(Team::Red, "Giant", near, None).expect("the Giant");
-    let wizard = s.scenario_spawn_now(Team::Red, "ElectroWizard", n(9000, 14900), None).expect("the Electro Wizard");
-    for _ in 0..200 {
-        assert!(s.debug_set_hp(knight, 1700) && s.debug_set_hp(giant, 3000) && s.debug_set_hp(wizard, 700));
-        let e = s.entity(knight).expect("the Knight");
-        if e.stun_ms > 0 && e.attack_phase != AttackPhase::Idle && e.target == Some(giant) && e.attack_ms % 1200 <= 50 {
-            assert!(s.debug_set_pos(giant, far));
-            return (s, knight, giant);
+/// Knight. The Electro Wizard is kept out of reach for `delay` ticks of the Knight's fight, `delay` swept until his bolt lands as a
+/// swing of the Knight's ends (no hit under way).
+fn caught(edit: impl Fn(&mut BattleConfig)) -> (BattleState, EntityId, EntityId) {
+    let (at, near, far, wiz, aside) = (n(9000, 10000), n(9000, 11600), n(9000, 14000), n(9000, 14900), n(16000, 30000));
+    for delay in 0..60 {
+        let mut cfg = config_16635();
+        edit(&mut cfg);
+        let mut s = BattleState::new(3, cfg);
+        past_deploy_lockout(&mut s);
+        let knight = s.scenario_spawn_now(Team::Blue, "Knight", at, None).expect("the Knight");
+        let giant = s.scenario_spawn_now(Team::Red, "Giant", near, None).expect("the Giant");
+        let wizard = s.scenario_spawn_now(Team::Red, "ElectroWizard", aside, None).expect("the Electro Wizard");
+        for k in 0..160 {
+            assert!(s.debug_set_hp(knight, 1700) && s.debug_set_hp(giant, 3000) && s.debug_set_hp(wizard, 700));
+            let e = s.entity(knight).expect("the Knight");
+            if e.stun_ms > 0 && e.attack_phase != AttackPhase::Idle && e.target == Some(giant) && e.attack_ms % 1200 <= 50 {
+                assert!(s.debug_set_pos(giant, far));
+                return (s, knight, giant);
+            }
+            if e.stun_ms > 0 {
+                break; // a bolt fell in mid-swing: the next delay
+            }
+            s.tick();
+            assert!(s.debug_set_pos(giant, near) && s.debug_set_pos(knight, at) && s.debug_set_pos(wizard, if k >= 20 + delay { wiz } else { aside }));
         }
-        s.tick();
-        assert!(s.debug_set_pos(giant, near) && s.debug_set_pos(knight, at) && s.debug_set_pos(wizard, n(9000, 14900)));
     }
     panic!("the scene drifted: no bolt fell on his swing's end");
 }

@@ -1,30 +1,34 @@
-//! collision.STUNNED_DASHER_AVOIDANCE = client172612006_scans_from_second_held_tick: a Bandit a stun holds in her attack runs the
-//! avoidance scan from the hold's second tick, as a held walker does (state.rs `phase_path16402_for`, `dasher_scans`).
+//! A Bandit a stun holds in her attack runs the avoidance scan as a held walker does. Read on client 17.456 first
+//! (collision.STUNNED_DASHER_AVOIDANCE = client172612006_scans_from_second_held_tick, state.rs `dasher_scans`), it is now one rule
+//! with collision.HELD_UNIT_AVOIDANCE = client16635_walkers_scan (state.rs `held_moves`): a unit whose row has a dash resumes its walk
+//! under the hold once its target is gone, and a walker scans. Under that arm the old key does nothing.
 //!
 //! MEASURED on client 17.456: both stunned Bandits with a body in the look circle turned, and none of 59 other
-//! stunned attackers; she had the body beside her on the hold's first tick in one, and turned on the second.
+//! stunned attackers. On client 16.635 (the recorded battles and the reference engine): a dasher resumes from the second held
+//! tick of a hit's stun, from the first of another hold.
 //!
 //! THE SCENE: a blue Bandit held beside a red Giant she attacks, a blue Knight held near her, a red Zap on her. The same with a
 //! blue Knight in her place.
 //!
 //! WHAT IS PINNED:
-//!   1. masked: no offset starts while she is held; the new arm: none on the hold's first tick, +-190 on its second;
-//!   2. a Knight stunned in his attack keeps 0 under the new arm;
-//!   3. the arms read by their ledger names; the shipped value is masked.
+//!   1. client16635_cube_scanned: no offset starts while she is held; client16635_walkers_scan: none on the Zap's own tick, +-190
+//!      while she is held;
+//!   2. a Knight stunned in his attack keeps 0 under both;
+//!   3. the old key's arms read by their ledger names; its shipped value is masked.
 //!
 //! PLANT (`RUSTFLAGS='--cfg clash_plant="stunned_dasher_masked"' CARGO_TARGET_DIR=target/plant cargo test --test
-//! stunned_dasher_avoidance`): the new arm still masks her: (1) goes red.
+//! stunned_dasher_avoidance`): a dasher held in her attack never resumes: (1) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::card::CardDb;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, StunnedDasherAvoidance};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, HeldUnitAvoidance, StunnedDasherAvoidance};
 use royalesim::Team;
 
-const NEW: StunnedDasherAvoidance = StunnedDasherAvoidance::Client172612006ScansFromSecondHeldTick;
-const OLD: StunnedDasherAvoidance = StunnedDasherAvoidance::Masked;
+const NEW: HeldUnitAvoidance = HeldUnitAvoidance::Client16635WalkersScan;
+const OLD: HeldUnitAvoidance = HeldUnitAvoidance::Client16635CubeScanned;
 const ME_AT: (i32, i32) = (9000, 12000);
 
 fn at(dx: i32, dy: i32) -> Vec2 {
@@ -33,9 +37,10 @@ fn at(dx: i32, dy: i32) -> Vec2 {
 
 /// `card`'s offsets on the ticks the Zap cast on tick `cast` holds her, from the tick it lands: that tick's move pass ran
 /// before the stun, so the hold's first is the next.
-fn held_offsets(arm: StunnedDasherAvoidance, card: &str, beside: (i32, i32), cast: usize) -> Vec<i32> {
+fn held_offsets(arm: HeldUnitAvoidance, card: &str, beside: (i32, i32), cast: usize) -> Vec<i32> {
     let mut calib = calib_17456();
-    calib.stunned_dasher_avoidance = arm;
+    calib.held_unit_avoidance = arm;
+    calib.stunned_dasher_avoidance = StunnedDasherAvoidance::Masked;
     let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table"));
     cfg.set_calib(calib);
     let mut s = BattleState::new(0, cfg);
@@ -66,7 +71,7 @@ const BESIDE: [(i32, i32); 4] = [(500, 700), (-500, 700), (300, 900), (-300, 900
 
 /// (1) Plant: stunned_dasher_masked.
 #[test]
-fn a_bandit_stunned_in_her_attack_turns_from_the_holds_second_tick() {
+fn a_bandit_stunned_in_her_attack_turns_as_a_held_walker() {
     let mut seen = 0;
     for beside in BESIDE {
         for cast in [30, 34, 38, 42] {
@@ -79,7 +84,7 @@ fn a_bandit_stunned_in_her_attack_turns_from_the_holds_second_tick() {
                 continue;
             }
             seen += 1;
-            assert_eq!((new[0], new[1], new[2].abs()), (0, 0, 190), "{beside:?} + {cast}: {new:?}");
+            assert!(new[0] == 0 && new.iter().any(|o| o.abs() == 190), "{beside:?} + {cast}: {new:?}");
         }
     }
     assert!(seen >= 2, "the scene drifted: {seen} turns");
@@ -98,7 +103,9 @@ fn a_knight_stunned_in_his_attack_does_not_turn() {
 /// (3)
 #[test]
 fn the_arms_read_by_their_ledger_names() {
-    assert_eq!(StunnedDasherAvoidance::from_calibration_name("client172612006_scans_from_second_held_tick"), Some(NEW));
-    assert_eq!(StunnedDasherAvoidance::from_calibration_name("masked"), Some(OLD));
-    assert_eq!(Calib::shipped().stunned_dasher_avoidance, OLD);
+    let (scans, masked) = (StunnedDasherAvoidance::Client172612006ScansFromSecondHeldTick, StunnedDasherAvoidance::Masked);
+    assert_eq!(StunnedDasherAvoidance::from_calibration_name("client172612006_scans_from_second_held_tick"), Some(scans));
+    assert_eq!(StunnedDasherAvoidance::from_calibration_name("masked"), Some(masked));
+    assert_eq!(Calib::shipped().stunned_dasher_avoidance, masked);
+    assert_eq!(Calib::shipped().held_unit_avoidance, NEW);
 }

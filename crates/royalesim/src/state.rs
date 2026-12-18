@@ -34042,6 +34042,10 @@ impl BattleState {
             m.held = true;
             // the units a hit's stun has just taken the target of: this is their hold's first tick, whatever held them before
             let taken = self.scratch.stun_targets.iter().find(|(s, _)| *s == id).map(|(_, t)| t.filter(|t| e.is_alive(*t)));
+            // a hold renewed on a unit the last one left without a target takes nothing: what it did goes on, and it plans nothing
+            // (recorded on client 16.635, twice: a Knight stunned again in his hold kept his heading and route to its end)
+            let renewed = before.is_some() && taken.is_some_and(|t| t.is_none());
+            let taken = if renewed { None } else { taken };
             let mut what = match before.filter(|_| taken.is_none()) {
                 Some(HELD_ATTACKS) => HELD_ATTACKS,
                 Some(_) => HELD_WALKS,
@@ -34078,6 +34082,10 @@ impl BattleState {
                     }
                 }
             };
+            // PLANT (regression) stunned_dasher_masked: a dasher held in her attack never resumes her walk (so never scans).
+            if cfg!(clash_plant = "stunned_dasher_masked") && self.cfg.cards.get(e.card[i]).dash.is_some() && calib.attack_holds(e.attack_phase[i]) {
+                what = HELD_ATTACKS;
+            }
             m.walks = what == HELD_WALKS;
             m.plans &= plans_on && !cfg!(clash_plant = "held_walker_plans_on_release");
             if !plans_on && what == HELD_WALKS && calib.attack_holds(self.ents.attack_phase[i]) && self.ents.route_goal[i].is_none() && self.cfg.cards.get(self.ents.card[i]).dash.is_none() {
