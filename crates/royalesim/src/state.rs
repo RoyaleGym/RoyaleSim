@@ -47145,6 +47145,14 @@ impl BattleState {
         Ok(pos)
     }
 
+    /// A MIRROR'S COPY PUT DOWN BY A SCENARIO (formation.MIRROR_STAGGER): `spawn_unit`, `spawn_unit_resolved` or
+    /// `spawn_unit_tapped` called between `scenario_mirror_play(true)` and `scenario_mirror_play(false)` queue their units as
+    /// a Mirror's play's (`Scratch::mirror_play`), as `deploy_slot` does for a Mirror in hand. A replay's Mirror rows, which
+    /// play the copied card through those calls, take it. Not state: a scenario sets it around one call.
+    pub fn scenario_mirror_play(&mut self, on: bool) {
+        self.scratch.mirror_play = on;
+    }
+
     /// Scenario/test API: place a card's units ignoring hand, elixir and deploy
     /// zones (a ground unit still may not be placed on water). Materialises in
     /// the next Spawn phase like a deploy.
