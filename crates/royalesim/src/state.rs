@@ -785,6 +785,10 @@ pub struct Calib {
     /// saved before it ran.
     #[serde(default = "wind_end_default")]
     pub wind_end: WindEnd,
+    /// formation.MIRROR_STAGGER (state.rs `formation_members_with`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved
+    /// before it ran.
+    #[serde(default = "mirror_stagger_default")]
+    pub mirror_stagger: MirrorStagger,
     /// targeting.GHOST_PAIR_HIDE (state.rs `spawn_with`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it
     /// ran.
     #[serde(default = "ghost_pair_hide_default")]
@@ -2948,6 +2952,7 @@ impl Calib {
         keep(&mut self.capture_release_spread, CaptureReleaseSpread::Client16635None, CaptureReleaseSpread::PairApart150);
         keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
+        keep(&mut self.mirror_stagger, MirrorStagger::Client16635None, MirrorStagger::AsPlayed);
         keep(&mut self.ghost_pair_hide, GhostPairHide::Client16635IdlePlusOne, GhostPairHide::IdleFromBirth);
         keep(&mut self.rage_ghost_lapse, RageGhostLapse::Client16635SixTicks, RageGhostLapse::FiveTicks);
         keep(&mut self.wind_box, WindBox::Client16635StrictRound, WindBox::InclusiveSquare);
@@ -3957,6 +3962,10 @@ fn capture_on_strike_default() -> CaptureOnStrike {
 
 fn wind_end_default() -> WindEnd {
     WindEnd::SpanAlone
+}
+
+fn mirror_stagger_default() -> MirrorStagger {
+    MirrorStagger::AsPlayed
 }
 
 fn ghost_pair_hide_default() -> GhostPairHide {
@@ -12734,6 +12743,16 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// formation.MIRROR_STAGGER -- whether the units of a Mirror's play deploy staggered (state.rs `formation_members_with`)
+    MirrorStagger {
+        /// The engine's: a Mirror's units deploy with the card's own stagger, as a play by hand.
+        AsPlayed = "as_played",
+        /// Client 16.635 (recorded battles: six Goblins of a Goblin Gang and two Wall Breakers, every one of a Mirror's plays): no stagger, all end
+        /// their deploy on one tick. On the tables of clients before 16.635 it plays as as_played.
+        Client16635None = "client16635_none",
+    }
+);
+calib_enum!(
     /// spells.WIND_END -- the last update an Evo Baby Dragon's wind hands out its buffs on (state.rs `wind_pass`)
     WindEnd {
         /// The engine's: the last one within its span, the 2000 ms after its dragon's death or its own 6000.
@@ -14506,6 +14525,7 @@ impl Calib {
             capture_release_spread: pick(&v, &["spells", "CAPTURE_RELEASE_SPREAD", "value"], CaptureReleaseSpread::from_calibration_name)?,
             capture_on_strike: pick(&v, &["spells", "CAPTURE_ON_STRIKE", "value"], CaptureOnStrike::from_calibration_name)?,
             wind_end: pick(&v, &["spells", "WIND_END", "value"], WindEnd::from_calibration_name)?,
+            mirror_stagger: pick(&v, &["formation", "MIRROR_STAGGER", "value"], MirrorStagger::from_calibration_name)?,
             ghost_pair_hide: pick(&v, &["targeting", "GHOST_PAIR_HIDE", "value"], GhostPairHide::from_calibration_name)?,
             rage_ghost_lapse: pick(&v, &["status", "RAGE_GHOST_LAPSE", "value"], RageGhostLapse::from_calibration_name)?,
             wind_box: pick(&v, &["spells", "WIND_BOX", "value"], WindBox::from_calibration_name)?,
@@ -17929,6 +17949,9 @@ struct Scratch {
     /// THE EVO SKELETONS COPIES this Attack phase earned (`evo_after_fire`), made in the Reap of the same tick
     /// (`evo_copies`), so it is empty between ticks: not saved, not hashed.
     evo_copies: Vec<EvoCopy>,
+    /// formation.MIRROR_STAGGER: the play being queued is a Mirror's (`deploy_slot`, `deploy_touched`), read by
+    /// `formation_members_with`. Set and cleared around one `enqueue`: not saved, not hashed.
+    mirror_play: bool,
     /// spawner.LIFE_STATE_FIRST_LOOK_AIM = start_of_tick_on_first_wave: every live entity's start-of-tick position, in
     /// ascending index order, taken at the top of a tick on which a Goblin Hut makes its first look
     /// (`note_first_looks`) and read by that tick's life-state pass, which empties it. Empty between ticks: not saved,
@@ -44041,11 +44064,15 @@ impl BattleState {
             }
         };
         let calib = &self.cfg.calib;
+        // formation.MIRROR_STAGGER = client16635_none: the units of a Mirror's play all end their deploy together, with no
+        // stagger (client 16.635: six Goblins free on one tick, two Wall Breakers; played by hand 57 of 57 Goblin Gangs are
+        // staggered). PLANT (regression) mirror_staggers: the new arm's Mirror still staggers its units.
+        let mirror_none = self.scratch.mirror_play && calib.mirror_stagger == MirrorStagger::Client16635None && cfg!(not(clash_plant = "mirror_staggers"));
         let stagger = |k: i32| match calib.formation_deploy_stagger {
-            DeployStagger::Client16402 => {
+            DeployStagger::Client16402 if !mirror_none => {
                 crate::formation::stagger_ms(k, n, fd.summon_deploy_delay_ms, fd.summon_deploy_delay_second_ms, card.kind == CardKind::Building)
             }
-            DeployStagger::None => 0,
+            DeployStagger::Client16402 | DeployStagger::None => 0,
         };
         // targeting.FIRST_TOWER_PICK = client_spawn_lane: a member of a troop card that deploys two or more units
         // carries the deploy point's x, which its lane is flipped against when it is created (`summon_lane_flip`).
@@ -46776,7 +46803,9 @@ impl BattleState {
             let record = if evolved { play.in_slot } else { record };
             p.last_played = Some(record);
         }
+        self.scratch.mirror_play = mirror;
         self.enqueue(team, play.card, play.level, pos);
+        self.scratch.mirror_play = false;
         Ok(pos)
     }
 
@@ -46841,7 +46870,9 @@ impl BattleState {
         if !mirror {
             p.last_played = Some(if evolved { play.in_slot } else { play.card });
         }
+        self.scratch.mirror_play = mirror;
         self.enqueue(team, play.card, play.level, pos);
+        self.scratch.mirror_play = false;
         Ok(pos)
     }
 
@@ -52999,6 +53030,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("capture_release_spread".into(), serde_json::to_value(capture_release_spread_default()).map_err(|e| e.to_string())?);
     sh.insert("capture_on_strike".into(), serde_json::to_value(capture_on_strike_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
+    sh.insert("mirror_stagger".into(), serde_json::to_value(mirror_stagger_default()).map_err(|e| e.to_string())?);
     sh.insert("ghost_pair_hide".into(), serde_json::to_value(ghost_pair_hide_default()).map_err(|e| e.to_string())?);
     sh.insert("rage_ghost_lapse".into(), serde_json::to_value(rage_ghost_lapse_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);

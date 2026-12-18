@@ -9197,6 +9197,17 @@
       "promotion_rules": "Stays measured for the waits; the flat building delay and whether a waiting member can be hit differently from a deploying one take a designed capture of a summoned building with a SummonDeployDelay and a spell landing on a staggered group before its last member is out.",
       "engine": "state.rs Calib::from_json (pick), BattleState::formation_members; formation.rs stagger_ms; tests/formations.rs"
     },
+    "MIRROR_STAGGER": {
+      "value": "client16635_none",
+      "status": "measured",
+      "candidates": ["as_played", "client16635_none"],
+      "confidence": "HIGH on client 16.635: a Mirror's six Goblins (Goblin Gang) were freed on one tick, the play's + 20, twice, and its two Wall Breakers together, where the engine's stagger frees them 2 ticks apart; played by hand 57 of 57 Goblin Gangs are staggered.",
+      "provenance": "Recorded battles of client 16.635.",
+      "meaning": "as_played: a Mirror's play takes the card's SummonDeployDelay stagger like a play by hand. client16635_none: its units all end their deploy on the same tick, the unit's own DeployTime after the play.",
+      "open": "Client 17.456 plays the same content; not checked there. A Mirror's building or a card with a second summon was not seen.",
+      "promotion_rules": "Shipped with client 16.635's tables.",
+      "engine": "state.rs `formation_members_with` (Scratch::mirror_play, set by `deploy_slot` and `deploy_touched`), selected by Calib::mirror_stagger; tests/mirror_stagger.rs (plant mirror_staggers)."
+    },
     "STAGGER_WAIT": {
       "value": "client16402_untargetable_immovable_unhittable",
       "candidates": [
