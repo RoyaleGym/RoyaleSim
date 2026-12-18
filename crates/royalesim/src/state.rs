@@ -52157,8 +52157,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    indexed_from (serde default empty, skipped when empty, hashed only while an Evo Tesla's ring stands). A blob saved
 ///    before these keeps its arms and an empty list. Then Calib gained capture_drag, capture_release_spread,
 ///    capture_on_strike, rage_ghost_lapse, ghost_pair_hide, mirror_stagger, soul_redraws, quest_bar, selector_tie_break,
-///    ram_push_foot, warp_drops_shots and damage_reduction_passes (serde defaults the old arms), status.RING_STOP_LANDING
-///    an arm; SpellMotion::CaptureRoll gained claimed and lengths (serde default empty, skipped and hashed only when not
+///    ram_push_foot, warp_drops_shots, damage_reduction_passes and delevel_pulse_age (serde defaults the old arms),
+///    status.RING_STOP_LANDING an arm; EvoBoard gained pulse_holds (serde default empty, skipped when empty, hashed only when
+///    not empty); SpellMotion::CaptureRoll gained claimed and lengths (serde default empty, skipped and hashed only when not
 ///    empty) and Captive gained at (serde default the second tick, skipped and hashed only when another).
 pub const SNAPSHOT_FORMAT: u32 = 20;
 
