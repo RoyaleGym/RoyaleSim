@@ -29,11 +29,12 @@ def battle() -> "royalesim.Battle":
 
 
 def test_the_extra_columns_are_named_and_opt_in():
-    assert list(royalesim.ENTITY_EXTRA_FIELDS) == [
+    assert list(royalesim.ENTITY_EXTRA_FIELDS)[:8] == [
         "spawn_ms", "spawn_wave_left", "dash_state", "dash_ticks", "speed_pct", "hit_speed_pct", "jumping",
         "spawn_speed_pct",
     ]
-    # Append-only: the columns of RoyaleSim 0.1.70 keep their places, the new one is last.
+    # Append-only: the columns of RoyaleSim 0.1.71 keep their places, those of 0.1.73 come after
+    # (tests/test_extra_rows.py pins them).
     assert [X[n] - len(royalesim.ENTITY_FIELDS) for n in ("hit_speed_pct", "jumping", "spawn_speed_pct")] == [5, 6, 7]
     b = battle()
     b.step([], 30)

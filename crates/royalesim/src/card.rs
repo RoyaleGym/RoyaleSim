@@ -1412,10 +1412,9 @@ impl SpellShape {
         }
     }
 
-    /// EVERY BUFF THIS SHAPE'S CHAIN CAN HANG, into `out` (each index once, in chain order: `buff`, then `buff2`,
-    /// then the next object's). Read by `card_buffs`.
-    fn buffs_into(&self, out: &mut Vec<u16>) {
-        let hit = match self {
+    /// The hit this shape lands itself, or None for one that lands none (a bottle, a schedule, a pickup).
+    pub fn hit(&self) -> Option<&SpellHit> {
+        match self {
             SpellShape::Projectile { hit, .. } => hit.as_ref(),
             SpellShape::AreaEffect { hit } | SpellShape::PulsingAreaEffect { hit, .. } | SpellShape::Rolling { hit, .. } => Some(hit),
             SpellShape::Echo { hit, .. } => Some(hit),
@@ -1424,7 +1423,13 @@ impl SpellShape {
             SpellShape::CaptureRoll(d) => Some(&d.hit),
             SpellShape::HiddenSplit(h) => Some(&h.hit),
             SpellShape::Fuse { .. } | SpellShape::Summon { .. } | SpellShape::Mirror | SpellShape::Variant { .. } | SpellShape::ScheduledArea { .. } | SpellShape::Boost(_) => None,
-        };
+        }
+    }
+
+    /// EVERY BUFF THIS SHAPE'S CHAIN CAN HANG, into `out` (each index once, in chain order: `buff`, then `buff2`,
+    /// then the next object's). Read by `card_buffs`.
+    fn buffs_into(&self, out: &mut Vec<u16>) {
+        let hit = self.hit();
         if let Some(h) = hit {
             for b in [h.buff, h.buff2].into_iter().flatten() {
                 if !out.contains(&b.buff) {
@@ -1437,7 +1442,7 @@ impl SpellShape {
             SpellShape::Strikes(d) => d.selector.as_ref().map_or(Vec::new(), |s| s.buffs.iter().map(|b| b.buff).collect()),
             SpellShape::Clone { hold, .. } => vec![hold.buff],
             // The captive's hold and its buff at the release.
-            SpellShape::CaptureRoll(d) => vec![d.hold, d.release.buff],
+            SpellShape::CaptureRoll(d) => vec![d.hold.buff, d.release.buff],
             _ => Vec::new(),
         };
         for b in extra {
@@ -1823,9 +1828,9 @@ pub const TETHER_FIRST_HIT_TICKS: u32 = 19;
 /// status.ARC_PULL_CLOCK, status.ARC_PULL_PATH, status.ARC_PULL_LANDING, status.ARC_PULL_BUILDINGS,
 /// collision.ARC_PULL_CONTACT and spells.OFFSET_ONE_HIT_AREA, measured on recordings of that client (client_arms("17.456")
 /// runs the clock, the landing and the contact as recorded), and targeting.ARC_PULL_FLIGHT_TARGETABILITY and
-/// actions.RAGE_QUEST_COUNT, which no recording settles. Read and not run: the claim's lock beyond one pull at a time,
-/// the arc's height (display) and a landing on a blocked tile (left to the contact pass).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// actions.RAGE_QUEST_COUNT, which no recording settles. Read and not run: the claim's lock beyond one pull at a time
+/// and a landing on a blocked tile (left to the contact pass). The arc's height is for a reader alone (`peak`).
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ArcPullDef {
     /// The areas' point from the King: y - `dy` x team_y_direction, subtiles (the table's 2000 native).
     pub dy: i32,
@@ -1848,6 +1853,31 @@ pub struct ArcPullDef {
     pub root: BuffApply,
     pub slash: AttachedArea,
     pub rage: RageQuestDef,
+    /// How high the arc lifts a unit at its middle over its own height (PeakHeight), and how high it may stand in all
+    /// (PeakHeightCap), native units. No rule reads them (state/extras/heights.rs alone does), and the print leaves them out.
+    pub peak: i32,
+    pub peak_cap: i32,
+}
+
+/// As it printed before it held `peak` and `peak_cap`: the card fingerprint a save carries hashes the print, and neither plays.
+impl std::fmt::Debug for ArcPullDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ArcPullDef")
+            .field("dy", &self.dy)
+            .field("radius", &self.radius)
+            .field("max_targets", &self.max_targets)
+            .field("claim_ms", &self.claim_ms)
+            .field("yank_ms", &self.yank_ms)
+            .field("pull_ms", &self.pull_ms)
+            .field("ring", &self.ring)
+            .field("air_stun", &self.air_stun)
+            .field("land_stun", &self.land_stun)
+            .field("spared", &self.spared)
+            .field("root", &self.root)
+            .field("slash", &self.slash)
+            .field("rage", &self.rage)
+            .finish()
+    }
 }
 
 /// The most unit rows an arc pull's stun filter may name (`ArcPullSpared::units`); a filter naming more is refused.
@@ -2437,8 +2467,8 @@ pub struct CaptureRollDef {
     pub roll_speed: i32,
     pub roll_len: i32,
     pub hit: SpellHit,
-    /// BuffDuringCapture: its index; its time is the capture's length, set at the capture.
-    pub hold: u16,
+    /// BuffDuringCapture: its index and its row's name; its time is the capture's length, set at the capture.
+    pub hold: crate::status::BuffKey,
     pub release: BuffApply,
     pub hide_distance: i32,
     pub max_units: i32,
@@ -3419,6 +3449,13 @@ pub struct BarrageBomb {
     /// `flight_ms` and whose start drops the shot (the ActionCannonProjectileSpawn the area itself ran before).
     /// None on every earlier table, whose bomb area drops its shot as it starts.
     pub drop: Option<BarrageDrop>,
+}
+
+impl BarrageBomb {
+    /// The LifeDuration, ms, of the area its shot falls through: its drop's, else the bomb's own.
+    pub fn fall_ms(&self) -> i32 {
+        self.drop.map_or(self.life_ms, |d| d.flight_ms)
+    }
 }
 
 /// A barrage bomb's drop through a flight area (`BarrageBomb::drop`): the ActionGroup delay of the flight area's
@@ -6866,8 +6903,8 @@ fn capture_of(r: &RawCapture, flight_speed: i32, buffs: &mut BuffTable) -> Resul
         b.as_ref().ok_or_else(|| format!("the capture roll: no {k}"))
     }
     let hit_buff = buffs.apply(need(&r.hit_buff, "hit buff")?, r.hit_buff_ms, "the roll's hit buff")?;
-    let hold = buffs.apply(need(&r.hold_buff, "hold buff")?, Some(CAPTURE_DRAG_MS), "the capture's hold")?.buff;
-    if buffs.defs.get(hold as usize).map_or(true, |b| b.speed_pct != -100 || b.hit_speed_pct != -100) {
+    let hold = buffs.apply(need(&r.hold_buff, "hold buff")?, Some(CAPTURE_DRAG_MS), "the capture's hold")?;
+    if buffs.defs.get(hold.buff as usize).map_or(true, |b| b.speed_pct != -100 || b.hit_speed_pct != -100) {
         return Err(format!("{what}: a hold that is not a full stop"));
     }
     let release = buffs.apply(need(&r.release_buff, "release buff")?, r.release_ms, "the release's buff")?;
@@ -6903,7 +6940,7 @@ fn capture_of(r: &RawCapture, flight_speed: i32, buffs: &mut BuffTable) -> Resul
         roll_speed: milli(pos(r.roll_speed, "roll speed")?),
         roll_len: milli(pos(r.roll_len_milli, "roll length")?),
         hit,
-        hold,
+        hold: hold.into(),
         release,
         hide_distance: milli(r.hide_distance_milli.unwrap_or(0).max(0)),
         max_units: pos(r.max_units, "unit count")?,
@@ -7268,7 +7305,7 @@ fn barrage_of(b: &RawBarrage, buffs: &mut BuffTable) -> Result<BarrageDef, Strin
         no_effect_to_crown_towers: false,
         // AlwaysApplyPushback: the push lands with the hit although the projectile's own Damage is 0.
         knockback: knockback(b.pushback_milli, Some(false)),
-        buff: Some(BuffApply { buff: mark, time_ms }),
+        buff: Some(BuffApply { buff: mark, time_ms, row: 0 }),
         buff2: None,
         caps_buff_time: false,
         controls_buff: false,
@@ -8797,7 +8834,8 @@ impl BuffTable {
     fn apply_def(&mut self, def: BuffDef, raw: &RawBuff, time_ms: Option<i32>, what: &str) -> Result<BuffApply, String> {
         let time_ms = time_ms.filter(|t| *t > 0).ok_or_else(|| format!("{what}: buff {} without BuffTime", raw.name.clone().unwrap_or_default()))?;
         let death = raw.death_spawn.as_ref().and_then(|d| d.character.as_deref());
-        Ok(BuffApply { buff: self.intern(def, raw.name.as_deref().unwrap_or(""), death)?, time_ms })
+        let name = raw.name.as_deref().unwrap_or("");
+        Ok(BuffApply { buff: self.intern(def, name, death)?, time_ms, row: crate::status::row_tag(name) })
     }
 
     /// The death-spawn units the buffs `used` release, as (buff index, unit name), each index once: the loader's
@@ -11196,7 +11234,7 @@ fn convert_champion_ability(raw: Option<RawAbility>, kind: CardKind, buffs: &mut
         let hold = buffs.push_own(crate::status::BuffDef { speed_pct: -100, ..Default::default() }, &format!("{} hold", a.name))?;
         let pos = |v: Option<i32>, k: &str| v.filter(|x| *x > 0).ok_or_else(|| format!("{what}: a guard with no {k}"));
         let effect = AbilityEffect::Guard(GuardDef {
-            hold: BuffApply { buff: hold, time_ms: hold_ms },
+            hold: BuffApply { buff: hold, time_ms: hold_ms, row: 0 },
             unit: u16::MAX,
             spawn_delay_ms: e.spawn_delay_ms.filter(|x| *x >= 0).ok_or_else(|| format!("{what}: a guard with no delay"))?,
             push_radius: milli(pos(e.push_radius_milli, "push radius")?),
@@ -11272,11 +11310,10 @@ fn convert_champion_ability(raw: Option<RawAbility>, kind: CardKind, buffs: &mut
         if e.avoid_water != Some(true) {
             return Err(format!("{what}: a pull that may land on water is not simulated"));
         }
-        // Read and not run: the claim's lock (the engine runs one pull at a time, so a second claim never meets it), the
-        // arc's height and its cap (display: a carried unit's targetability is targeting.ARC_PULL_FLIGHT_TARGETABILITY),
-        // and the landing's blocked-tile avoidance (a landing on a building's tile stays where the ring puts it; open
+        // Read and not run: the claim's lock (the engine runs one pull at a time, so a second claim never meets it), and the
+        // landing's blocked-tile avoidance (a landing on a building's tile stays where the ring puts it; open
         // under status.ARC_PULL_LANDING).
-        let _not_run = (e.lock_ms, e.peak_height_milli, e.peak_height_cap_milli, e.avoid_blocked_tiles);
+        let _not_run = (e.lock_ms, e.avoid_blocked_tiles);
         let air_rb = e.air_stun.as_ref().ok_or_else(|| format!("{what}: an arc pull with no air stun"))?;
         let air_stun = buffs.apply(air_rb, e.air_stun_ms, &what)?;
         let land_rb = e.land_stun.as_ref().ok_or_else(|| format!("{what}: an arc pull with no landing stun"))?;
@@ -11331,9 +11368,11 @@ fn convert_champion_ability(raw: Option<RawAbility>, kind: CardKind, buffs: &mut
             air_stun,
             land_stun,
             spared,
-            root: BuffApply { buff: root, time_ms: root_ms },
+            root: BuffApply { buff: root, time_ms: root_ms, row: 0 },
             slash,
             rage,
+            peak: nonneg(e.peak_height_milli, "arc height")?,
+            peak_cap: nonneg(e.peak_height_cap_milli, "arc height cap")?,
         });
         return Ok(Some(AbilityDef { cost: a.mana_cost, cast_ms: a.cast_ms, trigger_ms: a.trigger_delay_ms, keep_target: a.keep_current_target, effect }));
     }
@@ -15037,7 +15076,7 @@ impl CardDb {
                 _ => return Err("a kill heal whose thresholds are not two rising figures".into()),
             };
             let raw = k.buffs.as_deref().filter(|b| b.len() == 3).ok_or("a kill heal with no three heals")?;
-            let mut out = [crate::status::BuffApply { buff: 0, time_ms: 0 }; 3];
+            let mut out = [crate::status::BuffApply { buff: 0, time_ms: 0, row: 0 }; 3];
             let mut over: Option<i32> = None;
             for (slot, b) in out.iter_mut().zip(raw) {
                 let row_over = b.convert("a kill heal")?.over_heal_pct;
@@ -15855,7 +15894,7 @@ impl CardDb {
                     speed: pos(e.speed, "speed")?,
                     accel: pos(e.accel, "acceleration")?,
                     instant_range: milli(pos(e.instant_range_milli, "instant range")?),
-                    strike: BuffApply { buff: strike, time_ms: strike_ms },
+                    strike: BuffApply { buff: strike, time_ms: strike_ms, row: 0 },
                     strike_damage: pos(e.strike_damage, "strike damage")?,
                     strike_crown_pct: pct(e.strike_crown_pct, "strike crown share")?,
                     // the 160402017 row sets none: no after share (a shot keeps its projectile's own)
@@ -15992,7 +16031,7 @@ impl CardDb {
                 AbilityEffect::ReRoll(ReRollDef {
                     unit: u16::MAX,
                     log: u16::MAX,
-                    hide: BuffApply { buff: hide, time_ms: i32::MAX / 4 },
+                    hide: BuffApply { buff: hide, time_ms: i32::MAX / 4, row: 0 },
                     offset: e.offset_y_milli.ok_or_else(|| format!("{what}: a re-roll with no offset"))?,
                     spawn_delay_ms: e.spawn_delay_ms.filter(|x| *x > 0).ok_or_else(|| format!("{what}: a re-roll with no delay"))?,
                     deploy_ms: e.deploy_ms.filter(|x| *x >= 0).ok_or_else(|| format!("{what}: a re-roll with no deploy"))?,
@@ -16060,7 +16099,7 @@ impl CardDb {
                 }
                 AbilityEffect::FlagSpawns(FlagSpawnsDef {
                     flag: 0,
-                    hide: BuffApply { buff: hide, time_ms: i32::MAX / 4 },
+                    hide: BuffApply { buff: hide, time_ms: i32::MAX / 4, row: 0 },
                     window_ms: e.window_ms.filter(|x| *x > 0).ok_or_else(|| format!("{what}: a flag with no window"))?,
                     fade_ms: time(e.fade_ms, "fade")?,
                     kill_ms: time(e.kill_ms, "kill")?,
@@ -16117,7 +16156,7 @@ impl CardDb {
                 }
                 AbilityEffect::Siege(SiegeDef {
                     buff,
-                    rate: BuffApply { buff: rate, time_ms: buff.time_ms },
+                    rate: BuffApply { buff: rate, time_ms: buff.time_ms, row: 0 },
                     no_attack_ms: time(e.no_attack_ms, "hold")?,
                     reset_target_ms: time(e.reset_target_ms, "target reset")?,
                     unit: u16::MAX,
@@ -16174,7 +16213,7 @@ impl CardDb {
                     passive: 0,
                     active: 1,
                     base,
-                    hide: BuffApply { buff: hide, time_ms: i32::MAX / 4 },
+                    hide: BuffApply { buff: hide, time_ms: i32::MAX / 4, row: 0 },
                     hold,
                     window_ms: e.window_ms.filter(|x| *x > 0).ok_or_else(|| format!("{what}: a monster with no window"))?,
                     fade_ms: e.fade_ms.filter(|x| *x >= 0).ok_or_else(|| format!("{what}: a monster with no fade"))?,
@@ -16401,7 +16440,7 @@ impl CardDb {
                     unit: u16::MAX,
                     life_ms: kill_ms,
                     linger_ms: cube.linger_ms,
-                    freeze: area(freeze, BuffApply { buff: freeze_buff, time_ms: freeze.buff_time_ms }, true)?,
+                    freeze: area(freeze, BuffApply { buff: freeze_buff, time_ms: freeze.buff_time_ms, row: 0 }, true)?,
                     freeze_buff,
                     after,
                     on_kill: e.on_kill == Some(true),
@@ -16459,11 +16498,11 @@ impl CardDb {
                 let (root_ms, root_range) = if e.recovery_root_ms.is_none() { (buff.time_ms, c.range) } else { (root_ms, root_range) };
                 AbilityEffect::Surge(SurgeDef {
                     buff,
-                    rate: BuffApply { buff: rate, time_ms: buff.time_ms },
+                    rate: BuffApply { buff: rate, time_ms: buff.time_ms, row: 0 },
                     damage,
                     stun_ms: time(e.stun_ms, "stun")?,
                     no_attack_ms,
-                    root: BuffApply { buff: root, time_ms: root_ms },
+                    root: BuffApply { buff: root, time_ms: root_ms, row: 0 },
                     root_range,
                     remember: e.remember_targets == Some(true),
                 })
@@ -16710,6 +16749,30 @@ impl CardDb {
                     _ => false,
                 }
         })
+    }
+
+    /// EACH FORM'S OWN UNIT AND ITS BASE'S, by record: (the evolution's row, the plain card's), and for a hero every row of
+    /// its body (`is_hero_body`). A form of a spell card that puts a unit down (the Hero Barbarian Barrel's Barbarian) is
+    /// paired with the unit the plain spell puts down. Read by py.rs `unit_bases_of`.
+    pub fn form_bodies(&self) -> Vec<(u16, u16)> {
+        let unit_of = |b: u16| match self.get(b).kind {
+            CardKind::Spell => self.get(b).spell.as_ref().and_then(|d| d.shape.release()).map(|sp| sp.unit),
+            _ => Some(b),
+        };
+        let mut out: Vec<(u16, u16)> = self.forms.iter().filter_map(|&(b, _, f)| Some((f, unit_of(b)?))).collect();
+        for &(b, f) in &self.hero_forms {
+            let Some(base) = unit_of(b) else { continue };
+            out.push((f, base));
+            match self.get(f).ability.as_ref().map(|a| &a.effect) {
+                Some(AbilityEffect::GroundToAir { unit, .. }) => out.push((*unit, base)),
+                Some(AbilityEffect::Siege(sg)) => out.push((sg.unit, base)),
+                Some(AbilityEffect::Dismount(d)) => out.push((d.walker, base)),
+                Some(AbilityEffect::ReRoll(r)) => out.push((r.unit, base)),
+                _ => {}
+            }
+        }
+        out.retain(|&(f, _)| self.get(f).kind != CardKind::Spell);
+        out
     }
 
     /// THE FORM OF A BOARD RECORD, coded as a deck's forms are (a unit row's `form`, py.rs; `unit_spawns`): 1 an
@@ -17452,6 +17515,29 @@ impl CardDb {
     #[inline]
     pub fn get(&self, idx: u16) -> &CardDef {
         &self.cards[idx as usize]
+    }
+
+    /// The row a slot of buff `buff` keeps (status.rs `BuffSlot::row`): `row` where the index stands for several rows, 0
+    /// where it stands for one, whose name needs no telling apart.
+    pub fn said_row(&self, buff: u16, row: u32) -> u32 {
+        if self.buff_names.get(buff as usize).is_some_and(|n| n.contains('|')) {
+            row
+        } else {
+            0
+        }
+    }
+
+    /// `b` with its row as a slot would keep it (`said_row`), for a shot that carries it.
+    pub fn said(&self, b: BuffApply) -> BuffApply {
+        BuffApply { row: self.said_row(b.buff, b.row), ..b }
+    }
+
+    /// THE ROW'S OWN NAME of buff `buff` applied as `row` (status.rs `row_tag`): the one of the index's names the tag is
+    /// of; the joined name (`buff_names`) where it says none (0: one row, or a slot of a save that holds no row). None past
+    /// the table.
+    pub fn buff_row_name(&self, buff: u16, row: u32) -> Option<&str> {
+        let all = self.buff_names.get(buff as usize)?.as_str();
+        Some(if row == 0 { all } else { all.split('|').find(|n| crate::status::row_tag(n) == row).unwrap_or(all) })
     }
 
     /// The lowest unified level at which EVERY rarity in the loaded rarities.csv

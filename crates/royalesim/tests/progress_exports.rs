@@ -17,8 +17,11 @@
 //!      form's own unit row); an Evo Goblin Barrel's decoy barrel;
 //!   4. a 16.635 Earthquake lists its hidden split (EarthquakeHiddenDamage) as an area, and no spell row shows it;
 //!   5. an Evo Knight's entity row lists Knight_Fortify_EV1 while it is on, and not while it attacks;
-//!   6. a unit the Hero Knight's taunt holds says so: the hero, the ticks left, the buff row;
-//!   7. the flight columns carry the hero form rows (ProjectileStartZ, Gravity).
+//!   6. a unit the Hero Knight's taunt holds says so: the hero, the ticks left, the buff row; a Giant, whom no taunt turns,
+//!      does not;
+//!   7. the flight columns carry the hero form rows (ProjectileStartZ, Gravity);
+//!   8. a crown tower's arrow flies at the heights a second engine's has in two recorded battles, at a ground unit and at a
+//!      flier that stood still.
 //!
 //! Plants (`clash_plant`), each turning its items red:
 //!   - shot_row_by_card (combat.rs `ObjTag::fired`) -> 1 (the Princess, the Evo Princess, the Evo Archer, the Hero
@@ -35,7 +38,8 @@
 //!   - form_unit_rows_unread (py.rs `read_names`) -> 3 (the turret push);
 //!   - split_area_unlisted (py.rs `progress_json_text`) -> 4;
 //!   - idle_buff_unshown (state.rs `idle_buff_shown`) -> 5;
-//!   - taunt_hold_unread (state.rs `taunt_hold`) -> 6.
+//!   - taunt_hold_unread, taunt_holds_everyone (state.rs `taunt_hold`) -> 6;
+//!   - launch_point_unread (extras/heights.rs `shot_heights`) -> 8.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -208,7 +212,7 @@ fn the_hero_bowler_names_his_boulder_and_his_siege_shells_and_where_they_leave_f
     for table in TABLES {
         // A red Knight held 2561 off: his boulder (his entry 0, BowlerHeroProjectile, from his row's ProjectileStartZ
         // 1000), then after the press his near entry 2's shells (BowlerHero_SiegeProjectile_CloseRange, its
-        // CustomProjectileStartZ 0, Gravity 40).
+        // ConstantHeight 2000, which stands in place of its CustomProjectileStartZ 0, Gravity 40).
         let (mut s, r, me, held) = firing(table, "Bowler", FORM_HERO, "Bowler_hero", (9000, 9000), &[("Knight", (10600, 11000))]);
         let before = shots(&mut s, &r, me, &held, 40);
         assert!(!before.is_empty(), "{table:?}: he throws his boulder");
@@ -217,7 +221,7 @@ fn the_hero_bowler_names_his_boulder_and_his_siege_shells_and_where_they_leave_f
         let after = shots(&mut s, &r, me, &held, 140);
         let near: Vec<_> = flights_of(&after).into_iter().filter(|f| f.0 != "BowlerHeroProjectile").collect();
         assert!(near.len() >= 2, "{table:?}: his near shells: {:?}", flights_of(&after));
-        assert!(near.iter().all(|f| *f == ("BowlerHero_SiegeProjectile_CloseRange", Some(0), Some(40))), "{table:?}: {near:?}");
+        assert!(near.iter().all(|f| *f == ("BowlerHero_SiegeProjectile_CloseRange", Some(2000), Some(40))), "{table:?}: {near:?}");
         // A red Knight held 9000 ahead, past his boulder's reach: after the press, his far entry 1's shells only
         // (BowlerHero_SiegeProjectile, its CustomProjectileStartZ 4000, Gravity 100).
         let (mut s, r, me, held) = firing(table, "Bowler", FORM_HERO, "Bowler_hero", (9000, 9000), &[("Knight", (9000, 18000))]);
@@ -622,6 +626,8 @@ fn a_unit_the_hero_knights_taunt_holds_says_so() {
         let (mut s, r, hero, mut held) = firing(table, "Knight", FORM_HERO, "Knight_hero", (9000, 10000), &[]);
         let red = s.scenario_spawn_now(Team::Red, "Knight", n(9000, 14500), None).expect("a red Knight");
         held.push((red, n(9000, 14500)));
+        let deaf = s.scenario_spawn_now(Team::Red, "Giant", n(7000, 13000), None).expect("a red Giant");
+        held.push((deaf, n(7000, 13000)));
         for _ in 0..30 {
             for (id, p) in &held {
                 assert!(s.debug_set_pos(*id, *p));
@@ -631,7 +637,7 @@ fn a_unit_the_hero_knights_taunt_holds_says_so() {
         let v = progress(&s, &r);
         assert!(v["entities"].as_array().expect("entities").iter().all(|e| e["taunted"].is_null()), "{table:?}: no taunt before the press");
         s.press_ability_button(Team::Blue, 0).expect("the press");
-        let (hu, ru) = (uid_of(&s, hero), uid_of(&s, red));
+        let (hu, ru, du) = (uid_of(&s, hero), uid_of(&s, red), uid_of(&s, deaf));
         let mut lefts = Vec::new();
         for _ in 0..100 {
             for (id, p) in &held {
@@ -644,6 +650,7 @@ fn a_unit_the_hero_knights_taunt_holds_says_so() {
             s.tick();
             let v = progress(&s, &r);
             let row = v["entities"].as_array().expect("entities").iter().find(|e| e["uid"].as_i64() == Some(ru)).expect("the red Knight");
+            assert!(v["entities"].as_array().unwrap().iter().all(|e| e["uid"].as_i64() != Some(du) || e["taunted"].is_null()), "{table:?}: a Giant is not turned");
             if row["taunted"].is_null() {
                 continue;
             }
@@ -677,4 +684,49 @@ fn the_flight_columns_carry_the_hero_form_rows() {
         // a base row is as it was
         assert_eq!(r.start_z("Princess"), Some(450), "{table:?}");
     }
+}
+
+// ---------------------------------------------------------------------------
+// 8. heights
+
+/// The points and heights of the first arrow a red or blue crown tower shoots at `unit`, held at `at`.
+fn arrow_at(team: Team, unit: &str, at: (i32, i32), tower: (i32, i32)) -> Vec<(i32, i32, i64)> {
+    let (mut s, r) = scene(CardTable::Client160635007Nov03, "Giant", 0);
+    let id = s.scenario_spawn_now(team, unit, n(at.0, at.1), None).expect("the unit");
+    let by = s.entities().find(|e| e.pos == n(tower.0, tower.1)).expect("the crown tower").id;
+    let (mut uid, mut out) = (None, Vec::new());
+    for _ in 0..80 {
+        let full = s.entity(id).expect("it lives").max_hp;
+        assert!(s.debug_set_pos(id, n(at.0, at.1)) && s.debug_set_hp(id, full));
+        s.tick();
+        let v = progress(&s, &r);
+        for (p, q) in v["projectiles"].as_array().unwrap().iter().zip(s.projectiles()) {
+            if q.firer == Some(by) && *uid.get_or_insert(p["uid"].as_u64()) == p["uid"].as_u64() {
+                out.push((q.pos.x / K, q.pos.y / K, p["z"].as_i64().expect("a height")));
+            }
+        }
+    }
+    out
+}
+
+/// The same arrow: each height equal, each point within 50 (there the target walks, the scene's is put back on its point).
+fn same_arrow(ours: &[(i32, i32, i64)], recorded: &[(i32, i32, i64)]) {
+    let heights = |a: &[(i32, i32, i64)]| a.iter().map(|p| p.2).collect::<Vec<_>>();
+    assert_eq!(heights(ours), heights(recorded), "{ours:?}");
+    assert!(ours.iter().zip(recorded).all(|(a, b)| (a.0 - b.0).abs() <= 50 && (a.1 - b.1).abs() <= 50), "{ours:?} {recorded:?}");
+}
+
+#[test]
+fn a_tower_arrow_flies_as_high_as_it_should() {
+    // an Elite Barbarian at (10775, 12264) and a Minion Giant, 3000 high, at (16312, 20046)
+    let ground = [
+        (14338, 6751, 3000), (14013, 7254, 3000), (13688, 7757, 2970), (13363, 8260, 2880), (13038, 8763, 2730), (12713, 9266, 2520),
+        (12388, 9770, 2250), (12063, 10273, 1920), (11738, 10776, 1530), (11412, 11279, 1080), (11087, 11782, 570),
+    ];
+    same_arrow(&arrow_at(Team::Red, "AngryBarbarians", (10775, 12264), (14500, 6500)), &ground);
+    let flier = [
+        (14594, 25216, 3000), (14783, 24647, 3000), (14972, 24078, 3240), (15161, 23509, 3420), (15350, 22940, 3540),
+        (15539, 22371, 3600), (15728, 21802, 3600), (15917, 21233, 3540), (16106, 20664, 3420), (16295, 20095, 3240),
+    ];
+    same_arrow(&arrow_at(Team::Blue, "MinionGiant", (16312, 20046), (14500, 25500)), &flier);
 }

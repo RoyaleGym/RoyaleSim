@@ -471,6 +471,37 @@ pub struct ObjTag {
     pub custom: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub spark: bool,
+    /// What a reader is shown of its height (`ShotShown`), noted where it is tagged. None on a shot of a save made before
+    /// RoyaleSim 0.1.73, for which the height is then estimated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<ShotShown>,
+}
+
+/// WHAT A READER IS SHOWN OF A SHOT'S HEIGHT, AND NO RULE MAY READ (state/extras/heights.rs alone does): where it was
+/// launched, and how high what it left from stood then, native units. Like the rest of `ObjTag` it is in no state hash.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct ShotShown {
+    pub from: Vec2,
+    pub up: i32,
+    /// The height of its target when it was last aimed at, which a shot keeps once its target is gone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aimed: Option<i32>,
+    /// On a shot a Deflect sent back: the flight it was caught on, which gives the height it starts back from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub caught: Option<CaughtFlight>,
+}
+
+/// THE FLIGHT A DEFLECT CAUGHT (`ShotShown::caught`): where it was launched and how high its firer stood, the point it was
+/// aimed at where it was caught, and the row it flew on (its firer's card, `ObjTag::seq`, `ObjTag::custom`). The shot sent
+/// back flies on the same row.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct CaughtFlight {
+    pub from: Vec2,
+    pub up: i32,
+    pub aim: Vec2,
+    pub card: u16,
+    pub seq: u8,
+    pub custom: bool,
 }
 
 fn is_zero_u8(v: &u8) -> bool {
@@ -479,7 +510,7 @@ fn is_zero_u8(v: &u8) -> bool {
 
 impl ObjTag {
     /// A shot made from another row than its firer's own attack (`other_row`).
-    pub const OTHER: ObjTag = ObjTag { uid: 0, flown: 0, other_row: true, firer_uid: None, parent_uid: None, seq: 0, custom: false, spark: false };
+    pub const OTHER: ObjTag = ObjTag { uid: 0, flown: 0, other_row: true, firer_uid: None, parent_uid: None, seq: 0, custom: false, spark: false, shown: None };
 
     /// The tag of a shot its firer fires from attack sequence entry `seq`, on the entry's CustomFirstProjectile when
     /// `custom` (`fire`).
@@ -1369,6 +1400,35 @@ pub fn load_timer_held(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize)
     stands && !cast_runs
 }
 
+/// What unit `a`'s attack progress gains on a tick it runs, ms, scaled to `advance_pct` percent (`attack_step_scaled`).
+pub fn attack_advance(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize, advance_pct: i32) -> i32 {
+    // THE PROGRESS ADVANCE (combat.HIT_SPEED_BUFF = progress_scaled): the counter
+    // gains the HitSpeedMultiplier composition of TICK_MS, not TICK_MS -- 65 under
+    // Rage, 35 under an Ice Wizard's slow -- and when that is <= 0 the whole step is
+    // skipped, so a -100 Freeze holds the cycle exactly where it stands. The LOAD
+    // timer is NOT scaled: a flat 50 comes off it every tick.
+    // rider.MOUNT_BUFFS_ON_CLOCK = client16635_mount_buffs: an attached rider's clock reads its mount's buffs too (entity.rs
+    // `clock_buffed`). Measured on client 16.635 (parity r96, the oracle's il-mg-16635 set: on 308 of 308 ticks where a Ram
+    // Rider's rider and Ram both advanced, the rider's advance equalled the Ram's, 126 at 35 and 182 at 50; 17 slowed runs
+    // each began the tick after a chill or a Hero Ice Wizard shot on the Ram, the rider untouched). PLANT (regression)
+    // rider_mount_buffs_unread: the new arm still reads the rider's own buffs alone.
+    #[cfg(not(clash_plant = "rider_mount_buffs_unread"))]
+    let mount = calib.mount_buffs_on_clock == MountBuffsOnClock::Client16635MountBuffs;
+    #[cfg(clash_plant = "rider_mount_buffs_unread")]
+    let mount = false;
+    let tick = match calib.hit_speed_buff {
+        HitSpeedBuff::ProgressScaled if mount => ents.clock_buffed(&cards.buffs, a, Sel::HitSpeed, calib.tick_ms),
+        HitSpeedBuff::ProgressScaled => ents.buffed(&cards.buffs, a, Sel::HitSpeed, calib.tick_ms),
+        HitSpeedBuff::None => calib.tick_ms,
+    };
+    // combat.TOWER_TROOP_BURST: the slot's multiplier on the composed advance, floored (Rage: 65 x 90 % = 58).
+    if advance_pct == 100 {
+        tick
+    } else {
+        tick * advance_pct / 100
+    }
+}
+
 /// THE SHIPPED CYCLE (combat.ATTACK_CYCLE = progress_credit; module doc), the
 /// attack pass of one tick for entity `a`:
 ///
@@ -1410,27 +1470,9 @@ fn attack_step_progress(ents: &Entities, cards: &CardDb, calib: &Calib, a: usize
     // combat.LOST_TARGET_SHOT = client16402_point_first_attack_fires: a lost first attack's swing runs on at the corpse
     // (entity.rs `lost_target`, written under that arm only).
     let target = ents.target[a].filter(|t| ents.is_alive(*t)).or(ents.lost_target[a]);
-    // THE PROGRESS ADVANCE (combat.HIT_SPEED_BUFF = progress_scaled): the counter
-    // gains the HitSpeedMultiplier composition of TICK_MS, not TICK_MS -- 65 under
-    // Rage, 35 under an Ice Wizard's slow -- and when that is <= 0 the whole step is
-    // skipped, so a -100 Freeze holds the cycle exactly where it stands. The LOAD
-    // timer is NOT scaled: a flat 50 comes off it every tick.
-    // rider.MOUNT_BUFFS_ON_CLOCK = client16635_mount_buffs: an attached rider's clock reads its mount's buffs too (entity.rs
-    // `clock_buffed`). Measured on client 16.635 (parity r96, the oracle's il-mg-16635 set: on 308 of 308 ticks where a Ram
-    // Rider's rider and Ram both advanced, the rider's advance equalled the Ram's, 126 at 35 and 182 at 50; 17 slowed runs
-    // each began the tick after a chill or a Hero Ice Wizard shot on the Ram, the rider untouched). PLANT (regression)
-    // rider_mount_buffs_unread: the new arm still reads the rider's own buffs alone.
-    #[cfg(not(clash_plant = "rider_mount_buffs_unread"))]
-    let mount = calib.mount_buffs_on_clock == MountBuffsOnClock::Client16635MountBuffs;
-    #[cfg(clash_plant = "rider_mount_buffs_unread")]
-    let mount = false;
-    let tick = match calib.hit_speed_buff {
-        HitSpeedBuff::ProgressScaled if mount => ents.clock_buffed(&cards.buffs, a, Sel::HitSpeed, calib.tick_ms),
-        HitSpeedBuff::ProgressScaled => ents.buffed(&cards.buffs, a, Sel::HitSpeed, calib.tick_ms),
-        HitSpeedBuff::None => calib.tick_ms,
-    };
-    // combat.TOWER_TROOP_BURST: the slot's multiplier on the composed advance, floored (Rage: 65 x 90 % = 58).
-    let tick = if advance_pct == 100 { tick } else { tick * advance_pct / 100 };
+    // THE PROGRESS ADVANCE (combat.HIT_SPEED_BUFF, `attack_advance`): when it is <= 0 the whole step is skipped, so a -100
+    // Freeze holds the cycle exactly where it stands. The LOAD timer is NOT scaled: a flat 50 comes off it every tick.
+    let tick = attack_advance(ents, cards, calib, a, advance_pct);
     let hs = card.hit_speed_ms;
     let lt = card.load_time_ms.max(0);
     // combat.LOAD_TIMER_TARGET_LOSS = client15535_stands_after_walk_loss: a unit holding after a walking loss keeps its
@@ -1770,7 +1812,7 @@ pub fn fire(
     // its arrival tick, an instant hit applies it here. The per-pulse amount is the
     // ATTACKER's level-scaled figure, computed once, because the victim does not know
     // the attacker's level.
-    let atk_buff = card.attack_buff;
+    let atk_buff = card.attack_buff.map(|b| cards.said(b));
     // THE HERO ELECTRO WIZARD'S SURGE (card.rs `SurgeDef`): an attack of its entry (`attack_seq` 1, set by his button:
     // state.rs `fire_ability`) lands his ZapFreeze for the entry's own time (CustomBuffOnDamageTime) in place of the row's.
     #[cfg(not(clash_plant = "surge_stun_unread"))]
@@ -1924,7 +1966,7 @@ pub fn fire(
             let amount = cards.scaled(ents.card[a], ents.level[a], sel.melee_damage).expect("level validated at spawn");
             dmg.hits.push(Hit { target, amount: damage_against(ents.kind[ti], amount, pct, calib.crown_rounding) + direct.on(ents.kind[ti]), ignores_hide: false, own: false, shot: false });
             if let Some(b) = direct_buff {
-                fx.buffs.push(BuffHit { by_hit: true, src_level: ents.level[a], before_damage: card.attack_buff_first, ..BuffHit::plain(target, b.buff, b.time_ms, atk_pulse) });
+                fx.buffs.push(BuffHit { by_hit: true, src_level: ents.level[a], before_damage: card.attack_buff_first, ..BuffHit::plain(target, b, b.time_ms, atk_pulse) });
             }
             return;
         }
@@ -2374,7 +2416,7 @@ pub fn fire(
         if !void {
             dmg.hits.push(Hit { target, amount: damage_against(ents.kind[ti], amount, pct, calib.crown_rounding) + direct.on(ents.kind[ti]), ignores_hide: false, own: false, shot: false });
             if let Some(b) = direct_buff {
-                fx.buffs.push(BuffHit { by_hit: true, hit_span: true, src_level: ents.level[a], before_damage: card.attack_buff_first, ..BuffHit::plain(target, b.buff, b.time_ms, atk_pulse) });
+                fx.buffs.push(BuffHit { by_hit: true, hit_span: true, src_level: ents.level[a], before_damage: card.attack_buff_first, ..BuffHit::plain(target, b, b.time_ms, atk_pulse) });
             }
             // knockback.COMBO_PUSHBACK = client15535_ladder_from_attacker_hit_tick: a combo hit whose entry carries a
             // melee pushback (card.rs `ComboStage::pushback`; the Monk's third, 1800) pushes its target straight away
@@ -2409,7 +2451,7 @@ pub fn fire(
             let bi = b.index as usize;
             dmg.hits.push(Hit { target: b, amount: damage_against(ents.kind[bi], amount, pct, calib.crown_rounding) + direct.on(ents.kind[bi]), ignores_hide: false, own: false, shot: false });
             if let Some(bf) = direct_buff {
-                fx.buffs.push(BuffHit { by_hit: true, hit_span: true, src_level: ents.level[a], before_damage: card.attack_buff_first, ..BuffHit::plain(b, bf.buff, bf.time_ms, atk_pulse) });
+                fx.buffs.push(BuffHit { by_hit: true, hit_span: true, src_level: ents.level[a], before_damage: card.attack_buff_first, ..BuffHit::plain(b, bf, bf.time_ms, atk_pulse) });
             }
         }
     }
@@ -2674,11 +2716,11 @@ fn apply_attack_buff(
     match calib.target_buff_on_splash {
         TargetBuffScope::WholeSplash => {
             for &v in scratch {
-                fx.buffs.push(BuffHit { by_hit: true, src_level, before_damage, ..BuffHit::plain(ents.id_of(v as usize), b.buff, b.time_ms, pulse) });
+                fx.buffs.push(BuffHit { by_hit: true, src_level, before_damage, ..BuffHit::plain(ents.id_of(v as usize), b, b.time_ms, pulse) });
             }
         }
         TargetBuffScope::PrimaryTargetOnly => {
-            fx.buffs.push(BuffHit { by_hit: true, src_level, before_damage, ..BuffHit::plain(target, b.buff, b.time_ms, pulse) });
+            fx.buffs.push(BuffHit { by_hit: true, src_level, before_damage, ..BuffHit::plain(target, b, b.time_ms, pulse) });
         }
     }
 }
@@ -2854,7 +2896,7 @@ fn straight_hits(
         }
         dmg.hits.push(Hit { target: id, amount: damage_against(ents.kind[v], hit_damage, crown_pct, calib.crown_rounding) + bonus.on(ents.kind[v]), ignores_hide: false, own: false, shot: false });
         if let Some(b) = buff {
-            fx.buffs.push(BuffHit { by_hit: true, src_level, before_damage, ..BuffHit::plain(id, b.buff, b.time_ms, pulse) });
+            fx.buffs.push(BuffHit { by_hit: true, src_level, before_damage, ..BuffHit::plain(id, b, b.time_ms, pulse) });
         }
         #[cfg(not(clash_plant = "range_shot_unpushed"))]
         if s.push > 0 {
@@ -3197,7 +3239,7 @@ fn first_step_segment_hits(
         }
         dmg.hits.push(Hit { target: id, amount: damage_against(ents.kind[v], damage, crown_pct, calib.crown_rounding) + bonus.on(ents.kind[v]), ignores_hide: false, own: false, shot: false });
         if let Some(b) = buff {
-            fx.buffs.push(BuffHit { by_hit: true, src_level, before_damage, ..BuffHit::plain(id, b.buff, b.time_ms, pulse) });
+            fx.buffs.push(BuffHit { by_hit: true, src_level, before_damage, ..BuffHit::plain(id, b, b.time_ms, pulse) });
         }
         if s.push > 0 {
             push_from(&ctx, team, v, to, &KnockbackDef { distance: s.push, all: s.push_all }, false, fx);
@@ -3690,7 +3732,16 @@ pub fn step_projectiles(
                     no_deflect: false,
                     bonus: 0,
                     bonus_crown: 0,
-                    tag: ObjTag::OTHER,
+                    // for a reader of its height alone
+                    tag: ObjTag {
+                        shown: p.tag.shown.zip(p.firer_card).map(|(s, card)| ShotShown {
+                            from: back_from,
+                            up: 0,
+                            aimed: None,
+                            caught: Some(CaughtFlight { from: s.from, up: s.up, aim: p.aim, card, seq: p.tag.seq, custom: p.tag.custom }),
+                        }),
+                        ..ObjTag::OTHER
+                    },
                     ..p.clone()
                 });
             }
@@ -3715,7 +3766,7 @@ pub fn step_projectiles(
                 // The shot's buff rides its arrival. A row that sets ApplyBuffBeforeDamage (the Mother Witch's) says so
                 // on the application, and Resolve lands a death-spawning buff on a unit this same hit kills
                 // (status.APPLY_BUFF_BEFORE_DAMAGE, state.rs `apply_effects`).
-                fx.buffs.push(BuffHit { by_hit: true, src_level: p.src_level, before_damage: p.buff_first, ..BuffHit::plain(p.target, b.buff, b.time_ms, p.pulse) });
+                fx.buffs.push(BuffHit { by_hit: true, src_level: p.src_level, before_damage: p.buff_first, ..BuffHit::plain(p.target, b, b.time_ms, p.pulse) });
             }
             // A NET'S AIR-TO-GROUND WINDOW (`Projectile::ground_ms`, card.rs `NetDef::ground`: the Evo Hunter's net, whose
             // hit runs an ActionAirToGround): a flier it lands on is a ground unit for the window, as one a Vines catch

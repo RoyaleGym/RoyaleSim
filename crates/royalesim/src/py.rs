@@ -147,6 +147,7 @@ use crate::card::{CardDb, CardKind, UnitRef, KING_TOWER, PRINCESS_TOWER};
 use crate::entity::EntityKind;
 use crate::fixed::Vec2;
 use crate::spell::SpellMotion;
+use crate::state::extras::{self, FlightRow, RowText as _, UNIT_EXTRA_FIELDS};
 use crate::state::{deploy_rule, BattleConfig, BattleState, Calib, DeployError, LevelledSpawn, Outcome, SpawnPathfindDestination, ABILITY_BUTTONS, HAND_SIZE};
 use crate::{EntityId, Rng, Team};
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
@@ -396,8 +397,23 @@ pub const ENTITY_FIELDS: [&str; 28] = [
 /// row after ENTITY_FIELDS (state.rs `BattleState::entity_extras` says what each holds). OPT-IN, so a reader that
 /// pins ENTITY_FIELDS' length keeps reading the rows it knows: without `extra` the rows are byte-for-byte as before.
 /// Each column's "nothing" is 0 (100 for the three percents), never -1. APPEND-ONLY: a new column goes at the end and
-/// no column moves or changes its meaning (spawn_speed_pct, RoyaleSim 0.1.71, after jumping).
-pub const ENTITY_EXTRA_FIELDS: [&str; 8] = ["spawn_ms", "spawn_wave_left", "dash_state", "dash_ticks", "speed_pct", "hit_speed_pct", "jumping", "spawn_speed_pct"];
+/// no column moves or changes its meaning (spawn_speed_pct, RoyaleSim 0.1.71, after jumping; the columns of
+/// `extras::UnitExtras`, RoyaleSim 0.1.73, after it, where each says its unit and its "nothing").
+pub const ENTITY_EXTRA_FIELDS: [&str; ENTITY_EXTRA_HEAD.len() + UNIT_EXTRA_FIELDS.len()] = {
+    let mut all = [""; ENTITY_EXTRA_HEAD.len() + UNIT_EXTRA_FIELDS.len()];
+    let mut k = 0;
+    while k < all.len() {
+        all[k] = if k < ENTITY_EXTRA_HEAD.len() { ENTITY_EXTRA_HEAD[k] } else { UNIT_EXTRA_FIELDS[k - ENTITY_EXTRA_HEAD.len()] };
+        k += 1;
+    }
+    all
+};
+
+/// The extra entity columns of RoyaleSim 0.1.71, which `BattleState::entity_extras` gives.
+const ENTITY_EXTRA_HEAD: [&str; 8] = ["spawn_ms", "spawn_wave_left", "dash_state", "dash_ticks", "speed_pct", "hit_speed_pct", "jumping", "spawn_speed_pct"];
+
+/// THE STATES OF `dash_state` (ENTITY_EXTRA_FIELDS), by code (entity.rs `DashState`).
+pub const DASH_STATES: [&str; 3] = ["none", "standing", "dashing"];
 
 /// THE STATUS BITS of an entity row's `status_flags` (ENTITY_FIELDS), in bit order: name k is bit k (value 1 << k).
 /// A reader asks this list for a bit by name; a bit missing from it is one this engine does not report, never one it
@@ -567,6 +583,8 @@ pub struct Battle {
     /// THE UNIT-TYPE VOCABULARY and, per CardDb index, its id (`unit_types_of`): built once, read by every frame.
     unit_types: Vec<String>,
     unit_type_of_idx: Vec<i32>,
+    /// Each unit type's base unit, parallel to `unit_types` (`unit_bases_of`).
+    unit_bases: Vec<String>,
     /// [team][engine tower k] -> protocol TowerSlot. Supplied by the adapter.
     slot_of_k: [[i32; 3]; 2],
     /// An override of calibration pathfinding.PATH_SEARCH for every battle this
@@ -605,7 +623,8 @@ pub struct Battle {
 }
 
 /// THE FLIGHT COLUMNS of each embedded card table's client (tools/extract_flight.py: each unit row's ProjectileStartZ,
-/// each projectile row's Gravity), read by `progress_json` alone: no rule of the engine reads them.
+/// each projectile row's Gravity and ConstantHeight, what a row aims at that lets another go), read by `progress_json` and
+/// the extra rows' heights alone: no rule of the engine reads them.
 const FLIGHT_15535_JSON: &str = include_str!("../../../data/derived/flight-15.535.json");
 const FLIGHT_160635007_20261103_JSON: &str = include_str!("../../../data/derived/flight-160635007-20261103.json");
 const FLIGHT_172612006_JSON: &str = include_str!("../../../data/derived/flight-172612006.json");
@@ -673,6 +692,8 @@ pub struct ReadNames {
     z_unit: Vec<String>,
     start_z: Option<HashMap<String, i64>>,
     gravity: Option<HashMap<String, i64>>,
+    constant_z: Option<HashMap<String, i64>>,
+    aim_z: Option<HashMap<String, i64>>,
 }
 
 impl ReadNames {
@@ -717,30 +738,68 @@ impl ReadNames {
     /// (the Evo Archer's far shot) and a CustomFirstProjectile the column's (the Princess's real arrow); else the
     /// record's own Projectile.
     pub fn shot_row_of(&self, card: u16, tag: &crate::combat::ObjTag, chain: Option<&crate::combat::ChainHop>) -> Option<String> {
-        let own = self.shot_row.get(card as usize)?.clone();
+        self.shot_row_ref(card, tag, chain).map(str::to_string)
+    }
+
+    fn shot_row_ref(&self, card: u16, tag: &crate::combat::ObjTag, chain: Option<&crate::combat::ChainHop>) -> Option<&str> {
+        let own = self.shot_row.get(card as usize)?.as_deref();
         let Some(r) = self.shot_rows.get(card as usize) else { return own };
         if tag.spark {
-            return r.spark.clone();
+            return r.spark.as_deref();
         }
         // PLANT (tests/progress_exports.rs) evo_chain_rows_unread: an Evo Electro Dragon's hops read his Projectile
         // column, as before.
         let hop = chain.and_then(|c| c.evo).filter(|_| !cfg!(clash_plant = "evo_chain_rows_unread"));
         if let (Some(e), Some(last)) = (hop, r.chain.len().checked_sub(1)) {
-            return r.chain.get(usize::from(e.n).min(last)).cloned();
+            return r.chain.get(usize::from(e.n).min(last)).map(String::as_str);
         }
         if let Some((proj, custom)) = r.seq.get(tag.seq as usize) {
-            let pick = if tag.custom { custom.clone().or_else(|| proj.clone()) } else { proj.clone() };
+            let pick = if tag.custom { custom.as_deref().or(proj.as_deref()) } else { proj.as_deref() };
             if pick.is_some() {
                 return pick;
             }
         }
         if r.seq.is_empty() && tag.seq == 1 && r.second.is_some() {
-            return r.second.clone();
+            return r.second.as_deref();
         }
         if tag.custom && r.custom.is_some() {
-            return r.custom.clone();
+            return r.custom.as_deref();
         }
         own
+    }
+
+    /// Projectile row `row`'s height columns (extras/heights.rs), all 0 for none.
+    fn flight_row(&self, row: Option<&str>) -> FlightRow {
+        let of = |m: &Option<HashMap<String, i64>>| m.as_ref().zip(row).and_then(|(m, r)| m.get(r).copied()).unwrap_or(0);
+        FlightRow { start: 0, constant: of(&self.constant_z), aim: of(&self.aim_z), gravity: of(&self.gravity), absent: self.constant_z.is_none() }
+    }
+
+    /// THE HEIGHT COLUMNS OF SHOT `p`: its row's (`shot_row_of`) and the height it leaves from above its firer
+    /// (`shot_start_z`); of a shot a Deflect sent back, those of the flight it was caught on, whose row it flies on. A Hero
+    /// Magic Archer's power shots, whose rows no tag names, stand at his own arrow's height.
+    pub fn shot_flight(&self, p: &crate::combat::Projectile) -> FlightRow {
+        let of = |c: u16, tag: &crate::combat::ObjTag, row: Option<&str>| FlightRow { start: self.shot_start_z(c, tag).unwrap_or(0), ..self.flight_row(row) };
+        if let Some(c) = p.tag.shown.and_then(|s| s.caught) {
+            let tag = crate::combat::ObjTag { seq: c.seq, custom: c.custom, ..Default::default() };
+            return of(c.card, &tag, self.shot_row_ref(c.card, &tag, None));
+        }
+        let Some(c) = p.firer_card else { return self.flight_row(None) };
+        let own = p.tag.other_row && p.straight.is_some();
+        let row = if p.tag.other_row && !own { None } else { self.shot_row_ref(c, &p.tag, p.chain.as_ref()) };
+        of(c, &p.tag, row)
+    }
+
+    /// THE HEIGHT COLUMNS OF SPELL OBJECT `sp`'s flight: its card's projectile row's, an Evo Goblin Barrel's decoy's, or the
+    /// row it stands for down its chain. A cast flight needs its Gravity alone, a thrown one and a roll what they aim at too.
+    pub fn spell_flight(&self, sp: &crate::spell::Spell) -> FlightRow {
+        let card = self.spell_rows.get(sp.card as usize).and_then(Option::as_ref).filter(|_| sp.depth == 0);
+        let row = match card {
+            Some(r) => r.flight.as_deref(),
+            None if sp.depth == 0 && self.decoy_flight.contains_key(&sp.card) => self.decoy_flight.get(&sp.card).map(String::as_str),
+            None => self.chain_row(sp.card, sp.depth),
+        };
+        let rolls = matches!(sp.motion, SpellMotion::Airborne { .. } | SpellMotion::Rolling { .. });
+        FlightRow { absent: self.gravity.is_none() || rolls && self.aim_z.is_none(), ..self.flight_row(row) }
     }
 
     /// The row the object `depth` steps down CardDb card `card`'s spell chain stands for (`chain_rows_of`), if the walk
@@ -1025,7 +1084,10 @@ pub fn read_names(db: &CardDb, text: &str, table: crate::state::CardTable) -> Re
             (Some(d), Some(st)) => chain_rows_of(&doc, &d.shape, st),
             _ => Vec::new(),
         });
-        out.shot_row.push(r.and_then(|r| name_at(r, &["projectile", "name"])));
+        // (a Ram Rider's rider has her card's name, whose record fires nothing: her own unit row names her bola)
+        // PLANT (tests/export_extras.rs) rider_row_unread: her shots name no row, as before.
+        let of_unit = unit.filter(|_| !cfg!(clash_plant = "rider_row_unread")).and_then(|u| name_at(u, &["projectile", "name"]));
+        out.shot_row.push(r.and_then(|r| name_at(r, &["projectile", "name"])).or(of_unit));
         out.spell_rows.push(r.filter(|r| r.get("kind").and_then(|k| k.as_str()) == Some("spell")).map(|r| SpellRows {
             flight: name_at(r, &["projectile", "name"]),
             roll: name_at(r, &["projectile", "spawn_projectile", "name"]),
@@ -1040,6 +1102,11 @@ pub fn read_names(db: &CardDb, text: &str, table: crate::state::CardTable) -> Re
         };
         out.start_z = Some(column("start_z"));
         out.gravity = Some(column("gravity"));
+        // absent from the 15.535 table's file, whose heights are then null in the extra rows
+        // PLANT (tests/export_extras.rs) missing_heights_read: a column the file lacks reads as an empty one.
+        let has = |k: &str| f.get(k).is_some() || cfg!(clash_plant = "missing_heights_read");
+        out.constant_z = has("constant_z").then(|| column("constant_z"));
+        out.aim_z = has("aim_z").then(|| column("aim_z"));
     }
     Ok(out)
 }
@@ -1057,11 +1124,14 @@ pub fn progress_json_text(s: &BattleState, reads: &ReadNames) -> String {
         // the row it was made from (`ReadNames::shot_row_of`), null for a shot of another row than its firer's
         let row = firer.filter(|_| !p.tag.other_row).and_then(|c| reads.shot_row_of(c, &p.tag, p.chain.as_ref()));
         // the height it left from (`ReadNames::shot_start_z`: its attack entry's CustomProjectileStartZ, else its unit row's)
-        let start_z = firer.and_then(|c| reads.shot_start_z(c, &p.tag));
+        // and above its firer, as the extra rows give it (extras/heights.rs), where the table's columns say how it flies
+        let flight = reads.shot_flight(p);
+        let heights = (!flight.absent).then(|| s.shot_heights(p, &flight));
+        let start_z = heights.map(|h| h.0).or_else(|| firer.and_then(|c| reads.shot_start_z(c, &p.tag)));
         let gravity = reads.gravity.as_ref().zip(row.as_ref()).map(|(m, r)| m.get(r).copied().unwrap_or(0));
         let flown = u32::from(p.tag.flown);
         let total = flown + s.shot_steps_left(k).unwrap_or(0);
-        let z = start_z.zip(gravity).map(|(z0, g)| crate::combat::arc_height(z0, g, i64::from(flown), i64::from(total)));
+        let z = heights.map(|h| h.1).or_else(|| start_z.zip(gravity).map(|(z0, g)| crate::combat::arc_height(z0, g, i64::from(flown), i64::from(total))));
         shots.push(json!({
             "uid": p.tag.uid,
             // the uid noted when the shot was tagged, kept after the firer is gone; a shot put down since the last tick
@@ -1501,6 +1571,70 @@ pub fn unit_types_of(cards: &CardDb) -> (Vec<String>, Vec<i32>) {
     (list, of_idx)
 }
 
+/// THE BASE UNIT OF EVERY UNIT TYPE (`Battle.unit_bases_json`), a list parallel to `names` (`unit_types_of`): the unit it is
+/// a version of, or itself. Read off the card data by three rules, the first that names another unit of the list, then
+/// again from there until none does:
+///   1. A FORM'S OWN UNIT: an evolution's row and a hero's body in each of its rows are the plain card's unit
+///      (`CardDb::form_bodies`);
+///   2. A ROW WRITTEN AS ANOTHER'S EXTENSION: its Name column still names the row it extends (an Evo Skeleton Army's
+///      soldiers, a Graveyard's Skeletons, a Goblin Barrel's Goblins), or its ClonedVersion column names the unit a Clone
+///      makes of it;
+///   3. A TWIN: every other column of its row equals that of a unit a card play puts down, and no play puts it down itself
+///      (the Skeleton King's Skeletons, a Royal Delivery's Recruit).
+/// What a form puts beside itself (a turret, a mount, a flag, an ice cube) is a unit of its own. `text` is the card
+/// table's; a table without those columns (the 2018 one) gives rule 1 alone.
+pub fn unit_bases_of(cards: &CardDb, text: &str, names: &[String]) -> Result<Vec<String>, String> {
+    let doc: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("card table: {e}"))?;
+    let raw = |n: &str| doc.get("units").and_then(|u| u.get(n)).and_then(|r| r.get("raw")).and_then(|r| r.as_object());
+    let known = |n: &str| names.binary_search_by(|x| x.as_str().cmp(n)).is_ok();
+    let unit = |i: u16| cards.get(i).unit_name.as_str();
+    let bodies = cards.form_bodies();
+    // the units a card's own play puts down
+    let mut played: Vec<&str> = Vec::new();
+    for i in 0..cards.cards.len() as u16 {
+        let c = cards.get(i);
+        if c.summon_only || c.kind == CardKind::Spell {
+            continue;
+        }
+        played.push(unit(i));
+        played.extend(cards.unit_refs(i).into_iter().filter(|r| matches!(r.0, crate::card::UnitRef::SecondSummon | crate::card::UnitRef::SummonMember(_))).map(|r| unit(r.1)));
+    }
+    let base = |n: &str| -> Option<String> {
+        if let Some((_, b)) = bodies.iter().find(|(f, b)| unit(*f) == n && unit(*b) != n) {
+            return Some(unit(*b).to_string());
+        }
+        let row = raw(n)?;
+        // PLANT (tests/export_extras.rs) bases_by_forms_alone: the rows' own columns are not read.
+        if cfg!(clash_plant = "bases_by_forms_alone") {
+            return None;
+        }
+        for key in ["Name", "ClonedVersion"] {
+            if let Some(b) = row.get(key).and_then(|v| v.as_str()).filter(|b| *b != n && known(b)) {
+                return Some(b.to_string());
+            }
+        }
+        if played.contains(&n) {
+            return None;
+        }
+        let same = |a: &serde_json::Map<String, serde_json::Value>| a.len() == row.len() && a.iter().all(|(k, v)| k == "Name" || row.get(k) == Some(v));
+        played.iter().find(|p| **p != n && raw(p).is_some_and(same)).map(|p| p.to_string())
+    };
+    Ok(names
+        .iter()
+        .map(|n| {
+            let mut at = n.clone();
+            // a chain is at most a few steps; the bound only keeps a circle in a table from running on
+            for _ in 0..8 {
+                match base(&at) {
+                    Some(b) if known(&b) && b != *n => at = b,
+                    _ => break,
+                }
+            }
+            at
+        })
+        .collect())
+}
+
 /// The name an ENTITY_FIELDS `buffs` entry carries for a buff slot `id` (status.rs `BuffSlot::id`, a `CardDb::buffs`
 /// index plus one): the buff's row name, or the names of every row the loader merged into that index (rows whose
 /// columns are identical, card.rs `BuffTable::intern`) joined by '|' in load order. None for 0 and past the table.
@@ -1809,12 +1943,13 @@ pub fn state_json_text_with(
     slot_of_k: &[[i32; 3]; 2],
     overrides: &BTreeMap<String, serde_json::Value>,
 ) -> Result<String, String> {
-    state_json_text_opts(s, cards, id_of_idx, unit_type_of_idx, slot_of_k, overrides, false)
+    state_json_text_opts(s, cards, id_of_idx, unit_type_of_idx, slot_of_k, overrides, None)
 }
 
-/// `state_json_text_with`, and with `extra` every entity row followed by its ENTITY_EXTRA_FIELDS values
-/// (`BattleState::entity_extras`) and each player with its `queue`, `ability_uids` and `hand_plays`. Without `extra`
-/// the text is `state_json_text_with`'s, byte for byte.
+/// `state_json_text_with`, and with `extra` (the table's names, `read_names`) every entity, projectile and spell row followed
+/// by its extra values (ENTITY_EXTRA_FIELDS, PROJECTILE_EXTRA_FIELDS, SPELL_EXTRA_FIELDS), each player with its `queue`,
+/// `ability_uids`, `hand_plays`, `refill_ms` and `ability_windows`, and the frame's `tiebreak` and `areas`. Without `extra` the
+/// text is `state_json_text_with`'s, byte for byte.
 pub fn state_json_text_opts(
     s: &BattleState,
     cards: &CardDb,
@@ -1822,7 +1957,7 @@ pub fn state_json_text_opts(
     unit_type_of_idx: &[i32],
     slot_of_k: &[[i32; 3]; 2],
     overrides: &BTreeMap<String, serde_json::Value>,
-    extra: bool,
+    extra: Option<&ReadNames>,
 ) -> Result<String, String> {
     let c = &s.config().calib;
     let tick_ms = c.tick_ms as i64;
@@ -1950,7 +2085,7 @@ pub fn state_json_text_opts(
         // champion has one but the Boss Bandit, whose two come back one at a time: his row is spent once both are out),
         // cost the press's elixir, card_id the button's base card, cooldown_ticks the ticks until a used charge that
         // comes back is back (the Boss Bandit's; 0 otherwise). Keyed, so a decoder that does not know it drops it.
-        if extra {
+        if extra.is_some() {
             let queue: Vec<i32> = s.queue_cards(team).into_iter().map(|i| id_of_idx[i as usize]).collect();
             let ability_uids: Vec<Option<i64>> = s.ability_buttons(team).iter().map(|b| {
                 b.hero.and_then(|id| s.entity(id)).map(|e| e.uid())
@@ -1962,6 +2097,8 @@ pub fn state_json_text_opts(
                 serde_json::to_string(&queue).expect("card ids"),
                 serde_json::to_string(&ability_uids).expect("optional unit ids"),
                 serde_json::to_string(&resolved).expect("optional card names and forms"));
+            let _ = write!(o, ",\"refill_ms\":{},\"ability_windows\":", s.refill_ms(team));
+            extras::rows_text(&s.button_windows(team), &mut o);
         }
         o.push_str(",\"abilities\":[");
         for (k, b) in s.ability_buttons(team).iter().enumerate() {
@@ -2096,18 +2233,21 @@ pub fn state_json_text_opts(
             e.ability_ticks,
         );
         // ENTITY_EXTRA_FIELDS, opt-in: the row's closing bracket moves past them.
-        if extra {
+        if extra.is_some() {
             let x = s.entity_extras(e.id).ok_or_else(|| format!("entity {uid}: no extra values for a live row"))?;
+            let y = s.unit_extras(e.id).ok_or_else(|| format!("entity {uid}: no extra values for a live row"))?;
             o.pop();
             for v in x {
                 let _ = write!(o, ",{v}");
             }
+            o.push(',');
+            y.values(&mut o);
             o.push(']');
         }
     }
     o.push_str("],\"spells\":[");
     // an object the client draws nothing for is left out (spell.rs `shown_to_readers`), as in `progress_json_text`
-    for (k, sp) in s.spells().iter().filter(|sp| crate::spell::shown_to_readers(s.cards(), sp)).enumerate() {
+    for (k, (nth, sp)) in s.spells().iter().enumerate().filter(|(_, sp)| crate::spell::shown_to_readers(s.cards(), sp)).enumerate() {
         if k > 0 {
             o.push(',');
         }
@@ -2148,6 +2288,14 @@ pub fn state_json_text_opts(
             sp.level,
             spell_form(s.cards(), sp.card),
         );
+        // SPELL_EXTRA_FIELDS, opt-in, as the entity rows' extras.
+        if let Some(reads) = extra {
+            let x = s.spell_extras(nth, &reads.spell_flight(sp)).ok_or("no extra values for a live spell object")?;
+            o.pop();
+            o.push(',');
+            x.values(&mut o);
+            o.push(']');
+        }
     }
     // PROJECTILE_FIELDS, one row per projectile in flight.
     o.push_str("],\"projectiles\":[");
@@ -2171,8 +2319,26 @@ pub fn state_json_text_opts(
             None => -2,
         };
         let _ = write!(o, "[{},{},{},{},{},{target_uid},{},{firer}]", p.team as u8, p.pos.x, p.pos.y, p.aim.x, p.aim.y, p.splash);
+        // PROJECTILE_EXTRA_FIELDS, opt-in, as the entity rows' extras.
+        if let Some(reads) = extra {
+            let x = s.shot_extras(k, &reads.shot_flight(p)).ok_or("no extra values for a live shot")?;
+            o.pop();
+            o.push(',');
+            x.values(&mut o);
+            o.push(']');
+        }
     }
     o.push(']');
+    // THE FRAME'S OWN EXTRAS, opt-in: `tiebreak` (extras::TIEBREAK_STATES) and `areas` (AREA_FIELDS a row).
+    if extra.is_some() {
+        let mut areas = s.area_extras();
+        for a in areas.iter_mut() {
+            a.card_id = usize::try_from(a.card_id).ok().and_then(|i| id_of_idx.get(i)).map_or(-1, |id| i64::from(*id));
+            a.becomes = usize::try_from(a.becomes).ok().and_then(|i| unit_type_of_idx.get(i)).map_or(-1, |t| i64::from(*t));
+        }
+        let _ = write!(o, ",\"tiebreak\":{},\"areas\":", s.tiebreak_state());
+        extras::rows_text(&areas, &mut o);
+    }
     if !overrides.is_empty() {
         // EVERY FRAME OF AN OVERRIDDEN BATTLE SAYS SO. `build_digest` hashes the
         // COMPILED-IN ledger, so it reads the same with or without an override; a frame
@@ -2309,8 +2475,9 @@ impl Battle {
         }
         let id_of_idx = ids_of_indices(&db, &catalogue);
         let (unit_types, unit_type_of_idx) = unit_types_of(&db);
+        let unit_bases = unit_bases_of(&db, &text, &unit_types).map_err(BuildError::Runtime)?;
         let reads = Arc::new(read_names(&db, &text, table).map_err(BuildError::Runtime)?);
-        Ok(Battle { cards: Arc::new(db), catalogue, id_of_idx, unit_types, unit_type_of_idx, slot_of_k, path_search, ground_y_clamp, ground_deploy_point, death_spawn_pushback, tap_snap, level, tower_level, calib, table_fnv1a64, calib_overrides, command_delay_ticks: [0, 0], state: None, step_commands: Vec::new(), step_refunds: Vec::new(), reads })
+        Ok(Battle { cards: Arc::new(db), catalogue, id_of_idx, unit_types, unit_type_of_idx, unit_bases, slot_of_k, path_search, ground_y_clamp, ground_deploy_point, death_spawn_pushback, tap_snap, level, tower_level, calib, table_fnv1a64, calib_overrides, command_delay_ticks: [0, 0], state: None, step_commands: Vec::new(), step_refunds: Vec::new(), reads })
     }
 
     /// `catalogue_json`'s body, with no Python type in it (`build` says why).
@@ -3191,12 +3358,14 @@ impl Battle {
     /// protocol.py `BattleState` as JSON bytes (EntityState rows are arrays), with the
     /// spell extensions of the module doc (SPELLS).
     ///
-    /// `extra=True` appends ENTITY_EXTRA_FIELDS to every entity row and adds the draw queue, ability carrier UIDs
-    /// and resolved hand plays to each player. The default keeps the entity rows in ENTITY_FIELDS order.
+    /// `extra=True` appends ENTITY_EXTRA_FIELDS to every entity row, PROJECTILE_EXTRA_FIELDS to every projectile row and
+    /// SPELL_EXTRA_FIELDS to every spell row, adds `queue`, `ability_uids`, `hand_plays`, `refill_ms` and
+    /// `ability_windows` to each player, and `tiebreak` and `areas` (AREA_FIELDS a row) to the frame (state/extras.rs says
+    /// what each is). The default writes the rows exactly as they were before any of them.
     #[pyo3(signature = (extra=false))]
     fn state_json<'py>(&self, py: Python<'py>, extra: bool) -> PyResult<Bound<'py, PyBytes>> {
         let s = self.s()?;
-        let o = state_json_text_opts(s, &self.cards, &self.id_of_idx, &self.unit_type_of_idx, &self.slot_of_k, &self.calib_overrides, extra)
+        let o = state_json_text_opts(s, &self.cards, &self.id_of_idx, &self.unit_type_of_idx, &self.slot_of_k, &self.calib_overrides, extra.then_some(&*self.reads))
             .map_err(PyValueError::new_err)?;
         Ok(PyBytes::new_bound(py, o.as_bytes()))
     }
@@ -3213,6 +3382,14 @@ impl Battle {
     /// another, since ids are positions and a data build that adds a unit renumbers the names after it.
     fn unit_types_digest(&self) -> String {
         fnv1a64_hex(self.unit_types_json().as_bytes())
+    }
+
+    /// THE BASE UNIT OF EVERY UNIT TYPE as JSON text: a list as long as `unit_types_json()`'s, entry k the name of the unit
+    /// type k is a version of, itself where it is none's (`unit_bases_of` gives the rule). Every plain Skeleton reads
+    /// "Skeleton", whichever card made it; an evolution's or a hero form's unit reads the plain card's. Every name in it is
+    /// in `unit_types_json()`. Needs no `reset`.
+    fn unit_bases_json(&self) -> String {
+        serde_json::to_string(&self.unit_bases).expect("a list of strings serializes")
     }
 
     /// THE BUFF-KIND VOCABULARY as JSON text: every name an entity row's `buffs` entry can carry under the loaded card
@@ -3302,11 +3479,11 @@ impl Battle {
     /// hook, a pancake, an enchant, a net...), `start_z` the height it left from, the CustomProjectileStartZ of the
     /// attack sequence entry it was fired from where the entry sets one (the Hero Bowler's far siege shell 4000 and near
     /// one 0, the Evo Elite Barbarian's spear 1400), else the firer's ProjectileStartZ (a Hero Bowler's siege form reads
-    /// his row's), and `gravity` the row's Gravity (null where the card table carries no flight columns),
+    /// his row's), above the height the firer stands at, and `gravity` the row's Gravity (null where the card table carries no
+    /// flight columns),
     /// `ticks_flown`, `total_ticks` (flown plus the steps left to its aim: for a homing shot, to where its target stood
-    /// at its last step) and `z`, its height, native units, by the arc law combat.rs `arc_height`. That law is measured
-    /// on the client's deflect catches for three firers only (the Princess Tower, the Ice Wizard, the Cannon); for every
-    /// other shot, and most of all a spell's high arc, it is the table's columns read through it, not measured.
+    /// at its last step) and `z`, its height, native units, as the extra rows of `state_json` give it (state/extras/heights.rs);
+    /// on a table that does not say how its shots fly (15.535, 16.402) the arc combat.rs `arc_height` makes of its steps.
     /// `parent_uid` the shot it was made from (a chain hop's last shot, a spark's rocket, a bounce's last flight; null
     /// for a shot its firer made), `hop` a chained shot's place in its chain (0 the fired shot, 1 the first hop; null
     /// for a shot of no chain).
@@ -3755,6 +3932,20 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("DEPLOY_REASONS", DEPLOY_REASONS.to_vec())?;
     m.add("ENTITY_FIELDS", ENTITY_FIELDS.to_vec())?;
     m.add("ENTITY_EXTRA_FIELDS", ENTITY_EXTRA_FIELDS.to_vec())?;
+    m.add("BUFF_ROW_FIELDS", extras::BUFF_ROW_FIELDS.to_vec())?;
+    m.add("PROJECTILE_EXTRA_FIELDS", extras::PROJECTILE_EXTRA_FIELDS.to_vec())?;
+    m.add("SPELL_EXTRA_FIELDS", extras::SPELL_EXTRA_FIELDS.to_vec())?;
+    m.add("ARROW_FIELDS", extras::ARROW_FIELDS.to_vec())?;
+    m.add("AREA_FIELDS", extras::AREA_FIELDS.to_vec())?;
+    m.add("ABILITY_WINDOW_FIELDS", extras::ABILITY_WINDOW_FIELDS.to_vec())?;
+    m.add("DASH_STATES", DASH_STATES.to_vec())?;
+    m.add("ABILITY_PHASES", extras::ABILITY_PHASES.to_vec())?;
+    m.add("HELD_STATES", extras::HELD_STATES.to_vec())?;
+    m.add("SPAWNER_STATES", extras::SPAWNER_STATES.to_vec())?;
+    m.add("HIDE_STATES", extras::HIDE_STATES.to_vec())?;
+    m.add("PROJECTILE_KINDS", extras::PROJECTILE_KINDS.to_vec())?;
+    m.add("AREA_KINDS", extras::AREA_KINDS.to_vec())?;
+    m.add("TIEBREAK_STATES", extras::TIEBREAK_STATES.to_vec())?;
     m.add("STATUS_BITS", STATUS_BITS.to_vec())?;
     m.add("IDLE_BUFF_SHOWN_MS", IDLE_BUFF_SHOWN_MS)?;
     m.add("UNIT_ROLES", UNIT_ROLES.to_vec())?;
@@ -3868,12 +4059,13 @@ mod tests {
         };
         let ids = ids_of_indices(&db, &(0..db.cards.len() as u16).collect::<Vec<_>>());
         let types = unit_types_of(&db).1;
+        let reads = read_names(&db, &CardDb::table_text(crate::state::CardTable::Client15535).unwrap().0, crate::state::CardTable::Client15535).unwrap();
         let tick_ms = i64::from(s.config().calib.tick_ms);
         let (mut stands, mut blows, mut waits, mut reloads, mut leapt, mut rows_checked) = (0, 0, 0, 0, false, 0);
         for t in 0..700 {
             if t % 50 == 0 {
                 let plain = state_json_text_with(&s, &db, &ids, &types, &[[0, 1, 2], [0, 2, 1]], &BTreeMap::new()).unwrap();
-                let with = state_json_text_opts(&s, &db, &ids, &types, &[[0, 1, 2], [0, 2, 1]], &BTreeMap::new(), true).unwrap();
+                let with = state_json_text_opts(&s, &db, &ids, &types, &[[0, 1, 2], [0, 2, 1]], &BTreeMap::new(), Some(&reads)).unwrap();
                 let (p, w): (serde_json::Value, serde_json::Value) = (serde_json::from_str(&plain).unwrap(), serde_json::from_str(&with).unwrap());
                 let (p, w) = (p["entities"].as_array().unwrap().clone(), w["entities"].as_array().unwrap().clone());
                 assert_eq!(p.len(), w.len());

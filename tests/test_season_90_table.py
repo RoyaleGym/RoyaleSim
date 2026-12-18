@@ -61,7 +61,7 @@ def test_the_season_90_card_table_is_the_17456_table_but_its_own_content():
 
 def test_the_season_90_flight_table_is_the_17456_table_but_its_names():
     base, season = load("flight-172612006.json"), load("flight-172612006-20261207.json")
-    assert (base["version"], season["version"]) == ("flight-172612006.3", "flight-172612006-20261207.3")
+    assert (base["version"], season["version"]) == ("flight-172612006.4", "flight-172612006-20261207.4")
     assert (base["card_table"], season["card_table"]) == ("cards-172612006.json", "cards-172612006-20261207.json")
     a, b = (dict(t) for t in (base, season))
     for t in (a, b):

@@ -1,11 +1,13 @@
 {
- "version": "flight-172612006-20261207.3",
+ "version": "flight-172612006-20261207.4",
  "card_table": "cards-172612006-20261207.json",
  "source": "Supercell csv_logic/ of the 172612006 client's install-time pack with its 2026-12-10 content update (content 17.456.261210, the season's balance content; the update folder is cumulative: every file changed since the install pack, the 2026-12-03 update's among them) laid over it, both decoded by tools/decode_sc_assets.py (their MANIFEST.json files carry the per-file hashes)",
  "vintage": "172612006 client (17.456) in Season 90 (from the 2026-12-07 switch), content 17.456.261210 (the 2026-12-10 update), with the season's releases (the Evo Archer Queen and the evolved-champion slot rule)",
  "columns": {
   "start_z": "characters/buildings ProjectileStartZ, native units, by unit row; absent = 0",
-  "gravity": "projectiles Gravity, by projectile row; absent = 0"
+  "gravity": "projectiles Gravity, by projectile row; absent = 0",
+  "constant_z": "projectiles ConstantHeight, native units, by projectile row; absent = none",
+  "aim_z": "half the body height of its SpawnProjectile that flies on, native units, by projectile row; absent = 0"
  },
  "start_z": {
   "AngryBarbarian": 450,
@@ -392,5 +394,40 @@
   "electro_dragon_ev1_lightning_2": 400,
   "ice_wizardProjectile": 50,
   "prj_goblinstein_doctor": 250
+ },
+ "constant_z": {
+  "AxeManProjectile": 3000,
+  "AxeManProjectile_SpookyChess": 3000,
+  "AxeMan_EV1_Projectile_Normal": 3000,
+  "AxeMan_EV1_Projectile_Strong1": 3000,
+  "AxeMan_EV1_Projectile_Strong2": 3000,
+  "BowlerHero_SiegeProjectile_CloseRange": 2000,
+  "EliteArcherArrow": 2000,
+  "EliteArcherArrow_Chess": 2000,
+  "EliteArcherHero_Ability_Power_Shot_Projectile_Middle": 2000,
+  "EliteArcherHero_Ability_Triple_Shot_Projectile": 2000,
+  "EliteArcherHero_arrow_projectile": 2000,
+  "FirecrackerExplosion": 1000,
+  "FirecrackerExplosion_EV1": 1000,
+  "Furnace_Evolution_Projectile": 1400,
+  "Furnace_Rework_Projectile": 1400,
+  "HunterProjectile": 1000,
+  "Hunter_EV1_shotgun_projectile": 1000,
+  "MysteryBuff_AxeManProjectile": 3000,
+  "RamRiderBola": 3000,
+  "RoyalGiantProjectile": 1500,
+  "RoyalGiantProjectile_EV1": 1500,
+  "SuperArcherChargeArrow": 2000,
+  "SuperEliteArcherArrow": 2000,
+  "SuperWitchProjectile": 1000,
+  "VoodooProjectile": 1000,
+  "VoodooProjectile_SpookyChess": 1000
+ },
+ "aim_z": {
+  "BarbLogHeroProjectile": 600,
+  "BarbLogProjectile": 600,
+  "FirecrackerProjectile": 400,
+  "FirecrackerProjectile_EV1": 400,
+  "LogProjectile": 600
  }
 }
