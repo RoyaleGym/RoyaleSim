@@ -13,6 +13,8 @@
 //!     `under_client16635_stun_the_ring_clears_the_target_for_its_stop` goes red.
 //!     RUSTFLAGS='--cfg clash_plant="ring_stop_buff_only"' CARGO_TARGET_DIR=target/plant cargo test --profile gate
 //!     --test ring_stop_landing
+//!   * `ring_stops_load_at_once` -- the new arm's victim still stands its load timer on the landing tick:
+//!     `under_client16635_load_runs_on_landing_the_load_timer_runs_on_the_rings_tick` goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -81,12 +83,62 @@ fn under_client16635_stun_the_ring_clears_the_target_for_its_stop() {
     assert!(f[h + 10].1, "a target again on the 11th tick, the stop over: {:?}", &f[h..]);
 }
 
-/// Since parity r102 for clients 16.402 and 16.635.
+/// client16635_stun since parity r102 for clients 16.402 and 16.635; client16635_load_runs_on_landing since RoyaleSim 0.1.73,
+/// which plays as client16635_stun on the tables before 16.635.
 #[test]
-fn the_shipped_arm_is_client16635_stun() {
-    assert_eq!(
-        royalesim::state::Calib::shipped().ring_stop_landing,
-        royalesim::state::RingStopLanding::Client16635Stun
-    );
-    assert_eq!(config().calib.ring_stop_landing, royalesim::state::RingStopLanding::Client16635Stun);
+fn the_shipped_arm_is_client16635_load_runs_on_landing() {
+    assert_eq!(royalesim::state::Calib::shipped().ring_stop_landing, RingStopLanding::Client16635LoadRunsOnLanding);
+    assert_eq!(config().calib.ring_stop_landing, RingStopLanding::Client16635LoadRunsOnLanding);
+}
+
+/// Per tick of `run`'s scene on the calibration `cfg` carries: whether the red Knight holds a target, and its load timer.
+fn loads(cfg: BattleConfig) -> Vec<(bool, i32)> {
+    let mut cfg = cfg;
+    cfg.decks = [vec!["Tesla".into(), "Knight".into()], vec!["Knight".into()]];
+    cfg.forms = [vec![1, 0], Vec::new()];
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    s.spawn_unit(Team::Blue, "Tesla_EV1", n(9000, 11000), None).expect("the Tesla");
+    s.tick();
+    let t = find_live(&s, Team::Blue, "Tesla_EV1")[0].id;
+    for _ in 0..40 {
+        s.tick();
+    }
+    let p = s.entity(t).expect("the Tesla").pos;
+    let (x, y) = (p.x / K, p.y / K);
+    let (rp, bp) = (n(x, y + 2500), n(x + 1400, y + 2500));
+    let red = s.scenario_spawn_now(Team::Red, "Knight", rp, None).expect("a red Knight");
+    let blue = s.scenario_spawn_now(Team::Blue, "Knight", bp, None).expect("a blue Knight");
+    let (rtop, btop) = (s.entity(red).unwrap().max_hp, s.entity(blue).unwrap().max_hp);
+    let mut out = Vec::new();
+    for _ in 0..120 {
+        assert!(s.debug_set_pos(red, rp));
+        assert!(s.debug_set_pos(blue, bp));
+        assert!(s.debug_set_hp(red, rtop));
+        assert!(s.debug_set_hp(blue, btop));
+        s.tick();
+        let e = s.entity(red).expect("the red Knight held alive");
+        out.push((e.target.is_some(), e.attack_load_ms));
+    }
+    out
+}
+
+/// status.RING_STOP_LANDING = client16635_load_runs_on_landing (recorded battles of client 16.635: 44 of 44 ring victims): on
+/// the 16.635 table the red Knight's load timer runs a tick's 50 on the ring's tick H (the tick its target goes) and stands
+/// from H + 1 through the stop; under client16635_stun (the 15.535.29 table, where the arm plays as it) it stands from H.
+/// Plant: ring_stops_load_at_once.
+#[test]
+fn under_client16635_load_runs_on_landing_the_load_timer_runs_on_the_rings_tick() {
+    let mut cfg = config();
+    common::under_16635(&mut cfg);
+    for (cfg, runs) in [(cfg, true), (config(), false)] {
+        let f = loads(cfg);
+        let h = (1..f.len()).find(|&k| f[k - 1].0 && !f[k].0).expect("the ring clears the red Knight's target");
+        assert!(f[h - 1].1 >= 50, "the scene drifted: the load timer before the ring is {} (frames {:?})", f[h - 1].1, &f[h - 3..h + 3]);
+        let want = if runs { f[h - 1].1 - 50 } else { f[h - 1].1 };
+        assert_eq!(f[h].1, want, "runs {runs}: the load timer on the ring's tick (frames {:?})", &f[h - 3..h + 3]);
+        assert!(f[h..h + 9].iter().all(|r| r.1 == want), "runs {runs}: it stands through the stop: {:?}", &f[h..h + 10]);
+    }
 }

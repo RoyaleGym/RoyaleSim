@@ -2962,6 +2962,7 @@ impl Calib {
         keep(&mut self.capture_release_spread, CaptureReleaseSpread::Client16635None, CaptureReleaseSpread::PairApart150);
         keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
+        keep(&mut self.ring_stop_landing, RingStopLanding::Client16635LoadRunsOnLanding, RingStopLanding::Client16635Stun);
         keep(&mut self.selector_tie_break, SelectorTieBreak::Client16635NearestCentre, SelectorTieBreak::EarliestCreated);
         keep(&mut self.quest_bar, QuestBar::Client16635KeepsOverflow, QuestBar::ResetAtFill);
         keep(&mut self.soul_redraws, SoulRedraws::Client16635Five, SoulRedraws::One);
@@ -5088,6 +5089,11 @@ calib_enum!(
         /// ring, 12 of them a new one): a full-stop stop lands as a stun (`land_stun`, an area's hold): the target is
         /// cleared on the ring's tick, the hold timer runs the buff's time and the first free Target phase rescans.
         Client16635Stun = "client16635_stun",
+        /// Client 16.635 (recorded battles: 44 of 44 ring victims, a Minion Giant's load timer at 700 where the engine's
+        /// stood at 750): client16635_stun, and the victim's load timer still runs a tick's worth on the landing tick,
+        /// whose Attack phase the stop makes it miss; it stands from the next. On the tables of clients before 16.635 it
+        /// plays as client16635_stun.
+        Client16635LoadRunsOnLanding = "client16635_load_runs_on_landing",
     }
 );
 calib_enum!(
@@ -31616,9 +31622,14 @@ impl BattleState {
         // one, a Cannon's a nearer Knight in place of the Tesla), their attack clocks paused, not reset; the engine kept
         // the target in 65 of 65. PLANT (regression) ring_stop_buff_only: the new arm still lands the stop as a buff alone.
         #[cfg(not(clash_plant = "ring_stop_buff_only"))]
-        let ring_stuns = self.cfg.calib.ring_stop_landing == RingStopLanding::Client16635Stun;
+        let ring_stuns = matches!(self.cfg.calib.ring_stop_landing, RingStopLanding::Client16635Stun | RingStopLanding::Client16635LoadRunsOnLanding);
         #[cfg(clash_plant = "ring_stop_buff_only")]
         let ring_stuns = false;
+        // status.RING_STOP_LANDING = client16635_load_runs_on_landing: a unit the ring stops still runs its load timer on the
+        // landing tick, whose Attack phase it misses (the ring lands in the Target phase); it stands from the next. Recorded
+        // on client 16.635: 44 of 44 (a Minion Giant's 1850 and 700 where the engine's timer stood at 750). PLANT
+        // (regression) ring_stops_load_at_once: the new arm's victim still stands its load timer on the landing tick.
+        let load_runs = self.cfg.calib.ring_stop_landing == RingStopLanding::Client16635LoadRunsOnLanding && cfg!(not(clash_plant = "ring_stops_load_at_once"));
         // spells.RING_BUILDING_REACH = client16635_building_square_strict: an ordinary building is taken once the distance
         // from the ring's point to its square (half-side its collision radius) is strictly below the ring's radius, as
         // spells.SELECTOR_REACH and spells.STRIKE_REACH read a building. Measured on client 16.635 (parity r102, the
@@ -31684,6 +31695,9 @@ impl BattleState {
                 let full_stop = land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, j, &h);
                 if full_stop && ring_stuns {
                     land_stun(&mut self.ents, &self.cfg.cards, &self.cfg.calib, j, d.stop.time_ms, false);
+                    if load_runs {
+                        self.ents.attack_load_ms[j] = (self.ents.attack_load_ms[j] - tick_ms).max(0);
+                    }
                 }
             }
         }

@@ -247,7 +247,7 @@ pub const REMOVED_ARMS: &[RemovedArm] = &[
     RemovedArm { key: "status.IDLE_BUFF", arm: "off_after_hit_while_attacking", field: "idle_buff", variant: "OffAfterHitWhileAttacking", remaining: "client16402_on_through_deploy" },
     RemovedArm { key: "status.LIFT_CAST_END_SHOT", arm: "dropped", field: "lift_cast_end_shot", variant: "Dropped", remaining: "client16635_primed_shot_survives_retarget" },
     RemovedArm { key: "status.LIFT_DESCENT_STEP", arm: "stands", field: "lift_descent_step", variant: "Stands", remaining: "client16635_goal_cell_step" },
-    RemovedArm { key: "status.RING_STOP_LANDING", arm: "buff_only", field: "ring_stop_landing", variant: "BuffOnly", remaining: "client16635_stun" },
+    RemovedArm { key: "status.RING_STOP_LANDING", arm: "buff_only", field: "ring_stop_landing", variant: "BuffOnly", remaining: "client16635_load_runs_on_landing" },
     RemovedArm { key: "status.SHOT_AREA_ATTRACT_ONSET", arm: "as_cast_area", field: "shot_area_attract_onset", variant: "AsCastArea", remaining: "client16635_first_update" },
     RemovedArm { key: "status.STUN_CLEARS_TARGET", arm: "client_cleared", field: "stun_clears_target", variant: "ClientCleared", remaining: "client16635_troop_kill_before_late_clear" },
     RemovedArm { key: "status.WARP_BACK_CLOAK", arm: "with_the_trigger", field: "warp_back_cloak", variant: "WithTheTrigger", remaining: "client16402_holders_drop_plus_1" },
