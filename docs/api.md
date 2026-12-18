@@ -268,8 +268,6 @@ per-hit buffs need and the arms measured on that client's battles:
   turns toward a side from the second tick of the stun;
 - `movement.PUSHED_JUMP_GOAL = "client172612006_landing_cell"`: a Royal Hog pushed in its river jump still lands where the
   jump was to;
-- `movement.HELD_FIRST_TICK_ROUTE = "client172612006_plans_kept"`: the route a unit plans on the first tick of a hit's stun keeps
-  its nodes through the hold;
 - the Barbarian King's pull: `status.ARC_PULL_CLOCK = "client172612006_first_step_on_start"`,
   `status.ARC_PULL_LANDING = "client172612006_even_ring_by_claim"` and
   `collision.ARC_PULL_CONTACT = "client172612006_out_through_landing_plus_1"`;
