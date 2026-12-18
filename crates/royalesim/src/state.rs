@@ -785,6 +785,10 @@ pub struct Calib {
     /// saved before it ran.
     #[serde(default = "wind_end_default")]
     pub wind_end: WindEnd,
+    /// status.QUEST_BAR (state.rs `quest_pass`, `quest_hit`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before
+    /// it ran.
+    #[serde(default = "quest_bar_default")]
+    pub quest_bar: QuestBar,
     /// spells.SOUL_REDRAWS (state.rs `soul_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "soul_redraws_default")]
     pub soul_redraws: SoulRedraws,
@@ -2955,6 +2959,7 @@ impl Calib {
         keep(&mut self.capture_release_spread, CaptureReleaseSpread::Client16635None, CaptureReleaseSpread::PairApart150);
         keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
+        keep(&mut self.quest_bar, QuestBar::Client16635KeepsOverflow, QuestBar::ResetAtFill);
         keep(&mut self.soul_redraws, SoulRedraws::Client16635Five, SoulRedraws::One);
         keep(&mut self.mirror_stagger, MirrorStagger::Client16635None, MirrorStagger::AsPlayed);
         keep(&mut self.ghost_pair_hide, GhostPairHide::Client16635IdlePlusOne, GhostPairHide::IdleFromBirth);
@@ -3966,6 +3971,10 @@ fn capture_on_strike_default() -> CaptureOnStrike {
 
 fn wind_end_default() -> WindEnd {
     WindEnd::SpanAlone
+}
+
+fn quest_bar_default() -> QuestBar {
+    QuestBar::ResetAtFill
 }
 
 fn soul_redraws_default() -> SoulRedraws {
@@ -12772,6 +12781,17 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// status.QUEST_BAR -- how a hero's quest bar fills (the Hero Mini PEKKA's; state.rs `quest_pass`, `quest_hit`)
+    QuestBar {
+        /// The engine's: 50 a tick from the start delay, a hit's share on top, held or not, and the bar emptied at a fill.
+        ResetAtFill = "reset_at_fill",
+        /// Client 16.635 (the reference engine's TimerQuest, which plays the recorded battles exactly): 50 a tick, or the hit's share in its place on
+        /// a tick a hit counts; a fill takes the interval off and keeps the rest; the bar stands while its hero is held. On the tables of clients
+        /// before 16.635 it plays as reset_at_fill.
+        Client16635KeepsOverflow = "client16635_keeps_overflow",
+    }
+);
+calib_enum!(
     /// spells.WIND_END -- the last update an Evo Baby Dragon's wind hands out its buffs on (state.rs `wind_pass`)
     WindEnd {
         /// The engine's: the last one within its span, the 2000 ms after its dragon's death or its own 6000.
@@ -14544,6 +14564,7 @@ impl Calib {
             capture_release_spread: pick(&v, &["spells", "CAPTURE_RELEASE_SPREAD", "value"], CaptureReleaseSpread::from_calibration_name)?,
             capture_on_strike: pick(&v, &["spells", "CAPTURE_ON_STRIKE", "value"], CaptureOnStrike::from_calibration_name)?,
             wind_end: pick(&v, &["spells", "WIND_END", "value"], WindEnd::from_calibration_name)?,
+            quest_bar: pick(&v, &["status", "QUEST_BAR", "value"], QuestBar::from_calibration_name)?,
             soul_redraws: pick(&v, &["spells", "SOUL_REDRAWS", "value"], SoulRedraws::from_calibration_name)?,
             mirror_stagger: pick(&v, &["formation", "MIRROR_STAGGER", "value"], MirrorStagger::from_calibration_name)?,
             ghost_pair_hide: pick(&v, &["targeting", "GHOST_PAIR_HIDE", "value"], GhostPairHide::from_calibration_name)?,
@@ -32370,9 +32391,22 @@ impl BattleState {
             let _ = per;
             0 // PLANT: a hit fills nothing.
         };
+        let (tick, start, keeps) = (self.cfg.calib.tick_ms.max(1), quest.start_delay_ms, self.quest_bar_keeps_overflow());
+        let now = self.tick;
         if let Some(q) = self.quests.iter_mut().find(|q| q.id == id && !q.stopped) {
-            q.filled_ms += per;
+            // status.QUEST_BAR = client16635_keeps_overflow: the hit's share comes in place of this tick's 50, which the
+            // Status phase before this Attack phase has added already.
+            let counted = keeps && ((now - q.born) as i32) * tick > start;
+            q.filled_ms += if counted { per - tick } else { per };
         }
+    }
+
+    /// status.QUEST_BAR = client16635_keeps_overflow in force (client 16.635, the reference engine's TimerQuest: a fill
+    /// keeps what passed the interval, a hit adds its share in place of the tick's 50, and the bar stands while its hero is
+    /// held; recorded: 7bc494ad's three fills and five levels, 24 of 24 first presses). PLANT (regression) bar_reset_at_fill:
+    /// the new arm plays as the old one.
+    fn quest_bar_keeps_overflow(&self) -> bool {
+        self.cfg.calib.quest_bar == QuestBar::Client16635KeepsOverflow && cfg!(not(clash_plant = "bar_reset_at_fill"))
     }
 
     /// THE HEROES' QUESTS (card.rs `QuestDef`, `QuestRun`), in the Status phase: each running one fills a tick's time
@@ -32392,12 +32426,16 @@ impl BattleState {
                 continue;
             };
             if !q.stopped {
-                if ((self.tick - q.born) as i32) * tick > quest.start_delay_ms {
+                // status.QUEST_BAR = client16635_keeps_overflow: the bar stands while he is held.
+                let keeps = self.quest_bar_keeps_overflow();
+                let held = keeps && self.ents.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun);
+                if ((self.tick - q.born) as i32) * tick > quest.start_delay_ms && !held {
                     q.filled_ms += tick;
                 }
                 if q.filled_ms >= quest.interval_ms {
                     q.stack = (q.stack + 1).min(levels.len() as i32 - 1);
-                    q.filled_ms = 0;
+                    // client16635_keeps_overflow: a fill takes the interval off and the rest stays.
+                    q.filled_ms = if keeps { q.filled_ms - quest.interval_ms } else { 0 };
                     q.resets += 1;
                     q.stopped = q.resets >= quest.max_resets;
                 }
@@ -53059,6 +53097,7 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("capture_release_spread".into(), serde_json::to_value(capture_release_spread_default()).map_err(|e| e.to_string())?);
     sh.insert("capture_on_strike".into(), serde_json::to_value(capture_on_strike_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_end".into(), serde_json::to_value(wind_end_default()).map_err(|e| e.to_string())?);
+    sh.insert("quest_bar".into(), serde_json::to_value(quest_bar_default()).map_err(|e| e.to_string())?);
     sh.insert("soul_redraws".into(), serde_json::to_value(soul_redraws_default()).map_err(|e| e.to_string())?);
     sh.insert("mirror_stagger".into(), serde_json::to_value(mirror_stagger_default()).map_err(|e| e.to_string())?);
     sh.insert("ghost_pair_hide".into(), serde_json::to_value(ghost_pair_hide_default()).map_err(|e| e.to_string())?);
