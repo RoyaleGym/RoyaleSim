@@ -6536,8 +6536,8 @@
       "candidates": ["once", "client16635_twice_for_areas_and_buffs"],
       "confidence": "HIGH on client 16.635: 5 of 5 recorded hits of buffs' pulses and area effects on units with a damage reduction took it twice (417 -> 354 -> 300 at 15 %; an Evo Knight 66 where the engine's once gave 166; a Monk 8 where it gave 25), and 99 of 99 shots took it once (173 -> 147), as the reference engine does.",
       "provenance": "Recorded battles of client 16.635 and the reference engine's BuffComponent pulse and HitQueue.drainAreaDamage, which play them exactly.",
-      "meaning": "once: a hit is cut by its target's DamageReduction as it lands (`resolve`, status.DAMAGE_REDUCTION's law). client16635_twice_for_areas_and_buffs: the damage of a buff's pulse (Poison, a curse, a freeze) and of an area effect (a one-shot area, a pulsing one such as a Tornado or an Earthquake, an area riding on a unit such as a hero's) is cut at the writer too, x (100 - r) / 100 truncated, and not dealt when that leaves 0; it is cut again as it lands.",
-      "open": "A typed action's damage, and the Evo Cannon's bombs where they are not an area effect in the engine, still take it once. Client 17.456 plays the same content; not read there.",
+      "meaning": "once: a hit is cut by its target's DamageReduction as it lands (`resolve`, status.DAMAGE_REDUCTION's law). client16635_twice_for_areas_and_buffs: the damage of a buff's pulse (Poison, a curse, a freeze) and of an area effect (a one-shot area, a pulsing one such as a Tornado or an Earthquake, an area riding on a unit such as a hero's, and the Evo Cannon's barrage bombs, whose client bombs hang a damage buff) is cut at the writer too, x (100 - r) / 100 truncated, and not dealt when that leaves 0; it is cut again as it lands.",
+      "open": "A typed action's damage still takes it once. Client 17.456 plays the same content; not read there.",
       "promotion_rules": "Shipped with client 16.635's tables.",
       "engine": "state.rs `buff_pulse_pass`, spell.rs `step_spells` (`reduce_at_writer`), selected by Calib::damage_reduction_passes; tests/damage_reduction_twice.rs (plant area_reduced_once)."
     },

@@ -3369,7 +3369,10 @@ pub fn step_spells(ctx: &SpellCtx, spells: &mut Vec<Spell>, dmg: &mut DamageBuff
         // 15 %; an Evo Knight's 66 where the engine's once gave 166); the reference engine's area damage and its buffs'
         // pulses take it twice, its shots, blows and splashes once. PLANT (regression) area_reduced_once: the new arm
         // still takes it once.
-        if twice && matches!(s.motion, SpellMotion::Area { .. } | SpellMotion::Attached { .. } | SpellMotion::Pulsing(_)) {
+        // The Evo Cannon's barrage bombs too: the client's bomb hangs a damage buff, whose pulse is dealt (recorded: a Hero
+        // Valkyrie took 417 as 354 at the writer and 300 as it landed, an Evo Knight 166 and 66).
+        let barrage = matches!(s.motion, SpellMotion::Flight { .. }) && ctx.cards.get(s.card).evo.as_ref().is_some_and(|v| v.barrage.is_some());
+        if twice && (barrage || matches!(s.motion, SpellMotion::Area { .. } | SpellMotion::Attached { .. } | SpellMotion::Pulsing(_))) {
             reduce_at_writer(ctx, dmg, from);
         }
         keep
