@@ -32,7 +32,7 @@ fn freed(cfg: BattleConfig, card: &str, unit: &str) -> (Vec<u32>, Vec<u32>) {
     cfg.decks = [deck.clone(), deck];
     let mut s = BattleState::new(0, cfg);
     past_deploy_lockout(&mut s);
-    let mut play = |s: &mut BattleState, tap: (i32, i32)| -> Vec<u32> {
+    let play = |s: &mut BattleState, tap: (i32, i32)| -> Vec<u32> {
         let before: Vec<EntityId> = s.entities().map(|e| e.id).collect();
         s.scenario_set_elixir_milli(Team::Blue, 10000);
         s.deploy_slot(Team::Blue, 0, at(tap)).unwrap_or_else(|e| panic!("the play at {tap:?}: {e:?}"));
