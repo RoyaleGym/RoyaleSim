@@ -3,7 +3,9 @@
 //! pins what its arm does.
 //!
 //! WHAT IS PINNED: the ledger ships each key's new arm and keeps the one before it a candidate; a battle on the 16.635 table or
-//! on a 17.456 one runs the new arm; one on the 15.535.29 or the 16.402 table plays the arm of before.
+//! on a 17.456 one runs the new arm, or on a 17.456 table the arm its setup names for that key (client_arms.rs
+//! `CLIENT_17456_MEASURED`: spawner.HIT_HOLD_START and spells.CAPTURE_DRAG since RoyaleSim 0.1.74); one on the 15.535.29 or
+//! the 16.402 table plays the arm of before.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! area_arms_16635`): `older_tables_take_the_16635_arms` (state.rs `CardTable::follows_client_16635`) -- the older tables take
@@ -63,6 +65,19 @@ fn at(new: bool) -> Calib {
     Calib::shipped_with_overrides(&o).expect("the arms load").0
 }
 
+/// `at(true)`, with the arm `client`'s setup names in place of the new one for any key of `KEYS` it names (client_arms.rs
+/// `CLIENT_17456_MEASURED`).
+fn at_new_under(client: &str) -> Calib {
+    let mut o: BTreeMap<String, String> = KEYS.iter().map(|k| (k.0.to_string(), format!("{:?}", k.1))).collect();
+    let arms = royalesim::client_arms::client_overrides(client).expect("the client");
+    for k in KEYS {
+        if let Some(v) = arms.get(k.0) {
+            o.insert(k.0.to_string(), v.clone());
+        }
+    }
+    Calib::shipped_with_overrides(&o).expect("the arms load").0
+}
+
 /// The fields a battle on `table` runs, built with every key at its new arm; None when the table is not in this checkout.
 fn run_on(table: CardTable) -> Option<BTreeMap<&'static str, serde_json::Value>> {
     let db = match CardDb::load_table(table) {
@@ -94,8 +109,9 @@ fn the_ledger_ships_the_new_arms_and_keeps_the_old_ones() {
 #[test]
 fn a_battle_on_the_16635_table_or_a_newer_one_runs_the_new_arms() {
     let new = fields(&at(true));
-    for table in [CardTable::Client160635007Nov03, CardTable::Client172612006, CardTable::Client172612006Dec07] {
-        assert_eq!(run_on(table).expect("the table"), new, "{table:?}");
+    for (table, client) in [(CardTable::Client160635007Nov03, None), (CardTable::Client172612006, Some("17.456")), (CardTable::Client172612006Dec07, Some("17.456-20261207"))] {
+        let want = client.map_or_else(|| new.clone(), |c| fields(&at_new_under(c)));
+        assert_eq!(run_on(table).expect("the table"), want, "{table:?}");
     }
 }
 

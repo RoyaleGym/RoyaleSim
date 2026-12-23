@@ -2479,7 +2479,18 @@ fn capture_roll(
     let rolling = false;
     // PLANTS (regression): capture_drag_fitted, release_spread_150, capture_second_tick_only -- the new arm of its key plays
     // as the old one.
-    let eased = ctx.calib.capture_drag == crate::state::CaptureDrag::Client16635EasedShare && cfg!(not(clash_plant = "capture_drag_fitted"));
+    let eased = matches!(ctx.calib.capture_drag, crate::state::CaptureDrag::Client16635EasedShare | crate::state::CaptureDrag::Client172612006EasedFromLastPoint)
+        && cfg!(not(clash_plant = "capture_drag_fitted"));
+    // spells.CAPTURE_DRAG = client172612006_eased_from_last_point: the carry reads the ball's point as the tick began, before
+    // its step: a captive's distance at the capture, the drag's aim, the snap test, the ride and the release (on the last
+    // ride point, the last partial step never followed). Measured on client 17.456 (recorded battles, RoyaleSim 0.1.74): 25
+    // captives in 6 rolls rode 300 behind the ball and were let go about a point 3,900 from the landing, not 4,000; the
+    // drag's steps fit the distance from that point. PLANT (tests/evo_snowball.rs) capture_reads_stepped_point: the new
+    // arm reads the point after the step.
+    #[cfg(not(clash_plant = "capture_reads_stepped_point"))]
+    let from_last = ctx.calib.capture_drag == crate::state::CaptureDrag::Client172612006EasedFromLastPoint;
+    #[cfg(clash_plant = "capture_reads_stepped_point")]
+    let from_last = false;
     let spread = ctx.calib.capture_release_spread == crate::state::CaptureReleaseSpread::PairApart150 || cfg!(clash_plant = "release_spread_150");
     let all_along = ctx.calib.capture_on_strike == crate::state::CaptureOnStrike::Client16635EveryVictim && cfg!(not(clash_plant = "capture_second_tick_only"));
     let e = ctx.ents;
@@ -2492,9 +2503,12 @@ fn capture_roll(
     let buffs_first = ctx.calib.capture_roll_strikes == crate::state::CaptureRollStrikes::Client172612006BuffsThenStrikes;
     dmg.hits.extend(pending.drain(..).filter(|h| e.is_alive(h.target)));
     if *age > last {
-        // THE RELEASE: every live captive let go, a lone one on the ball's point, two either side of it.
+        // THE RELEASE: every live captive let go, a lone one on the ball's point, two either side of it. Under
+        // client172612006_eased_from_last_point the point is the last ride point, the one before the last step.
         #[cfg(not(clash_plant = "capture_never_released"))]
         {
+            let back = if from_last && last > 0 { (*travelled - (last as i32 - 1) * step).max(0) } else { 0 };
+            let pos = Vec2::new(pos.x, pos.y - fwd * back);
             let mut live: Vec<(u32, EntityId)> = captives.iter().filter(|c| e.is_alive(c.id)).map(|c| (e.creation_seq[c.id.index as usize], c.id)).collect();
             live.sort_unstable();
             let n = live.len();
@@ -2510,6 +2524,8 @@ fn capture_roll(
     let before = *pos;
     pos.y += fwd * s;
     *travelled += s;
+    // The point the carry reads (client172612006_eased_from_last_point: the one before the step).
+    let ball = if from_last { before } else { *pos };
     if buffs_first {
         // The finds from the point before the step, and on the last step from the end point too: each enemy once.
         for at in std::iter::once(before).chain((*age == last).then_some(*pos)) {
@@ -2542,7 +2558,7 @@ fn capture_roll(
         // THE CAPTURES, after the step: last tick's finds are taken, the farthest first, and held to the release's tick; then
         // the new finds, each enemy troop within the ball's reach that it does not hold, the nearest first.
         for id in std::mem::take(claimed).into_iter().rev().filter(|id| e.is_alive(*id)) {
-            let d0 = from_ball(*pos, id);
+            let d0 = from_ball(ball, id);
             fx.buffs.push(BuffHit::plain(id, d.hold, (last + 1 - *age) as i32 * ctx.calib.tick_ms, 0));
             captives.push(Captive { id, d0, joined: false, at: *age });
             if eased {
@@ -2582,7 +2598,7 @@ fn capture_roll(
         }
         for id in taken {
             let v = id.index as usize;
-            let d0 = isqrt(((e.pos[v].x / K - pos.x / K) as i64).pow(2) + ((e.pos[v].y / K - pos.y / K) as i64).pow(2)) as i32;
+            let d0 = isqrt(((e.pos[v].x / K - ball.x / K) as i64).pow(2) + ((e.pos[v].y / K - ball.y / K) as i64).pow(2)) as i32;
             fx.buffs.push(BuffHit::plain(id, d.hold, hold_ms, 0));
             captives.push(Captive { id, d0, joined: false, at: CAPTURE_DELAY_TICKS });
             if eased {
@@ -2619,7 +2635,7 @@ fn capture_roll(
         let v = c.id.index as usize;
         #[cfg(not(clash_plant = "capture_snaps_at_once"))]
         let snapped = if eased {
-            k as i32 * ctx.calib.tick_ms >= CAPTURE_DRAG_MS || from_ball(*pos, c.id) < d.hide_distance / K
+            k as i32 * ctx.calib.tick_ms >= CAPTURE_DRAG_MS || from_ball(ball, c.id) < d.hide_distance / K
         } else {
             c.joined || k > CAPTURE_DRAG_PER_10000.len()
         };
@@ -2630,11 +2646,11 @@ fn capture_roll(
                 out.joined.push(c.id);
             }
             c.joined = true;
-            out.carried.push((c.id, *pos));
+            out.carried.push((c.id, ball));
             continue;
         }
         let (cx, cy) = (e.pos[v].x / K, e.pos[v].y / K);
-        let (dx, dy) = ((pos.x / K - cx) as i64, (pos.y / K - cy) as i64);
+        let (dx, dy) = ((ball.x / K - cx) as i64, (ball.y / K - cy) as i64);
         let dist = isqrt(dx * dx + dy * dy);
         let len = if eased {
             let angle = k as i32 * ctx.calib.tick_ms * 100_000 / CAPTURE_DRAG_MS * 90 / 100_000;
@@ -2645,7 +2661,7 @@ fn capture_roll(
             (c.d0 as i64 * k.checked_sub(1).map_or(0, |j| CAPTURE_DRAG_PER_10000[j]) as i64 / 10_000) as i32
         };
         let at = if dist <= len as i64 && !eased {
-            *pos
+            ball
         } else {
             Vec2::new((cx + (dx * len as i64 / dist) as i32) * K, (cy + (dy * len as i64 / dist) as i32) * K)
         };
@@ -2656,16 +2672,16 @@ fn capture_roll(
         let faces = ctx.calib.capture_drag_facing == crate::state::CaptureDragFacing::Client15535FacesBall;
         #[cfg(clash_plant = "drag_keeps_walk_facing")]
         let faces = false;
-        if faces && at != *pos {
-            let mut f = ((pos.x - at.x) / K, (pos.y - at.y) / K);
+        if faces && at != ball {
+            let mut f = ((ball.x - at.x) / K, (ball.y - at.y) / K);
             if crate::move16402::normalize_to(&mut f, 256) != 0 {
                 out.faced.push((c.id, Vec2::new(f.0, f.1)));
             }
         }
-        if !eased && at.dist(*pos) <= d.hide_distance {
+        if !eased && at.dist(ball) <= d.hide_distance {
             out.joined.push(c.id);
             c.joined = true;
-            out.carried.push((c.id, *pos));
+            out.carried.push((c.id, ball));
         } else {
             out.carried.push((c.id, at));
         }

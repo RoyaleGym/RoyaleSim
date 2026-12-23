@@ -62,6 +62,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   (3 of 3 such deaths), where she stepped on the tick she took it before. Both 17.456 setups name the new arm
   `combat.SPIN_DEAD_TARGET_STEP = "client172612006_stands_a_tick"`; the ledger keeps `client16635_walks_on`, so battles
   on the 16.635 table play as before.
+- On both 17.456 tables an Evo Giant Snowball now carries its captives on the ball's point as it stood before the tick's
+  step: they are dragged toward it, ride one step behind the ball and are let go about a point 3,900 from the landing, as
+  in the recorded 17.456 battles (25 captives in 6 rolls), where they rode on the point after the step, to 4,000, before.
+  Both 17.456 setups name the new arm `spells.CAPTURE_DRAG = "client172612006_eased_from_last_point"`; the ledger keeps
+  `client16635_eased_share`, so battles on the 16.635 table play as before.
 
 ## 0.1.73 (unreleased)
 

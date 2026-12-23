@@ -3669,6 +3669,7 @@ impl Calib {
         keep(&mut self.deploying_child_facing, DeployingChildFacing::Client16635Parents, DeployingChildFacing::OwnForward);
         keep(&mut self.evo_barrel_blow_tick, EvoBarrelBlowTick::Client16635WithTheUnits, EvoBarrelBlowTick::TickAfterTheUnits);
         keep(&mut self.capture_drag, CaptureDrag::Client16635EasedShare, CaptureDrag::FittedShares);
+        keep(&mut self.capture_drag, CaptureDrag::Client172612006EasedFromLastPoint, CaptureDrag::FittedShares);
         keep(&mut self.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, CaptureOnStrike::SecondTickAlone);
         keep(&mut self.wind_end, WindEnd::Client16635LastUpdateToo, WindEnd::SpanAlone);
         keep(&mut self.delevel_pulse_age, DelevelPulseAge::Client16635AfterTheMoves, DelevelPulseAge::StartOfTick);
@@ -14095,6 +14096,11 @@ calib_enum!(
         /// distance behind, so those after it read the one before theirs. On the tables of clients before 16.635 it plays
         /// as fitted_shares.
         Client16635EasedShare = "client16635_eased_share",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.74): client16635_eased_share on the ball's point before the
+        /// tick's step: the distance at the capture, the drag's aim, the snap test, the ride and the release all read it, so
+        /// a captive rides 300 behind the ball and is let go about its last ride point, 3,900 from the landing (25 captives
+        /// in 6 rolls). On the tables of clients before 16.635 it plays as fitted_shares.
+        Client172612006EasedFromLastPoint = "client172612006_eased_from_last_point",
     }
 );
 calib_enum!(
@@ -56082,6 +56088,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.74): SpinDeadTargetStep gained client172612006_stands_a_tick, no new
 ///    field and no new state (the new arm reads `Scratch::targets_before` and writes `Scratch::spin_coasts`, the tick's own).
+/// 20, unchanged, spells.CAPTURE_DRAG (RoyaleSim 0.1.74): CaptureDrag gained client172612006_eased_from_last_point, no new field
+///    and no new state (the new arm reads the ball's point before its step, which the roll's saved point and length give).
 /// 20, unchanged, combat.TIMED_JUMP_ARRIVAL (RoyaleSim 0.1.73): Calib gained timed_jump_arrival (serde default the old arm,
 ///    rests_short), no new state. migrate_v3 runs a migrated battle at the old arm. combat.TIMED_JUMP_KNOCK's new arm marks a
 ///    jump entered on a ladder with Entities::dash_paused beside DashState::Dashing, a pair no earlier battle holds.

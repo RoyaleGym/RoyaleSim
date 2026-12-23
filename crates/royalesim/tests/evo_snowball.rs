@@ -24,7 +24,10 @@
 //!     tower takes 45 at level 11, the roll's 25 %, for the hit buff's 46);
 //!   - capture_drag_fitted -> `under_client16635_eased_share_the_drag_leaves_the_hide_distance_out` red;
 //!   - release_spread_150 -> `under_client16635_none_a_pair_is_let_go_on_one_point` red;
-//!   - capture_second_tick_only -> `under_client16635_every_victim_the_ball_takes_a_unit_it_rolls_onto` red.
+//!   - capture_second_tick_only -> `under_client16635_every_victim_the_ball_takes_a_unit_it_rolls_onto` red;
+//!   - capture_reads_stepped_point -> `on_client_17456_the_carry_reads_the_balls_point_before_its_step` red;
+//!   - client17456_measured_arms_dropped (client_arms.rs `client_overrides`: the 17.456 setups run the ledger's
+//!     client16635_eased_share) -> `on_client_17456_the_carry_reads_the_balls_point_before_its_step` red.
 //!
 //! spells.CAPTURE_ROLL_STRIKES = client16402_rolling_strikes (client 16.402, parity r75, live13: 13 of 13 reachable enemies
 //! struck after the capture, on the first tick inside, the engine's none): the ball strikes each enemy it reaches once.
@@ -596,4 +599,59 @@ fn under_client16635_every_victim_the_ball_takes_a_unit_it_rolls_onto() {
     assert_eq!(taken(CaptureOnStrike::Client16635EveryVictim), (Some(5), n(TAP.0, TAP.1 + 4000)), "client16635_every_victim");
     assert_eq!(taken(CaptureOnStrike::SecondTickAlone).0, None, "the old arm");
     assert_eq!(config().calib.capture_on_strike, CaptureOnStrike::Client16635EveryVictim, "shipped");
+}
+
+/// spells.CAPTURE_DRAG = client172612006_eased_from_last_point, run by both 17.456 setups (RoyaleSim 0.1.74, recorded 17.456
+/// battles: 25 captives in 6 rolls rode 300 behind the ball and were let go about a point 3,900 from the landing): on the 17.456
+/// table under its own setup, a red Knight held 1000 behind the tap until the ball takes him. His drag fits the eased share of
+/// his distance to the ball's point before its step at the capture (about 1300), not after it (about 1600); from the sixth drag
+/// tick he stands on the point the ball held a tick before; on R + 15 he is let go on the last of them, 3,900 from the tap.
+/// Under client16635_eased_share the same roll drags him by the distance after the step, carries him on the ball's own point
+/// and lets him go on its end point, 4,000 from the tap. Plants: capture_reads_stepped_point, client17456_measured_arms_dropped.
+#[test]
+fn on_client_17456_the_carry_reads_the_balls_point_before_its_step() {
+    use royalesim::card::CardDb;
+    use royalesim::state::CardTable;
+    assert_eq!(calib_17456().capture_drag, CaptureDrag::Client172612006EasedFromLastPoint, "17.456");
+    assert_eq!(calib_17456_20261207().capture_drag, CaptureDrag::Client172612006EasedFromLastPoint, "17.456-20261207");
+    let run = |arm: Option<CaptureDrag>| -> (Vec<Vec2>, Vec<Vec2>) {
+        let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table"));
+        cfg.set_calib(calib_17456());
+        if let Some(a) = arm {
+            cfg.calib.capture_drag = a;
+        }
+        cfg.decks = [vec!["Snowball".into(), "Knight".into()], vec!["Knight".into()]];
+        cfg.forms = [vec![1, 0], Vec::new()];
+        cfg.card_level = [11, 11];
+        cfg.tower_level = [11, 11];
+        let mut s = BattleState::try_new(7, cfg).unwrap_or_else(|e| panic!("the deck does not load: {e}"));
+        past_deploy_lockout(&mut s);
+        let (_, f) = scene_in(s, &[(0, -1000)], 40);
+        let r = landing(&f);
+        let at: Vec<Vec2> = (0..=15).map(|k| f[r + k].units[0].expect("the Knight").0).collect();
+        let ball: Vec<Vec2> = (0..=14).map(|k| f[r + k].ball.expect("the ball").0).collect();
+        (at, ball)
+    };
+    // As in `under_client16635_eased_share_the_drag_leaves_the_hide_distance_out`: within 1 a step, for an L within 30 of the
+    // frame's.
+    let near = |a: &[i32], b: &[i32]| a.iter().zip(b).all(|(x, y)| (x - y).abs() <= 1);
+    let law = |l: i32| -> Vec<i32> { [248, 496, 724, 878, 984].iter().map(|s| (l - 100) * s * 50 / 1048 / 300).collect() };
+    let steps = |at: &[Vec2]| -> Vec<i32> { (3..=7).map(|k| at[k].dist(at[k - 1]) / K).collect() };
+    let (new, ball) = run(None);
+    let (old, ball_old) = run(Some(CaptureDrag::Client16635EasedShare));
+    assert_eq!(ball, ball_old, "the same roll under both arms");
+    let (l_before, l_after) = (new[2].dist(ball[1]) / K, new[2].dist(ball[2]) / K);
+    assert!(l_after - l_before > 200, "the scene drifted: the two readings are {l_before} and {l_after}");
+    let got = steps(&new);
+    assert!((l_before - 30..=l_before + 30).any(|c| near(&law(c), &got)), "client172612006_eased_from_last_point: the steps {got:?} fit no L near {l_before}");
+    for k in 8..=14 {
+        assert_eq!(new[k], ball[k - 1], "client172612006_eased_from_last_point: on the ball's point before its step, R + {k}");
+    }
+    assert_eq!(new[15], n(TAP.0, TAP.1 + 3900), "client172612006_eased_from_last_point: let go on the last ride point");
+    let got = steps(&old);
+    assert!((l_after - 30..=l_after + 30).any(|c| near(&law(c), &got)), "client16635_eased_share: the steps {got:?} fit no L near {l_after}");
+    for k in 8..=14 {
+        assert_eq!(old[k], ball[k], "client16635_eased_share: on the ball's point, R + {k}");
+    }
+    assert_eq!(old[15], n(TAP.0, TAP.1 + 4000), "client16635_eased_share: let go on the end point");
 }
