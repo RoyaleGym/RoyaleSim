@@ -93,7 +93,7 @@ ledger disagree, because these figures went stale twice in one afternoon before 
   entries; one further entry, `pathfinding.PATHFINDING_COSTS.application`, is nested inside
   another and carries its own `measured` status, so counting every status in the file gives 867
   and 741 measured. The tools agree on 866 by convention, and the convention undercounts by one. 807 name the rivals the
-  value was chosen against and 574 state what would move it, and 553 do both. The gap is mostly
+  value was chosen against and 575 state what would move it, and 554 do both. The gap is mostly
   the 30 `datamined` keys, where the number was read out of a shipped table and no choice was
   made, so a candidate list would be a category error; those carry a vintage and an engine
   contract instead, which is the right shape for them. But the gap is not only those. 26 of

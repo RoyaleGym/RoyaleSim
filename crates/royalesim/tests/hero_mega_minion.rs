@@ -23,7 +23,10 @@
 //!   - warp_return_never -> `on_the_160402017_table_it_warps_back_the_tick_after_its_target_dies` red;
 //!   - warp_ordinary_walk_unread -> `on_client_17456_each_warp_tick_takes_his_ordinary_step_first` and
 //!     `on_client_17456_he_lands_back_where_his_first_step_left_him` red;
-//!   - warp_return_on_time -> `on_client_17456_his_return_starts_a_tick_later` red.
+//!   - warp_return_on_time -> `on_client_17456_his_return_starts_a_tick_later` red;
+//!   - warp_return_hidden_past_arrival -> `on_client_17456_his_return_hides_him_only_to_its_arrival` red;
+//!   - client17456_measured_arms_dropped (client_arms.rs `client_overrides`: the 17.456 setups run the ledger's
+//!     client16402_first_step_both_ways) -> `on_client_17456_his_return_hides_him_only_to_its_arrival` red.
 //!
 //! CLIENT 17.456 (combat.WARP_WALK_STEP and combat.WARP_RETURN_FREE = client172612006_ordinary_walk, combat.WARP_RETURN_START =
 //! client172612006_tick_later; 12 recorded presses and 7 returns, 115 of 115 ticks to the unit): each warp tick he takes his
@@ -609,8 +612,20 @@ fn under_client16402_walks_and_retargets_its_return_carries_its_walk() {
 /// `card` on `pick` (a building that shoots no flier) his only enemy in sight, and his button pressed: the battle, the hero,
 /// the pick and P, the cast's first frame.
 fn warp_17456(side: Team, at: (i32, i32), card: &str, pick: (i32, i32)) -> (BattleState, EntityId, EntityId, u32) {
+    warp_17456_with(side, at, card, pick, |_| {})
+}
+
+/// `warp_17456` with `tweak` applied to the client's arms.
+fn warp_17456_with(
+    side: Team,
+    at: (i32, i32),
+    card: &str,
+    pick: (i32, i32),
+    tweak: impl FnOnce(&mut royalesim::state::Calib),
+) -> (BattleState, EntityId, EntityId, u32) {
     let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table"));
     cfg.calib = calib_17456();
+    tweak(&mut cfg.calib);
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     let hero_form = vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0];
@@ -724,4 +739,48 @@ fn on_client_17456_he_lands_back_where_his_first_step_left_him() {
         assert!(back.contains(&home), "{side:?}: back on {home:?}: {back:?}");
         assert!(at == home || !back.contains(&at), "{side:?}: he lands on the press's point: {back:?}");
     }
+}
+
+/// combat.WARP_HIDING = client172612006_hidden_to_arrival, run by both 17.456 setups (RoyaleSim 0.1.74, recorded 17.456 battles:
+/// a return of 7 steps was retaken by an Electro Spirit on its arrival + 1, where the strike buff's 500 ms hid him to its first
+/// step + 10). The return of `on_client_17456_his_return_starts_a_tick_later` (his target alive), his invisible bit read each
+/// tick (status_flags bit 1, asked for the next tick's targeting): under the setup's own arm he is hidden from W, his first
+/// step back, through the tick before A, his arrival home, and seen from A on (taken from A + 1); under
+/// client16402_first_step_both_ways he is still hidden on A. Plants: warp_return_hidden_past_arrival,
+/// client17456_measured_arms_dropped.
+#[test]
+fn on_client_17456_his_return_hides_him_only_to_its_arrival() {
+    assert_eq!(calib_17456().warp_hiding, WarpHiding::Client172612006HiddenToArrival, "17.456");
+    assert_eq!(calib_17456_20261207().warp_hiding, WarpHiding::Client172612006HiddenToArrival, "17.456-20261207");
+    let home = (14356, 12846);
+    let step = |a: (i32, i32), b: (i32, i32)| isqrt(i64::from(b.0 - a.0).pow(2) + i64::from(b.1 - a.1).pow(2));
+    let run = |arm: Option<WarpHiding>| {
+        let (mut s, hero, target, p) = warp_17456_with(Team::Red, home, "Elixir Collector", (11500, 11500), |c| {
+            if let Some(a) = arm {
+                c.warp_hiding = a;
+            }
+        });
+        let mut rows: Vec<((i32, i32), bool)> = Vec::new();
+        while rows.len() < 110 {
+            if let Some(full) = s.entity(target).map(|e| e.max_hp) {
+                assert!(s.debug_set_hp(target, full));
+            }
+            s.tick();
+            if s.tick_count() > p + 4 {
+                let h = s.entity(hero).expect("the hero");
+                rows.push(((h.pos.x / K, h.pos.y / K), h.status_flags & 2 != 0));
+            }
+        }
+        let landed = rows.iter().position(|r| r.0 == (11500, 11500)).unwrap_or_else(|| panic!("{arm:?}: never on the pick: {rows:?}"));
+        let w = (landed + 1..rows.len()).find(|&k| step(rows[k - 1].0, rows[k].0) > 300).unwrap_or_else(|| panic!("{arm:?}: he never warps back: {rows:?}"));
+        let a = (w..rows.len()).find(|&k| rows[k].0 == home).unwrap_or_else(|| panic!("{arm:?}: never home: {rows:?}"));
+        (rows, w, a)
+    };
+    let (new, w, a) = run(None);
+    assert!(a > w && a < w + 8, "the scene drifted: a return of {} steps, not inside the buff's time: {new:?}", a - w + 1);
+    assert!(new[w..a].iter().all(|r| r.1), "hidden from his first step back to his arrival: {new:?}");
+    assert!(!new[a].1, "client172612006_hidden_to_arrival: seen from his arrival + 1: {new:?}");
+    let (old, w0, a0) = run(Some(WarpHiding::Client16402FirstStepBothWays));
+    assert_eq!((w0, a0), (w, a), "the same return under both arms");
+    assert!(old[w..=a].iter().all(|r| r.1), "client16402_first_step_both_ways: still hidden on his arrival + 1: {old:?}");
 }

@@ -47,6 +47,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   press's own find put the cube behind another unit three ticks later before. Both 17.456 setups name the new arm
   `spawner.ICE_KILL_ON_FIND = "client172612006_kill_replaces_find"`; the ledger keeps `find_kept`, so battles on the
   16.635 table play as before.
+- On both 17.456 tables a Hero Mega Minion on his warp back is hidden only until he arrives home, so an enemy may take him
+  from the tick after his arrival, as in the recorded 17.456 battles, where his strike buff hid him for its full 500 ms
+  from his first step back before. Both 17.456 setups name the new arm
+  `combat.WARP_HIDING = "client172612006_hidden_to_arrival"`; the ledger keeps `client16402_first_step_both_ways`, so
+  battles on the 16.635 table play as before.
 
 ## 0.1.73 (unreleased)
 

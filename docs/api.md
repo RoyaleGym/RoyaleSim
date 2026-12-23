@@ -383,6 +383,8 @@ per-hit buffs need and the arms measured on that client's battles:
   area's reach on the tick it is made;
 - `spawner.ICE_KILL_ON_FIND = "client172612006_kill_replaces_find"`: a Hero Ice Wizard's press on the tick its shot
   kills a unit puts the cube behind that unit two ticks later;
+- `combat.WARP_HIDING = "client172612006_hidden_to_arrival"`: a Hero Mega Minion's warp back hides him only until he
+  arrives home;
 - the Barbarian King's pull: `status.ARC_PULL_CLOCK = "client172612006_first_step_on_start"`,
   `status.ARC_PULL_LANDING = "client172612006_even_ring_by_claim"` and
   `collision.ARC_PULL_CONTACT = "client172612006_out_through_landing_plus_1"`;
@@ -405,7 +407,7 @@ per-hit buffs need and the arms measured on that client's battles:
 - `combat.SPIN_GUARD_START = "client172612006_on_pick"`: a Hero Valkyrie's guard is on a tick before she spins.
 
 The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71, the Miner's and the Bandit's in 0.1.73, the Mega
-Knight's two, the Spectrals', the Royal Ghost's, the curse's, the Boss Bandit's, the Evo Skeletons' copy, the spawners' hit hold, the Evo Royal Ghost's pair and the Hero Ice Wizard's kill on a press in 0.1.74 and the rest in 0.1.72. Its other mechanics are the
+Knight's two, the Spectrals', the Royal Ghost's, the curse's, the Boss Bandit's, the Evo Skeletons' copy, the spawners' hit hold, the Evo Royal Ghost's pair, the Hero Ice Wizard's kill on a press and the Hero Mega Minion's return in 0.1.74 and the rest in 0.1.72. Its other mechanics are the
 ledger's. Since 0.1.72
 the ledger ships `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` itself, so the 16.635 table runs
 that arm too; the list still names it. Since 0.1.74 the ledger ships the Spectrals' arm too; on the 16.635 table it

@@ -10905,6 +10905,10 @@ calib_enum!(
         /// Client 16.402 (parity r82, ob13): client15535_first_step, and its return warp (combat.WARP_LAW =
         /// client16402_brake_and_return) hides it from its first step too, the strike buff's time from there.
         Client16402FirstStepBothWays = "client16402_first_step_both_ways",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.74): client16402_first_step_both_ways, but the return's strike
+        /// buff comes off on its arrival home (`warp_homes`, the move pass), so an enemy may take it from the arrival + 1
+        /// whatever is left of the buff's time.
+        Client172612006HiddenToArrival = "client172612006_hidden_to_arrival",
     }
 );
 calib_enum!(
@@ -32354,7 +32358,7 @@ impl BattleState {
             // there). Client 15.535.29, sp-form-MegaMinion-hero-s0: the Musketeer holding it let go on the next tick.
             // PLANT (regression) warp_hidden_on_arrival: the new arm still hides it on the arrival alone.
             #[cfg(not(clash_plant = "warp_hidden_on_arrival"))]
-            let early = self.cfg.calib.warp_hiding == WarpHiding::Client16402FirstStepBothWays;
+            let early = matches!(self.cfg.calib.warp_hiding, WarpHiding::Client16402FirstStepBothWays | WarpHiding::Client172612006HiddenToArrival);
             #[cfg(clash_plant = "warp_hidden_on_arrival")]
             let early = false;
             // combat.WARP_HIDING = client16402_first_step_both_ways: its return warp hides it from its first step too (the strike
@@ -32362,7 +32366,7 @@ impl BattleState {
             // holder let the returning hero go on its first step + 1, 11 of 11 over 6 returns; retaken on + 10, 2 of 2. PLANT
             // (regression) warp_return_unhidden: the new arm still hides the outbound warp alone.
             #[cfg(not(clash_plant = "warp_return_unhidden"))]
-            let both = self.cfg.calib.warp_hiding == WarpHiding::Client16402FirstStepBothWays;
+            let both = matches!(self.cfg.calib.warp_hiding, WarpHiding::Client16402FirstStepBothWays | WarpHiding::Client172612006HiddenToArrival);
             #[cfg(clash_plant = "warp_return_unhidden")]
             let both = false;
             if early && r.moves == 1 && (!r.back || both) {
@@ -39920,6 +39924,22 @@ impl BattleState {
         for id in warp_homes {
             if let Some(r) = self.warps.runs.iter_mut().find(|r| r.id == id && r.back) {
                 r.arrived = true;
+            }
+            // combat.WARP_HIDING = client172612006_hidden_to_arrival: the strike buff the return's first step landed comes off
+            // on its arrival home, so an enemy may take the hero from the arrival + 1. Measured on client 17.456 (recorded
+            // battles, RoyaleSim 0.1.74): a return of 7 steps whose holder let go on its first step + 1 was taken by an
+            // Electro Spirit on the arrival + 1, where the buff's 500 ms kept it hidden to the first step + 10. PLANT
+            // (tests/hero_mega_minion.rs) warp_return_hidden_past_arrival: the new arm's buff still runs its time.
+            #[cfg(not(clash_plant = "warp_return_hidden_past_arrival"))]
+            if self.cfg.calib.warp_hiding == WarpHiding::Client172612006HiddenToArrival && self.ents.is_alive(id) {
+                let i = id.index as usize;
+                let strike = match self.cfg.cards.get(self.ents.card[i]).ability {
+                    Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::Warp(w), .. }) => Some(w.strike.buff),
+                    _ => None,
+                };
+                if let Some(buff) = strike {
+                    self.drop_buff(i, buff);
+                }
             }
         }
         if !warp_arrivals.is_empty() {
@@ -55984,6 +56004,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, spawner.ICE_KILL_ON_FIND (RoyaleSim 0.1.74): Calib gained ice_kill_on_find (serde default the old arm,
 ///    find_kept), no new state (the new arm rewrites a run's IcePhase::Fired and clears its `found`, both saved and hashed
 ///    already). migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.WARP_HIDING (RoyaleSim 0.1.74): WarpHiding gained client172612006_hidden_to_arrival, no new field and no
+///    new state (the new arm empties the strike buff's slot on a return's arrival; buff slots are saved and hashed already).
 /// 20, unchanged, combat.TIMED_JUMP_ARRIVAL (RoyaleSim 0.1.73): Calib gained timed_jump_arrival (serde default the old arm,
 ///    rests_short), no new state. migrate_v3 runs a migrated battle at the old arm. combat.TIMED_JUMP_KNOCK's new arm marks a
 ///    jump entered on a ladder with Entities::dash_paused beside DashState::Dashing, a pair no earlier battle holds.
