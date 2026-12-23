@@ -827,6 +827,10 @@ pub struct Calib {
     /// is the old arm, `StruckOnBirthTick`, what a battle saved before it ran.
     #[serde(default = "ghost_pair_area_birth_default")]
     pub ghost_pair_area_birth: GhostPairAreaBirth,
+    /// spawner.ICE_KILL_ON_FIND (state.rs `ice_kills`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `FindKept`,
+    /// what a battle saved before it ran.
+    #[serde(default = "ice_kill_on_find_default")]
+    pub ice_kill_on_find: IceKillOnFind,
     /// status.RAGE_GHOST_LAPSE (state.rs `rage_ghost_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before
     /// it ran.
     #[serde(default = "rage_ghost_lapse_default")]
@@ -4723,6 +4727,10 @@ fn rehide_cancel_clock_default() -> RehideCancelClock {
 
 fn ghost_pair_area_birth_default() -> GhostPairAreaBirth {
     GhostPairAreaBirth::StruckOnBirthTick
+}
+
+fn ice_kill_on_find_default() -> IceKillOnFind {
+    IceKillOnFind::FindKept
 }
 
 fn rage_ghost_lapse_default() -> RageGhostLapse {
@@ -14139,6 +14147,20 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// spawner.ICE_KILL_ON_FIND -- a Hero Ice Wizard's press whose find (`ice_finds`, after the move) fired it on the very tick
+    /// its hero's shot kills a unit (state.rs `ice_kills`, in Resolve): whether the find's cube stands or the kill branch takes
+    /// the press.
+    IceKillOnFind {
+        /// The engine's to RoyaleSim 0.1.73: the find fired the press, and the kill branch acts only on a press still
+        /// waiting, so the cube comes on the find + 5 behind the unit the find took.
+        FindKept = "find_kept",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.74; one press): the kill branch takes the press its find
+        /// fired on that same tick, and the find is dropped: the cube comes behind the dead unit on the kill's tick + 2
+        /// (spawner.ICE_KILL_CUBE_TICK), its bridge on + 1.
+        Client172612006KillReplacesFind = "client172612006_kill_replaces_find",
+    }
+);
+calib_enum!(
     /// formation.MIRROR_STAGGER -- whether the units of a Mirror's play deploy staggered (state.rs `formation_members_with`)
     MirrorStagger {
         /// The engine's: a Mirror's units deploy with the card's own stagger, as a play by hand.
@@ -16253,6 +16275,7 @@ impl Calib {
             ghost_pair_hide: pick(&v, &["targeting", "GHOST_PAIR_HIDE", "value"], GhostPairHide::from_calibration_name)?,
             rehide_cancel_clock: pick(&v, &["targeting", "REHIDE_CANCEL_CLOCK", "value"], RehideCancelClock::from_calibration_name)?,
             ghost_pair_area_birth: pick(&v, &["spells", "GHOST_PAIR_AREA_BIRTH", "value"], GhostPairAreaBirth::from_calibration_name)?,
+            ice_kill_on_find: pick(&v, &["spawner", "ICE_KILL_ON_FIND", "value"], IceKillOnFind::from_calibration_name)?,
             rage_ghost_lapse: pick(&v, &["status", "RAGE_GHOST_LAPSE", "value"], RageGhostLapse::from_calibration_name)?,
             wind_box: pick(&v, &["spells", "WIND_BOX", "value"], WindBox::from_calibration_name)?,
             evo_barrel_drop_tick: pick(&v, &["spawner", "EVO_BARREL_DROP_TICK", "value"], EvoBarrelDropTick::from_calibration_name)?,
@@ -33623,11 +33646,23 @@ impl BattleState {
     /// THE HERO ICE WIZARDS' KILLS (card.rs `IceCubeDef::on_kill`), in Resolve once the tick's dead are known: a waiting
     /// press whose hero's shot killed a unit this tick fires behind the first such unit at once (the table's kill
     /// branch: no 100 ms), ICE_KILL_BRIDGE_TICKS and ICE_KILL_CUBE_TICKS on. Unmeasured on client 16.402.
+    ///
+    /// spawner.ICE_KILL_ON_FIND = client172612006_kill_replaces_find: so does a press its find fired on this same tick (its
+    /// bridge on this tick + ICE_BRIDGE_TICKS, its cube on + ICE_CUBE_TICKS, which no earlier fire gives), and the find is
+    /// dropped. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.74): a press put down on the tick its hero's shot
+    /// killed an Evo Battle Ram made its cube on the kill + 2, behind the dead Ram (its x, its y + 1500), and none on the
+    /// press + 5, where the engine's find took the other Ram. PLANT (tests/hero_ice_wizard.rs) ice_find_kept_on_kill_17456:
+    /// the new arm still keeps the find's cube.
     fn ice_kills(&mut self, firers: &[(EntityId, EntityId)]) {
         let tick = self.tick;
+        #[cfg(not(clash_plant = "ice_find_kept_on_kill_17456"))]
+        let replaces = self.cfg.calib.ice_kill_on_find == IceKillOnFind::Client172612006KillReplacesFind;
+        #[cfg(clash_plant = "ice_find_kept_on_kill_17456")]
+        let replaces = false;
         for k in 0..self.warps.ices.len() {
             let r = self.warps.ices[k].clone();
-            if r.phase != IcePhase::Pending || !self.ents.is_alive(r.hero) || self.ents.hp[r.hero.index as usize] <= 0 {
+            let found_now = replaces && matches!(r.phase, IcePhase::Fired { bridge, cube, .. } if bridge == tick + ICE_BRIDGE_TICKS && cube == tick + ICE_CUBE_TICKS);
+            if (r.phase != IcePhase::Pending && !found_now) || !self.ents.is_alive(r.hero) || self.ents.hp[r.hero.index as usize] <= 0 {
                 continue;
             }
             let Some(d) = self.ice_def(r.form) else { continue };
@@ -33649,6 +33684,10 @@ impl BattleState {
             #[cfg(clash_plant = "ice_kill_cube_late")]
             let lead = 0u32;
             self.warps.ices[k].phase = IcePhase::Fired { at, bridge: tick + ICE_KILL_BRIDGE_TICKS - lead, cube: tick + ICE_KILL_CUBE_TICKS - lead };
+            // A kill-fired run has no find (spawner.ICE_CUBE_HERO_DEATH's window reads none).
+            if found_now {
+                self.warps.ices[k].found = None;
+            }
         }
     }
 
@@ -55942,6 +55981,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, spells.GHOST_PAIR_AREA_BIRTH (RoyaleSim 0.1.74): Calib gained ghost_pair_area_birth (serde default the old arm,
 ///    struck_on_birth_tick), no new state (the new arm writes Entities::indexed_from, which is saved already and hashed while
 ///    an Evo Tesla's ring stands). migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spawner.ICE_KILL_ON_FIND (RoyaleSim 0.1.74): Calib gained ice_kill_on_find (serde default the old arm,
+///    find_kept), no new state (the new arm rewrites a run's IcePhase::Fired and clears its `found`, both saved and hashed
+///    already). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.TIMED_JUMP_ARRIVAL (RoyaleSim 0.1.73): Calib gained timed_jump_arrival (serde default the old arm,
 ///    rests_short), no new state. migrate_v3 runs a migrated battle at the old arm. combat.TIMED_JUMP_KNOCK's new arm marks a
 ///    jump entered on a ladder with Entities::dash_paused beside DashState::Dashing, a pair no earlier battle holds.
@@ -57321,6 +57363,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("rehide_cancel_clock".into(), serde_json::to_value(rehide_cancel_clock_default()).map_err(|e| e.to_string())?);
     // spells.GHOST_PAIR_AREA_BIRTH: a format-3 battle ran its old arm.
     sh.insert("ghost_pair_area_birth".into(), serde_json::to_value(ghost_pair_area_birth_default()).map_err(|e| e.to_string())?);
+    // spawner.ICE_KILL_ON_FIND: a format-3 battle ran its old arm.
+    sh.insert("ice_kill_on_find".into(), serde_json::to_value(ice_kill_on_find_default()).map_err(|e| e.to_string())?);
     sh.insert("rage_ghost_lapse".into(), serde_json::to_value(rage_ghost_lapse_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
     sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);

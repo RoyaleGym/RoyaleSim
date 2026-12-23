@@ -42,6 +42,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   strikes on that tick (an Evo Wizard's shield-lost blast) no longer kills or pushes it, as in the recorded 17.456
   battles. Both 17.456 setups name the new arm `spells.GHOST_PAIR_AREA_BIRTH = "client172612006_unseen_on_birth_tick"`;
   the ledger keeps `struck_on_birth_tick`, so battles on the 16.635 table play as before.
+- On both 17.456 tables a Hero Ice Wizard press put down on the tick the hero's shot kills a unit now takes the kill
+  branch: its cube comes two ticks after the kill, behind the dead unit, as in the recorded 17.456 battles, where the
+  press's own find put the cube behind another unit three ticks later before. Both 17.456 setups name the new arm
+  `spawner.ICE_KILL_ON_FIND = "client172612006_kill_replaces_find"`; the ledger keeps `find_kept`, so battles on the
+  16.635 table play as before.
 
 ## 0.1.73 (unreleased)
 

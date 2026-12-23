@@ -31,6 +31,8 @@
 //!   - ice_valid_position_unread -> `a_far_point_on_water_falls_back_to_the_radius` red;
 //!   - ice_linger_unread -> `the_cube_dies_42_ticks_after_its_last_victim` red;
 //!   - ice_kill_unread -> `a_kill_while_the_press_waits_fires_behind_the_dead_unit` red;
+//!   - ice_find_kept_on_kill_17456 -> `on_the_17456_tables_a_kill_on_the_finds_tick_takes_the_kill_branch` red (client 17.456,
+//!     RoyaleSim 0.1.74: spawner.ICE_KILL_ON_FIND = client172612006_kill_replaces_find keeps the find's cube);
 //!   - ice_death_unread -> `the_heros_death_while_the_press_waits_puts_the_cube_behind_the_closest_mark` red;
 //!   - ice_find_reads_chill -> `under_client16635_shot_slow_only_a_press_inside_the_deploy_chill_waits_for_the_shot` red;
 //!   - ice_release_attack_now -> `under_client16635_attack_next_tick_a_let_go_knight_strikes_a_tick_later` red;
@@ -63,7 +65,7 @@ mod common;
 use common::*;
 use royalesim::card::{AbilityEffect, CardDb, FORM_HERO};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CardTable, CubeLossWait, HeldUnitAvoidance, IceCubeAttract, IceCubeHeroDeath, IceFindMarks, IceFindOwnMark, IceKillCubeTick, IceReleaseAttack, IceReleasePress, IceReleaseTarget, IceReleaseWalk};
+use royalesim::state::{BattleConfig, BattleState, CardTable, CubeLossWait, HeldUnitAvoidance, IceCubeAttract, IceCubeHeroDeath, IceFindMarks, IceFindOwnMark, IceKillCubeTick, IceKillOnFind, IceReleaseAttack, IceReleasePress, IceReleaseTarget, IceReleaseWalk};
 use royalesim::{EntityId, Team};
 
 const DECK: [&str; 8] = ["IceWizard", "Knight", "Archer", "Giant", "Musketeer", "Minions", "Fireball", "Zap"];
@@ -1654,4 +1656,84 @@ fn a_let_go_evo_giants_rage_clock_stands_one_tick_more() {
     use royalesim::state::EvoRageClock::{Client16635FreeTickPlus2, StandsWhileHeld};
     let (new, old) = (held_giants_first_area(Client16635FreeTickPlus2), held_giants_first_area(StandsWhileHeld));
     assert_eq!(new, old + 1, "ticks from the cube's last frame to the first area");
+}
+
+/// spawner.ICE_KILL_ON_FIND's scene on `t`'s table under its own setup (`arm` in its place when given): a red Knight held on
+/// AT + (0, 4000) and the hero held on AT through the opening lockout, then the hero's first shot on the Knight after it (the
+/// Knight marked). The battle, the Knight and its point.
+fn kill_on_find_battle(t: CardTable, arm: Option<IceKillOnFind>) -> (BattleState, EntityId, Vec2) {
+    let db = CardDb::load_table(t).unwrap_or_else(|e| panic!("{t:?} does not load: {e}"));
+    let calib = calib_for_table(&db);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = calib;
+    let mut s = battle_from(cfg, |c| {
+        if let Some(a) = arm {
+            c.calib.ice_kill_on_find = a;
+        }
+    });
+    let kat = n(AT.0, AT.1 + 4000);
+    let knight = s.scenario_spawn_now(Team::Red, "Knight", kat, None).expect("the Knight");
+    s.spawn_unit(Team::Blue, HERO, n(AT.0, AT.1), None).expect("the hero");
+    s.tick();
+    let hero = find_live(&s, Team::Blue, HERO)[0].id;
+    while s.tick_count() < 95 {
+        assert!(s.debug_set_pos(hero, n(AT.0, AT.1)) && s.debug_set_pos(knight, kat));
+        s.tick();
+    }
+    first_hit(&mut s, knight, kat, 120);
+    (s, knight, kat)
+}
+
+/// `kill_on_find_battle`, the press put down on tick `h` (the hero's next shot on the Knight lands on it), the Knight held
+/// on its point up to it and set to 1 hitpoint before it when `kill`: (the cube's first frame, its point, whether the Knight
+/// lived through `h`).
+fn press_on_the_shots_tick(t: CardTable, arm: Option<IceKillOnFind>, h: u32, kill: bool) -> (u32, Vec2, bool) {
+    let (mut s, knight, kat) = kill_on_find_battle(t, arm);
+    while s.tick_count() < h {
+        assert!(s.debug_set_pos(knight, kat));
+        s.tick();
+    }
+    assert!(s.debug_set_pos(knight, kat));
+    if kill {
+        assert!(s.debug_set_hp(knight, 1), "the Knight at 1 hitpoint");
+    }
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    s.tick(); // h: the press finds the marked Knight after the move, and the hero's shot lands on it
+    let lived = s.entity(knight).is_some();
+    let mut seen = None;
+    for _ in 0..8 {
+        s.tick();
+        if seen.is_none() {
+            seen = cube(&s).map(|(_, p)| (s.tick_count() - 1, p));
+        }
+    }
+    let (c, p) = seen.unwrap_or_else(|| panic!("{t:?}: no cube within 8 ticks of the press (kill {kill})"));
+    (c, p, lived)
+}
+
+/// spawner.ICE_KILL_ON_FIND = client172612006_kill_replaces_find (client 17.456, RoyaleSim 0.1.74: one recorded press, its
+/// cube on the kill + 2 behind the dead unit and none on the press + 5), run by both 17.456 setups: a press put down on the
+/// tick the hero's shot kills the marked Knight it finds makes the kill branch's cube on that tick + 2, behind the Knight,
+/// where under find_kept the find's cube comes on + 5; with the Knight living through the shot, the find's cube on + 5 under
+/// the new arm too. Plant: ice_find_kept_on_kill_17456.
+#[test]
+fn on_the_17456_tables_a_kill_on_the_finds_tick_takes_the_kill_branch() {
+    for t in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+        let db = CardDb::load_table(t).unwrap_or_else(|e| panic!("{t:?} does not load: {e}"));
+        assert_eq!(calib_for_table(&db).ice_kill_on_find, IceKillOnFind::Client172612006KillReplacesFind, "{t:?}: the arm its setup runs");
+        let h = {
+            let (mut s, knight, kat) = kill_on_find_battle(t, None);
+            first_hit(&mut s, knight, kat, 120)
+        };
+        let (c0, p0, lived0) = press_on_the_shots_tick(t, None, h, false);
+        assert!(lived0, "{t:?}: the scene: the Knight lives through the shot at full hitpoints");
+        assert_eq!(c0, h + 5, "{t:?}: the scene: the press finds the marked Knight on its own tick (cube on + 5)");
+        let (c, p, lived) = press_on_the_shots_tick(t, None, h, true);
+        assert!(!lived, "{t:?}: the shot kills the Knight on the press's tick");
+        assert_eq!(c, h + 2, "{t:?}: client172612006_kill_replaces_find: the kill branch's cube on the kill + 2");
+        assert_eq!(p, p0, "{t:?}: behind the Knight either way");
+        let (c1, p1, _) = press_on_the_shots_tick(t, Some(IceKillOnFind::FindKept), h, true);
+        assert_eq!((c1, p1), (h + 5, p0), "{t:?}: find_kept: the find's cube on + 5");
+    }
+    assert_eq!(royalesim::state::Calib::shipped().ice_kill_on_find, IceKillOnFind::FindKept, "the ledger keeps find_kept");
 }

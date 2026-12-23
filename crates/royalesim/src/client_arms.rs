@@ -59,6 +59,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[35],
     CLIENT_17456_MEASURED[36],
     CLIENT_17456_MEASURED[37],
+    CLIENT_17456_MEASURED[38],
 ];
 
 /// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and those
@@ -142,7 +143,10 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     client16635_one_more_step until it is scored on recorded 16.635 battles). And an Evo Ghost's pair is in no area's
 ///     reach on the tick it is made, so the one recorded pair made on the tick an Evo Wizard's shield-lost blast struck
 ///     around it stood through the blast (spells.GHOST_PAIR_AREA_BIRTH = client172612006_unseen_on_birth_tick; the ledger
-///     keeps struck_on_birth_tick until it is scored on recorded 16.635 battles).
+///     keeps struck_on_birth_tick until it is scored on recorded 16.635 battles). And a Hero Ice Wizard's press whose find
+///     fired it on the very tick its hero's shot kills a unit takes the kill branch instead, its cube behind the dead unit on
+///     the kill + 2, as the one recorded such press did (spawner.ICE_KILL_ON_FIND = client172612006_kill_replaces_find; the
+///     ledger keeps find_kept until it is scored on recorded 16.635 battles).
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -151,7 +155,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it. Nor is
 /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: the ledger ships the 16.635 client's client16635_can_place_on_buildings
 /// since RoyaleSim 0.1.72, which acts on both 17.456 tables too, as recorded 17.456 battles show.
-pub const CLIENT_17456_MEASURED: [(&str, &str); 38] = [
+pub const CLIENT_17456_MEASURED: [(&str, &str); 39] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -190,6 +194,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 38] = [
     ("spawner.EVO_COPY_COUNT", "\"client172612006_after_hit_tick\""),
     ("spawner.HIT_HOLD_START", "\"client172612006_hold_from_next_tick\""),
     ("spells.GHOST_PAIR_AREA_BIRTH", "\"client172612006_unseen_on_birth_tick\""),
+    ("spawner.ICE_KILL_ON_FIND", "\"client172612006_kill_replaces_find\""),
 ];
 
 /// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
@@ -276,6 +281,7 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[35],
     CLIENT_17456_MEASURED[36],
     CLIENT_17456_MEASURED[37],
+    CLIENT_17456_MEASURED[38],
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's

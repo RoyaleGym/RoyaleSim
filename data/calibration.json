@@ -8436,6 +8436,17 @@
       "promotion_rules": "client16635_kill_plus_2 SHIPS for clients 16.402 and 16.635 since parity r97 (2026-11-19). Before: Score on il-mg-16635 and Live (Hero Ice Wizard battles).",
       "engine": "state.rs ice_kills, selected by Calib::ice_kill_cube_tick; tests/hero_ice_wizard.rs."
     },
+    "ICE_KILL_ON_FIND": {
+      "value": "find_kept",
+      "status": "measured",
+      "candidates": ["find_kept", "client172612006_kill_replaces_find"],
+      "confidence": "MEDIUM for client172612006_kill_replaces_find on client 17.456 (2026-12-23, recorded 17.456 battles): 1 of 1 Hero Ice Wizard press put down on the tick its hero's shot killed a unit. Of about 60 hero presses read, every other one made its cube on the press + 5 as the engine does (the find on the press tick), and every other kill by a hero came after its press's cube was made, so none separates the arms.",
+      "provenance": "client172612006_kill_replaces_find: MEASURED on client 17.456. A press was put down on the tick the hero's shot, fired four ticks before, killed an Evo Battle Ram (13 hitpoints on its last frame). The client's one cube came on the kill's tick + 2 at the dead Ram's x and its y + 1500, and none on the press + 5; the engine's find took the other Ram on the press tick and made its cube on the press + 5 behind it. Inference: the client's kill branch hears the death within the tick and takes the press before the find's delayed fire is applied.",
+      "meaning": "A press whose find fired it on the very tick its hero's shot kills a unit. find_kept: the engine's to RoyaleSim 0.1.73: the kill branch acts only on a press still waiting, so the find's cube comes on the find + 5 behind the unit the find took. client172612006_kill_replaces_find: the kill branch takes that press too and the find is dropped: the bridge on the kill + 1 and the cube on the kill + 2 (spawner.ICE_KILL_CUBE_TICK) behind the dead unit. A press that fired on an earlier tick is unchanged.",
+      "open": "One press. A kill by something other than the hero's shot on the find's tick, and a kill on the tick after the find, are unrecorded.",
+      "promotion_rules": "A client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.74. Score on recorded 16.635 battles before shipping it for client 16.635.",
+      "engine": "state.rs ice_kills (a run IcePhase::Fired by this tick's find), selected by Calib::ice_kill_on_find; tests/hero_ice_wizard.rs (plant ice_find_kept_on_kill_17456). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
+    },
     "ICE_CUBE_HERO_DEATH": {
       "value": "client16635_death_window",
       "status": "measured",
