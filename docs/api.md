@@ -369,6 +369,8 @@ per-hit buffs need and the arms measured on that client's battles:
   before the blow steps onto it;
 - `spawner.SPECTRALS_AFTER_GENERAL = "client172612006_with_him"`: an Evo Skeleton Army's Spectrals go on the very tick
   their General dies;
+- `targeting.REHIDE_CANCEL_CLOCK = "client172612006_from_cancel"`: a Royal Ghost whose target is taken from it mid-attack
+  hides again 40 ticks after that tick, a tick sooner than before;
 - the Barbarian King's pull: `status.ARC_PULL_CLOCK = "client172612006_first_step_on_start"`,
   `status.ARC_PULL_LANDING = "client172612006_even_ring_by_claim"` and
   `collision.ARC_PULL_CONTACT = "client172612006_out_through_landing_plus_1"`;
@@ -391,7 +393,7 @@ per-hit buffs need and the arms measured on that client's battles:
 - `combat.SPIN_GUARD_START = "client172612006_on_pick"`: a Hero Valkyrie's guard is on a tick before she spins.
 
 The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71, the Miner's and the Bandit's in 0.1.73, the Mega
-Knight's two and the Spectrals' in 0.1.74 and the rest in 0.1.72. Its other mechanics are the
+Knight's two, the Spectrals' and the Royal Ghost's in 0.1.74 and the rest in 0.1.72. Its other mechanics are the
 ledger's. Since 0.1.72
 the ledger ships `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` itself, so the 16.635 table runs
 that arm too; the list still names it. Since 0.1.74 the ledger ships the Spectrals' arm too; on the 16.635 table it

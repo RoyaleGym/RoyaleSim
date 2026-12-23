@@ -53,6 +53,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[29],
     CLIENT_17456_MEASURED[30],
     CLIENT_17456_MEASURED[31],
+    CLIENT_17456_MEASURED[32],
 ];
 
 /// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and those
@@ -117,7 +118,10 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     steps the native left (combat.TIMED_JUMP_ARRIVAL = client172612006_steps_on). The ledger keeps jump_ends and
 ///     rests_short until they are scored on recorded 16.635 battles. And a dead General's Spectrals go on his own tick, as
 ///     10 of 10 recorded deaths show (spawner.SPECTRALS_AFTER_GENERAL = client172612006_with_him; the ledger ships it, and
-///     on the 16.635 table it takes them on the next tick, as client16635_next_tick does).
+///     on the 16.635 table it takes them on the next tick, as client16635_next_tick does). And a Royal Ghost whose living
+///     target its Target phase takes away mid-attack (an Archer Queen's cape) counts its idle time from that tick, hiding on
+///     it + 40 where the engine's hid on + 41 (targeting.REHIDE_CANCEL_CLOCK = client172612006_from_cancel; one recorded
+///     cancel; the ledger keeps after_last_step).
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -126,7 +130,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it. Nor is
 /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: the ledger ships the 16.635 client's client16635_can_place_on_buildings
 /// since RoyaleSim 0.1.72, which acts on both 17.456 tables too, as recorded 17.456 battles show.
-pub const CLIENT_17456_MEASURED: [(&str, &str); 32] = [
+pub const CLIENT_17456_MEASURED: [(&str, &str); 33] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -159,6 +163,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 32] = [
     ("combat.TIMED_JUMP_KNOCK", "\"client172612006_jump_waits\""),
     ("combat.TIMED_JUMP_ARRIVAL", "\"client172612006_steps_on\""),
     ("spawner.SPECTRALS_AFTER_GENERAL", "\"client172612006_with_him\""),
+    ("targeting.REHIDE_CANCEL_CLOCK", "\"client172612006_from_cancel\""),
 ];
 
 /// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
@@ -239,6 +244,7 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[29],
     CLIENT_17456_MEASURED[30],
     CLIENT_17456_MEASURED[31],
+    CLIENT_17456_MEASURED[32],
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's

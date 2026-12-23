@@ -27,6 +27,8 @@
 //!   * `invisible_area_immune` -- spell.rs `impact` skips a unit invisible when idle: (4) goes red.
 //!   * `rehide_from_hit` -- client16402_idle_after_attack still counts from the hit: (7) goes red.
 //!   * `reattack_reveals_at_start` -- client16402_hit_reveal_idle_after_attack: a swing after a re-hide shows it: (8) goes red.
+//!   * `rehide_cancel_late` -- targeting.REHIDE_CANCEL_CLOCK = client172612006_from_cancel still counts from the tick after the
+//!     cancel: (9) goes red.
 //!
 //! (7) targeting.INVISIBILITY = client16402_idle_after_attack (client 16.402, parity r75, live13: 26 of 26 let-gos on the
 //! attack's end + 40): a second Skeleton held in the Ghost's reach after its first kill, killed in the Ghost's windup; the
@@ -37,13 +39,18 @@
 //! after a re-hide held between their start and their hit): the Ghost held still after its first hit until it hides again,
 //! then a red Skeleton held before it; the tower first holds it on its second hit + 1, where client16402_idle_after_attack
 //! holds it from its second swing's start.
+//!
+//! (9) targeting.REHIDE_CANCEL_CLOCK = client172612006_from_cancel (client 17.456, RoyaleSim 0.1.74, one recorded cancel): after
+//! the Ghost's first hit a red Archer Queen held 700 ahead of it; four ticks into the Ghost's attack on her she puts her cape
+//! on, and the Ghost's Target phase lets her go on C. The tower holds the Ghost through C + 39 and drops it on C + 40, where
+//! after_last_step (the ledger's) drops it on C + 41.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::entity::AttackPhase;
-use royalesim::state::{BattleState, Invisibility};
+use royalesim::state::{BattleState, Invisibility, RehideCancelClock};
 use royalesim::{EntityId, Team};
 
 fn at(p: (i32, i32)) -> Vec2 {
@@ -325,4 +332,90 @@ fn under_client16402_hit_reveal_the_tower_still_holds_the_ghost_40_ticks_past_it
     let (h, e, held) = lost_swing(Invisibility::Client16402HitRevealIdleAfterAttack);
     assert!(e > h + 5 && held.len() > e + 41, "the scene drifted: hit {h}, end {e}, run {}", held.len());
     assert!((e + 1..=e + 40).all(|k| held[k]) && !held[e + 41], "client16402_hit_reveal_idle_after_attack: the hold after its attack's end ({h}, {e}): {:?}", &held[e..]);
+}
+
+/// Under targeting.REHIDE_CANCEL_CLOCK = `arm` (targeting.INVISIBILITY the ledger's): the 46-tick scene; after the Ghost's first
+/// hit h a red Archer Queen held (topped up) 700 ahead of it; once the Ghost has attacked her 4 ticks running her cape is
+/// pressed (on the first tick her button takes it).
+/// Returns (C: the first tick after the press on which the Ghost no longer targets her, its attack phase on C, per tick
+/// whether the tower targets the Ghost).
+fn caped_swing(arm: RehideCancelClock) -> (usize, AttackPhase, Vec<bool>) {
+    let mut cfg = config();
+    cfg.calib.rehide_cancel_clock = arm;
+    let deck: Vec<String> =
+        ["ArcherQueen", "Knight", "Archers", "Musketeer", "Fireball", "Arrows", "Minions", "Zap"].iter().map(|c| c.to_string()).collect();
+    cfg.decks = [deck.clone(), deck];
+    let mut s = BattleState::try_new(0, cfg).expect("the decks load");
+    past_deploy_lockout(&mut s);
+    let tower = red_tower_near(&s, at((14500, 26000)));
+    s.scenario_spawn_now(Team::Red, "Skeleton", at((14500, 28500)), None).expect("spawn the Skeleton");
+    s.spawn_unit(Team::Blue, "Ghost", at((14500, 12000)), None).expect("play the Ghost");
+    let (mut h, mut queen, mut attacking): (Option<usize>, Option<(EntityId, Vec2)>, u32) = (None, None, 0);
+    let (mut pressed, mut cancel): (Option<usize>, Option<(usize, AttackPhase)>) = (None, None);
+    let mut holds = Vec::new();
+    for k in 0..600 {
+        if let Some((q, p)) = queen {
+            let full = s.entity(q).map(|e| e.max_hp);
+            if let Some(full) = full {
+                assert!(s.debug_set_pos(q, p) && s.debug_set_hp(q, full));
+            }
+        }
+        let ghost = s.entities().find(|v| v.card == "Ghost").map(|v| (v.id, v.max_hp));
+        if let Some((g, full)) = ghost {
+            assert!(s.debug_set_hp(g, full));
+        }
+        let red_hp: i64 = s.entities().filter(|v| v.team == Team::Red && v.card != "PrincessTower" && v.card != "KingTower").map(|v| v.hp as i64).sum();
+        s.tick();
+        let Some((g, gpos, phase, gt)) = s.entities().find(|v| v.card == "Ghost").map(|v| (v.id, v.pos, v.attack_phase, v.target)) else { break };
+        let red_after: i64 = s.entities().filter(|v| v.team == Team::Red && v.card != "PrincessTower" && v.card != "KingTower").map(|v| v.hp as i64).sum();
+        holds.push(s.entity(tower.0).and_then(|t| t.target) == Some(g));
+        if h.is_none() {
+            if red_after < red_hp {
+                h = Some(k);
+                let p = Vec2::new(gpos.x, gpos.y + 700 * K);
+                queen = Some((s.scenario_spawn_now(Team::Red, "ArcherQueen", p, None).expect("the Archer Queen"), p));
+            }
+            continue;
+        }
+        let q = queen.expect("the Archer Queen").0;
+        match (pressed, cancel) {
+            (None, _) => {
+                attacking = if gt == Some(q) && phase != AttackPhase::Idle { attacking + 1 } else { 0 };
+                // Pressed once the Ghost has attacked her 4 ticks running, or on the first tick after that her button takes it.
+                if attacking >= 4 {
+                    s.scenario_set_elixir_milli(Team::Red, 10_000);
+                    if s.press_ability_button(Team::Red, 0).is_ok() {
+                        pressed = Some(k);
+                    }
+                }
+            }
+            (Some(_), None) => {
+                if gt != Some(q) {
+                    cancel = Some((k, phase));
+                }
+            }
+            (Some(_), Some((c, _))) => {
+                if k > c + 45 {
+                    break;
+                }
+            }
+        }
+    }
+    let h = h.expect("the scene drifted: the Ghost never hit");
+    let (c, phase) = cancel.unwrap_or_else(|| panic!("the scene drifted: the Ghost kept the caped Queen (hit {h}, press {pressed:?})"));
+    (c, phase, holds)
+}
+
+/// (9) Plant: rehide_cancel_late.
+#[test]
+fn under_client172612006_from_cancel_a_ghost_whose_target_capes_hides_on_the_cancel_plus_40() {
+    let (c, phase, held) = caped_swing(RehideCancelClock::Client172612006FromCancel);
+    assert_eq!(phase, AttackPhase::Idle, "the scene drifted: the Ghost's attack went on past the cancel on {c}");
+    assert!(held.len() > c + 41, "the scene drifted: the run ended on {}", held.len());
+    assert!((c..=c + 39).all(|k| held[k]), "client172612006_from_cancel: the tower let the Ghost go before the cancel + 40 ({c}): {:?}", &held[c..]);
+    assert!(!held[c + 40], "client172612006_from_cancel: the tower held the Ghost on the cancel + 40 ({c})");
+    // NOT VACUOUS: the ledger's after_last_step holds it a tick longer.
+    let (c0, phase0, held0) = caped_swing(RehideCancelClock::AfterLastStep);
+    assert_eq!(phase0, AttackPhase::Idle, "the scene drifted under after_last_step: {c0}");
+    assert!(held0.len() > c0 + 41 && (c0..=c0 + 40).all(|k| held0[k]) && !held0[c0 + 41], "after_last_step: the tower's hold after the cancel ({c0}): {:?}", &held0[c0..]);
 }

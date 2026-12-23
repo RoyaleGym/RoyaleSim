@@ -16,6 +16,10 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   every recorded 17.456 battle (10 of 10 deaths), where they stood one tick longer before. The ledger ships the new arm
   `spawner.SPECTRALS_AFTER_GENERAL = "client172612006_with_him"`, and both 17.456 setups name it. On the 16.635 table it
   takes them on the tick after, as `client16635_next_tick` did, so those battles play as before.
+- On both 17.456 tables a Royal Ghost whose target is taken from it mid-attack (an Archer Queen putting her cape on) now
+  hides again 40 ticks after that tick, as in the recorded 17.456 battles, where it hid one tick later before. Both 17.456
+  setups name the new arm `targeting.REHIDE_CANCEL_CLOCK = "client172612006_from_cancel"`; the ledger keeps
+  `after_last_step`, so battles on the 16.635 table play as before.
 
 ## 0.1.73 (unreleased)
 

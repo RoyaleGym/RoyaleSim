@@ -1056,6 +1056,17 @@
       "promotion_rules": "Shipped with client 16.635's tables.",
       "engine": "state.rs `spawn_with` (Entities::attack_idle_from), read by target.rs `invisible_at`, selected by Calib::ghost_pair_hide; tests/evo_royal_ghost.rs (plant pair_hides_at_40)."
     },
+    "REHIDE_CANCEL_CLOCK": {
+      "value": "after_last_step",
+      "status": "measured",
+      "candidates": ["after_last_step", "client172612006_from_cancel"],
+      "confidence": "MEDIUM for client172612006_from_cancel on client 17.456 (2026-12-23, recorded 17.456 battles): 1 of 1 Royal Ghost whose attack its Target phase cancelled (its Archer Queen put her cape on mid-swing); its holder let it go on the cancel + 40, the engine's on + 41. The other recorded 17.456 Ghost whose holder let it go after its attack ended (a post-kill wait run out in its attack step) agrees with both arms, on its Idle tick + 40.",
+      "provenance": "client172612006_from_cancel: MEASURED on client 17.456. A Royal Ghost attacking an Archer Queen lost her on the tick her cape hid her; its state read Idle on that tick, and the Queen, which held the Ghost through her cape, let it go 40 ticks later, its 2000 ms idle time. A Ghost whose attack ended in its attack step (a post-kill wait run out, its progress 0) read Idle a tick after that step, and its holder let it go on that Idle tick + 40, as targeting.INVISIBILITY's client 16.402 census (26 of 26 on the attack's end + 40). Inference: the client counts the idle time from the tick its state leaves attacking; a cancel in the Target phase changes it at once, an attack step on the next tick. The reference engine starts the countdown on leaving the attacking state and counts it in each state visit.",
+      "meaning": "The tick an invisible-when-idle unit (the Royal Ghost) counts its idle time from when its Target phase takes its living target away mid-attack (the target turned untargetable, or it switched). after_last_step: from the tick after its last attack step, as an attack its attack step ends: it hides on the cancel + 41. client172612006_from_cancel: from the cancel's own tick: it hides on the cancel + 40. A swing that goes on (a switch in reach) counts from its next end either way; an attack its attack step ends is not this key's.",
+      "promotion_rules": "A client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.74. Score on recorded 16.635 battles before shipping it for client 16.635.",
+      "open": "One cancel. A Ghost that switches mid-attack to a target out of reach, and one whose target is killed with no post-kill wait, are unmeasured on 17.456.",
+      "engine": "state.rs phase_target_with (Entities::attack_idle_from, the decisions loop), read by target.rs `invisible_at`, selected by Calib::rehide_cancel_clock; tests/invisibility.rs (plant rehide_cancel_late). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
+    },
     "DOOMED_LIFETIME_TARGET": {
       "value": "client16635_lifetime_kept",
       "status": "measured",

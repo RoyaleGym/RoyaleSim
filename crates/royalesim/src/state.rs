@@ -819,6 +819,10 @@ pub struct Calib {
     /// ran.
     #[serde(default = "ghost_pair_hide_default")]
     pub ghost_pair_hide: GhostPairHide,
+    /// targeting.REHIDE_CANCEL_CLOCK (state.rs `phase_target_with`, target.rs `invisible_at`). Added after SNAPSHOT_FORMAT 20; the
+    /// default is the old arm, `AfterLastStep`, what a battle saved before it ran.
+    #[serde(default = "rehide_cancel_clock_default")]
+    pub rehide_cancel_clock: RehideCancelClock,
     /// status.RAGE_GHOST_LAPSE (state.rs `rage_ghost_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before
     /// it ran.
     #[serde(default = "rage_ghost_lapse_default")]
@@ -4706,6 +4710,10 @@ fn mirror_stagger_default() -> MirrorStagger {
 
 fn ghost_pair_hide_default() -> GhostPairHide {
     GhostPairHide::IdleFromBirth
+}
+
+fn rehide_cancel_clock_default() -> RehideCancelClock {
+    RehideCancelClock::AfterLastStep
 }
 
 fn rage_ghost_lapse_default() -> RageGhostLapse {
@@ -14078,6 +14086,21 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// targeting.REHIDE_CANCEL_CLOCK -- the tick an invisible-when-idle unit (the Royal Ghost) counts its idle time from when its
+    /// Target phase takes its living target away mid-attack: the target turned untargetable (an Archer Queen's cape) or the
+    /// unit switched (state.rs `phase_target_with`, Entities::attack_idle_from, target.rs `invisible_at`). An attack that ends
+    /// in its own attack step (a swing done, a post-kill wait run out) is not this key's.
+    RehideCancelClock {
+        /// The engine's to RoyaleSim 0.1.73: from the tick after its last attack step, as an attack that ends in its attack
+        /// step: it hides on the cancel + 41.
+        AfterLastStep = "after_last_step",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.74; one cancel): the cancel's own tick counts, so it hides on
+        /// the cancel + 40. Its state reads Idle on the cancel's tick, where an attack its attack step ends reads Idle a tick
+        /// after the step that ended it; the hide falls on that Idle tick + 40 both ways.
+        Client172612006FromCancel = "client172612006_from_cancel",
+    }
+);
+calib_enum!(
     /// formation.MIRROR_STAGGER -- whether the units of a Mirror's play deploy staggered (state.rs `formation_members_with`)
     MirrorStagger {
         /// The engine's: a Mirror's units deploy with the card's own stagger, as a play by hand.
@@ -16190,6 +16213,7 @@ impl Calib {
             soul_redraws: pick(&v, &["spells", "SOUL_REDRAWS", "value"], SoulRedraws::from_calibration_name)?,
             mirror_stagger: pick(&v, &["formation", "MIRROR_STAGGER", "value"], MirrorStagger::from_calibration_name)?,
             ghost_pair_hide: pick(&v, &["targeting", "GHOST_PAIR_HIDE", "value"], GhostPairHide::from_calibration_name)?,
+            rehide_cancel_clock: pick(&v, &["targeting", "REHIDE_CANCEL_CLOCK", "value"], RehideCancelClock::from_calibration_name)?,
             rage_ghost_lapse: pick(&v, &["status", "RAGE_GHOST_LAPSE", "value"], RageGhostLapse::from_calibration_name)?,
             wind_box: pick(&v, &["spells", "WIND_BOX", "value"], WindBox::from_calibration_name)?,
             evo_barrel_drop_tick: pick(&v, &["spawner", "EVO_BARREL_DROP_TICK", "value"], EvoBarrelDropTick::from_calibration_name)?,
@@ -28786,6 +28810,16 @@ impl BattleState {
         let siege_repicks = self.cfg.calib.siege_entry_pick == SiegeEntryPick::Client172612006AgainOnNewTarget;
         #[cfg(clash_plant = "siege_entry_kept")]
         let siege_repicks = false;
+        // targeting.REHIDE_CANCEL_CLOCK = client172612006_from_cancel: an invisible-when-idle unit whose living target this phase
+        // takes away mid-attack counts its idle time from this tick (below). Measured on client 17.456 (recorded battles,
+        // RoyaleSim 0.1.74): a Royal Ghost whose Archer Queen put her cape on read Idle on the tick it let her go, and the
+        // Queen holding it let it go 40 ticks later, where the engine's was 41. PLANT (tests/invisibility.rs)
+        // rehide_cancel_late: the new arm still counts from the tick after.
+        #[cfg(not(clash_plant = "rehide_cancel_late"))]
+        let rehide_from_cancel = self.cfg.calib.rehide_cancel_clock == RehideCancelClock::Client172612006FromCancel;
+        #[cfg(clash_plant = "rehide_cancel_late")]
+        let rehide_from_cancel = false;
+        let cancel_idle_from = self.tick.saturating_sub(1);
         // combat.ATTACK_SELECT_MOMENT and combat.FAR_SHOT_SELECT_MOMENT = client16635_start_hit_and_new_target: a Three Musketeers'
         // member, an Evo Archer and an Evo Inferno Dragon run their rows' starting-attack action again too (`select_attack`,
         // `stage_restart`).
@@ -29188,6 +29222,8 @@ impl BattleState {
             // the target this unit had AND STILL HAS: `None` once it is dead, which is the
             // distinction both rules below turn on.
             let was = e.target[i].filter(|t| e.is_alive(*t));
+            // targeting.REHIDE_CANCEL_CLOCK: the attack this decision may cancel, as it stood before it.
+            let attacking_before = e.attack_phase[i] != AttackPhase::Idle;
             // combat.LOAD_TIMER_TARGET_LOSS = client15535_stands_after_walk_loss: a unit losing, while it walks (its attack
             // idle), the target it held, dead or alive, holds its load timer from the next tick (entity.rs `load_hold` 1,
             // made 2 by its attack step on this tick); taking any target ends the hold.
@@ -29342,6 +29378,13 @@ impl BattleState {
             }
             if changed {
                 e.fired_at[i] = None;
+            }
+            // targeting.REHIDE_CANCEL_CLOCK = client172612006_from_cancel: a living target taken away mid-attack starts an
+            // invisible-when-idle unit's idle time on this tick: it hides on this tick + 40 (target.rs `invisible_at`, which
+            // counts from Entities::attack_idle_from + 1). A swing that goes on (a switch in reach) has its attack step on
+            // this tick write attack_idle_from again, as every step under way does (`phase_attack`).
+            if rehide_from_cancel && changed && was.is_some() && attacking_before && cards.get(e.card[i]).invisible_when_idle.is_some() {
+                e.attack_idle_from[i] = cancel_idle_from;
             }
             // The launch beyond reach has had its re-evaluation (target.rs `decide`).
             e.launched_beyond[i] = false;
@@ -55779,6 +55822,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    default the old arm, from_surface_tick), no new state. migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, status.BUFF_DEATH_SPAWN_KAMIKAZE (RoyaleSim 0.1.73): Calib gained buff_death_spawn_kamikaze (serde default the
 ///    old arm, spawns), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, targeting.REHIDE_CANCEL_CLOCK (RoyaleSim 0.1.74): Calib gained rehide_cancel_clock (serde default the old arm,
+///    after_last_step), no new state (the new arm writes Entities::attack_idle_from, which is saved and hashed already).
+///    migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.TIMED_JUMP_ARRIVAL (RoyaleSim 0.1.73): Calib gained timed_jump_arrival (serde default the old arm,
 ///    rests_short), no new state. migrate_v3 runs a migrated battle at the old arm. combat.TIMED_JUMP_KNOCK's new arm marks a
 ///    jump entered on a ladder with Entities::dash_paused beside DashState::Dashing, a pair no earlier battle holds.
@@ -57154,6 +57200,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("soul_redraws".into(), serde_json::to_value(soul_redraws_default()).map_err(|e| e.to_string())?);
     sh.insert("mirror_stagger".into(), serde_json::to_value(mirror_stagger_default()).map_err(|e| e.to_string())?);
     sh.insert("ghost_pair_hide".into(), serde_json::to_value(ghost_pair_hide_default()).map_err(|e| e.to_string())?);
+    // targeting.REHIDE_CANCEL_CLOCK: a format-3 battle ran its old arm.
+    sh.insert("rehide_cancel_clock".into(), serde_json::to_value(rehide_cancel_clock_default()).map_err(|e| e.to_string())?);
     sh.insert("rage_ghost_lapse".into(), serde_json::to_value(rage_ghost_lapse_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
     sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);
