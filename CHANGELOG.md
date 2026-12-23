@@ -3,6 +3,16 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.74 (unreleased)
+
+- `client_arms("17.456")` and `client_arms("17.456-20261207")` name two more arms measured on the 17.456 client's recorded
+  battles, so a Mega Knight jump on those tables plays as the client does: a knockback in flight no longer ends the jump,
+  whose blow and end come one tick later for each pushed tick, and after the push he flies straight at his target while it
+  is out of reach and stands while it is in reach; a jump whose blow has landed ends on its time, and a stand whose count
+  runs out during a push jumps there (`combat.TIMED_JUMP_KNOCK = "client172612006_jump_waits"`); a jump that arrives a
+  native short of its goal before its blow's tick steps onto it (`combat.TIMED_JUMP_ARRIVAL = "client172612006_steps_on"`).
+  The ledger keeps `jump_ends` and `rests_short`, so battles on the 16.635 table play as before.
+
 ## 0.1.73 (unreleased)
 
 - `state_json(extra=True)` says far more. `docs/api.md` describes every value; without `extra` the rows are byte for byte

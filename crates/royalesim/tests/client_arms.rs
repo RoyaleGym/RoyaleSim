@@ -10,7 +10,7 @@
 //!   5. "17.456-20261207", exactly, selects the table of that client's Season 90 content (2026-12-07), per_pulse and the
 //!      same arms, ahead of the "17.456" branch, which keeps its own table for "17.456" and every
 //!      "17.456.<digits>" build; every error that lists the known clients names it;
-//!   6. THE ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.69, 0.1.71 and 0.1.72): a battle built from either 17.456
+//!   6. THE ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.69 to 0.1.74): a battle built from either 17.456
 //!      client's overrides runs every one (combat.LOST_TARGET_SHOT = client172612006_kept_point,
 //!      combat.STRAIGHT_SHOT_RANGE_END = client172612006_spark_aim_tested, spells.BARRAGE_LANDING_PHASE =
 //!      client172612006_newborn_unseen, spawner.SCHEDULED_UNIT_FIRST_UPDATE = client172612006_start_of_tick,
@@ -45,13 +45,13 @@ use royalesim::state::{
     LevelSetHealOrder, LevelSetPhase, LifeStateAimFilter, LifeStateAimOnHold, LineSideMargin, LostTargetShot, NewbornFirstTarget,
     ProjectileHoldScope, ReplanDropSegment, RetargetWaitWhileHeld, ScheduledUnitFirstUpdate, SiegeEntryPick, SightClipBehind,
     SpawnPathfindSurfaceAvoidance, SpawnPathfindSurfaceFacing, SpawnedFirstStep, SpellAsDeployNoDeployCells, SpinGuardStart,
-    SquadMemberCast, StraightShotRangeEnd, StunnedDasherAvoidance, SubTickDelayRounding,
-    SurgeEndWithoutRecovery, TimedJumpKnock, TroopSplashBuildingReach, WarpReturnFree, WarpReturnStart, WarpWalkStep,
+    SquadMemberCast, StraightShotRangeEnd, StunnedDasherAvoidance, SubTickDelayRounding, SurgeEndWithoutRecovery, TimedJumpArrival,
+    TimedJumpKnock, TroopSplashBuildingReach, WarpReturnFree, WarpReturnStart, WarpWalkStep,
 };
 
 /// The keys measured on client 17.456 and the arms its overrides select, written out here (not read from
 /// client_arms.rs) so a change to the list is a change to this test.
-const MEASURED: [(&str, &str); 29] = [
+const MEASURED: [(&str, &str); 31] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -81,6 +81,8 @@ const MEASURED: [(&str, &str); 29] = [
     ("movement.SPAWN_PATHFIND_SURFACE_FACING", "\"client172612006_faces_forward\""),
     ("collision.STUNNED_DASHER_AVOIDANCE", "\"client172612006_scans_from_second_held_tick\""),
     ("movement.PUSHED_JUMP_GOAL", "\"client172612006_landing_cell\""),
+    ("combat.TIMED_JUMP_KNOCK", "\"client172612006_jump_waits\""),
+    ("combat.TIMED_JUMP_ARRIVAL", "\"client172612006_steps_on\""),
 ];
 
 /// The heroes' keys measured on client 17.456 (RoyaleSim 0.1.72), each with its arm, written out here for the same reason.
@@ -103,9 +105,11 @@ const HEROES: [(&str, &str); 16] = [
     ("combat.SPIN_GUARD_START", "\"client172612006_on_pick\""),
 ];
 
-/// The keys of both lists the ledger ships at another value (RoyaleSim 0.1.73), and that value: read another way on recorded
-/// 16.635 battles, or met by no 16.635 card.
-const LEDGER_KEEPS: [(&str, &str); 13] = [
+/// The keys of both lists the ledger ships at another value (RoyaleSim 0.1.73 and 0.1.74), and that value: read another way on
+/// recorded 16.635 battles, not yet scored on them, or met by no 16.635 card.
+const LEDGER_KEEPS: [(&str, &str); 15] = [
+    ("combat.TIMED_JUMP_KNOCK", "jump_ends"),
+    ("combat.TIMED_JUMP_ARRIVAL", "rests_short"),
     ("movement.SPAWN_PATHFIND_SURFACE_AVOIDANCE", "from_surface_tick"),
     ("movement.SPAWN_PATHFIND_SURFACE_FACING", "kept"),
     ("collision.STUNNED_DASHER_AVOIDANCE", "masked"),
@@ -247,8 +251,9 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships
         assert_eq!(calib.spawn_pathfind_surface_avoidance, SpawnPathfindSurfaceAvoidance::Client172612006FromSurfacePlus2, "{name}");
         assert_eq!(calib.spawn_pathfind_surface_facing, SpawnPathfindSurfaceFacing::Client172612006FacesForward, "{name}");
         assert_eq!(calib.stunned_dasher_avoidance, StunnedDasherAvoidance::Client172612006ScansFromSecondHeldTick, "{name}");
-        // Not yet: the arm is wrong for a push that finds the Mega Knight landed, or still winding up.
-        assert_eq!(calib.timed_jump_knock, TimedJumpKnock::JumpEnds, "{name}");
+        // RoyaleSim 0.1.74: the Mega Knight's jump under a knockback, and its last native.
+        assert_eq!(calib.timed_jump_knock, TimedJumpKnock::Client172612006JumpWaits, "{name}");
+        assert_eq!(calib.timed_jump_arrival, TimedJumpArrival::Client172612006StepsOn, "{name}");
         // The bomb's lag is no arm: the ledger ships the client's one_update, and no override names it.
         assert_eq!(calib.barrage_drop_lag, BarrageDropLag::OneUpdate, "{name}");
         assert!(!o.contains_key("spells.BARRAGE_DROP_LAG"), "{name}: {o:?}");
@@ -297,6 +302,9 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships
         assert_eq!(calib.creation_knock_body, CreationKnockBody::Client172612006KnockedPoint);
         assert_eq!(calib.warp_return_start, WarpReturnStart::Client16402NextTick);
         assert_eq!(calib.spin_guard_start, SpinGuardStart::Client172612006OnPick);
+        // Not yet scored on recorded 16.635 battles: the ledger keeps the older values (RoyaleSim 0.1.74).
+        assert_eq!(calib.timed_jump_knock, TimedJumpKnock::JumpEnds);
+        assert_eq!(calib.timed_jump_arrival, TimedJumpArrival::RestsShort);
         // Shipped since RoyaleSim 0.1.71: the 17.456 client's lag, which only its 17.456.261210 content reads.
         assert_eq!(calib.barrage_drop_lag, BarrageDropLag::OneUpdate);
     }

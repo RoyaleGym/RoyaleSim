@@ -4,7 +4,7 @@ WHAT THIS PINS. The engine models client 16.635: `royalesim.client_arms("16.635"
 The older clients' own mechanics were removed in RoyaleSim 0.1.62, so asking for "15.535.29" or "16.402" is a
 ValueError naming that release, and an unknown client is a ValueError naming the known one. "17.456-20261207" (exactly)
 selects the table of the 17.456 client's Season 90 content (2026-12-07) with per_pulse; "17.456" keeps its own table.
-Both 17.456 setups also run the arms measured on that client's battles (RoyaleSim 0.1.69, 0.1.71 and 0.1.72; MEASURED
+Both 17.456 setups also run the arms measured on that client's battles (RoyaleSim 0.1.69 to 0.1.74; MEASURED
 below), and a battle builds under each; "16.635" stays {}, the ledger's own arms.
 spells.BARRAGE_DROP_LAG, measured on the same client, is no arm: the ledger ships its one_update since 0.1.71.
 
@@ -82,6 +82,8 @@ MEASURED = {"combat.LOST_TARGET_SHOT": '"client172612006_kept_point"',
             "movement.SPAWN_PATHFIND_SURFACE_FACING": '"client172612006_faces_forward"',
             "collision.STUNNED_DASHER_AVOIDANCE": '"client172612006_scans_from_second_held_tick"',
             "movement.PUSHED_JUMP_GOAL": '"client172612006_landing_cell"',
+            "combat.TIMED_JUMP_KNOCK": '"client172612006_jump_waits"',
+            "combat.TIMED_JUMP_ARRIVAL": '"client172612006_steps_on"',
             "status.HIT_STUN_PRESS_START": '"client172612006_before_the_hold"',
             "combat.SPIN_GUARD_START": '"client172612006_on_pick"'}
 
@@ -107,7 +109,7 @@ def test_an_unknown_client_names_the_20261207_key(bad):
                                              ("17.456-20261207", "cards-172612006-20261207.3")])
 def test_a_battle_builds_and_plays_under_each_17456_setup_with_its_measured_arms(name, table):
     over = royalesim.client_arms(name)
-    assert len(MEASURED) == 45
+    assert len(MEASURED) == 47
     assert all(over.get(k) == v for k, v in MEASURED.items())
     b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over)
     assert b.card_table() == table

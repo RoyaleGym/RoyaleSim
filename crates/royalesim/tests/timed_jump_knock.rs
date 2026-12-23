@@ -16,18 +16,21 @@
 //!   3. pushed after the blow, his dash state ends on the tick an unpushed one's does;
 //!   4. pushed over the tick D his stand is due, his dash state begins on D, his flight on the ladder's last tick, and the blow
 //!      comes 16 ticks after that;
-//!   5. the arms read by their ledger names; the shipped value is jump_ends.
+//!   5. the arms read by their ledger names; the shipped value is jump_ends;
+//!   6. both 17.456 setups run jump_waits and steps_on (RoyaleSim 0.1.74), and under the 17.456 setup's own calibration,
+//!      untouched, a knocked jump's blow comes on D + 16 + n.
 //!
 //! PLANT (`RUSTFLAGS='--cfg clash_plant="timed_jump_knock_ends"' CARGO_TARGET_DIR=target/plant cargo test --test
 //! timed_jump_knock`): the new arm still ends the jump: (1) goes red. timed_jump_landed_waits: a landed jump waits for the push:
-//! (3) goes red. timed_jump_enters_after_knock: the jump starts after the ladder: (4) goes red.
+//! (3) goes red. timed_jump_enters_after_knock: the jump starts after the ladder: (4) goes red. client17456_measured_arms_dropped
+//! (client_arms.rs `client_overrides`): the 17.456 setups run the ledger's jump_ends: (6) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::card::{CardDb, CardSource};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, DashStandKnock, TimedJumpKnock};
+use royalesim::state::{BattleConfig, BattleState, Calib, DashStandKnock, TimedJumpArrival, TimedJumpKnock};
 use royalesim::Team;
 
 const NEW: TimedJumpKnock = TimedJumpKnock::Client172612006JumpWaits;
@@ -61,6 +64,11 @@ fn run(db: &CardDb, arm: TimedJumpKnock, cast: Option<(usize, Vec2)>) -> Vec<Row
     let mut calib = calib_17456();
     calib.timed_jump_knock = arm;
     calib.dash_stand_knock = DashStandKnock::Client172612006CountRuns;
+    run_with(db, calib, cast)
+}
+
+/// The scene's rows under `calib` as given.
+fn run_with(db: &CardDb, calib: Calib, cast: Option<(usize, Vec2)>) -> Vec<Row> {
     let mut cfg = BattleConfig::with_cards(db.clone());
     cfg.set_calib(calib);
     let mut s = BattleState::new(0, cfg);
@@ -214,4 +222,29 @@ fn the_arms_read_by_their_ledger_names() {
     assert_eq!(TimedJumpKnock::from_calibration_name("client172612006_jump_waits"), Some(NEW));
     assert_eq!(TimedJumpKnock::from_calibration_name("jump_ends"), Some(OLD));
     assert_eq!(Calib::shipped().timed_jump_knock, OLD);
+}
+
+/// (6) Plant: client17456_measured_arms_dropped.
+#[test]
+fn both_17456_setups_run_the_waiting_jump() {
+    for (name, c) in [("17.456", calib_17456()), ("17.456-20261207", calib_17456_20261207())] {
+        assert_eq!(c.timed_jump_knock, NEW, "{name}");
+        assert_eq!(c.timed_jump_arrival, TimedJumpArrival::Client172612006StepsOn, "{name}");
+    }
+    let db = table();
+    let (d, from, loss) = free_jump(&db);
+    // ahead of him on his way, as in (1)
+    let tap = Vec2::new(from.x, from.y + 2500 * K);
+    let mut seen = 0;
+    for cast in 0..d + 16 {
+        let r = run_with(&db, calib_17456(), Some((cast, tap)));
+        let Some(a) = r.iter().position(|x| x.push) else { continue };
+        let n = r[a..].iter().take_while(|x| x.push).count();
+        if a > d && a + 1 < d + 16 {
+            seen += 1;
+            let blow = (d..r.len()).find(|&t| r[t].lost >= loss - 50);
+            assert_eq!(blow, Some(d + 16 + n), "the 17.456 setup: pushed {}..={}, jumped {d}", a + 1, a + n);
+        }
+    }
+    assert!(seen >= 3, "the scene drifted: {seen} knocked jumps");
 }
