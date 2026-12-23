@@ -13825,6 +13825,13 @@ calib_enum!(
         /// group's earlier hits of the tick earned. Client 15.535.29: 6 of 6 hits on a group of 8 with a member dying on
         /// the same tick made no copy.
         Client15535AtHit = "client15535_at_hit",
+        /// Under spawner.EVO_COPY_TICK = client16402_next_tick, the room is read again at the end of the hit's tick, after
+        /// its Reap: the members alive then (a member that died on the hit's tick no longer counts, one that dies on the
+        /// copy's tick still does) plus the copies of the tick's earlier hits that have room, in their hitters' creation
+        /// order; the copy's tick makes it if it had room then. On the hit's own tick (the older copy tick) it plays as
+        /// client15535_at_hit. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.74): the 10 hits of 161 on which
+        /// the readings differ, 10 of 10 (7 against client15535_at_hit, 3 against after_reap).
+        Client172612006AfterHitTick = "client172612006_after_hit_tick",
     }
 );
 calib_enum!(
@@ -22408,8 +22415,14 @@ impl BattleState {
             // 15.535.29: a hit on a group of 8 on the tick one of its members died made no copy, 6 of 6 (sp-esk-bank-5500-s0
             // t937, sp-il-8b9b t1521, t1615 and t1661, sp-m4-towerhit-s0 t1330 and t1390), where the count here, after the
             // tick's deaths, makes one.
+            // spawner.EVO_COPY_COUNT = client172612006_after_hit_tick: the room was read again at the end of the hit's tick
+            // (below), and that reading stands on the copy's tick.
             #[cfg(not(clash_plant = "evo_copy_counted_after_reap"))]
-            let full = if self.cfg.calib.evo_copy_count == EvoCopyCount::Client15535AtHit { !c.room } else { alive >= d.group_max };
+            let full = if matches!(self.cfg.calib.evo_copy_count, EvoCopyCount::Client15535AtHit | EvoCopyCount::Client172612006AfterHitTick) {
+                !c.room
+            } else {
+                alive >= d.group_max
+            };
             #[cfg(clash_plant = "evo_copy_counted_after_reap")]
             let full = alive >= d.group_max; // PLANT (regression): the new arm still counts the group after the tick's deaths.
             if full {
@@ -22432,6 +22445,38 @@ impl BattleState {
             self.on_deployed(j);
             self.evo.members.push((id, c.group));
             fresh.push(j);
+        }
+        // spawner.EVO_COPY_COUNT = client172612006_after_hit_tick, under next_tick: the room of this tick's hits' copies
+        // (now `EvoBoard::copies_due`, in their hitters' creation order) read again from the group as it stands after this
+        // tick's Reap: the dead of this tick despawned, the copies just made in. A member that dies on the copy's tick
+        // still counts then, as the copy's tick keeps this reading. Measured on client 17.456 (recorded battles): on 7 hits
+        // a group of 8 took on the tick one of its members died, a copy came on the hit + 1 (the reading at the hit made
+        // none), and on 3 hits on a group of 8 whose member died on the hit + 1 none came (the count after that tick's
+        // deaths made one). In the reference engine a dead unit stays in the chain until it is released at its tick's end,
+        // and the copy's spawner counts the chain on the next tick. A copy whose hitter is gone already (alive_required) is
+        // never made, so it takes no room (inference). PLANT (regression) evo_copy_room_at_hit_on_17456: the new arm keeps
+        // the room read at the hit.
+        #[cfg(not(clash_plant = "evo_copy_room_at_hit_on_17456"))]
+        if next_tick && self.cfg.calib.evo_copy_count == EvoCopyCount::Client172612006AfterHitTick && !self.evo.copies_due.is_empty() {
+            let mut due = std::mem::take(&mut self.evo.copies_due);
+            let mut earned: Vec<(u32, i32)> = Vec::new();
+            for c in due.iter_mut() {
+                let Some(d) = self.cfg.cards.get(c.card).evo.as_ref().and_then(|v| v.duplication) else { continue };
+                if d.alive_required && !self.ents.is_alive(c.hitter) {
+                    c.room = false;
+                    continue;
+                }
+                let alive = self.evo.members.iter().filter(|(m, g)| *g == c.group && self.ents.is_alive(*m)).count() as i32;
+                let before = earned.iter().find(|r| r.0 == c.group).map_or(0, |r| r.1);
+                c.room = alive + before < d.group_max;
+                if c.room {
+                    match earned.iter_mut().find(|r| r.0 == c.group) {
+                        Some(r) => r.1 += 1,
+                        None => earned.push((c.group, 1)),
+                    }
+                }
+            }
+            self.evo.copies_due = due;
         }
         // Its whole first update now, the tick's copies together; a target alone where no first update runs.
         if !fresh.is_empty() {

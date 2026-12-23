@@ -28,6 +28,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   her x kept, as in the recorded 17.456 battles, where she was left on the water before. Both 17.456 setups name the arm
   `status.WARP_BACK_LANDING = "client16402_nearest_bank_half_row"`; the ledger keeps `nominal_point`, so battles on the
   16.635 table play as before.
+- On both 17.456 tables an Evo Skeletons group's room for a copy is now read at the end of the hit's tick: a member that
+  died on that tick no longer counts, and one that dies on the copy's tick still does, as in the recorded 17.456 battles
+  (10 of 10 hits where the readings differ), where a full group with a member dying on the hit's tick made no copy before.
+  Both 17.456 setups name the new arm `spawner.EVO_COPY_COUNT = "client172612006_after_hit_tick"`; the ledger keeps
+  `client15535_at_hit`, so battles on the 16.635 table play as before.
 
 ## 0.1.73 (unreleased)
 
