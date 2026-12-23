@@ -443,6 +443,7 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "combat.TIMED_JUMP_ARRIVAL": "client172612006_steps_on",
     "spawner.SPECTRALS_AFTER_GENERAL": "client172612006_with_him",
     "targeting.REHIDE_CANCEL_CLOCK": "client172612006_from_cancel",
+    "status.BUFF_DEATH_SPAWN_KAMIKAZE": "client16635_deleted_at_hit",
     "status.HIT_STUN_PRESS_START": "client172612006_before_the_hold",
     "combat.SPIN_GUARD_START": "client172612006_on_pick",
 }.items()}

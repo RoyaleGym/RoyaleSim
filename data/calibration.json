@@ -6811,12 +6811,12 @@
       "value": "spawns",
       "status": "measured",
       "candidates": ["spawns", "client16635_deleted_at_hit"],
-      "confidence": "HIGH for client16635_deleted_at_hit (parity r132, 2026-12-16): the reference engine states it for client 16.635, and the 2 cursed spirits recorded on client 17.456 that ended by their own hit left no goblin.",
+      "confidence": "HIGH for client16635_deleted_at_hit (parity r132, 2026-12-16): the reference engine states it for client 16.635, and the 2 cursed spirits recorded on client 17.456 that ended by their own hit left no goblin. HIGH for client16635_deleted_at_hit on client 17.456 (2026-12-23, recorded 17.456 battles): 5 of 5 spirits under an enemy Goblin Curse that ended by their own hit (4 Electro Spirits and an Ice Spirit, in 2 battles) left no goblin; 20 of 20 units that died under a curse any other way left one.",
       "provenance": "client16635_deleted_at_hit: the reference engine (crforge 1f4243c4, CharacterEntity.hitEnded and BuffComponent.deleteDeathSpawns): at the end of a Kamikaze row's hit, landed or not, every buff instance whose row has a DeathSpawnCount is deleted, then the unit kills itself; a row with a KamikazeTime deletes none. Client 17.456: two Electro Spirits (hp 33, and 229 of 286) that jumped under an enemy Goblin Curse left no goblin; 20 of 20 units that died there any other way left one.",
       "meaning": "Whether a Kamikaze unit that ends by its own hit leaves the units of the buffs it carries (the Goblin Curse's goblin, the Mother Witch's hog). spawns: it does. client16635_deleted_at_hit: it does not, and a buff that would have suppressed its own death spawn no longer does; killed by anything else first, it leaves them.",
-      "promotion_rules": "Score on recorded 16.635 battles before shipping it for client 16.635.",
+      "promotion_rules": "A client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.74. Score on recorded 16.635 battles before shipping it for client 16.635.",
       "open": "A curse that lands on it after its hit on the same tick. A cursed Wall Breaker and a hog-cursed spirit are not recorded on client 17.456.",
-      "engine": "state.rs phase_attack_for (the kamikaze) and phase_reap (the buff death spawn loop; Scratch::curse_spent), selected by Calib::buff_death_spawn_kamikaze; tests/buff_death_spawn_kamikaze.rs"
+      "engine": "state.rs phase_attack_for (the kamikaze) and phase_reap (the buff death spawn loop; Scratch::curse_spent), selected by Calib::buff_death_spawn_kamikaze; tests/buff_death_spawn_kamikaze.rs (plant kamikaze_keeps_curse). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
     },
     "BUFF_DEATH_SPAWN_FIRST_UPDATE": {
       "value": "client16635_parent_blocker_always",

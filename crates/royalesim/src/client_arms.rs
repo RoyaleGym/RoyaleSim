@@ -54,14 +54,15 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[30],
     CLIENT_17456_MEASURED[31],
     CLIENT_17456_MEASURED[32],
+    CLIENT_17456_MEASURED[33],
 ];
 
 /// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and those
 /// that read the table act on a table of the 17.456 client (state.rs `CardTable::is_client_17456`) or of client 16.635 and
 /// newer (`CardTable::follows_client_16635`). Client 16.635's battles read most of them too, and the ledger ships those
 /// itself: combat.STRAIGHT_SHOT_RANGE_END's since RoyaleSim 0.1.72, and since 0.1.73 every other one of this list except
-/// actions.SUB_TICK_DELAY_ROUNDING's, status.LEVEL_SET_HEAL_ORDER's, the movement update's four and the Mega Knight's two
-/// (0.1.74); since 0.1.74 it ships spawner.SPECTRALS_AFTER_GENERAL's too, whose arm plays the 16.635 client's next tick on
+/// actions.SUB_TICK_DELAY_ROUNDING's, status.LEVEL_SET_HEAL_ORDER's, the movement update's four and those of 0.1.74;
+/// since 0.1.74 it ships spawner.SPECTRALS_AFTER_GENERAL's too, whose arm plays the 16.635 client's next tick on
 /// the 16.635 table. Those entries name the shipped value and stay listed, so the 17.456 setups' overrides do not change.
 ///   - RoyaleSim 0.1.69, scored together by override on six recorded 17.456 battles (within 250 0.9523 -> 0.9541, hp
 ///     exact 0.9690 -> 0.9721, two battles' first divergence later and none earlier): a Firecracker's swing outlives the
@@ -121,7 +122,10 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     on the 16.635 table it takes them on the next tick, as client16635_next_tick does). And a Royal Ghost whose living
 ///     target its Target phase takes away mid-attack (an Archer Queen's cape) counts its idle time from that tick, hiding on
 ///     it + 40 where the engine's hid on + 41 (targeting.REHIDE_CANCEL_CLOCK = client172612006_from_cancel; one recorded
-///     cancel; the ledger keeps after_last_step).
+///     cancel; the ledger keeps after_last_step). And a Kamikaze unit (a spirit) that ends by its own hit under a Goblin
+///     Curse leaves no goblin, as 5 of 5 recorded cursed spirits did, where 20 of 20 units killed there any other way left
+///     one (status.BUFF_DEATH_SPAWN_KAMIKAZE = client16635_deleted_at_hit; the ledger keeps spawns until it is scored on
+///     recorded 16.635 battles).
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -130,7 +134,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it. Nor is
 /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: the ledger ships the 16.635 client's client16635_can_place_on_buildings
 /// since RoyaleSim 0.1.72, which acts on both 17.456 tables too, as recorded 17.456 battles show.
-pub const CLIENT_17456_MEASURED: [(&str, &str); 33] = [
+pub const CLIENT_17456_MEASURED: [(&str, &str); 34] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -164,6 +168,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 33] = [
     ("combat.TIMED_JUMP_ARRIVAL", "\"client172612006_steps_on\""),
     ("spawner.SPECTRALS_AFTER_GENERAL", "\"client172612006_with_him\""),
     ("targeting.REHIDE_CANCEL_CLOCK", "\"client172612006_from_cancel\""),
+    ("status.BUFF_DEATH_SPAWN_KAMIKAZE", "\"client16635_deleted_at_hit\""),
 ];
 
 /// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
@@ -245,6 +250,7 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[30],
     CLIENT_17456_MEASURED[31],
     CLIENT_17456_MEASURED[32],
+    CLIENT_17456_MEASURED[33],
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's

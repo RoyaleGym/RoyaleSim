@@ -20,6 +20,10 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   hides again 40 ticks after that tick, as in the recorded 17.456 battles, where it hid one tick later before. Both 17.456
   setups name the new arm `targeting.REHIDE_CANCEL_CLOCK = "client172612006_from_cancel"`; the ledger keeps
   `after_last_step`, so battles on the 16.635 table play as before.
+- On both 17.456 tables a spirit (a Kamikaze unit) that ends by its own hit while under an enemy Goblin Curse now leaves
+  no goblin, as in the recorded 17.456 battles (5 of 5 such spirits; a unit killed under the curse any other way still
+  leaves one). Both 17.456 setups name the arm `status.BUFF_DEATH_SPAWN_KAMIKAZE = "client16635_deleted_at_hit"`; the
+  ledger keeps `spawns`, so battles on the 16.635 table play as before.
 
 ## 0.1.73 (unreleased)
 

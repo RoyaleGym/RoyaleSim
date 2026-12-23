@@ -8,10 +8,13 @@
 //! WHAT IS PINNED:
 //!   1. ending by its own hit it leaves no goblin under client16635_deleted_at_hit, one under spawns;
 //!   2. killed on the same road under the curse it leaves one under both arms;
-//!   3. the arms read by their ledger names; the shipped value is spawns.
+//!   3. the arms read by their ledger names; the shipped value is spawns;
+//!   4. both 17.456 setups run client16635_deleted_at_hit (RoyaleSim 0.1.74: 5 of 5 recorded cursed spirits), and under the
+//!      17.456 setup's own calibration, untouched, a cursed spirit that ends by its own hit leaves no goblin.
 //!
 //! PLANT (`RUSTFLAGS='--cfg clash_plant="kamikaze_keeps_curse"' CARGO_TARGET_DIR=target/plant cargo test --test
-//! buff_death_spawn_kamikaze`): the new arm leaves the curse on it: (1) goes red.
+//! buff_death_spawn_kamikaze`): the new arm leaves the curse on it: (1) and (4) go red. client17456_measured_arms_dropped
+//! (client_arms.rs `client_overrides`): the 17.456 setups run the ledger's spawns: (4) goes red.
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -28,7 +31,13 @@ const OLD: BuffDeathSpawnKamikaze = BuffDeathSpawnKamikaze::Spawns;
 fn goblins(arm: BuffDeathSpawnKamikaze, who: &str, kill: Option<u32>) -> usize {
     let mut calib = calib_17456();
     calib.buff_death_spawn_kamikaze = arm;
-    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table"));
+    goblins_under(calib, who, kill)
+}
+
+/// As `goblins`, under `calib` as given, on its own table.
+fn goblins_under(calib: Calib, who: &str, kill: Option<u32>) -> usize {
+    assert!(matches!(calib.card_table, CardTable::Client172612006 | CardTable::Client172612006Dec07), "{:?}", calib.card_table);
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(calib.card_table).expect("the 17.456 table"));
     cfg.set_calib(calib);
     let mut s = BattleState::new(0, cfg);
     let at = |x: i32, y: i32| Vec2::new(x * K, y * K);
@@ -80,4 +89,14 @@ fn the_arms_read_by_their_ledger_names() {
     assert_eq!(BuffDeathSpawnKamikaze::from_calibration_name("client16635_deleted_at_hit"), Some(NEW));
     assert_eq!(BuffDeathSpawnKamikaze::from_calibration_name("spawns"), Some(OLD));
     assert_eq!(Calib::shipped().buff_death_spawn_kamikaze, OLD);
+}
+
+/// (4) Plants: kamikaze_keeps_curse, client17456_measured_arms_dropped.
+#[test]
+fn both_17456_setups_take_the_curse_off_a_spirit_that_ends_by_its_own_hit() {
+    for (name, c) in [("17.456", calib_17456()), ("17.456-20261207", calib_17456_20261207())] {
+        assert_eq!(c.buff_death_spawn_kamikaze, NEW, "{name}");
+        assert_eq!(goblins_under(c.clone(), "FireSpirits", None), 0, "{name}: ending by its own hit");
+        assert_eq!(goblins_under(c, "FireSpirits", Some(8)), 1, "{name}: killed on its way");
+    }
 }
