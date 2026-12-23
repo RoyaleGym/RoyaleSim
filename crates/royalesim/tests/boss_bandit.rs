@@ -8,7 +8,11 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! boss_bandit`): warp_back_never, champion_charges_unread, early_trigger_late, press_during_dash, warp_cloak_on_trigger
 //! (`under_client16402_trigger_plus_1_her_holder_lets_her_go_a_tick_later` red), cloak_holders_drop_now
-//! (`under_client16402_holders_drop_plus_1_her_holder_lets_her_go_a_tick_later` red).
+//! (`under_client16402_holders_drop_plus_1_her_holder_lets_her_go_a_tick_later` red), warp_lands_on_water
+//! (`under_client16402_nearest_bank_half_row_her_warp_onto_the_river_lands_on_the_bank` and
+//! `both_17456_setups_land_her_warp_onto_the_river_on_the_bank` red), client17456_measured_arms_dropped (client_arms.rs
+//! `client_overrides`: the 17.456 setups run the ledger's nominal_point;
+//! `both_17456_setups_land_her_warp_onto_the_river_on_the_bank` red).
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -213,6 +217,11 @@ fn under_client16402_holders_drop_plus_1_her_holder_lets_her_go_a_tick_later() {
 fn warped_to(landing: royalesim::state::WarpBackLanding, me: (i32, i32)) -> (i32, i32) {
     let mut cfg = config();
     cfg.calib.warp_back_landing = landing;
+    warped_under(cfg, me)
+}
+
+/// As `warped_to`, on `cfg` as given (its cards and its calibration).
+fn warped_under(mut cfg: royalesim::state::BattleConfig, me: (i32, i32)) -> (i32, i32) {
     cfg.decks = [DECK.iter().map(|s| s.to_string()).collect(), DECK.iter().map(|s| s.to_string()).collect()];
     cfg.card_level = [11, 11];
     cfg.tower_level = [11, 11];
@@ -256,6 +265,23 @@ fn under_client16402_nearest_bank_half_row_her_warp_onto_the_river_lands_on_the_
     assert!((15000..17000).contains(&old.1), "nominal_point (the vacuity check): she is not on the river ({old:?})");
     let new = warped_to(W::Client16402NearestBankHalfRow, (9000, 22200));
     assert_eq!(new, (old.0, 17250), "client16402_nearest_bank_half_row: not on the nearer bank's half-row centre");
+}
+
+/// status.WARP_BACK_LANDING = client16402_nearest_bank_half_row, run by both 17.456 setups (RoyaleSim 0.1.74: the one
+/// recorded 17.456 warp onto the river stood on (x, 17250), x kept, where nominal_point left her 6,000 back on the water):
+/// on either 17.456 table, under its setup's own calibration untouched, her warp from y 22200 lands on (x, 17250). Plants:
+/// warp_lands_on_water, client17456_measured_arms_dropped.
+#[test]
+fn both_17456_setups_land_her_warp_onto_the_river_on_the_bank() {
+    use royalesim::card::CardDb;
+    use royalesim::state::{BattleConfig, WarpBackLanding as W};
+    for (name, c) in [("17.456", calib_17456()), ("17.456-20261207", calib_17456_20261207())] {
+        assert_eq!(c.warp_back_landing, W::Client16402NearestBankHalfRow, "{name}");
+        let mut cfg = BattleConfig::with_cards(CardDb::load_table(c.card_table).unwrap_or_else(|e| panic!("{name}: {e}")));
+        cfg.set_calib(c);
+        let at = warped_under(cfg, (9000, 22200));
+        assert_eq!(at, (9000, 17250), "{name}: not on the nearer bank's half-row centre");
+    }
 }
 
 /// The Boss Bandit `d` south of the Red left princess tower's centre (its lane, the bridge's column), a Red Knight held 1,200

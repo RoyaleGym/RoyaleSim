@@ -6456,11 +6456,12 @@
       "value": "nominal_point",
       "status": "measured",
       "candidates": ["nominal_point", "client16402_nearest_bank_half_row"],
-      "confidence": "MED for client16402_nearest_bank_half_row on client 16.402 (parity r74, 2026-10-16): parity's r74 census of the live11 set (client 16.402): of 11 Boss Bandit warps, 8 had their nominal point on land and stood on it (both); 3 of 3 on the river stood on the nearer bank's first land half-row centre, y 14750 or 17250, x kept; the engine left her on the water, 3 of 3. A candidate until scored.",
+      "confidence": "MED for client16402_nearest_bank_half_row on client 16.402 (parity r74, 2026-10-16): parity's r74 census of the live11 set (client 16.402): of 11 Boss Bandit warps, 8 had their nominal point on land and stood on it (both); 3 of 3 on the river stood on the nearer bank's first land half-row centre, y 14750 or 17250, x kept; the engine left her on the water, 3 of 3. A candidate until scored. MED for client16402_nearest_bank_half_row on client 17.456 (2026-12-23, recorded 17.456 battles): of 2 Boss Bandit warps, the one whose nominal point was on land stood on it (both); the one whose nominal point fell on the river (y 16155) stood on the nearer bank's half-row centre, y 17250, x kept, where nominal_point left her on the water.",
       "provenance": "MEASURED by parity (2026-10-16, r74) on client 16.402: parity's r74 census of the live11 set (client 16.402): of 11 Boss Bandit warps, 8 had their nominal point on land and stood on it (both); 3 of 3 on the river stood on the nearer bank's first land half-row centre, y 14750 or 17250, x kept; the engine left her on the water, 3 of 3.",
       "meaning": "nominal_point: the engine's; she is put warp_y back along her side's forward, on the river if that is where it falls, and walks out from there. client16402_nearest_bank_half_row: a point on the river (between water_y_min and water_y_max) goes to the centre of the nearer bank's first land half-row (y water_y_min - a half cell, or water_y_max + a half cell; a tie to the lower), x kept.",
+      "promotion_rules": "A client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.74. Score on recorded 16.635 battles with a warp onto the river before shipping it for client 16.635.",
       "open": "A warp point on a bridge's water edge; client 15.535.29.",
-      "engine": "state.rs magic_warps, selected by Calib::warp_back_landing; tests/boss_bandit.rs."
+      "engine": "state.rs magic_warps, selected by Calib::warp_back_landing (plant warp_lands_on_water); tests/boss_bandit.rs. client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
     },
     "GUARD_PRESS_ATTRACT": {
       "value": "client16402_unpulled_through_hold",

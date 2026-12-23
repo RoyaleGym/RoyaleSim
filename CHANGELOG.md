@@ -24,6 +24,10 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   no goblin, as in the recorded 17.456 battles (5 of 5 such spirits; a unit killed under the curse any other way still
   leaves one). Both 17.456 setups name the arm `status.BUFF_DEATH_SPAWN_KAMIKAZE = "client16635_deleted_at_hit"`; the
   ledger keeps `spawns`, so battles on the 16.635 table play as before.
+- On both 17.456 tables a Boss Bandit whose warp back falls on the river now lands on the nearer bank's first row of land,
+  her x kept, as in the recorded 17.456 battles, where she was left on the water before. Both 17.456 setups name the arm
+  `status.WARP_BACK_LANDING = "client16402_nearest_bank_half_row"`; the ledger keeps `nominal_point`, so battles on the
+  16.635 table play as before.
 
 ## 0.1.73 (unreleased)
 
