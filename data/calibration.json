@@ -8743,6 +8743,17 @@
       "open": "Only the Goblin Demolisher's kamikaze form was measured (the one ResetTarget transformation in live13).",
       "engine": "state.rs phase_path16402_for (the goal and the route of a unit in Scratch::switched_reset), selected by Calib::switch_tick_walk; tests/transform.rs. client16635_cart_steps: state.rs health_triggers and late_swaps (Scratch::late_swaps), selected by Calib::carts_take_their_last_step; tests/transform.rs."
     },
+    "SWITCH_AVOIDANCE_OFFSET": {
+      "value": "dropped",
+      "status": "measured",
+      "candidates": ["dropped", "client172612006_kept_decaying"],
+      "confidence": "MEDIUM for client172612006_kept_decaying on client 17.456 (2026-12-23, recorded 17.456 battles): of the 5 Goblin Demolisher switches in the recorded 17.456 battles, the one that switched with a nonzero avoidance offset read 110 and 100 on the two ticks before its switch tick, 90 on its switch tick (it stood), and 80 and 70 on its first two walking ticks, its first step bent by about 24 degrees (-24, 118 against a heading of -149, 208); the engine read 0 from the switch tick and stepped straight, 45 off on the first walking tick and 87 on the next, with every point equal through the switch tick. The other four switched at offset 0 and agree under both arms; the switch's timing (crossing C, its marker on C + 2, the stand on C + 3, the plan on C + 4) agrees in all five.",
+      "provenance": "client172612006_kept_decaying: MEASURED on client 17.456 (recorded battles, 2026-12-23): the switch above, the avoidance offset column read against the engine's trace.",
+      "meaning": "What a transformation that resets its unit's target (transform.ATTACK_STATE: the Goblin Demolisher's switch to its kamikaze form) does to the unit's avoidance offset. dropped: the engine's to RoyaleSim 0.1.73: the rebind drops it with the rest of the old row's walk, so the unit walks from the tick after its switch at offset 0. client172612006_kept_decaying: a walking troop keeps it through the switch, and the move pass runs it down 10 a tick from the switch tick on (its stand included), as it runs down any offset.",
+      "open": "One switch with an offset. A transformation that keeps its target (the Cannon Cart's), the falls and lifts, and an offset that a contact on the switch tick would raise again, are unmeasured.",
+      "promotion_rules": "A client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.74. Score on recorded 16.635 battles with a Goblin Demolisher switch at a nonzero offset before shipping it for client 16.635.",
+      "engine": "state.rs rebind_unit (Entities::avoid_offset, which entity.rs `rebind` zeroes), selected by Calib::switch_avoidance_offset; tests/transform.rs (plant switch_offset_dropped). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
+    },
     "$comment": [
       "THE HEALTH-THRESHOLD TRANSFORMATION (the 15.535.29 tables' ActionRunActionAtHealth whose action is an",
       "ActionChangeGameObjectData into another character row: the Cannon Cart breaks into its cannon, the Goblin",

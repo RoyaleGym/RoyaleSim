@@ -831,6 +831,10 @@ pub struct Calib {
     /// what a battle saved before it ran.
     #[serde(default = "ice_kill_on_find_default")]
     pub ice_kill_on_find: IceKillOnFind,
+    /// transform.SWITCH_AVOIDANCE_OFFSET (state.rs `rebind_unit`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
+    /// `Dropped`, what a battle saved before it ran.
+    #[serde(default = "switch_avoidance_offset_default")]
+    pub switch_avoidance_offset: SwitchAvoidanceOffset,
     /// status.RAGE_GHOST_LAPSE (state.rs `rage_ghost_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before
     /// it ran.
     #[serde(default = "rage_ghost_lapse_default")]
@@ -4731,6 +4735,10 @@ fn ghost_pair_area_birth_default() -> GhostPairAreaBirth {
 
 fn ice_kill_on_find_default() -> IceKillOnFind {
     IceKillOnFind::FindKept
+}
+
+fn switch_avoidance_offset_default() -> SwitchAvoidanceOffset {
+    SwitchAvoidanceOffset::Dropped
 }
 
 fn rage_ghost_lapse_default() -> RageGhostLapse {
@@ -14165,6 +14173,20 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// transform.SWITCH_AVOIDANCE_OFFSET -- what a transformation that resets its unit's target (transform.ATTACK_STATE: the
+    /// Goblin Demolisher's switch to its kamikaze form) does to the unit's avoidance offset (entity.rs `avoid_offset`; state.rs
+    /// `rebind_unit`).
+    SwitchAvoidanceOffset {
+        /// The engine's to RoyaleSim 0.1.73: the rebind drops it with the rest of the old row's walk (entity.rs `rebind`), so the
+        /// unit stands its switch tick and walks from the next at offset 0.
+        Dropped = "dropped",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.74; one switch with an offset): a walking troop keeps it through
+        /// the switch, and it runs down 10 a tick from there, the switch tick's stand included, as any offset does in the move
+        /// pass (move16402 `decay_offset`), bending the steps of its first walking ticks.
+        Client172612006KeptDecaying = "client172612006_kept_decaying",
+    }
+);
+calib_enum!(
     /// formation.MIRROR_STAGGER -- whether the units of a Mirror's play deploy staggered (state.rs `formation_members_with`)
     MirrorStagger {
         /// The engine's: a Mirror's units deploy with the card's own stagger, as a play by hand.
@@ -16280,6 +16302,7 @@ impl Calib {
             rehide_cancel_clock: pick(&v, &["targeting", "REHIDE_CANCEL_CLOCK", "value"], RehideCancelClock::from_calibration_name)?,
             ghost_pair_area_birth: pick(&v, &["spells", "GHOST_PAIR_AREA_BIRTH", "value"], GhostPairAreaBirth::from_calibration_name)?,
             ice_kill_on_find: pick(&v, &["spawner", "ICE_KILL_ON_FIND", "value"], IceKillOnFind::from_calibration_name)?,
+            switch_avoidance_offset: pick(&v, &["transform", "SWITCH_AVOIDANCE_OFFSET", "value"], SwitchAvoidanceOffset::from_calibration_name)?,
             rage_ghost_lapse: pick(&v, &["status", "RAGE_GHOST_LAPSE", "value"], RageGhostLapse::from_calibration_name)?,
             wind_box: pick(&v, &["spells", "WIND_BOX", "value"], WindBox::from_calibration_name)?,
             evo_barrel_drop_tick: pick(&v, &["spawner", "EVO_BARREL_DROP_TICK", "value"], EvoBarrelDropTick::from_calibration_name)?,
@@ -27338,6 +27361,7 @@ impl BattleState {
                 let _ = by; // PLANT (regression): the thrower's special runs on.
             }
         }
+        let offset_before = self.ents.avoid_offset[i];
         self.ents.rebind(
             i,
             crate::entity::RebindInit {
@@ -27368,6 +27392,22 @@ impl BattleState {
                 self.scratch.switched_reset.push(id);
             }
         }
+        // transform.SWITCH_AVOIDANCE_OFFSET = client172612006_kept_decaying: a switch that resets the target (the Goblin
+        // Demolisher's) keeps a walking troop's avoidance offset, which the move pass runs down 10 a tick from the switch tick
+        // on (its stand included). Measured on client 17.456 (recorded battles, RoyaleSim 0.1.74): the one switch with an
+        // offset read 110, 100, then 90 on its switch tick, 80 and 70 on its first two walking ticks, its first step bent by
+        // it, where the engine's read 0 from the switch tick. PLANT (tests/transform.rs) switch_offset_dropped: the new arm
+        // still drops it.
+        #[cfg(not(clash_plant = "switch_offset_dropped"))]
+        if reset
+            && self.cfg.calib.switch_avoidance_offset == SwitchAvoidanceOffset::Client172612006KeptDecaying
+            && self.ents.kind[i] == EntityKind::Troop
+            && self.ents.speed[i] > 0
+        {
+            self.ents.avoid_offset[i] = offset_before;
+        }
+        #[cfg(clash_plant = "switch_offset_dropped")]
+        let _ = offset_before;
         // transform.BECAME_BUILDING_TARGET = client16635_next_tick: a unit that became a building row this tick is passed over by
         // a buildings-only attacker's decision until the next (target.rs `can_target`).
         if self.ents.kind[i].is_building() && self.cfg.calib.became_building_target == BecameBuildingTarget::Client16635NextTick {
@@ -56006,6 +56046,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    already). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.WARP_HIDING (RoyaleSim 0.1.74): WarpHiding gained client172612006_hidden_to_arrival, no new field and no
 ///    new state (the new arm empties the strike buff's slot on a return's arrival; buff slots are saved and hashed already).
+/// 20, unchanged, transform.SWITCH_AVOIDANCE_OFFSET (RoyaleSim 0.1.74): Calib gained switch_avoidance_offset (serde default the
+///    old arm, dropped), no new state (the new arm keeps Entities::avoid_offset through a rebind, saved and hashed already).
+///    migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.TIMED_JUMP_ARRIVAL (RoyaleSim 0.1.73): Calib gained timed_jump_arrival (serde default the old arm,
 ///    rests_short), no new state. migrate_v3 runs a migrated battle at the old arm. combat.TIMED_JUMP_KNOCK's new arm marks a
 ///    jump entered on a ladder with Entities::dash_paused beside DashState::Dashing, a pair no earlier battle holds.
@@ -57387,6 +57430,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("ghost_pair_area_birth".into(), serde_json::to_value(ghost_pair_area_birth_default()).map_err(|e| e.to_string())?);
     // spawner.ICE_KILL_ON_FIND: a format-3 battle ran its old arm.
     sh.insert("ice_kill_on_find".into(), serde_json::to_value(ice_kill_on_find_default()).map_err(|e| e.to_string())?);
+    // transform.SWITCH_AVOIDANCE_OFFSET: a format-3 battle ran its old arm.
+    sh.insert("switch_avoidance_offset".into(), serde_json::to_value(switch_avoidance_offset_default()).map_err(|e| e.to_string())?);
     sh.insert("rage_ghost_lapse".into(), serde_json::to_value(rage_ghost_lapse_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
     sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);

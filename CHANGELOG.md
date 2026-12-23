@@ -52,6 +52,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   from his first step back before. Both 17.456 setups name the new arm
   `combat.WARP_HIDING = "client172612006_hidden_to_arrival"`; the ledger keeps `client16402_first_step_both_ways`, so
   battles on the 16.635 table play as before.
+- On both 17.456 tables a Goblin Demolisher's switch to its kamikaze form now keeps its avoidance offset, which runs down
+  10 a tick from the switch on, so its first steps after the switch still bend round what it was avoiding, as in the
+  recorded 17.456 battles, where the offset was dropped to 0 before. Both 17.456 setups name the new arm
+  `transform.SWITCH_AVOIDANCE_OFFSET = "client172612006_kept_decaying"`; the ledger keeps `dropped`, so battles on the
+  16.635 table play as before.
 
 ## 0.1.73 (unreleased)
 
