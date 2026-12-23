@@ -33,6 +33,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   (10 of 10 hits where the readings differ), where a full group with a member dying on the hit's tick made no copy before.
   Both 17.456 setups name the new arm `spawner.EVO_COPY_COUNT = "client172612006_after_hit_tick"`; the ledger keeps
   `client15535_at_hit`, so battles on the 16.635 table play as before.
+- On both 17.456 tables a hit's hold on a spawner (a Witch, a hut, a Furnace) now stands its clock from the tick after the
+  hit and lets it take its one extra step on the hold's last tick, so a wave due on the tick after the hit comes 9 ticks
+  late, as in the recorded 17.456 battles, where it came on time before; every later wave comes on the same tick as
+  before. Both 17.456 setups name the new arm `spawner.HIT_HOLD_START = "client172612006_hold_from_next_tick"`; the ledger
+  keeps `client16635_one_more_step`, so battles on the 16.635 table play as before.
 
 ## 0.1.73 (unreleased)
 

@@ -377,6 +377,8 @@ per-hit buffs need and the arms measured on that client's battles:
   lands on the nearer bank instead;
 - `spawner.EVO_COPY_COUNT = "client172612006_after_hit_tick"`: an Evo Skeletons group's room for a copy is read at the
   end of the hit's tick, so a member that died on it no longer counts;
+- `spawner.HIT_HOLD_START = "client172612006_hold_from_next_tick"`: a hit's hold on a spawner steps its clock once on
+  the hold's last tick, not on the tick after the hit;
 - the Barbarian King's pull: `status.ARC_PULL_CLOCK = "client172612006_first_step_on_start"`,
   `status.ARC_PULL_LANDING = "client172612006_even_ring_by_claim"` and
   `collision.ARC_PULL_CONTACT = "client172612006_out_through_landing_plus_1"`;
@@ -399,7 +401,7 @@ per-hit buffs need and the arms measured on that client's battles:
 - `combat.SPIN_GUARD_START = "client172612006_on_pick"`: a Hero Valkyrie's guard is on a tick before she spins.
 
 The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71, the Miner's and the Bandit's in 0.1.73, the Mega
-Knight's two, the Spectrals', the Royal Ghost's, the curse's, the Boss Bandit's and the Evo Skeletons' copy in 0.1.74 and the rest in 0.1.72. Its other mechanics are the
+Knight's two, the Spectrals', the Royal Ghost's, the curse's, the Boss Bandit's, the Evo Skeletons' copy and the spawners' hit hold in 0.1.74 and the rest in 0.1.72. Its other mechanics are the
 ledger's. Since 0.1.72
 the ledger ships `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` itself, so the 16.635 table runs
 that arm too; the list still names it. Since 0.1.74 the ledger ships the Spectrals' arm too; on the 16.635 table it

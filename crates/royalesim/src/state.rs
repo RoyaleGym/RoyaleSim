@@ -3635,6 +3635,7 @@ impl Calib {
         keep(&mut self.evo_furnace_launch_point, EvoFurnaceLaunchPoint::Client16635StartOfTick, EvoFurnaceLaunchPoint::AfterTheMove);
         keep(&mut self.spawn_speed_read, SpawnSpeedRead::Client16635IntervalStartOfTick, SpawnSpeedRead::Client16635EndOfTick);
         keep(&mut self.spawner_hit_hold_start, SpawnerHitHoldStart::Client16635OneMoreStep, SpawnerHitHoldStart::HoldsAtOnce);
+        keep(&mut self.spawner_hit_hold_start, SpawnerHitHoldStart::Client172612006HoldFromNextTick, SpawnerHitHoldStart::HoldsAtOnce);
         keep(&mut self.ice_release_spawner, IceReleaseSpawner::Client16635RowsHeld, IceReleaseSpawner::Runs);
         keep(&mut self.circle_reach, CircleReach::Client16635Strict, CircleReach::EdgeTaken);
         keep(&mut self.death_blast_crown_reach, DeathBlastCrownReach::Client16635SquareStrict, DeathBlastCrownReach::Disc);
@@ -6845,6 +6846,13 @@ calib_enum!(
         /// Witch's, a hut's, a Furnace's, a Goblin Hut's controller's, an Evo Witch's interval wave. An area's stun (a Zap)
         /// keeps standing it at once. On the tables of clients before 16.635 it plays as holds_at_once.
         Client16635OneMoreStep = "client16635_one_more_step",
+        /// Client 17.456 (recorded battles, RoyaleSim 0.1.74): the hold stands the clock from the tick after the hit, as
+        /// holds_at_once, and the clock takes its step on the hold's last tick instead, at the rate of the other buffs the
+        /// spawner carries, so a wave due on the tick after the hit comes on the hold's last tick (a Witch's wave 9 ticks
+        /// late under a hold of 10, where client16635_one_more_step made it on time). A wave due later comes on the same tick
+        /// as under client16635_one_more_step, so its 7 measured waves stand. On the tables of clients before 16.635 it plays
+        /// as holds_at_once.
+        Client172612006HoldFromNextTick = "client172612006_hold_from_next_tick",
     }
 );
 calib_enum!(
@@ -24973,7 +24981,7 @@ impl BattleState {
     /// once more on the next tick because a hit's hold alone reached it (entity.rs `load_hold` 3), is noted when it has a
     /// periodic clock (EvoBoard::hold_lags, read by `spawner_hold_lag` on the next tick).
     pub(crate) fn note_spawner_hold(&mut self, i: usize) {
-        let on = self.cfg.calib.spawner_hit_hold_start == SpawnerHitHoldStart::Client16635OneMoreStep;
+        let on = self.cfg.calib.spawner_hit_hold_start != SpawnerHitHoldStart::HoldsAtOnce;
         if !on || self.ents.load_hold[i] != 3 || self.ents.stun_ms[i] <= 0 {
             return;
         }
@@ -24991,12 +24999,25 @@ impl BattleState {
     /// it, at the SpawnSpeed of the buffs that are no full stop; None on every other tick, whose own rule then stands. Measured
     /// on clients 16.635 and 17.456 (recorded battles): 7 of 7 waves a hit's hold of 10 ticks put back came 9 late. PLANT
     /// (regression) wave_held_from_h1: the new arm's clock still stands from the tick after the hit.
+    ///
+    /// spawner.HIT_HOLD_START = client172612006_hold_from_next_tick: that step on the hold's last tick instead (its stun's
+    /// last tick, `stun_ms` within one tick here, the hit noted on an earlier tick), and none on the tick after the hit, which
+    /// the hold stands as it stands the rest. Measured on client 17.456 (recorded battles): the one base Witch's wave due on
+    /// the tick after a hit's hold of 10 came 9 ticks late, on the hold's last tick; every wave due later is the same tick
+    /// under both arms. PLANT (regression) wave_step_on_h1_on_17456: the new arm still steps on the tick after the hit.
     fn spawner_hold_lag(&self, i: usize) -> Option<i32> {
         if cfg!(clash_plant = "wave_held_from_h1") || self.evo.hold_lags.is_empty() {
             return None;
         }
         let (id, c) = (self.ents.id_of(i), &self.cfg.calib);
-        if !self.evo.hold_lags.iter().any(|(v, t)| *v == id && *t + 1 == self.tick) {
+        let last = c.spawner_hit_hold_start == SpawnerHitHoldStart::Client172612006HoldFromNextTick && cfg!(not(clash_plant = "wave_step_on_h1_on_17456"));
+        let due = if last {
+            let ms = self.ents.stun_ms[i];
+            ms > 0 && ms <= c.tick_ms && self.evo.hold_lags.iter().any(|(v, t)| *v == id && *t < self.tick)
+        } else {
+            self.evo.hold_lags.iter().any(|(v, t)| *v == id && *t + 1 == self.tick)
+        };
+        if !due {
             return None;
         }
         let pct = crate::status::compose(self.ents.buffs_of(&self.cfg.cards.buffs, i).filter(|d| !buff_full_stop(d, c)), Sel::SpawnSpeed, 100);
@@ -44474,10 +44495,18 @@ impl BattleState {
             self.tick_status_timers();
         }
         // spawner.HIT_HOLD_START = client16635_one_more_step: the units whose hits' buffs land now, for `note_spawner_hold`.
+        // Under client172612006_hold_from_next_tick a note stays while its spawner's stun runs (after this tick's countdown),
+        // for the step on the hold's last tick (`spawner_hold_lag`).
         let mut held: Vec<EntityId> = Vec::new();
-        if self.cfg.calib.spawner_hit_hold_start == SpawnerHitHoldStart::Client16635OneMoreStep {
+        let arm = self.cfg.calib.spawner_hit_hold_start;
+        if arm != SpawnerHitHoldStart::HoldsAtOnce {
             let tick = self.tick;
-            self.evo.hold_lags.retain(|(_, t)| *t == tick);
+            if arm == SpawnerHitHoldStart::Client172612006HoldFromNextTick {
+                let ents = &self.ents;
+                self.evo.hold_lags.retain(|(v, t)| *t == tick || (ents.is_alive(*v) && ents.stun_ms[v.index as usize] > 0));
+            } else {
+                self.evo.hold_lags.retain(|(_, t)| *t == tick);
+            }
             held.extend(self.effects.buffs.iter().filter(|b| b.by_hit).map(|b| b.target));
         }
         self.apply_effects();
