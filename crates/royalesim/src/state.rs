@@ -823,6 +823,10 @@ pub struct Calib {
     /// default is the old arm, `AfterLastStep`, what a battle saved before it ran.
     #[serde(default = "rehide_cancel_clock_default")]
     pub rehide_cancel_clock: RehideCancelClock,
+    /// spells.GHOST_PAIR_AREA_BIRTH (state.rs `phase_spawn`, entity.rs `unindexed`). Added after SNAPSHOT_FORMAT 20; the default
+    /// is the old arm, `StruckOnBirthTick`, what a battle saved before it ran.
+    #[serde(default = "ghost_pair_area_birth_default")]
+    pub ghost_pair_area_birth: GhostPairAreaBirth,
     /// status.RAGE_GHOST_LAPSE (state.rs `rage_ghost_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before
     /// it ran.
     #[serde(default = "rage_ghost_lapse_default")]
@@ -4715,6 +4719,10 @@ fn ghost_pair_hide_default() -> GhostPairHide {
 
 fn rehide_cancel_clock_default() -> RehideCancelClock {
     RehideCancelClock::AfterLastStep
+}
+
+fn ghost_pair_area_birth_default() -> GhostPairAreaBirth {
+    GhostPairAreaBirth::StruckOnBirthTick
 }
 
 fn rage_ghost_lapse_default() -> RageGhostLapse {
@@ -14116,6 +14124,21 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// spells.GHOST_PAIR_AREA_BIRTH -- whether an area, a splash or a blast takes an Evo Ghost's pair (card.rs `GhostDef::pair`)
+    /// on the tick it is made, in the Spawn phase of the tick after the Ghost's hit (state.rs `phase_spawn`,
+    /// Entities::indexed_from, entity.rs `unindexed`). spells.AREA_NEWBORN spares the units made later in a tick; the pair,
+    /// made from the queue before the tick's other phases, is not one of them.
+    GhostPairAreaBirth {
+        /// The engine's to RoyaleSim 0.1.73: the pair is an ordinary unit on its first tick, so an area acting in that tick's
+        /// Projectile phase (an Evo Wizard's shield-lost blast) strikes and pushes it.
+        StruckOnBirthTick = "struck_on_birth_tick",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.74; one pair): on its first tick the pair is in no area's,
+        /// splash's or blast's reach and is not marked as taken, as spells.AREA_NEWBORN's units made later in a tick; on the
+        /// next it is an ordinary unit.
+        Client172612006UnseenOnBirthTick = "client172612006_unseen_on_birth_tick",
+    }
+);
+calib_enum!(
     /// formation.MIRROR_STAGGER -- whether the units of a Mirror's play deploy staggered (state.rs `formation_members_with`)
     MirrorStagger {
         /// The engine's: a Mirror's units deploy with the card's own stagger, as a play by hand.
@@ -16229,6 +16252,7 @@ impl Calib {
             mirror_stagger: pick(&v, &["formation", "MIRROR_STAGGER", "value"], MirrorStagger::from_calibration_name)?,
             ghost_pair_hide: pick(&v, &["targeting", "GHOST_PAIR_HIDE", "value"], GhostPairHide::from_calibration_name)?,
             rehide_cancel_clock: pick(&v, &["targeting", "REHIDE_CANCEL_CLOCK", "value"], RehideCancelClock::from_calibration_name)?,
+            ghost_pair_area_birth: pick(&v, &["spells", "GHOST_PAIR_AREA_BIRTH", "value"], GhostPairAreaBirth::from_calibration_name)?,
             rage_ghost_lapse: pick(&v, &["status", "RAGE_GHOST_LAPSE", "value"], RageGhostLapse::from_calibration_name)?,
             wind_box: pick(&v, &["spells", "WIND_BOX", "value"], WindBox::from_calibration_name)?,
             evo_barrel_drop_tick: pick(&v, &["spawner", "EVO_BARREL_DROP_TICK", "value"], EvoBarrelDropTick::from_calibration_name)?,
@@ -21589,6 +21613,12 @@ impl BattleState {
         if self.cfg.calib.area_newborn != AreaNewborn::Client16635UnseenUntilNext {
             return;
         }
+        self.mark_unindexed(i);
+    }
+
+    /// Unit `i`, made just now, is held by no query over this tick's neighbours (Entities::indexed_from = the next tick),
+    /// whatever spells.AREA_NEWBORN's arm: `set_indexed_from`'s write, and spells.GHOST_PAIR_AREA_BIRTH's.
+    fn mark_unindexed(&mut self, i: usize) {
         if self.ents.indexed_from.len() <= i {
             let n = self.ents.capacity().max(i + 1);
             self.ents.indexed_from.resize(n, 0);
@@ -27748,6 +27778,16 @@ impl BattleState {
             if !p.acquire_delay && self.cfg.calib.ghost_pair_first_frame == GhostPairFirstFrame::Client15535Untargetable && self.ghost_pair_unit(p.card) {
                 let i = id.index as usize;
                 self.ents.acquirable_from[i] = self.ents.spawn_tick[i] + 1;
+            }
+            // spells.GHOST_PAIR_AREA_BIRTH = client172612006_unseen_on_birth_tick: an Evo Ghost's pair, made here on the tick
+            // after its hit, is in no area's, splash's or blast's reach on this tick (`mark_unindexed`, as spells.AREA_NEWBORN's
+            // units made later in a tick); the next tick's take it. Measured on client 17.456 (recorded battles, RoyaleSim
+            // 0.1.74): a pair made on the tick an Evo Wizard's shield-lost blast (449, radius 3000) struck around the hit
+            // Wizard stood through it with its 130 hitpoints, unpushed, 2000 from the Wizard. PLANT
+            // (tests/ghost_pair_first_frame.rs) ghost_pair_struck_on_birth_tick: the new arm's pair is still struck.
+            #[cfg(not(clash_plant = "ghost_pair_struck_on_birth_tick"))]
+            if self.cfg.calib.ghost_pair_area_birth == GhostPairAreaBirth::Client172612006UnseenOnBirthTick && self.ghost_pair_unit(p.card) {
+                self.mark_unindexed(id.index as usize);
             }
             // A copy's death spawn (spells.CLONE_DEATH_SPAWNS): a copy too.
             if p.cloned {
@@ -55899,6 +55939,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, targeting.REHIDE_CANCEL_CLOCK (RoyaleSim 0.1.74): Calib gained rehide_cancel_clock (serde default the old arm,
 ///    after_last_step), no new state (the new arm writes Entities::attack_idle_from, which is saved and hashed already).
 ///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spells.GHOST_PAIR_AREA_BIRTH (RoyaleSim 0.1.74): Calib gained ghost_pair_area_birth (serde default the old arm,
+///    struck_on_birth_tick), no new state (the new arm writes Entities::indexed_from, which is saved already and hashed while
+///    an Evo Tesla's ring stands). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.TIMED_JUMP_ARRIVAL (RoyaleSim 0.1.73): Calib gained timed_jump_arrival (serde default the old arm,
 ///    rests_short), no new state. migrate_v3 runs a migrated battle at the old arm. combat.TIMED_JUMP_KNOCK's new arm marks a
 ///    jump entered on a ladder with Entities::dash_paused beside DashState::Dashing, a pair no earlier battle holds.
@@ -57276,6 +57319,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("ghost_pair_hide".into(), serde_json::to_value(ghost_pair_hide_default()).map_err(|e| e.to_string())?);
     // targeting.REHIDE_CANCEL_CLOCK: a format-3 battle ran its old arm.
     sh.insert("rehide_cancel_clock".into(), serde_json::to_value(rehide_cancel_clock_default()).map_err(|e| e.to_string())?);
+    // spells.GHOST_PAIR_AREA_BIRTH: a format-3 battle ran its old arm.
+    sh.insert("ghost_pair_area_birth".into(), serde_json::to_value(ghost_pair_area_birth_default()).map_err(|e| e.to_string())?);
     sh.insert("rage_ghost_lapse".into(), serde_json::to_value(rage_ghost_lapse_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
     sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);

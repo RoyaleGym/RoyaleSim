@@ -20,7 +20,7 @@
 //!      client172612006_births_unseen, and those of 0.1.72 after them in `MEASURED`) and the heroes' (RoyaleSim 0.1.72:
 //!      `HEROES`, client_arms.rs `CLIENT_17456_HEROES`). The shipped ledger (the 16.635 client's, "16.635"'s empty overrides)
 //!      ships most of them itself since RoyaleSim 0.1.73 (combat.STRAIGHT_SHOT_RANGE_END's since 0.1.72), as recorded 16.635
-//!      battles read them; `LEDGER_KEEPS` lists the twenty it keeps at another value;
+//!      battles read them; `LEDGER_KEEPS` lists the twenty-one it keeps at another value;
 //!      spells.BARRAGE_DROP_LAG, measured on the same client but read by the 17.456.261210 content alone, is no arm:
 //!      the ledger ships the client's one_update (RoyaleSim 0.1.71), so every setup runs it and no client's overrides
 //!      name it; so it is with placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = client16635_can_place_on_buildings, the 16.635
@@ -39,21 +39,21 @@
 use royalesim::client_arms::{client_overrides, CLIENT, CLIENT_17456, CLIENT_17456_20261207};
 use royalesim::removed_arms::ARMS_REMOVED_IN;
 use royalesim::state::{
-    ArcPullClock, ArcPullContact, ArcPullLanding, AreaSpawnedAreaStart, AttachedAreaTiming, BarrageDropLag, BarrageLandingPhase,
-    BuffDeathSpawnKamikaze, CageCaptiveDrag, Calib, CaptureRollStrikes, CardTable, CreationKnockBody, DamageMultiplierLastTick,
-    DashStandKnock, DeathRingDirection, DrillPendingLine, EvoCopyCount, ExplicitOffsetsFrame, FirstStepDyingContact,
-    HitStartedFlag, HitStunPressStart, KeepTargetCastSearch, LevelSetHealOrder, LevelSetPhase, LifeStateAimFilter,
-    LifeStateAimOnHold, LineSideMargin, LostTargetShot, NewbornFirstTarget, ProjectileHoldScope, RehideCancelClock,
-    ReplanDropSegment, RetargetWaitWhileHeld, ScheduledUnitFirstUpdate, SiegeEntryPick, SightClipBehind,
-    SpawnPathfindSurfaceAvoidance, SpawnPathfindSurfaceFacing, SpawnedFirstStep, SpawnerHitHoldStart, SpectralsAfterGeneral,
-    SpellAsDeployNoDeployCells, SpinGuardStart, SquadMemberCast, StraightShotRangeEnd, StunnedDasherAvoidance,
-    SubTickDelayRounding, SurgeEndWithoutRecovery, TimedJumpArrival, TimedJumpKnock, TroopSplashBuildingReach, WarpBackLanding,
-    WarpReturnFree, WarpReturnStart, WarpWalkStep,
+    ArcPullClock, ArcPullContact, ArcPullLanding, AreaSpawnedAreaStart, AttachedAreaTiming, BarrageDropLag,
+    BarrageLandingPhase, BuffDeathSpawnKamikaze, CageCaptiveDrag, Calib, CaptureRollStrikes, CardTable, CreationKnockBody,
+    DamageMultiplierLastTick, DashStandKnock, DeathRingDirection, DrillPendingLine, EvoCopyCount, ExplicitOffsetsFrame,
+    FirstStepDyingContact, GhostPairAreaBirth, HitStartedFlag, HitStunPressStart, KeepTargetCastSearch, LevelSetHealOrder,
+    LevelSetPhase, LifeStateAimFilter, LifeStateAimOnHold, LineSideMargin, LostTargetShot, NewbornFirstTarget,
+    ProjectileHoldScope, RehideCancelClock, ReplanDropSegment, RetargetWaitWhileHeld, ScheduledUnitFirstUpdate,
+    SiegeEntryPick, SightClipBehind, SpawnPathfindSurfaceAvoidance, SpawnPathfindSurfaceFacing, SpawnedFirstStep,
+    SpawnerHitHoldStart, SpectralsAfterGeneral, SpellAsDeployNoDeployCells, SpinGuardStart, SquadMemberCast,
+    StraightShotRangeEnd, StunnedDasherAvoidance, SubTickDelayRounding, SurgeEndWithoutRecovery, TimedJumpArrival,
+    TimedJumpKnock, TroopSplashBuildingReach, WarpBackLanding, WarpReturnFree, WarpReturnStart, WarpWalkStep,
 };
 
 /// The keys measured on client 17.456 and the arms its overrides select, written out here (not read from
 /// client_arms.rs) so a change to the list is a change to this test.
-const MEASURED: [(&str, &str); 37] = [
+const MEASURED: [(&str, &str); 38] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -91,6 +91,7 @@ const MEASURED: [(&str, &str); 37] = [
     ("status.WARP_BACK_LANDING", "\"client16402_nearest_bank_half_row\""),
     ("spawner.EVO_COPY_COUNT", "\"client172612006_after_hit_tick\""),
     ("spawner.HIT_HOLD_START", "\"client172612006_hold_from_next_tick\""),
+    ("spells.GHOST_PAIR_AREA_BIRTH", "\"client172612006_unseen_on_birth_tick\""),
 ];
 
 /// The heroes' keys measured on client 17.456 (RoyaleSim 0.1.72), each with its arm, written out here for the same reason.
@@ -115,7 +116,8 @@ const HEROES: [(&str, &str); 16] = [
 
 /// The keys of both lists the ledger ships at another value (RoyaleSim 0.1.73 and 0.1.74), and that value: read another way on
 /// recorded 16.635 battles, not yet scored on them, or met by no 16.635 card.
-const LEDGER_KEEPS: [(&str, &str); 20] = [
+const LEDGER_KEEPS: [(&str, &str); 21] = [
+    ("spells.GHOST_PAIR_AREA_BIRTH", "struck_on_birth_tick"),
     ("spawner.HIT_HOLD_START", "client16635_one_more_step"),
     ("spawner.EVO_COPY_COUNT", "client15535_at_hit"),
     ("status.WARP_BACK_LANDING", "nominal_point"),
@@ -280,6 +282,8 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships
         assert_eq!(calib.evo_copy_count, EvoCopyCount::Client172612006AfterHitTick, "{name}");
         // RoyaleSim 0.1.74: a hit's hold on a spawner steps its clock on the hold's last tick, not on the tick after the hit.
         assert_eq!(calib.spawner_hit_hold_start, SpawnerHitHoldStart::Client172612006HoldFromNextTick, "{name}");
+        // RoyaleSim 0.1.74: an Evo Ghost's pair is in no area's reach on the tick it is made.
+        assert_eq!(calib.ghost_pair_area_birth, GhostPairAreaBirth::Client172612006UnseenOnBirthTick, "{name}");
         // The bomb's lag is no arm: the ledger ships the client's one_update, and no override names it.
         assert_eq!(calib.barrage_drop_lag, BarrageDropLag::OneUpdate, "{name}");
         assert!(!o.contains_key("spells.BARRAGE_DROP_LAG"), "{name}: {o:?}");
@@ -336,6 +340,7 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships
         assert_eq!(calib.warp_back_landing, WarpBackLanding::NominalPoint);
         assert_eq!(calib.evo_copy_count, EvoCopyCount::Client15535AtHit);
         assert_eq!(calib.spawner_hit_hold_start, SpawnerHitHoldStart::Client16635OneMoreStep);
+        assert_eq!(calib.ghost_pair_area_birth, GhostPairAreaBirth::StruckOnBirthTick);
         // Shipped since RoyaleSim 0.1.74, the 17.456 client's arm: on the 16.635 table it plays that client's next tick.
         assert_eq!(calib.spectrals_after_general, SpectralsAfterGeneral::Client172612006WithHim);
         assert!(calib.spectrals_fall_late());

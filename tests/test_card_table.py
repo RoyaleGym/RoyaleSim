@@ -447,6 +447,7 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "status.WARP_BACK_LANDING": "client16402_nearest_bank_half_row",
     "spawner.EVO_COPY_COUNT": "client172612006_after_hit_tick",
     "spawner.HIT_HOLD_START": "client172612006_hold_from_next_tick",
+    "spells.GHOST_PAIR_AREA_BIRTH": "client172612006_unseen_on_birth_tick",
     "status.HIT_STUN_PRESS_START": "client172612006_before_the_hold",
     "combat.SPIN_GUARD_START": "client172612006_on_pick",
 }.items()}

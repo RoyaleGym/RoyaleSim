@@ -38,6 +38,10 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   late, as in the recorded 17.456 battles, where it came on time before; every later wave comes on the same tick as
   before. Both 17.456 setups name the new arm `spawner.HIT_HOLD_START = "client172612006_hold_from_next_tick"`; the ledger
   keeps `client16635_one_more_step`, so battles on the 16.635 table play as before.
+- On both 17.456 tables an Evo Royal Ghost's pair is out of every area's reach on the tick it is made, so an area that
+  strikes on that tick (an Evo Wizard's shield-lost blast) no longer kills or pushes it, as in the recorded 17.456
+  battles. Both 17.456 setups name the new arm `spells.GHOST_PAIR_AREA_BIRTH = "client172612006_unseen_on_birth_tick"`;
+  the ledger keeps `struck_on_birth_tick`, so battles on the 16.635 table play as before.
 
 ## 0.1.73 (unreleased)
 

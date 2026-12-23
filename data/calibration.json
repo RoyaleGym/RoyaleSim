@@ -5232,6 +5232,17 @@
       "promotion_rules": "Shipped with client 16.635's tables.",
       "engine": "entity.rs `unindexed` and `indexed_from` (written by state.rs `spawn_with` and `phase_spawn`), read by spell.rs `impact`, combat.rs `splash_passing_sq` and state.rs `ring_pass`, selected by Calib::area_newborn; tests/area_newborn.rs."
     },
+    "GHOST_PAIR_AREA_BIRTH": {
+      "value": "struck_on_birth_tick",
+      "status": "measured",
+      "candidates": ["struck_on_birth_tick", "client172612006_unseen_on_birth_tick"],
+      "confidence": "MEDIUM for client172612006_unseen_on_birth_tick on client 17.456 (2026-12-23, recorded 17.456 battles): 1 of 1 Evo Ghost pair made on the tick an area struck around it (4 Evo Ghost first hits read; in the 3 others no area acted on the pair's first tick, and the pair agrees under both arms). The engine's death of that pair is inferred: its two members were made and gone before their first traced frame, and the blast's 449 is above their 130 hitpoints.",
+      "provenance": "client172612006_unseen_on_birth_tick: MEASURED on client 17.456. An Evo Royal Ghost's hit broke an Evo Wizard's shield; the shield-lost blast (radius 3000, 449 at the Wizard's level, pushback 3000) struck the Ghost on the next tick (1840 -> 1391, pushed from the tick after), and the pair, made that same tick 2000 either side of the Wizard, held its 130 hitpoints and its points through it and the tick after. Inference: the reference engine makes the pair from its summon area's run pass on the tick after the hit, and an area effect's damage runs before that pass, so the blast acts before the pair is on the board.",
+      "meaning": "Whether an area, a splash or a blast takes an Evo Ghost's pair on the tick it is made (the Spawn phase of the tick after the Ghost's hit). struck_on_birth_tick: the engine's to RoyaleSim 0.1.73: it is an ordinary unit on that tick, so an area acting in that tick's Projectile phase strikes and pushes it. client172612006_unseen_on_birth_tick: on that tick it is in no area's, splash's, ring's or blast's reach and is not marked as taken, as spells.AREA_NEWBORN's units made later in a tick; on the next it is an ordinary unit. A rolling or a flying-through shot is unchanged.",
+      "open": "One pair. Other units an action makes from the queue in the Spawn phase (the reference engine reading would spare them too), and a hand-played pair unit (the arm spares it as well), are unmeasured.",
+      "promotion_rules": "A client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.74. Score on recorded 16.635 battles before shipping it for client 16.635.",
+      "engine": "state.rs phase_spawn (`ghost_pair_unit`, `mark_unindexed`: Entities::indexed_from), read by entity.rs `unindexed` (spell.rs `impact`, combat.rs `splash_passing_sq`, state.rs `ring_pass`), selected by Calib::ghost_pair_area_birth; tests/ghost_pair_first_frame.rs (plant ghost_pair_struck_on_birth_tick). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
+    },
     "PULSING_AREA_LIFE": {
       "value": "client16402_last_update_inclusive",
       "status": "measured",

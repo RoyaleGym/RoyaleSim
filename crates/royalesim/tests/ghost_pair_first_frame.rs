@@ -8,9 +8,15 @@
 //! The scene: a red Musketeer with nothing else in sight; a blue pair member put down 4,000 ahead of it, across the
 //! river on Blue's bank.
 //!
-//! PLANT (regression): ghost_pair_first_frame_targetable -> `a_ghost_pair_is_no_target_on_its_first_frame` red.
-//!   RUSTFLAGS='--cfg clash_plant="ghost_pair_first_frame_targetable"' CARGO_TARGET_DIR=target/plant cargo test --profile
-//!   gate --test ghost_pair_first_frame
+//! spells.GHOST_PAIR_AREA_BIRTH (client 17.456, RoyaleSim 0.1.74, run by both 17.456 setups): the pair is in no area's reach
+//! on that first frame either. Recorded 17.456 battles: a pair made on the tick an Evo Wizard's shield-lost blast (449,
+//! radius 3000) struck around the hit Wizard stood through it with its 130 hitpoints, unpushed.
+//!
+//! PLANTS (regression):
+//!   - ghost_pair_first_frame_targetable -> `a_ghost_pair_is_no_target_on_its_first_frame` red;
+//!   - ghost_pair_struck_on_birth_tick -> `on_the_17456_tables_a_ghost_pair_is_out_of_an_areas_reach_on_its_first_tick` red.
+//!   RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
+//!   ghost_pair_first_frame
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -60,4 +66,56 @@ fn a_ghost_pair_is_no_target_on_its_first_frame() {
 #[test]
 fn the_shipped_arm_lets_it_be_taken() {
     assert_eq!(Calib::shipped().ghost_pair_first_frame, GhostPairFirstFrame::Client15535Untargetable);
+}
+
+/// spells.GHOST_PAIR_AREA_BIRTH = client172612006_unseen_on_birth_tick (client 17.456, RoyaleSim 0.1.74), run by both 17.456
+/// setups: a blue Fireball that lands on the tick a red pair member is made under it does the member nothing, where under
+/// struck_on_birth_tick it is struck (hurt, or killed on that tick); a Knight put down the same way is struck under the new
+/// arm too (it is the pair's alone). Plant: ghost_pair_struck_on_birth_tick.
+#[test]
+fn on_the_17456_tables_a_ghost_pair_is_out_of_an_areas_reach_on_its_first_tick() {
+    use royalesim::state::GhostPairAreaBirth as Arm;
+    for (name, c) in [("17.456", calib_17456()), ("17.456-20261207", calib_17456_20261207())] {
+        assert_eq!(c.ghost_pair_area_birth, Arm::Client172612006UnseenOnBirthTick, "{name}: the arm its setup runs");
+    }
+    assert_eq!(Calib::shipped().ghost_pair_area_birth, Arm::StruckOnBirthTick, "the ledger keeps struck_on_birth_tick");
+    let at = n(9000, 20000);
+    let battle = |arm: Arm| {
+        let mut cfg: BattleConfig = config();
+        cfg.decks = [vec!["Ghost".into(), "Knight".into()], vec!["Knight".into()]];
+        cfg.forms = [vec![1, 0], Vec::new()];
+        cfg.card_level = [11, 11];
+        cfg.tower_level = [11, 11];
+        cfg.calib.ghost_pair_area_birth = arm;
+        let mut s = BattleState::new(7, cfg);
+        past_deploy_lockout(&mut s);
+        s
+    };
+    // The ticks from the cast to the landing, on a Knight that stands there.
+    let mut s = battle(Arm::Client172612006UnseenOnBirthTick);
+    let k = s.scenario_spawn_now(Team::Red, "Knight", at, None).expect("the Knight");
+    s.spawn_unit(Team::Blue, "Fireball", at, Some(6)).expect("the Fireball"); // level 6: a Knight lives through it
+    let mut flight = 0;
+    while s.entity(k).is_some_and(|e| e.hp == e.max_hp) {
+        assert!(s.debug_set_pos(k, at) && flight < 200, "the Fireball never landed");
+        s.tick();
+        flight += 1;
+    }
+    // A red `card` put down at `at` on the Fireball's landing tick: the hitpoints it lost on its first tick, None if that
+    // tick killed it.
+    let first_tick = |arm: Arm, card: &str| -> Option<i32> {
+        let mut s = battle(arm);
+        s.spawn_unit(Team::Blue, "Fireball", at, Some(6)).expect("the Fireball");
+        for _ in 0..flight - 1 {
+            s.tick();
+        }
+        let before: Vec<_> = find_live(&s, Team::Red, card).iter().map(|e| e.id).collect();
+        s.spawn_unit(Team::Red, card, at, None).expect("the play");
+        s.tick();
+        find_live(&s, Team::Red, card).iter().find(|e| !before.contains(&e.id)).map(|e| e.max_hp - e.hp)
+    };
+    let member = "Ghost_EV1_Summon_Left";
+    assert!(first_tick(Arm::Client172612006UnseenOnBirthTick, "Knight").is_some_and(|l| l > 0), "the scene: a Knight put down there is struck as it lands");
+    assert_eq!(first_tick(Arm::Client172612006UnseenOnBirthTick, member), Some(0), "client172612006_unseen_on_birth_tick: the pair member is untouched");
+    assert_ne!(first_tick(Arm::StruckOnBirthTick, member), Some(0), "struck_on_birth_tick: the pair member is struck on its first tick");
 }
