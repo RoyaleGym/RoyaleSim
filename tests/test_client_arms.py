@@ -84,6 +84,7 @@ MEASURED = {"combat.LOST_TARGET_SHOT": '"client172612006_kept_point"',
             "movement.PUSHED_JUMP_GOAL": '"client172612006_landing_cell"',
             "combat.TIMED_JUMP_KNOCK": '"client172612006_jump_waits"',
             "combat.TIMED_JUMP_ARRIVAL": '"client172612006_steps_on"',
+            "spawner.SPECTRALS_AFTER_GENERAL": '"client172612006_with_him"',
             "status.HIT_STUN_PRESS_START": '"client172612006_before_the_hold"',
             "combat.SPIN_GUARD_START": '"client172612006_on_pick"'}
 
@@ -109,7 +110,7 @@ def test_an_unknown_client_names_the_20261207_key(bad):
                                              ("17.456-20261207", "cards-172612006-20261207.3")])
 def test_a_battle_builds_and_plays_under_each_17456_setup_with_its_measured_arms(name, table):
     over = royalesim.client_arms(name)
-    assert len(MEASURED) == 47
+    assert len(MEASURED) == 48
     assert all(over.get(k) == v for k, v in MEASURED.items())
     b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over)
     assert b.card_table() == table

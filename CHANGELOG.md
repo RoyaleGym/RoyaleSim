@@ -12,6 +12,10 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   runs out during a push jumps there (`combat.TIMED_JUMP_KNOCK = "client172612006_jump_waits"`); a jump that arrives a
   native short of its goal before its blow's tick steps onto it (`combat.TIMED_JUMP_ARRIVAL = "client172612006_steps_on"`).
   The ledger keeps `jump_ends` and `rests_short`, so battles on the 16.635 table play as before.
+- An Evo Skeleton Army's Spectrals now leave the board on the very tick their General dies on both 17.456 tables, as in
+  every recorded 17.456 battle (10 of 10 deaths), where they stood one tick longer before. The ledger ships the new arm
+  `spawner.SPECTRALS_AFTER_GENERAL = "client172612006_with_him"`, and both 17.456 setups name it. On the 16.635 table it
+  takes them on the tick after, as `client16635_next_tick` did, so those battles play as before.
 
 ## 0.1.73 (unreleased)
 

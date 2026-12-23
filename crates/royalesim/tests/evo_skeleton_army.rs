@@ -21,6 +21,7 @@
 //!   - obstacle_tag_pushes_nothing -> `the_general_still_pushes_a_unit_off_it` red;
 //!   - army_general_from_tap -> `the_general_is_laid_off_the_ring_centre` red (item 325, formation.ARMY_GENERAL_POINT);
 //!   - spectrals_die_with_him -> `spectrals_outlive_their_general_by_a_tick` red (client 16.635);
+//!   - spectrals_late_on_17456 -> `spectrals_go_with_their_general_on_the_17456_tables` red (client 17.456, RoyaleSim 0.1.74);
 //!   - general_steers -> `the_general_walks_straight_at_a_unit_in_his_way` red (client 16.635);
 //!   - army_general_unclamped -> `under_client16402_ring_clamps_a_back_row_generals_point_takes_the_soldiers_clamps` red
 //!     (parity r85, formation.ARMY_GENERAL_CLAMP).
@@ -29,7 +30,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{ArmyGeneralClamp, ArmyGeneralPoint, AvoidanceObstacleTag, BattleConfig, BattleState};
+use royalesim::state::{ArmyGeneralClamp, ArmyGeneralPoint, AvoidanceObstacleTag, BattleConfig, BattleState, CardTable};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -311,7 +312,16 @@ fn the_shipped_general_takes_the_ring_clamps() {
 /// The form on the 16.635 table, `edit` applied to its config, ticked until its units have deployed: the battle, the
 /// soldiers' ids and the General's.
 fn army_16635(edit: impl FnOnce(&mut BattleConfig)) -> (BattleState, Vec<EntityId>, EntityId) {
-    let mut cfg = config_16635();
+    army_on(CardTable::Client160635007Nov03, edit)
+}
+
+/// As `army_16635` on `table`, under that table's client's calibration (`calib_for_table`: the 17.456 tables take their
+/// client's overrides).
+fn army_on(table: CardTable, edit: impl FnOnce(&mut BattleConfig)) -> (BattleState, Vec<EntityId>, EntityId) {
+    let db = royalesim::card::CardDb::load_table(table).unwrap_or_else(|e| panic!("{table:?}: {e}"));
+    let calib = calib_for_table(&db);
+    let mut cfg = BattleConfig::with_cards(db);
+    cfg.calib = calib;
     edit(&mut cfg);
     cfg.decks = [vec!["SkeletonArmy".into(), "Knight".into()], vec!["Knight".into(), "Zap".into()]];
     cfg.forms = [vec![1, 0], Vec::new()];
@@ -347,11 +357,12 @@ fn the_general_walks_straight_at_a_unit_in_his_way() {
 }
 
 /// spawner.SPECTRALS_AFTER_GENERAL = client16635_next_tick: a General dead on t leaves his Spectrals on the board through t, where
-/// they were, and takes them on t + 1; under with_him they go with him. Plant: spectrals_die_with_him.
+/// they were, and takes them on t + 1; under with_him they go with him. On the 16.635 table client172612006_with_him, the
+/// shipped arm, plays as client16635_next_tick. Plant: spectrals_die_with_him.
 #[test]
 fn spectrals_outlive_their_general_by_a_tick() {
     use royalesim::state::SpectralsAfterGeneral as Arm;
-    for (arm, left) in [(Arm::Client16635NextTick, 3), (Arm::WithHim, 0)] {
+    for (arm, left) in [(Arm::Client16635NextTick, 3), (Arm::Client172612006WithHim, 3), (Arm::WithHim, 0)] {
         let (mut s, soldiers, general) = army_16635(|c| c.calib.spectrals_after_general = arm);
         for &k in &soldiers[..3] {
             assert!(s.debug_set_hp(k, 0));
@@ -367,5 +378,50 @@ fn spectrals_outlive_their_general_by_a_tick() {
         assert_eq!(spectrals(&s).len(), 0, "{arm:?}: on the tick after");
     }
     let c = royalesim::state::Calib::shipped();
-    assert!(c.spectrals_after_general == Arm::Client16635NextTick && c.spectrals_fall_late());
+    assert_eq!(c.card_table, CardTable::Client160635007Nov03);
+    assert!(c.spectrals_after_general == Arm::Client172612006WithHim && c.spectrals_fall_late());
+}
+
+/// spawner.SPECTRALS_AFTER_GENERAL = client172612006_with_him (RoyaleSim 0.1.74), shipped and run by both 17.456 setups: on
+/// either 17.456 table a General dead on t takes his living Spectrals on t, as in 10 of 10 recorded 17.456 deaths; the
+/// 16.635 table keeps them through t and takes them on t + 1. Under client16635_next_tick the 17.456 tables keep them too.
+/// Plant: spectrals_late_on_17456.
+#[test]
+fn spectrals_go_with_their_general_on_the_17456_tables() {
+    use royalesim::state::SpectralsAfterGeneral as Arm;
+    let scenes = [
+        (CardTable::Client172612006, None, 0),
+        (CardTable::Client172612006Dec07, None, 0),
+        (CardTable::Client160635007Nov03, None, 3),
+        (CardTable::Client172612006, Some(Arm::Client16635NextTick), 3),
+    ];
+    for (table, arm, left) in scenes {
+        let (mut s, soldiers, general) = army_on(table, |c| {
+            assert_eq!(c.calib.card_table, table);
+            assert_eq!(c.calib.spectrals_after_general, Arm::Client172612006WithHim, "{table:?}: the arm its setup runs");
+            if let Some(arm) = arm {
+                c.calib.spectrals_after_general = arm;
+            }
+        });
+        for &k in &soldiers[..3] {
+            assert!(s.debug_set_hp(k, 0));
+        }
+        for _ in 0..3 {
+            s.tick();
+            if spectrals(&s).len() == 3 {
+                break;
+            }
+        }
+        assert_eq!(spectrals(&s).len(), 3, "{table:?} {arm:?}: three soldiers, three Spectrals");
+        s.tick();
+        assert!(s.debug_set_hp(general, 0));
+        s.tick();
+        assert!(s.entity(general).is_none(), "{table:?} {arm:?}: the General is gone");
+        assert_eq!(spectrals(&s).len(), left, "{table:?} {arm:?}: on his own tick");
+        s.tick();
+        assert_eq!(spectrals(&s).len(), 0, "{table:?} {arm:?}: on the tick after");
+    }
+    for c in [calib_17456(), calib_17456_20261207()] {
+        assert!(c.spectrals_after_general == Arm::Client172612006WithHim && !c.spectrals_fall_late(), "{:?}", c.card_table);
+    }
 }

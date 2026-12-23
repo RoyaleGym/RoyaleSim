@@ -44,14 +44,14 @@ use royalesim::state::{
     DrillPendingLine, ExplicitOffsetsFrame, FirstStepDyingContact, HitStartedFlag, HitStunPressStart, KeepTargetCastSearch,
     LevelSetHealOrder, LevelSetPhase, LifeStateAimFilter, LifeStateAimOnHold, LineSideMargin, LostTargetShot, NewbornFirstTarget,
     ProjectileHoldScope, ReplanDropSegment, RetargetWaitWhileHeld, ScheduledUnitFirstUpdate, SiegeEntryPick, SightClipBehind,
-    SpawnPathfindSurfaceAvoidance, SpawnPathfindSurfaceFacing, SpawnedFirstStep, SpellAsDeployNoDeployCells, SpinGuardStart,
-    SquadMemberCast, StraightShotRangeEnd, StunnedDasherAvoidance, SubTickDelayRounding, SurgeEndWithoutRecovery, TimedJumpArrival,
-    TimedJumpKnock, TroopSplashBuildingReach, WarpReturnFree, WarpReturnStart, WarpWalkStep,
+    SpawnPathfindSurfaceAvoidance, SpawnPathfindSurfaceFacing, SpawnedFirstStep, SpectralsAfterGeneral, SpellAsDeployNoDeployCells,
+    SpinGuardStart, SquadMemberCast, StraightShotRangeEnd, StunnedDasherAvoidance, SubTickDelayRounding, SurgeEndWithoutRecovery,
+    TimedJumpArrival, TimedJumpKnock, TroopSplashBuildingReach, WarpReturnFree, WarpReturnStart, WarpWalkStep,
 };
 
 /// The keys measured on client 17.456 and the arms its overrides select, written out here (not read from
 /// client_arms.rs) so a change to the list is a change to this test.
-const MEASURED: [(&str, &str); 31] = [
+const MEASURED: [(&str, &str); 32] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -83,6 +83,7 @@ const MEASURED: [(&str, &str); 31] = [
     ("movement.PUSHED_JUMP_GOAL", "\"client172612006_landing_cell\""),
     ("combat.TIMED_JUMP_KNOCK", "\"client172612006_jump_waits\""),
     ("combat.TIMED_JUMP_ARRIVAL", "\"client172612006_steps_on\""),
+    ("spawner.SPECTRALS_AFTER_GENERAL", "\"client172612006_with_him\""),
 ];
 
 /// The heroes' keys measured on client 17.456 (RoyaleSim 0.1.72), each with its arm, written out here for the same reason.
@@ -254,6 +255,9 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships
         // RoyaleSim 0.1.74: the Mega Knight's jump under a knockback, and its last native.
         assert_eq!(calib.timed_jump_knock, TimedJumpKnock::Client172612006JumpWaits, "{name}");
         assert_eq!(calib.timed_jump_arrival, TimedJumpArrival::Client172612006StepsOn, "{name}");
+        // RoyaleSim 0.1.74: a dead General's Spectrals go on his own tick.
+        assert_eq!(calib.spectrals_after_general, SpectralsAfterGeneral::Client172612006WithHim, "{name}");
+        assert!(!calib.spectrals_fall_late(), "{name}: the Spectrals go with him");
         // The bomb's lag is no arm: the ledger ships the client's one_update, and no override names it.
         assert_eq!(calib.barrage_drop_lag, BarrageDropLag::OneUpdate, "{name}");
         assert!(!o.contains_key("spells.BARRAGE_DROP_LAG"), "{name}: {o:?}");
@@ -305,6 +309,9 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships
         // Not yet scored on recorded 16.635 battles: the ledger keeps the older values (RoyaleSim 0.1.74).
         assert_eq!(calib.timed_jump_knock, TimedJumpKnock::JumpEnds);
         assert_eq!(calib.timed_jump_arrival, TimedJumpArrival::RestsShort);
+        // Shipped since RoyaleSim 0.1.74, the 17.456 client's arm: on the 16.635 table it plays that client's next tick.
+        assert_eq!(calib.spectrals_after_general, SpectralsAfterGeneral::Client172612006WithHim);
+        assert!(calib.spectrals_fall_late());
         // Shipped since RoyaleSim 0.1.71: the 17.456 client's lag, which only its 17.456.261210 content reads.
         assert_eq!(calib.barrage_drop_lag, BarrageDropLag::OneUpdate);
     }

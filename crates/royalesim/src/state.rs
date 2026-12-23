@@ -3503,10 +3503,19 @@ impl Calib {
     }
 
     /// Do an Evo Skeleton Army's Spectrals outlive their General by a tick (spawner.SPECTRALS_AFTER_GENERAL =
-    /// client16635_next_tick)?
+    /// client16635_next_tick on client 16.635's table and the newer ones; client172612006_with_him on the 16.635 table
+    /// alone, the 17.456 client's tables taking them on his own tick)?
     #[inline]
     pub fn spectrals_fall_late(&self) -> bool {
-        self.spectrals_after_general == SpectralsAfterGeneral::Client16635NextTick && self.card_table.follows_client_16635()
+        match self.spectrals_after_general {
+            SpectralsAfterGeneral::WithHim => false,
+            SpectralsAfterGeneral::Client16635NextTick => self.card_table.follows_client_16635(),
+            // PLANT spectrals_late_on_17456: the 17.456 tables keep the 16.635 client's next tick.
+            SpectralsAfterGeneral::Client172612006WithHim => {
+                self.card_table.follows_client_16635()
+                    && (!self.card_table.is_client_17456() || cfg!(clash_plant = "spectrals_late_on_17456"))
+            }
+        }
     }
 
     /// Does a pushed river jumper fly on to its landing cell (movement.PUSHED_JUMP_GOAL = client172612006_landing_cell)?
@@ -6383,6 +6392,10 @@ calib_enum!(
         /// go at its end. Measured on client 16.635 (recorded battles): 36 of 36 Generals' deaths, 3 to 15 Spectrals
         /// each.
         Client16635NextTick = "client16635_next_tick",
+        /// As client16635_next_tick on the 16.635 table, and on a table of the 17.456 client (`CardTable::is_client_17456`)
+        /// on his own tick, as with_him. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.74): 10 of 10 Generals'
+        /// deaths in 6 battles, 9 to 15 Spectrals each, whatever killed him (a blow, a tower, an Earthquake, an arrow).
+        Client172612006WithHim = "client172612006_with_him",
     }
 );
 calib_enum!(

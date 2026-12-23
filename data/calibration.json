@@ -7402,15 +7402,15 @@
   },
   "spawner": {
     "SPECTRALS_AFTER_GENERAL": {
-      "value": "client16635_next_tick",
+      "value": "client172612006_with_him",
       "status": "measured",
-      "candidates": ["with_him", "client16635_next_tick"],
-      "confidence": "HIGH for client16635_next_tick on client 16.635 (2026-12-17, recorded battles): 36 of 36 Generals' deaths, 0 against, and the reference engine, exact on 440 of 450 of those battles.",
-      "provenance": "client16635_next_tick: MEASURED on client 16.635. Every living Spectral stood one frame longer than its General; in the reference engine each takes a killing hit at the end of the tick after his death, once everything has moved. Client 15.535.29 took all 15 and all 14 living ones on his own frame (two scenes).",
-      "meaning": "The tick a dead General's living Spectrals leave the board. with_him: his own. client16635_next_tick (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as with_him): the next, after its walks and blows, which they take part in as ever. A soldier that dies on his tick or later leaves none under both.",
-      "promotion_rules": "",
-      "open": "",
-      "engine": "state.rs spectrals_fall and army_deaths (Scratch::spectral_falls), selected by Calib::spectrals_fall_late; tests/evo_skeleton_army.rs."
+      "candidates": ["with_him", "client16635_next_tick", "client172612006_with_him"],
+      "confidence": "HIGH for client16635_next_tick on client 16.635 (2026-12-17, recorded battles): 36 of 36 Generals' deaths, 0 against, and the reference engine, exact on 440 of 450 of those battles. HIGH for client172612006_with_him on client 17.456 (2026-12-23, recorded 17.456 battles): 10 of 10 Generals' deaths in 6 battles, 0 against.",
+      "provenance": "client16635_next_tick: MEASURED on client 16.635. Every living Spectral stood one frame longer than its General; in the reference engine each takes a killing hit at the end of the tick after his death, once everything has moved. Client 15.535.29 took all 15 and all 14 living ones on his own frame (two scenes). client172612006_with_him: MEASURED on client 17.456. In every recorded fall of a group (10 Generals' deaths, 9 to 15 Spectrals each, in 6 battles) the Spectrals' last frame was the General's own, and none outlived him, whatever killed him: a melee blow, a tower, an Earthquake, an arrow. client16635_next_tick left 5 of those groups a tick too long where the battle had not yet parted, and their extra blows moved what they hit (260 damage to an Evo Royal Hog in one).",
+      "meaning": "The tick a dead General's living Spectrals leave the board. with_him: his own. client16635_next_tick (client 16.635 and newer, CardTable::follows_client_16635; on the older tables it plays as with_him): the next, after its walks and blows, which they take part in as ever. client172612006_with_him: client16635_next_tick on the 16.635 table, his own tick on a table of the 17.456 client (CardTable::is_client_17456). A soldier that dies on his tick or later leaves none under any.",
+      "promotion_rules": "Shipped in RoyaleSim 0.1.74, and run by client_arms('17.456') and client_arms('17.456-20261207'); on the 16.635 table it plays as client16635_next_tick, so those battles play as before.",
+      "open": "Why the 17.456 client differs from the 16.635 client and the reference engine is not known.",
+      "engine": "state.rs spectrals_fall and army_deaths (Scratch::spectral_falls), selected by Calib::spectrals_fall_late (plants spectrals_die_with_him, spectrals_late_on_17456); tests/evo_skeleton_army.rs. client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
     },
     "TUNNEL_REACHED": {
       "value": "client16635_by_projection",

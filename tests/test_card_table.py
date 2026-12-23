@@ -393,7 +393,7 @@ def test_every_evolution_of_the_table_loads(over, file_name, embedded, count):
     b.reset(9, [deck, deck], 0, 100, [10000, 10000], None, [], forms=[[1, 0, 0, 0, 0, 0, 0, 0], []])
 
 
-#: The arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69 and 0.1.71 to 0.1.73);
+#: The arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69 and 0.1.71 to 0.1.74);
 #: tests/test_client_arms.py pins them one by one.
 MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "combat.LOST_TARGET_SHOT": "client172612006_kept_point",
@@ -441,6 +441,7 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "movement.PUSHED_JUMP_GOAL": "client172612006_landing_cell",
     "combat.TIMED_JUMP_KNOCK": "client172612006_jump_waits",
     "combat.TIMED_JUMP_ARRIVAL": "client172612006_steps_on",
+    "spawner.SPECTRALS_AFTER_GENERAL": "client172612006_with_him",
     "status.HIT_STUN_PRESS_START": "client172612006_before_the_hold",
     "combat.SPIN_GUARD_START": "client172612006_on_pick",
 }.items()}
