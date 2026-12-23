@@ -3515,7 +3515,16 @@ impl Calib {
     /// client16635_walks_on)?
     #[inline]
     pub fn spin_walks_on(&self) -> bool {
-        self.spin_dead_target_step == SpinDeadTargetStep::Client16635WalksOn && self.card_table.follows_client_16635()
+        matches!(self.spin_dead_target_step, SpinDeadTargetStep::Client16635WalksOn | SpinDeadTargetStep::Client172612006StandsATick)
+            && self.card_table.follows_client_16635()
+    }
+
+    /// Does a Hero Valkyrie standing in her spin, her chain spent, stand on the tick she takes the next target after hers
+    /// died (combat.SPIN_DEAD_TARGET_STEP = client172612006_stands_a_tick)? On the tables before 16.635 the arm plays as
+    /// next_target.
+    #[inline]
+    pub fn spin_stands_a_tick(&self) -> bool {
+        self.spin_dead_target_step == SpinDeadTargetStep::Client172612006StandsATick && self.card_table.follows_client_16635()
     }
 
     /// Do an Evo Skeleton Army's Spectrals outlive their General by a tick (spawner.SPECTRALS_AFTER_GENERAL =
@@ -6414,6 +6423,11 @@ calib_enum!(
         /// She walks on along the route she held, a whole step at the spin's speed, and takes the next target after it.
         /// Measured on client 16.635 (recorded battles): 20 of 23, the other three held or standing.
         Client16635WalksOn = "client16635_walks_on",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.74): client16635_walks_on, and one standing in her spin with
+        /// her chain spent whose target died takes the next in the Target phase of the tick after the death and stands on
+        /// it (no route held, so nothing to walk on: `spin_seek` puts her on `Scratch::spin_coasts`), her first step a
+        /// tick later: 3 of 3 such deaths, where the engine stepped on the pick's tick.
+        Client172612006StandsATick = "client172612006_stands_a_tick",
     }
 );
 calib_enum!(
@@ -35525,6 +35539,9 @@ impl BattleState {
         // Ported from crforge core/src/main/java/org/crforge/core/battle/unit/DashingAttackChainRun.java @ 1f4243c4aec474199ba83edc329b651686c350c6 (https://github.com/voonhous/crforge), adapted
         // PLANT (regression) spin_pick_before_move: the new arm still takes the next target before the move.
         let walks_on = self.cfg.calib.spin_walks_on() && !cfg!(clash_plant = "spin_pick_before_move");
+        // combat.SPIN_DEAD_TARGET_STEP = client172612006_stands_a_tick. PLANT (tests/spin_first_steps.rs)
+        // spin_dead_target_steps_at_once: the new arm still steps on the tick she takes the next target.
+        let stands_a_tick = self.cfg.calib.spin_stands_a_tick() && !cfg!(clash_plant = "spin_dead_target_steps_at_once");
         let mut runs = std::mem::take(&mut self.spins);
         runs.retain(|r| self.ents.is_alive(r.id));
         for r in runs.iter_mut() {
@@ -35590,6 +35607,20 @@ impl BattleState {
                     let h = crate::status::BuffHit::plain(r.id, chain_buff, chain_buff.time_ms, 0);
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 }
+            }
+            // combat.SPIN_DEAD_TARGET_STEP = client172612006_stands_a_tick: standing in her spin, her chain spent (no route
+            // held), on the tick after her target died: this tick's Target phase has taken the next one (`targets_before`
+            // still names the dead one), and she walks on along the route she holds, which is none, so she stands; the next
+            // tick plans to it and takes her first step. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.74): 3 of
+            // 3 such deaths picked on the death + 1 and stepped first on the death + 2, the engine on the death + 1; standing
+            // after her spin, 14 of 14 stepped on the death + 1, as the engine does.
+            if stands_a_tick
+                && r.began.is_some_and(|b| b < self.tick)
+                && !r.chaining
+                && self.ents.route[i].is_empty()
+                && self.scratch.targets_before.get(i).copied().flatten().is_some_and(|t| !self.ents.is_alive(t))
+            {
+                self.scratch.spin_coasts.push(i);
             }
             if r.chaining {
                 self.ents.target[i] = r.target;
@@ -56049,6 +56080,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, transform.SWITCH_AVOIDANCE_OFFSET (RoyaleSim 0.1.74): Calib gained switch_avoidance_offset (serde default the
 ///    old arm, dropped), no new state (the new arm keeps Entities::avoid_offset through a rebind, saved and hashed already).
 ///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.74): SpinDeadTargetStep gained client172612006_stands_a_tick, no new
+///    field and no new state (the new arm reads `Scratch::targets_before` and writes `Scratch::spin_coasts`, the tick's own).
 /// 20, unchanged, combat.TIMED_JUMP_ARRIVAL (RoyaleSim 0.1.73): Calib gained timed_jump_arrival (serde default the old arm,
 ///    rests_short), no new state. migrate_v3 runs a migrated battle at the old arm. combat.TIMED_JUMP_KNOCK's new arm marks a
 ///    jump entered on a ladder with Entities::dash_paused beside DashState::Dashing, a pair no earlier battle holds.

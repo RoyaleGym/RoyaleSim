@@ -451,6 +451,7 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "spawner.ICE_KILL_ON_FIND": "client172612006_kill_replaces_find",
     "combat.WARP_HIDING": "client172612006_hidden_to_arrival",
     "transform.SWITCH_AVOIDANCE_OFFSET": "client172612006_kept_decaying",
+    "combat.SPIN_DEAD_TARGET_STEP": "client172612006_stands_a_tick",
     "status.HIT_STUN_PRESS_START": "client172612006_before_the_hold",
     "combat.SPIN_GUARD_START": "client172612006_on_pick",
 }.items()}

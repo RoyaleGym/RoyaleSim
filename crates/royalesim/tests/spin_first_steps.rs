@@ -6,16 +6,21 @@
 //!   2. combat.SPIN_PRESS_STEP = client16635_chase_step: pressed as she strikes a Giant at the edge of her reach, she steps on the
 //!      spin's first tick;
 //!   3. combat.SPIN_DEAD_TARGET_STEP = client16635_walks_on: on the tick after her target dies she steps on the way she went, and
-//!      turns to the next target after it.
+//!      turns to the next target after it;
+//!   4. combat.SPIN_DEAD_TARGET_STEP = client172612006_stands_a_tick, run by both 17.456 setups (RoyaleSim 0.1.74, recorded 17.456
+//!      battles: 3 of 3 such deaths): standing in her spin with her chain spent, on the tick after her target dies she takes the
+//!      next and stands, and takes her first step on the tick after that, the step client16635_walks_on takes a tick earlier.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test spin_first_steps`): `spin_sees_newborn`
-//! (1), `spin_press_stands` (2), `spin_pick_before_move` (3).
+//! (1), `spin_press_stands` (2), `spin_pick_before_move` (3), `spin_dead_target_steps_at_once` (4), and
+//! `client17456_measured_arms_dropped` (client_arms.rs `client_overrides`: the 17.456 setups run the ledger's client16635_walks_on)
+//! (4).
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
-use royalesim::card::FORM_HERO;
-use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
+use royalesim::card::{CardDb, FORM_HERO};
+use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, SpinDeadTargetStep, SpinPickNewborn, SpinPressStep};
 use royalesim::{EntityId, Team};
 
@@ -142,4 +147,92 @@ fn the_arms_ship_for_client_16635_and_newer() {
     assert!(c.spin_skips_newborns() && c.spin_chases_in_reach() && c.spin_walks_on());
     c.card_table = CardTable::Client15535;
     assert!(!c.spin_skips_newborns() && !c.spin_chases_in_reach() && !c.spin_walks_on());
+}
+
+/// One run of (4) on the 17.456 table under its own setup, combat.SPIN_DEAD_TARGET_STEP = `arm` if given: a blue Hero Valkyrie held
+/// on her point 40 ticks beside a red Knight 1500 to her right (her Range and his radius), then pressed; her chain begins on him
+/// and reaches him at once, so it is spent and she stands under her spin. Once she has stood two ticks the Knight is put at 0 hp:
+/// her moves (native) on the tick he dies on, D, and on D + 1 and D + 2, and her target on D + 1.
+fn stand_17456(arm: Option<SpinDeadTargetStep>) -> ([(i32, i32); 3], Option<EntityId>, EntityId) {
+    const HERO: (i32, i32) = (9000, 9000);
+    const KNIGHT: (i32, i32) = (10500, 9000);
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table"));
+    cfg.set_calib(calib_17456());
+    if let Some(a) = arm {
+        cfg.calib.spin_dead_target_step = a;
+    }
+    let deck: Vec<String> = ["Valkyrie", "Knight", "Archer", "Giant", "Musketeer", "HogRider", "Fireball", "Zap"].iter().map(|c| c.to_string()).collect();
+    cfg.decks = [deck.clone(), deck];
+    cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::try_new(7, cfg).unwrap_or_else(|e| panic!("the deck does not load: {e}"));
+    let lockout = s.config().calib.deploy_lockout_ticks as u32;
+    s.scenario_set_tick(lockout);
+    s.spawn_unit(Team::Blue, "Valkyrie_hero", n(HERO), None).expect("the hero");
+    s.tick();
+    let hero = find_live(&s, Team::Blue, "Valkyrie_hero")[0].id;
+    let knight = s.scenario_spawn_now(Team::Red, "Knight", n(KNIGHT), None).expect("a red Knight");
+    let top = |s: &mut BattleState, id: EntityId, at: Option<(i32, i32)>| {
+        let full = s.entity(id).expect("alive").max_hp;
+        assert!(s.debug_set_hp(id, full));
+        if let Some(p) = at {
+            assert!(s.debug_set_pos(id, n(p)));
+        }
+    };
+    for _ in 0..40 {
+        top(&mut s, knight, Some(KNIGHT));
+        top(&mut s, hero, Some(HERO));
+        s.tick();
+    }
+    top(&mut s, knight, Some(KNIGHT));
+    top(&mut s, hero, Some(HERO));
+    s.scenario_set_elixir_milli(Team::Blue, 10_000);
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    let step = |s: &mut BattleState| {
+        let p = s.entity(hero).expect("the hero").pos;
+        s.tick();
+        let q = s.entity(hero).expect("the hero").pos;
+        ((q.x - p.x) / K, (q.y - p.y) / K)
+    };
+    let mut still = 0;
+    for _ in 0..30 {
+        top(&mut s, knight, Some(KNIGHT));
+        top(&mut s, hero, None);
+        let m = step(&mut s);
+        let v: serde_json::Value = serde_json::from_slice(&s.save()).expect("a snapshot is JSON");
+        let spent = v["spins"][0]["began"].is_u64() && v["spins"][0]["chaining"] == serde_json::Value::Bool(false);
+        still = if spent && m == (0, 0) { still + 1 } else { 0 };
+        if still == 2 {
+            break;
+        }
+    }
+    assert_eq!(still, 2, "{arm:?}: the scene drifted: she never stood in her spin with her chain spent");
+    top(&mut s, hero, None);
+    assert!(s.debug_set_hp(knight, 0));
+    let d = step(&mut s);
+    assert!(s.entity(knight).is_none(), "{arm:?}: the scene drifted: the Knight outlived D");
+    let d1 = step(&mut s);
+    let target = s.entity(hero).expect("the hero").target;
+    let d2 = step(&mut s);
+    let v: serde_json::Value = serde_json::from_slice(&s.save()).expect("a snapshot is JSON");
+    assert!(v["spins"][0]["began"].is_u64(), "{arm:?}: the scene drifted: her spin ended before D + 2");
+    ([d, d1, d2], target, knight)
+}
+
+/// (4) Plants: spin_dead_target_steps_at_once, client17456_measured_arms_dropped.
+#[test]
+fn on_client_17456_standing_in_her_spin_she_stands_a_tick_on_the_next_target() {
+    assert_eq!(calib_17456().spin_dead_target_step, SpinDeadTargetStep::Client172612006StandsATick, "17.456");
+    assert_eq!(calib_17456_20261207().spin_dead_target_step, SpinDeadTargetStep::Client172612006StandsATick, "17.456-20261207");
+    let (new, target, knight) = stand_17456(None);
+    assert_eq!(new[0], (0, 0), "she stands on the tick he dies on: {new:?}");
+    assert_eq!(new[1], (0, 0), "client172612006_stands_a_tick: she stands on D + 1: {new:?}");
+    assert_ne!(target, Some(knight), "she has let the dead Knight go on D + 1");
+    let len = |m: (i32, i32)| isqrt(i64::from(m.0).pow(2) + i64::from(m.1).pow(2));
+    assert!(len(new[2]) > 60, "client172612006_stands_a_tick: her first step on D + 2: {new:?}");
+    let (old, _, _) = stand_17456(Some(SpinDeadTargetStep::Client16635WalksOn));
+    assert_eq!(old[0], (0, 0), "client16635_walks_on: she stands on the tick he dies on: {old:?}");
+    assert!(len(old[1]) > 60, "client16635_walks_on: her first step on D + 1: {old:?}");
+    assert!((new[2].0 - old[1].0).abs() <= 2 && (new[2].1 - old[1].1).abs() <= 2, "the same step, a tick later: {new:?} {old:?}");
 }

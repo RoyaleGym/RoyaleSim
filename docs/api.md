@@ -387,6 +387,8 @@ per-hit buffs need and the arms measured on that client's battles:
   arrives home;
 - `transform.SWITCH_AVOIDANCE_OFFSET = "client172612006_kept_decaying"`: a Goblin Demolisher's switch to its kamikaze form
   keeps its avoidance offset;
+- `combat.SPIN_DEAD_TARGET_STEP = "client172612006_stands_a_tick"`: a Hero Valkyrie standing in her spin whose target
+  dies stands a tick on the next one before she walks;
 - the Barbarian King's pull: `status.ARC_PULL_CLOCK = "client172612006_first_step_on_start"`,
   `status.ARC_PULL_LANDING = "client172612006_even_ring_by_claim"` and
   `collision.ARC_PULL_CONTACT = "client172612006_out_through_landing_plus_1"`;
@@ -409,7 +411,7 @@ per-hit buffs need and the arms measured on that client's battles:
 - `combat.SPIN_GUARD_START = "client172612006_on_pick"`: a Hero Valkyrie's guard is on a tick before she spins.
 
 The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71, the Miner's and the Bandit's in 0.1.73, the Mega
-Knight's two, the Spectrals', the Royal Ghost's, the curse's, the Boss Bandit's, the Evo Skeletons' copy, the spawners' hit hold, the Evo Royal Ghost's pair, the Hero Ice Wizard's kill on a press, the Hero Mega Minion's return and the Goblin Demolisher's switch in 0.1.74 and the rest in 0.1.72. Its other mechanics are the
+Knight's two, the Spectrals', the Royal Ghost's, the curse's, the Boss Bandit's, the Evo Skeletons' copy, the spawners' hit hold, the Evo Royal Ghost's pair, the Hero Ice Wizard's kill on a press, the Hero Mega Minion's return, the Goblin Demolisher's switch and the Hero Valkyrie's stand after her target's death in 0.1.74 and the rest in 0.1.72. Its other mechanics are the
 ledger's. Since 0.1.72
 the ledger ships `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` itself, so the 16.635 table runs
 that arm too; the list still names it. Since 0.1.74 the ledger ships the Spectrals' arm too; on the 16.635 table it

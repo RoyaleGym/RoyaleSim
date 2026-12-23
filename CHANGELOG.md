@@ -57,6 +57,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   recorded 17.456 battles, where the offset was dropped to 0 before. Both 17.456 setups name the new arm
   `transform.SWITCH_AVOIDANCE_OFFSET = "client172612006_kept_decaying"`; the ledger keeps `dropped`, so battles on the
   16.635 table play as before.
+- On both 17.456 tables a Hero Valkyrie standing in her spin, her chain spent, whose target dies now takes the next target
+  on the tick after the death and stands on it, her first step coming a tick later, as in the recorded 17.456 battles
+  (3 of 3 such deaths), where she stepped on the tick she took it before. Both 17.456 setups name the new arm
+  `combat.SPIN_DEAD_TARGET_STEP = "client172612006_stands_a_tick"`; the ledger keeps `client16635_walks_on`, so battles
+  on the 16.635 table play as before.
 
 ## 0.1.73 (unreleased)
 
