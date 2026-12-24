@@ -10,6 +10,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   battles, where it passed every Spectral over before. Both 17.456 setups name the new arm
   `combat.CHAIN_HOP_SPECTRAL = "client172612006_takes_spectral"`; the ledger keeps `skips_invisible`, so battles on the
   16.635 table play as before.
+- On both 17.456 tables a building going under (a Tesla) now takes a buff or a stun that lands on it in the window in which
+  it still takes hits, so a Void strike that picks it there deals its damage, as in the recorded 17.456 battles, where it
+  was dropped once the building was hidden before. Both 17.456 setups name the new arm
+  `hide.HIDING_DAMAGE_WINDOW = "client172612006_hide_time_buffs_land"`; the ledger keeps `client16402_hide_time`, so
+  battles on the 16.635 table play as before.
 
 ## 0.1.74 (2026-12-23)
 

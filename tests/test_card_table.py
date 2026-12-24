@@ -454,6 +454,7 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "combat.SPIN_DEAD_TARGET_STEP": "client172612006_stands_a_tick",
     "spells.CAPTURE_DRAG": "client172612006_eased_from_last_point",
     "combat.CHAIN_HOP_SPECTRAL": "client172612006_takes_spectral",
+    "hide.HIDING_DAMAGE_WINDOW": "client172612006_hide_time_buffs_land",
     "status.HIT_STUN_PRESS_START": "client172612006_before_the_hold",
     "combat.SPIN_GUARD_START": "client172612006_on_pick",
 }.items()}

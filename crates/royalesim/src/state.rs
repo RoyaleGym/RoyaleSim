@@ -15033,8 +15033,13 @@ calib_enum!(
     /// hide.HIDING_DAMAGE_WINDOW -- a hiding building's damage after it goes under (state.rs `hide_pass`; entity.rs
     /// `hide_shut`; its HideState::Hidden timer).
     HidingDamageWindow {
-        /// Client 16.402: it takes every hit for its HideTimeMs after it goes under (H .. H + 16); immune from H + 17.
+        /// Client 16.402: it takes every hit for its HideTimeMs after it goes under (H .. H + 16); immune from H + 17. A buff,
+        /// a stun, a push or a hook that reaches it once it is Hidden does not land (state.rs `apply_effects`' survivor test).
         Client16402HideTime = "client16402_hide_time",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; one Void strike on a hiding Tesla): client16402_hide_time,
+        /// and through the same window what an effect carries lands on it too: the survivor test of `apply_effects` reads
+        /// the building as gone only once its going-under window is spent (entity.rs `hide_shut`), as the damage does.
+        Client172612006HideTimeBuffsLand = "client172612006_hide_time_buffs_land",
     }
 );
 calib_enum!(
@@ -28477,7 +28482,15 @@ impl BattleState {
                 // r75, live13): 31 of 31 hits on a hiding Tesla at H .. H + 16, none later; the engine dropped 4 of 4.
                 // PLANT (regression) hiding_window_shut: the new arm still shuts it at the hide.
                 #[cfg(not(clash_plant = "hiding_window_shut"))]
-                let window_ms = if self.cfg.calib.hide_hiding_damage_window == HidingDamageWindow::Client16402HideTime { h.hide_time_ms + dt } else { 0 };
+                // client172612006_hide_time_buffs_land opens the same window (it changes only what lands through it).
+                let window_ms = if matches!(
+                    self.cfg.calib.hide_hiding_damage_window,
+                    HidingDamageWindow::Client16402HideTime | HidingDamageWindow::Client172612006HideTimeBuffsLand
+                ) {
+                    h.hide_time_ms + dt
+                } else {
+                    0
+                };
                 #[cfg(clash_plant = "hiding_window_shut")]
                 let window_ms = 0;
                 #[cfg(clash_plant = "tesla_always_up")]
@@ -43823,10 +43836,20 @@ impl BattleState {
         let untouchable = c.spawn_pathfind_body == SpawnPathfindBody::Untouchable;
         #[cfg(clash_plant = "tunnel_targetable")]
         let untouchable = false; // PLANT: a unit under ground is an ordinary body.
+        // hide.HIDING_DAMAGE_WINDOW = client172612006_hide_time_buffs_land: a building going under is out of reach only once
+        // its going-under window is spent (entity.rs `hide_shut`), as for the damage; through the window a buff, a stun, a
+        // push or a hook lands on it. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.75): a Void's second strike
+        // picked a Tesla 5 ticks after it went under and took 538 off it 2 ticks later, where the engine counted it in the
+        // strike and dropped the strike's buff on the Hidden building; the strike that picked it 25 ticks after the hide did
+        // not land. PLANT (regression) hiding_buff_dropped: the new arm still drops what reaches a Hidden building.
+        #[cfg(not(clash_plant = "hiding_buff_dropped"))]
+        let window_buffs = c.hide_hiding_damage_window == HidingDamageWindow::Client172612006HideTimeBuffsLand;
+        #[cfg(clash_plant = "hiding_buff_dropped")]
+        let window_buffs = false;
         let survivor = |e: &Entities, id: EntityId| {
             e.is_alive(id)
                 && e.hp[id.index as usize] > 0
-                && e.hide[id.index as usize] != HideState::Hidden
+                && (if window_buffs { !e.hide_shut(id.index as usize) } else { e.hide[id.index as usize] != HideState::Hidden })
                 && !(untouchable && e.underground(id.index as usize))
                 && !target::rider_untouchable(&c, e, id.index as usize)
         };
@@ -56119,6 +56142,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, transform.SWITCH_AVOIDANCE_OFFSET (RoyaleSim 0.1.74): Calib gained switch_avoidance_offset (serde default the
 ///    old arm, dropped), no new state (the new arm keeps Entities::avoid_offset through a rebind, saved and hashed already).
 ///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, hide.HIDING_DAMAGE_WINDOW (RoyaleSim 0.1.75): HidingDamageWindow gained client172612006_hide_time_buffs_land,
+///    no new field and no new state (the new arm reads the Hidden timer, Entities::hide_ms, saved and hashed already).
 /// 20, unchanged, combat.CHAIN_HOP_SPECTRAL (RoyaleSim 0.1.75): Calib gained chain_hop_spectral (serde default the old arm,
 ///    skips_invisible), no new state (the new arm reads the Spectral's card and buff slots, saved and hashed already).
 ///    migrate_v3 runs a migrated battle at the old arm.
