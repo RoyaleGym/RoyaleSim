@@ -3538,6 +3538,21 @@ impl Calib {
         self.spin_dead_target_step == SpinDeadTargetStep::Client172612006RouteKept && self.card_table.follows_client_16635()
     }
 
+    /// Does the press of a ground hero's button that holds it drop its route, and a hero standing out his press's guard hold
+    /// ask for none (pathfinding.HELD_PRESS_ROUTE = client16402_replanned_after_stand, and
+    /// client172612006_replanned_goal_dropped, which keeps it)?
+    #[inline]
+    pub fn held_press_replans(&self) -> bool {
+        matches!(self.held_press_route, HeldPressRoute::Client16402ReplannedAfterStand | HeldPressRoute::Client172612006ReplannedGoalDropped)
+    }
+
+    /// Does that press drop the route's goal cell and frozen segment too (pathfinding.HELD_PRESS_ROUTE =
+    /// client172612006_replanned_goal_dropped)?
+    #[inline]
+    pub fn held_press_drops_goal(&self) -> bool {
+        self.held_press_route == HeldPressRoute::Client172612006ReplannedGoalDropped
+    }
+
     /// Do an Evo Skeleton Army's Spectrals outlive their General by a tick (spawner.SPECTRALS_AFTER_GENERAL =
     /// client16635_next_tick on client 16.635's table and the newer ones; client172612006_with_him on the 16.635 table
     /// alone, the 17.456 client's tables taking them on his own tick)?
@@ -10673,6 +10688,13 @@ calib_enum!(
         /// Little Prince, `guard_hold_on`) requests no path either: his route reads empty through the stand (472 of 477
         /// presses) and is planned afresh on his first walking tick (a fresh first node, 422 of 477; kept 4).
         Client16402ReplannedAfterStand = "client16402_replanned_after_stand",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75): client16402_replanned_after_stand, and the press drops
+        /// the route's goal cell and its frozen segment as well, as a surfacing Miner's are (`surface`), so on his first
+        /// free tick after the hold the hero is no walker to the reach gate (target.rs `walks_for_reach`): his reach is
+        /// Range + both radii. The one recorded Monk whose deflect ended with his target in the band between his walking
+        /// and standing reach attacked on the first free tick without a step, where the engine stepped first and hit a
+        /// tick late.
+        Client172612006ReplannedGoalDropped = "client172612006_replanned_goal_dropped",
     }
 );
 calib_enum!(
@@ -39223,9 +39245,10 @@ impl BattleState {
                 // pathfinding.HELD_PRESS_ROUTE = client16402_replanned_after_stand: a hero standing out his press's guard
                 // hold has no route and asks for none; he plans afresh on his first walking tick. Measured on client 16.402
                 // (parity r76, live13): 472 of 477 Little Prince presses empty through the stand. PLANT (regression)
-                // held_press_route_stand_plans: the new arm still plans inside the stand.
+                // held_press_route_stand_plans: the new arm still plans inside the stand. client172612006_replanned_goal_dropped
+                // keeps it (`Calib::held_press_replans`).
                 #[cfg(not(clash_plant = "held_press_route_stand_plans"))]
-                let stand_noplan = press_held[i] && calib.held_press_route == HeldPressRoute::Client16402ReplannedAfterStand;
+                let stand_noplan = press_held[i] && calib.held_press_replans();
                 #[cfg(clash_plant = "held_press_route_stand_plans")]
                 let stand_noplan = false;
                 if stand_noplan || switch_stand[i] {
@@ -49939,14 +49962,26 @@ impl BattleState {
         let dash_too = false;
         // pathfinding.HELD_PRESS_ROUTE = client16402_replanned_after_stand: so does a press that holds it (CastTime > 0);
         // the hold requests no path, so the first tick it walks again plans afresh from where it stands.
-        // PLANT (regression) held_press_route_kept: the new arm keeps a held hero's route.
+        // PLANT (regression) held_press_route_kept: the new arm keeps a held hero's route. client172612006_replanned_goal_dropped
+        // keeps it (`Calib::held_press_replans`).
         #[cfg(not(clash_plant = "held_press_route_kept"))]
-        let held_replan = self.cfg.calib.held_press_route == HeldPressRoute::Client16402ReplannedAfterStand && a.cast_ms > 0;
+        let held_replan = self.cfg.calib.held_press_replans() && a.cast_ms > 0;
         #[cfg(clash_plant = "held_press_route_kept")]
         let held_replan = false;
+        // pathfinding.HELD_PRESS_ROUTE = client172612006_replanned_goal_dropped: that press drops the route's goal cell and
+        // frozen segment too, as `surface` does, so on his first free tick he is no walker to the reach gate (target.rs
+        // `walks_for_reach`) and reaches Range + both radii. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.75):
+        // the one Monk whose deflect ended with his target inside that reach and 21 beyond his walking reach attacked on the
+        // first free tick without a step, where the engine stepped first and hit a tick late. PLANT (tests/held_press_route.rs)
+        // held_press_goal_kept: the new arm still keeps the goal.
+        let drop_goal = held_replan && self.cfg.calib.held_press_drops_goal() && !cfg!(clash_plant = "held_press_goal_kept");
         if ((replan && a.cast_ms == 0) || held_replan) && !self.ents.flying[i] && (dash_too || !matches!(a.effect, crate::card::AbilityEffect::DashChain { .. })) {
             if let Some(r) = self.ents.route.get_mut(i) {
                 r.clear();
+            }
+            if drop_goal {
+                self.ents.route_goal[i] = None;
+                self.ents.seg_dir[i] = Vec2::default();
             }
         }
         // combat.CAST_ENDS_WAIT = client16635_cleared: the cast takes him out of his attack, and the post-kill wait he is serving,
@@ -55067,6 +55102,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, spawner.THROWN_UNIT_DEATH_BLOW: Calib gained thrown_unit_death_blow (serde default the old arm, reached),
 ///    no new state (Scratch::thrown lives inside one tick), so a blob saved before it deserializes and hashes as it did.
 ///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, pathfinding.HELD_PRESS_ROUTE (RoyaleSim 0.1.75): HeldPressRoute gained client172612006_replanned_goal_dropped, no
+///    new field and no new state (the new arm clears Entities::route_goal and seg_dir, which are saved and hashed already).
 /// 20, unchanged, pathfinding.HELD_PRESS_ROUTE: Calib gained held_press_route (serde default the old arm, kept), no
 ///    new state, so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
 ///    old arm.

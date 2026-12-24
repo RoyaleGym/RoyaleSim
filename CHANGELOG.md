@@ -11,6 +11,12 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   plans afresh on the tick after, and the stand of 0.1.74 is kept. Both 17.456 setups name the new arm
   `combat.SPIN_DEAD_TARGET_STEP = "client172612006_route_kept"` in place of `client172612006_stands_a_tick`; the ledger
   keeps `client16635_walks_on`, so battles on the 16.635 table play as before.
+- On both 17.456 tables the press of a ground hero's button that holds him (a Monk's deflect, for one) now drops his
+  route's goal with the route, so on his first free tick after the hold he reaches as a standing unit, Range and both
+  radii, and attacks a target in that reach without a step, as the recorded 17.456 Monk did, where he stepped first and
+  hit a tick late before. Both 17.456 setups name the new arm
+  `pathfinding.HELD_PRESS_ROUTE = "client172612006_replanned_goal_dropped"`; the ledger keeps
+  `client16402_replanned_after_stand`, so battles on the 16.635 table play as before.
 
 ## 0.1.74 (2026-12-23)
 

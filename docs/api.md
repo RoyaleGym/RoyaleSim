@@ -392,6 +392,9 @@ per-hit buffs need and the arms measured on that client's battles:
   (before 0.1.75 `"client172612006_stands_a_tick"`, which dropped it);
 - `spells.CAPTURE_DRAG = "client172612006_eased_from_last_point"`: an Evo Giant Snowball carries its captives on the
   ball's point before its step, one step behind it;
+- `pathfinding.HELD_PRESS_ROUTE = "client172612006_replanned_goal_dropped"`: a hero whose button holds him (a Monk's
+  deflect) reaches as a standing unit on his first free tick, so a target within Range and both radii is hit without a
+  step;
 - the Barbarian King's pull: `status.ARC_PULL_CLOCK = "client172612006_first_step_on_start"`,
   `status.ARC_PULL_LANDING = "client172612006_even_ring_by_claim"` and
   `collision.ARC_PULL_CONTACT = "client172612006_out_through_landing_plus_1"`;
