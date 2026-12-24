@@ -243,8 +243,11 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 43] = [
 ///   - a Hero Valkyrie's guard is on from the tick she finds her target, a tick before she spins (combat.SPIN_GUARD_START);
 ///   - RoyaleSim 0.1.75: a Hero Barbarian Barrel's re-rolled Barbarian takes the hits of its log's tick after its heal, its
 ///     damage immunity starting at the end of that tick (spells.REROLL_HIDE_WINDOW = client172612006_hit_through_log_tick;
-///     3 of 3 recorded re-rolls hit on that tick; the ledger keeps client16635_holders_let_go_next_tick).
-pub const CLIENT_17456_HEROES: [(&str, &str); 17] = [
+///     3 of 3 recorded re-rolls hit on that tick; the ledger keeps client16635_holders_let_go_next_tick), and its slide and
+///     ride write the Barbarian's point after the move pass, so the tick's targeting, attacks and path steps read the point
+///     the last tick left (spells.REROLL_MOVE_PHASE = client172612006_after_move; one recorded chaser; the ledger keeps
+///     status).
+pub const CLIENT_17456_HEROES: [(&str, &str); 18] = [
     ("status.ARC_PULL_CLOCK", "\"client172612006_first_step_on_start\""),
     ("status.ARC_PULL_LANDING", "\"client172612006_even_ring_by_claim\""),
     ("collision.ARC_PULL_CONTACT", "\"client172612006_out_through_landing_plus_1\""),
@@ -262,6 +265,7 @@ pub const CLIENT_17456_HEROES: [(&str, &str); 17] = [
     ("status.HIT_STUN_PRESS_START", "\"client172612006_before_the_hold\""),
     ("combat.SPIN_GUARD_START", "\"client172612006_on_pick\""),
     ("spells.REROLL_HIDE_WINDOW", "\"client172612006_hit_through_log_tick\""),
+    ("spells.REROLL_MOVE_PHASE", "\"client172612006_after_move\""),
 ];
 
 /// THE 17.456 CLIENT IN SEASON 90 (build 172612006, from the 2026-12-07 switch, content 17.456.261210): that season's

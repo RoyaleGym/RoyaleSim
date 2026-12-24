@@ -10,6 +10,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   of that tick before. No new scan takes it on that tick, as before, and it is immune from the tick after. Both 17.456
   setups name the new arm `spells.REROLL_HIDE_WINDOW = "client172612006_hit_through_log_tick"`; the ledger keeps
   `client16635_holders_let_go_next_tick`, so battles on the 16.635 table play as before.
+- On both 17.456 tables a Hero Barbarian Barrel's re-roll now moves its Barbarian on its slide and its ride after the
+  tick's other moves, so a unit that targets, hits or chases it on that tick reads where it stood the tick before, as a
+  Hero Goblin chasing a re-rolled Barbarian did in the recorded 17.456 battles; where it ends each tick is unchanged.
+  Both 17.456 setups name the new key's arm `spells.REROLL_MOVE_PHASE = "client172612006_after_move"`; the ledger ships
+  `status`, the engine's order until now, so battles on the 16.635 table play as before.
 
 ## 0.1.74 (2026-12-23)
 

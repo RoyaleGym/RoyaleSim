@@ -5936,6 +5936,17 @@
       "promotion_rules": "client16635_log_tick SHIPS for clients 16.402 and 16.635 since parity r98 (2026-11-23). Before: Score on il-mg-16635 and Live (the Hero Barbarian Barrel battles).",
       "engine": "state.rs reroll_pass, reroll_logs, reroll_log_spell and reroll_log_on_tick, selected by Calib::reroll_log_first_hit; tests/hero_barbarian_barrel.rs."
     },
+    "REROLL_MOVE_PHASE": {
+      "value": "status",
+      "status": "measured",
+      "candidates": ["status", "client172612006_after_move"],
+      "confidence": "MEDIUM-HIGH for client172612006_after_move on client 17.456 (2026-12-24, recorded 17.456 battles): one re-roll with a later-made Hero Goblin chasing the Barbarian. On the slide's first tick the Goblin held its route node (path node 2, at (6436, 17336)), as a chaser reading the Barbarian's point of the tick before does; the engine's, reading the slid point, took the next node and stood 57 native off. The re-rolls' slide hits recorded on 17.456 match under both arms.",
+      "provenance": "client172612006_after_move: MEASURED on client 17.456. The reference engine writes the re-roll's slide and ride positions after the movement visits of the tick, so the tick's targeting, attacks and path steps read the point the tick before left. Inference: the client's own order is the same, which the one recorded chaser shows.",
+      "meaning": "The phase in which a Hero Barbarian Barrel's re-roll writes its Barbarian's point on the ticks of its slide and its ride. status: in the Status phase, before the tick's Target, Attack and Path phases, which read the new point. client172612006_after_move: after the move pass, so those phases read the point the last tick left; a slide's step adds to where the move pass left it, a ride's point is written as it is. The heal, the hide, the log and the landing's deploy stay in the Status phase under both.",
+      "promotion_rules": "A client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.75. Score on recorded 16.635 battles before shipping it for client 16.635.",
+      "open": "One recorded chaser. Melee reach and a kept swing's reach on a sliding Barbarian move a step back under client172612006_after_move, unmeasured on 17.456 beyond the slide hits that match.",
+      "engine": "state.rs reroll_pass, reroll_moves_after_move and reroll_moves (called after phase_move in the tick's Move phase), Scratch::reroll_moves, selected by Calib::reroll_move_phase; tests/hero_barbarian_barrel.rs (plant reroll_slides_in_status). client_arms.rs CLIENT_17456_HEROES, tests/client_arms.rs."
+    },
     "REROLL_HOLD_END": {
       "value": "client16635_cast_end_clock",
       "status": "measured",

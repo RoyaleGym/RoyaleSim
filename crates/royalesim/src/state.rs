@@ -2406,6 +2406,11 @@ pub struct Calib {
     /// spells.REROLL_LOG_FIRST_HIT (the re-roll log's first hit, `reroll_pass` and `reroll_logs`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub reroll_log_first_hit: RerollLogFirstHit,
+    /// spells.REROLL_MOVE_PHASE (the phase a re-roll's slide and ride write the Barbarian's point in, `reroll_pass` and
+    /// `reroll_moves`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `Status`, what a battle saved before it
+    /// ran.
+    #[serde(default = "reroll_move_phase_default")]
+    pub reroll_move_phase: RerollMovePhase,
     /// status.ICE_RELEASE_PRESS (a waiting press's start after a cube's let-go, `fire_scheduled`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ice_release_press: IceReleasePress,
@@ -4737,6 +4742,10 @@ fn ghost_pair_hide_default() -> GhostPairHide {
 
 fn rehide_cancel_clock_default() -> RehideCancelClock {
     RehideCancelClock::AfterLastStep
+}
+
+fn reroll_move_phase_default() -> RerollMovePhase {
+    RerollMovePhase::Status
 }
 
 fn ghost_pair_area_birth_default() -> GhostPairAreaBirth {
@@ -7168,6 +7177,21 @@ calib_enum!(
         /// point, it sweeps its start rectangle on its own tick (spells.ROLL_FIRST_STEP's landing-tick hit) and steps from
         /// the next.
         Client16635LogTick = "client16635_log_tick",
+    }
+);
+calib_enum!(
+    /// spells.REROLL_MOVE_PHASE -- the phase in which a Hero Barbarian Barrel's re-roll writes its Barbarian's point on the
+    /// ticks of its slide and its ride (state.rs `reroll_pass`, `reroll_moves`). The heal, the hide, the log and the landing's
+    /// deploy are not this key's: they stay in the Status phase.
+    RerollMovePhase {
+        /// The engine's to RoyaleSim 0.1.74: in the Status phase (`reroll_pass`), before the tick's Target, Attack and Path
+        /// phases, so they read the tick's new point.
+        Status = "status",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; one re-roll with a later-made Hero Goblin chasing the
+        /// Barbarian): after the move pass (`reroll_moves`, called after `phase_move`), so the tick's Target, Attack and Path
+        /// phases read the point the last tick left; the chaser held its route node on the slide's tick, 57 native from
+        /// where the engine's stepped. The reference engine writes the re-roll's points after the movement visits.
+        Client172612006AfterMove = "client172612006_after_move",
     }
 );
 calib_enum!(
@@ -16925,6 +16949,7 @@ impl Calib {
             hit_stun_press_start: pick(&v, &["status", "HIT_STUN_PRESS_START", "value"], HitStunPressStart::from_calibration_name)?,
             ice_release_press: pick(&v, &["status", "ICE_RELEASE_PRESS", "value"], IceReleasePress::from_calibration_name)?,
             reroll_log_first_hit: pick(&v, &["spells", "REROLL_LOG_FIRST_HIT", "value"], RerollLogFirstHit::from_calibration_name)?,
+            reroll_move_phase: pick(&v, &["spells", "REROLL_MOVE_PHASE", "value"], RerollMovePhase::from_calibration_name)?,
             container_slide_end: pick(&v, &["spawner", "CONTAINER_SLIDE_END", "value"], ContainerSlideEnd::from_calibration_name)?,
             container_ring_rank: pick(&v, &["targeting", "CONTAINER_RING_RANK", "value"], ContainerRingRank::from_calibration_name)?,
             spin_blows: pick(&v, &["combat", "SPIN_BLOWS", "value"], SpinBlows::from_calibration_name)?,
@@ -19992,6 +20017,11 @@ struct Scratch {
     /// (`note_first_looks`) and read by that tick's life-state pass, which empties it. Empty between ticks: not saved,
     /// not hashed.
     first_look_pos: Vec<(EntityId, Vec2)>,
+    /// spells.REROLL_MOVE_PHASE = client172612006_after_move: the points this tick's re-rolls write on their Barbarians,
+    /// (the Barbarian, the point, whether it is a step from where the move pass leaves it (the slide) or the point itself (the
+    /// ride)), noted in the Status phase (`reroll_pass`) and written after the move pass (`reroll_moves`), which empties it.
+    /// Empty between ticks: not saved, not hashed.
+    reroll_moves: Vec<(EntityId, Vec2, bool)>,
 }
 
 /// THE UNDERGROUND WALK'S SEARCH (movement.SPAWN_PATHFIND_STATES): the 16.402 terrain and path finder, priced
@@ -26094,6 +26124,11 @@ impl BattleState {
                 }
                 Phase::Move => {
                     self.phase_move();
+                    // spells.REROLL_MOVE_PHASE = client172612006_after_move: the re-rolls' slide and ride points, after the
+                    // move pass (`reroll_moves`).
+                    if !self.scratch.reroll_moves.is_empty() {
+                        self.reroll_moves();
+                    }
                     // hide.LANE_SWITCH_UNDER_TICK = client16635_trigger_tick: a lane switch triggered this tick goes under now.
                     if !self.warps.lanes.is_empty() && self.lane_under_on_trigger() {
                         self.lane_under_now();
@@ -45055,6 +45090,9 @@ impl BattleState {
         let runs = std::mem::take(&mut self.warps.rerolls);
         let mut keep = Vec::new();
         let mut moved = false;
+        // spells.REROLL_MOVE_PHASE = client172612006_after_move: the slide's and the ride's points are noted here and written
+        // after the move pass (`reroll_moves`).
+        let after_move = self.reroll_moves_after_move();
         for mut r in runs {
             if !self.ents.is_alive(r.id) {
                 continue;
@@ -45068,9 +45106,14 @@ impl BattleState {
             self.ents.stun_ms[i] = self.ents.stun_ms[i].max(tick_ms);
             let k = crate::fixed::SUBTILE_PER_MILLITILE;
             if age >= 1 && age < steps {
-                let p = self.ents.pos[i];
-                self.ents.pos[i] = Vec2::new(p.x, p.y + (rr.offset / steps as i32) * fwd * k);
-                moved = true;
+                let dy = (rr.offset / steps as i32) * fwd * k;
+                if after_move {
+                    self.scratch.reroll_moves.push((r.id, Vec2::new(0, dy), true));
+                } else {
+                    let p = self.ents.pos[i];
+                    self.ents.pos[i] = Vec2::new(p.x, p.y + dy);
+                    moved = true;
+                }
             } else if age == steps {
                 let (hp, max) = (self.ents.hp[i], self.ents.max_hp[i]);
                 self.ents.hp[i] = hp + (max - hp).max(0) * rr.heal_missing_pct / 100;
@@ -45095,8 +45138,12 @@ impl BattleState {
                 let step = speed * self.cfg.calib.projectile_speed_to_subtiles_per_tick;
                 let len = (range - crate::card::REROLL_ROLL_SHORT_STEPS * step).max(0);
                 let rode = ((age - steps - 1) as i32 * step).min(len);
-                self.ents.pos[i] = Vec2::new(start.x, start.y + rode * fwd);
-                moved = true;
+                if after_move {
+                    self.scratch.reroll_moves.push((r.id, Vec2::new(start.x, start.y + rode * fwd), false));
+                } else {
+                    self.ents.pos[i] = Vec2::new(start.x, start.y + rode * fwd);
+                    moved = true;
+                }
                 #[cfg(not(clash_plant = "reroll_never_lands"))]
                 if rode >= len {
                     // spells.REROLL_HIDE_WINDOW = client16402_log_tick_to_land_plus_2: nobody's target before the landing
@@ -45128,6 +45175,39 @@ impl BattleState {
         if moved {
             self.hash.rebuild(&self.ents);
         }
+    }
+
+    /// spells.REROLL_MOVE_PHASE = client172612006_after_move: are the re-rolls' slide and ride points written after the move
+    /// pass (`reroll_moves`) rather than in the Status phase? Measured on client 17.456 (recorded 17.456 battles, RoyaleSim
+    /// 0.1.75): a Hero Goblin made after a re-rolled Barbarian and chasing it held its route node on the slide's tick, as a
+    /// chaser reading the point the last tick left does, where the engine's, reading the slid point, took the next one (57
+    /// native off). PLANT (tests/hero_barbarian_barrel.rs) reroll_slides_in_status: the new arm still writes them in Status.
+    fn reroll_moves_after_move(&self) -> bool {
+        #[cfg(not(clash_plant = "reroll_slides_in_status"))]
+        let on = self.cfg.calib.reroll_move_phase == RerollMovePhase::Client172612006AfterMove;
+        #[cfg(clash_plant = "reroll_slides_in_status")]
+        let on = false;
+        on
+    }
+
+    /// spells.REROLL_MOVE_PHASE = client172612006_after_move: the points this tick's re-rolls noted in the Status phase
+    /// (`reroll_pass`, `Scratch::reroll_moves`), written after the move pass: a slide's step from where the move pass left the
+    /// Barbarian (a contact push of the tick kept, as when the step came first), a ride's point as it is. A Barbarian gone
+    /// since is skipped. The landing's deploy, its hide off and its target dropped stay in the Status phase, its point
+    /// written here. Under status the list is empty.
+    fn reroll_moves(&mut self) {
+        if self.scratch.reroll_moves.is_empty() {
+            return;
+        }
+        for (id, v, step) in std::mem::take(&mut self.scratch.reroll_moves) {
+            if !self.ents.is_alive(id) {
+                continue;
+            }
+            let i = id.index as usize;
+            let p = self.ents.pos[i];
+            self.ents.pos[i] = if step { Vec2::new(p.x, p.y + v.y) } else { v };
+        }
+        self.hash.rebuild(&self.ents);
     }
 
     /// THE HERO BARBARIAN BARRELS' RE-ROLL LOGS DUE (card.rs `ReRollDef::log`), in Reap: each run whose log's tick this
@@ -56167,6 +56247,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    and no new state (the new arm reads the ball's point before its step, which the roll's saved point and length give).
 /// 20, unchanged, spells.REROLL_HIDE_WINDOW (RoyaleSim 0.1.75): RerollHideWindow gained client172612006_hit_through_log_tick, no
 ///    new field and no new state (the new arm empties a hide slot for one Resolve and puts it back before the tick ends).
+/// 20, unchanged, spells.REROLL_MOVE_PHASE (RoyaleSim 0.1.75): Calib gained reroll_move_phase (serde default the old arm,
+///    status), no new state (the new arm holds a tick's re-roll points in `Scratch::reroll_moves` from its Status to its Move
+///    phase, empty between ticks). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.TIMED_JUMP_ARRIVAL (RoyaleSim 0.1.73): Calib gained timed_jump_arrival (serde default the old arm,
 ///    rests_short), no new state. migrate_v3 runs a migrated battle at the old arm. combat.TIMED_JUMP_KNOCK's new arm marks a
 ///    jump entered on a ladder with Entities::dash_paused beside DashState::Dashing, a pair no earlier battle holds.
@@ -57544,6 +57627,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("ghost_pair_hide".into(), serde_json::to_value(ghost_pair_hide_default()).map_err(|e| e.to_string())?);
     // targeting.REHIDE_CANCEL_CLOCK: a format-3 battle ran its old arm.
     sh.insert("rehide_cancel_clock".into(), serde_json::to_value(rehide_cancel_clock_default()).map_err(|e| e.to_string())?);
+    // spells.REROLL_MOVE_PHASE: a format-3 battle ran its old arm.
+    sh.insert("reroll_move_phase".into(), serde_json::to_value(reroll_move_phase_default()).map_err(|e| e.to_string())?);
     // spells.GHOST_PAIR_AREA_BIRTH: a format-3 battle ran its old arm.
     sh.insert("ghost_pair_area_birth".into(), serde_json::to_value(ghost_pair_area_birth_default()).map_err(|e| e.to_string())?);
     // spawner.ICE_KILL_ON_FIND: a format-3 battle ran its old arm.

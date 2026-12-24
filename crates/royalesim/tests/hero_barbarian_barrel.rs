@@ -31,14 +31,21 @@
 //!   - reroll_hidden_on_log_tick -> `under_client172612006_hit_through_log_tick_a_hit_on_the_logs_tick_lands_after_the_heal` and
 //!     `on_client_17456_a_hit_on_the_logs_tick_lands_on_the_rerolled_barbarian` red;
 //!   - client17456_heroes_arms_dropped (client_arms.rs `client_overrides`) ->
-//!     `on_client_17456_a_hit_on_the_logs_tick_lands_on_the_rerolled_barbarian` red.
+//!     `on_client_17456_a_hit_on_the_logs_tick_lands_on_the_rerolled_barbarian` and
+//!     `the_17456_setups_move_the_rerolled_barbarian_after_the_move_pass` red.
+//!
+//! RoyaleSim 0.1.75 (spells.REROLL_MOVE_PHASE = client172612006_after_move, one of `CLIENT_17456_HEROES`):
+//!   - reroll_slides_in_status -> `under_client172612006_after_move_the_slide_meets_a_body_from_the_point_the_last_tick_left`
+//!     red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::card::{CardDb, FORM_HERO};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, RerollHideWindow, RerollHoldEnd, RerollLogFirstHit, RerollRideBody};
+use royalesim::state::{
+    BattleConfig, BattleState, Calib, CardTable, RerollHideWindow, RerollHoldEnd, RerollLogFirstHit, RerollMovePhase, RerollRideBody,
+};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -297,10 +304,20 @@ fn ride_row(rows: &[RideRow], k: u32) -> RideRow {
 /// `its_press_slides_it_back_heals_it_and_rides_it_2800_on` pins them: the trigger P + 1, the log's tick P + 8, the
 /// landing P + 23 on (3500, 11448).
 fn ride_rows(arm: RerollRideBody, kn_at: Vec2, put: u32, last: u32) -> Vec<RideRow> {
-    let (mut s, b) = barbarian_with(|c| {
-        c.reroll_hide_window = RerollHideWindow::Client16402LogTickToLandPlus2;
-        c.reroll_ride_body = arm;
-    });
+    ride_rows_with(
+        |c| {
+            c.reroll_hide_window = RerollHideWindow::Client16402LogTickToLandPlus2;
+            c.reroll_ride_body = arm;
+        },
+        kn_at,
+        put,
+        last,
+    )
+}
+
+/// `ride_rows`' scene with `set` applied to the calibration.
+fn ride_rows_with(set: impl FnOnce(&mut Calib), kn_at: Vec2, put: u32, last: u32) -> Vec<RideRow> {
+    let (mut s, b) = barbarian_with(set);
     let at = n(3500, 9500);
     for _ in 0..3 {
         assert!(s.debug_set_pos(b, at));
@@ -671,4 +688,47 @@ fn on_client_17456_a_hit_on_the_logs_tick_lands_on_the_rerolled_barbarian() {
     assert!(old.on_log > old.before, "client16635_holders_let_go_next_tick (the vacuity check): healed, the shot lost: {old:?}");
     assert!(new.on_log < old.on_log && new.on_log > 0, "17.456: the shot on the log's tick did not land after the heal: {new:?} {old:?}");
     assert!(new.hidden_on_log, "17.456: not hidden at the end of the log's tick: {new:?}");
+}
+
+/// spells.REROLL_MOVE_PHASE = `arm` (and the ledger's other re-roll arms): `ride_rows_with`'s scene, a red Knight put down
+/// deploying at the end of P + 1 on (3500, 8145), straight behind the Barbarian on its slide's line, and held there; a row per
+/// tick from P + 2 to P + 7. The slide's points at the end of P + 2 .. P + 7 are y 9358, 9216, 9074, 8932, 8790, 8648
+/// (`its_press_slides_it_back_heals_it_and_rides_it_2800_on`), so the pair (the radius sum 1000) is 1071 apart on 9216 and
+/// 929 on 9074.
+fn slide_rows(arm: RerollMovePhase) -> Vec<RideRow> {
+    ride_rows_with(|c| c.reroll_move_phase = arm, n(3500, 8145), 1, 7)
+}
+
+/// spells.REROLL_MOVE_PHASE = client172612006_after_move (client 17.456, recorded 17.456 battles, RoyaleSim 0.1.75: a Hero
+/// Goblin chasing a re-rolled Barbarian held its route node on the slide's tick, as one reading the Barbarian's point of the
+/// tick before does): the move pass of a slide tick meets the Barbarian where the last tick left it. Under status (the
+/// vacuity check) the slide comes first, so the pair first touch on P + 4, where the Barbarian stands on 9074; under
+/// client172612006_after_move the move pass of P + 4 still finds it on 9216, 1071 off, and they first touch on P + 5. Where the
+/// slide leaves it at the end of each tick before the touch is the same under both. Plant: reroll_slides_in_status.
+#[test]
+fn under_client172612006_after_move_the_slide_meets_a_body_from_the_point_the_last_tick_left() {
+    let new = slide_rows(RerollMovePhase::Client172612006AfterMove);
+    let old = slide_rows(RerollMovePhase::Status);
+    assert!(new.iter().chain(&old).all(|r| r.knight_deploying), "the scene drifted: the Knight stood up: {new:?} {old:?}");
+    for k in [2, 3] {
+        assert_eq!(ride_row(&old, k).barb, (3500, [9358, 9216][k as usize - 2]), "the scene drifted: the slide on P + {k}: {old:?}");
+        assert_eq!(ride_row(&new, k).barb, ride_row(&old, k).barb, "client172612006_after_move: the slide's point at the end of P + {k}: {new:?} {old:?}");
+        assert_eq!(ride_row(&old, k).push, (0, 0), "the scene drifted: a touch on P + {k}: {old:?}");
+        assert_eq!(ride_row(&new, k).push, (0, 0), "client172612006_after_move: a touch on P + {k}: {new:?}");
+    }
+    // NOT VACUOUS: under status the move pass of P + 4 meets the slid point, 929 off.
+    assert_ne!(ride_row(&old, 4).push, (0, 0), "status (the vacuity check): no touch on P + 4: {old:?}");
+    assert_eq!(ride_row(&new, 4).push, (0, 0), "client172612006_after_move: the move pass of P + 4 met the slid point: {new:?}");
+    assert_eq!(ride_row(&new, 4).barb, (3500, 9074), "client172612006_after_move: the slide's point at the end of P + 4: {new:?}");
+    assert_ne!(ride_row(&new, 5).push, (0, 0), "client172612006_after_move: no touch on P + 5, from 9074: {new:?}");
+}
+
+/// Both 17.456 setups name client172612006_after_move among the heroes' arms (client_arms.rs `CLIENT_17456_HEROES`), and
+/// the ledger keeps status. Plant: client17456_heroes_arms_dropped.
+#[test]
+fn the_17456_setups_move_the_rerolled_barbarian_after_the_move_pass() {
+    assert_eq!(calib_17456().reroll_move_phase, RerollMovePhase::Client172612006AfterMove, "17.456");
+    assert_eq!(calib_17456_20261207().reroll_move_phase, RerollMovePhase::Client172612006AfterMove, "17.456-20261207");
+    assert_eq!(Calib::shipped().reroll_move_phase, RerollMovePhase::Status);
+    assert_eq!(config().calib.reroll_move_phase, RerollMovePhase::Status);
 }

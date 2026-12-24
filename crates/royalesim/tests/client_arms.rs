@@ -20,7 +20,7 @@
 //!      client172612006_births_unseen, and those of 0.1.72 after them in `MEASURED`) and the heroes' (RoyaleSim 0.1.72:
 //!      `HEROES`, client_arms.rs `CLIENT_17456_HEROES`). The shipped ledger (the 16.635 client's, "16.635"'s empty overrides)
 //!      ships most of them itself since RoyaleSim 0.1.73 (combat.STRAIGHT_SHOT_RANGE_END's since 0.1.72), as recorded 16.635
-//!      battles read them; `LEDGER_KEEPS` lists the twenty-seven it keeps at another value;
+//!      battles read them; `LEDGER_KEEPS` lists the twenty-eight it keeps at another value;
 //!      spells.BARRAGE_DROP_LAG, measured on the same client but read by the 17.456.261210 content alone, is no arm:
 //!      the ledger ships the client's one_update (RoyaleSim 0.1.71), so every setup runs it and no client's overrides
 //!      name it; so it is with placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = client16635_can_place_on_buildings, the 16.635
@@ -44,7 +44,7 @@ use royalesim::state::{
     CreationKnockBody, DamageMultiplierLastTick, DashStandKnock, DeathRingDirection, DrillPendingLine, EvoCopyCount,
     ExplicitOffsetsFrame, FirstStepDyingContact, GhostPairAreaBirth, HitStartedFlag, HitStunPressStart, IceKillOnFind,
     KeepTargetCastSearch, LevelSetHealOrder, LevelSetPhase, LifeStateAimFilter, LifeStateAimOnHold, LineSideMargin,
-    LostTargetShot, NewbornFirstTarget, ProjectileHoldScope, RehideCancelClock, ReplanDropSegment, RerollHideWindow,
+    LostTargetShot, NewbornFirstTarget, ProjectileHoldScope, RehideCancelClock, ReplanDropSegment, RerollHideWindow, RerollMovePhase,
     RetargetWaitWhileHeld, ScheduledUnitFirstUpdate, SiegeEntryPick, SightClipBehind, SpawnPathfindSurfaceAvoidance,
     SpawnPathfindSurfaceFacing, SpawnedFirstStep, SpawnerHitHoldStart, SpectralsAfterGeneral,
     SpellAsDeployNoDeployCells, SpinDeadTargetStep, SpinGuardStart, SquadMemberCast, StraightShotRangeEnd,
@@ -102,7 +102,7 @@ const MEASURED: [(&str, &str); 43] = [
 ];
 
 /// The heroes' keys measured on client 17.456 (RoyaleSim 0.1.72), each with its arm, written out here for the same reason.
-const HEROES: [(&str, &str); 17] = [
+const HEROES: [(&str, &str); 18] = [
     ("status.ARC_PULL_CLOCK", "\"client172612006_first_step_on_start\""),
     ("status.ARC_PULL_LANDING", "\"client172612006_even_ring_by_claim\""),
     ("collision.ARC_PULL_CONTACT", "\"client172612006_out_through_landing_plus_1\""),
@@ -120,11 +120,13 @@ const HEROES: [(&str, &str); 17] = [
     ("status.HIT_STUN_PRESS_START", "\"client172612006_before_the_hold\""),
     ("combat.SPIN_GUARD_START", "\"client172612006_on_pick\""),
     ("spells.REROLL_HIDE_WINDOW", "\"client172612006_hit_through_log_tick\""),
+    ("spells.REROLL_MOVE_PHASE", "\"client172612006_after_move\""),
 ];
 
 /// The keys of both lists the ledger ships at another value (RoyaleSim 0.1.73 and 0.1.74), and that value: read another way on
 /// recorded 16.635 battles, not yet scored on them, or met by no 16.635 card.
-const LEDGER_KEEPS: [(&str, &str); 27] = [
+const LEDGER_KEEPS: [(&str, &str); 28] = [
+    ("spells.REROLL_MOVE_PHASE", "status"),
     ("spells.REROLL_HIDE_WINDOW", "client16635_holders_let_go_next_tick"),
     ("spells.CAPTURE_DRAG", "client16635_eased_share"),
     ("combat.SPIN_DEAD_TARGET_STEP", "client16635_walks_on"),
@@ -335,6 +337,8 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships
         assert_eq!(calib.spin_guard_start, SpinGuardStart::Client172612006OnPick, "{name}");
         // RoyaleSim 0.1.75: a re-rolled Barbarian takes the hits of its log's tick.
         assert_eq!(calib.reroll_hide_window, RerollHideWindow::Client172612006HitThroughLogTick, "{name}");
+        // RoyaleSim 0.1.75: a re-roll's slide and ride write the Barbarian's point after the move pass.
+        assert_eq!(calib.reroll_move_phase, RerollMovePhase::Client172612006AfterMove, "{name}");
     }
     let text = royalesim::py::EMBEDDED_CALIBRATION_JSON;
     let shipped: serde_json::Value = serde_json::from_str(text).expect("the ledger is JSON");
@@ -376,6 +380,7 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships
         assert_eq!(calib.capture_drag, CaptureDrag::Client16635EasedShare);
         // Not yet scored on recorded 16.635 battles: the ledger keeps the older value (RoyaleSim 0.1.75).
         assert_eq!(calib.reroll_hide_window, RerollHideWindow::Client16635HoldersLetGoNextTick);
+        assert_eq!(calib.reroll_move_phase, RerollMovePhase::Status);
         // Shipped since RoyaleSim 0.1.74, the 17.456 client's arm: on the 16.635 table it plays that client's next tick.
         assert_eq!(calib.spectrals_after_general, SpectralsAfterGeneral::Client172612006WithHim);
         assert!(calib.spectrals_fall_late());
