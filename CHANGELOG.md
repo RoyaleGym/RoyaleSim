@@ -3,7 +3,7 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
-## 0.1.75 (unreleased)
+## 0.1.75 (2026-12-24)
 
 - On both 17.456 tables a Hero Barbarian Barrel's re-rolled Barbarian now takes the hits that land on its log's tick,
   after that tick's heal, as 3 of 3 such re-rolls in the recorded 17.456 battles did, where it was immune from the start
