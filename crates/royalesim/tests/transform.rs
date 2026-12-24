@@ -93,8 +93,8 @@ use royalesim::card::{CardDb, CardKind, CardSource, SpellDef, SpellShape};
 use royalesim::entity::{AttackPhase, EntityKind};
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
 use royalesim::state::{
-    BattleConfig, BattleState, DeathSpawnProjectile, ScheduledAction, SwitchAvoidanceOffset, SwitchTickWalk, TickOrder,
-    TransformAttackState, TransformCompare, TransformRedeploy, TransformTiming,
+    BattleConfig, BattleState, CardTable, DeathSpawnProjectile, ScheduledAction, SwitchAvoidanceOffset, SwitchTickWalk,
+    TickOrder, TransformAttackState, TransformCompare, TransformRedeploy, TransformTiming,
 };
 use royalesim::{EntityId, Team};
 
@@ -1032,7 +1032,8 @@ fn under_client16635_cart_steps_a_walking_cart_takes_one_more_step_as_it_breaks(
 /// battles: the one Goblin Demolisher switch with an offset read 110 and 100 before its switch tick, 90 on it and 80, 70 on its
 /// first walking ticks, where the engine read 0 from the switch tick). The Mortar scene's Demolisher, set below its line and
 /// given an avoidance offset of 100 after C + 2 (the tick before its switch): after its switch tick C + 3 its kamikaze form
-/// holds 90 under the new arm and 0 under dropped, which the ledger keeps. Plants: switch_offset_dropped,
+/// holds 90 under the new arm and 0 under dropped, which the ledger keeps. The scene runs on both 17.456 tables, each under its
+/// own setup (tests/common `calib_for_table`), the old arm set over it for the control. Plants: switch_offset_dropped,
 /// client17456_measured_arms_dropped.
 #[test]
 fn under_client172612006_kept_decaying_the_switch_keeps_the_avoidance_offset() {
@@ -1040,21 +1041,31 @@ fn under_client172612006_kept_decaying_the_switch_keeps_the_avoidance_offset() {
     for (name, c) in [("17.456", calib_17456()), ("17.456-20261207", calib_17456_20261207())] {
         assert_eq!(c.switch_avoidance_offset, SwitchAvoidanceOffset::Client172612006KeptDecaying, "{name}");
     }
-    let offset_on_switch = |arm: SwitchAvoidanceOffset| {
-        let mut cfg = shipped_arms();
-        cfg.calib.switch_avoidance_offset = arm;
+    let offset_on_switch = |table: CardTable, arm: Option<SwitchAvoidanceOffset>| {
+        let db = CardDb::load_table(table).unwrap_or_else(|e| panic!("{table:?}: {e}"));
+        let calib = calib_for_table(&db);
+        assert_eq!(calib.card_table, table);
+        let mut cfg = BattleConfig::with_cards(db);
+        cfg.calib = calib;
+        let mut cfg = level11(cfg);
+        if let Some(a) = arm {
+            cfg.calib.switch_avoidance_offset = a;
+        }
         let (mut s, demo, _) = mortar_scene(cfg, "GoblinDemolisher");
-        cross_in_mortar_scene(&mut s, demo, 585);
+        let line = s.entity(demo).expect("the Demolisher").max_hp / 2;
+        cross_in_mortar_scene(&mut s, demo, line - 66);
         s.tick();
         s.tick();
-        assert_eq!(s.entity(demo).expect("the Demolisher").card, "GoblinDemolisher", "{arm:?}: precondition: still the ranged form on C + 2");
+        assert_eq!(s.entity(demo).expect("the Demolisher").card, "GoblinDemolisher", "{table:?} {arm:?}: precondition: still the ranged form on C + 2");
         assert!(s.debug_set_avoid_offset(demo, 100));
         s.tick();
         let e = s.entity(demo).expect("the kamikaze form");
-        assert_eq!(e.card, "GoblinDemolisher_kamikaze_form", "{arm:?}: precondition: the switch on C + 3");
-        assert_eq!(e.target, None, "{arm:?}: precondition: no target on the switch tick");
+        assert_eq!(e.card, "GoblinDemolisher_kamikaze_form", "{table:?} {arm:?}: precondition: the switch on C + 3");
+        assert_eq!(e.target, None, "{table:?} {arm:?}: precondition: no target on the switch tick");
         e.avoid_offset
     };
-    assert_eq!(offset_on_switch(SwitchAvoidanceOffset::Client172612006KeptDecaying), 90, "client172612006_kept_decaying: kept, and run down 10 on the switch tick");
-    assert_eq!(offset_on_switch(SwitchAvoidanceOffset::Dropped), 0, "dropped: the rebind drops it");
+    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+        assert_eq!(offset_on_switch(table, None), 90, "{table:?}, client172612006_kept_decaying: kept, and run down 10 on the switch tick");
+        assert_eq!(offset_on_switch(table, Some(SwitchAvoidanceOffset::Dropped)), 0, "{table:?}, dropped: the rebind drops it");
+    }
 }

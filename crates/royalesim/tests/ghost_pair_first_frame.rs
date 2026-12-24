@@ -21,7 +21,7 @@ mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, Calib, GhostPairFirstFrame};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, GhostPairFirstFrame};
 use royalesim::Team;
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -70,7 +70,8 @@ fn the_shipped_arm_lets_it_be_taken() {
 /// spells.GHOST_PAIR_AREA_BIRTH = client172612006_unseen_on_birth_tick (client 17.456, RoyaleSim 0.1.74), run by both 17.456
 /// setups: a blue Fireball that lands on the tick a red pair member is made under it does the member nothing, where under
 /// struck_on_birth_tick it is struck (hurt, or killed on that tick); a Knight put down the same way is struck under the new
-/// arm too (it is the pair's alone). Plant: ghost_pair_struck_on_birth_tick.
+/// arm too (it is the pair's alone). The scene runs on both 17.456 tables, each under its own setup (tests/common
+/// `calib_for_table`), the old arm set over it for the control. Plant: ghost_pair_struck_on_birth_tick.
 #[test]
 fn on_the_17456_tables_a_ghost_pair_is_out_of_an_areas_reach_on_its_first_tick() {
     use royalesim::state::GhostPairAreaBirth as Arm;
@@ -79,42 +80,50 @@ fn on_the_17456_tables_a_ghost_pair_is_out_of_an_areas_reach_on_its_first_tick()
     }
     assert_eq!(Calib::shipped().ghost_pair_area_birth, Arm::StruckOnBirthTick, "the ledger keeps struck_on_birth_tick");
     let at = n(9000, 20000);
-    let battle = |arm: Arm| {
-        let mut cfg: BattleConfig = config();
-        cfg.decks = [vec!["Ghost".into(), "Knight".into()], vec!["Knight".into()]];
-        cfg.forms = [vec![1, 0], Vec::new()];
-        cfg.card_level = [11, 11];
-        cfg.tower_level = [11, 11];
-        cfg.calib.ghost_pair_area_birth = arm;
-        let mut s = BattleState::new(7, cfg);
-        past_deploy_lockout(&mut s);
-        s
-    };
-    // The ticks from the cast to the landing, on a Knight that stands there.
-    let mut s = battle(Arm::Client172612006UnseenOnBirthTick);
-    let k = s.scenario_spawn_now(Team::Red, "Knight", at, None).expect("the Knight");
-    s.spawn_unit(Team::Blue, "Fireball", at, Some(6)).expect("the Fireball"); // level 6: a Knight lives through it
-    let mut flight = 0;
-    while s.entity(k).is_some_and(|e| e.hp == e.max_hp) {
-        assert!(s.debug_set_pos(k, at) && flight < 200, "the Fireball never landed");
-        s.tick();
-        flight += 1;
-    }
-    // A red `card` put down at `at` on the Fireball's landing tick: the hitpoints it lost on its first tick, None if that
-    // tick killed it.
-    let first_tick = |arm: Arm, card: &str| -> Option<i32> {
-        let mut s = battle(arm);
-        s.spawn_unit(Team::Blue, "Fireball", at, Some(6)).expect("the Fireball");
-        for _ in 0..flight - 1 {
+    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+        let battle = |arm: Option<Arm>| {
+            let db = royalesim::card::CardDb::load_table(table).unwrap_or_else(|e| panic!("{table:?}: {e}"));
+            let calib = calib_for_table(&db);
+            assert_eq!(calib.card_table, table);
+            let mut cfg = BattleConfig::with_cards(db);
+            cfg.calib = calib;
+            cfg.decks = [vec!["Ghost".into(), "Knight".into()], vec!["Knight".into()]];
+            cfg.forms = [vec![1, 0], Vec::new()];
+            cfg.card_level = [11, 11];
+            cfg.tower_level = [11, 11];
+            if let Some(a) = arm {
+                cfg.calib.ghost_pair_area_birth = a;
+            }
+            let mut s = BattleState::new(7, cfg);
+            past_deploy_lockout(&mut s);
+            s
+        };
+        // The ticks from the cast to the landing, on a Knight that stands there.
+        let mut s = battle(None);
+        let k = s.scenario_spawn_now(Team::Red, "Knight", at, None).expect("the Knight");
+        s.spawn_unit(Team::Blue, "Fireball", at, Some(6)).expect("the Fireball"); // level 6: a Knight lives through it
+        let mut flight = 0;
+        while s.entity(k).is_some_and(|e| e.hp == e.max_hp) {
+            assert!(s.debug_set_pos(k, at) && flight < 200, "{table:?}: the Fireball never landed");
             s.tick();
+            flight += 1;
         }
-        let before: Vec<_> = find_live(&s, Team::Red, card).iter().map(|e| e.id).collect();
-        s.spawn_unit(Team::Red, card, at, None).expect("the play");
-        s.tick();
-        find_live(&s, Team::Red, card).iter().find(|e| !before.contains(&e.id)).map(|e| e.max_hp - e.hp)
-    };
-    let member = "Ghost_EV1_Summon_Left";
-    assert!(first_tick(Arm::Client172612006UnseenOnBirthTick, "Knight").is_some_and(|l| l > 0), "the scene: a Knight put down there is struck as it lands");
-    assert_eq!(first_tick(Arm::Client172612006UnseenOnBirthTick, member), Some(0), "client172612006_unseen_on_birth_tick: the pair member is untouched");
-    assert_ne!(first_tick(Arm::StruckOnBirthTick, member), Some(0), "struck_on_birth_tick: the pair member is struck on its first tick");
+        // A red `card` put down at `at` on the Fireball's landing tick: the hitpoints it lost on its first tick, None if that
+        // tick killed it.
+        let first_tick = |arm: Option<Arm>, card: &str| -> Option<i32> {
+            let mut s = battle(arm);
+            s.spawn_unit(Team::Blue, "Fireball", at, Some(6)).expect("the Fireball");
+            for _ in 0..flight - 1 {
+                s.tick();
+            }
+            let before: Vec<_> = find_live(&s, Team::Red, card).iter().map(|e| e.id).collect();
+            s.spawn_unit(Team::Red, card, at, None).expect("the play");
+            s.tick();
+            find_live(&s, Team::Red, card).iter().find(|e| !before.contains(&e.id)).map(|e| e.max_hp - e.hp)
+        };
+        let member = "Ghost_EV1_Summon_Left";
+        assert!(first_tick(None, "Knight").is_some_and(|l| l > 0), "{table:?}: the scene: a Knight put down there is struck as it lands");
+        assert_eq!(first_tick(None, member), Some(0), "{table:?}, client172612006_unseen_on_birth_tick: the pair member is untouched");
+        assert_ne!(first_tick(Some(Arm::StruckOnBirthTick), member), Some(0), "{table:?}, struck_on_birth_tick: the pair member is struck on its first tick");
+    }
 }
