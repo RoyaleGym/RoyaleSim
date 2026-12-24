@@ -167,6 +167,10 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     were, where the engine carried them on the point after the step, to 4,000 (spells.CAPTURE_DRAG =
 ///     client172612006_eased_from_last_point; the ledger keeps client16635_eased_share until it is scored on recorded
 ///     16.635 battles).
+///   - RoyaleSim 0.1.75: a Hero Valkyrie whose chain's target died keeps the route she held through the pick that follows,
+///     and through her chain's end when it finds none, so with no new goal she walks on along it, as 3 recorded Hero
+///     Valkyries did, where the engine dropped it and stood (combat.SPIN_DEAD_TARGET_STEP = client172612006_route_kept,
+///     which keeps client172612006_stands_a_tick and replaces it in this list; the ledger keeps client16635_walks_on).
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -217,7 +221,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 43] = [
     ("spawner.ICE_KILL_ON_FIND", "\"client172612006_kill_replaces_find\""),
     ("combat.WARP_HIDING", "\"client172612006_hidden_to_arrival\""),
     ("transform.SWITCH_AVOIDANCE_OFFSET", "\"client172612006_kept_decaying\""),
-    ("combat.SPIN_DEAD_TARGET_STEP", "\"client172612006_stands_a_tick\""),
+    ("combat.SPIN_DEAD_TARGET_STEP", "\"client172612006_route_kept\""),
     ("spells.CAPTURE_DRAG", "\"client172612006_eased_from_last_point\""),
 ];
 

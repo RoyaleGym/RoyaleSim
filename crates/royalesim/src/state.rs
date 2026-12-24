@@ -3515,16 +3515,27 @@ impl Calib {
     /// client16635_walks_on)?
     #[inline]
     pub fn spin_walks_on(&self) -> bool {
-        matches!(self.spin_dead_target_step, SpinDeadTargetStep::Client16635WalksOn | SpinDeadTargetStep::Client172612006StandsATick)
-            && self.card_table.follows_client_16635()
+        matches!(
+            self.spin_dead_target_step,
+            SpinDeadTargetStep::Client16635WalksOn | SpinDeadTargetStep::Client172612006StandsATick | SpinDeadTargetStep::Client172612006RouteKept
+        ) && self.card_table.follows_client_16635()
     }
 
     /// Does a Hero Valkyrie standing in her spin, her chain spent, stand on the tick she takes the next target after hers
-    /// died (combat.SPIN_DEAD_TARGET_STEP = client172612006_stands_a_tick)? On the tables before 16.635 the arm plays as
-    /// next_target.
+    /// died (combat.SPIN_DEAD_TARGET_STEP = client172612006_stands_a_tick, and client172612006_route_kept, which keeps it)?
+    /// On the tables before 16.635 the arm plays as next_target.
     #[inline]
     pub fn spin_stands_a_tick(&self) -> bool {
-        self.spin_dead_target_step == SpinDeadTargetStep::Client172612006StandsATick && self.card_table.follows_client_16635()
+        matches!(self.spin_dead_target_step, SpinDeadTargetStep::Client172612006StandsATick | SpinDeadTargetStep::Client172612006RouteKept)
+            && self.card_table.follows_client_16635()
+    }
+
+    /// Does a Hero Valkyrie keep the route she held through her walk-on pick after her chain's target died, and through the
+    /// chain's end when it finds none (combat.SPIN_DEAD_TARGET_STEP = client172612006_route_kept)? On the tables before
+    /// 16.635 the arm plays as next_target.
+    #[inline]
+    pub fn spin_keeps_route(&self) -> bool {
+        self.spin_dead_target_step == SpinDeadTargetStep::Client172612006RouteKept && self.card_table.follows_client_16635()
     }
 
     /// Do an Evo Skeleton Army's Spectrals outlive their General by a tick (spawner.SPECTRALS_AFTER_GENERAL =
@@ -6429,6 +6440,12 @@ calib_enum!(
         /// it (no route held, so nothing to walk on: `spin_seek` puts her on `Scratch::spin_coasts`), her first step a
         /// tick later: 3 of 3 such deaths, where the engine stepped on the pick's tick.
         Client172612006StandsATick = "client172612006_stands_a_tick",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75): client172612006_stands_a_tick, and the route she held
+        /// outlives her walk-on pick (`spin_pass`): neither the next target nor the chain's end, when there is none, clears
+        /// it. A next target whose goal cell is not the route's plans afresh in the next Path phase, as before; otherwise she
+        /// walks on along the route she kept. 3 recorded Hero Valkyries kept their chain's route there and walked on along
+        /// it at plain speed, where the engine dropped it and stood.
+        Client172612006RouteKept = "client172612006_route_kept",
     }
 );
 calib_enum!(
@@ -35689,6 +35706,9 @@ impl BattleState {
         let mut runs = std::mem::take(&mut self.spins);
         runs.retain(|r| self.ents.is_alive(r.id));
         let mut ended: Vec<EntityId> = Vec::new();
+        // combat.SPIN_DEAD_TARGET_STEP = client172612006_route_kept: the walk-on pick keeps the route she held. PLANT
+        // (tests/spin_first_steps.rs) spin_route_cleared: the new arm still clears it.
+        let keeps_route = self.cfg.calib.spin_keeps_route() && !cfg!(clash_plant = "spin_route_cleared");
         for r in runs.iter_mut() {
             let i = r.id.index as usize;
             let card = self.ents.card[i];
@@ -35713,7 +35733,14 @@ impl BattleState {
                 // combat.SPIN_DEAD_TARGET_STEP = client16635_walks_on: the next target, after the step along the old route
                 r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick + 1, self.tick) } else { None };
                 self.ents.target[i] = r.target;
-                self.ents.route[i].clear();
+                // client172612006_route_kept: the route (and its goal cell) stays, whether the pick found one or the chain
+                // ends here. A next target whose goal cell is not the route's plans afresh in the next Path phase (the move
+                // pass's `due`); otherwise she walks on along it. Measured on client 17.456 (recorded battles, RoyaleSim
+                // 0.1.75): 3 Hero Valkyries whose chain's target died kept their route's nodes and walked on along them
+                // at plain speed, where the engine dropped them and stood.
+                if !keeps_route {
+                    self.ents.route[i].clear();
+                }
                 if r.target.is_none() {
                     r.chaining = false;
                     self.drop_buff(i, chain_buff.buff);
@@ -56098,6 +56125,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.74): SpinDeadTargetStep gained client172612006_stands_a_tick, no new
 ///    field and no new state (the new arm reads `Scratch::targets_before` and writes `Scratch::spin_coasts`, the tick's own).
+/// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.75): SpinDeadTargetStep gained client172612006_route_kept, no new
+///    field and no new state (the new arm leaves Entities::route as it was, which is saved and hashed already).
 /// 20, unchanged, spells.CAPTURE_DRAG (RoyaleSim 0.1.74): CaptureDrag gained client172612006_eased_from_last_point, no new field
 ///    and no new state (the new arm reads the ball's point before its step, which the roll's saved point and length give).
 /// 20, unchanged, combat.TIMED_JUMP_ARRIVAL (RoyaleSim 0.1.73): Calib gained timed_jump_arrival (serde default the old arm,

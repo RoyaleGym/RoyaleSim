@@ -387,8 +387,9 @@ per-hit buffs need and the arms measured on that client's battles:
   arrives home;
 - `transform.SWITCH_AVOIDANCE_OFFSET = "client172612006_kept_decaying"`: a Goblin Demolisher's switch to its kamikaze form
   keeps its avoidance offset;
-- `combat.SPIN_DEAD_TARGET_STEP = "client172612006_stands_a_tick"`: a Hero Valkyrie standing in her spin whose target
-  dies stands a tick on the next one before she walks;
+- `combat.SPIN_DEAD_TARGET_STEP = "client172612006_route_kept"`: a Hero Valkyrie standing in her spin whose target
+  dies stands a tick on the next one before she walks, and one running at it keeps her route through the next pick
+  (before 0.1.75 `"client172612006_stands_a_tick"`, which dropped it);
 - `spells.CAPTURE_DRAG = "client172612006_eased_from_last_point"`: an Evo Giant Snowball carries its captives on the
   ball's point before its step, one step behind it;
 - the Barbarian King's pull: `status.ARC_PULL_CLOCK = "client172612006_first_step_on_start"`,

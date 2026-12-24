@@ -3,6 +3,15 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.75 (unreleased)
+
+- On both 17.456 tables a Hero Valkyrie whose chain's target dies now keeps the route she held through the pick that
+  follows her walk-on step, and through her chain's end when nobody is left to take, so with no new goal she walks on
+  along it, as 3 recorded 17.456 Hero Valkyries did, where she dropped it and stood before. A next target elsewhere still
+  plans afresh on the tick after, and the stand of 0.1.74 is kept. Both 17.456 setups name the new arm
+  `combat.SPIN_DEAD_TARGET_STEP = "client172612006_route_kept"` in place of `client172612006_stands_a_tick`; the ledger
+  keeps `client16635_walks_on`, so battles on the 16.635 table play as before.
+
 ## 0.1.74 (2026-12-23)
 
 - `client_arms("17.456")` and `client_arms("17.456-20261207")` name two more arms measured on the 17.456 client's recorded
