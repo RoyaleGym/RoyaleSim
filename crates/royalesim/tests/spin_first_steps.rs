@@ -15,12 +15,13 @@
 //!      battles: 3 Hero Valkyries): running at her chain's target when it dies, she walks on along her route on the tick after
 //!      the death as client172612006_stands_a_tick does, and keeps that route through the pick that follows, and through her
 //!      chain's end when the pick finds none, where client172612006_stands_a_tick clears it; a next target elsewhere still
-//!      turns her on the tick after.
+//!      turns her on the tick after, and with none she walks on along the kept route on the tick after, on her heading and
+//!      without the chain's speed, where client172612006_stands_a_tick plans afresh to the target the Target phase gives her.
 //!
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --test spin_first_steps`): `spin_sees_newborn`
-//! (1), `spin_press_stands` (2), `spin_pick_before_move` (3), `spin_dead_target_steps_at_once` (4), `spin_route_cleared` (5), and
-//! `client17456_measured_arms_dropped` (client_arms.rs `client_overrides`: the 17.456 setups run the ledger's client16635_walks_on)
-//! (4, 5).
+//! (1), `spin_press_stands` (2), `spin_pick_before_move` (3), `spin_dead_target_steps_at_once` (4), `spin_route_cleared` (5),
+//! `spin_kept_route_unwalked` (5), and `client17456_measured_arms_dropped` (client_arms.rs `client_overrides`: the 17.456
+//! setups run the ledger's client16635_walks_on) (4, 5).
 #![allow(unexpected_cfgs)]
 mod common;
 
@@ -268,12 +269,13 @@ fn on_client_17456_standing_in_her_spin_she_stands_a_tick_on_the_next_target() {
 }
 
 /// What one run of (5) gives: her moves (native) on the tick after her chain's target died, D + 1, and on D + 2; after D + 1, the
-/// length of her route, whether her chain runs on, and her target.
+/// length of her route, whether her chain runs on, whether she walks on along her kept route (`SpinRun::coasted`), and her target.
 struct Coast {
     d1: (i32, i32),
     d2: (i32, i32),
     route: usize,
     chaining: bool,
+    coasted: bool,
     target: Option<EntityId>,
 }
 
@@ -338,14 +340,17 @@ fn coast_17456(arm: SpinDeadTargetStep, giant: bool) -> Coast {
     let (route, target) = (e.route.len(), e.target);
     let v: serde_json::Value = serde_json::from_slice(&s.save()).expect("a snapshot is JSON");
     let chaining = v["spins"][0]["chaining"] == serde_json::Value::Bool(true);
+    let coasted = v["spins"][0]["coasted"] == serde_json::Value::Bool(true);
     hold(&mut s, &reds[1..]);
     let d2 = step(&mut s);
-    Coast { d1, d2, route, chaining, target }
+    Coast { d1, d2, route, chaining, coasted, target }
 }
 
-/// (5) Plants: spin_route_cleared, client17456_measured_arms_dropped.
+/// (5) Plants: spin_route_cleared, spin_kept_route_unwalked, client17456_measured_arms_dropped.
 #[test]
 fn on_client_17456_her_walk_on_pick_keeps_her_route() {
+    assert_eq!(calib_17456().spin_dead_target_step, SpinDeadTargetStep::Client172612006RouteKept, "17.456");
+    assert_eq!(calib_17456_20261207().spin_dead_target_step, SpinDeadTargetStep::Client172612006RouteKept, "17.456-20261207");
     let len = |m: (i32, i32)| isqrt(i64::from(m.0).pow(2) + i64::from(m.1).pow(2));
     // A next target: the Giant.
     let kept = coast_17456(SpinDeadTargetStep::Client172612006RouteKept, true);
@@ -357,6 +362,7 @@ fn on_client_17456_her_walk_on_pick_keeps_her_route() {
     assert_eq!(cleared.route, 0, "client172612006_stands_a_tick: the pick clears her route");
     assert!(kept.route > 0, "client172612006_route_kept: her route outlives the pick");
     assert!(kept.d2.0 > 0 && cleared.d2.0 > 0, "a next target elsewhere turns her on D + 2 under both: {:?} {:?}", kept.d2, cleared.d2);
+    assert!(!kept.coasted && !cleared.coasted, "a chain that runs on walks no kept route");
     // No next target: the chain ends at the pick.
     let kept = coast_17456(SpinDeadTargetStep::Client172612006RouteKept, false);
     let cleared = coast_17456(SpinDeadTargetStep::Client172612006StandsATick, false);
@@ -364,4 +370,22 @@ fn on_client_17456_her_walk_on_pick_keeps_her_route() {
     assert!(!kept.chaining && !cleared.chaining, "the scene drifted: her chain runs on with nobody left in its circle");
     assert_eq!(cleared.route, 0, "client172612006_stands_a_tick: the chain's end clears her route");
     assert!(kept.route > 0, "client172612006_route_kept: her route outlives the chain's end");
+    assert!(kept.coasted && !cleared.coasted, "client172612006_route_kept alone walks on along the route she kept");
+    // NOT VACUOUS: on D + 2 she walks on along the kept route, on d1's heading and slower than d1 (her chain buff is off; the
+    // spin's own speed buff, held while it lasts, still counts), asking no path to the target the Target phase gives her;
+    // client172612006_stands_a_tick plans afresh to it.
+    assert_ne!(kept.d2, cleared.d2, "client172612006_route_kept: D + 2 is not a fresh plan's step: {:?} {:?}", kept.d2, cleared.d2);
+    let dot = i64::from(kept.d1.0) * i64::from(kept.d2.0) + i64::from(kept.d1.1) * i64::from(kept.d2.1);
+    assert!(
+        dot * 1000 >= 707 * len(kept.d1) * len(kept.d2),
+        "client172612006_route_kept: on D + 2 she keeps on along d1's heading (within 45 degrees): {:?} {:?}",
+        kept.d1,
+        kept.d2
+    );
+    assert!(
+        len(kept.d2) >= 40 && len(kept.d2) < len(kept.d1),
+        "client172612006_route_kept: on D + 2 she walks, without the chain's speed: {:?} {:?}",
+        kept.d1,
+        kept.d2
+    );
 }

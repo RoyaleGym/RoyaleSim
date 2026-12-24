@@ -3531,8 +3531,8 @@ impl Calib {
     }
 
     /// Does a Hero Valkyrie keep the route she held through her walk-on pick after her chain's target died, and through the
-    /// chain's end when it finds none (combat.SPIN_DEAD_TARGET_STEP = client172612006_route_kept)? On the tables before
-    /// 16.635 the arm plays as next_target.
+    /// chain's end when it finds none, walking on along it after that end (combat.SPIN_DEAD_TARGET_STEP =
+    /// client172612006_route_kept)? On the tables before 16.635 the arm plays as next_target.
     #[inline]
     pub fn spin_keeps_route(&self) -> bool {
         self.spin_dead_target_step == SpinDeadTargetStep::Client172612006RouteKept && self.card_table.follows_client_16635()
@@ -6457,9 +6457,10 @@ calib_enum!(
         Client172612006StandsATick = "client172612006_stands_a_tick",
         /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75): client172612006_stands_a_tick, and the route she held
         /// outlives her walk-on pick (`spin_pass`): neither the next target nor the chain's end, when there is none, clears
-        /// it. A next target whose goal cell is not the route's plans afresh in the next Path phase, as before; otherwise she
-        /// walks on along the route she kept. 3 recorded Hero Valkyries kept their chain's route there and walked on along
-        /// it at plain speed, where the engine dropped it and stood.
+        /// it. A next target whose goal cell is not the route's plans afresh in the next Path phase, as before; with none, her
+        /// chain ends and she walks on along the route she kept on the ticks after (`SpinRun::coasted`, `spin_seek`), asking
+        /// for no path, until it runs out or her chain runs again. 3 recorded Hero Valkyries kept their chain's route there,
+        /// and 2 walked on along it at about 59 a tick, where the engine dropped it and stood.
         Client172612006RouteKept = "client172612006_route_kept",
     }
 );
@@ -18968,6 +18969,12 @@ pub struct SpinRun {
     /// in older snapshots, hashed only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picked: Option<EntityId>,
+    /// combat.SPIN_DEAD_TARGET_STEP = client172612006_route_kept: her chain ended on the pick after its target died, with
+    /// nobody left to take, and she walks on along the route she kept (`spin_pass` sets it, `spin_seek` puts her on
+    /// `Scratch::spin_coasts` while she holds that route and her chain does not run again). False under the other arms;
+    /// absent in older snapshots, hashed only when set.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub coasted: bool,
 }
 
 /// ONE ABILITY BUTTON as a side sees it (`BattleState::ability_buttons`).
@@ -35663,6 +35670,20 @@ impl BattleState {
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 }
             }
+            // combat.SPIN_DEAD_TARGET_STEP = client172612006_route_kept: her chain ended on the pick after its target died,
+            // with nobody left to take (`spin_pass`): she walks on along the route she kept, without the chain's speed, and asks
+            // for no path to the target the Target phase gives her, until that route runs out or her chain runs again; then she
+            // walks as any other. Read on client 17.456 (recorded battles, RoyaleSim 0.1.75, inferred from 2 events): Hero
+            // Valkyries whose chain's target died with none left walked on along the route they held, about 59 a tick on
+            // each tick after, where the engine stood. PLANT (tests/spin_first_steps.rs) spin_kept_route_unwalked: the new
+            // arm keeps the route and never walks it.
+            if r.coasted {
+                if r.chaining || self.ents.route[i].is_empty() {
+                    r.coasted = false;
+                } else if cfg!(not(clash_plant = "spin_kept_route_unwalked")) {
+                    self.scratch.spin_coasts.push(i);
+                }
+            }
             // combat.SPIN_DEAD_TARGET_STEP = client172612006_stands_a_tick: standing in her spin, her chain spent (no route
             // held), on the tick after her target died: this tick's Target phase has taken the next one (`targets_before`
             // still names the dead one), and she walks on along the route she holds, which is none, so she stands; the next
@@ -35766,6 +35787,9 @@ impl BattleState {
                 if r.target.is_none() {
                     r.chaining = false;
                     self.drop_buff(i, chain_buff.buff);
+                    // client172612006_route_kept: with nobody left to take she walks on along the route she kept on the
+                    // ticks after (`spin_seek`).
+                    r.coasted = keeps_route && !self.ents.route[i].is_empty();
                 }
             } else if let Some(t) = r.target.filter(|t| r.chaining && self.ents.is_alive(*t)) {
                 let ti = t.index as usize;
@@ -50645,7 +50669,7 @@ impl BattleState {
             crate::card::AbilityEffect::SpinChain { .. } => {
                 self.spins.retain(|r| r.id != hero);
                 #[cfg(not(clash_plant = "spin_never"))]
-                self.spins.push(SpinRun { id: hero, fired: self.tick, pending: false, began: None, chaining: false, target: None, reached: Vec::new(), left: 0, blows: 0, step_at: None, picked: None });
+                self.spins.push(SpinRun { id: hero, fired: self.tick, pending: false, began: None, chaining: false, target: None, reached: Vec::new(), left: 0, blows: 0, step_at: None, picked: None, coasted: false });
                 let _ = (team, level, pos);
             }
             crate::card::AbilityEffect::ActionGroup { steps } => {
@@ -53902,6 +53926,10 @@ impl BattleState {
                     h.u32(0x5350_4b44);
                     h.id(t);
                 }
+                // combat.SPIN_DEAD_TARGET_STEP = client172612006_route_kept: written only under that arm.
+                if r.coasted {
+                    h.u32(0x5350_4357);
+                }
             }
         }
         // The scheduled actions (`Scheduled`), only when there are some: a battle with none -- every battle without a
@@ -55102,11 +55130,11 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, spawner.THROWN_UNIT_DEATH_BLOW: Calib gained thrown_unit_death_blow (serde default the old arm, reached),
 ///    no new state (Scratch::thrown lives inside one tick), so a blob saved before it deserializes and hashes as it did.
 ///    migrate_v3 runs a migrated battle at the old arm.
-/// 20, unchanged, pathfinding.HELD_PRESS_ROUTE (RoyaleSim 0.1.75): HeldPressRoute gained client172612006_replanned_goal_dropped, no
-///    new field and no new state (the new arm clears Entities::route_goal and seg_dir, which are saved and hashed already).
 /// 20, unchanged, pathfinding.HELD_PRESS_ROUTE: Calib gained held_press_route (serde default the old arm, kept), no
 ///    new state, so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
 ///    old arm.
+/// 20, unchanged, pathfinding.HELD_PRESS_ROUTE (RoyaleSim 0.1.75): HeldPressRoute gained client172612006_replanned_goal_dropped, no
+///    new field and no new state (the new arm clears Entities::route_goal and seg_dir, which are saved and hashed already).
 /// 20, unchanged, movement.DEFLECT_CONTACT: Calib gained deflect_contact (serde default the old arm, hidden), no new
 ///    state, so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old
 ///    arm.
@@ -56162,8 +56190,10 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.74): SpinDeadTargetStep gained client172612006_stands_a_tick, no new
 ///    field and no new state (the new arm reads `Scratch::targets_before` and writes `Scratch::spin_coasts`, the tick's own).
-/// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.75): SpinDeadTargetStep gained client172612006_route_kept, no new
-///    field and no new state (the new arm leaves Entities::route as it was, which is saved and hashed already).
+/// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.75): SpinDeadTargetStep gained client172612006_route_kept (the new
+///    arm leaves Entities::route as it was, which is saved and hashed already) and SpinRun gained coasted (serde default false,
+///    skipped when false, set only under the new arm, hashed only when set), so a blob saved before it deserializes and hashes
+///    as it did.
 /// 20, unchanged, spells.CAPTURE_DRAG (RoyaleSim 0.1.74): CaptureDrag gained client172612006_eased_from_last_point, no new field
 ///    and no new state (the new arm reads the ball's point before its step, which the roll's saved point and length give).
 /// 20, unchanged, combat.TIMED_JUMP_ARRIVAL (RoyaleSim 0.1.73): Calib gained timed_jump_arrival (serde default the old arm,
