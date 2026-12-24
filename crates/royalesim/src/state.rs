@@ -839,6 +839,10 @@ pub struct Calib {
     /// `SkipsInvisible`, what a battle saved before it ran.
     #[serde(default = "chain_hop_spectral_default")]
     pub chain_hop_spectral: ChainHopSpectral,
+    /// spawner.FLAG_WATER_POINT (state.rs `phase_reap`, the Hero Goblins' flag). Added after SNAPSHOT_FORMAT 20; the default is
+    /// the old arm, `KeptOnWater`, what a battle saved before it ran.
+    #[serde(default = "flag_water_point_default")]
+    pub flag_water_point: FlagWaterPoint,
     /// status.RAGE_GHOST_LAPSE (state.rs `rage_ghost_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before
     /// it ran.
     #[serde(default = "rage_ghost_lapse_default")]
@@ -4757,6 +4761,10 @@ fn switch_avoidance_offset_default() -> SwitchAvoidanceOffset {
 
 fn chain_hop_spectral_default() -> ChainHopSpectral {
     ChainHopSpectral::SkipsInvisible
+}
+
+fn flag_water_point_default() -> FlagWaterPoint {
+    FlagWaterPoint::KeptOnWater
 }
 
 fn rage_ghost_lapse_default() -> RageGhostLapse {
@@ -14229,6 +14237,19 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// spawner.FLAG_WATER_POINT -- where the Hero Goblins' flag (card.rs `FlagSpawnsDef`) is put down when the last goblin
+    /// dies on the river's water (state.rs `phase_reap`).
+    FlagWaterPoint {
+        /// The engine's to RoyaleSim 0.1.74: on the death point, on the water.
+        KeptOnWater = "kept_on_water",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; one flag left by a hero dying on the water, four on land
+        /// or a bridge on their death points): a death point on a water half-cell goes, x kept, to the centre of the first
+        /// dry full-tile row of the nearer bank (Arena::water_y_min less a half tile, or water_y_max plus one; a tie to the
+        /// lower). A point on land or on a bridge's dry cells is kept.
+        Client172612006FirstDryTileRow = "client172612006_first_dry_tile_row",
+    }
+);
+calib_enum!(
     /// formation.MIRROR_STAGGER -- whether the units of a Mirror's play deploy staggered (state.rs `formation_members_with`)
     MirrorStagger {
         /// The engine's: a Mirror's units deploy with the card's own stagger, as a play by hand.
@@ -16351,6 +16372,7 @@ impl Calib {
             ice_kill_on_find: pick(&v, &["spawner", "ICE_KILL_ON_FIND", "value"], IceKillOnFind::from_calibration_name)?,
             switch_avoidance_offset: pick(&v, &["transform", "SWITCH_AVOIDANCE_OFFSET", "value"], SwitchAvoidanceOffset::from_calibration_name)?,
             chain_hop_spectral: pick(&v, &["combat", "CHAIN_HOP_SPECTRAL", "value"], ChainHopSpectral::from_calibration_name)?,
+            flag_water_point: pick(&v, &["spawner", "FLAG_WATER_POINT", "value"], FlagWaterPoint::from_calibration_name)?,
             rage_ghost_lapse: pick(&v, &["status", "RAGE_GHOST_LAPSE", "value"], RageGhostLapse::from_calibration_name)?,
             wind_box: pick(&v, &["spells", "WIND_BOX", "value"], WindBox::from_calibration_name)?,
             evo_barrel_drop_tick: pick(&v, &["spawner", "EVO_BARREL_DROP_TICK", "value"], EvoBarrelDropTick::from_calibration_name)?,
@@ -46481,6 +46503,16 @@ impl BattleState {
             // tick, released with the tick's other units.
             #[cfg(not(clash_plant = "flag_never"))]
             {
+                // spawner.FLAG_WATER_POINT = client172612006_first_dry_tile_row: a death point on a water half-cell goes, x kept,
+                // to the centre of the nearer bank's first dry full-tile row. Measured on client 17.456 (recorded battles,
+                // RoyaleSim 0.1.75): a hero that died on the water 442 from its nearer edge left its flag on that bank's first
+                // full-tile row centre, 942 from the death point, x kept, where the engine put it on the water; four flags
+                // left on land or a bridge stood on their death points in both. PLANT (regression) flag_left_on_water: the new
+                // arm still leaves it on the water.
+                #[cfg(not(clash_plant = "flag_left_on_water"))]
+                let dry_flag = self.cfg.calib.flag_water_point == FlagWaterPoint::Client172612006FirstDryTileRow;
+                #[cfg(clash_plant = "flag_left_on_water")]
+                let dry_flag = false;
                 let mut flagged: Vec<Team> = Vec::new();
                 for id in &deaths {
                     let i = id.index as usize;
@@ -46494,7 +46526,19 @@ impl BattleState {
                         continue;
                     }
                     let level = self.cfg.cards.unit_level(card, flag, None, self.ents.level[i]).expect("the flag's level is validated at try_new");
-                    self.release(PendingSpawn { team, card: flag, level, pos: self.ents.pos[i], deploy_ms: None, owner: None, stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay: false, first_update: false, facing: None, summon_x: None, morph_birth: false, cloned: false, action_made: true, ring_rank: 0, source: NO_CARD });
+                    let at = self.ents.pos[i];
+                    let pos = {
+                        let a = &self.cfg.arena;
+                        let (col, row) = a.subtile_to_half(at);
+                        if dry_flag && a.cell_bits(col, row) & a.bit_water != 0 {
+                            // A half-cell is half a tile: the first dry full-tile row's centre is a whole cell off the band.
+                            let (lo, hi) = (a.water_y_min - a.cell, a.water_y_max + a.cell);
+                            Vec2::new(at.x, if (at.y - a.water_y_min).abs() <= (a.water_y_max - at.y).abs() { lo } else { hi })
+                        } else {
+                            at
+                        }
+                    };
+                    self.release(PendingSpawn { team, card: flag, level, pos, deploy_ms: None, owner: None, stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay: false, first_update: false, facing: None, summon_x: None, morph_birth: false, cloned: false, action_made: true, ring_rank: 0, source: NO_CARD });
                     flagged.push(team);
                 }
             }
@@ -56142,6 +56186,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, transform.SWITCH_AVOIDANCE_OFFSET (RoyaleSim 0.1.74): Calib gained switch_avoidance_offset (serde default the
 ///    old arm, dropped), no new state (the new arm keeps Entities::avoid_offset through a rebind, saved and hashed already).
 ///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spawner.FLAG_WATER_POINT (RoyaleSim 0.1.75): Calib gained flag_water_point (serde default the old arm,
+///    kept_on_water), no new state (the new arm moves the flag's release point, which the flag's saved point holds).
+///    migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, hide.HIDING_DAMAGE_WINDOW (RoyaleSim 0.1.75): HidingDamageWindow gained client172612006_hide_time_buffs_land,
 ///    no new field and no new state (the new arm reads the Hidden timer, Entities::hide_ms, saved and hashed already).
 /// 20, unchanged, combat.CHAIN_HOP_SPECTRAL (RoyaleSim 0.1.75): Calib gained chain_hop_spectral (serde default the old arm,
@@ -57536,6 +57583,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("switch_avoidance_offset".into(), serde_json::to_value(switch_avoidance_offset_default()).map_err(|e| e.to_string())?);
     // combat.CHAIN_HOP_SPECTRAL: a format-3 battle ran its old arm.
     sh.insert("chain_hop_spectral".into(), serde_json::to_value(chain_hop_spectral_default()).map_err(|e| e.to_string())?);
+    // spawner.FLAG_WATER_POINT: a format-3 battle ran its old arm.
+    sh.insert("flag_water_point".into(), serde_json::to_value(flag_water_point_default()).map_err(|e| e.to_string())?);
     sh.insert("rage_ghost_lapse".into(), serde_json::to_value(rage_ghost_lapse_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
     sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);

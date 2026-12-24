@@ -455,6 +455,7 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "spells.CAPTURE_DRAG": "client172612006_eased_from_last_point",
     "combat.CHAIN_HOP_SPECTRAL": "client172612006_takes_spectral",
     "hide.HIDING_DAMAGE_WINDOW": "client172612006_hide_time_buffs_land",
+    "spawner.FLAG_WATER_POINT": "client172612006_first_dry_tile_row",
     "status.HIT_STUN_PRESS_START": "client172612006_before_the_hold",
     "combat.SPIN_GUARD_START": "client172612006_on_pick",
 }.items()}

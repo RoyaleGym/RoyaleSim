@@ -66,6 +66,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[42],
     CLIENT_17456_MEASURED[43],
     CLIENT_17456_MEASURED[44],
+    CLIENT_17456_MEASURED[45],
 ];
 
 /// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and those
@@ -176,7 +177,10 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     And a building going under takes what an effect carries (a buff, a stun) through the window in which it still takes
 ///     hits, as the one recorded Void strike on a Tesla 5 ticks under did, where the engine dropped it once the building
 ///     was Hidden (hide.HIDING_DAMAGE_WINDOW = client172612006_hide_time_buffs_land; the ledger keeps client16402_hide_time
-///     until it is scored on recorded 16.635 battles).
+///     until it is scored on recorded 16.635 battles). And a Hero Goblins' flag whose last goblin died on the river's
+///     water stands on the centre of the nearer bank's first dry full-tile row, x kept, as the one recorded such flag did,
+///     where the engine left it on the water (spawner.FLAG_WATER_POINT = client172612006_first_dry_tile_row; the ledger
+///     keeps kept_on_water until it is scored on recorded 16.635 battles).
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -185,7 +189,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it. Nor is
 /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: the ledger ships the 16.635 client's client16635_can_place_on_buildings
 /// since RoyaleSim 0.1.72, which acts on both 17.456 tables too, as recorded 17.456 battles show.
-pub const CLIENT_17456_MEASURED: [(&str, &str); 45] = [
+pub const CLIENT_17456_MEASURED: [(&str, &str); 46] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -231,6 +235,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 45] = [
     ("spells.CAPTURE_DRAG", "\"client172612006_eased_from_last_point\""),
     ("combat.CHAIN_HOP_SPECTRAL", "\"client172612006_takes_spectral\""),
     ("hide.HIDING_DAMAGE_WINDOW", "\"client172612006_hide_time_buffs_land\""),
+    ("spawner.FLAG_WATER_POINT", "\"client172612006_first_dry_tile_row\""),
 ];
 
 /// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
@@ -324,6 +329,7 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[42],
     CLIENT_17456_MEASURED[43],
     CLIENT_17456_MEASURED[44],
+    CLIENT_17456_MEASURED[45],
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's

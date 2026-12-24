@@ -15,6 +15,10 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   was dropped once the building was hidden before. Both 17.456 setups name the new arm
   `hide.HIDING_DAMAGE_WINDOW = "client172612006_hide_time_buffs_land"`; the ledger keeps `client16402_hide_time`, so
   battles on the 16.635 table play as before.
+- On both 17.456 tables a Hero Goblins' flag whose last goblin died on the river's water now stands on the centre of the
+  nearer bank's first dry row of tiles, its x kept, as in the recorded 17.456 battles, where it was left on the water
+  before. Both 17.456 setups name the new arm `spawner.FLAG_WATER_POINT = "client172612006_first_dry_tile_row"`; the
+  ledger keeps `kept_on_water`, so battles on the 16.635 table play as before.
 
 ## 0.1.74 (2026-12-23)
 

@@ -12,14 +12,17 @@
 //! no_damage_blocks_drain, flag_spawn_acquired_at_once (targeting.SPAWNED_UNIT_ACQUIRE_DELAY: the dummies are targets
 //! from their 8th frame; client 15.535.29, sp-form-Goblins-hero-s0's first dummy taken by an idle tower on F + 7),
 //! ability_available_ignores_windows (`the_last_goblins_death_leaves_the_flag_and_its_button_through_its_fade`: the row
-//! reads the button available after the flag's window closes).
+//! reads the button available after the flag's window closes), flag_left_on_water
+//! (`under_client172612006_first_dry_tile_row_a_flag_left_on_the_river_stands_on_the_nearer_banks_first_dry_row` red),
+//! client17456_measured_arms_dropped (client_arms.rs `client_overrides`: the 17.456 setups run the ledger's kept_on_water;
+//! the same test red).
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::card::FORM_HERO;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, DeployError, FlagPressWindow};
+use royalesim::state::{BattleConfig, BattleState, DeployError, FlagPressWindow, FlagWaterPoint};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -32,10 +35,16 @@ const AT: (i32, i32) = (5000, 9000);
 const FLAG: &str = "GoblinHero_Flag_Building";
 
 fn battle() -> BattleState {
+    battle_with(|_| {})
+}
+
+/// `battle`, with `edit` applied to its config after the flag window is set.
+fn battle_with(edit: impl FnOnce(&mut BattleConfig)) -> BattleState {
     let mut cfg = config();
     // The shipped flag window, client 16.402's (`flag_press_window`; client 15.535.29's window_only, this file's
     // measurements, was removed in RoyaleSim 0.1.62).
     cfg.calib.flag_press_window = FlagPressWindow::Client16402ThroughFadeWithTomb;
+    edit(&mut cfg);
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
@@ -253,4 +262,52 @@ fn under_client16402_through_fade_the_flags_button_is_taken_while_it_stands() {
     use royalesim::state::FlagPressWindow as F;
     assert_eq!(flag_press_window(F::Client16402ThroughFade), (Some(129), Some(130)), "client16402_through_fade: the button's last press and the flag's end");
     assert_eq!(flag_press_window(F::Client16402ThroughFadeWithTomb), (Some(129), Some(130)), "client16402_through_fade_with_tomb: the flag's as through_fade");
+}
+
+/// spawner.FLAG_WATER_POINT's scene under `arm`: the hero Goblins played at AT; once down, three killed where they stand and,
+/// on the next tick, the last one set on `at` (millitiles) and killed there. The flag's point on its first tick, millitiles.
+fn flag_point(arm: FlagWaterPoint, at: (i32, i32)) -> (i32, i32) {
+    let mut s = battle_with(|c| c.calib.flag_water_point = arm);
+    s.deploy(Team::Blue, "Goblins", n(AT.0, AT.1)).expect("the play");
+    for _ in 0..30 {
+        s.tick();
+    }
+    let gobs: Vec<EntityId> = find_live(&s, Team::Blue, "Goblins_hero").iter().map(|e| e.id).collect();
+    assert_eq!(gobs.len(), 4, "{arm:?}: four hero goblins");
+    for g in &gobs[..3] {
+        assert!(s.debug_set_hp(*g, 0));
+    }
+    s.tick();
+    assert!(flag(&s).is_none(), "{arm:?}: the scene drifted: a flag while a goblin stands");
+    assert!(s.debug_set_pos(gobs[3], n(at.0, at.1)) && s.debug_set_hp(gobs[3], 0), "{arm:?}: the last goblin");
+    s.tick();
+    assert!(s.entity(gobs[3]).is_none(), "{arm:?}: the last goblin is gone");
+    let (_, p) = flag(&s).expect("the flag on the death tick");
+    (p.x / K, p.y / K)
+}
+
+/// spawner.FLAG_WATER_POINT = client172612006_first_dry_tile_row, run by both 17.456 setups (RoyaleSim 0.1.75, recorded 17.456
+/// battles: the one hero that died on the river's water, on (15778, 16558), left its flag on (15778, 17500), the centre of the
+/// first dry full-tile row of the nearer bank; four flags on land or a bridge stood on their death points). A last goblin
+/// killed on that point leaves the flag on (x, 17500) under the new arm, x kept, and one killed on (12000, 15400) on
+/// (x, 14500); under kept_on_water, which the ledger keeps, both stand on the death point on the water; a death on land
+/// leaves the flag on its point under both. Plants: flag_left_on_water, client17456_measured_arms_dropped.
+#[test]
+fn under_client172612006_first_dry_tile_row_a_flag_left_on_the_river_stands_on_the_nearer_banks_first_dry_row() {
+    use royalesim::state::Calib;
+    assert_eq!(Calib::shipped().flag_water_point, FlagWaterPoint::KeptOnWater, "the ledger keeps kept_on_water");
+    for c in [calib_17456(), calib_17456_20261207()] {
+        assert_eq!(c.flag_water_point, FlagWaterPoint::Client172612006FirstDryTileRow, "{:?}", c.card_table);
+    }
+    // The river's water band, y 15000 .. 17000; the bridges' dry cells, x 2500 .. 4500 and 13500 .. 15500 (arena.rs).
+    let on_water = |p: (i32, i32)| p.1 > 15000 && p.1 < 17000 && !(2500..=4500).contains(&p.0) && !(13500..=15500).contains(&p.0);
+    for (at, bank) in [((15778, 16558), 17500), ((12000, 15400), 14500)] {
+        let old = flag_point(FlagWaterPoint::KeptOnWater, at);
+        assert!(on_water(old) && (old.0 - at.0).abs() <= 200 && (old.1 - at.1).abs() <= 200, "kept_on_water: the flag on its death point, on the water: {old:?} from {at:?}");
+        let new = flag_point(FlagWaterPoint::Client172612006FirstDryTileRow, at);
+        assert_eq!(new, (old.0, bank), "client172612006_first_dry_tile_row: the nearer bank's first dry row, x kept (died near {at:?})");
+    }
+    let land = (AT.0, AT.1 + 500);
+    let old = flag_point(FlagWaterPoint::KeptOnWater, land);
+    assert_eq!(flag_point(FlagWaterPoint::Client172612006FirstDryTileRow, land), old, "a death on land: the flag on its point under both");
 }

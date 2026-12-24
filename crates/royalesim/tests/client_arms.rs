@@ -20,7 +20,7 @@
 //!      client172612006_births_unseen, and those of 0.1.72 after them in `MEASURED`) and the heroes' (RoyaleSim 0.1.72:
 //!      `HEROES`, client_arms.rs `CLIENT_17456_HEROES`). The shipped ledger (the 16.635 client's, "16.635"'s empty overrides)
 //!      ships most of them itself since RoyaleSim 0.1.73 (combat.STRAIGHT_SHOT_RANGE_END's since 0.1.72), as recorded 16.635
-//!      battles read them; `LEDGER_KEEPS` lists the twenty-eight it keeps at another value;
+//!      battles read them; `LEDGER_KEEPS` lists the twenty-nine it keeps at another value;
 //!      spells.BARRAGE_DROP_LAG, measured on the same client but read by the 17.456.261210 content alone, is no arm:
 //!      the ledger ships the client's one_update (RoyaleSim 0.1.71), so every setup runs it and no client's overrides
 //!      name it; so it is with placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS = client16635_can_place_on_buildings, the 16.635
@@ -42,7 +42,7 @@ use royalesim::state::{
     ArcPullClock, ArcPullContact, ArcPullLanding, AreaSpawnedAreaStart, AttachedAreaTiming, BarrageDropLag,
     BarrageLandingPhase, BuffDeathSpawnKamikaze, CageCaptiveDrag, Calib, CaptureDrag, CaptureRollStrikes, CardTable, ChainHopSpectral,
     CreationKnockBody, DamageMultiplierLastTick, DashStandKnock, DeathRingDirection, DrillPendingLine, EvoCopyCount,
-    ExplicitOffsetsFrame, FirstStepDyingContact, GhostPairAreaBirth, HidingDamageWindow, HitStartedFlag, HitStunPressStart, IceKillOnFind,
+    ExplicitOffsetsFrame, FirstStepDyingContact, FlagWaterPoint, GhostPairAreaBirth, HidingDamageWindow, HitStartedFlag, HitStunPressStart, IceKillOnFind,
     KeepTargetCastSearch, LevelSetHealOrder, LevelSetPhase, LifeStateAimFilter, LifeStateAimOnHold, LineSideMargin,
     LostTargetShot, NewbornFirstTarget, ProjectileHoldScope, RehideCancelClock, ReplanDropSegment,
     RetargetWaitWhileHeld, ScheduledUnitFirstUpdate, SiegeEntryPick, SightClipBehind, SpawnPathfindSurfaceAvoidance,
@@ -55,7 +55,7 @@ use royalesim::state::{
 
 /// The keys measured on client 17.456 and the arms its overrides select, written out here (not read from
 /// client_arms.rs) so a change to the list is a change to this test.
-const MEASURED: [(&str, &str); 45] = [
+const MEASURED: [(&str, &str); 46] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -101,6 +101,7 @@ const MEASURED: [(&str, &str); 45] = [
     ("spells.CAPTURE_DRAG", "\"client172612006_eased_from_last_point\""),
     ("combat.CHAIN_HOP_SPECTRAL", "\"client172612006_takes_spectral\""),
     ("hide.HIDING_DAMAGE_WINDOW", "\"client172612006_hide_time_buffs_land\""),
+    ("spawner.FLAG_WATER_POINT", "\"client172612006_first_dry_tile_row\""),
 ];
 
 /// The heroes' keys measured on client 17.456 (RoyaleSim 0.1.72), each with its arm, written out here for the same reason.
@@ -125,7 +126,8 @@ const HEROES: [(&str, &str); 16] = [
 
 /// The keys of both lists the ledger ships at another value (RoyaleSim 0.1.73 to 0.1.75), and that value: read another way on
 /// recorded 16.635 battles, not yet scored on them, or met by no 16.635 card.
-const LEDGER_KEEPS: [(&str, &str); 28] = [
+const LEDGER_KEEPS: [(&str, &str); 29] = [
+    ("spawner.FLAG_WATER_POINT", "kept_on_water"),
     ("hide.HIDING_DAMAGE_WINDOW", "client16402_hide_time"),
     ("combat.CHAIN_HOP_SPECTRAL", "skips_invisible"),
     ("spells.CAPTURE_DRAG", "client16635_eased_share"),
@@ -315,6 +317,8 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships
         assert_eq!(calib.chain_hop_spectral, ChainHopSpectral::Client172612006TakesSpectral, "{name}");
         // RoyaleSim 0.1.75: a building going under takes what an effect carries through its going-under window.
         assert_eq!(calib.hide_hiding_damage_window, HidingDamageWindow::Client172612006HideTimeBuffsLand, "{name}");
+        // RoyaleSim 0.1.75: a Hero Goblins' flag left on the river stands on the nearer bank's first dry row.
+        assert_eq!(calib.flag_water_point, FlagWaterPoint::Client172612006FirstDryTileRow, "{name}");
         // The bomb's lag is no arm: the ledger ships the client's one_update, and no override names it.
         assert_eq!(calib.barrage_drop_lag, BarrageDropLag::OneUpdate, "{name}");
         assert!(!o.contains_key("spells.BARRAGE_DROP_LAG"), "{name}: {o:?}");
@@ -381,6 +385,7 @@ fn the_17456_clients_run_the_arms_measured_on_their_battles_and_the_ledger_ships
         // Not yet scored on recorded 16.635 battles (RoyaleSim 0.1.75).
         assert_eq!(calib.chain_hop_spectral, ChainHopSpectral::SkipsInvisible);
         assert_eq!(calib.hide_hiding_damage_window, HidingDamageWindow::Client16402HideTime);
+        assert_eq!(calib.flag_water_point, FlagWaterPoint::KeptOnWater);
         // Shipped since RoyaleSim 0.1.74, the 17.456 client's arm: on the 16.635 table it plays that client's next tick.
         assert_eq!(calib.spectrals_after_general, SpectralsAfterGeneral::Client172612006WithHim);
         assert!(calib.spectrals_fall_late());
