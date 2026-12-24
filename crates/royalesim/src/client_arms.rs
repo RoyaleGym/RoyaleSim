@@ -64,6 +64,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[40],
     CLIENT_17456_MEASURED[41],
     CLIENT_17456_MEASURED[42],
+    CLIENT_17456_MEASURED[43],
 ];
 
 /// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and those
@@ -167,6 +168,11 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     were, where the engine carried them on the point after the step, to 4,000 (spells.CAPTURE_DRAG =
 ///     client172612006_eased_from_last_point; the ledger keeps client16635_eased_share until it is scored on recorded
 ///     16.635 battles).
+///   - RoyaleSim 0.1.75: a knockback that lands on a member still in its death-spawn slide rides the slide's count of ticks
+///     at the ladder's first speed, nothing taken off, and steps back on the tick after the count runs out, as the two
+///     Golemites a Log hit on the tick after their Golem's death did, where the engine ran the ladder and then the rest of the
+///     slide (knockback.DEATH_SLIDE_KNOCK = client172612006_slide_count_kept; the ledger keeps slide_waits until it is scored
+///     on recorded 16.635 battles).
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -175,7 +181,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it. Nor is
 /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: the ledger ships the 16.635 client's client16635_can_place_on_buildings
 /// since RoyaleSim 0.1.72, which acts on both 17.456 tables too, as recorded 17.456 battles show.
-pub const CLIENT_17456_MEASURED: [(&str, &str); 43] = [
+pub const CLIENT_17456_MEASURED: [(&str, &str); 44] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -219,6 +225,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 43] = [
     ("transform.SWITCH_AVOIDANCE_OFFSET", "\"client172612006_kept_decaying\""),
     ("combat.SPIN_DEAD_TARGET_STEP", "\"client172612006_stands_a_tick\""),
     ("spells.CAPTURE_DRAG", "\"client172612006_eased_from_last_point\""),
+    ("knockback.DEATH_SLIDE_KNOCK", "\"client172612006_slide_count_kept\""),
 ];
 
 /// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
@@ -310,6 +317,7 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[40],
     CLIENT_17456_MEASURED[41],
     CLIENT_17456_MEASURED[42],
+    CLIENT_17456_MEASURED[43],
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's

@@ -3,6 +3,15 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.75 (unreleased)
+
+- On both 17.456 tables a knockback that lands on a unit still sliding out from its parent's death (a Golemite) now
+  carries it at the push's first speed for the ticks the slide had left, with nothing taken off, then steps it 25 back,
+  and the slide never starts again, as in the recorded 17.456 battles; before, the knockback slowed by 25 a tick and the
+  slide took its remaining steps afterwards. Both 17.456 setups name the new arm
+  `knockback.DEATH_SLIDE_KNOCK = "client172612006_slide_count_kept"`; the ledger keeps `slide_waits`, so battles on the
+  16.635 table play as before.
+
 ## 0.1.74 (2026-12-23)
 
 - `client_arms("17.456")` and `client_arms("17.456-20261207")` name two more arms measured on the 17.456 client's recorded

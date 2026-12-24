@@ -2700,6 +2700,10 @@ pub struct Calib {
     /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "dash_stand_knock_default")]
     pub dash_stand_knock: DashStandKnock,
+    /// knockback.DEATH_SLIDE_KNOCK (a knock landed on a member mid death-spawn slide, `phase_path16402_for`'s pushback tick).
+    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `SlideWaits`, what a battle saved before it ran.
+    #[serde(default = "death_slide_knock_default")]
+    pub death_slide_knock: DeathSlideKnock,
     /// combat.CAGE_CAPTIVE_DRAG (how an Evo Goblin Cage moves its captive, `cage_pass`). Added after SNAPSHOT_FORMAT 20;
     /// the default is the old arm, what a battle saved before it ran.
     #[serde(default = "cage_captive_drag_default")]
@@ -4885,6 +4889,9 @@ fn timed_jump_knock_default() -> TimedJumpKnock {
 fn dash_stand_knock_default() -> DashStandKnock {
     DashStandKnock::StandEnds
 }
+fn death_slide_knock_default() -> DeathSlideKnock {
+    DeathSlideKnock::SlideWaits
+}
 
 fn cage_captive_drag_default() -> CageCaptiveDrag {
     CageCaptiveDrag::PinnedFittedShares
@@ -6599,6 +6606,21 @@ calib_enum!(
         /// reached during the knock has spent the Bandits' still first tick there. Runs on combat.DASH_STAND_CLOCK =
         /// client16635_hit_speed_scaled's count and combat.DASH_STAND_STUN_HOLD's pause.
         Client172612006CountRuns = "client172612006_count_runs",
+    }
+);
+calib_enum!(
+    /// knockback.DEATH_SLIDE_KNOCK -- what a knockback landed on a member still in its death-spawn slide does (state.rs
+    /// `phase_path16402_for`'s pushback tick and the slide below it; `arm_ladder` arms the push as on any unit).
+    DeathSlideKnock {
+        /// The engine's: the ladder runs first (its speed falling 25 a tick, then its back-step) and the slide waits, taking
+        /// its steps toward its end point once the ladder is over.
+        SlideWaits = "slide_waits",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; two Golemites under a Log): the slide is a count of
+        /// ticks from the death, and the knock takes the ticks it has left. While one is left the member steps toward the
+        /// push's target at the ladder's first speed, with no 25 taken off and the contact scan as on a ladder tick; on the
+        /// last the push's speed goes to 0 and the slide ends, so the next tick is the ladder's back-step and route drop.
+        /// The slide's own aim is dropped and it never starts again.
+        Client172612006SlideCountKept = "client172612006_slide_count_kept",
     }
 );
 calib_enum!(
@@ -16876,6 +16898,7 @@ impl Calib {
             line_side_margin: pick(&v, &["formation", "LINE_SIDE_MARGIN", "value"], LineSideMargin::from_calibration_name)?,
             timed_jump_knock: pick(&v, &["combat", "TIMED_JUMP_KNOCK", "value"], TimedJumpKnock::from_calibration_name)?,
             dash_stand_knock: pick(&v, &["combat", "DASH_STAND_KNOCK", "value"], DashStandKnock::from_calibration_name)?,
+            death_slide_knock: pick(&v, &["knockback", "DEATH_SLIDE_KNOCK", "value"], DeathSlideKnock::from_calibration_name)?,
             cage_captive_drag: pick(&v, &["combat", "CAGE_CAPTIVE_DRAG", "value"], CageCaptiveDrag::from_calibration_name)?,
             cage_strike_clock: pick(&v, &["combat", "CAGE_STRIKE_CLOCK", "value"], CageStrikeClock::from_calibration_name)?,
             level_set_heal_order: pick(&v, &["status", "LEVEL_SET_HEAL_ORDER", "value"], LevelSetHealOrder::from_calibration_name)?,
@@ -38145,6 +38168,38 @@ impl BattleState {
                     // or frozen unit through its ladder is the engine's guess, recorded
                     // on knockback.DISPLACEMENT_LAW's open list -- no capture has a
                     // stunned unit mid-ladder)
+                    //
+                    // knockback.DEATH_SLIDE_KNOCK = client172612006_slide_count_kept: A KNOCK ON A MEMBER STILL IN ITS DEATH
+                    // SLIDE TAKES THE SLIDE'S COUNT. The slide is a count of ticks from the death (the member's birth tick
+                    // spends one), and the push the knock armed rides the ticks it has left: while one is left the member
+                    // steps toward the push's target at the ladder's first speed, nothing taken off (`pushback_hold_step`),
+                    // with the ladder tick's contact scan; on the last one the push's speed goes to 0 and the slide ends,
+                    // so the next tick is the ladder's own back-step (0 - 25) and route drop. The slide's own aim is
+                    // dropped, and it never starts again. The ticks left: to the slide's cap (entity.rs
+                    // `death_slide_until`, a dying troop's move count under spawner.DEATH_SLIDE_STOP = move_count, the
+                    // tick of its last move) when it has one, else DeathSpawnRadius / DEATH_SLIDE_STEP less the ticks since
+                    // the birth. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.75): two Golemites a Log hit on
+                    // the tick after the Golem's death moved a constant 174 a tick for exactly 4 ticks, then 25 back, then
+                    // walked, where the engine's ladder ran 149, 124, ... and the slide took a 250 step back toward its end
+                    // point after it. An ordinary Log knock on the same client still runs the ladder.
+                    // PLANT (tests/death_slide_knock.rs) death_slide_waits: the new arm's slide still waits for the ladder.
+                    #[cfg(not(clash_plant = "death_slide_waits"))]
+                    let count_kept = calib.death_slide_knock == DeathSlideKnock::Client172612006SlideCountKept && slide_r[i] > 0 && e.knock_ms[i] == 0;
+                    #[cfg(clash_plant = "death_slide_waits")]
+                    let count_kept = false;
+                    let slide_left = if !count_kept {
+                        0
+                    } else if e.death_slide_until[i] != 0 {
+                        i64::from(e.death_slide_until[i]) + 1 - i64::from(self.tick)
+                    } else {
+                        i64::from(slide_r[i] / K / move16402::DEATH_SLIDE_STEP) - (i64::from(self.tick) - i64::from(e.spawn_tick[i]))
+                    };
+                    if count_kept && slide_left < 1 {
+                        // the count is spent (a slide that outran it): the slide is over, and the ladder runs as on any unit
+                        slide_r[i] = 0;
+                        slide_c[i] = Vec2::default();
+                    }
+                    let slide_hold = count_kept && slide_left >= 1;
                     let mut con = move16402::Contact { acc: (0, 0), count: 0, offset: offsets[i], uncapped: false };
                     let mut rem = push_speed[i];
                     if rem > 0 {
@@ -38172,7 +38227,11 @@ impl BattleState {
                     // and the post-decrement speed (no lower clamp: the back-step tick
                     // hands it -25)
                     let d_pre = move16402::distance(bodies[i].x, bodies[i].y, tgt.0, tgt.1).max(1);
-                    let m = move16402::pushback_step_extra((bodies[i].x, bodies[i].y), tgt, &mut rem, &mut con, (segs[i].x, segs[i].y), (deploying || pull_edge) && !flying, is_water, arena.cols, arena.rows, attract[i]);
+                    let m = if slide_hold {
+                        move16402::pushback_hold_step((bodies[i].x, bodies[i].y), tgt, rem, &mut con, (segs[i].x, segs[i].y), (deploying || pull_edge) && !flying, is_water, arena.cols, arena.rows, attract[i])
+                    } else {
+                        move16402::pushback_step_extra((bodies[i].x, bodies[i].y), tgt, &mut rem, &mut con, (segs[i].x, segs[i].y), (deploying || pull_edge) && !flying, is_water, arena.cols, arena.rows, attract[i])
+                    };
                     walk_step[i] = rem.min(d_pre).min(250);
                     // the DIAGNOSTIC contact push this ladder step took, as a walk step writes it: a ladder tick's row
                     // otherwise read (0, 0) whatever the separation did
@@ -38187,6 +38246,13 @@ impl BattleState {
                     pushed[i] = true;
                     push_speed[i] = rem;
                     push_active[i] = rem >= 0;
+                    // knockback.DEATH_SLIDE_KNOCK = client172612006_slide_count_kept: the slide's last tick spends the push's
+                    // speed and ends the slide; the ladder's back-step comes on the next.
+                    if slide_hold && slide_left == 1 {
+                        push_speed[i] = 0;
+                        slide_r[i] = 0;
+                        slide_c[i] = Vec2::default();
+                    }
                     // knockback.LADDER_END_ROUTE = client16402_dropped: the path is dropped the tick the ladder ends, and the
                     // replan gate finds it empty next tick.
                     // movement.PUSHED_JUMP_GOAL = client172612006_landing_cell: but for a leap's landing cell.
@@ -56096,6 +56162,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, transform.SWITCH_AVOIDANCE_OFFSET (RoyaleSim 0.1.74): Calib gained switch_avoidance_offset (serde default the
 ///    old arm, dropped), no new state (the new arm keeps Entities::avoid_offset through a rebind, saved and hashed already).
 ///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, knockback.DEATH_SLIDE_KNOCK (RoyaleSim 0.1.75): Calib gained death_slide_knock (serde default the old arm,
+///    slide_waits), no new state (the new arm reads Entities::death_slide_until and spawn_tick and writes push_speed and the
+///    slide's radius and centre, all saved and hashed already). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.74): SpinDeadTargetStep gained client172612006_stands_a_tick, no new
 ///    field and no new state (the new arm reads `Scratch::targets_before` and writes `Scratch::spin_coasts`, the tick's own).
 /// 20, unchanged, spells.CAPTURE_DRAG (RoyaleSim 0.1.74): CaptureDrag gained client172612006_eased_from_last_point, no new field
@@ -57568,6 +57637,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("timed_jump_knock".into(), serde_json::to_value(TimedJumpKnock::JumpEnds).map_err(|e| e.to_string())?);
     // combat.DASH_STAND_KNOCK: a format-3 battle ran its old arm.
     sh.insert("dash_stand_knock".into(), serde_json::to_value(DashStandKnock::StandEnds).map_err(|e| e.to_string())?);
+    // knockback.DEATH_SLIDE_KNOCK: a format-3 battle ran its old arm.
+    sh.insert("death_slide_knock".into(), serde_json::to_value(death_slide_knock_default()).map_err(|e| e.to_string())?);
     // combat.CAGE_CAPTIVE_DRAG: a format-3 battle ran its old arm.
     sh.insert("cage_captive_drag".into(), serde_json::to_value(CageCaptiveDrag::PinnedFittedShares).map_err(|e| e.to_string())?);
     sh.insert("cage_strike_clock".into(), serde_json::to_value(cage_strike_clock_default()).map_err(|e| e.to_string())?);
