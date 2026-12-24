@@ -835,6 +835,10 @@ pub struct Calib {
     /// `Dropped`, what a battle saved before it ran.
     #[serde(default = "switch_avoidance_offset_default")]
     pub switch_avoidance_offset: SwitchAvoidanceOffset,
+    /// combat.CHAIN_HOP_SPECTRAL (combat.rs `chain_next`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
+    /// `SkipsInvisible`, what a battle saved before it ran.
+    #[serde(default = "chain_hop_spectral_default")]
+    pub chain_hop_spectral: ChainHopSpectral,
     /// status.RAGE_GHOST_LAPSE (state.rs `rage_ghost_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before
     /// it ran.
     #[serde(default = "rage_ghost_lapse_default")]
@@ -4749,6 +4753,10 @@ fn ice_kill_on_find_default() -> IceKillOnFind {
 
 fn switch_avoidance_offset_default() -> SwitchAvoidanceOffset {
     SwitchAvoidanceOffset::Dropped
+}
+
+fn chain_hop_spectral_default() -> ChainHopSpectral {
+    ChainHopSpectral::SkipsInvisible
 }
 
 fn rage_ghost_lapse_default() -> RageGhostLapse {
@@ -14207,6 +14215,20 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.CHAIN_HOP_SPECTRAL -- whether a chained shot's hop (combat.rs `chain_next`: the base chain of card.rs
+    /// `ChainHitDef`, the Electro Dragon's and the Electro Spirit's) may go to an Evo Skeleton Army's Spectral, which its
+    /// Invisible buff hides from every other choice (target.rs `invisible_at`).
+    ChainHopSpectral {
+        /// The engine's to RoyaleSim 0.1.74: a hop passes over every invisible unit, a Spectral included.
+        SkipsInvisible = "skips_invisible",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; one Electro Spirit chain of 8 hops through soldiers and
+        /// Spectrals, every hop to the nearest unit it had not hit, Spectrals included): a Spectral (a NO_DAMAGE unit carrying its
+        /// army's Spectral buff, combat.rs `army_spectral`) is a hop's target as a visible enemy is; the hop deals it nothing and
+        /// goes on from its point. Every other invisible unit stays passed over.
+        Client172612006TakesSpectral = "client172612006_takes_spectral",
+    }
+);
+calib_enum!(
     /// formation.MIRROR_STAGGER -- whether the units of a Mirror's play deploy staggered (state.rs `formation_members_with`)
     MirrorStagger {
         /// The engine's: a Mirror's units deploy with the card's own stagger, as a play by hand.
@@ -16323,6 +16345,7 @@ impl Calib {
             ghost_pair_area_birth: pick(&v, &["spells", "GHOST_PAIR_AREA_BIRTH", "value"], GhostPairAreaBirth::from_calibration_name)?,
             ice_kill_on_find: pick(&v, &["spawner", "ICE_KILL_ON_FIND", "value"], IceKillOnFind::from_calibration_name)?,
             switch_avoidance_offset: pick(&v, &["transform", "SWITCH_AVOIDANCE_OFFSET", "value"], SwitchAvoidanceOffset::from_calibration_name)?,
+            chain_hop_spectral: pick(&v, &["combat", "CHAIN_HOP_SPECTRAL", "value"], ChainHopSpectral::from_calibration_name)?,
             rage_ghost_lapse: pick(&v, &["status", "RAGE_GHOST_LAPSE", "value"], RageGhostLapse::from_calibration_name)?,
             wind_box: pick(&v, &["spells", "WIND_BOX", "value"], WindBox::from_calibration_name)?,
             evo_barrel_drop_tick: pick(&v, &["spawner", "EVO_BARREL_DROP_TICK", "value"], EvoBarrelDropTick::from_calibration_name)?,
@@ -56096,6 +56119,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, transform.SWITCH_AVOIDANCE_OFFSET (RoyaleSim 0.1.74): Calib gained switch_avoidance_offset (serde default the
 ///    old arm, dropped), no new state (the new arm keeps Entities::avoid_offset through a rebind, saved and hashed already).
 ///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.CHAIN_HOP_SPECTRAL (RoyaleSim 0.1.75): Calib gained chain_hop_spectral (serde default the old arm,
+///    skips_invisible), no new state (the new arm reads the Spectral's card and buff slots, saved and hashed already).
+///    migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.74): SpinDeadTargetStep gained client172612006_stands_a_tick, no new
 ///    field and no new state (the new arm reads `Scratch::targets_before` and writes `Scratch::spin_coasts`, the tick's own).
 /// 20, unchanged, spells.CAPTURE_DRAG (RoyaleSim 0.1.74): CaptureDrag gained client172612006_eased_from_last_point, no new field
@@ -57483,6 +57509,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("ice_kill_on_find".into(), serde_json::to_value(ice_kill_on_find_default()).map_err(|e| e.to_string())?);
     // transform.SWITCH_AVOIDANCE_OFFSET: a format-3 battle ran its old arm.
     sh.insert("switch_avoidance_offset".into(), serde_json::to_value(switch_avoidance_offset_default()).map_err(|e| e.to_string())?);
+    // combat.CHAIN_HOP_SPECTRAL: a format-3 battle ran its old arm.
+    sh.insert("chain_hop_spectral".into(), serde_json::to_value(chain_hop_spectral_default()).map_err(|e| e.to_string())?);
     sh.insert("rage_ghost_lapse".into(), serde_json::to_value(rage_ghost_lapse_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
     sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);
