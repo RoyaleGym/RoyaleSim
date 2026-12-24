@@ -166,7 +166,9 @@ fn on_the_17456_tables_a_hits_stun_steps_the_clock_on_its_last_tick() {
         assert_eq!(calib.spawner_hit_hold_start, Arm::Client172612006HoldFromNextTick, "{table:?}: the arm its setup runs");
         let mut cfg = BattleConfig::with_cards(db);
         cfg.calib = calib;
-        steps_on_the_holds_last_tick(cfg, "Witch", &format!("{table:?}"));
+        for spawner in ["Witch", "FirespiritHut"] {
+            steps_on_the_holds_last_tick(cfg.clone(), spawner, &format!("{table:?}"));
+        }
     }
     let mut older = under(read, Arm::Client172612006HoldFromNextTick);
     older.calib.card_table = CardTable::Client160402017Install;

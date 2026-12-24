@@ -23769,7 +23769,7 @@ impl BattleState {
             if ice_held && !(action && ice_rows_only) && self.warps.ice_freed.iter().any(|(id, t)| *t + 1 == self.tick && *id == e.id_of(i)) {
                 continue;
             }
-            let step = if let Some(s) = self.spawner_hold_lag(i) {
+            let step = if let Some(s) = self.spawner_hold_lag(i, !action && stun_pauses) {
                 s // spawner.HIT_HOLD_START: the step it still takes on the tick after the hit that holds it
             } else if action {
                 match self.cfg.calib.action_spawner_spawn_speed {
@@ -24220,7 +24220,7 @@ impl BattleState {
             #[cfg(clash_plant = "witch_wave_clock_unbuffed")]
             let rate = 100;
             // spawner.HIT_HOLD_START: the step she still takes on the tick after the hit that holds her
-            *ms -= self.spawner_hold_lag(i).unwrap_or(dt * rate / 100);
+            *ms -= self.spawner_hold_lag(i, true).unwrap_or(dt * rate / 100);
             if *ms <= 0 {
                 *ms += sd.waves.every_ms.max(dt);
                 due.push(*w);
@@ -24255,7 +24255,7 @@ impl BattleState {
             let Some(ls) = self.cfg.cards.get(self.ents.card[i]).life_state else { continue };
             let step = match self.cfg.calib.action_spawner_spawn_speed {
                 // spawner.HIT_HOLD_START: the step it still takes on the tick after the hit that holds it
-                ActionSpawnSpeed::Buffed => self.spawner_hold_lag(i).unwrap_or_else(|| dt * self.ents.buffed(&self.cfg.cards.buffs, i, Sel::SpawnSpeed, 100) / 100),
+                ActionSpawnSpeed::Buffed => self.spawner_hold_lag(i, false).unwrap_or_else(|| dt * self.ents.buffed(&self.cfg.cards.buffs, i, Sel::SpawnSpeed, 100) / 100),
                 ActionSpawnSpeed::NotApplied => dt,
             };
             if self.ents.life_state[i] == NOT_STARTED {
@@ -25105,15 +25105,25 @@ impl BattleState {
     /// the hold stands as it stands the rest. Measured on client 17.456 (recorded battles): the one base Witch's wave due on
     /// the tick after a hit's hold of 10 came 9 ticks late, on the hold's last tick; every wave due later is the same tick
     /// under both arms. PLANT (regression) wave_step_on_h1_on_17456: the new arm still steps on the tick after the hit.
-    fn spawner_hold_lag(&self, i: usize) -> Option<i32> {
+    /// `by_timer`: the clock stands on the stun's timer (a Spawn* spawner's under spawner.STUN_PAUSES_SPAWNER, an Evo
+    /// Witch's); otherwise it stands on the rows it carries (an interval action's, a hut controller's), whose stun row
+    /// runs out a tick before the timer, so its last held tick is the one whose row this tick's countdown empties.
+    fn spawner_hold_lag(&self, i: usize, by_timer: bool) -> Option<i32> {
         if cfg!(clash_plant = "wave_held_from_h1") || self.evo.hold_lags.is_empty() {
             return None;
         }
         let (id, c) = (self.ents.id_of(i), &self.cfg.calib);
         let last = c.spawner_hit_hold_start == SpawnerHitHoldStart::Client172612006HoldFromNextTick && cfg!(not(clash_plant = "wave_step_on_h1_on_17456"));
         let due = if last {
-            let ms = self.ents.stun_ms[i];
-            ms > 0 && ms <= c.tick_ms && self.evo.hold_lags.iter().any(|(v, t)| *v == id && *t < self.tick)
+            let ends_now = if by_timer {
+                let ms = self.ents.stun_ms[i];
+                ms > 0 && ms <= c.tick_ms
+            } else {
+                let buffs = &self.cfg.cards.buffs;
+                let after = self.ents.buff_slots(i).iter().filter(|s| !s.is_empty() && s.ms > c.tick_ms).filter_map(|s| buffs.get(s.id as usize - 1));
+                self.ents.buffed(buffs, i, Sel::SpawnSpeed, 100) <= 0 && crate::status::compose(after, Sel::SpawnSpeed, 100) > 0
+            };
+            ends_now && self.evo.hold_lags.iter().any(|(v, t)| *v == id && *t < self.tick)
         } else {
             self.evo.hold_lags.iter().any(|(v, t)| *v == id && *t + 1 == self.tick)
         };
