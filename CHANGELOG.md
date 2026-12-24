@@ -3,7 +3,7 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
-## 0.1.74 (unreleased)
+## 0.1.74 (2026-12-23)
 
 - `client_arms("17.456")` and `client_arms("17.456-20261207")` name two more arms measured on the 17.456 client's recorded
   battles, so a Mega Knight jump on those tables plays as the client does: a knockback in flight no longer ends the jump,
@@ -68,7 +68,7 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   Both 17.456 setups name the new arm `spells.CAPTURE_DRAG = "client172612006_eased_from_last_point"`; the ledger keeps
   `client16635_eased_share`, so battles on the 16.635 table play as before.
 
-## 0.1.73 (unreleased)
+## 0.1.73 (2026-12-18)
 
 - `state_json(extra=True)` says far more. `docs/api.md` describes every value; without `extra` the rows are byte for byte
   what they were, and no battle plays differently:
