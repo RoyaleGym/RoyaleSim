@@ -48,6 +48,19 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   the 17.456 tables: on the first tick a hit's stun holds a unit it plans to the target it held, as it would on taking that
   target, with no fresh search, and keeps a route that already ends at the right cell. No setup names it, and on the other
   tables it plans nothing in the hold, so no battle changes.
+- On both 17.456 tables a Hero Valkyrie whose chain's target dies now keeps the route she held through the pick that
+  follows her walk-on step, and through her chain's end when nobody is left to take; after such an end she walks on
+  along it on the ticks after, without asking for a path to her new target, until it runs out, as recorded 17.456 Hero
+  Valkyries did, where she dropped it and stood before. A next target elsewhere still
+  plans afresh on the tick after, and the stand of 0.1.74 is kept. Both 17.456 setups name the new arm
+  `combat.SPIN_DEAD_TARGET_STEP = "client172612006_route_kept"` in place of `client172612006_stands_a_tick`; the ledger
+  keeps `client16635_walks_on`, so battles on the 16.635 table play as before.
+- On both 17.456 tables the press of a ground hero's button that holds him (a Monk's deflect, for one) now drops his
+  route's goal with the route, so on his first free tick after the hold he reaches as a standing unit, Range and both
+  radii, and attacks a target in that reach without a step, as the recorded 17.456 Monk did, where he stepped first and
+  hit a tick late before. Both 17.456 setups name the new arm
+  `pathfinding.HELD_PRESS_ROUTE = "client172612006_replanned_goal_dropped"`; the ledger keeps
+  `client16402_replanned_after_stand`, so battles on the 16.635 table play as before.
 
 ## 0.1.74 (2026-12-23)
 

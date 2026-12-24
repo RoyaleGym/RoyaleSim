@@ -69,6 +69,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[45],
     CLIENT_17456_MEASURED[46],
     CLIENT_17456_MEASURED[47],
+    CLIENT_17456_MEASURED[48],
 ];
 
 /// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and those
@@ -195,6 +196,15 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     Boss Bandit in a recorded battle and a Bandit in a scene did, where the engine flew at the departure's cell: the
 ///     setups name combat.DASH_STAND_KNOCK = client172612006_count_runs_homes in place of client172612006_count_runs, which
 ///     the ledger keeps.
+///   - RoyaleSim 0.1.75: a Hero Valkyrie whose chain's target died keeps the route she held through the pick that follows,
+///     and through her chain's end when it finds none, so with no new goal she walks on along it, as 3 recorded Hero
+///     Valkyries did, where the engine dropped it and stood (combat.SPIN_DEAD_TARGET_STEP = client172612006_route_kept,
+///     which keeps client172612006_stands_a_tick and replaces it in this list; the ledger keeps client16635_walks_on).
+///     And the press of a ground hero's button that holds him drops his route's goal cell and frozen segment with the
+///     route, so on his first free tick he reaches as a standing unit, Range + both radii, as the one recorded Monk whose
+///     deflect ended with his target between his walking and his standing reach did, attacking without a step where the
+///     engine stepped first (pathfinding.HELD_PRESS_ROUTE = client172612006_replanned_goal_dropped; the ledger keeps
+///     client16402_replanned_after_stand until it is scored on recorded 16.635 battles).
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -203,7 +213,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it. Nor is
 /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: the ledger ships the 16.635 client's client16635_can_place_on_buildings
 /// since RoyaleSim 0.1.72, which acts on both 17.456 tables too, as recorded 17.456 battles show.
-pub const CLIENT_17456_MEASURED: [(&str, &str); 48] = [
+pub const CLIENT_17456_MEASURED: [(&str, &str); 49] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -245,13 +255,14 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 48] = [
     ("spawner.ICE_KILL_ON_FIND", "\"client172612006_kill_replaces_find\""),
     ("combat.WARP_HIDING", "\"client172612006_hidden_to_arrival\""),
     ("transform.SWITCH_AVOIDANCE_OFFSET", "\"client172612006_kept_decaying\""),
-    ("combat.SPIN_DEAD_TARGET_STEP", "\"client172612006_stands_a_tick\""),
+    ("combat.SPIN_DEAD_TARGET_STEP", "\"client172612006_route_kept\""),
     ("spells.CAPTURE_DRAG", "\"client172612006_eased_from_last_point\""),
     ("combat.CHAIN_HOP_SPECTRAL", "\"client172612006_takes_spectral\""),
     ("hide.HIDING_DAMAGE_WINDOW", "\"client172612006_hide_time_buffs_land\""),
     ("spawner.FLAG_WATER_POINT", "\"client172612006_first_dry_tile_row\""),
     ("knockback.DEATH_SLIDE_KNOCK", "\"client172612006_slide_count_kept\""),
     ("collision.SELF_PULL_BODY", "\"client172612006_pushes\""),
+    ("pathfinding.HELD_PRESS_ROUTE", "\"client172612006_replanned_goal_dropped\""),
 ];
 
 /// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
@@ -356,6 +367,7 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[45],
     CLIENT_17456_MEASURED[46],
     CLIENT_17456_MEASURED[47],
+    CLIENT_17456_MEASURED[48],
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's
