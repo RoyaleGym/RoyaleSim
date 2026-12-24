@@ -12,11 +12,10 @@
 //! on that first frame either. Recorded 17.456 battles: a pair made on the tick an Evo Wizard's shield-lost blast (449,
 //! radius 3000) struck around the hit Wizard stood through it with its 130 hitpoints, unpushed.
 //!
-//! PLANTS (regression):
+//! PLANTS (regression; `RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
+//! ghost_pair_first_frame`):
 //!   - ghost_pair_first_frame_targetable -> `a_ghost_pair_is_no_target_on_its_first_frame` red;
 //!   - ghost_pair_struck_on_birth_tick -> `on_the_17456_tables_a_ghost_pair_is_out_of_an_areas_reach_on_its_first_tick` red.
-//!   RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
-//!   ghost_pair_first_frame
 #![allow(unexpected_cfgs)]
 mod common;
 
