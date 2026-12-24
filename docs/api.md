@@ -330,7 +330,9 @@ per-hit buffs need and the arms measured on that client's battles:
   frame by another unit made on the same tick;
 - `combat.CAGE_CAPTIVE_DRAG = "client172612006_pull_centre"`: an Evo Goblin Cage's captive is moved by contact while it
   is held, and dragged by its distance from a point 1,000 down the arena from the cage, for both sides;
-- `combat.DASH_STAND_KNOCK = "client172612006_count_runs"`: a dasher's wind-up counts on through a knockback;
+- `combat.DASH_STAND_KNOCK = "client172612006_count_runs_homes"`: a dasher's wind-up counts on through a knockback, and
+  a dash whose wind-up ran out during the knock homes on its target (the ledger ships `"client172612006_count_runs"`, the
+  same without the homing; the homing came in 0.1.75);
 - `spells.CAPTURE_ROLL_STRIKES = "client172612006_buffs_then_strikes"`: an Evo Giant Snowball's roll strikes the tick
   after it reaches an enemy;
 - `spawner.LIFE_STATE_AIM_FILTER = "client172612006_acquirable"`: a Goblin Hut counts no enemy that nothing could target;

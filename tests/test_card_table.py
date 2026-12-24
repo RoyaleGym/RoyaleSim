@@ -406,7 +406,7 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "targeting.PROJECTILE_HOLD_SCOPE": "client172612006_hit_started_buildings_too",
     "spawner.SPAWNED_FIRST_STEP": "client172612006_births_unseen",
     "combat.CAGE_CAPTIVE_DRAG": "client172612006_pull_centre",
-    "combat.DASH_STAND_KNOCK": "client172612006_count_runs",
+    "combat.DASH_STAND_KNOCK": "client172612006_count_runs_homes",
     "spells.CAPTURE_ROLL_STRIKES": "client172612006_buffs_then_strikes",
     "spawner.LIFE_STATE_AIM_FILTER": "client172612006_acquirable",
     "spawner.DEATH_RING_DIRECTION": "client172612006_start_of_tick",

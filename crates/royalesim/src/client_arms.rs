@@ -176,7 +176,11 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     on recorded 16.635 battles). And a Fisherman pulling himself to a building is a body without motion to his
 ///     neighbours' contact, so he pushes the units he passes, as the one recorded self-pull past a deploying Barbarian did,
 ///     where the engine's thrower was no body (collision.SELF_PULL_BODY = client172612006_pushes; the ledger keeps no_body
-///     until it is scored on recorded 16.635 battles).
+///     until it is scored on recorded 16.635 battles). And a dash whose stand's count ran out during a knockback homes on
+///     its target, each tick at the target's point as the tick began, and ends a whole step after its target is gone, as a
+///     Boss Bandit in a recorded battle and a Bandit in a scene did, where the engine flew at the departure's cell: the
+///     setups name combat.DASH_STAND_KNOCK = client172612006_count_runs_homes in place of client172612006_count_runs, which
+///     the ledger keeps.
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -196,7 +200,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 45] = [
     ("targeting.PROJECTILE_HOLD_SCOPE", "\"client172612006_hit_started_buildings_too\""),
     ("spawner.SPAWNED_FIRST_STEP", "\"client172612006_births_unseen\""),
     ("combat.CAGE_CAPTIVE_DRAG", "\"client172612006_pull_centre\""),
-    ("combat.DASH_STAND_KNOCK", "\"client172612006_count_runs\""),
+    ("combat.DASH_STAND_KNOCK", "\"client172612006_count_runs_homes\""),
     ("spells.CAPTURE_ROLL_STRIKES", "\"client172612006_buffs_then_strikes\""),
     ("spawner.LIFE_STATE_AIM_FILTER", "\"client172612006_acquirable\""),
     ("spawner.DEATH_RING_DIRECTION", "\"client172612006_start_of_tick\""),

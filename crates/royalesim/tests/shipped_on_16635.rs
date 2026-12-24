@@ -133,7 +133,14 @@ fn a_battle_on_the_16635_table_or_a_newer_one_runs_every_new_arm() {
         let c = &s.config().calib;
         let v = serde_json::to_value(c).expect("a calibration is JSON");
         for (key, _, _, field, _) in KEYS {
-            assert_eq!(v[field], new[field], "{table:?}: {key}");
+            // combat.DASH_STAND_KNOCK: the 17.456 setups name client172612006_count_runs_homes (RoyaleSim 0.1.75), the shipped arm
+            // with the homing of an overdue dash on top (tests/dash_stand_knock.rs).
+            let want = if table.is_client_17456() && key == "combat.DASH_STAND_KNOCK" {
+                serde_json::Value::from("client172612006_count_runs_homes")
+            } else {
+                new[field].clone()
+            };
+            assert_eq!(v[field], want, "{table:?}: {key}");
         }
         assert_eq!(methods(c), [true; 9], "{table:?}: the arms gated by a method");
     }

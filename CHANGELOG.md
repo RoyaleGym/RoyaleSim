@@ -15,6 +15,11 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   recorded 17.456 battles, where he went through them before; his own pull is unchanged. Both 17.456 setups name the
   new arm `collision.SELF_PULL_BODY = "client172612006_pushes"`; the ledger keeps `no_body`, so battles on the 16.635
   table play as before.
+- On both 17.456 tables a Bandit or Boss Bandit whose dash wind-up ran out during a knockback now homes on her target:
+  each tick of the dash aims at the target's point as the tick began, and on the tick the target is gone she takes one
+  more full step at its last point and then walks, as in the recorded 17.456 battles; before, the dash flew at the
+  point chosen when it left. Both 17.456 setups now name `combat.DASH_STAND_KNOCK = "client172612006_count_runs_homes"`
+  in place of `"client172612006_count_runs"`, which the ledger keeps, so battles on the 16.635 table play as before.
 
 ## 0.1.74 (2026-12-23)
 

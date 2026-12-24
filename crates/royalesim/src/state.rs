@@ -3321,6 +3321,7 @@ impl Calib {
         keep(&mut self.deflect_return_tower_share, DeflectReturnTowerShare::Client16635TowerQuarter, DeflectReturnTowerShare::Whole);
         keep(&mut self.siege_entry_pick, SiegeEntryPick::Client172612006AgainOnNewTarget, SiegeEntryPick::AtSwingStart);
         keep(&mut self.dash_stand_knock, DashStandKnock::Client172612006CountRuns, DashStandKnock::StandEnds);
+        keep(&mut self.dash_stand_knock, DashStandKnock::Client172612006CountRunsHomes, DashStandKnock::StandEnds);
         keep(&mut self.spin_reach_step, SpinReachStep::Client16635OneMoreChaseStep, SpinReachStep::Client16635OneMoreStep);
         keep(&mut self.lost_target_shot, LostTargetShot::Client172612006KeptPoint, LostTargetShot::Client16402PointFirstAttackFires);
         keep(&mut self.guard_charge_attract, GuardChargeAttract::Client16635UnpulledInCharge, GuardChargeAttract::Pulled);
@@ -6613,6 +6614,13 @@ calib_enum!(
         /// reached during the knock has spent the Bandits' still first tick there. Runs on combat.DASH_STAND_CLOCK =
         /// client16635_hit_speed_scaled's count and combat.DASH_STAND_STUN_HOLD's pause.
         Client172612006CountRuns = "client172612006_count_runs",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; a Boss Bandit and a Bandit): client172612006_count_runs,
+        /// and a dash whose count was reached during the knock (it leaves on the first free tick) homes on its target: each
+        /// tick it aims at the target's point as the tick began, in the dash's two half-steps with their Range tests, where
+        /// the others fly at the goal cell taken at the departure. On the tick its target is gone it takes one whole step at
+        /// the target's last point and ends there, walking from the next. A timed jump (the Mega Knight's) keeps
+        /// combat.TIMED_JUMP_KNOCK's law.
+        Client172612006CountRunsHomes = "client172612006_count_runs_homes",
     }
 );
 calib_enum!(
@@ -20952,6 +20960,12 @@ const DASH_HIT_EXTENSION: i32 = 500;
 /// combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: the `dash_goal` of a timed jump a knockback has thrown off its route,
 /// until its blow: no point of the arena, read by the dash block alone.
 const JUMP_KNOCKED_GOAL: Vec2 = Vec2 { x: i32::MIN, y: i32::MIN };
+
+/// combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: the stand's ms count (Entities::dash_stand_ms) of a dash that
+/// homes on its target, from its departure to its end: no count a stand reaches (they run up from 0), read by the dash block
+/// and `dash_ends_now` alone. Its `dash_goal` holds the target's last point as a tick began. The move pass puts it back to
+/// 0 on any unit that no longer dashes.
+const DASH_HOMING_MARK: i32 = -1;
 
 fn dash_goal_native(actor: (i32, i32), target: Vec2, rr: i64) -> (i32, i32) {
     use crate::fixed::SUBTILE_PER_MILLITILE as K;
@@ -36261,7 +36275,18 @@ impl BattleState {
         let card = self.cfg.cards.get(e.card[i]);
         let Some(d) = card.dash else { return false };
         let k = crate::fixed::SUBTILE_PER_MILLITILE;
-        let goal = (e.dash_goal[i].x / k, e.dash_goal[i].y / k);
+        // combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: a homing dash (DASH_HOMING_MARK) aims at its target's point
+        // as the tick began, and ends on the tick its target is gone, as the move's dash does.
+        let homing = d.constant_time_ms.is_none() && e.dash_stand_ms.get(i) == Some(&DASH_HOMING_MARK);
+        let live_target = e.dash_target[i].filter(|t| e.is_alive(*t));
+        if homing && live_target.is_none() {
+            return true;
+        }
+        let aim = match live_target {
+            Some(t) if homing => e.pos[t.index as usize],
+            _ => e.dash_goal[i],
+        };
+        let goal = (aim.x / k, aim.y / k);
         let mut p = (e.pos[i].x / k, e.pos[i].y / k);
         // combat.DASH_OFFSET_DECAY = client16635_decays: the offset the move's steps are turned by.
         let turn = if self.cfg.calib.dash_offset_decays() {
@@ -38971,8 +38996,21 @@ impl BattleState {
                             stand_ms[i] = 0;
                         }
                         let ti = dash_target[i].map_or(i, |t| t.index as usize);
-                        let (gx, gy) = dash_goal_native(actor, e.pos[ti], ((e.radius[i] + e.radius[ti]) / K) as i64);
-                        dash_goal[i] = Vec2::new(gx * K, gy * K);
+                        // combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: a dash whose count was reached during the
+                        // knock (`overdue`; not a timed jump) homes on its target, its goal the target's point as the tick began
+                        // and its stand count marked (DASH_HOMING_MARK); any other flies to the goal cell taken here.
+                        // Measured on client 17.456 (recorded battles, RoyaleSim 0.1.75): a Boss Bandit whose count ran out in a
+                        // Fireball's knock stepped at her Skeleton's point as each tick began, to about 2 a step for 8 ticks
+                        // (her steps turning from (-398, -300) to (-428, -252)), where the engine's flew straight at the
+                        // departure's cell, 257 off by the end; a Bandit knocked the same way flew at a Goblin Cage's centre,
+                        // not at a cell beside it.
+                        if overdue && d.constant_time_ms.is_none() && self.dash_knock_homes() && live(dash_target[i]).is_some() {
+                            dash_goal[i] = e.pos[ti];
+                            stand_ms[i] = DASH_HOMING_MARK;
+                        } else {
+                            let (gx, gy) = dash_goal_native(actor, e.pos[ti], ((e.radius[i] + e.radius[ti]) / K) as i64);
+                            dash_goal[i] = Vec2::new(gx * K, gy * K);
+                        }
                         dash_state[i] = DashState::Dashing;
                         dash_mark[i] = self.tick;
                         if d.immune_ms.is_some() {
@@ -39029,6 +39067,12 @@ impl BattleState {
                         // combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: after the push, straight at the target while it is out
                         // of Range, standing while it is in it (or gone: not measured).
                         let thrown = dash_goal[i] == JUMP_KNOCKED_GOAL;
+                        // combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: a homing dash (DASH_HOMING_MARK) aims at its
+                        // target's point as the tick began, kept in its goal; its target gone, at the last point kept there.
+                        let homing = !thrown && d.constant_time_ms.is_none() && stand_ms.get(i) == Some(&DASH_HOMING_MARK);
+                        if let Some(t) = live(dash_target[i]).filter(|_| homing) {
+                            dash_goal[i] = e.pos[t.index as usize];
+                        }
                         let dash_offset = run_down(&mut offsets[i], &mut bodies[i]);
                         let goal = if thrown {
                             match live(dash_target[i]).map(|t| t.index as usize) {
@@ -39057,6 +39101,21 @@ impl BattleState {
                         // (`dash_half_step_end`).
                         let half_end = self.dash_half_step_end();
                         match d.constant_time_ms {
+                            // combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: a homing dash whose target is gone takes
+                            // one whole step (its two half-steps, no Range test, no blow) at the target's last point and ends,
+                            // the unit walking from the next tick. Measured on client 17.456 (recorded battles): the Boss
+                            // Bandit above stepped (-428, -252) at her Skeleton's last point on the tick her target was gone
+                            // and walked the tick after, where DASH_TARGET_DEATH's run would have flown about 3 ticks more.
+                            None if homing && live(dash_target[i]).is_none() => {
+                                for _ in 0..2 {
+                                    let (q, arrived) = move16402::dash_half_step_turned(p, goal, d.speed / 2, dash_offset);
+                                    p = q;
+                                    if arrived {
+                                        break;
+                                    }
+                                }
+                                ended = true;
+                            }
                             // combat.DASH_TARGET_DEATH = client16635_runs_to_goal: a dash whose target is gone runs on toward
                             // its goal in whole steps, two half-steps a tick, no range test and no blow, and ends on the step
                             // that leaves the goal less than a whole step off (`dash_runs_to_goal`, `dash_short_of_goal`).
@@ -40071,6 +40130,13 @@ impl BattleState {
         for (end, r) in self.ents.death_slide_end.iter_mut().zip(self.ents.death_slide_radius.iter()) {
             if *r == 0 {
                 *end = Vec2::default();
+            }
+        }
+        // combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: a dash that homed and has ended, however it ended, leaves
+        // no mark in its stand count.
+        for (ms, st) in stand_ms.iter_mut().zip(dash_state.iter()) {
+            if *ms == DASH_HOMING_MARK && *st != DashState::Dashing {
+                *ms = 0;
             }
         }
         self.ents.dash_state = dash_state;
@@ -47899,9 +47965,21 @@ impl BattleState {
         self.cfg.calib.dash_stand_clock == DashStandClock::Client16635HitSpeedScaled
     }
 
-    /// combat.DASH_STAND_KNOCK: whether a dasher's stand counts on through a knockback.
+    /// combat.DASH_STAND_KNOCK: whether a dasher's stand counts on through a knockback (client172612006_count_runs, and
+    /// client172612006_count_runs_homes, which is that arm with the homing on top).
     fn dash_count_runs(&self) -> bool {
-        self.cfg.calib.dash_stand_knock == DashStandKnock::Client172612006CountRuns
+        matches!(self.cfg.calib.dash_stand_knock, DashStandKnock::Client172612006CountRuns | DashStandKnock::Client172612006CountRunsHomes)
+    }
+
+    /// combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: whether a dash whose count was reached during a knock homes on
+    /// its target. PLANT (tests/dash_stand_knock.rs) knocked_dash_flies_to_cell: the new arm's dash still flies to the goal
+    /// cell taken at the departure.
+    fn dash_knock_homes(&self) -> bool {
+        #[cfg(not(clash_plant = "knocked_dash_flies_to_cell"))]
+        let on = self.cfg.calib.dash_stand_knock == DashStandKnock::Client172612006CountRunsHomes;
+        #[cfg(clash_plant = "knocked_dash_flies_to_cell")]
+        let on = false;
+        on
     }
 
     /// combat.DASH_STAND_STUN_HOLD = client16635_stand_kept_while_held is on (it runs on combat.DASH_STAND_CLOCK's ms count).
@@ -56209,6 +56287,9 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, knockback.DEATH_SLIDE_KNOCK (RoyaleSim 0.1.75): Calib gained death_slide_knock (serde default the old arm,
 ///    slide_waits), no new state (the new arm reads Entities::death_slide_until and spawn_tick and writes push_speed and the
 ///    slide's radius and centre, all saved and hashed already). migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.DASH_STAND_KNOCK (RoyaleSim 0.1.75): DashStandKnock gained client172612006_count_runs_homes, no new field
+///    and no new state (the new arm marks a homing dash's Entities::dash_stand_ms with DASH_HOMING_MARK, -1, a count no stand
+///    reaches, and keeps the target's last point in dash_goal, both saved and hashed already).
 /// 20, unchanged, collision.SELF_PULL_BODY (RoyaleSim 0.1.75): Calib gained self_pull_body (serde default the old arm, no_body), no
 ///    new state (the new arm reads Entities::hooked_by and special_on). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.74): SpinDeadTargetStep gained client172612006_stands_a_tick, no new
