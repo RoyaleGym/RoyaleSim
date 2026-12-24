@@ -280,13 +280,16 @@ struct Coast {
 }
 
 /// One run of (5) on the 17.456 table under its own setup, combat.SPIN_DEAD_TARGET_STEP = `arm`: a blue Hero Valkyrie held on her
-/// point 40 ticks, a red Knight held 4610 up and to her left (in her spin's circle, 5500, out of her Range), and with `giant`
-/// a red Giant held 4950 up and to her right, a little farther, so her chain begins on the Knight and she runs at him on a
-/// route. Once she runs he is put at 0 hp; the tick he dies on is D.
+/// point 40 ticks, a red Knight held 4000 straight to her left (in her spin's circle, 5500, out of her Range), and with `giant`
+/// a red Giant held 4610 up and to her right, farther, so her chain begins on the Knight and she runs at him on a route
+/// along her own row. Once she runs he is put at 0 hp; the tick he dies on is D. With no Giant the target the Target phase
+/// gives her after the chain's end is the red tower up her lane, so a fresh plan heads up the arena, off the row her kept
+/// route runs along: a Knight up and to her left (as at 5500, 12000) puts the kept route and that fresh plan on the same
+/// diagonal step, and D + 2 cannot tell them apart.
 fn coast_17456(arm: SpinDeadTargetStep, giant: bool) -> Coast {
     const HERO: (i32, i32) = (9000, 9000);
-    const KNIGHT: (i32, i32) = (5500, 12000);
-    const GIANT: (i32, i32) = (12500, 12500);
+    const KNIGHT: (i32, i32) = (5000, 9000);
+    const GIANT: (i32, i32) = (12000, 12500);
     let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table"));
     cfg.set_calib(calib_17456());
     cfg.calib.spin_dead_target_step = arm;
@@ -373,7 +376,8 @@ fn on_client_17456_her_walk_on_pick_keeps_her_route() {
     assert!(kept.coasted && !cleared.coasted, "client172612006_route_kept alone walks on along the route she kept");
     // NOT VACUOUS: on D + 2 she walks on along the kept route, on d1's heading and slower than d1 (her chain buff is off; the
     // spin's own speed buff, held while it lasts, still counts), asking no path to the target the Target phase gives her;
-    // client172612006_stands_a_tick plans afresh to it.
+    // client172612006_stands_a_tick plans afresh to it, up the arena to the red tower of her lane, off her kept route's row.
+    assert!(cleared.d2.1 > 40, "the scene drifted: client172612006_stands_a_tick's fresh plan does not head up the arena: {:?}", cleared.d2);
     assert_ne!(kept.d2, cleared.d2, "client172612006_route_kept: D + 2 is not a fresh plan's step: {:?} {:?}", kept.d2, cleared.d2);
     let dot = i64::from(kept.d1.0) * i64::from(kept.d2.0) + i64::from(kept.d1.1) * i64::from(kept.d2.1);
     assert!(

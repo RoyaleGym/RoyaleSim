@@ -21,7 +21,7 @@ mod common;
 
 use common::*;
 use royalesim::card::CardDb;
-use royalesim::state::{BattleConfig, BattleState, Calib, CardTable};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, DashStandKnock};
 use royalesim::Team;
 use std::collections::BTreeMap;
 
@@ -134,9 +134,11 @@ fn a_battle_on_the_16635_table_or_a_newer_one_runs_every_new_arm() {
         let v = serde_json::to_value(c).expect("a calibration is JSON");
         for (key, _, _, field, _) in KEYS {
             // combat.DASH_STAND_KNOCK: the 17.456 setups name client172612006_count_runs_homes (RoyaleSim 0.1.75), the shipped arm
-            // with the homing of an overdue dash on top (tests/dash_stand_knock.rs).
+            // with the homing of an overdue dash on top (tests/dash_stand_knock.rs). A saved calibration spells it by its variant,
+            // as `fields` reads every other key.
             let want = if table.is_client_17456() && key == "combat.DASH_STAND_KNOCK" {
-                serde_json::Value::from("client172612006_count_runs_homes")
+                serde_json::to_value(DashStandKnock::from_calibration_name("client172612006_count_runs_homes").expect("the arm"))
+                    .expect("an arm is JSON")
             } else {
                 new[field].clone()
             };

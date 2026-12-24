@@ -215,7 +215,10 @@ fn under_client172612006_count_runs_homes_an_overdue_dash_homes_on_its_target_an
         let d = i64::from(stand.dist(at(KNIGHT_AT)));
         let tap = Vec2::new(stand.x + (dx * 600 * i64::from(K) / d) as i32, stand.y + (dy * 600 * i64::from(K) / d) as i32);
         let mut seen = 0;
-        for cast in free.saturating_sub(14)..free {
+        // every cast before her unknocked departure, as (1) sweeps: the Fireball flies to the tap from Red's King tower, so
+        // it lands many ticks after its cast and a cast inside the stand's own ticks lands after she has left; a cast on or
+        // after `free` can never knock her stand, and `homing_flight` keeps only the casts whose knock made it overdue
+        for cast in 0..free {
             let Some(rows) = homing_flight(who, HOMES, cast, tap, KILL) else { continue };
             seen += 1;
             // every flight step before the death aims at the Knight's point as its tick began (the first at KNIGHT_AT)
