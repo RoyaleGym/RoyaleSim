@@ -835,6 +835,14 @@ pub struct Calib {
     /// `Dropped`, what a battle saved before it ran.
     #[serde(default = "switch_avoidance_offset_default")]
     pub switch_avoidance_offset: SwitchAvoidanceOffset,
+    /// combat.CHAIN_HOP_SPECTRAL (combat.rs `chain_next`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
+    /// `SkipsInvisible`, what a battle saved before it ran.
+    #[serde(default = "chain_hop_spectral_default")]
+    pub chain_hop_spectral: ChainHopSpectral,
+    /// spawner.FLAG_WATER_POINT (state.rs `phase_reap`, the Hero Goblins' flag). Added after SNAPSHOT_FORMAT 20; the default is
+    /// the old arm, `KeptOnWater`, what a battle saved before it ran.
+    #[serde(default = "flag_water_point_default")]
+    pub flag_water_point: FlagWaterPoint,
     /// status.RAGE_GHOST_LAPSE (state.rs `rage_ghost_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before
     /// it ran.
     #[serde(default = "rage_ghost_lapse_default")]
@@ -4758,6 +4766,14 @@ fn ice_kill_on_find_default() -> IceKillOnFind {
 
 fn switch_avoidance_offset_default() -> SwitchAvoidanceOffset {
     SwitchAvoidanceOffset::Dropped
+}
+
+fn chain_hop_spectral_default() -> ChainHopSpectral {
+    ChainHopSpectral::SkipsInvisible
+}
+
+fn flag_water_point_default() -> FlagWaterPoint {
+    FlagWaterPoint::KeptOnWater
 }
 
 fn rage_ghost_lapse_default() -> RageGhostLapse {
@@ -14236,6 +14252,33 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.CHAIN_HOP_SPECTRAL -- whether a chained shot's hop (combat.rs `chain_next`: the base chain of card.rs
+    /// `ChainHitDef`, the Electro Dragon's and the Electro Spirit's) may go to an Evo Skeleton Army's Spectral, which its
+    /// Invisible buff hides from every other choice (target.rs `invisible_at`).
+    ChainHopSpectral {
+        /// The engine's to RoyaleSim 0.1.74: a hop passes over every invisible unit, a Spectral included.
+        SkipsInvisible = "skips_invisible",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; one Electro Spirit chain of 8 hops through soldiers and
+        /// Spectrals, every hop to the nearest unit it had not hit, Spectrals included): a Spectral (a NO_DAMAGE unit carrying its
+        /// army's Spectral buff, combat.rs `army_spectral`) is a hop's target as a visible enemy is; the hop deals it nothing and
+        /// goes on from its point. Every other invisible unit stays passed over.
+        Client172612006TakesSpectral = "client172612006_takes_spectral",
+    }
+);
+calib_enum!(
+    /// spawner.FLAG_WATER_POINT -- where the Hero Goblins' flag (card.rs `FlagSpawnsDef`) is put down when the last goblin
+    /// dies on the river's water (state.rs `phase_reap`).
+    FlagWaterPoint {
+        /// The engine's to RoyaleSim 0.1.74: on the death point, on the water.
+        KeptOnWater = "kept_on_water",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; one flag left by a hero dying on the water, four on land
+        /// or a bridge on their death points): a death point on a water half-cell goes, x kept, to the centre of the first
+        /// dry full-tile row of the nearer bank (Arena::water_y_min less a half tile, or water_y_max plus one; a tie to the
+        /// lower). A point on land or on a bridge's dry cells is kept.
+        Client172612006FirstDryTileRow = "client172612006_first_dry_tile_row",
+    }
+);
+calib_enum!(
     /// formation.MIRROR_STAGGER -- whether the units of a Mirror's play deploy staggered (state.rs `formation_members_with`)
     MirrorStagger {
         /// The engine's: a Mirror's units deploy with the card's own stagger, as a play by hand.
@@ -15040,8 +15083,13 @@ calib_enum!(
     /// hide.HIDING_DAMAGE_WINDOW -- a hiding building's damage after it goes under (state.rs `hide_pass`; entity.rs
     /// `hide_shut`; its HideState::Hidden timer).
     HidingDamageWindow {
-        /// Client 16.402: it takes every hit for its HideTimeMs after it goes under (H .. H + 16); immune from H + 17.
+        /// Client 16.402: it takes every hit for its HideTimeMs after it goes under (H .. H + 16); immune from H + 17. A buff,
+        /// a stun, a push or a hook that reaches it once it is Hidden does not land (state.rs `apply_effects`' survivor test).
         Client16402HideTime = "client16402_hide_time",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; one Void strike on a hiding Tesla): client16402_hide_time,
+        /// and through the same window what an effect carries lands on it too: the survivor test of `apply_effects` reads
+        /// the building as gone only once its going-under window is spent (entity.rs `hide_shut`), as the damage does.
+        Client172612006HideTimeBuffsLand = "client172612006_hide_time_buffs_land",
     }
 );
 calib_enum!(
@@ -16352,6 +16400,8 @@ impl Calib {
             ghost_pair_area_birth: pick(&v, &["spells", "GHOST_PAIR_AREA_BIRTH", "value"], GhostPairAreaBirth::from_calibration_name)?,
             ice_kill_on_find: pick(&v, &["spawner", "ICE_KILL_ON_FIND", "value"], IceKillOnFind::from_calibration_name)?,
             switch_avoidance_offset: pick(&v, &["transform", "SWITCH_AVOIDANCE_OFFSET", "value"], SwitchAvoidanceOffset::from_calibration_name)?,
+            chain_hop_spectral: pick(&v, &["combat", "CHAIN_HOP_SPECTRAL", "value"], ChainHopSpectral::from_calibration_name)?,
+            flag_water_point: pick(&v, &["spawner", "FLAG_WATER_POINT", "value"], FlagWaterPoint::from_calibration_name)?,
             rage_ghost_lapse: pick(&v, &["status", "RAGE_GHOST_LAPSE", "value"], RageGhostLapse::from_calibration_name)?,
             wind_box: pick(&v, &["spells", "WIND_BOX", "value"], WindBox::from_calibration_name)?,
             evo_barrel_drop_tick: pick(&v, &["spawner", "EVO_BARREL_DROP_TICK", "value"], EvoBarrelDropTick::from_calibration_name)?,
@@ -28494,7 +28544,15 @@ impl BattleState {
                 // r75, live13): 31 of 31 hits on a hiding Tesla at H .. H + 16, none later; the engine dropped 4 of 4.
                 // PLANT (regression) hiding_window_shut: the new arm still shuts it at the hide.
                 #[cfg(not(clash_plant = "hiding_window_shut"))]
-                let window_ms = if self.cfg.calib.hide_hiding_damage_window == HidingDamageWindow::Client16402HideTime { h.hide_time_ms + dt } else { 0 };
+                // client172612006_hide_time_buffs_land opens the same window (it changes only what lands through it).
+                let window_ms = if matches!(
+                    self.cfg.calib.hide_hiding_damage_window,
+                    HidingDamageWindow::Client16402HideTime | HidingDamageWindow::Client172612006HideTimeBuffsLand
+                ) {
+                    h.hide_time_ms + dt
+                } else {
+                    0
+                };
                 #[cfg(clash_plant = "hiding_window_shut")]
                 let window_ms = 0;
                 #[cfg(clash_plant = "tesla_always_up")]
@@ -43840,10 +43898,20 @@ impl BattleState {
         let untouchable = c.spawn_pathfind_body == SpawnPathfindBody::Untouchable;
         #[cfg(clash_plant = "tunnel_targetable")]
         let untouchable = false; // PLANT: a unit under ground is an ordinary body.
+        // hide.HIDING_DAMAGE_WINDOW = client172612006_hide_time_buffs_land: a building going under is out of reach only once
+        // its going-under window is spent (entity.rs `hide_shut`), as for the damage; through the window a buff, a stun, a
+        // push or a hook lands on it. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.75): a Void's second strike
+        // picked a Tesla 5 ticks after it went under and took 538 off it 2 ticks later, where the engine counted it in the
+        // strike and dropped the strike's buff on the Hidden building; the strike that picked it 25 ticks after the hide did
+        // not land. PLANT (regression) hiding_buff_dropped: the new arm still drops what reaches a Hidden building.
+        #[cfg(not(clash_plant = "hiding_buff_dropped"))]
+        let window_buffs = c.hide_hiding_damage_window == HidingDamageWindow::Client172612006HideTimeBuffsLand;
+        #[cfg(clash_plant = "hiding_buff_dropped")]
+        let window_buffs = false;
         let survivor = |e: &Entities, id: EntityId| {
             e.is_alive(id)
                 && e.hp[id.index as usize] > 0
-                && e.hide[id.index as usize] != HideState::Hidden
+                && (if window_buffs { !e.hide_shut(id.index as usize) } else { e.hide[id.index as usize] != HideState::Hidden })
                 && !(untouchable && e.underground(id.index as usize))
                 && !target::rider_untouchable(&c, e, id.index as usize)
         };
@@ -46580,6 +46648,16 @@ impl BattleState {
             // tick, released with the tick's other units.
             #[cfg(not(clash_plant = "flag_never"))]
             {
+                // spawner.FLAG_WATER_POINT = client172612006_first_dry_tile_row: a death point on a water half-cell goes, x kept,
+                // to the centre of the nearer bank's first dry full-tile row. Measured on client 17.456 (recorded battles,
+                // RoyaleSim 0.1.75): a hero that died on the water 442 from its nearer edge left its flag on that bank's first
+                // full-tile row centre, 942 from the death point, x kept, where the engine put it on the water; four flags
+                // left on land or a bridge stood on their death points in both. PLANT (regression) flag_left_on_water: the new
+                // arm still leaves it on the water.
+                #[cfg(not(clash_plant = "flag_left_on_water"))]
+                let dry_flag = self.cfg.calib.flag_water_point == FlagWaterPoint::Client172612006FirstDryTileRow;
+                #[cfg(clash_plant = "flag_left_on_water")]
+                let dry_flag = false;
                 let mut flagged: Vec<Team> = Vec::new();
                 for id in &deaths {
                     let i = id.index as usize;
@@ -46593,7 +46671,19 @@ impl BattleState {
                         continue;
                     }
                     let level = self.cfg.cards.unit_level(card, flag, None, self.ents.level[i]).expect("the flag's level is validated at try_new");
-                    self.release(PendingSpawn { team, card: flag, level, pos: self.ents.pos[i], deploy_ms: None, owner: None, stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay: false, first_update: false, facing: None, summon_x: None, morph_birth: false, cloned: false, action_made: true, ring_rank: 0, source: NO_CARD });
+                    let at = self.ents.pos[i];
+                    let pos = {
+                        let a = &self.cfg.arena;
+                        let (col, row) = a.subtile_to_half(at);
+                        if dry_flag && a.cell_bits(col, row) & a.bit_water != 0 {
+                            // A half-cell is half a tile: the first dry full-tile row's centre is a whole cell off the band.
+                            let (lo, hi) = (a.water_y_min - a.cell, a.water_y_max + a.cell);
+                            Vec2::new(at.x, if (at.y - a.water_y_min).abs() <= (a.water_y_max - at.y).abs() { lo } else { hi })
+                        } else {
+                            at
+                        }
+                    };
+                    self.release(PendingSpawn { team, card: flag, level, pos, deploy_ms: None, owner: None, stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay: false, first_update: false, facing: None, summon_x: None, morph_birth: false, cloned: false, action_made: true, ring_rank: 0, source: NO_CARD });
                     flagged.push(team);
                 }
             }
@@ -56241,6 +56331,14 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, transform.SWITCH_AVOIDANCE_OFFSET (RoyaleSim 0.1.74): Calib gained switch_avoidance_offset (serde default the
 ///    old arm, dropped), no new state (the new arm keeps Entities::avoid_offset through a rebind, saved and hashed already).
 ///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spawner.FLAG_WATER_POINT (RoyaleSim 0.1.75): Calib gained flag_water_point (serde default the old arm,
+///    kept_on_water), no new state (the new arm moves the flag's release point, which the flag's saved point holds).
+///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, hide.HIDING_DAMAGE_WINDOW (RoyaleSim 0.1.75): HidingDamageWindow gained client172612006_hide_time_buffs_land,
+///    no new field and no new state (the new arm reads the Hidden timer, Entities::hide_ms, saved and hashed already).
+/// 20, unchanged, combat.CHAIN_HOP_SPECTRAL (RoyaleSim 0.1.75): Calib gained chain_hop_spectral (serde default the old arm,
+///    skips_invisible), no new state (the new arm reads the Spectral's card and buff slots, saved and hashed already).
+///    migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.74): SpinDeadTargetStep gained client172612006_stands_a_tick, no new
 ///    field and no new state (the new arm reads `Scratch::targets_before` and writes `Scratch::spin_coasts`, the tick's own).
 /// 20, unchanged, spells.CAPTURE_DRAG (RoyaleSim 0.1.74): CaptureDrag gained client172612006_eased_from_last_point, no new field
@@ -57635,6 +57733,10 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("ice_kill_on_find".into(), serde_json::to_value(ice_kill_on_find_default()).map_err(|e| e.to_string())?);
     // transform.SWITCH_AVOIDANCE_OFFSET: a format-3 battle ran its old arm.
     sh.insert("switch_avoidance_offset".into(), serde_json::to_value(switch_avoidance_offset_default()).map_err(|e| e.to_string())?);
+    // combat.CHAIN_HOP_SPECTRAL: a format-3 battle ran its old arm.
+    sh.insert("chain_hop_spectral".into(), serde_json::to_value(chain_hop_spectral_default()).map_err(|e| e.to_string())?);
+    // spawner.FLAG_WATER_POINT: a format-3 battle ran its old arm.
+    sh.insert("flag_water_point".into(), serde_json::to_value(flag_water_point_default()).map_err(|e| e.to_string())?);
     sh.insert("rage_ghost_lapse".into(), serde_json::to_value(rage_ghost_lapse_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
     sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);

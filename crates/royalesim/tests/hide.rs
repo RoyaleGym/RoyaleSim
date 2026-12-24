@@ -45,6 +45,9 @@
 //! hide_despite_enemy_in_reach ->
 //! `under_the_shipped_rise_law_an_enemy_in_reach_at_the_waits_end_is_taken_without_going_under` red;
 //! held_tesla_dropped -> `under_the_rising_phase_arm_client16402_kept_a_giant_keeps_a_tesla_rising_from_part_way_down` red.
+//! hiding_buff_dropped -> `under_client172612006_hide_time_buffs_land_a_tesla_going_under_takes_a_zaps_freeze_through_its_window`
+//! red; client17456_measured_arms_dropped (client_arms.rs `client_overrides`: the 17.456 setups run the ledger's
+//! client16402_hide_time) -> the same test red; hiding_window_shut -> it too (the new arm's window is the old arm's).
 //! bonly_shooter_drops_hidden_tesla ->
 //! `under_the_rising_phase_arm_client16635_buildings_only_kept_a_royal_giant_keeps_a_tesla_rising_from_part_way_down` red.
 //! going_under_unseen -> `under_every_held_through_hide_arm_a_holder_keeps_a_tesla_going_under` red (and
@@ -60,9 +63,13 @@ use royalesim::fixed::{Vec2, SUBTILE};
 use royalesim::state::{BattleConfig, BattleState, Calib, DeployError, HeldThroughHide, HideDelayMeaning, HidingDamageWindow, RiseLaw, RiseTrigger, TapSnap};
 
 /// The Hidden timer a Tesla holds on the tick it goes under: hide.HIDING_DAMAGE_WINDOW = client16402_hide_time's window
-/// (HideTimeMs + a tick, run down to 0 while it stays under), 0 under shut_at_hide.
+/// (HideTimeMs + a tick, run down to 0 while it stays under), which client172612006_hide_time_buffs_land opens too; 0 under
+/// shut_at_hide.
 fn going_under_ms(s: &BattleState) -> i32 {
-    if s.config().calib.hide_hiding_damage_window == HidingDamageWindow::Client16402HideTime {
+    if matches!(
+        s.config().calib.hide_hiding_damage_window,
+        HidingDamageWindow::Client16402HideTime | HidingDamageWindow::Client172612006HideTimeBuffsLand
+    ) {
         tesla_hide(s).hide_time_ms + dt()
     } else {
         0
@@ -1090,6 +1097,65 @@ fn under_client16402_hide_time_a_tesla_going_under_takes_hits_through_hide_plus_
     assert!(d <= 16, "the scene drifted: the Zap's delay {d}");
     for (&j, &took) in js.iter().zip(&new) {
         assert_eq!(took, j + d <= 16, "client16402_hide_time: a Zap landing on H + {} (taken {took})", j + d);
+    }
+}
+
+/// Under hide.HIDING_DAMAGE_WINDOW = `arm`, `zapped_going_under`'s scene: for each `j`, whether the Red Zap cast j ticks
+/// after the hide left its ZapFreeze (500 ms) on the Tesla, read as a buff slot more than the control's d + 1 ticks after the
+/// cast (d the Zap's delay measured on the up Tesla, its landing on post-tick H + j + d); and d.
+fn zap_freeze_going_under(arm: HidingDamageWindow, js: &[u32]) -> (u32, Vec<bool>) {
+    let mut cfg = shipped_rise_law();
+    cfg.calib.hide_hiding_damage_window = arm;
+    let (mut s, tesla, knight, _) = approach_until_first_shot(cfg);
+    let d = zap_delay(&s, tesla);
+    assert!(s.debug_set_hp(knight, 0));
+    let n = run_until(&mut s, 60, |s| hide_of(s, tesla).0 == HideState::Hidden);
+    assert!(n < 60, "the scene drifted: the Tesla never went under");
+    let slots = |s: &BattleState| s.entity(tesla).expect("the Tesla").buffs.iter().filter(|b| b.id != 0).count();
+    let took = js
+        .iter()
+        .map(|&j| {
+            let mut z = s.clone();
+            for _ in 0..j {
+                z.tick();
+            }
+            let mut c = z.clone();
+            let at = z.entity(tesla).expect("the Tesla").pos;
+            z.spawn_unit(Team::Red, "Zap", at, None).expect("the Zap");
+            for _ in 0..d + 1 {
+                z.tick();
+                c.tick();
+            }
+            assert_eq!(hide_of(&c, tesla).0, HideState::Hidden, "{arm:?}: the scene drifted: the control rose by H + {}", j + d);
+            slots(&z) > slots(&c)
+        })
+        .collect();
+    (d, took)
+}
+
+/// hide.HIDING_DAMAGE_WINDOW = client172612006_hide_time_buffs_land, run by both 17.456 setups (RoyaleSim 0.1.75, recorded
+/// 17.456 battles: a Void strike that picked a Tesla 5 ticks after it went under landed on it, one that picked it 25 ticks
+/// after did not; the engine counted the first and dropped what it carried). A Zap's freeze landing on H + 16 or earlier
+/// stays on the Tesla going under, one landing on H + 17 or later does not, as the Zap's damage under client16402_hide_time;
+/// under client16402_hide_time, which the ledger keeps, no freeze lands once it is Hidden; and the new arm's damage window is
+/// client16402_hide_time's. Plants: hiding_buff_dropped, client17456_measured_arms_dropped, hiding_window_shut.
+#[test]
+fn under_client172612006_hide_time_buffs_land_a_tesla_going_under_takes_a_zaps_freeze_through_its_window() {
+    assert_eq!(Calib::shipped().hide_hiding_damage_window, HidingDamageWindow::Client16402HideTime, "the ledger keeps client16402_hide_time");
+    for c in [calib_17456(), calib_17456_20261207()] {
+        assert_eq!(c.hide_hiding_damage_window, HidingDamageWindow::Client172612006HideTimeBuffsLand, "{:?}", c.card_table);
+    }
+    let js: Vec<u32> = (0..=30).collect();
+    let (d, new) = zap_freeze_going_under(HidingDamageWindow::Client172612006HideTimeBuffsLand, &js);
+    assert!(d <= 5, "the scene drifted: the Zap's delay {d}, so its landing on H + 5 is not read");
+    for (&j, &took) in js.iter().zip(&new) {
+        assert_eq!(took, j + d <= 16, "client172612006_hide_time_buffs_land: a Zap landing on H + {} (its freeze taken {took})", j + d);
+    }
+    let (_, old) = zap_freeze_going_under(HidingDamageWindow::Client16402HideTime, &js);
+    assert!(old.iter().all(|took| !took), "client16402_hide_time: a freeze landed on the Hidden Tesla: {old:?}");
+    let (_, hits) = zapped_going_under(HidingDamageWindow::Client172612006HideTimeBuffsLand, &js);
+    for (&j, &took) in js.iter().zip(&hits) {
+        assert_eq!(took, j + d <= 16, "client172612006_hide_time_buffs_land: the Zap's damage landing on H + {} (taken {took})", j + d);
     }
 }
 

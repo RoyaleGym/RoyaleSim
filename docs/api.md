@@ -391,6 +391,12 @@ per-hit buffs need and the arms measured on that client's battles:
   dies stands a tick on the next one before she walks;
 - `spells.CAPTURE_DRAG = "client172612006_eased_from_last_point"`: an Evo Giant Snowball carries its captives on the
   ball's point before its step, one step behind it;
+- `combat.CHAIN_HOP_SPECTRAL = "client172612006_takes_spectral"`: a chained shot's hop (an Electro Dragon's or an
+  Electro Spirit's) may go to an Evo Skeleton Army's Spectral, dealing it nothing, and goes on from it;
+- `hide.HIDING_DAMAGE_WINDOW = "client172612006_hide_time_buffs_land"`: a building going under (a Tesla) takes a buff
+  or a stun through the same window in which it still takes hits;
+- `spawner.FLAG_WATER_POINT = "client172612006_first_dry_tile_row"`: a Hero Goblins' flag whose last goblin died on the
+  river's water stands on the nearer bank's first dry row instead;
 - the Barbarian King's pull: `status.ARC_PULL_CLOCK = "client172612006_first_step_on_start"`,
   `status.ARC_PULL_LANDING = "client172612006_even_ring_by_claim"` and
   `collision.ARC_PULL_CONTACT = "client172612006_out_through_landing_plus_1"`;
@@ -417,7 +423,7 @@ per-hit buffs need and the arms measured on that client's battles:
   tick's other moves, so what targets, hits or chases it that tick reads where it stood the tick before.
 
 The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71, the Miner's and the Bandit's in 0.1.73, the Mega
-Knight's two, the Spectrals', the Royal Ghost's, the curse's, the Boss Bandit's, the Evo Skeletons' copy, the spawners' hit hold, the Evo Royal Ghost's pair, the Hero Ice Wizard's kill on a press, the Hero Mega Minion's return, the Goblin Demolisher's switch, the Hero Valkyrie's stand after her target's death and the Evo Giant Snowball's carry in 0.1.74 and the rest in 0.1.72; the Hero Barbarian Barrel's two re-roll arms came in 0.1.75. Its other mechanics are the
+Knight's two, the Spectrals', the Royal Ghost's, the curse's, the Boss Bandit's, the Evo Skeletons' copy, the spawners' hit hold, the Evo Royal Ghost's pair, the Hero Ice Wizard's kill on a press, the Hero Mega Minion's return, the Goblin Demolisher's switch, the Hero Valkyrie's stand after her target's death and the Evo Giant Snowball's carry in 0.1.74, the chain's hop onto a Spectral, the hiding building's buffs and the Hero Goblins' flag on the river in 0.1.75 and the rest in 0.1.72; the Hero Barbarian Barrel's two re-roll arms came in 0.1.75. Its other mechanics are the
 ledger's. Since 0.1.72
 the ledger ships `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` itself, so the 16.635 table runs
 that arm too; the list still names it. Since 0.1.74 the ledger ships the Spectrals' arm too; on the 16.635 table it
