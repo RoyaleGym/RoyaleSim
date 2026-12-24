@@ -6665,9 +6665,9 @@ calib_enum!(
     SelfPullBody {
         /// The engine's: a unit a hook names is held like a slide, so the self-pulling thrower is no body and pushes nobody.
         NoBody = "no_body",
-        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; one self-pull past a deploying Barbarian): he stays a
-        /// body, one without motion, at his point as the tick began, so the contact law pushes the units he passes off it;
-        /// his own step is the pull's alone (no push, no avoidance). A troop a hook drags stays bodiless.
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; 4 units passed by self-pulling Fishermen in 2 battles):
+        /// he stays a body, the troop he is, at his point as the tick began, so the contact law pushes the units he passes
+        /// off it; his own step is the pull's alone (no push, no avoidance). A troop a hook drags stays bodiless.
         Client172612006Pushes = "client172612006_pushes",
     }
 );
@@ -37682,14 +37682,15 @@ impl BattleState {
                     })
             };
             // collision.SELF_PULL_BODY = client172612006_pushes: a thrower his own hook pulls to a building (combat.HOOK_BUILDINGS =
-            // client_pull_self: `hooked_by` and `special_on` both name the building) stays a body, as one without motion: his
-            // neighbours' separation scans meet him at his point as the tick began and the contact law pushes them off it,
-            // while he himself is out of the pass (the `frozen` hold below) and takes the pull's step alone in the Move phase
-            // (`step_hook_drags`), no push and no avoidance of his own. A troop a Fisherman drags stays bodiless. Measured on
-            // client 17.456 (recorded battles, RoyaleSim 0.1.75): a deploying Barbarian beside a Fisherman pulling himself to
-            // a princess tower stepped exactly away from the Fisherman's point of the tick before, 135 to 150 a tick for
-            // five ticks while the pair stood under their radius sum, no other ground body in reach, and the Fisherman's own
-            // line matched the engine's to the native; the engine's Barbarian never moved.
+            // client_pull_self: `hooked_by` and `special_on` both name the building) stays a body, the troop he is (a mover):
+            // his neighbours' separation scans meet him at his point as the tick began, with their whole radius, and the
+            // contact law pushes them off it, while he himself is out of the pass (the `frozen` hold below) and takes the
+            // pull's step alone in the Move phase (`step_hook_drags`), no push and no avoidance of his own. A troop a
+            // Fisherman drags stays bodiless. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.75): 4 units passed
+            // by self-pulling Fishermen in 2 battles, on 19 unit-ticks, each stepped straight away from the Fisherman's point
+            // of the tick before (within 0.3 degrees but where a second body touched), the Fisherman's own line matching the
+            // engine's to the native: a deploying Barbarian, an attacking Hunter and Royal Ghost, and an attacking Royal Giant
+            // pushed the 150 cap from 852 away, which only his whole radius (750) reaches; the engine moved none of them.
             // PLANT (tests/hook_buildings.rs) self_pull_bodiless: the new arm's thrower is still no body.
             #[cfg(not(clash_plant = "self_pull_bodiless"))]
             let self_pull_pushes = calib.self_pull_body == SelfPullBody::Client172612006Pushes;
@@ -37730,7 +37731,7 @@ impl BattleState {
                         r: if alive { e.radius[i] / K } else { 0 },
                         mass: move16402::loaded_mass(e.mass[i].unwrap_or(0), e.radius[i] / K),
                         air: if ground_fliers { e.body_in_air(i, calib.tick_ms) } else { e.flying[i] },
-                        mover: e.kind[i] == EntityKind::Troop && !self_pull(i),
+                        mover: e.kind[i] == EntityKind::Troop,
                         // a deflecting Monk (`deflect_off`) is met by no unit's separation under movement.DEFLECT_CONTACT's
                         // hidden arm (`deflect_hides`), his body kept for avoidance
                         alive: alive && !(deflect_off[i] && deflect_hides) && !tag_hidden[i],

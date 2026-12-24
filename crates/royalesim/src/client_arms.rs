@@ -173,8 +173,8 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     at the ladder's first speed, nothing taken off, and steps back on the tick after the count runs out, as the two
 ///     Golemites a Log hit on the tick after their Golem's death did, where the engine ran the ladder and then the rest of the
 ///     slide (knockback.DEATH_SLIDE_KNOCK = client172612006_slide_count_kept; the ledger keeps slide_waits until it is scored
-///     on recorded 16.635 battles). And a Fisherman pulling himself to a building is a body without motion to his
-///     neighbours' contact, so he pushes the units he passes, as the one recorded self-pull past a deploying Barbarian did,
+///     on recorded 16.635 battles). And a Fisherman pulling himself to a building is a body to his neighbours' contact,
+///     so he pushes the units he passes, as all 4 units recorded beside such a pull (19 unit-ticks in 2 battles) were,
 ///     where the engine's thrower was no body (collision.SELF_PULL_BODY = client172612006_pushes; the ledger keeps no_body
 ///     until it is scored on recorded 16.635 battles). And a dash whose stand's count ran out during a knockback homes on
 ///     its target, each tick at the target's point as the tick began, and ends a whole step after its target is gone, as a
