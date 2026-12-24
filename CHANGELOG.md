@@ -29,6 +29,25 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   nearer bank's first dry row of tiles, its x kept, as in the recorded 17.456 battles, where it was left on the water
   before. Both 17.456 setups name the new arm `spawner.FLAG_WATER_POINT = "client172612006_first_dry_tile_row"`; the
   ledger keeps `kept_on_water`, so battles on the 16.635 table play as before.
+- On both 17.456 tables a knockback that lands on a unit still sliding out from its parent's death (a Golemite) now
+  carries it at the push's first speed for the ticks the slide had left, with nothing taken off, then steps it 25 back,
+  and the slide never starts again, as in the recorded 17.456 battles; before, the knockback slowed by 25 a tick and the
+  slide took its remaining steps afterwards. Both 17.456 setups name the new arm
+  `knockback.DEATH_SLIDE_KNOCK = "client172612006_slide_count_kept"`; the ledger keeps `slide_waits`, so battles on the
+  16.635 table play as before.
+- On both 17.456 tables a Fisherman pulling himself to a building now pushes the units he passes off his way, as in the
+  recorded 17.456 battles, where he went through them before; his own pull is unchanged. Both 17.456 setups name the
+  new arm `collision.SELF_PULL_BODY = "client172612006_pushes"`; the ledger keeps `no_body`, so battles on the 16.635
+  table play as before.
+- On both 17.456 tables a Bandit or Boss Bandit whose dash wind-up ran out during a knockback now homes on her target:
+  each tick of the dash aims at the target's point as the tick began, and on the tick the target is gone she takes one
+  more full step at its last point and then walks, as in the recorded 17.456 battles; before, the dash flew at the
+  point chosen when it left. Both 17.456 setups now name `combat.DASH_STAND_KNOCK = "client172612006_count_runs_homes"`
+  in place of `"client172612006_count_runs"`, which the ledger keeps, so battles on the 16.635 table play as before.
+- `movement.HELD_FIRST_TICK_ROUTE` has a new candidate, `"client172612006_plans_at_the_take"`, for scoring by override on
+  the 17.456 tables: on the first tick a hit's stun holds a unit it plans to the target it held, as it would on taking that
+  target, with no fresh search, and keeps a route that already ends at the right cell. No setup names it, and on the other
+  tables it plans nothing in the hold, so no battle changes.
 
 ## 0.1.74 (2026-12-23)
 

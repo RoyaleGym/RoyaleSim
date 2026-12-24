@@ -67,6 +67,8 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[43],
     CLIENT_17456_MEASURED[44],
     CLIENT_17456_MEASURED[45],
+    CLIENT_17456_MEASURED[46],
+    CLIENT_17456_MEASURED[47],
 ];
 
 /// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and those
@@ -181,6 +183,18 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     water stands on the centre of the nearer bank's first dry full-tile row, x kept, as the one recorded such flag did,
 ///     where the engine left it on the water (spawner.FLAG_WATER_POINT = client172612006_first_dry_tile_row; the ledger
 ///     keeps kept_on_water until it is scored on recorded 16.635 battles).
+///   - RoyaleSim 0.1.75: a knockback that lands on a member still in its death-spawn slide rides the slide's count of ticks
+///     at the ladder's first speed, nothing taken off, and steps back on the tick after the count runs out, as the two
+///     Golemites a Log hit on the tick after their Golem's death did, where the engine ran the ladder and then the rest of the
+///     slide (knockback.DEATH_SLIDE_KNOCK = client172612006_slide_count_kept; the ledger keeps slide_waits until it is scored
+///     on recorded 16.635 battles). And a Fisherman pulling himself to a building is a body to his neighbours' contact,
+///     so he pushes the units he passes, as all 4 units recorded beside such a pull (19 unit-ticks in 2 battles) were,
+///     where the engine's thrower was no body (collision.SELF_PULL_BODY = client172612006_pushes; the ledger keeps no_body
+///     until it is scored on recorded 16.635 battles). And a dash whose stand's count ran out during a knockback homes on
+///     its target, each tick at the target's point as the tick began, and ends a whole step after its target is gone, as a
+///     Boss Bandit in a recorded battle and a Bandit in a scene did, where the engine flew at the departure's cell: the
+///     setups name combat.DASH_STAND_KNOCK = client172612006_count_runs_homes in place of client172612006_count_runs, which
+///     the ledger keeps.
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -189,7 +203,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it. Nor is
 /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: the ledger ships the 16.635 client's client16635_can_place_on_buildings
 /// since RoyaleSim 0.1.72, which acts on both 17.456 tables too, as recorded 17.456 battles show.
-pub const CLIENT_17456_MEASURED: [(&str, &str); 46] = [
+pub const CLIENT_17456_MEASURED: [(&str, &str); 48] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -200,7 +214,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 46] = [
     ("targeting.PROJECTILE_HOLD_SCOPE", "\"client172612006_hit_started_buildings_too\""),
     ("spawner.SPAWNED_FIRST_STEP", "\"client172612006_births_unseen\""),
     ("combat.CAGE_CAPTIVE_DRAG", "\"client172612006_pull_centre\""),
-    ("combat.DASH_STAND_KNOCK", "\"client172612006_count_runs\""),
+    ("combat.DASH_STAND_KNOCK", "\"client172612006_count_runs_homes\""),
     ("spells.CAPTURE_ROLL_STRIKES", "\"client172612006_buffs_then_strikes\""),
     ("spawner.LIFE_STATE_AIM_FILTER", "\"client172612006_acquirable\""),
     ("spawner.DEATH_RING_DIRECTION", "\"client172612006_start_of_tick\""),
@@ -236,6 +250,8 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 46] = [
     ("combat.CHAIN_HOP_SPECTRAL", "\"client172612006_takes_spectral\""),
     ("hide.HIDING_DAMAGE_WINDOW", "\"client172612006_hide_time_buffs_land\""),
     ("spawner.FLAG_WATER_POINT", "\"client172612006_first_dry_tile_row\""),
+    ("knockback.DEATH_SLIDE_KNOCK", "\"client172612006_slide_count_kept\""),
+    ("collision.SELF_PULL_BODY", "\"client172612006_pushes\""),
 ];
 
 /// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
@@ -338,6 +354,8 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[43],
     CLIENT_17456_MEASURED[44],
     CLIENT_17456_MEASURED[45],
+    CLIENT_17456_MEASURED[46],
+    CLIENT_17456_MEASURED[47],
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's

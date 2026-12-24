@@ -965,6 +965,27 @@ pub fn pushback_step_extra(
     move_towards_extra(u, target.0, target.1, *remaining, false, con, seg, state4_ground, is_water, width_cells, height_cells, extra)
 }
 
+/// ONE TICK OF A PUSH CARRIED BY A DEATH SLIDE'S COUNT (knockback.DEATH_SLIDE_KNOCK = client172612006_slide_count_kept;
+/// state.rs `phase_path16402_for`'s pushback tick): `pushback_step_extra` with the speed held, `move_towards(target,
+/// speed)` with no 25 taken off first, the facing untouched and the avoidance offset in `con` turning the step as it
+/// stands. The caller runs the separation scan first, as on a ladder tick, and ends the carry (the speed to 0) on the
+/// slide's last tick. A push of 700 (the Log's) starts at 175, which the 1/256 heading takes to 174 a tick.
+#[allow(clippy::too_many_arguments)]
+pub fn pushback_hold_step(
+    u: (i32, i32),
+    target: (i32, i32),
+    speed: i32,
+    con: &mut Contact,
+    seg: (i32, i32),
+    state4_ground: bool,
+    is_water: impl Fn(i32, i32) -> bool,
+    width_cells: i32,
+    height_cells: i32,
+    extra: (i32, i32),
+) -> Moved {
+    move_towards_extra(u, target.0, target.1, speed, false, con, seg, state4_ground, is_water, width_cells, height_cells, extra)
+}
+
 /// The octagonal length `max(|a|, |b|) + ((min(|a|, |b|) x 53) >> 7)`, the metric
 /// `nearest_land` ranks its candidates by.
 #[inline]
