@@ -3,6 +3,14 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.75 (unreleased)
+
+- On both 17.456 tables a Hero Barbarian Barrel's re-rolled Barbarian now takes the hits that land on its log's tick,
+  after that tick's heal, as 3 of 3 such re-rolls in the recorded 17.456 battles did, where it was immune from the start
+  of that tick before. No new scan takes it on that tick, as before, and it is immune from the tick after. Both 17.456
+  setups name the new arm `spells.REROLL_HIDE_WINDOW = "client172612006_hit_through_log_tick"`; the ledger keeps
+  `client16635_holders_let_go_next_tick`, so battles on the 16.635 table play as before.
+
 ## 0.1.74 (2026-12-23)
 
 - `client_arms("17.456")` and `client_arms("17.456-20261207")` name two more arms measured on the 17.456 client's recorded

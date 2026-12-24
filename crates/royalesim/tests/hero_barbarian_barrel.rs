@@ -26,13 +26,19 @@
 //! RoyaleSim 0.1.73 (targeting.KEEP_TARGET_CAST_SEARCH = client172612006_no_search: the ride is no cast):
 //!   - reroll_ride_is_a_cast -> `under_client16635_cast_end_clock_the_stand_up_reenters_on_the_load_timer_the_ride_left` and
 //!     `under_client16635_cast_end_wait_a_kill_in_the_cast_walks_on_the_landing_plus_22` red.
+//!
+//! RoyaleSim 0.1.75 (spells.REROLL_HIDE_WINDOW = client172612006_hit_through_log_tick, one of `CLIENT_17456_HEROES`):
+//!   - reroll_hidden_on_log_tick -> `under_client172612006_hit_through_log_tick_a_hit_on_the_logs_tick_lands_after_the_heal` and
+//!     `on_client_17456_a_hit_on_the_logs_tick_lands_on_the_rerolled_barbarian` red;
+//!   - client17456_heroes_arms_dropped (client_arms.rs `client_overrides`) ->
+//!     `on_client_17456_a_hit_on_the_logs_tick_lands_on_the_rerolled_barbarian` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
-use royalesim::card::FORM_HERO;
+use royalesim::card::{CardDb, FORM_HERO};
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleState, Calib, RerollHideWindow, RerollHoldEnd, RerollLogFirstHit, RerollRideBody};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, RerollHideWindow, RerollHoldEnd, RerollLogFirstHit, RerollRideBody};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -56,6 +62,11 @@ fn barbarian_under(arm: RerollHideWindow) -> (BattleState, EntityId) {
 fn barbarian_with(set: impl FnOnce(&mut Calib)) -> (BattleState, EntityId) {
     let mut cfg = config();
     set(&mut cfg.calib);
+    barbarian_in(cfg)
+}
+
+/// As `barbarian`, in a battle of `cfg` (its cards and its calibration).
+fn barbarian_in(mut cfg: BattleConfig) -> (BattleState, EntityId) {
     let deck: Vec<String> = DECK.iter().map(|n| n.to_string()).collect();
     cfg.decks = [deck.clone(), deck];
     cfg.forms = [vec![FORM_HERO, 0, 0, 0, 0, 0, 0, 0], Vec::new()];
@@ -563,4 +574,101 @@ fn under_client16635_cast_end_clock_the_stand_up_reenters_on_the_load_timer_the_
 #[test]
 fn the_shipped_arm_is_client16635_cast_end_clock() {
     assert_eq!(Calib::shipped().reroll_hold_end, RerollHoldEnd::Client16635CastEndClock);
+}
+
+/// What `log_tick_hits` read: the log's tick L - P, the Barbarian's maximum hitpoints, its hitpoints at the end of L - 1
+/// and of L, and whether it is invisible to enemies (its re-roll's buff; status bit 1) at the end of L.
+#[derive(Clone, Copy, Debug)]
+struct LogTickHit {
+    log: u32,
+    max: i32,
+    before: i32,
+    on_log: i32,
+    hidden_on_log: bool,
+}
+
+/// One shot landing on a re-rolled Barbarian on its log's tick, in the battle `s` whose Barbarian `b` has stood up: the
+/// Barbarian held on (3500, 9500) for three ticks, left at its maximum less 200 and pressed (P). Its log's tick L is read off
+/// a copy of the battle run on to the tick the log stands in its spells. At the end of L - 1 (its slide's last point, where
+/// it stands through L) a red Musketeer is put down on (3500, 14000), and one of its shots 50 short of the Barbarian on red's
+/// side, flying at it, so the shot lands in L's Resolve.
+fn log_tick_hit(mut s: BattleState, b: EntityId) -> LogTickHit {
+    let at = n(3500, 9500);
+    for _ in 0..3 {
+        assert!(s.debug_set_pos(b, at));
+        s.tick();
+    }
+    let max = s.entity(b).expect("the Barbarian").max_hp;
+    assert!(s.debug_set_hp(b, max - 200) && s.debug_set_pos(b, at));
+    s.scenario_set_elixir_milli(Team::Blue, 10_000);
+    let p = s.tick_count() - 1;
+    s.press_ability_button(Team::Blue, 0).expect("the press, on the Barbarian");
+    let log = s.cards().index("BarbLog_hero_reroll").expect("the re-roll's log record");
+    let mut ahead = s.clone();
+    let mut l = None;
+    for _ in 0..20 {
+        ahead.tick();
+        if ahead.spells().iter().any(|x| x.card == log) {
+            l = Some(ahead.tick_count() - 1 - p);
+            break;
+        }
+    }
+    let l = l.expect("the scene drifted: no re-roll log within 20 ticks of the press");
+    assert!(l >= 3, "the scene drifted: the log's tick is P + {l}, before any slide");
+    while s.tick_count() - 1 < p + l - 1 {
+        s.tick();
+    }
+    let before = s.entity(b).expect("the Barbarian").hp;
+    let bp = s.entity(b).expect("the Barbarian").pos;
+    let m = s.scenario_spawn_now(Team::Red, "Musketeer", n(3500, 14000), None).expect("the Musketeer");
+    s.scenario_projectile_in_flight(m, Some(b), Vec2::new(bp.x, bp.y + 50 * K), bp).expect("the Musketeer's shot");
+    s.tick();
+    assert_eq!(s.tick_count() - 1, p + l);
+    let e = s.entity(b).expect("the Barbarian died of one shot");
+    LogTickHit { log: l, max, before, on_log: e.hp, hidden_on_log: e.status_flags & 2 != 0 }
+}
+
+/// spells.REROLL_HIDE_WINDOW = client172612006_hit_through_log_tick (client 17.456, recorded 17.456 battles, RoyaleSim 0.1.75:
+/// 3 of 3 re-rolled Barbarians that a hit reached on their log's tick were healed and then lost the hit's damage there,
+/// 908 healed to 692 by a Witch's 216): the shot landing on the log's tick takes its damage off the healed Barbarian, and the
+/// Barbarian is hidden at the end of that tick, as under client16635_holders_let_go_next_tick, whose hide makes it immune
+/// from the tick's Status (the vacuity check: healed, the shot lost). Plant: reroll_hidden_on_log_tick.
+#[test]
+fn under_client172612006_hit_through_log_tick_a_hit_on_the_logs_tick_lands_after_the_heal() {
+    let (s, b) = barbarian_under(RerollHideWindow::Client172612006HitThroughLogTick);
+    let new = log_tick_hit(s, b);
+    let (s, b) = barbarian_under(RerollHideWindow::Client16635HoldersLetGoNextTick);
+    let old = log_tick_hit(s, b);
+    assert_eq!(new.log, 8, "the scene drifted: the log's tick is not P + 8: {new:?}");
+    assert_eq!(new.before, new.max - 200, "the scene drifted: the Barbarian was hit before its log's tick: {new:?}");
+    // NOT VACUOUS: under the ledger's arm the hide makes it immune from the log tick's Status, so the shot is lost.
+    assert_eq!(old.on_log, old.max - 100, "client16635_holders_let_go_next_tick (the vacuity check): healed half of its missing 200, the shot lost: {old:?}");
+    assert!(old.hidden_on_log, "client16635_holders_let_go_next_tick: hidden at the end of the log's tick: {old:?}");
+    assert!(new.on_log < new.max - 100, "client172612006_hit_through_log_tick: the shot did not land after the heal: {new:?}");
+    assert!(new.on_log > 0, "the scene drifted: the shot killed it: {new:?}");
+    assert!(new.hidden_on_log, "client172612006_hit_through_log_tick: not hidden at the end of the log's tick (its NO_DAMAGE and its untargetability are one buff, back after the Resolve): {new:?}");
+}
+
+/// The same on the 17.456 table under its own setup, which names client172612006_hit_through_log_tick among the heroes' arms
+/// (client_arms.rs `CLIENT_17456_HEROES`), against the same setup with the ledger's client16635_holders_let_go_next_tick
+/// over it. Plants: reroll_hidden_on_log_tick, client17456_heroes_arms_dropped.
+#[test]
+fn on_client_17456_a_hit_on_the_logs_tick_lands_on_the_rerolled_barbarian() {
+    assert_eq!(calib_17456().reroll_hide_window, RerollHideWindow::Client172612006HitThroughLogTick, "17.456");
+    assert_eq!(calib_17456_20261207().reroll_hide_window, RerollHideWindow::Client172612006HitThroughLogTick, "17.456-20261207");
+    let run = |arm: Option<RerollHideWindow>| {
+        let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table"));
+        cfg.set_calib(calib_17456());
+        if let Some(a) = arm {
+            cfg.calib.reroll_hide_window = a;
+        }
+        let (s, b) = barbarian_in(cfg);
+        log_tick_hit(s, b)
+    };
+    let new = run(None);
+    let old = run(Some(RerollHideWindow::Client16635HoldersLetGoNextTick));
+    assert_eq!(new.before, new.max - 200, "the scene drifted: the Barbarian was hit before its log's tick: {new:?}");
+    assert!(old.on_log > old.before, "client16635_holders_let_go_next_tick (the vacuity check): healed, the shot lost: {old:?}");
+    assert!(new.on_log < old.on_log && new.on_log > 0, "17.456: the shot on the log's tick did not land after the heal: {new:?} {old:?}");
+    assert!(new.hidden_on_log, "17.456: not hidden at the end of the log's tick: {new:?}");
 }

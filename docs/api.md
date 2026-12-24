@@ -410,10 +410,12 @@ per-hit buffs need and the arms measured on that client's battles:
   "client172612006_ordinary_walk"`, and `combat.WARP_RETURN_START = "client172612006_tick_later"`;
 - `status.HIT_STUN_PRESS_START = "client172612006_before_the_hold"`: a hero pressed on the very tick a shot stuns it
   casts all the same; a spell's stun still holds it at once;
-- `combat.SPIN_GUARD_START = "client172612006_on_pick"`: a Hero Valkyrie's guard is on a tick before she spins.
+- `combat.SPIN_GUARD_START = "client172612006_on_pick"`: a Hero Valkyrie's guard is on a tick before she spins;
+- `spells.REROLL_HIDE_WINDOW = "client172612006_hit_through_log_tick"`: a Hero Barbarian Barrel's re-rolled Barbarian
+  takes the hits of its log's tick after its heal, and is immune from the end of that tick.
 
 The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71, the Miner's and the Bandit's in 0.1.73, the Mega
-Knight's two, the Spectrals', the Royal Ghost's, the curse's, the Boss Bandit's, the Evo Skeletons' copy, the spawners' hit hold, the Evo Royal Ghost's pair, the Hero Ice Wizard's kill on a press, the Hero Mega Minion's return, the Goblin Demolisher's switch, the Hero Valkyrie's stand after her target's death and the Evo Giant Snowball's carry in 0.1.74 and the rest in 0.1.72. Its other mechanics are the
+Knight's two, the Spectrals', the Royal Ghost's, the curse's, the Boss Bandit's, the Evo Skeletons' copy, the spawners' hit hold, the Evo Royal Ghost's pair, the Hero Ice Wizard's kill on a press, the Hero Mega Minion's return, the Goblin Demolisher's switch, the Hero Valkyrie's stand after her target's death and the Evo Giant Snowball's carry in 0.1.74 and the rest in 0.1.72; the Hero Barbarian Barrel's re-roll arm came in 0.1.75. Its other mechanics are the
 ledger's. Since 0.1.72
 the ledger ships `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` itself, so the 16.635 table runs
 that arm too; the list still names it. Since 0.1.74 the ledger ships the Spectrals' arm too; on the 16.635 table it

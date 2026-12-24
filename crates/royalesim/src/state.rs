@@ -13094,6 +13094,11 @@ calib_enum!(
         /// client16402_log_tick_to_land_plus_2, and a unit holding the Barbarian keeps it, and its swing, through the log
         /// tick's Target phase and lets it go on the next (18 of 18 holders; the engine's let go on the log's tick).
         Client16635HoldersLetGoNextTick = "client16635_holders_let_go_next_tick",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; 3 of 3 re-rolls with a hit on the log's tick): as
+        /// client16635_holders_let_go_next_tick, and the hits of the log's tick land on it, after its heal: its damage
+        /// immunity (the hide's NO_DAMAGE) starts at the end of that tick's Resolve, where the engine's started with the
+        /// hide in its Status. Its untargetability still starts in the log tick's Status, so no new scan takes it there.
+        Client172612006HitThroughLogTick = "client172612006_hit_through_log_tick",
     }
 );
 calib_enum!(
@@ -44605,7 +44610,13 @@ impl BattleState {
         if heals_first {
             self.land_buff_heals();
         }
+        // spells.REROLL_HIDE_WINDOW = client172612006_hit_through_log_tick: a re-rolled Barbarian on its log's tick takes this
+        // Resolve's hits; its hide's NO_DAMAGE holds from the end of it (`reroll_log_tick_unguard`).
+        let unguarded = if self.warps.rerolls.is_empty() { Vec::new() } else { self.reroll_log_tick_unguard() };
         let out = combat::resolve(&mut self.ents, &self.cfg.cards, &self.cfg.calib, &mut self.dmg, &mut self.scratch.sums, self.cfg.calib.hide_hidden_immune, underground_immune, riders_immune, self.tick);
+        for (i, k, slot) in unguarded {
+            self.ents.buff_slots_mut(i)[k] = slot;
+        }
         // THE EVO WITCH'S SOULS due this tick heal her with the tick's other heals (`soul_heals`).
         if !self.evo.souls.is_empty() {
             self.soul_heals();
@@ -44848,12 +44859,62 @@ impl BattleState {
     /// frame); on the log's tick it heals `heal_missing_pct` of its missing hitpoints and notes its point (the log's);
     /// after it, it stands where the log stood the tick before, and when the log's roll is done it stands up there with
     /// a deploy of `deploy_ms`, its hide off and its target dropped. A Barbarian gone ends the run (its log rolls on).
-    /// spells.REROLL_HIDE_WINDOW = client16402_log_tick_to_land_plus_2, or client16635_holders_let_go_next_tick (which runs
-    /// every branch of the first)? PLANT (regression) reroll_hidden_at_trigger: the new arms still hide the Barbarian at the
-    /// trigger.
+    /// spells.REROLL_HIDE_WINDOW = client16402_log_tick_to_land_plus_2, or client16635_holders_let_go_next_tick or
+    /// client172612006_hit_through_log_tick (which run every branch of the first)? PLANT (regression)
+    /// reroll_hidden_at_trigger: the new arms still hide the Barbarian at the trigger.
     fn reroll_hides_late(&self) -> bool {
-        matches!(self.cfg.calib.reroll_hide_window, RerollHideWindow::Client16402LogTickToLandPlus2 | RerollHideWindow::Client16635HoldersLetGoNextTick)
-            && !cfg!(clash_plant = "reroll_hidden_at_trigger")
+        matches!(
+            self.cfg.calib.reroll_hide_window,
+            RerollHideWindow::Client16402LogTickToLandPlus2
+                | RerollHideWindow::Client16635HoldersLetGoNextTick
+                | RerollHideWindow::Client172612006HitThroughLogTick
+        ) && !cfg!(clash_plant = "reroll_hidden_at_trigger")
+    }
+
+    /// spells.REROLL_HIDE_WINDOW = client172612006_hit_through_log_tick: do the hits of a re-rolled Barbarian's log tick land
+    /// on it (`phase_resolve`, `reroll_log_tick_unguard`)? Measured on client 17.456 (recorded 17.456 battles, RoyaleSim
+    /// 0.1.75): 3 of 3 re-rolled Barbarians hit on their log's tick were healed and then lost the hit's damage on that tick,
+    /// where the engine's hide made them immune from the tick's Status. PLANT (tests/hero_barbarian_barrel.rs)
+    /// reroll_hidden_on_log_tick: the new arm's Barbarian is still immune from the log tick's Status.
+    fn reroll_log_tick_hittable(&self) -> bool {
+        #[cfg(not(clash_plant = "reroll_hidden_on_log_tick"))]
+        let on = self.cfg.calib.reroll_hide_window == RerollHideWindow::Client172612006HitThroughLogTick;
+        #[cfg(clash_plant = "reroll_hidden_on_log_tick")]
+        let on = false;
+        on
+    }
+
+    /// spells.REROLL_HIDE_WINDOW = client172612006_hit_through_log_tick: the re-roll hide buff slots of the Barbarians whose log's
+    /// tick this is (the trigger + `spawn_delay_ms` in ticks), emptied for this tick's Resolve and returned as (entity, slot
+    /// within its group, the slot) for `phase_resolve` to put back after it. The hide landed in this tick's Status
+    /// (`reroll_pass`), so its untargetability held through the tick's Target and Attack phases; with its slot empty the
+    /// Resolve lands the tick's
+    /// hits on the healed Barbarian, and with it back the NO_DAMAGE holds from the end of the Resolve, as if it landed
+    /// there. Resolve reads no other part of the hide buff (it is invisible and NO_DAMAGE alone, card.rs `ReRollDef::hide`),
+    /// and lands no buff, so no slot moves while it runs. Empty under every other arm.
+    fn reroll_log_tick_unguard(&mut self) -> Vec<(usize, usize, BuffSlot)> {
+        if !self.reroll_log_tick_hittable() {
+            return Vec::new();
+        }
+        let dt = self.cfg.calib.tick_ms.max(1);
+        let mut out = Vec::new();
+        for r in &self.warps.rerolls {
+            if !self.ents.is_alive(r.id) || r.start.is_none() {
+                continue;
+            }
+            let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::ReRoll(rr), .. }) = self.cfg.cards.get(r.card).ability else { continue };
+            if self.tick != r.made + (rr.spawn_delay_ms / dt).max(1) as u32 {
+                continue;
+            }
+            let i = r.id.index as usize;
+            for (k, slot) in self.ents.buff_slots_mut(i).iter_mut().enumerate() {
+                if !slot.is_empty() && slot.id == rr.hide.buff + 1 {
+                    out.push((i, k, *slot));
+                    *slot = BuffSlot::default();
+                }
+            }
+        }
+        out
     }
 
     /// spells.REROLL_HIDE_WINDOW = client16635_holders_let_go_next_tick: the re-rolled Barbarians hidden on this tick (their
@@ -44864,8 +44925,12 @@ impl BattleState {
     /// go on the log's tick). PLANT (regression) reroll_holders_drop_at_hide: the new arm's holders let it go on the log's
     /// tick.
     fn reroll_fresh_hides(&self) -> Vec<EntityId> {
+        // client172612006_hit_through_log_tick runs this arm's holders too.
         #[cfg(not(clash_plant = "reroll_holders_drop_at_hide"))]
-        let on = self.cfg.calib.reroll_hide_window == RerollHideWindow::Client16635HoldersLetGoNextTick;
+        let on = matches!(
+            self.cfg.calib.reroll_hide_window,
+            RerollHideWindow::Client16635HoldersLetGoNextTick | RerollHideWindow::Client172612006HitThroughLogTick
+        );
         #[cfg(clash_plant = "reroll_holders_drop_at_hide")]
         let on = false;
         if !on || self.warps.rerolls.is_empty() {
@@ -56100,6 +56165,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    field and no new state (the new arm reads `Scratch::targets_before` and writes `Scratch::spin_coasts`, the tick's own).
 /// 20, unchanged, spells.CAPTURE_DRAG (RoyaleSim 0.1.74): CaptureDrag gained client172612006_eased_from_last_point, no new field
 ///    and no new state (the new arm reads the ball's point before its step, which the roll's saved point and length give).
+/// 20, unchanged, spells.REROLL_HIDE_WINDOW (RoyaleSim 0.1.75): RerollHideWindow gained client172612006_hit_through_log_tick, no
+///    new field and no new state (the new arm empties a hide slot for one Resolve and puts it back before the tick ends).
 /// 20, unchanged, combat.TIMED_JUMP_ARRIVAL (RoyaleSim 0.1.73): Calib gained timed_jump_arrival (serde default the old arm,
 ///    rests_short), no new state. migrate_v3 runs a migrated battle at the old arm. combat.TIMED_JUMP_KNOCK's new arm marks a
 ///    jump entered on a ladder with Entities::dash_paused beside DashState::Dashing, a pair no earlier battle holds.
