@@ -20,6 +20,10 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   more full step at its last point and then walks, as in the recorded 17.456 battles; before, the dash flew at the
   point chosen when it left. Both 17.456 setups now name `combat.DASH_STAND_KNOCK = "client172612006_count_runs_homes"`
   in place of `"client172612006_count_runs"`, which the ledger keeps, so battles on the 16.635 table play as before.
+- `movement.HELD_FIRST_TICK_ROUTE` has a new candidate, `"client172612006_plans_at_the_take"`, for scoring by override on
+  the 17.456 tables: on the first tick a hit's stun holds a unit it plans to the target it held, as it would on taking that
+  target, with no fresh search, and keeps a route that already ends at the right cell. No setup names it, and on the other
+  tables it plans nothing in the hold, so no battle changes.
 
 ## 0.1.74 (2026-12-23)
 

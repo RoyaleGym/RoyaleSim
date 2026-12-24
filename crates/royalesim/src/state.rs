@@ -3478,9 +3478,23 @@ impl Calib {
     #[inline]
     pub fn held_first_tick_plans(&self) -> bool {
         // PLANT (regression) held_plans_on_17456: the 17.456 tables plan in the hold too.
-        self.held_first_tick_route == HeldFirstTickRoute::Client16635Plans
+        (self.held_first_tick_route == HeldFirstTickRoute::Client16635Plans
             && self.card_table.follows_client_16635()
-            && (!self.card_table.is_client_17456() || cfg!(clash_plant = "held_plans_on_17456"))
+            && (!self.card_table.is_client_17456() || cfg!(clash_plant = "held_plans_on_17456")))
+            || (self.held_first_tick_route == HeldFirstTickRoute::Client172612006PlansAtTheTake && self.card_table.is_client_17456())
+    }
+
+    /// Does the plan of a stun's first tick (`held_first_tick_plans`) take the held target with no fresh search, and plan as
+    /// at a take (movement.HELD_FIRST_TICK_ROUTE = client172612006_plans_at_the_take, the 17.456 tables alone)?
+    /// PLANT (tests/held_unit_route.rs) held_first_tick_scans: the new arm still searches afresh and plans by the general
+    /// replan's gate, as client16635_plans does.
+    #[inline]
+    pub fn held_plans_at_the_take(&self) -> bool {
+        #[cfg(not(clash_plant = "held_first_tick_scans"))]
+        let on = self.held_first_tick_route == HeldFirstTickRoute::Client172612006PlansAtTheTake && self.card_table.is_client_17456();
+        #[cfg(clash_plant = "held_first_tick_scans")]
+        let on = false;
+        on
     }
 
     /// Does a unit plan its route as it takes a new target (pathfinding.PLAN_ON_NEW_TARGET = client16635_at_the_take)?
@@ -6358,6 +6372,13 @@ calib_enum!(
         /// units caught with their target out of reach held a route. Client 16.635's table alone: on the 17.456 tables it
         /// plays as plans_on_release.
         Client16635Plans = "client16635_plans",
+        /// A candidate for client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; inferred from 11 first-tick plans in 8
+        /// battles, scored there before it is named by any setup): on the hold's first tick the unit plans as at a take of
+        /// the target it held, with no fresh search: the goal cell of both points as the tick began, and a new route only
+        /// when the held route is empty or ends in another cell (pathfinding.PLAN_ON_NEW_TARGET's gate), the general
+        /// replan's occluder epoch not read on that tick. An attack it was in is over, as under client16635_plans. The
+        /// 17.456 tables alone: on the others it plays as plans_on_release.
+        Client172612006PlansAtTheTake = "client172612006_plans_at_the_take",
     }
 );
 calib_enum!(
@@ -36415,6 +36436,8 @@ impl BattleState {
         let mut out = vec![HeldMove::default(); self.ents.capacity()];
         let calib = &self.cfg.calib;
         let plans_on = calib.held_first_tick_plans();
+        // movement.HELD_FIRST_TICK_ROUTE = client172612006_plans_at_the_take: the held target, no fresh search.
+        let at_take = calib.held_plans_at_the_take();
         if !(plans_on || calib.blockers_by_state() || calib.held_unit_avoidance == HeldUnitAvoidance::Client16635WalkersScan) {
             return out;
         }
@@ -36478,7 +36501,7 @@ impl BattleState {
                             let under_way = calib.attack_holds(e.attack_phase[i]) && card.hit_speed_ms > 0 && e.attack_ms[i] % card.hit_speed_ms > calib.tick_ms;
                             let mut attacks = e.retarget_wait[i] > 0 || t.is_some_and(|t| reaches(t) || (!walked && under_way));
                             if !attacks {
-                                m.target = target::scan(&ctx, i, &mut near).or(t);
+                                m.target = if at_take { t } else { target::scan(&ctx, i, &mut near).or(t) };
                                 attacks = m.target.is_some_and(reaches);
                             }
                             m.plans = !attacks;
@@ -39503,7 +39526,10 @@ impl BattleState {
                                 (routes[i], goals[i], segs[i], planned[i]) = (r.route, Some(r.goal), r.seg, epoch);
                             }
                         }
-                        if fresh_target(e, &self.scratch.targets_before, i) && !held_moves[i].plans {
+                        // movement.HELD_FIRST_TICK_ROUTE = client172612006_plans_at_the_take: the plan of a stun's first tick is made
+                        // here, as at a take of the held target, and the general replan below is skipped on that tick.
+                        let take_plan = held_moves[i].plans && calib.held_plans_at_the_take();
+                        if (fresh_target(e, &self.scratch.targets_before, i) && !held_moves[i].plans) || take_plan {
                             let start = (e.pos[gi].x / K, e.pos[gi].y / K);
                             let avoid = calib.goal_avoids_boxes(e.flying[gi]) && boxes_demoted;
                             let first = path16402::choose_goal_cell(&g.terrain, &g.occ_cur, actor, start, reach, avoid, g.costs.building, water_demoted);
@@ -39537,7 +39563,7 @@ impl BattleState {
                             water_demoted,
                         );
                         let cell_v = goal_cell.map(|(c, r)| Vec2::new(c, r));
-                        let due = routes[i].is_empty() || goals[i] != cell_v || planned[i] != epoch;
+                        let due = !take_plan && (routes[i].is_empty() || goals[i] != cell_v || planned[i] != epoch);
                         if due && flying {
                             // AIR: no search at all -- the list is the goal cell alone
                             // and the unit flies straight at it
@@ -56290,6 +56316,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, combat.DASH_STAND_KNOCK (RoyaleSim 0.1.75): DashStandKnock gained client172612006_count_runs_homes, no new field
 ///    and no new state (the new arm marks a homing dash's Entities::dash_stand_ms with DASH_HOMING_MARK, -1, a count no stand
 ///    reaches, and keeps the target's last point in dash_goal, both saved and hashed already).
+/// 20, unchanged, movement.HELD_FIRST_TICK_ROUTE (RoyaleSim 0.1.75): HeldFirstTickRoute gained client172612006_plans_at_the_take,
+///    no new field and no new state (the candidate plans in `held_moves` and the move pass from saved state alone).
 /// 20, unchanged, collision.SELF_PULL_BODY (RoyaleSim 0.1.75): Calib gained self_pull_body (serde default the old arm, no_body), no
 ///    new state (the new arm reads Entities::hooked_by and special_on). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.74): SpinDeadTargetStep gained client172612006_stands_a_tick, no new
