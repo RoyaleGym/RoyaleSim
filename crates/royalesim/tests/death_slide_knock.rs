@@ -117,10 +117,12 @@ fn under_client172612006_slide_count_kept_a_knock_on_a_sliding_golemite_rides_th
         for (k, tr) in tracks(table, None).into_iter().enumerate() {
             let left = 5 - tr.knock_after_death as usize;
             assert!((1..=4).contains(&tr.knock_after_death) && left >= 2, "{table:?} Golemite {k}: precondition: knocked on D + {} with 2 or more slide ticks left", tr.knock_after_death);
-            assert!(tr.speed >= 100, "{table:?} Golemite {k}: precondition: a push of some length ({})", tr.speed);
+            assert!((100..=250).contains(&tr.speed), "{table:?} Golemite {k}: precondition: a push of some length, under the step cap ({})", tr.speed);
+            // a step's 250 cap holds here too (`move_towards`)
+            let want = tr.speed.min(250);
             for (n, (step, sliding)) in tr.steps.iter().take(left).enumerate() {
                 let l = len(*step);
-                assert!((tr.speed - 2..=tr.speed).contains(&l), "{table:?} Golemite {k}: step {n} after the knock is {step:?} ({l}), not the push's first speed {}: {:?}", tr.speed, tr.steps);
+                assert!((want - 2..=want).contains(&l), "{table:?} Golemite {k}: step {n} after the knock is {step:?} ({l}), not the push's first speed {want}: {:?}", tr.steps);
                 assert_eq!(*sliding, n + 1 < left, "{table:?} Golemite {k}: the slide ends on the count's last tick (step {n}): {:?}", tr.steps);
             }
             // the ladder's back-step (0 - 25), against the push's line
