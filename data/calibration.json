@@ -1291,6 +1291,17 @@
       "meaning": "Whether a unit the Barbarian King's pull carries is a body of the move pass. as_stunned: the engine's, as any stunned unit is. client172612006_out_through_landing_plus_1: it neither pushes nor is pushed nor steered round from its first step through the tick after its landing, and from its second it steers round nobody.",
       "promotion_rules": "Stays a client arm of 17.456 (client_arms.rs CLIENT_17456_HEROES). No other client has the card.",
       "engine": "state.rs phase_path16402_for (`pulled`), pulled_slots, pull_pass (the run kept through its landing), selected by Calib::arc_pull_contact; tests/barbarian_king_pull.rs."
+    },
+    "SELF_PULL_BODY": {
+      "value": "no_body",
+      "status": "measured",
+      "candidates": ["no_body", "client172612006_pushes"],
+      "confidence": "MEDIUM for client172612006_pushes on client 17.456 (2026-12-24, recorded 17.456 battles): one Fisherman pulling himself to a princess tower (450 a tick, his line the same as the engine's to the native) passed a deploying Barbarian standing beside it; on each of the 5 ticks the pair stood under their radius sum (890, 615, 390, 456 and 864 apart on the tick before) the Barbarian stepped exactly away from the Fisherman's point of the tick before ((0.28, -0.96) both, then (0.47, -0.88) against (0.45, -0.89), (0.88, -0.47) against (0.83, -0.56), and (0.93, 0.36) both), 135 to 150 a tick, and stood from the tick the pair was 1383 apart. No other ground body was within contact (the nearest 1,123 away). The engine's Barbarian never moved: the self-pulling thrower was no body.",
+      "provenance": "client172612006_pushes: MEASURED on client 17.456 (recorded battles, 2026-12-24): the Barbarian's steps against the Fisherman's points, both read off the recording; the collision accumulator is not recorded, so the push is read from the steps.",
+      "meaning": "Whether a thrower his own hook pulls to a building (combat.HOOK_BUILDINGS = client_pull_self: the Fisherman) is a body to his neighbours' contact scans. no_body: the engine's: a unit a hook names is held like a slide, so he pushes nobody. client172612006_pushes: he stays a body without motion, at his point as the tick began, and the contact law pushes the units he passes off it; his own step is the pull's alone, with no push and no avoidance of his own. A troop a hook drags stays bodiless under both.",
+      "open": "One self-pull, one neighbour. Whether the neighbours' avoidance meets him as a body without motion (the arm's reading) or as a walker, and his mass against a heavier neighbour, are unmeasured; so is a thrower that dies on the tick (the dying body keeps no_body). It gives combat.HOOK_BUILDINGS' open item its first reading: a unit in his path does not block the pull.",
+      "promotion_rules": "A client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.75. Count every Fisherman self-pull with a ground body in contact on the recorded 17.456 battles before widening it; score on recorded 16.635 battles before shipping it for client 16.635.",
+      "engine": "state.rs phase_path16402_for (the bodies: `self_pull`, the thrower's `held` and `mover`), selected by Calib::self_pull_body; tests/hook_buildings.rs (plant self_pull_bodiless). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
     }
   },
   "placement": {

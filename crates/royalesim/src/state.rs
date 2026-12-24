@@ -2704,6 +2704,10 @@ pub struct Calib {
     /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `SlideWaits`, what a battle saved before it ran.
     #[serde(default = "death_slide_knock_default")]
     pub death_slide_knock: DeathSlideKnock,
+    /// collision.SELF_PULL_BODY (whether a thrower his hook pulls to a building is a body, `phase_path16402_for`'s bodies).
+    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `NoBody`, what a battle saved before it ran.
+    #[serde(default = "self_pull_body_default")]
+    pub self_pull_body: SelfPullBody,
     /// combat.CAGE_CAPTIVE_DRAG (how an Evo Goblin Cage moves its captive, `cage_pass`). Added after SNAPSHOT_FORMAT 20;
     /// the default is the old arm, what a battle saved before it ran.
     #[serde(default = "cage_captive_drag_default")]
@@ -4892,6 +4896,9 @@ fn dash_stand_knock_default() -> DashStandKnock {
 fn death_slide_knock_default() -> DeathSlideKnock {
     DeathSlideKnock::SlideWaits
 }
+fn self_pull_body_default() -> SelfPullBody {
+    SelfPullBody::NoBody
+}
 
 fn cage_captive_drag_default() -> CageCaptiveDrag {
     CageCaptiveDrag::PinnedFittedShares
@@ -6621,6 +6628,18 @@ calib_enum!(
         /// last the push's speed goes to 0 and the slide ends, so the next tick is the ladder's back-step and route drop.
         /// The slide's own aim is dropped and it never starts again.
         Client172612006SlideCountKept = "client172612006_slide_count_kept",
+    }
+);
+calib_enum!(
+    /// collision.SELF_PULL_BODY -- whether a thrower his own hook pulls to a building (combat.HOOK_BUILDINGS = client_pull_self:
+    /// the Fisherman) is a body to his neighbours' contact scans (state.rs `phase_path16402_for`'s bodies, `self_pull`).
+    SelfPullBody {
+        /// The engine's: a unit a hook names is held like a slide, so the self-pulling thrower is no body and pushes nobody.
+        NoBody = "no_body",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; one self-pull past a deploying Barbarian): he stays a
+        /// body, one without motion, at his point as the tick began, so the contact law pushes the units he passes off it;
+        /// his own step is the pull's alone (no push, no avoidance). A troop a hook drags stays bodiless.
+        Client172612006Pushes = "client172612006_pushes",
     }
 );
 calib_enum!(
@@ -16899,6 +16918,7 @@ impl Calib {
             timed_jump_knock: pick(&v, &["combat", "TIMED_JUMP_KNOCK", "value"], TimedJumpKnock::from_calibration_name)?,
             dash_stand_knock: pick(&v, &["combat", "DASH_STAND_KNOCK", "value"], DashStandKnock::from_calibration_name)?,
             death_slide_knock: pick(&v, &["knockback", "DEATH_SLIDE_KNOCK", "value"], DeathSlideKnock::from_calibration_name)?,
+            self_pull_body: pick(&v, &["collision", "SELF_PULL_BODY", "value"], SelfPullBody::from_calibration_name)?,
             cage_captive_drag: pick(&v, &["combat", "CAGE_CAPTIVE_DRAG", "value"], CageCaptiveDrag::from_calibration_name)?,
             cage_strike_clock: pick(&v, &["combat", "CAGE_STRIKE_CLOCK", "value"], CageStrikeClock::from_calibration_name)?,
             level_set_heal_order: pick(&v, &["status", "LEVEL_SET_HEAL_ORDER", "value"], LevelSetHealOrder::from_calibration_name)?,
@@ -37613,11 +37633,30 @@ impl BattleState {
                             || (!push_active[i] && target::in_attack_range(calib, e.pos[i], card.range, e.radius[i], e.pos[ti], e.radius[ti]))
                     })
             };
+            // collision.SELF_PULL_BODY = client172612006_pushes: a thrower his own hook pulls to a building (combat.HOOK_BUILDINGS =
+            // client_pull_self: `hooked_by` and `special_on` both name the building) stays a body, as one without motion: his
+            // neighbours' separation scans meet him at his point as the tick began and the contact law pushes them off it,
+            // while he himself is out of the pass (the `frozen` hold below) and takes the pull's step alone in the Move phase
+            // (`step_hook_drags`), no push and no avoidance of his own. A troop a Fisherman drags stays bodiless. Measured on
+            // client 17.456 (recorded battles, RoyaleSim 0.1.75): a deploying Barbarian beside a Fisherman pulling himself to
+            // a princess tower stepped exactly away from the Fisherman's point of the tick before, 135 to 150 a tick for
+            // five ticks while the pair stood under their radius sum, no other ground body in reach, and the Fisherman's own
+            // line matched the engine's to the native; the engine's Barbarian never moved.
+            // PLANT (tests/hook_buildings.rs) self_pull_bodiless: the new arm's thrower is still no body.
+            #[cfg(not(clash_plant = "self_pull_bodiless"))]
+            let self_pull_pushes = calib.self_pull_body == SelfPullBody::Client172612006Pushes;
+            #[cfg(clash_plant = "self_pull_bodiless")]
+            let self_pull_pushes = false;
+            let self_pull = |i: usize| {
+                self_pull_pushes
+                    && e.hooked_by[i].is_some_and(|b| e.special_on[i] == Some(b) && e.kind[b.index as usize].is_building())
+            };
             let mut bodies: Vec<move16402::Body> = (0..cap)
                 .map(|i| {
                     let alive = e.alive[i];
                     let (x, y) = (e.pos[i].x / K, e.pos[i].y / K);
-                    // a unit a hook is dragging (combat.SPECIAL_HOOK) is held like a slide.
+                    // a unit a hook is dragging (combat.SPECIAL_HOOK) is held like a slide (but for a self-pulling thrower
+                    // under collision.SELF_PULL_BODY = client172612006_pushes, `self_pull`).
                     // collision.HELD_UNIT_CONTACT = client16402_speed_zero_update: a unit held by a freeze or a
                     // stun stays in its neighbours' scans (a held troop with an overlapping ground neighbour
                     // moved on 52 of 52 corpus held unit-ticks). A knockback, a hook's drag and a unit under
@@ -37628,7 +37667,12 @@ impl BattleState {
                     let held_hidden = e.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun); // PLANT (regression): the new arm still hides a held unit.
                     // A slide hides its unit only under the fixed_distance slide arm (`slide_hides`): the Clone's pair
                     // stays in its neighbours' scans.
-                    let held = held_hidden || (e.knock_ms[i] > 0 && slide_hides(calib)) || e.hooked_by[i].is_some() || buried(i) || slap_flight[i] || pulled[i].bodiless;
+                    let held = held_hidden
+                        || (e.knock_ms[i] > 0 && slide_hides(calib))
+                        || (e.hooked_by[i].is_some() && !self_pull(i))
+                        || buried(i)
+                        || slap_flight[i]
+                        || pulled[i].bodiless;
                     move16402::Body {
                         x,
                         y,
@@ -37638,7 +37682,7 @@ impl BattleState {
                         r: if alive { e.radius[i] / K } else { 0 },
                         mass: move16402::loaded_mass(e.mass[i].unwrap_or(0), e.radius[i] / K),
                         air: if ground_fliers { e.body_in_air(i, calib.tick_ms) } else { e.flying[i] },
-                        mover: e.kind[i] == EntityKind::Troop,
+                        mover: e.kind[i] == EntityKind::Troop && !self_pull(i),
                         // a deflecting Monk (`deflect_off`) is met by no unit's separation under movement.DEFLECT_CONTACT's
                         // hidden arm (`deflect_hides`), his body kept for avoidance
                         alive: alive && !(deflect_off[i] && deflect_hides) && !tag_hidden[i],
@@ -56165,6 +56209,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, knockback.DEATH_SLIDE_KNOCK (RoyaleSim 0.1.75): Calib gained death_slide_knock (serde default the old arm,
 ///    slide_waits), no new state (the new arm reads Entities::death_slide_until and spawn_tick and writes push_speed and the
 ///    slide's radius and centre, all saved and hashed already). migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, collision.SELF_PULL_BODY (RoyaleSim 0.1.75): Calib gained self_pull_body (serde default the old arm, no_body), no
+///    new state (the new arm reads Entities::hooked_by and special_on). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.74): SpinDeadTargetStep gained client172612006_stands_a_tick, no new
 ///    field and no new state (the new arm reads `Scratch::targets_before` and writes `Scratch::spin_coasts`, the tick's own).
 /// 20, unchanged, spells.CAPTURE_DRAG (RoyaleSim 0.1.74): CaptureDrag gained client172612006_eased_from_last_point, no new field
@@ -57639,6 +57685,8 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("dash_stand_knock".into(), serde_json::to_value(DashStandKnock::StandEnds).map_err(|e| e.to_string())?);
     // knockback.DEATH_SLIDE_KNOCK: a format-3 battle ran its old arm.
     sh.insert("death_slide_knock".into(), serde_json::to_value(death_slide_knock_default()).map_err(|e| e.to_string())?);
+    // collision.SELF_PULL_BODY: a format-3 battle ran its old arm.
+    sh.insert("self_pull_body".into(), serde_json::to_value(self_pull_body_default()).map_err(|e| e.to_string())?);
     // combat.CAGE_CAPTIVE_DRAG: a format-3 battle ran its old arm.
     sh.insert("cage_captive_drag".into(), serde_json::to_value(CageCaptiveDrag::PinnedFittedShares).map_err(|e| e.to_string())?);
     sh.insert("cage_strike_clock".into(), serde_json::to_value(cage_strike_clock_default()).map_err(|e| e.to_string())?);

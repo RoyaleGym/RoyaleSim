@@ -97,6 +97,7 @@ MEASURED = {"combat.LOST_TARGET_SHOT": '"client172612006_kept_point"',
             "combat.SPIN_DEAD_TARGET_STEP": '"client172612006_stands_a_tick"',
             "spells.CAPTURE_DRAG": '"client172612006_eased_from_last_point"',
             "knockback.DEATH_SLIDE_KNOCK": '"client172612006_slide_count_kept"',
+            "collision.SELF_PULL_BODY": '"client172612006_pushes"',
             "status.HIT_STUN_PRESS_START": '"client172612006_before_the_hold"',
             "combat.SPIN_GUARD_START": '"client172612006_on_pick"'}
 
@@ -122,7 +123,7 @@ def test_an_unknown_client_names_the_20261207_key(bad):
                                              ("17.456-20261207", "cards-172612006-20261207.3")])
 def test_a_battle_builds_and_plays_under_each_17456_setup_with_its_measured_arms(name, table):
     over = royalesim.client_arms(name)
-    assert len(MEASURED) == 60
+    assert len(MEASURED) == 61
     assert all(over.get(k) == v for k, v in MEASURED.items())
     b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over)
     assert b.card_table() == table

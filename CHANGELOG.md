@@ -11,6 +11,10 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   slide took its remaining steps afterwards. Both 17.456 setups name the new arm
   `knockback.DEATH_SLIDE_KNOCK = "client172612006_slide_count_kept"`; the ledger keeps `slide_waits`, so battles on the
   16.635 table play as before.
+- On both 17.456 tables a Fisherman pulling himself to a building now pushes the units he passes off his way, as in the
+  recorded 17.456 battles, where he went through them before; his own pull is unchanged. Both 17.456 setups name the
+  new arm `collision.SELF_PULL_BODY = "client172612006_pushes"`; the ledger keeps `no_body`, so battles on the 16.635
+  table play as before.
 
 ## 0.1.74 (2026-12-23)
 
