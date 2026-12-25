@@ -233,19 +233,21 @@ impl Index {
         // whose circle overlaps the query circle now
         let mut hits: Vec<(i32, i32, u32, usize)> = Vec::new();
         for (i, b) in bodies.iter().enumerate() {
+            // the overlap first: it leaves out nearly every body, and only the rest need their groups
+            let rr = b.r + r;
+            if len_sq(x - b.x, y - b.y) >= rr * rr {
+                continue;
+            }
             let Some((c0, c1, r0, r1)) = self.span(b) else { continue };
             let (fc, lc) = (c0.max(qc0), c1.min(qc1));
             let (fr, lr) = (r0.max(qr0), r1.min(qr1));
             if fc > lc || fr > lr {
                 continue;
             }
-            let rr = b.r + r;
-            if len_sq(x - b.x, y - b.y) < rr * rr {
-                #[cfg(not(clash_plant = "slot_order_group_tie"))]
-                hits.push((fc, fr, b.seq, i));
-                #[cfg(clash_plant = "slot_order_group_tie")]
-                hits.push((fc, fr, 0, i)); // PLANT (regression): a tie inside one group goes by slot, as before the fix.
-            }
+            #[cfg(not(clash_plant = "slot_order_group_tie"))]
+            hits.push((fc, fr, b.seq, i));
+            #[cfg(clash_plant = "slot_order_group_tie")]
+            hits.push((fc, fr, 0, i)); // PLANT (regression): a tie inside one group goes by slot, as before the fix.
         }
         hits.sort_unstable();
         out.extend(hits.into_iter().map(|h| h.3));

@@ -40,8 +40,6 @@
 //! subtiles (18 per native unit).
 #![allow(unexpected_cfgs)]
 
-/// Sentinel the heap array is filled with between searches.
-const HEAP_FILL: i32 = 0x07FF_FFFF;
 const NO_PARENT: i32 = -1;
 /// Cell size in native units (500 throughout).
 pub const CELL: i32 = 500;
@@ -252,17 +250,22 @@ pub fn choose_goal_cell(
         return None;
     }
     let reach2 = reach * reach;
+    /// The best category a cell can have: dry and unboxed.
+    const TOP: i32 = 2;
     let mut best_cat = 0;
     let mut best_d = i32::MAX;
     let mut best: Option<(i32, i32)> = None;
     let ascending = ax < t.cols * (CELL / 2);
-    let mut visit = |col: i32, row: i32| {
+    // Returns the distance a later cell has to beat, once a cell of the top category is held (i32::MAX until then).
+    let mut visit = |col: i32, row: i32| -> i32 {
         let cx = col * CELL + CELL / 2;
         let cy = row * CELL + CELL / 2;
-        if dist2_capped(tx, ty, cx, cy) > reach2 {
-            return;
-        }
+        let to_beat = |cat: i32, d: i32| if cat == TOP { d } else { i32::MAX };
+        // the cheap test first: beside a held top cell only a strictly nearer one counts
         let d_actor = dist2_capped(cx, cy, ax, ay);
+        if best_cat == TOP && d_actor >= best_d || dist2_capped(tx, ty, cx, cy) > reach2 {
+            return to_beat(best_cat, best_d);
+        }
         let i = (row * t.cols + col) as usize;
         // (water and a boxed cell are kept as two tests so each category reads on its own)
         #[allow(clippy::if_same_then_else)]
@@ -272,7 +275,7 @@ pub fn choose_goal_cell(
         } else if avoid_buildings && occ[i] >= building_cost {
             1
         } else {
-            2
+            TOP
         };
         if cat > best_cat {
             best_cat = cat;
@@ -282,15 +285,22 @@ pub fn choose_goal_cell(
             best = Some((col, row));
             best_d = d_actor;
         }
+        to_beat(best_cat, best_d)
     };
+    let mut beat = i32::MAX;
     for row in row_lo..=row_hi {
+        let cy = row * CELL + CELL / 2;
+        // a whole row out of reach of the target, or by its rows alone no nearer the mover than the held cell
+        if dist2_capped(0, ty, 0, cy) > reach2 || (beat != i32::MAX && dist2_capped(0, ay, 0, cy) >= beat) {
+            continue;
+        }
         if ascending {
             for col in col_lo..=col_hi {
-                visit(col, row);
+                beat = visit(col, row);
             }
         } else {
             for col in (col_lo..=col_hi).rev() {
-                visit(col, row);
+                beat = visit(col, row);
             }
         }
     }
@@ -418,11 +428,14 @@ impl PathFinder {
         if nrow < 0 || ncol < 0 || self.rows <= nrow || self.cols <= ncol {
             return;
         }
+        let n = nidx as usize;
+        if self.state[n] == 2 {
+            return; // REOPEN_CLOSEDNODES = FALSE: a closed node is never revisited, whatever its price
+        }
         let c = cost(ncol, nrow);
         if c == -1 {
             return;
         }
-        let n = nidx as usize;
         match self.state[n] {
             0 => {
                 let hh = self.heuristic(ncol, nrow) * self.heuristic_cost;
@@ -433,7 +446,6 @@ impl PathFinder {
                 self.f[n] = hh + gg;
                 self.push(nidx);
             }
-            2 => {} // REOPEN_CLOSEDNODES = FALSE: a closed node is never revisited
             _ => {
                 // open: refresh on a STRICT improvement of f
                 let hh = self.heuristic(ncol, nrow) * self.heuristic_cost;
@@ -487,12 +499,10 @@ impl PathFinder {
         self.goal_row = div_trunc(goal, w);
         self.goal_col = goal - self.goal_row * w;
         self.heap_size = 0;
-        for i in 0..self.state.len() {
-            self.state[i] = 0;
-            self.g[i] = 0;
-            self.f[i] = 0;
-            self.heap[i] = HEAP_FILL;
-        }
+        // `g`, `f` and the heap need no reset: a cell's costs are written as it opens, before anything reads them, and no heap
+        // place at or past `heap_size` is read. Only the start is never opened first, so its own cost is set here.
+        self.state.fill(0);
+        self.g[start as usize] = 0;
         self.path_len = 1;
         self.path[0] = start;
         self.parent[start as usize] = NO_PARENT;
@@ -779,5 +789,137 @@ mod tests {
         // without avoidance the nearest in-reach cell wins whatever the box says
         let g2 = choose_goal_cell(&t, &occ, (3250, 9750), (3500, 25500), 1700, false, 50, true).unwrap();
         assert!(g2.1 <= g.1);
+    }
+
+    // ---- the reference the faster forms are held to: every cell of the square, every table reset ----
+    #[allow(clippy::too_many_arguments)]
+    fn goal_cell_by_every_cell(
+        t: &Terrain,
+        occ: &[i32],
+        actor: (i32, i32),
+        target: (i32, i32),
+        reach: i32,
+        avoid_buildings: bool,
+        building_cost: i32,
+        water_demoted: bool,
+    ) -> Option<(i32, i32)> {
+        let (ax, ay) = actor;
+        let (tx, ty) = target;
+        let tcol = div_trunc(tx, CELL);
+        let trow = div_trunc(ty, CELL);
+        let rr = div_trunc(reach, CELL);
+        let col_lo = (tcol - (rr + 1)).max(0);
+        let col_hi = (tcol + rr + 1).min(t.cols - 1);
+        let row_lo = (trow - (rr + 1)).max(0);
+        let row_hi = (trow + rr + 1).min(t.rows - 1);
+        if row_lo > row_hi || col_lo > col_hi {
+            return None;
+        }
+        let reach2 = reach * reach;
+        let mut best_cat = 0;
+        let mut best_d = i32::MAX;
+        let mut best: Option<(i32, i32)> = None;
+        let ascending = ax < t.cols * (CELL / 2);
+        let mut visit = |col: i32, row: i32| {
+            let cx = col * CELL + CELL / 2;
+            let cy = row * CELL + CELL / 2;
+            if dist2_capped(tx, ty, cx, cy) > reach2 {
+                return;
+            }
+            let d_actor = dist2_capped(cx, cy, ax, ay);
+            let i = (row * t.cols + col) as usize;
+            // (water and a boxed cell are kept as two tests so each category reads on its own)
+            #[allow(clippy::if_same_then_else)]
+            // `water_demoted`: a ground chaser always, a flyer under pathfinding.FLYER_GOAL_WATER = demoted.
+            let cat = if water_demoted && t.water[i] {
+                1
+            } else if avoid_buildings && occ[i] >= building_cost {
+                1
+            } else {
+                2
+            };
+            if cat > best_cat {
+                best_cat = cat;
+                best = Some((col, row));
+                best_d = d_actor;
+            } else if cat == best_cat && d_actor < best_d {
+                best = Some((col, row));
+                best_d = d_actor;
+            }
+        };
+        for row in row_lo..=row_hi {
+            if ascending {
+                for col in col_lo..=col_hi {
+                    visit(col, row);
+                }
+            } else {
+                for col in (col_lo..=col_hi).rev() {
+                    visit(col, row);
+                }
+            }
+        }
+        if best_d == i32::MAX {
+            return None;
+        }
+        best
+    }
+
+    fn board(rng: &mut crate::Rng) -> (Terrain, Vec<i32>) {
+        let (wet, road) = (rng.range(20, 34), rng.range(0, 30));
+        let t = Terrain::new(36, 64, |c, r| (r == wet || r == wet + 1) && c % 11 != 5, |c, _| c == road, &Costs::GLOBALS);
+        let mut occ = vec![0; 36 * 64];
+        for _ in 0..rng.range(0, 9) {
+            let r = [500, 1000, 1500][rng.range(0, 2) as usize];
+            stamp(&mut occ, 36, occlusion_box(rng.range(0, 18_000), rng.range(0, 32_000), r, r, 36, 64), 50);
+        }
+        (t, occ)
+    }
+
+    #[test]
+    fn the_goal_cell_is_the_one_a_look_at_every_cell_finds() {
+        let mut rng = crate::Rng::new(11);
+        let mut none = 0;
+        for _ in 0..300 {
+            let (t, occ) = board(&mut rng);
+            for _ in 0..100 {
+                // on the board, off it, far beyond the capped distance; no reach at all up to a third of the arena
+                let far = if rng.range(0, 19) == 0 { 60_000 } else { 1_000 };
+                let actor = (rng.range(-far, 18_000 + far), rng.range(-far, 32_000 + far));
+                let target = (rng.range(-1_000, 19_000), rng.range(-1_000, 33_000));
+                let widest = [600, 3_000, 11_000][rng.range(0, 2) as usize];
+                let reach = rng.range(0, widest);
+                let (avoid, demoted) = (rng.range(0, 1) == 1, rng.range(0, 1) == 1);
+                let new = choose_goal_cell(&t, &occ, actor, target, reach, avoid, 50, demoted);
+                assert_eq!(new, goal_cell_by_every_cell(&t, &occ, actor, target, reach, avoid, 50, demoted), "actor {actor:?} target {target:?} reach {reach} avoid {avoid} demoted {demoted}");
+                none += new.is_none() as u32;
+            }
+        }
+        assert!((100..29_000).contains(&none), "both answers met: {none} of 30000 without a goal");
+    }
+
+    /// `search` leaves `g`, `f` and the heap as the last search left them. A finder that has searched before, on other boards,
+    /// must answer as a new one does.
+    #[test]
+    fn a_used_path_finder_answers_as_a_new_one() {
+        let mut rng = crate::Rng::new(12);
+        let mut used = PathFinder::new(36, 64, 5);
+        used.g.fill(i32::MIN / 4);
+        used.f.fill(i32::MIN / 4);
+        used.heap.fill(7);
+        let mut routes = 0;
+        for _ in 0..60 {
+            let (t, occ) = board(&mut rng);
+            let jumper = rng.range(0, 1) == 1;
+            // a few cells refused outright, which the arena in `data/` has none of
+            let holes: Vec<i32> = (0..rng.range(0, 200)).map(|_| rng.range(0, 36 * 64 - 1)).collect();
+            let cost = |c: i32, r: i32| if holes.contains(&(r * 36 + c)) { -1 } else { cell_cost_for(&t, &occ, c, r, jumper) };
+            for _ in 0..12 {
+                let (start, goal) = (rng.range(0, 36 * 64 - 1), rng.range(0, 36 * 64 - 1));
+                let fresh = PathFinder::new(36, 64, 5).search(start, goal, &cost).to_vec();
+                assert_eq!(used.search(start, goal, &cost), &fresh[..], "start {start} goal {goal}");
+                routes += !fresh.is_empty() as u32;
+            }
+        }
+        assert!(routes > 400, "{routes} routes found");
     }
 }

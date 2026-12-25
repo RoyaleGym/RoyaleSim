@@ -1655,9 +1655,9 @@ pub struct SpatialHash {
     bucket: i32,
     cols: i32,
     rows: i32,
-    /// CSR layout: bucket b holds items[starts[b]..starts[b+1]].
-    starts: Vec<u32>,
-    items: Vec<u32>,
+    /// Every live entity at the last rebuild, ascending by index, with the cell it stood in THEN. A board holds tens of
+    /// bodies against 627 cells, so a scan of this list beats clearing and summing the cells at every rebuild.
+    items: Vec<(u32, i32, i32)>,
     max_radius: i32,
     /// spells.CIRCLE_REACH = client16635_strict: a splash queried here takes no unit whose edge it just touches (combat.rs
     /// `splash_passing_sq`). Set once as the battle is built or loaded, from its calibration.
@@ -1675,7 +1675,6 @@ impl SpatialHash {
             bucket,
             cols,
             rows,
-            starts: vec![0; (cols * rows + 1) as usize],
             items: Vec::new(),
             max_radius: 0,
             strict: false,
@@ -1699,33 +1698,14 @@ impl SpatialHash {
         (v.div_euclid(self.bucket)).clamp(0, n - 1)
     }
 
-    #[inline]
-    fn bucket_of(&self, p: Vec2) -> usize {
-        (self.cell_coord(p.y, self.rows) * self.cols + self.cell_coord(p.x, self.cols)) as usize
-    }
-
-    /// Rebuild from scratch. O(n + buckets); called whenever positions change.
+    /// Rebuild from scratch. O(n); called whenever positions change.
     pub fn rebuild(&mut self, ents: &Entities) {
-        let nb = (self.cols * self.rows) as usize;
-        for s in self.starts.iter_mut() {
-            *s = 0;
-        }
         let mut max_r = 0;
-        for i in ents.live_indices() {
-            let b = self.bucket_of(ents.pos[i]);
-            self.starts[b + 1] += 1;
-            max_r = max_r.max(ents.radius[i]);
-        }
-        for b in 0..nb {
-            self.starts[b + 1] += self.starts[b];
-        }
         self.items.clear();
-        self.items.resize(self.starts[nb] as usize, 0);
-        let mut fill: Vec<u32> = self.starts[..nb].to_vec();
         for i in ents.live_indices() {
-            let b = self.bucket_of(ents.pos[i]);
-            self.items[fill[b] as usize] = i as u32;
-            fill[b] += 1;
+            let p = ents.pos[i];
+            self.items.push((i as u32, self.cell_coord(p.x, self.cols), self.cell_coord(p.y, self.rows)));
+            max_r = max_r.max(ents.radius[i]);
         }
         self.max_radius = max_r;
     }
@@ -1746,17 +1726,12 @@ impl SpatialHash {
         let y0 = self.cell_coord(p.y.saturating_sub(r), self.rows);
         let y1 = self.cell_coord(p.y.saturating_add(r), self.rows);
         let r2 = (r as i64) * (r as i64);
-        for cy in y0..=y1 {
-            for cx in x0..=x1 {
-                let b = (cy * self.cols + cx) as usize;
-                for &i in &self.items[self.starts[b] as usize..self.starts[b + 1] as usize] {
-                    if ents.pos[i as usize].dist2(p) <= r2 {
-                        out.push(i);
-                    }
-                }
+        // the cells of the last rebuild decide who is looked at and the position NOW who is near, as the cell walk did
+        for &(i, cx, cy) in &self.items {
+            if cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1 && ents.pos[i as usize].dist2(p) <= r2 {
+                out.push(i);
             }
         }
-        out.sort_unstable();
     }
 }
 
@@ -1795,6 +1770,107 @@ mod tests {
         assert!(!e.is_alive(a), "stale handle must stay dead");
         assert!(e.is_alive(b));
         assert_eq!(e.team_seq[b.index as usize], 0, "team_seq counts per team");
+    }
+
+    /// The grid of buckets this hash was before it became a list: the answers it gave are the reference.
+    struct CellWalk {
+        bucket: i32,
+        cols: i32,
+        rows: i32,
+        starts: Vec<u32>,
+        items: Vec<u32>,
+    }
+
+    impl CellWalk {
+        fn cell(&self, v: i32, n: i32) -> i32 {
+            v.div_euclid(self.bucket).clamp(0, n - 1)
+        }
+
+        fn at(ents: &Entities, width: i32, height: i32, bucket: i32) -> Self {
+            let (cols, rows) = ((width + bucket - 1) / bucket + 1, (height + bucket - 1) / bucket + 1);
+            let nb = (cols * rows) as usize;
+            let mut w = CellWalk { bucket, cols, rows, starts: vec![0; nb + 1], items: Vec::new() };
+            let of = |w: &CellWalk, i: usize| (w.cell(ents.pos[i].y, rows) * cols + w.cell(ents.pos[i].x, cols)) as usize;
+            for i in ents.live_indices() {
+                let b = of(&w, i);
+                w.starts[b + 1] += 1;
+            }
+            for b in 0..nb {
+                w.starts[b + 1] += w.starts[b];
+            }
+            w.items.resize(w.starts[nb] as usize, 0);
+            let mut fill = w.starts[..nb].to_vec();
+            for i in ents.live_indices() {
+                let b = of(&w, i);
+                w.items[fill[b] as usize] = i as u32;
+                fill[b] += 1;
+            }
+            w
+        }
+
+        fn within(&self, ents: &Entities, p: Vec2, radius: i32) -> Vec<u32> {
+            let r = radius.max(0);
+            let r2 = (r as i64) * (r as i64);
+            let mut out = Vec::new();
+            for cy in self.cell(p.y.saturating_sub(r), self.rows)..=self.cell(p.y.saturating_add(r), self.rows) {
+                for cx in self.cell(p.x.saturating_sub(r), self.cols)..=self.cell(p.x.saturating_add(r), self.cols) {
+                    let b = (cy * self.cols + cx) as usize;
+                    out.extend(self.items[self.starts[b] as usize..self.starts[b + 1] as usize].iter().copied().filter(|&i| ents.pos[i as usize].dist2(p) <= r2));
+                }
+            }
+            out.sort_unstable();
+            out
+        }
+    }
+
+    /// A query between two rebuilds sees who was alive THEN, looks in the cells they stood in THEN, and measures from where
+    /// they are NOW. Units move, die and take a dead unit's slot after the rebuild here, on several cell sizes.
+    #[test]
+    fn hash_answers_as_the_cell_walk_between_rebuilds() {
+        let mut rng = crate::Rng::new(7);
+        let (w, h) = (tiles(18), tiles(32));
+        let (mut out, mut asked, mut stale) = (Vec::new(), 0, 0);
+        for round in 0..400 {
+            let bucket = [tiles(1), tiles(1) / 2, tiles(3), 1777][round % 4];
+            let mut e = Entities::new();
+            let n = rng.range(0, 60);
+            let ids: Vec<_> = (0..n)
+                .map(|k| e.spawn(init(if k % 2 == 0 { Team::Blue } else { Team::Red }, rng.range(-9000, w + 9000), rng.range(-9000, h + 9000))))
+                .collect();
+            let mut hash = SpatialHash::new(w, h, bucket);
+            hash.neighbours_within(&e, Vec2::new(w / 2, h / 2), i32::MAX, &mut out);
+            assert!(out.is_empty(), "never rebuilt: holds nobody");
+            hash.rebuild(&e);
+            let walk = CellWalk::at(&e, w, h, bucket);
+            for step in 0..3 {
+                for _ in 0..20 {
+                    let p = Vec2::new(rng.range(-20000, w + 20000), rng.range(-20000, h + 20000));
+                    let r = [rng.range(-5, 40), rng.range(0, tiles(2)), rng.range(0, tiles(12)), i32::MAX][rng.range(0, 3) as usize];
+                    hash.neighbours_within(&e, p, r, &mut out);
+                    assert_eq!(out, walk.within(&e, p, r), "round {round}, step {step}, bucket {bucket}, p {p:?}, r {r}");
+                    asked += 1;
+                    let r2 = (r.max(0) as i64) * (r.max(0) as i64);
+                    let now: Vec<u32> = e.live_indices().filter(|&i| e.pos[i].dist2(p) <= r2).map(|i| i as u32).collect();
+                    stale += (out != now) as u32;
+                }
+                for &id in &ids {
+                    let i = id.index as usize;
+                    match rng.range(0, 4) {
+                        0 => e.pos[i] = Vec2::new(rng.range(-9000, w + 9000), rng.range(-9000, h + 9000)),
+                        1 => e.pos[i].x += rng.range(-9000, 9000),
+                        2 if e.is_alive(id) => {
+                            e.despawn(id);
+                            if rng.range(0, 2) == 0 {
+                                e.spawn(init(Team::Red, rng.range(0, w), rng.range(0, h)));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        // the case that matters was met: a list of who is near NOW would have answered differently
+        assert!(asked == 24_000 && stale > 1_000, "{asked} asked, {stale} stale");
     }
 
     #[test]
