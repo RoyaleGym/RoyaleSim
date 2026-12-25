@@ -70,13 +70,18 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[46],
     CLIENT_17456_MEASURED[47],
     CLIENT_17456_MEASURED[48],
+    CLIENT_17456_MEASURED[49],
+    CLIENT_17456_MEASURED[50],
+    CLIENT_17456_MEASURED[51],
+    CLIENT_17456_MEASURED[52],
+    CLIENT_17456_MEASURED[53],
 ];
 
 /// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and those
 /// that read the table act on a table of the 17.456 client (state.rs `CardTable::is_client_17456`) or of client 16.635 and
 /// newer (`CardTable::follows_client_16635`). Client 16.635's battles read most of them too, and the ledger ships those
 /// itself: combat.STRAIGHT_SHOT_RANGE_END's since RoyaleSim 0.1.72, and since 0.1.73 every other one of this list except
-/// actions.SUB_TICK_DELAY_ROUNDING's, status.LEVEL_SET_HEAL_ORDER's, the movement update's four and those of 0.1.74 and 0.1.75;
+/// actions.SUB_TICK_DELAY_ROUNDING's, status.LEVEL_SET_HEAL_ORDER's, the movement update's four and those of 0.1.74, 0.1.75 and 0.1.76;
 /// since 0.1.74 it ships spawner.SPECTRALS_AFTER_GENERAL's too, whose arm plays the 16.635 client's next tick on
 /// the 16.635 table. Those entries name the shipped value and stay listed, so the 17.456 setups' overrides do not change.
 ///   - RoyaleSim 0.1.69, scored together by override on six recorded 17.456 battles (within 250 0.9523 -> 0.9541, hp
@@ -205,6 +210,22 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     deflect ended with his target between his walking and his standing reach did, attacking without a step where the
 ///     engine stepped first (pathfinding.HELD_PRESS_ROUTE = client172612006_replanned_goal_dropped; the ledger keeps
 ///     client16402_replanned_after_stand until it is scored on recorded 16.635 battles).
+///   - RoyaleSim 0.1.76, five rules of recorded 17.456 battles, each kept off the ledger until it is scored on recorded 16.635
+///     battles: an Evo Battle Ram's own recoil builds its run-up with every step it makes out of its attack, as a walking step
+///     does, and its standing tick and step back leave it, so a ram that hits after about 23 walking steps comes out charged,
+///     as the count fits 3 of 3 recorded rams (two came out charged; one that had walked 11 steps walked 31 more before it
+///     charged), where the engine held the run-up
+///     (charge.RAM_RECOIL_RUN_UP = client172612006_recoil_steps_count; the ledger ships held). A dasher whose target changes in
+///     her stand drops a new one past DashMaxRange + 1000 + its radius and ends the stand, as a recorded Bandit did with the
+///     King's tower 8,447 off, where the engine dashed at it (combat.DASH_STAND_RETARGET =
+///     client172612006_kept_within_reach_plus_1000; the ledger keeps client16402_kept_to_mark). An Evo Tesla makes her ring
+///     only on a rise from fully under or past half way down, 8 ticks under or more, as 17 of 17 recorded rises show, where the
+///     engine made it on every one (hide.RING_ON_RISE = client172612006_past_half_way_down; the ledger ships every_rise). The
+///     Rage of an Evo Lumberjack reaches his ghost by the ghost's body and holds it its BuffTime with no tick more, as 6 of 6
+///     recorded ghosts show (status.RAGE_GHOST_LAPSE = client172612006_body_reached; the ledger keeps client16635_six_ticks).
+///     And the near shell of a Hero Bowler's siege starts its whole 2,000 out, past a nearer target, as 16 of 16 recorded near
+///     shells did, where the engine started it on the target (combat.SIEGE_NEAR_START = client172612006_past_target; the
+///     ledger ships clamped_to_target).
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -213,7 +234,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it. Nor is
 /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: the ledger ships the 16.635 client's client16635_can_place_on_buildings
 /// since RoyaleSim 0.1.72, which acts on both 17.456 tables too, as recorded 17.456 battles show.
-pub const CLIENT_17456_MEASURED: [(&str, &str); 49] = [
+pub const CLIENT_17456_MEASURED: [(&str, &str); 54] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -263,6 +284,11 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 49] = [
     ("knockback.DEATH_SLIDE_KNOCK", "\"client172612006_slide_count_kept\""),
     ("collision.SELF_PULL_BODY", "\"client172612006_pushes\""),
     ("pathfinding.HELD_PRESS_ROUTE", "\"client172612006_replanned_goal_dropped\""),
+    ("charge.RAM_RECOIL_RUN_UP", "\"client172612006_recoil_steps_count\""),
+    ("combat.DASH_STAND_RETARGET", "\"client172612006_kept_within_reach_plus_1000\""),
+    ("hide.RING_ON_RISE", "\"client172612006_past_half_way_down\""),
+    ("status.RAGE_GHOST_LAPSE", "\"client172612006_body_reached\""),
+    ("combat.SIEGE_NEAR_START", "\"client172612006_past_target\""),
 ];
 
 /// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
@@ -368,6 +394,11 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[46],
     CLIENT_17456_MEASURED[47],
     CLIENT_17456_MEASURED[48],
+    CLIENT_17456_MEASURED[49],
+    CLIENT_17456_MEASURED[50],
+    CLIENT_17456_MEASURED[51],
+    CLIENT_17456_MEASURED[52],
+    CLIENT_17456_MEASURED[53],
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's

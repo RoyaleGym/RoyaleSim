@@ -2287,7 +2287,16 @@ pub fn fire(
         // combat.DIRECT_NON_HOMING_SHOT = client16635_fixed_past_target: a direct shot of a row that is not Homing is born
         // past a nearer target as a homing shot is (`direct_shot_fixed`), and keeps its aim (`fixed`, below).
         let direct_fixed = direct_shot_fixed(calib, card, splash_r, custom.is_some());
-        let (pos, fresh) = launch_point(ents, calib, start_radius, card.projectile_y_offset, always, card.projectile_homing || direct_fixed, a, at);
+        // combat.SIEGE_NEAR_START = client172612006_past_target: the near entry's shell starts its whole radius out, past a nearer
+        // target, as a homing shot does, and flies back to it. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.76):
+        // 16 of 16 near shells were first seen 1,999 to 2,000 out, 3 of them past their target; the one at an Electro Spirit
+        // 1,278 off landed 2 ticks after its launch, where the engine's started on it and landed after 1.
+        // PLANT (regression) siege_near_shell_clamped: the new arm's shell still starts no farther than its target.
+        #[cfg(not(clash_plant = "siege_near_shell_clamped"))]
+        let near_past = calib.siege_near_start == crate::state::SiegeNearStart::Client172612006PastTarget && ents.attack_seq[a] == 2 && cards.siege_of(ents.card[a]).is_some();
+        #[cfg(clash_plant = "siege_near_shell_clamped")]
+        let near_past = false;
+        let (pos, fresh) = launch_point(ents, calib, start_radius, card.projectile_y_offset, always, card.projectile_homing || direct_fixed || near_past, a, at);
         // combat.SPAWN_PROJECTILE = client_spark_fan: a card whose shot releases sparks
         // (`CardDef::spark`, the Firecracker's rocket) fires a CARRIER, aimed at the target's
         // start-of-tick centre and flown there whatever the target does (measured on client

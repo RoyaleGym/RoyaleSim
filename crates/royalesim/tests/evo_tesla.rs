@@ -12,13 +12,21 @@
 //! PLANTS (`RUSTFLAGS='--cfg clash_plant="NAME"' CARGO_TARGET_DIR=target/plant cargo test --profile gate --test
 //! evo_tesla`):
 //!   - ring_never -> both tests red;
-//!   - ring_full_size -> `the_ring_takes_each_enemy_once_as_it_grows` red.
+//!   - ring_full_size -> `the_ring_takes_each_enemy_once_as_it_grows` red;
+//!   - ring_on_every_rise -> `on_the_17456_table_a_rise_makes_a_ring_after_8_ticks_under_and_not_after_7` red.
+//!
+//! hide.RING_ON_RISE = client172612006_past_half_way_down (client 17.456, 17 of 17 recorded rises: none of 5 after 1 or 7
+//! ticks under made a ring, 12 of 12 after 8 or more did): a rise makes the ring from fully under or past half way down.
+//! The hide count is 0 on the tick she goes under and gains 50 a tick after it, so on her rise, n ticks later, it stands at
+//! 50 n: 2 x (400 + 50) passes HideTimeMs 800 at n = 8, 2 x (350 + 50) does not at n = 7.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
+use royalesim::card::CardDb;
+use royalesim::entity::HideState;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, RingOnRise};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -109,4 +117,86 @@ fn the_ring_stops_what_it_takes_for_500_ms() {
     assert!(h >= 1 && f[h - 1].1, "it walked the tick before: {f:?}");
     assert!(f[h..h + 10].iter().all(|(_, moved)| !moved), "it stands 10 ticks from the hit: {f:?}");
     assert!(f[h + 10].1, "and walks on the 11th: {f:?}");
+}
+
+/// The rings the battle holds that were made on tick `at`.
+fn rings_made(s: &BattleState, at: u32) -> usize {
+    let v: serde_json::Value = serde_json::from_slice(&s.save()).expect("a snapshot is JSON");
+    v["evo"]["rings"].as_array().map_or(0, |r| r.iter().filter(|q| q["made"] == at).count())
+}
+
+/// On the 17.456 table under `arm`: an evolved Tesla left alone until she has been under for `under` ticks (the first tick
+/// that ends with her under is the first of them), a red Knight then put down 2500 from her, so she rises on the next
+/// tick. Whether that rise made a ring. `again`: it is her second time under, a Knight having held her up for 40 ticks
+/// and died.
+fn ring_after(arm: RingOnRise, under: u32, again: bool) -> bool {
+    let mut calib = calib_17456();
+    calib.ring_on_rise = arm;
+    let mut cfg = BattleConfig::with_cards(CardDb::load_table(CardTable::Client172612006).expect("the 17.456 table"));
+    cfg.set_calib(calib);
+    cfg.card_level = [11, 11];
+    cfg.tower_level = [11, 11];
+    let mut s = BattleState::new(7, cfg);
+    past_deploy_lockout(&mut s);
+    let near = n(9000, 13500);
+    s.spawn_unit(Team::Blue, "Tesla_EV1", n(9000, 11000), None).expect("the Tesla");
+    s.tick();
+    let id = find_live(&s, Team::Blue, "Tesla_EV1")[0].id;
+    if again {
+        let k = s.scenario_spawn_now(Team::Red, "Knight", near, None).expect("the first Knight");
+        let top = s.entity(k).expect("the Knight").max_hp;
+        for _ in 0..60 {
+            assert!(s.debug_set_pos(k, near) && s.debug_set_hp(k, top));
+            s.tick();
+        }
+        assert_eq!(s.entity(id).expect("the Tesla").hide_state, HideState::Up, "precondition: the Knight holds her up");
+        assert!(s.debug_set_hp(k, 0));
+    }
+    let hidden = |s: &BattleState| s.entity(id).expect("the Tesla").hide_state == HideState::Hidden;
+    let mut waited = 0;
+    while !hidden(&s) {
+        s.tick();
+        waited += 1;
+        assert!(waited < 120, "the scene drifted: she never goes under");
+    }
+    for k in 1..under {
+        s.tick();
+        assert!(hidden(&s), "the scene drifted: she rose alone after {k} ticks under");
+    }
+    s.scenario_spawn_now(Team::Red, "Knight", near, None).expect("the Knight");
+    s.tick();
+    assert_eq!(s.entity(id).expect("the Tesla").hide_state, HideState::Rising, "precondition: she rises after {under} ticks under");
+    let made = rings_made(&s, s.tick_count() - 1);
+    assert!(made <= 1, "one rise, one ring: {made}");
+    made == 1
+}
+
+/// hide.RING_ON_RISE. Plant: ring_on_every_rise.
+#[test]
+fn on_the_17456_table_a_rise_makes_a_ring_after_8_ticks_under_and_not_after_7() {
+    let new = RingOnRise::Client172612006PastHalfWayDown;
+    for again in [false, true] {
+        for under in [1, 2, 7] {
+            assert!(!ring_after(new, under, again), "{under} ticks under (again: {again}): a ring");
+            assert!(ring_after(RingOnRise::EveryRise, under, again), "every_rise: {under} ticks under (again: {again}): no ring");
+        }
+        for under in [8, 15, 16, 30] {
+            assert!(ring_after(new, under, again), "{under} ticks under (again: {again}): no ring");
+        }
+    }
+}
+
+/// target.rs `rises_past_half` at HideTimeMs 800 and 50 a tick, and the arms' names.
+#[test]
+fn the_ring_reads_the_hide_count_past_half_way_down() {
+    use royalesim::target::rises_past_half;
+    for (count, ring) in [(-50, false), (0, false), (50, false), (350, false), (400, true), (750, true), (800, true), (850, false)] {
+        assert_eq!(rises_past_half(count, 50, 800), ring, "count {count}");
+    }
+    let new = RingOnRise::Client172612006PastHalfWayDown;
+    assert_eq!(RingOnRise::from_calibration_name("client172612006_past_half_way_down"), Some(new));
+    assert_eq!(Calib::shipped().ring_on_rise, RingOnRise::EveryRise);
+    for c in [calib_17456(), calib_17456_20261207()] {
+        assert_eq!(c.ring_on_rise, new);
+    }
 }

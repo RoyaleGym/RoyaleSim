@@ -4,7 +4,7 @@ WHAT THIS PINS. The engine models client 16.635: `royalesim.client_arms("16.635"
 The older clients' own mechanics were removed in RoyaleSim 0.1.62, so asking for "15.535.29" or "16.402" is a
 ValueError naming that release, and an unknown client is a ValueError naming the known one. "17.456-20261207" (exactly)
 selects the table of the 17.456 client's Season 90 content (2026-12-07) with per_pulse; "17.456" keeps its own table.
-Both 17.456 setups also run the arms measured on that client's battles (RoyaleSim 0.1.69 to 0.1.74; MEASURED
+Both 17.456 setups also run the arms measured on that client's battles (RoyaleSim 0.1.69 to 0.1.76; MEASURED
 below), and a battle builds under each; "16.635" stays {}, the ledger's own arms.
 spells.BARRAGE_DROP_LAG, measured on the same client, is no arm: the ledger ships its one_update since 0.1.71.
 
@@ -102,6 +102,11 @@ MEASURED = {"combat.LOST_TARGET_SHOT": '"client172612006_kept_point"',
             "knockback.DEATH_SLIDE_KNOCK": '"client172612006_slide_count_kept"',
             "collision.SELF_PULL_BODY": '"client172612006_pushes"',
             "pathfinding.HELD_PRESS_ROUTE": '"client172612006_replanned_goal_dropped"',
+            "charge.RAM_RECOIL_RUN_UP": '"client172612006_recoil_steps_count"',
+            "combat.DASH_STAND_RETARGET": '"client172612006_kept_within_reach_plus_1000"',
+            "hide.RING_ON_RISE": '"client172612006_past_half_way_down"',
+            "status.RAGE_GHOST_LAPSE": '"client172612006_body_reached"',
+            "combat.SIEGE_NEAR_START": '"client172612006_past_target"',
             "status.HIT_STUN_PRESS_START": '"client172612006_before_the_hold"',
             "combat.SPIN_GUARD_START": '"client172612006_on_pick"',
             "spells.REROLL_HIDE_WINDOW": '"client172612006_hit_through_log_tick"',
@@ -129,7 +134,7 @@ def test_an_unknown_client_names_the_20261207_key(bad):
                                              ("17.456-20261207", "cards-172612006-20261207.3")])
 def test_a_battle_builds_and_plays_under_each_17456_setup_with_its_measured_arms(name, table):
     over = royalesim.client_arms(name)
-    assert len(MEASURED) == 67
+    assert len(MEASURED) == 72
     assert all(over.get(k) == v for k, v in MEASURED.items())
     b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over)
     assert b.card_table() == table

@@ -393,7 +393,7 @@ def test_every_evolution_of_the_table_loads(over, file_name, embedded, count):
     b.reset(9, [deck, deck], 0, 100, [10000, 10000], None, [], forms=[[1, 0, 0, 0, 0, 0, 0, 0], []])
 
 
-#: The arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69 and 0.1.71 to 0.1.75);
+#: The arms measured on client 17.456 that both of its setups run (RoyaleSim 0.1.69 and 0.1.71 to 0.1.76);
 #: tests/test_client_arms.py pins them one by one.
 MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "combat.LOST_TARGET_SHOT": "client172612006_kept_point",
@@ -459,6 +459,11 @@ MEASURED_17456 = {k: json.dumps(v) for k, v in {
     "knockback.DEATH_SLIDE_KNOCK": "client172612006_slide_count_kept",
     "collision.SELF_PULL_BODY": "client172612006_pushes",
     "pathfinding.HELD_PRESS_ROUTE": "client172612006_replanned_goal_dropped",
+    "charge.RAM_RECOIL_RUN_UP": "client172612006_recoil_steps_count",
+    "combat.DASH_STAND_RETARGET": "client172612006_kept_within_reach_plus_1000",
+    "hide.RING_ON_RISE": "client172612006_past_half_way_down",
+    "status.RAGE_GHOST_LAPSE": "client172612006_body_reached",
+    "combat.SIEGE_NEAR_START": "client172612006_past_target",
     "status.HIT_STUN_PRESS_START": "client172612006_before_the_hold",
     "combat.SPIN_GUARD_START": "client172612006_on_pick",
     "spells.REROLL_HIDE_WINDOW": "client172612006_hit_through_log_tick",

@@ -2721,6 +2721,18 @@ pub struct Calib {
     /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `NoBody`, what a battle saved before it ran.
     #[serde(default = "self_pull_body_default")]
     pub self_pull_body: SelfPullBody,
+    /// charge.RAM_RECOIL_RUN_UP (whether an Evo Battle Ram's own recoil builds its run-up, `charge_pass`). Added after
+    /// SNAPSHOT_FORMAT 20; the default is the old arm, `Held`, what a battle saved before it ran.
+    #[serde(default = "ram_recoil_run_up_default")]
+    pub ram_recoil_run_up: RamRecoilRunUp,
+    /// hide.RING_ON_RISE (which rises of an Evo Tesla make its ring, `hide_pass`). Added after SNAPSHOT_FORMAT 20; the default
+    /// is the old arm, `EveryRise`, what a battle saved before it ran.
+    #[serde(default = "ring_on_rise_default")]
+    pub ring_on_rise: RingOnRise,
+    /// combat.SIEGE_NEAR_START (where a Hero Bowler's near siege shell starts, combat.rs `fire`). Added after SNAPSHOT_FORMAT 20;
+    /// the default is the old arm, `ClampedToTarget`, what a battle saved before it ran.
+    #[serde(default = "siege_near_start_default")]
+    pub siege_near_start: SiegeNearStart,
     /// combat.CAGE_CAPTIVE_DRAG (how an Evo Goblin Cage moves its captive, `cage_pass`). Added after SNAPSHOT_FORMAT 20;
     /// the default is the old arm, what a battle saved before it ran.
     #[serde(default = "cage_captive_drag_default")]
@@ -3745,6 +3757,7 @@ impl Calib {
         keep(&mut self.mirror_stagger, MirrorStagger::Client16635None, MirrorStagger::AsPlayed);
         keep(&mut self.ghost_pair_hide, GhostPairHide::Client16635IdlePlusOne, GhostPairHide::IdleFromBirth);
         keep(&mut self.rage_ghost_lapse, RageGhostLapse::Client16635SixTicks, RageGhostLapse::FiveTicks);
+        keep(&mut self.rage_ghost_lapse, RageGhostLapse::Client172612006BodyReached, RageGhostLapse::FiveTicks);
         keep(&mut self.wind_box, WindBox::Client16635StrictRound, WindBox::InclusiveSquare);
     }
 
@@ -4964,6 +4977,15 @@ fn death_slide_knock_default() -> DeathSlideKnock {
 }
 fn self_pull_body_default() -> SelfPullBody {
     SelfPullBody::NoBody
+}
+fn ram_recoil_run_up_default() -> RamRecoilRunUp {
+    RamRecoilRunUp::Held
+}
+fn ring_on_rise_default() -> RingOnRise {
+    RingOnRise::EveryRise
+}
+fn siege_near_start_default() -> SiegeNearStart {
+    SiegeNearStart::ClampedToTarget
 }
 
 fn cage_captive_drag_default() -> CageCaptiveDrag {
@@ -6715,6 +6737,42 @@ calib_enum!(
         /// last the push's speed goes to 0 and the slide ends, so the next tick is the ladder's back-step and route drop.
         /// The slide's own aim is dropped and it never starts again.
         Client172612006SlideCountKept = "client172612006_slide_count_kept",
+    }
+);
+calib_enum!(
+    /// charge.RAM_RECOIL_RUN_UP -- what an Evo Battle Ram's own recoil does to its run-up (state.rs `charge_pass`,
+    /// `ram_recoil_walks`).
+    RamRecoilRunUp {
+        /// The engine's: every tick of the recoil leaves the run-up and the charge as they were.
+        Held = "held",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.76; 3 of 3 rams that hit uncharged): a recoil step made while
+        /// the ram is out of its attack adds step x 1000 / ChargeRange to the run-up, as a walking step does, and can complete
+        /// the charge. Its hit's own tick, and the wait after a hit that killed its target, are its attack: their steps add
+        /// nothing. The recoil's standing tick and its step back neither add nor clear, and nothing in it clears a charge.
+        Client172612006RecoilStepsCount = "client172612006_recoil_steps_count",
+    }
+);
+calib_enum!(
+    /// hide.RING_ON_RISE -- which of an Evo Tesla's rises make its ring (state.rs `hide_pass`, target.rs `rises_past_half`).
+    RingOnRise {
+        /// The engine's: every rise from under ground, however short its stay there.
+        EveryRise = "every_rise",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.76; 17 of 17 rises): a rise from fully under, or from past
+        /// half way down: its hide count with this tick's step, twice over, past HideTimeMs. That is 8 ticks under or more
+        /// at HideTimeMs 800; 7 or fewer make none. The ring of its creation is not this key's.
+        Client172612006PastHalfWayDown = "client172612006_past_half_way_down",
+    }
+);
+calib_enum!(
+    /// combat.SIEGE_NEAR_START -- where the shell of a Hero Bowler's near siege entry starts when its target stands nearer than
+    /// the entry's CustomProjectileStartRadius (combat.rs `fire`, `launch_point`).
+    SiegeNearStart {
+        /// The engine's: on the target, never past it.
+        ClampedToTarget = "clamped_to_target",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.76; 16 of 16 near shells first seen 1,999 to 2,000 out, 3 of
+        /// them past the target): the whole radius out along the aim, past a nearer target, and it flies back to it. Runs on
+        /// combat.LAUNCH_PAST_TARGET = client15535_homing_unclamped, as a homing shot's start does.
+        Client172612006PastTarget = "client172612006_past_target",
     }
 );
 calib_enum!(
@@ -14290,6 +14348,10 @@ calib_enum!(
         /// Client 16.635 (5 of 5 recorded ghosts out of the Rage): + 6 ticks, one tick later. On the tables of clients before 16.635 it plays as
         /// five_ticks.
         Client16635SixTicks = "client16635_six_ticks",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.76; 6 of 6 ghosts): a pulse reaches the ghost's body, not its centre
+        /// alone (the Rage's radius + the ghost's own, the edge taken), and holds it the Rage's BuffTime with no tick more. On the tables
+        /// of clients before 16.635 it plays as five_ticks.
+        Client172612006BodyReached = "client172612006_body_reached",
     }
 );
 calib_enum!(
@@ -14948,6 +15010,10 @@ calib_enum!(
     DashStandRetarget {
         /// Client 16.402: a live new target takes over the dash target and the stand runs on to its mark.
         Client16402KeptToMark = "client16402_kept_to_mark",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.76): client16402_kept_to_mark, for a new target within
+        /// DashMaxRange + 1000 + the target's own radius (the edge taken). A new target farther off is dropped on the tick it is
+        /// taken, and the stand ends with it (`phase_target_with`); the next tick takes a target with no stand running.
+        Client172612006KeptWithinReachPlus1000 = "client172612006_kept_within_reach_plus_1000",
     }
 );
 calib_enum!(
@@ -17067,6 +17133,9 @@ impl Calib {
             dash_stand_knock: pick(&v, &["combat", "DASH_STAND_KNOCK", "value"], DashStandKnock::from_calibration_name)?,
             death_slide_knock: pick(&v, &["knockback", "DEATH_SLIDE_KNOCK", "value"], DeathSlideKnock::from_calibration_name)?,
             self_pull_body: pick(&v, &["collision", "SELF_PULL_BODY", "value"], SelfPullBody::from_calibration_name)?,
+            ram_recoil_run_up: pick(&v, &["charge", "RAM_RECOIL_RUN_UP", "value"], RamRecoilRunUp::from_calibration_name)?,
+            ring_on_rise: pick(&v, &["hide", "RING_ON_RISE", "value"], RingOnRise::from_calibration_name)?,
+            siege_near_start: pick(&v, &["combat", "SIEGE_NEAR_START", "value"], SiegeNearStart::from_calibration_name)?,
             cage_captive_drag: pick(&v, &["combat", "CAGE_CAPTIVE_DRAG", "value"], CageCaptiveDrag::from_calibration_name)?,
             cage_strike_clock: pick(&v, &["combat", "CAGE_STRIKE_CLOCK", "value"], CageStrikeClock::from_calibration_name)?,
             level_set_heal_order: pick(&v, &["status", "LEVEL_SET_HEAL_ORDER", "value"], LevelSetHealOrder::from_calibration_name)?,
@@ -17976,6 +18045,10 @@ pub struct RamState {
     pub armed_at: Option<u32>,
     pub struck: Vec<EntityId>,
     pub recoil: bool,
+    /// charge.RAM_RECOIL_RUN_UP = client172612006_recoil_steps_count: the tick of the hit that threw it back and what it hit,
+    /// while the ram may still be in that attack (`ram_recoil_walks`); None under the old arm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recoil_hit: Option<(u32, EntityId)>,
 }
 
 /// AN UPPERCUT UNDER WAY (card.rs `UppercutDef`, `uppercut_pass`): its target, the hit's tick, the push, and the root's
@@ -20869,6 +20942,11 @@ const IDLE_GUARD_ATTACKING: u32 = 1;
 /// On, its countdown loaded by an attack left without a hit: the next attack takes it off on its first tick.
 const IDLE_GUARD_LOADED: u32 = 2;
 
+/// combat.DASH_STAND_RETARGET = client172612006_kept_within_reach_plus_1000: how far past its dash's reach (DashMaxRange + the
+/// target's radius) a dasher's stand keeps a new target, subtiles (1000 native, the reference engine's margin; measured on
+/// client 17.456 between 7,400 and 8,447 off).
+const DASH_STAND_RETARGET_MARGIN: i32 = 1000 * crate::fixed::SUBTILE_PER_MILLITILE;
+
 /// DOES A LOST TARGET LEAVE UNIT `i` A POST-KILL WAIT TO SERVE, whatever else it does on that tick: a row that hits again and
 /// keeps no finish of its own (combat.POST_KILL_RETARGET_WAIT's (a) and (d))? `phase_target_with` asks the rest.
 fn serves_kill_wait(calib: &Calib, cards: &CardDb, e: &Entities, i: usize) -> bool {
@@ -22246,7 +22324,7 @@ impl BattleState {
         }
         // An Evo Battle Ram starts uncharged: its push switches on with its first charge (`ram_pass`).
         if evo.ram.is_some() {
-            self.evo.rams.push(RamState { id, armed_at: None, struck: Vec::new(), recoil: false });
+            self.evo.rams.push(RamState { id, armed_at: None, struck: Vec::new(), recoil: false, recoil_hit: None });
         }
         // AN EVO SKELETON ARMY'S SOLDIER OR GENERAL joins its play's group, the one this phase gave its side. A copy's
         // Spectral (`scenario_spawn_copy`; a play makes none, a soldier's death does, `army_spectrals`) joins it as a
@@ -23003,6 +23081,22 @@ impl BattleState {
         }
     }
 
+    /// charge.RAM_RECOIL_RUN_UP = client172612006_recoil_steps_count: is unit `i`, an Evo Battle Ram on its own recoil, out of
+    /// its attack on this tick, so that the recoil's step is run-up? Not on its hit's own tick, and not in the wait after a
+    /// hit that killed its target: the hit + 1 to + 5, combat.POST_KILL_RETARGET_WAIT's ticks. The engine's recoil ends its
+    /// attack on the hit's tick (`attack_recoil`), so the client's wait is counted here from the hit (`RamState::recoil_hit`).
+    /// Measured on client 17.456 (recorded battles, RoyaleSim 0.1.76): two rams whose target outlived the hit were in their
+    /// attack on the hit's tick alone; one that broke its target was through the hit + 5, and walked 31 ticks at 60 after its
+    /// recoil: 11 walking steps before the hit (2,200), the recoil's steps from the hit + 6 (1,748) and 31 x 200.
+    fn ram_recoil_walks(&self, i: usize) -> bool {
+        let id = self.ents.id_of(i);
+        let Some(r) = self.evo.rams.iter().find(|r| r.id == id && r.recoil) else { return false };
+        let Some((at, struck)) = r.recoil_hit else { return true };
+        let wait = self.cfg.calib.post_kill_wait_ticks.max(1) as u32;
+        let waits = !self.ents.is_alive(struck) && serves_kill_wait(&self.cfg.calib, &self.cfg.cards, &self.ents, i) && self.tick < at + wait;
+        self.tick > at && !waits
+    }
+
     fn ram_pass(&mut self) {
         use crate::fixed::SUBTILE_PER_MILLITILE as K;
         let mut rams = std::mem::take(&mut self.evo.rams);
@@ -23014,6 +23108,14 @@ impl BattleState {
             let Some(ram) = self.cfg.cards.get(self.ents.card[a]).evo.as_ref().and_then(|v| v.ram) else { continue };
             if r.recoil && !self.ents.push_active[a] {
                 r.recoil = false;
+            }
+            // charge.RAM_RECOIL_RUN_UP: the ram is out of its attack once the recoil or the wait after the kill is over, and
+            // from the tick after a hit its target outlived.
+            if let Some((at, struck)) = r.recoil_hit {
+                let wait = self.cfg.calib.post_kill_wait_ticks.max(1) as u32;
+                if !r.recoil || (self.tick > at && self.ents.is_alive(struck)) || self.tick + 1 >= at + wait {
+                    r.recoil_hit = None;
+                }
             }
             if !self.ents.charged[a] {
                 r.armed_at = None;
@@ -28766,13 +28868,37 @@ impl BattleState {
         for (i, st, ms) in next {
             // THE EVO TESLA'S RING ON COMING UP (card.rs `RingDef`): made on its surfacing tick, first grown on the next.
             #[cfg(not(clash_plant = "ring_never"))]
-            if self.ents.hide[i] == HideState::Hidden && st != HideState::Hidden && self.cfg.cards.get(self.ents.card[i]).evo.as_ref().is_some_and(|v| v.ring.is_some()) {
+            if self.ents.hide[i] == HideState::Hidden
+                && st != HideState::Hidden
+                && self.cfg.cards.get(self.ents.card[i]).evo.as_ref().is_some_and(|v| v.ring.is_some())
+                && self.rise_makes_ring(i)
+            {
                 let (id, team, card, level, at) = (self.ents.id_of(i), self.ents.team[i], self.ents.card[i], self.ents.level[i], self.ents.pos[i]);
                 self.evo.rings.push(RingRun { id, team, card, level, at, made: self.tick, taken: Vec::new() });
             }
             self.ents.hide[i] = st;
             self.ents.hide_ms[i] = ms;
         }
+    }
+
+    /// hide.RING_ON_RISE: does an Evo Tesla's rise on this tick make its ring? Always under every_rise. Under
+    /// client172612006_past_half_way_down only from fully under or past half way down (target.rs `rises_past_half`), read on its
+    /// hide count after this tick's visit, which still took it as under: 50 ms a tick from the tick after it went under, so
+    /// a building under for n ticks (its first tick under and the n - 1 after it) rises on a count of 50 n.
+    fn rise_makes_ring(&self, i: usize) -> bool {
+        #[cfg(not(clash_plant = "ring_on_every_rise"))]
+        let every = self.cfg.calib.ring_on_rise == RingOnRise::EveryRise;
+        #[cfg(clash_plant = "ring_on_every_rise")]
+        let every = true; // PLANT (regression): the new arm's ring comes on every rise, as before.
+        if every {
+            return true;
+        }
+        let Some(h) = self.hides(i) else { return true };
+        let step = match self.stomp_advance(i) {
+            s if s > 0 => s,
+            _ => self.cfg.calib.tick_ms,
+        };
+        target::rises_past_half(self.ents.hide_ctr_ms.get(i).copied().unwrap_or(0), step, h.hide_time_ms)
     }
 
     fn phase_target(&mut self) {
@@ -29389,6 +29515,37 @@ impl BattleState {
             // for L + 1 .. L + 5, its attack timer zeroed on L + 5, and takes this phase's decision
             // on L + 6. The hold keeps it out of the walk (the Path phase holds a waiting unit like
             // an attacking one) and freezes its timers (phase_attack).
+            // combat.DASH_STAND_RETARGET = client172612006_kept_within_reach_plus_1000: a dasher whose stand runs (a paused one too,
+            // once nothing holds the unit) and whose new target stands past DashMaxRange + 1000 + that target's radius drops it
+            // and ends the stand; the next tick's decision runs with no stand. Measured on client 17.456 (recorded battles,
+            // RoyaleSim 0.1.76): a Bandit whose Evo Firecracker recoiled out of her sight in her stand had no target on that tick
+            // and walked, the King's tower 8,447 off, where the engine kept the stand and dashed at it; stands went on for
+            // troops 6,810 to 6,873 off and a princess tower 7,400 off. A target the stand already has is not tested.
+            // PLANT (regression) dash_far_retarget_kept: the new arm keeps the stand for a target at any distance.
+            #[allow(unused_mut)]
+            let mut d = d;
+            #[cfg(not(clash_plant = "dash_far_retarget_kept"))]
+            if calib.dash_stand_retarget == DashStandRetarget::Client172612006KeptWithinReachPlus1000 {
+                let paused = e.dash_state[i] == DashState::None && e.dash_paused.get(i) == Some(&true) && e.stun_ms[i] <= 0;
+                if let (true, Some(dash), Some(t)) = (
+                    paused || e.dash_state[i] == DashState::Standing,
+                    cards.get(e.card[i]).dash,
+                    d.target.filter(|t| e.is_alive(*t) && e.dash_target[i] != Some(*t)),
+                ) {
+                    let ti = t.index as usize;
+                    let reach = (dash.max_range + DASH_STAND_RETARGET_MARGIN + e.radius[ti]) as i64;
+                    if e.pos[i].dist2(e.pos[ti]) > reach * reach {
+                        d.target = None;
+                        e.dash_state[i] = DashState::None;
+                        if let Some(ms) = e.dash_stand_ms.get_mut(i) {
+                            *ms = 0;
+                        }
+                        if let Some(p) = e.dash_paused.get_mut(i) {
+                            *p = false;
+                        }
+                    }
+                }
+            }
             // combat.DASH_KILL_RETARGET = client16402_after_the_dash: a timed dasher (DashConstantTime: the Mega Knight) in its
             // dash with no live target takes none until its dash is over (dash_state is cleared in E's move pass, after this
             // phase). Measured on client 16.402 (parity r80, live13): 112 of 113 Mega Knight dash kills took the next target on
@@ -39079,7 +39236,11 @@ impl BattleState {
                     // switches inside a stand dashed on schedule; the engine walked off in 6 of 6.
                     // PLANT (regression) dash_stand_switch_cancels: the new arm still ends the stand on a switch.
                     #[cfg(not(clash_plant = "dash_stand_switch_cancels"))]
-                    let keep_stand = calib.dash_stand_retarget == DashStandRetarget::Client16402KeptToMark;
+                    // client172612006_kept_within_reach_plus_1000 keeps it too: the Target phase ended it already for a target too far.
+                    let keep_stand = matches!(
+                        calib.dash_stand_retarget,
+                        DashStandRetarget::Client16402KeptToMark | DashStandRetarget::Client172612006KeptWithinReachPlus1000
+                    );
                     #[cfg(clash_plant = "dash_stand_switch_cancels")]
                     let keep_stand = false;
                     let live = |t: Option<EntityId>| t.filter(|t| e.is_alive(*t));
@@ -40648,23 +40809,30 @@ impl BattleState {
                     }
                     let l = self.scratch.walk_step.get(i).copied().unwrap_or(0);
                     let state1 = e.deploy_ms[i] == 0 && e.stun_ms[i] == 0;
+                    // the tail's own unit under the client16402 accumulator; the
+                    // displacement foils count the ladder's requested step in
+                    // THEIR unit (subtiles of walk, or a tick of moving), so a
+                    // ladder tick reads to them as a walk of that length
+                    let step_gain = |l: i32| match c.charge_accumulator {
+                        ChargeAccumulator::Client16402ProgressPermille => move16402::tdiv(l.saturating_mul(1000), ch.range_raw.max(1)),
+                        ChargeAccumulator::TimeMoving => c.tick_ms,
+                        ChargeAccumulator::WalkDeltaLength | ChargeAccumulator::WalkDeltaTowardTarget | ChargeAccumulator::NetMoveLength => l.saturating_mul(K),
+                    };
                     // KeepChargingAfterAttack (card.rs `RamDef`): an Evo Battle Ram's own recoil clears nothing.
                     #[cfg(not(clash_plant = "ram_recoil_clears_charge"))]
                     if self.evo.ram_recoiling(e.id_of(i)) {
+                        // charge.RAM_RECOIL_RUN_UP = client172612006_recoil_steps_count: its steps made out of its attack are
+                        // run-up; the standing tick and the step back are neither added nor cleared.
+                        // PLANT (regression) ram_recoil_run_up_held: the new arm still holds the run-up through the recoil.
+                        #[cfg(not(clash_plant = "ram_recoil_run_up_held"))]
+                        if c.ram_recoil_run_up == RamRecoilRunUp::Client172612006RecoilStepsCount && l > 0 && state1 && !e.charged[i] && self.ram_recoil_walks(i) {
+                            due.push((i, step_gain(l), self.charge_need(i, ch)));
+                        }
                         continue;
                     }
                     if l > 0 && state1 {
                         if !e.charged[i] {
-                            // the tail's own unit under the client16402 accumulator; the
-                            // displacement foils count the ladder's requested step in
-                            // THEIR unit (subtiles of walk, or a tick of moving), so a
-                            // ladder tick reads to them as a walk of that length
-                            let gain = match c.charge_accumulator {
-                                ChargeAccumulator::Client16402ProgressPermille => move16402::tdiv(l.saturating_mul(1000), ch.range_raw.max(1)),
-                                ChargeAccumulator::TimeMoving => c.tick_ms,
-                                ChargeAccumulator::WalkDeltaLength | ChargeAccumulator::WalkDeltaTowardTarget | ChargeAccumulator::NetMoveLength => l.saturating_mul(K),
-                            };
-                            due.push((i, gain, self.charge_need(i, ch)));
+                            due.push((i, step_gain(l), self.charge_need(i, ch)));
                         }
                     } else {
                         ladder_reset.push(i);
@@ -42435,6 +42603,9 @@ impl BattleState {
                     let (me, pushed) = (self.ents.id_of(i), self.ents.push_active[i]);
                     if let Some(r) = self.evo.rams.iter_mut().find(|r| r.id == me) {
                         r.recoil = pushed;
+                        // charge.RAM_RECOIL_RUN_UP: the hit whose attack the recoil's first steps are still in.
+                        let counts = self.cfg.calib.ram_recoil_run_up == RamRecoilRunUp::Client172612006RecoilStepsCount;
+                        r.recoil_hit = (counts && pushed).then_some((self.tick, t));
                     }
                 }
                 // combat.ATTACK_SELECT_MOMENT = at_swing_start: the hit ends this swing and starts the next, whose entry is
@@ -46144,8 +46315,9 @@ impl BattleState {
 
     /// THE EVO LUMBERJACKS' GHOSTS (card.rs `RageGhostDef`), at the end of Resolve on this tick's positions: every
     /// `pulse_ms` from its first frame, while its Rage lasts, a pulse reaches the ghost when its centre stands within
-    /// `radius` of the Rage's point; the ghost dies `life_ms` after its first frame, or at its last reached pulse +
-    /// `buff_time_ms` + RAGE_GHOST_LAPSE_EXTRA_TICKS, joining this Resolve's deaths (it takes no hit: NO_DAMAGE). A ghost
+    /// `radius` of the Rage's point (its body, under status.RAGE_GHOST_LAPSE = client172612006_body_reached); the ghost dies
+    /// `life_ms` after its first frame, or at its last reached pulse + `buff_time_ms` + that key's ticks, joining this Resolve's deaths
+    /// (it takes no hit: NO_DAMAGE). A ghost
     /// gone ends its run.
     fn rage_ghost_pass(&mut self) {
         let tick_ms = self.cfg.calib.tick_ms.max(1) as u32;
@@ -46163,14 +46335,28 @@ impl BattleState {
             let appear = r.made + crate::card::RAGE_GHOST_APPEAR_TICKS;
             let age = self.tick.saturating_sub(appear);
             let pulse = (rg.pulse_ms as u32 / tick_ms).max(1);
-            let reach = rg.radius as i64;
+            // status.RAGE_GHOST_LAPSE = client172612006_body_reached: the pulse reaches the ghost's body, and its hold is the Rage's
+            // BuffTime alone. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.76; 6 of 6 ghosts): one read 2,945 from the
+            // point at its pulse of age 48 and 3,611 at 54 was gone on 68, one read 3,488 at 72 was gone on 92; no hold fits both with
+            // the centre's reach of 3000. PLANT (regression) ghost_centre_reached: the new arm keeps client16635_six_ticks's reach and hold.
+            #[cfg(not(clash_plant = "ghost_centre_reached"))]
+            let body = self.cfg.calib.rage_ghost_lapse == RageGhostLapse::Client172612006BodyReached;
+            #[cfg(clash_plant = "ghost_centre_reached")]
+            let body = false;
+            let reach = rg.radius as i64 + if body { self.ents.radius[g.index as usize] as i64 } else { 0 };
             if age % pulse == 0 && age < rg.area_ms as u32 / tick_ms && self.ents.pos[g.index as usize].dist2(r.pos) <= reach * reach {
                 r.last_in = self.tick;
             }
             // status.RAGE_GHOST_LAPSE = client16635_six_ticks: a tick more (client 16.635: 5 of 5 ghosts out of the Rage).
             // PLANT (regression) ghost_lapses_early: the new arm's ghost still goes on + 5.
-            let extra = if self.cfg.calib.rage_ghost_lapse == RageGhostLapse::Client16635SixTicks && cfg!(not(clash_plant = "ghost_lapses_early")) { 1 } else { 0 };
-            let lapse = r.last_in + rg.buff_time_ms as u32 / tick_ms + crate::card::RAGE_GHOST_LAPSE_EXTRA_TICKS + extra;
+            let extra = if body {
+                0
+            } else if self.cfg.calib.rage_ghost_lapse != RageGhostLapse::FiveTicks && cfg!(not(clash_plant = "ghost_lapses_early")) {
+                crate::card::RAGE_GHOST_LAPSE_EXTRA_TICKS + 1
+            } else {
+                crate::card::RAGE_GHOST_LAPSE_EXTRA_TICKS
+            };
+            let lapse = r.last_in + rg.buff_time_ms as u32 / tick_ms + extra;
             #[cfg(not(clash_plant = "rage_ghost_never_killed"))]
             if age >= rg.life_ms as u32 / tick_ms || self.tick >= lapse {
                 if !self.death_queue.contains(&g) {
@@ -54806,6 +54992,12 @@ impl BattleState {
                         h.id(*s);
                     }
                     h.u32(u32::from(r.recoil));
+                    // charge.RAM_RECOIL_RUN_UP's new arm alone sets it.
+                    if let Some((at, struck)) = r.recoil_hit {
+                        h.u32(0x5243_4831);
+                        h.u32(at);
+                        h.id(struck);
+                    }
                 }
                 h.u32(b.rages.len() as u32);
                 for (id, n) in &b.rages {
@@ -56656,6 +56848,19 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 ///    no new field and no new state (the candidate plans in `held_moves` and the move pass from saved state alone).
 /// 20, unchanged, collision.SELF_PULL_BODY (RoyaleSim 0.1.75): Calib gained self_pull_body (serde default the old arm, no_body), no
 ///    new state (the new arm reads Entities::hooked_by and special_on). migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, charge.RAM_RECOIL_RUN_UP (RoyaleSim 0.1.76): Calib gained ram_recoil_run_up (serde default the old arm, held)
+///    and RamState gained recoil_hit (serde default None, skipped when None, set only under the new arm, hashed only when
+///    set), so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, hide.RING_ON_RISE (RoyaleSim 0.1.76): Calib gained ring_on_rise (serde default the old arm, every_rise), no new
+///    state (the new arm reads Entities::hide_ctr_ms, saved and hashed already). migrate_v3 runs a migrated battle at the
+///    old arm.
+/// 20, unchanged, combat.SIEGE_NEAR_START (RoyaleSim 0.1.76): Calib gained siege_near_start (serde default the old arm,
+///    clamped_to_target), no new state. migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.DASH_STAND_RETARGET (RoyaleSim 0.1.76): DashStandRetarget gained
+///    client172612006_kept_within_reach_plus_1000, no new field and no new state (the new arm ends a stand by the fields that
+///    hold it).
+/// 20, unchanged, status.RAGE_GHOST_LAPSE (RoyaleSim 0.1.76): RageGhostLapse gained client172612006_body_reached, no new field and
+///    no new state (the new arm writes RageGhostRun::last_in, saved and hashed already).
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.74): SpinDeadTargetStep gained client172612006_stands_a_tick, no new
 ///    field and no new state (the new arm reads `Scratch::targets_before` and writes `Scratch::spin_coasts`, the tick's own).
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.75): SpinDeadTargetStep gained client172612006_route_kept (the new
@@ -58147,6 +58352,12 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("death_slide_knock".into(), serde_json::to_value(death_slide_knock_default()).map_err(|e| e.to_string())?);
     // collision.SELF_PULL_BODY: a format-3 battle ran its old arm.
     sh.insert("self_pull_body".into(), serde_json::to_value(self_pull_body_default()).map_err(|e| e.to_string())?);
+    // charge.RAM_RECOIL_RUN_UP: a format-3 battle ran its old arm.
+    sh.insert("ram_recoil_run_up".into(), serde_json::to_value(ram_recoil_run_up_default()).map_err(|e| e.to_string())?);
+    // hide.RING_ON_RISE: a format-3 battle ran its old arm.
+    sh.insert("ring_on_rise".into(), serde_json::to_value(ring_on_rise_default()).map_err(|e| e.to_string())?);
+    // combat.SIEGE_NEAR_START: a format-3 battle ran its old arm.
+    sh.insert("siege_near_start".into(), serde_json::to_value(siege_near_start_default()).map_err(|e| e.to_string())?);
     // combat.CAGE_CAPTIVE_DRAG: a format-3 battle ran its old arm.
     sh.insert("cage_captive_drag".into(), serde_json::to_value(CageCaptiveDrag::PinnedFittedShares).map_err(|e| e.to_string())?);
     sh.insert("cage_strike_clock".into(), serde_json::to_value(cage_strike_clock_default()).map_err(|e| e.to_string())?);

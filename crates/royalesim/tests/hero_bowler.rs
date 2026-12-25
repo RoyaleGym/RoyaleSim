@@ -12,7 +12,12 @@
 //! (`its_first_shell_comes_on_the_press_plus_60_under_client15535_two_tick_hold` red), siege_end_on_buff_end
 //! (`under_client16635_after_attack_the_hero_walks_a_tick_after_its_siege_buff` red), siege_crown_from_hero_row
 //! (`its_siege_shells_take_half_their_damage_off_a_crown_tower` red), siege_entry_kept
-//! (`a_swing_begun_on_a_near_knight_shoots_the_tower_from_the_far_entry` red).
+//! (`a_swing_begun_on_a_near_knight_shoots_the_tower_from_the_far_entry` red), siege_near_shell_clamped
+//! (`a_near_shell_starts_past_a_nearer_target_and_lands_a_tick_later` red).
+//!
+//! combat.SIEGE_NEAR_START = client172612006_past_target (client 17.456, 16 of 16 recorded near shells): the near shell starts
+//! its whole 2000 out, past a nearer target, and flies back 400 a tick: at a target 1,278 off it lands 2 ticks after its
+//! launch, 1 under clamped_to_target.
 //!
 //! combat.SIEGE_ENTRY_PICK = client172612006_again_on_new_target (client 17.456, one recorded siege): a swing begun on a
 //! Knight in the near range whose Knight dies passes to the princess tower 11,704 off and shoots from the far entry, 29 ticks
@@ -30,7 +35,7 @@ mod common;
 use common::*;
 use royalesim::card::FORM_HERO;
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, SiegeEndTick, SiegeEntryPick, SiegeResetHold};
+use royalesim::state::{BattleConfig, BattleState, Calib, SiegeEndTick, SiegeEntryPick, SiegeNearStart, SiegeResetHold};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -478,5 +483,56 @@ fn its_siege_shells_take_half_their_damage_off_a_crown_tower() {
             assert!(drops.len() >= 2, "{table:?} level {level}: vacuous, {} shells landed on the tower", drops.len());
             assert!(drops.iter().all(|d| *d == half), "{table:?} level {level}: every shell takes {half} of its {full} off the tower: {drops:?}");
         }
+    }
+}
+
+/// The hero's second siege shell at a red Knight held `off` ahead of him, under combat.SIEGE_NEAR_START = `arm`: how far out
+/// it is first seen and the ticks from its launch to its hit.
+fn near_shell(arm: SiegeNearStart, off: i32) -> (i64, u32) {
+    let (mut s, hero, reds) = start_cfg(|c| c.calib.siege_near_start = arm, &[("Knight", (AT.0, AT.1 + off))]);
+    let conv = s.config().calib.projectile_speed_to_subtiles_per_tick;
+    let shells = |s: &BattleState| s.projectiles().iter().filter(|q| q.firer == Some(hero) && q.speed == 400 * conv).map(|q| q.pos).collect::<Vec<_>>();
+    let top = s.entity(hero).expect("the hero").max_hp;
+    s.press_ability_button(Team::Blue, 0).expect("the press");
+    let (mut launches, mut hits): (Vec<(u32, i64)>, Vec<u32>) = (Vec::new(), Vec::new());
+    let mut known = 0;
+    for _ in 0..140 {
+        hold(&mut s, &reds);
+        assert!(s.debug_set_pos(hero, n(AT.0, AT.1)) && s.debug_set_hp(hero, top));
+        s.tick();
+        let now = s.tick_count() - 1;
+        let at = s.entity(hero).expect("the hero").pos;
+        let m = shells(&s);
+        for p in m.iter().skip(known) {
+            launches.push((now, dist(*p, at)));
+        }
+        known = m.len();
+        let k = s.entity(reds[0].0).expect("the Knight, topped up");
+        if k.max_hp - k.hp >= 384 {
+            hits.push(now);
+        }
+    }
+    assert!(launches.len() >= 2, "the scene drifted: two shells: {launches:?}");
+    let (t, out) = launches[1];
+    let hit = hits.iter().find(|h| **h > t).unwrap_or_else(|| panic!("no hit after the launch on {t}: {hits:?}"));
+    (out, hit - t)
+}
+
+/// combat.SIEGE_NEAR_START. Plant: siege_near_shell_clamped.
+#[test]
+fn a_near_shell_starts_past_a_nearer_target_and_lands_a_tick_later() {
+    let (new, old) = (SiegeNearStart::Client172612006PastTarget, SiegeNearStart::ClampedToTarget);
+    let (out, flight) = near_shell(new, 1278);
+    assert!((out - 2000).abs() <= 2, "the whole 2000 out, past the Knight: {out}");
+    assert_eq!(flight, 2, "722 back at 400 a tick");
+    let (out, flight) = near_shell(old, 1278);
+    assert!((out - 1278).abs() <= 2, "clamped_to_target: on the Knight: {out}");
+    assert_eq!(flight, 1, "clamped_to_target");
+    // 1,700 off, 300 back: the same tick under both.
+    assert_eq!((near_shell(new, 1700).1, near_shell(old, 1700).1), (1, 1), "1,600 off or more");
+    assert_eq!(SiegeNearStart::from_calibration_name("client172612006_past_target"), Some(new));
+    assert_eq!(Calib::shipped().siege_near_start, old);
+    for c in [calib_17456(), calib_17456_20261207()] {
+        assert_eq!(c.siege_near_start, new);
     }
 }

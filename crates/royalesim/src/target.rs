@@ -566,6 +566,16 @@ pub fn hide_counter_visit(counter: i32, attacking: bool, step: i32, hide_ms: i32
     0
 }
 
+/// hide.RING_ON_RISE = client172612006_past_half_way_down: does a hiding building that turns back up at hide count `counter`
+/// (`hide_counter_visit`; 0 up, `hide_ms` fully under) come up from fully under, or from past half way down: `counter` and this
+/// tick's `step`, twice over, past `hide_ms`? A count past `hide_ms` is a building still coming up, which makes no new ring.
+/// The reference engine's rule for the action of coming up. At `hide_ms` 800 and 50 a tick: a count of 400 (8 ticks under)
+/// does, 350 (7) does not. Measured on client 17.456: 12 of 12 rises after 8 to 266 ticks under made an Evo Tesla's ring, none
+/// of 5 after 1 or 7.
+pub fn rises_past_half(counter: i32, step: i32, hide_ms: i32) -> bool {
+    counter == hide_ms || (counter >= 1 && counter < hide_ms && 2 * (counter + step) > hide_ms)
+}
+
 /// `hide_counter_visit` going down: the count stops at the hide time.
 fn hide_counter_going_down(stored: i32, next: i32, period: i32, hide_ms: i32) -> i32 {
     if next < hide_ms || stored > hide_ms {

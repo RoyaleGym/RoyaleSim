@@ -3,6 +3,33 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.76 (unreleased)
+
+- On both 17.456 tables an Evo Battle Ram's own recoil now builds its charge: each step it is thrown back out of its
+  attack counts as run-up, as a walking step does. A ram that hits a building not yet charged, after about 23 walking
+  steps or more, leaves the recoil charged, where it left with the run-up it had at the hit before. The count fits 3 of
+  3 such rams in the recorded 17.456 battles: two left the recoil charged, and one that had walked 11 steps charged 31
+  steps after it. Both 17.456 setups name the new key's arm `charge.RAM_RECOIL_RUN_UP =
+  "client172612006_recoil_steps_count"`; the ledger keeps `held`, so battles on the 16.635 table play as before.
+- On both 17.456 tables a dasher (a Bandit, a Boss Bandit, a Mega Knight) whose target changes during the wind-up now
+  drops a new one farther off than the dash's reach + 1,000 + that target's radius and ends the wind-up, as a Bandit did
+  in the recorded 17.456 battles, where it dashed at a King's tower 8,447 away before. Both 17.456 setups name the new
+  arm `combat.DASH_STAND_RETARGET = "client172612006_kept_within_reach_plus_1000"`; the ledger keeps
+  `client16402_kept_to_mark`, so battles on the 16.635 table play as before.
+- On both 17.456 tables an Evo Tesla now makes its ring only when it comes up from more than half way down, that is
+  after 8 ticks or more under ground, as 17 of 17 rises in the recorded 17.456 battles show, where every rise made one
+  before. Both 17.456 setups name the new key's arm `hide.RING_ON_RISE = "client172612006_past_half_way_down"`; the
+  ledger keeps `every_rise`, so battles on the 16.635 table play as before.
+- On both 17.456 tables the Rage an Evo Lumberjack leaves now reaches his ghost by the ghost's body, not its centre
+  alone, and the ghost goes 20 ticks after the last pulse that reached it, as 6 of 6 ghosts in the recorded 17.456
+  battles did, where it went 26 ticks after the last pulse that reached its centre before. Both 17.456 setups name the
+  new arm `status.RAGE_GHOST_LAPSE = "client172612006_body_reached"`; the ledger keeps `client16635_six_ticks`, so
+  battles on the 16.635 table play as before.
+- On both 17.456 tables a Hero Bowler's near siege shell now starts its whole 2,000 out along its aim, past a nearer
+  target, as 16 of 16 near shells in the recorded 17.456 battles did, so it lands a tick or two later on a target nearer
+  than 1,600; it started on such a target before. Both 17.456 setups name the new key's arm `combat.SIEGE_NEAR_START =
+  "client172612006_past_target"`; the ledger keeps `clamped_to_target`, so battles on the 16.635 table play as before.
+
 ## 0.1.75 (2026-12-24)
 
 - On both 17.456 tables a Hero Barbarian Barrel's re-rolled Barbarian now takes the hits that land on its log's tick,

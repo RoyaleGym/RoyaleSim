@@ -20,14 +20,19 @@
 //! evo_lumberjack`): ghost_lapses_early (`under_client16635_its_ghost_out_of_the_rage_goes_a_tick_later` red), rage_ghost_never,
 //! rage_ghost_never_killed, ghost_ignore_buffs_unread, ignored_buff_merges_by_value
 //! (`its_form_loads_on_the_16635_and_17456_tables_its_ghost_ignoring_the_rage_alone` and
-//! `on_the_17456_table_its_ghost_walks_at_its_own_speed_inside_his_rage` go red: the 17.456 form is refused).
+//! `on_the_17456_table_its_ghost_walks_at_its_own_speed_inside_his_rage` go red: the 17.456 form is refused),
+//! ghost_centre_reached (`on_the_17456_table_the_rage_reaches_its_ghosts_body_and_holds_it_20_ticks` and
+//! `on_the_17456_table_a_ghost_walking_out_goes_20_ticks_after_the_last_pulse_at_its_body` red).
+//!
+//! status.RAGE_GHOST_LAPSE = client172612006_body_reached (client 17.456, 6 of 6 recorded ghosts): a pulse reaches the ghost
+//! within the Rage's 3000 + its own radius (500), and the ghost is gone 20 ticks (the Rage's BuffTime) after the last one.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::card::{AbilityEffect, CardDb, FORM_EVOLUTION};
 use royalesim::fixed::{isqrt, Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{BattleConfig, BattleState, CardTable};
+use royalesim::state::{BattleConfig, BattleState, Calib, CardTable, RageGhostLapse};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -228,4 +233,95 @@ fn walks_at_its_own_speed(mut s: BattleState, knight: EntityId) {
     // NOT VACUOUS: the ghost walks inside the Rage for at least five ticks.
     assert!(inside.len() >= 5, "the scene drifted: the ghost took {} steps inside the Rage: {steps:?}", inside.len());
     assert!(steps.iter().all(|s| s.1 <= 125), "a ghost step past its own speed (the Rage landed on it): {steps:?}");
+}
+
+/// The ghost of a Lumberjack killed on the 17.456 table under `arm`, held `off` native aside of its first point from the tick
+/// after its first frame through the pulse of its age 18 (it deploys to age 19, so it does not move), then 6000 aside: the
+/// age of its last frame.
+fn last_age_held_aside(arm: RageGhostLapse, off: i32) -> u32 {
+    let mut cfg = config_17456();
+    cfg.calib.rage_ghost_lapse = arm;
+    let (mut s, knight, _) = killed_on(cfg, "RageBarbarian_EV1");
+    let mut first: Option<(u32, Vec2, EntityId)> = None;
+    let mut last = 0;
+    for _ in 0..150 {
+        assert!(s.debug_set_pos(knight, n(3500, 28000)));
+        let mut aside = None;
+        if let Some((t0, p, g)) = first {
+            let age = s.tick_count() - t0;
+            let by = if age <= 18 { off } else { 6000 };
+            let to = Vec2::new(p.x - by * K, p.y);
+            if s.debug_set_pos(g, to) && age <= 18 {
+                aside = Some(to);
+            }
+        }
+        s.tick();
+        let Some(g) = find_live(&s, Team::Blue, GHOST).first().map(|e| (e.id, e.pos, e.radius)) else {
+            if first.is_some() {
+                break;
+            }
+            continue;
+        };
+        let now = s.tick_count() - 1;
+        if let Some(to) = aside {
+            assert_eq!(g.1, to, "precondition: a deploying ghost stays where it is put");
+        }
+        let t0 = first.get_or_insert_with(|| {
+            assert_eq!(g.2, 500 * K, "precondition: the ghost's radius");
+            (now, g.1, g.0)
+        });
+        last = now - t0.0;
+    }
+    assert!(first.is_some(), "the scene drifted: no ghost");
+    last
+}
+
+/// status.RAGE_GHOST_LAPSE = client172612006_body_reached: at 3,490 the pulse of age 18 is its last, so its last frame is of age
+/// 37; at 3,510 the pulse of its first frame is, so 19. Under client16635_six_ticks the centre alone is reached: at 3,490 as
+/// at 3,510 the first frame's pulse is its last, and 26 ticks after it the ghost is gone. Plant: ghost_centre_reached.
+#[test]
+fn on_the_17456_table_the_rage_reaches_its_ghosts_body_and_holds_it_20_ticks() {
+    let new = RageGhostLapse::Client172612006BodyReached;
+    assert_eq!(last_age_held_aside(new, 3490), 18 + 19, "inside 3000 + 500");
+    assert_eq!(last_age_held_aside(new, 3510), 19, "outside 3000 + 500");
+    for off in [3490, 3510] {
+        assert_eq!(last_age_held_aside(RageGhostLapse::Client16635SixTicks, off), 25, "client16635_six_ticks, {off}");
+    }
+    assert_eq!(last_age_held_aside(RageGhostLapse::Client16635SixTicks, 2990), 18 + 25, "client16635_six_ticks: the centre inside 3000");
+}
+
+/// The same law on a ghost that walks out of the Rage, held on its first point 0 to 5 ticks past its deploy, so the pulses find
+/// it at other distances. On most walks both laws end it on the same tick (the pulse the centre misses is worth the 6 ticks
+/// client16635_six_ticks adds); they part when one pulse finds it inside 3000 and the next outside 3500, which the last assert
+/// asks of one walk or more. Plant: ghost_centre_reached.
+#[test]
+fn on_the_17456_table_a_ghost_walking_out_goes_20_ticks_after_the_last_pulse_at_its_body() {
+    let mut parted = 0;
+    for delay in 0..6 {
+        let (mut s, knight, _) = killed_on(config_17456(), "RageBarbarian_EV1");
+        // Its first frame comes 12 ticks after his death, and it deploys for 20.
+        let mut rows = ghost_rows(&mut s, knight, 12 + 20 + delay, true);
+        rows.extend(ghost_rows(&mut s, knight, 150, false));
+        let seen: Vec<_> = rows.iter().filter_map(|r| r.1.map(|g| (r.0, g.0))).collect();
+        let first = seen.first().expect("a ghost").0;
+        let at = |reach: i64| seen.iter().filter(|(t, p)| (t - first) % 6 == 0 && t - first < 110 && dist(*p, n(AT.0, AT.1)) <= reach).map(|(t, _)| *t).max().expect("a pulse reached it");
+        let (body, centre) = (at(3500), at(3000));
+        assert!(body < first + 84, "held {delay}: it left the Rage before its life ran out: {seen:?}");
+        assert_eq!(seen.last().expect("seen").0, body + 19, "held {delay}: its last frame, from its last reached pulse {body}");
+        if centre + 25 != body + 19 {
+            parted += 1;
+        }
+    }
+    assert!(parted > 0, "the scene drifted: client16635_six_ticks ends every one of these ghosts on the same tick");
+}
+
+/// The arm's name, the ledger's value, both 17.456 setups (plant: client17456_measured_arms_dropped).
+#[test]
+fn both_17456_setups_reach_the_ghosts_body_and_the_ledger_keeps_six_ticks() {
+    let new = RageGhostLapse::Client172612006BodyReached;
+    assert_eq!(RageGhostLapse::from_calibration_name("client172612006_body_reached"), Some(new));
+    assert_eq!(Calib::shipped().rage_ghost_lapse, RageGhostLapse::Client16635SixTicks);
+    for c in [calib_17456(), calib_17456_20261207()] {
+        assert_eq!(c.rage_ghost_lapse, new);
+    }
 }

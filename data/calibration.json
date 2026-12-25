@@ -2848,12 +2848,13 @@
     "DASH_STAND_RETARGET": {
       "value": "client16402_kept_to_mark",
       "status": "measured",
-      "candidates": ["client16402_kept_to_mark"],
-      "confidence": "client16402_kept_to_mark SHIPPED for client 16.402 by parity r80 (2026-11-02), scored by override against cancelled (an arm removed in RoyaleSim 0.1.62) on the r80 head (ob13: Live's 785 battles on maker 557fca83, live13 = 524 playable on the 160402017-20261006 table; same-end subsets): alone, live13 within +4,202 (23 up, 5 down); on top of the round's other nine scored winners +3,392 (24 up, 4 down); live13pre -291 (1 down); live9t and sp017, il017, sweep017, bldtaps2017 and the corpus +0. All ten scored winners together (these seven, the harness's same-tick play order and two held ones): live13 within +38,428 (97 up, 38 down), bar 102 -> 109. HIGH for client16402_kept_to_mark on client 16.402 (parity r74, 2026-10-16): parity's r74 census of the live11 set (client 16.402): of 86 target switches inside a dash stand the truth dashed on schedule in 84 (the stand's start + 16 for the Bandit type, + 18 for the Mega Knight); the engine walked off in 6 of 6 switches falling mid-stand. A candidate until scored. A new target outside the dash range is unread.",
-      "provenance": "MEASURED by parity (2026-10-16, r74) on client 16.402: parity's r74 census of the live11 set (client 16.402): of 86 target switches inside a dash stand the truth dashed on schedule in 84 (the stand's start + 16 for the Bandit type, + 18 for the Mega Knight); the engine walked off in 6 of 6 switches falling mid-stand.",
-      "meaning": "client16402_kept_to_mark: a live new target takes over dash_target and the stand runs on to its mark, the dash aiming at the new target; with no live target, or once it attacks, the stand ends as before.",
-      "open": "A new target outside the dash range; client 15.535.29.",
-      "engine": "state.rs phase_path16402_for (the stand's end), selected by Calib::dash_stand_retarget; tests/dash_attack.rs."
+      "candidates": ["client16402_kept_to_mark", "client172612006_kept_within_reach_plus_1000"],
+      "confidence": "client16402_kept_to_mark SHIPPED for client 16.402 by parity r80 (2026-11-02), scored by override against cancelled (an arm removed in RoyaleSim 0.1.62) on the r80 head (ob13: Live's 785 battles on maker 557fca83, live13 = 524 playable on the 160402017-20261006 table; same-end subsets): alone, live13 within +4,202 (23 up, 5 down); on top of the round's other nine scored winners +3,392 (24 up, 4 down); live13pre -291 (1 down); live9t and sp017, il017, sweep017, bldtaps2017 and the corpus +0. All ten scored winners together (these seven, the harness's same-tick play order and two held ones): live13 within +38,428 (97 up, 38 down), bar 102 -> 109. HIGH for client16402_kept_to_mark on client 16.402 (parity r74, 2026-10-16): parity's r74 census of the live11 set (client 16.402): of 86 target switches inside a dash stand the truth dashed on schedule in 84 (the stand's start + 16 for the Bandit type, + 18 for the Mega Knight); the engine walked off in 6 of 6 switches falling mid-stand. A candidate until scored. A new target outside the dash range is unread on client 16.402. HIGH for client172612006_kept_within_reach_plus_1000 on client 17.456 as a rule, MEDIUM for its exact margin (2026-12-25, recorded 17.456 battles): a Bandit whose target left her sight in her stand had no target on that tick and walked, the nearest one, the King's tower, 8,447 off, where the engine kept the stand, dashed and hit it; stands went on for a Recruit 6,810, a Skeleton 6,860 and a Musketeer 6,873 off (limit 7,500) and a princess tower 7,400 off (limit 8,000), and ended for a princess tower 16,124 off. The margin itself is the reference engine's; on this client it is only bracketed.",
+      "provenance": "MEASURED by parity (2026-10-16, r74) on client 16.402: parity's r74 census of the live11 set (client 16.402): of 86 target switches inside a dash stand the truth dashed on schedule in 84 (the stand's start + 16 for the Bandit type, + 18 for the Mega Knight); the engine walked off in 6 of 6 switches falling mid-stand. client172612006_kept_within_reach_plus_1000: MEASURED on client 17.456 (recorded battles, 2026-12-25), the retargets above, and the reference engine, which drops a target past the dash's reach + 1000 during the stand.",
+      "meaning": "client16402_kept_to_mark: a live new target takes over dash_target and the stand runs on to its mark, the dash aiming at the new target; with no live target, or once it attacks, the stand ends as before. client172612006_kept_within_reach_plus_1000: the same, for a new target within DashMaxRange + 1000 + the target's own radius of the dasher, centre to centre, the edge taken (a Bandit and a Boss Bandit: 7,500 for a Knight, 8,000 for a princess tower, 8,400 for the King's tower; a Mega Knight and his evolution 1,000 less). A new target farther off is dropped on the tick it is taken and the stand ends with it; the next tick takes a target as a walking unit does.",
+      "open": "Client 15.535.29. The exact limit on client 17.456, bracketed for a princess tower between 7,400 and 16,124 and for the King's tower below 8,447. A target the stand already has that moves past the limit: the reference engine drops it too, the engine keeps it, no recording read shows one. A Boss Bandit's and a Mega Knight's far retarget: the same rule by the shared code, none recorded.",
+      "promotion_rules": "client172612006_kept_within_reach_plus_1000: a client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.76. Score on recorded 16.635 battles with a target change in a dash stand before shipping it for client 16.635.",
+      "engine": "state.rs phase_path16402_for (the stand's end), and phase_target_with (the far target's drop), selected by Calib::dash_stand_retarget; tests/dash_attack.rs; tests/dash_far_retarget.rs (plant dash_far_retarget_kept). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
     },
     "DASH_STAND_ATTACK": {
       "value": "client16635_stand_holds_attack",
@@ -4464,6 +4465,17 @@
       "open": "Client 15.535.29's row switch on the trigger + 146 (sp-bowler-siege-s0) against the new arm's + 147: the 16.635 frames do not show the row, only the behaviour. A shell whose swing completes on the end tick (none seen). A siege whose target is gone by its end tick: its hero stands in neither arm's root on it, unmeasured. The client's target pointer at the trigger: it changes a tick after the engine's (5f7b1731 t934, cosmetic).",
       "promotion_rules": "client16635_after_attack SHIPS for clients 16.402 and 16.635 since parity r100 (2026-11-25). Before: Score on il-mg-16635 and Live (the Hero Bowler battles).",
       "engine": "state.rs siege_pass (`end`) and siege_after_attack, the siege's rate in fire_ability, selected by Calib::siege_end_tick; tests/hero_bowler.rs."
+    },
+    "SIEGE_NEAR_START": {
+      "value": "clamped_to_target",
+      "status": "measured",
+      "candidates": ["clamped_to_target", "client172612006_past_target"],
+      "confidence": "HIGH for client172612006_past_target on client 17.456 (2026-12-25, recorded 17.456 battles): 16 of 16 near shells were first seen 1,999 to 2,000 from the hero, 3 of them past their target (1,278, 1,885 and 1,925 off). Its effect on a landing rests on one: the shell at an Electro Spirit 1,278 off landed 2 ticks after its launch, where the engine's landed after 1.",
+      "provenance": "client172612006_past_target: MEASURED on client 17.456 (recorded battles, 2026-12-25), the shells above.",
+      "meaning": "Where the shell of a Hero Bowler's near siege entry starts (its CustomProjectileStartRadius, 2000). clamped_to_target: the engine's: that far out along the aim, but never past the target. client172612006_past_target: that far out whatever the target's distance, and it flies back to a nearer one, 400 a tick: a target 1,600 off or more is hit on the tick it was, one from 1,200 a tick later, a nearer one two. Acts beside combat.LAUNCH_PAST_TARGET = client15535_homing_unclamped, which the ledger ships.",
+      "open": "A target nearer than 1,200. The far entry's start (150) is nearer than any target it can have.",
+      "promotion_rules": "A client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.76. Score on recorded 16.635 battles with a near siege shell at a target within 1,600 before shipping it for client 16.635.",
+      "engine": "combat.rs fire (`near_past`), launch_point, selected by Calib::siege_near_start; tests/hero_bowler.rs (plant siege_near_shell_clamped). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
     },
     "SIEGE_ENTRY_PICK": {
       "value": "client172612006_again_on_new_target",
@@ -7244,13 +7256,13 @@
     "RAGE_GHOST_LAPSE": {
       "value": "client16635_six_ticks",
       "status": "measured",
-      "candidates": ["five_ticks", "client16635_six_ticks"],
-      "confidence": "HIGH on client 16.635: 5 of 5 recorded Evo Lumberjack ghosts that left their Rage lived a frame longer than the engine's (98 frames where it gave 97); ghosts that stayed in the Rage their whole life agree already (110).",
-      "provenance": "Recorded battles of client 16.635.",
-      "meaning": "five_ticks: a ghost out of the Rage is gone on its last reached pulse + the Rage's BuffTime + 5 ticks. client16635_six_ticks: + 6 ticks.",
-      "open": "Client 17.456 plays the same content; no ghost of its recordings left the Rage in step.",
-      "promotion_rules": "Shipped with client 16.635's tables.",
-      "engine": "state.rs `rage_ghost_pass`, selected by Calib::rage_ghost_lapse; tests/evo_lumberjack.rs (plant ghost_lapses_early)."
+      "candidates": ["five_ticks", "client16635_six_ticks", "client172612006_body_reached"],
+      "confidence": "HIGH on client 16.635: 5 of 5 recorded Evo Lumberjack ghosts that left their Rage lived a frame longer than the engine's (98 frames where it gave 97); ghosts that stayed in the Rage their whole life agree already (110). MEDIUM for client172612006_body_reached on client 17.456 (2026-12-25, recorded 17.456 battles): it fits 6 of 6 ghosts, the 4 that left the Rage among them. One stood 2,945 from the point at its pulse of age 48 and 3,611 at 54 and was gone on 68; one stood 3,488 at 72 and was gone on 92, 26 ticks after its last pulse inside 3,000. With the centre's reach of 3000 no one hold fits both.",
+      "provenance": "Recorded battles of client 16.635. client172612006_body_reached: MEASURED on client 17.456 (recorded battles, 2026-12-25), the distances above read at each pulse of the Rage.",
+      "meaning": "five_ticks: a ghost out of the Rage is gone on its last reached pulse + the Rage's BuffTime + 5 ticks. client16635_six_ticks: + 6 ticks. Under both a pulse reaches the ghost when its centre stands within the Rage's 3000. client172612006_body_reached: a pulse reaches it within 3000 + its own radius (500), the edge taken, and it is gone on its last reached pulse + the Rage's BuffTime (20 ticks), no tick more.",
+      "open": "Whether client 16.635's five ghosts fit client172612006_body_reached too: they were not read again. No recorded ghost stood between 3,488 and 3,611 at a pulse, so the radius is bracketed there.",
+      "promotion_rules": "Shipped with client 16.635's tables. client172612006_body_reached: a client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.76. Score on recorded 16.635 battles with a ghost that leaves its Rage before shipping it for client 16.635.",
+      "engine": "state.rs `rage_ghost_pass`, selected by Calib::rage_ghost_lapse; tests/evo_lumberjack.rs (plants ghost_lapses_early, ghost_centre_reached). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
     },
     "BUILDING_DAMAGE_PER_HIT": {
       "value": "building_figure",
@@ -7275,6 +7287,17 @@
     }
   },
   "hide": {
+    "RING_ON_RISE": {
+      "value": "every_rise",
+      "status": "measured",
+      "candidates": ["every_rise", "client172612006_past_half_way_down"],
+      "confidence": "HIGH for client172612006_past_half_way_down on client 17.456 (2026-12-25, recorded 17.456 battles): 17 of 17 rises of Evo Teslas. After 1, 1, 1, 7 and 7 ticks under no ring came; after 8 to 266 ticks one did, 12 of 12. The engine makes one on every rise; replaying those battles it made 4 extra ones, each taking 237 off the Barbarians, Royal Hogs or Zappies beside the Tesla.",
+      "provenance": "client172612006_past_half_way_down: MEASURED on client 17.456 (recorded battles, 2026-12-25), the rises above, and the reference engine, whose hide count plays the action of coming up under the same test. Both sides of the limit, 7 and 8 ticks, are recorded.",
+      "meaning": "Which rises of an Evo Tesla from under ground make her ring (card.rs RingDef). every_rise: the engine's: each of them. client172612006_past_half_way_down: a rise from fully under, or one on which her hide count (state.rs hide_ctr_ms, 50 a tick from the tick after she goes under, HideTimeMs 800 fully under) and the tick's step, doubled, pass HideTimeMs. A Tesla under for n ticks rises on a count of 50 n: 8 ticks give 2 x 450 = 900, a ring, 7 give 2 x 400 = 800, none. The ring made as she is put down is not this key's.",
+      "open": "A Tesla that goes back under within her UpTimeMs of a rise and comes up again before her count has run round: read as still coming up, no ring, by the reference engine; none recorded. A slowed Tesla's count and step scale with her speed, unrecorded at the limit.",
+      "promotion_rules": "A client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.76. Score on recorded 16.635 battles with an Evo Tesla under for fewer than 8 ticks before shipping it for client 16.635.",
+      "engine": "state.rs hide_pass (the ring), rise_makes_ring, target.rs rises_past_half, selected by Calib::ring_on_rise; tests/evo_tesla.rs (plant ring_on_every_rise). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
+    },
     "HIDING_DAMAGE_WINDOW": {
       "value": "client16402_hide_time",
       "status": "measured",
@@ -9215,6 +9238,17 @@
       "candidates": ["scale_special_base", "twice_scaled_damage"],
       "promotion_rules": "A published charge-damage ladder for the Prince at two levels whose truncations differ (local 2: 539 vs 538), or a captured charged hit at a level above 1.",
       "engine": "state.rs Calib::charge_special_level_scaling, read by combat.rs fire"
+    },
+    "RAM_RECOIL_RUN_UP": {
+      "value": "held",
+      "status": "measured",
+      "candidates": ["held", "client172612006_recoil_steps_count"],
+      "confidence": "HIGH for client172612006_recoil_steps_count on client 17.456 (2026-12-25, recorded 17.456 battles): 3 of 3 Evo Battle Rams that hit a building uncharged. Two whose run-up stood at 4,800 and 9,800 of 10,000 at the hit left the recoil charged, at 120 a tick, where the engine's left it at 60. The third broke a Tesla after 11 walking steps, left its recoil at 60 and walked 31 ticks before it stepped 120: 11 x 200 + 1,748 + 31 x 200 = 10,148, where 30 steps give 9,948. That third one refutes a ram that always leaves its recoil charged.",
+      "provenance": "client172612006_recoil_steps_count: MEASURED on client 17.456 (recorded battles, 2026-12-25), the rams above, their state and step read tick by tick; the reference engine's run-up after each move states the same rule.",
+      "meaning": "What an Evo Battle Ram's own recoil (knockback.ATTACK_PUSHBACK, its AttackPushBack 2000) does to its run-up. held: the engine's: the run-up and the charge stand through the recoil. client172612006_recoil_steps_count: each recoil step made while the ram is out of its attack adds step x 1000 / ChargeRange (300) to a run-up below 10,000, as a walking step does, and can complete the charge. The hit's own tick is in the attack; after a hit that killed its target so are the five after it (the hit + 1 to + 5, combat.POST_KILL_RETARGET_WAIT's), whose steps add nothing: a recoil's steps of 250, 250, 225, 200, 175, 150, 125, 100, 75, 50 and 25 after the hit's tick add 5,413 when the target lives and 1,748, from the 150 on, when it died. The standing tick and the step back neither add nor clear. A ram another unit knocks keeps charge.RESET_ON_KNOCKBACK's rule under both.",
+      "open": "The engine ends the ram's attack on the hit's tick, so it takes its next target at once after a kill where the client waits: the wait is counted for the run-up alone. A ram whose target another unit kills on the tick after its hit, and a charge completed inside the recoil, whose push then switches on as after any charge, are unmeasured. No other card carries both a charge and AttackPushBack.",
+      "promotion_rules": "A client 17.456 arm, run by client_arms('17.456') and client_arms('17.456-20261207') since RoyaleSim 0.1.76. Score on recorded 16.635 battles with an Evo Battle Ram that hits uncharged before shipping it for client 16.635.",
+      "engine": "state.rs charge_pass, ram_recoil_walks, ram_pass (RamState::recoil_hit), selected by Calib::ram_recoil_run_up; tests/ram_recoil_run_up.rs (plant ram_recoil_run_up_held). client_arms.rs CLIENT_17456_MEASURED, tests/client_arms.rs."
     },
     "RAM_FOLLOW_UP_MOMENT": {
       "value": "client17456_first_landed_hit",
