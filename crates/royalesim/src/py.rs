@@ -3002,14 +3002,13 @@ impl Battle {
         for (t, d) in decks.iter().enumerate() {
             named[t] = d.iter().map(|c| name_of(*c)).collect::<PyResult<_>>()?;
         }
-        let mut cfg = BattleConfig::with_cards(CardDb::clone(&self.cards));
+        let mut cfg = BattleConfig::with_shared_cards(self.cards.clone());
         if let Some(troops) = tower_troops {
             cfg.tower_troops = troops;
         }
         if let Some(levels) = king_levels {
             cfg.king_level = levels;
         }
-        cfg.cards = self.cards.clone();
         cfg.card_level = [self.level(); 2];
         cfg.tower_level = [self.tower_lvl(); 2];
         match levels {

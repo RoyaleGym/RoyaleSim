@@ -17479,6 +17479,11 @@ impl BattleConfig {
     /// so a save names the table the battle ran and `BattleState::load` restores it on that table; cards of no listed
     /// table (the 2018 one, a test's own) leave the ledger's value.
     pub fn with_cards(cards: CardDb) -> BattleConfig {
+        BattleConfig::with_shared_cards(Arc::new(cards))
+    }
+
+    /// `with_cards` for a table already shared: nothing is copied.
+    pub fn with_shared_cards(cards: Arc<CardDb>) -> BattleConfig {
         let level = cards.lowest_level_valid_for_every_rarity();
         #[allow(unused_mut)]
         let mut calib = Calib::shipped();
@@ -17494,7 +17499,7 @@ impl BattleConfig {
             footprint_model: calib.footprint_model,
             calib,
             arena: Arena::shipped(),
-            cards: Arc::new(cards),
+            cards,
             tower_sight_reading: TowerSightReading::UnitsSeeTowersFarther,
             decks: [Vec::new(), Vec::new()],
             card_level: [level, level],
