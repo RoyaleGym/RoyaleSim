@@ -24,13 +24,17 @@
 //!   - spectrals_late_on_17456 -> `spectrals_go_with_their_general_on_the_17456_tables` red (client 17.456, RoyaleSim 0.1.74);
 //!   - general_steers -> `the_general_walks_straight_at_a_unit_in_his_way` red (client 16.635);
 //!   - army_general_unclamped -> `under_client16402_ring_clamps_a_back_row_generals_point_takes_the_soldiers_clamps` red
-//!     (parity r85, formation.ARMY_GENERAL_CLAMP).
+//!     (parity r85, formation.ARMY_GENERAL_CLAMP);
+//!   - chain_hop_skips_spectral -> `on_the_17456_tables_a_chain_hop_takes_a_spectral_and_goes_on_from_it` red (client 17.456,
+//!     RoyaleSim 0.1.75, combat.CHAIN_HOP_SPECTRAL);
+//!   - client17456_measured_arms_dropped (client_arms.rs `client_overrides`: the 17.456 setups run the ledger's
+//!     skips_invisible) -> `on_the_17456_tables_a_chain_hop_takes_a_spectral_and_goes_on_from_it` red.
 #![allow(unexpected_cfgs)]
 mod common;
 
 use common::*;
 use royalesim::fixed::{Vec2, SUBTILE_PER_MILLITILE as K};
-use royalesim::state::{ArmyGeneralClamp, ArmyGeneralPoint, AvoidanceObstacleTag, BattleConfig, BattleState, CardTable};
+use royalesim::state::{ArmyGeneralClamp, ArmyGeneralPoint, AvoidanceObstacleTag, BattleConfig, BattleState, CardTable, ChainHopSpectral};
 use royalesim::{EntityId, Team};
 
 fn n(x: i32, y: i32) -> Vec2 {
@@ -423,5 +427,95 @@ fn spectrals_go_with_their_general_on_the_17456_tables() {
     }
     for c in [calib_17456(), calib_17456_20261207()] {
         assert!(c.spectrals_after_general == Arm::Client172612006WithHim && !c.spectrals_fall_late(), "{:?}", c.card_table);
+    }
+}
+
+/// combat.CHAIN_HOP_SPECTRAL's scene, on `table` under its setup's calibration (`calib_for_table`), `arm` over it when given:
+/// the army's first soldier killed, leaving a Spectral; soldier A held on P, the Spectral 800 east of it and soldier B 1,000
+/// south of it (the recorded hop chose between 908 and 938; the wider margin here outlasts a step of the tick's Move), both
+/// soldiers topped up so no hit kills one (a death would leave a second Spectral), the army's other units held 7,000 off; a
+/// red Electro Dragon (ChainedHitRadius 4000) held 3,000 north of A, so his shot takes A and its hop chooses between the
+/// Spectral and B. Returns every red shot's target in the order first seen, with the shot's point on that tick (a hop is
+/// first seen on its release tick, standing on the unit it went on from while it waits); A's, the Spectral's and B's points
+/// and ids; and the Spectral's hitpoints before the shot and the lowest it read after (-1 once it is gone).
+#[allow(clippy::type_complexity)]
+fn chain_through_spectral(table: CardTable, arm: Option<ChainHopSpectral>) -> (Vec<(EntityId, Vec2)>, [Vec2; 3], [EntityId; 3], (i32, i32)) {
+    let (mut s, soldiers, general) = army_on(table, |c| {
+        if let Some(arm) = arm {
+            c.calib.chain_hop_spectral = arm;
+        }
+    });
+    assert!(s.debug_set_hp(soldiers[0], 0));
+    for _ in 0..3 {
+        s.tick();
+        if spectrals(&s).len() == 1 {
+            break;
+        }
+    }
+    let sp = spectrals(&s);
+    assert_eq!(sp.len(), 1, "{table:?} {arm:?}: one soldier, one Spectral");
+    let (spectral, hp_before) = (sp[0].0, sp[0].2);
+    let (a, b) = (soldiers[1], soldiers[2]);
+    let p = n(9500, 10500);
+    let at = [p, p.add(n(800, 0)), p.add(n(0, -1000))];
+    let far = n(2000, 12000);
+    let dragon_at = p.add(n(0, 3000));
+    let others: Vec<EntityId> = soldiers[3..].iter().copied().chain([general]).collect();
+    let hold = |s: &mut BattleState, dragon: Option<EntityId>| {
+        for (id, pos) in [(a, at[0]), (spectral, at[1]), (b, at[2])] {
+            assert!(s.debug_set_pos(id, pos), "{table:?} {arm:?}: {id:?} held");
+        }
+        assert!(s.debug_set_hp(a, 5000) && s.debug_set_hp(b, 5000), "{table:?} {arm:?}: both soldiers topped up");
+        for &k in &others {
+            let _ = s.debug_set_pos(k, far);
+        }
+        if let Some(d) = dragon {
+            assert!(s.debug_set_pos(d, dragon_at) && s.debug_set_hp(d, 5000), "{table:?} {arm:?}: the dragon held");
+        }
+    };
+    hold(&mut s, None);
+    s.tick();
+    hold(&mut s, None);
+    let dragon = s.scenario_spawn_now(Team::Red, "ElectroDragon", dragon_at, None).expect("a red Electro Dragon");
+    let mut seen: Vec<(EntityId, Vec2)> = Vec::new();
+    let mut lowest = hp_before;
+    for _ in 0..150 {
+        hold(&mut s, Some(dragon));
+        s.tick();
+        lowest = lowest.min(s.entity(spectral).map_or(-1, |e| e.hp));
+        for q in s.projectiles().iter().filter(|q| q.team == Team::Red) {
+            if !seen.iter().any(|(t, _)| *t == q.target) {
+                seen.push((q.target, q.pos));
+            }
+        }
+    }
+    (seen, at, [a, spectral, b], (hp_before, lowest))
+}
+
+/// combat.CHAIN_HOP_SPECTRAL = client172612006_takes_spectral (RoyaleSim 0.1.75), run by both 17.456 setups: on either 17.456
+/// table the Electro Dragon's hop from soldier A goes to the Spectral 800 off rather than to soldier B 1,000 off, deals it
+/// nothing, and the next hop goes on from the Spectral's point to B, as every hop of the one recorded 17.456 chain through
+/// Spectrals did; under skips_invisible, which the ledger keeps, the 17.456 table and the 16.635 table both hop from A to B
+/// and never to the Spectral. Plants: chain_hop_skips_spectral, client17456_measured_arms_dropped.
+#[test]
+fn on_the_17456_tables_a_chain_hop_takes_a_spectral_and_goes_on_from_it() {
+    assert_eq!(royalesim::state::Calib::shipped().chain_hop_spectral, ChainHopSpectral::SkipsInvisible, "the ledger keeps skips_invisible");
+    for c in [calib_17456(), calib_17456_20261207()] {
+        assert_eq!(c.chain_hop_spectral, ChainHopSpectral::Client172612006TakesSpectral, "{:?}", c.card_table);
+    }
+    let near = |q: Vec2, at: Vec2| q.dist(at) <= 200 * K;
+    for table in [CardTable::Client172612006, CardTable::Client172612006Dec07] {
+        let (seen, at, [a, spectral, b], (before, lowest)) = chain_through_spectral(table, None);
+        let targets: Vec<EntityId> = seen.iter().map(|x| x.0).collect();
+        assert_eq!(targets, vec![a, spectral, b], "{table:?}: the shot on A, its hop on the Spectral, the next on B: {seen:?}");
+        assert!(near(seen[1].1, at[0]), "{table:?}: the hop to the Spectral goes from A's point: {seen:?} {at:?}");
+        assert!(near(seen[2].1, at[1]), "{table:?}: the hop to B goes from the Spectral's point: {seen:?} {at:?}");
+        assert_eq!(lowest, before, "{table:?}: the Spectral keeps its hitpoints");
+    }
+    for (table, arm) in [(CardTable::Client172612006, Some(ChainHopSpectral::SkipsInvisible)), (CardTable::Client160635007Nov03, None)] {
+        let (seen, at, [a, _, b], _) = chain_through_spectral(table, arm);
+        let targets: Vec<EntityId> = seen.iter().map(|x| x.0).collect();
+        assert_eq!(targets, vec![a, b], "{table:?} {arm:?}: the shot on A and its hop on B, the Spectral passed over: {seen:?}");
+        assert!(near(seen[1].1, at[0]), "{table:?} {arm:?}: the hop to B goes from A's point: {seen:?} {at:?}");
     }
 }

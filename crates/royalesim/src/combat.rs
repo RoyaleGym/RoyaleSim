@@ -790,14 +790,37 @@ pub fn chain_next(ents: &Entities, cards: &CardDb, calib: &Calib, tick: u32, tea
     let strict = calib.chain_hop_reach == crate::state::ChainHopReach::Client16635Strict;
     #[cfg(clash_plant = "chain_hop_reach_inclusive")]
     let strict = false;
+    // combat.CHAIN_HOP_SPECTRAL = client172612006_takes_spectral: an Evo Skeleton Army's Spectral (`army_spectral`) is a hop's
+    // target as any visible enemy is, though its Invisible buff hides it from every other choice; the hop lands on it for
+    // nothing (its NO_DAMAGE, `resolve`) and goes on from its point. Every other invisible unit (an Archer Queen's cape, a
+    // hidden building) stays passed over. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.75): an Electro Spirit's chain
+    // through a crowd of soldiers and Spectrals took the nearest unit it had not hit at each of its 8 hops, Spectrals
+    // included: from a soldier it went to a Spectral 908 off rather than a soldier 938 off, the Spectral kept its hitpoints,
+    // and the next hop went on from the Spectral's point; skips_invisible took the soldier. PLANT (regression)
+    // chain_hop_skips_spectral: the new arm still passes a Spectral over.
+    #[cfg(not(clash_plant = "chain_hop_skips_spectral"))]
+    let spectrals = calib.chain_hop_spectral == crate::state::ChainHopSpectral::Client172612006TakesSpectral;
+    #[cfg(clash_plant = "chain_hop_skips_spectral")]
+    let spectrals = false;
     (0..ents.capacity())
         .filter(|&j| ents.alive[j] && ents.hp[j] > 0 && ents.team[j] != team && !hop.hit.contains(&ents.id_of(j)))
         .filter(|&j| if ents.in_air(j) { hits_air } else { hits_ground })
-        .filter(|&j| !ents.underground(j) && !crate::target::invisible_at(calib, cards, ents, tick, j))
+        .filter(|&j| !ents.underground(j) && (!crate::target::invisible_at(calib, cards, ents, tick, j) || (spectrals && army_spectral(ents, cards, j))))
         .map(|j| (ents.pos[j].dist2(at), ents.creation_seq[j], j))
         .filter(|(d2, _, _)| if strict { *d2 < r2 } else { *d2 <= r2 })
         .min()
         .map(|(_, _, j)| ents.id_of(j))
+}
+
+/// AN EVO SKELETON ARMY'S SPECTRAL (card.rs `ArmyDef`): unit `j` is of its army's Spectral row, which takes no damage
+/// (`CardDef::no_damage`), and carries that army's Spectral buff (`ArmyDef::spectral_buff`, the Invisible one it hangs on
+/// itself for good). combat.CHAIN_HOP_SPECTRAL reads it (`chain_next`).
+fn army_spectral(ents: &Entities, cards: &CardDb, j: usize) -> bool {
+    let card = cards.get(ents.card[j]);
+    card.no_damage
+        && card.evo.as_ref().and_then(|v| v.army).is_some_and(|a| {
+            a.spectral.unit == ents.card[j] && ents.buff_slots(j).iter().any(|s| !s.is_empty() && s.id - 1 == a.spectral_buff.buff)
+        })
 }
 
 /// THE NEXT TARGET OF AN EVO ELECTRO DRAGON'S CHAIN (card.rs `EvoChainDef`): the closest enemy of `team` to unit `from`,

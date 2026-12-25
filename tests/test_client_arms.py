@@ -49,7 +49,7 @@ MEASURED = {"combat.LOST_TARGET_SHOT": '"client172612006_kept_point"',
             "targeting.PROJECTILE_HOLD_SCOPE": '"client172612006_hit_started_buildings_too"',
             "spawner.SPAWNED_FIRST_STEP": '"client172612006_births_unseen"',
             "combat.CAGE_CAPTIVE_DRAG": '"client172612006_pull_centre"',
-            "combat.DASH_STAND_KNOCK": '"client172612006_count_runs"',
+            "combat.DASH_STAND_KNOCK": '"client172612006_count_runs_homes"',
             "spells.CAPTURE_ROLL_STRIKES": '"client172612006_buffs_then_strikes"',
             "spawner.LIFE_STATE_AIM_FILTER": '"client172612006_acquirable"',
             "spawner.DEATH_RING_DIRECTION": '"client172612006_start_of_tick"',
@@ -94,10 +94,18 @@ MEASURED = {"combat.LOST_TARGET_SHOT": '"client172612006_kept_point"',
             "spawner.ICE_KILL_ON_FIND": '"client172612006_kill_replaces_find"',
             "combat.WARP_HIDING": '"client172612006_hidden_to_arrival"',
             "transform.SWITCH_AVOIDANCE_OFFSET": '"client172612006_kept_decaying"',
-            "combat.SPIN_DEAD_TARGET_STEP": '"client172612006_stands_a_tick"',
+            "combat.SPIN_DEAD_TARGET_STEP": '"client172612006_route_kept"',
             "spells.CAPTURE_DRAG": '"client172612006_eased_from_last_point"',
+            "combat.CHAIN_HOP_SPECTRAL": '"client172612006_takes_spectral"',
+            "hide.HIDING_DAMAGE_WINDOW": '"client172612006_hide_time_buffs_land"',
+            "spawner.FLAG_WATER_POINT": '"client172612006_first_dry_tile_row"',
+            "knockback.DEATH_SLIDE_KNOCK": '"client172612006_slide_count_kept"',
+            "collision.SELF_PULL_BODY": '"client172612006_pushes"',
+            "pathfinding.HELD_PRESS_ROUTE": '"client172612006_replanned_goal_dropped"',
             "status.HIT_STUN_PRESS_START": '"client172612006_before_the_hold"',
-            "combat.SPIN_GUARD_START": '"client172612006_on_pick"'}
+            "combat.SPIN_GUARD_START": '"client172612006_on_pick"',
+            "spells.REROLL_HIDE_WINDOW": '"client172612006_hit_through_log_tick"',
+            "spells.REROLL_MOVE_PHASE": '"client172612006_after_move"'}
 
 
 @pytest.mark.parametrize("name", ["17.456", "17.456.261206"])
@@ -121,7 +129,7 @@ def test_an_unknown_client_names_the_20261207_key(bad):
                                              ("17.456-20261207", "cards-172612006-20261207.3")])
 def test_a_battle_builds_and_plays_under_each_17456_setup_with_its_measured_arms(name, table):
     over = royalesim.client_arms(name)
-    assert len(MEASURED) == 59
+    assert len(MEASURED) == 67
     assert all(over.get(k) == v for k, v in MEASURED.items())
     b = royalesim.Battle(None, [[0, 1, 2], [0, 1, 2]], calibration_overrides=over)
     assert b.card_table() == table

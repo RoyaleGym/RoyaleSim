@@ -835,6 +835,14 @@ pub struct Calib {
     /// `Dropped`, what a battle saved before it ran.
     #[serde(default = "switch_avoidance_offset_default")]
     pub switch_avoidance_offset: SwitchAvoidanceOffset,
+    /// combat.CHAIN_HOP_SPECTRAL (combat.rs `chain_next`). Added after SNAPSHOT_FORMAT 20; the default is the old arm,
+    /// `SkipsInvisible`, what a battle saved before it ran.
+    #[serde(default = "chain_hop_spectral_default")]
+    pub chain_hop_spectral: ChainHopSpectral,
+    /// spawner.FLAG_WATER_POINT (state.rs `phase_reap`, the Hero Goblins' flag). Added after SNAPSHOT_FORMAT 20; the default is
+    /// the old arm, `KeptOnWater`, what a battle saved before it ran.
+    #[serde(default = "flag_water_point_default")]
+    pub flag_water_point: FlagWaterPoint,
     /// status.RAGE_GHOST_LAPSE (state.rs `rage_ghost_pass`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before
     /// it ran.
     #[serde(default = "rage_ghost_lapse_default")]
@@ -2406,6 +2414,11 @@ pub struct Calib {
     /// spells.REROLL_LOG_FIRST_HIT (the re-roll log's first hit, `reroll_pass` and `reroll_logs`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub reroll_log_first_hit: RerollLogFirstHit,
+    /// spells.REROLL_MOVE_PHASE (the phase a re-roll's slide and ride write the Barbarian's point in, `reroll_pass` and
+    /// `reroll_moves`). Added after SNAPSHOT_FORMAT 20; the default is the old arm, `Status`, what a battle saved before it
+    /// ran.
+    #[serde(default = "reroll_move_phase_default")]
+    pub reroll_move_phase: RerollMovePhase,
     /// status.ICE_RELEASE_PRESS (a waiting press's start after a cube's let-go, `fire_scheduled`). Added after
     /// SNAPSHOT_FORMAT 20; a save made before it ran an arm since removed (src/removed_arms.rs), so it is refused.
     pub ice_release_press: IceReleasePress,
@@ -2700,6 +2713,14 @@ pub struct Calib {
     /// SNAPSHOT_FORMAT 20; the default is the old arm, what a battle saved before it ran.
     #[serde(default = "dash_stand_knock_default")]
     pub dash_stand_knock: DashStandKnock,
+    /// knockback.DEATH_SLIDE_KNOCK (a knock landed on a member mid death-spawn slide, `phase_path16402_for`'s pushback tick).
+    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `SlideWaits`, what a battle saved before it ran.
+    #[serde(default = "death_slide_knock_default")]
+    pub death_slide_knock: DeathSlideKnock,
+    /// collision.SELF_PULL_BODY (whether a thrower his hook pulls to a building is a body, `phase_path16402_for`'s bodies).
+    /// Added after SNAPSHOT_FORMAT 20; the default is the old arm, `NoBody`, what a battle saved before it ran.
+    #[serde(default = "self_pull_body_default")]
+    pub self_pull_body: SelfPullBody,
     /// combat.CAGE_CAPTIVE_DRAG (how an Evo Goblin Cage moves its captive, `cage_pass`). Added after SNAPSHOT_FORMAT 20;
     /// the default is the old arm, what a battle saved before it ran.
     #[serde(default = "cage_captive_drag_default")]
@@ -3313,6 +3334,7 @@ impl Calib {
         keep(&mut self.deflect_return_tower_share, DeflectReturnTowerShare::Client16635TowerQuarter, DeflectReturnTowerShare::Whole);
         keep(&mut self.siege_entry_pick, SiegeEntryPick::Client172612006AgainOnNewTarget, SiegeEntryPick::AtSwingStart);
         keep(&mut self.dash_stand_knock, DashStandKnock::Client172612006CountRuns, DashStandKnock::StandEnds);
+        keep(&mut self.dash_stand_knock, DashStandKnock::Client172612006CountRunsHomes, DashStandKnock::StandEnds);
         keep(&mut self.spin_reach_step, SpinReachStep::Client16635OneMoreChaseStep, SpinReachStep::Client16635OneMoreStep);
         keep(&mut self.lost_target_shot, LostTargetShot::Client172612006KeptPoint, LostTargetShot::Client16402PointFirstAttackFires);
         keep(&mut self.guard_charge_attract, GuardChargeAttract::Client16635UnpulledInCharge, GuardChargeAttract::Pulled);
@@ -3469,9 +3491,23 @@ impl Calib {
     #[inline]
     pub fn held_first_tick_plans(&self) -> bool {
         // PLANT (regression) held_plans_on_17456: the 17.456 tables plan in the hold too.
-        self.held_first_tick_route == HeldFirstTickRoute::Client16635Plans
+        (self.held_first_tick_route == HeldFirstTickRoute::Client16635Plans
             && self.card_table.follows_client_16635()
-            && (!self.card_table.is_client_17456() || cfg!(clash_plant = "held_plans_on_17456"))
+            && (!self.card_table.is_client_17456() || cfg!(clash_plant = "held_plans_on_17456")))
+            || (self.held_first_tick_route == HeldFirstTickRoute::Client172612006PlansAtTheTake && self.card_table.is_client_17456())
+    }
+
+    /// Does the plan of a stun's first tick (`held_first_tick_plans`) take the held target with no fresh search, and plan as
+    /// at a take (movement.HELD_FIRST_TICK_ROUTE = client172612006_plans_at_the_take, the 17.456 tables alone)?
+    /// PLANT (tests/held_unit_route.rs) held_first_tick_scans: the new arm still searches afresh and plans by the general
+    /// replan's gate, as client16635_plans does.
+    #[inline]
+    pub fn held_plans_at_the_take(&self) -> bool {
+        #[cfg(not(clash_plant = "held_first_tick_scans"))]
+        let on = self.held_first_tick_route == HeldFirstTickRoute::Client172612006PlansAtTheTake && self.card_table.is_client_17456();
+        #[cfg(clash_plant = "held_first_tick_scans")]
+        let on = false;
+        on
     }
 
     /// Does a unit plan its route as it takes a new target (pathfinding.PLAN_ON_NEW_TARGET = client16635_at_the_take)?
@@ -3515,16 +3551,42 @@ impl Calib {
     /// client16635_walks_on)?
     #[inline]
     pub fn spin_walks_on(&self) -> bool {
-        matches!(self.spin_dead_target_step, SpinDeadTargetStep::Client16635WalksOn | SpinDeadTargetStep::Client172612006StandsATick)
-            && self.card_table.follows_client_16635()
+        matches!(
+            self.spin_dead_target_step,
+            SpinDeadTargetStep::Client16635WalksOn | SpinDeadTargetStep::Client172612006StandsATick | SpinDeadTargetStep::Client172612006RouteKept
+        ) && self.card_table.follows_client_16635()
     }
 
     /// Does a Hero Valkyrie standing in her spin, her chain spent, stand on the tick she takes the next target after hers
-    /// died (combat.SPIN_DEAD_TARGET_STEP = client172612006_stands_a_tick)? On the tables before 16.635 the arm plays as
-    /// next_target.
+    /// died (combat.SPIN_DEAD_TARGET_STEP = client172612006_stands_a_tick, and client172612006_route_kept, which keeps it)?
+    /// On the tables before 16.635 the arm plays as next_target.
     #[inline]
     pub fn spin_stands_a_tick(&self) -> bool {
-        self.spin_dead_target_step == SpinDeadTargetStep::Client172612006StandsATick && self.card_table.follows_client_16635()
+        matches!(self.spin_dead_target_step, SpinDeadTargetStep::Client172612006StandsATick | SpinDeadTargetStep::Client172612006RouteKept)
+            && self.card_table.follows_client_16635()
+    }
+
+    /// Does a Hero Valkyrie keep the route she held through her walk-on pick after her chain's target died, and through the
+    /// chain's end when it finds none, walking on along it after that end (combat.SPIN_DEAD_TARGET_STEP =
+    /// client172612006_route_kept)? On the tables before 16.635 the arm plays as next_target.
+    #[inline]
+    pub fn spin_keeps_route(&self) -> bool {
+        self.spin_dead_target_step == SpinDeadTargetStep::Client172612006RouteKept && self.card_table.follows_client_16635()
+    }
+
+    /// Does the press of a ground hero's button that holds it drop its route, and a hero standing out his press's guard hold
+    /// ask for none (pathfinding.HELD_PRESS_ROUTE = client16402_replanned_after_stand, and
+    /// client172612006_replanned_goal_dropped, which keeps it)?
+    #[inline]
+    pub fn held_press_replans(&self) -> bool {
+        matches!(self.held_press_route, HeldPressRoute::Client16402ReplannedAfterStand | HeldPressRoute::Client172612006ReplannedGoalDropped)
+    }
+
+    /// Does that press drop the route's goal cell and frozen segment too (pathfinding.HELD_PRESS_ROUTE =
+    /// client172612006_replanned_goal_dropped)?
+    #[inline]
+    pub fn held_press_drops_goal(&self) -> bool {
+        self.held_press_route == HeldPressRoute::Client172612006ReplannedGoalDropped
     }
 
     /// Do an Evo Skeleton Army's Spectrals outlive their General by a tick (spawner.SPECTRALS_AFTER_GENERAL =
@@ -4739,6 +4801,10 @@ fn rehide_cancel_clock_default() -> RehideCancelClock {
     RehideCancelClock::AfterLastStep
 }
 
+fn reroll_move_phase_default() -> RerollMovePhase {
+    RerollMovePhase::Status
+}
+
 fn ghost_pair_area_birth_default() -> GhostPairAreaBirth {
     GhostPairAreaBirth::StruckOnBirthTick
 }
@@ -4749,6 +4815,14 @@ fn ice_kill_on_find_default() -> IceKillOnFind {
 
 fn switch_avoidance_offset_default() -> SwitchAvoidanceOffset {
     SwitchAvoidanceOffset::Dropped
+}
+
+fn chain_hop_spectral_default() -> ChainHopSpectral {
+    ChainHopSpectral::SkipsInvisible
+}
+
+fn flag_water_point_default() -> FlagWaterPoint {
+    FlagWaterPoint::KeptOnWater
 }
 
 fn rage_ghost_lapse_default() -> RageGhostLapse {
@@ -4884,6 +4958,12 @@ fn timed_jump_knock_default() -> TimedJumpKnock {
 }
 fn dash_stand_knock_default() -> DashStandKnock {
     DashStandKnock::StandEnds
+}
+fn death_slide_knock_default() -> DeathSlideKnock {
+    DeathSlideKnock::SlideWaits
+}
+fn self_pull_body_default() -> SelfPullBody {
+    SelfPullBody::NoBody
 }
 
 fn cage_captive_drag_default() -> CageCaptiveDrag {
@@ -6343,6 +6423,13 @@ calib_enum!(
         /// units caught with their target out of reach held a route. Client 16.635's table alone: on the 17.456 tables it
         /// plays as plans_on_release.
         Client16635Plans = "client16635_plans",
+        /// A candidate for client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; inferred from 11 first-tick plans in 8
+        /// battles, scored there before it is named by any setup): on the hold's first tick the unit plans as at a take of
+        /// the target it held, with no fresh search: the goal cell of both points as the tick began, and a new route only
+        /// when the held route is empty or ends in another cell (pathfinding.PLAN_ON_NEW_TARGET's gate), the general
+        /// replan's occluder epoch not read on that tick. An attack it was in is over, as under client16635_plans. The
+        /// 17.456 tables alone: on the others it plays as plans_on_release.
+        Client172612006PlansAtTheTake = "client172612006_plans_at_the_take",
     }
 );
 calib_enum!(
@@ -6429,6 +6516,13 @@ calib_enum!(
         /// it (no route held, so nothing to walk on: `spin_seek` puts her on `Scratch::spin_coasts`), her first step a
         /// tick later: 3 of 3 such deaths, where the engine stepped on the pick's tick.
         Client172612006StandsATick = "client172612006_stands_a_tick",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75): client172612006_stands_a_tick, and the route she held
+        /// outlives her walk-on pick (`spin_pass`): neither the next target nor the chain's end, when there is none, clears
+        /// it. A next target whose goal cell is not the route's plans afresh in the next Path phase, as before; with none, her
+        /// chain ends and she walks on along the route she kept on the ticks after (`SpinRun::coasted`, `spin_seek`), asking
+        /// for no path, until it runs out or her chain runs again. 3 recorded Hero Valkyries kept their chain's route there,
+        /// and 2 walked on along it at about 59 a tick, where the engine dropped it and stood.
+        Client172612006RouteKept = "client172612006_route_kept",
     }
 );
 calib_enum!(
@@ -6599,6 +6693,40 @@ calib_enum!(
         /// reached during the knock has spent the Bandits' still first tick there. Runs on combat.DASH_STAND_CLOCK =
         /// client16635_hit_speed_scaled's count and combat.DASH_STAND_STUN_HOLD's pause.
         Client172612006CountRuns = "client172612006_count_runs",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; a Boss Bandit and a Bandit): client172612006_count_runs,
+        /// and a dash whose count was reached during the knock (it leaves on the first free tick) homes on its target: each
+        /// tick it aims at the target's point as the tick began, in the dash's two half-steps with their Range tests, where
+        /// the others fly at the goal cell taken at the departure. On the tick its target is gone it takes one whole step at
+        /// the target's last point and ends there, walking from the next. A timed jump (the Mega Knight's) keeps
+        /// combat.TIMED_JUMP_KNOCK's law.
+        Client172612006CountRunsHomes = "client172612006_count_runs_homes",
+    }
+);
+calib_enum!(
+    /// knockback.DEATH_SLIDE_KNOCK -- what a knockback landed on a member still in its death-spawn slide does (state.rs
+    /// `phase_path16402_for`'s pushback tick and the slide below it; `arm_ladder` arms the push as on any unit).
+    DeathSlideKnock {
+        /// The engine's: the ladder runs first (its speed falling 25 a tick, then its back-step) and the slide waits, taking
+        /// its steps toward its end point once the ladder is over.
+        SlideWaits = "slide_waits",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; two Golemites under a Log): the slide is a count of
+        /// ticks from the death, and the knock takes the ticks it has left. While one is left the member steps toward the
+        /// push's target at the ladder's first speed, with no 25 taken off and the contact scan as on a ladder tick; on the
+        /// last the push's speed goes to 0 and the slide ends, so the next tick is the ladder's back-step and route drop.
+        /// The slide's own aim is dropped and it never starts again.
+        Client172612006SlideCountKept = "client172612006_slide_count_kept",
+    }
+);
+calib_enum!(
+    /// collision.SELF_PULL_BODY -- whether a thrower his own hook pulls to a building (combat.HOOK_BUILDINGS = client_pull_self:
+    /// the Fisherman) is a body to his neighbours' contact scans (state.rs `phase_path16402_for`'s bodies, `self_pull`).
+    SelfPullBody {
+        /// The engine's: a unit a hook names is held like a slide, so the self-pulling thrower is no body and pushes nobody.
+        NoBody = "no_body",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; 4 units passed by self-pulling Fishermen in 2 battles):
+        /// he stays a body, the troop he is, at his point as the tick began, so the contact law pushes the units he passes
+        /// off it; his own step is the pull's alone (no push, no avoidance). A troop a hook drags stays bodiless.
+        Client172612006Pushes = "client172612006_pushes",
     }
 );
 calib_enum!(
@@ -7168,6 +7296,21 @@ calib_enum!(
         /// point, it sweeps its start rectangle on its own tick (spells.ROLL_FIRST_STEP's landing-tick hit) and steps from
         /// the next.
         Client16635LogTick = "client16635_log_tick",
+    }
+);
+calib_enum!(
+    /// spells.REROLL_MOVE_PHASE -- the phase in which a Hero Barbarian Barrel's re-roll writes its Barbarian's point on the
+    /// ticks of its slide and its ride (state.rs `reroll_pass`, `reroll_moves`). The heal, the hide, the log and the landing's
+    /// deploy are not this key's: they stay in the Status phase.
+    RerollMovePhase {
+        /// The engine's to RoyaleSim 0.1.74: in the Status phase (`reroll_pass`), before the tick's Target, Attack and Path
+        /// phases, so they read the tick's new point.
+        Status = "status",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; one re-roll with a later-made Hero Goblin chasing the
+        /// Barbarian): after the move pass (`reroll_moves`, called after `phase_move`), so the tick's Target, Attack and Path
+        /// phases read the point the last tick left; the chaser held its route node on the slide's tick, 57 native from
+        /// where the engine's stepped. The reference engine writes the re-roll's points after the movement visits.
+        Client172612006AfterMove = "client172612006_after_move",
     }
 );
 calib_enum!(
@@ -10656,6 +10799,13 @@ calib_enum!(
         /// Little Prince, `guard_hold_on`) requests no path either: his route reads empty through the stand (472 of 477
         /// presses) and is planned afresh on his first walking tick (a fresh first node, 422 of 477; kept 4).
         Client16402ReplannedAfterStand = "client16402_replanned_after_stand",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75): client16402_replanned_after_stand, and the press drops
+        /// the route's goal cell and its frozen segment as well, as a surfacing Miner's are (`surface`), so on his first
+        /// free tick after the hold the hero is no walker to the reach gate (target.rs `walks_for_reach`): his reach is
+        /// Range + both radii. The one recorded Monk whose deflect ended with his target in the band between his walking
+        /// and standing reach attacked on the first free tick without a step, where the engine stepped first and hit a
+        /// tick late.
+        Client172612006ReplannedGoalDropped = "client172612006_replanned_goal_dropped",
     }
 );
 calib_enum!(
@@ -13094,6 +13244,11 @@ calib_enum!(
         /// client16402_log_tick_to_land_plus_2, and a unit holding the Barbarian keeps it, and its swing, through the log
         /// tick's Target phase and lets it go on the next (18 of 18 holders; the engine's let go on the log's tick).
         Client16635HoldersLetGoNextTick = "client16635_holders_let_go_next_tick",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; 3 of 3 re-rolls with a hit on the log's tick): as
+        /// client16635_holders_let_go_next_tick, and the hits of the log's tick land on it, after its heal: its damage
+        /// immunity (the hide's NO_DAMAGE) starts at the end of that tick's Resolve, where the engine's started with the
+        /// hide in its Status. Its untargetability still starts in the log tick's Status, so no new scan takes it there.
+        Client172612006HitThroughLogTick = "client172612006_hit_through_log_tick",
     }
 );
 calib_enum!(
@@ -14207,6 +14362,33 @@ calib_enum!(
     }
 );
 calib_enum!(
+    /// combat.CHAIN_HOP_SPECTRAL -- whether a chained shot's hop (combat.rs `chain_next`: the base chain of card.rs
+    /// `ChainHitDef`, the Electro Dragon's and the Electro Spirit's) may go to an Evo Skeleton Army's Spectral, which its
+    /// Invisible buff hides from every other choice (target.rs `invisible_at`).
+    ChainHopSpectral {
+        /// The engine's to RoyaleSim 0.1.74: a hop passes over every invisible unit, a Spectral included.
+        SkipsInvisible = "skips_invisible",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; one Electro Spirit chain of 8 hops through soldiers and
+        /// Spectrals, every hop to the nearest unit it had not hit, Spectrals included): a Spectral (a NO_DAMAGE unit carrying its
+        /// army's Spectral buff, combat.rs `army_spectral`) is a hop's target as a visible enemy is; the hop deals it nothing and
+        /// goes on from its point. Every other invisible unit stays passed over.
+        Client172612006TakesSpectral = "client172612006_takes_spectral",
+    }
+);
+calib_enum!(
+    /// spawner.FLAG_WATER_POINT -- where the Hero Goblins' flag (card.rs `FlagSpawnsDef`) is put down when the last goblin
+    /// dies on the river's water (state.rs `phase_reap`).
+    FlagWaterPoint {
+        /// The engine's to RoyaleSim 0.1.74: on the death point, on the water.
+        KeptOnWater = "kept_on_water",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; one flag left by a hero dying on the water, four on land
+        /// or a bridge on their death points): a death point on a water half-cell goes, x kept, to the centre of the first
+        /// dry full-tile row of the nearer bank (Arena::water_y_min less a half tile, or water_y_max plus one; a tie to the
+        /// lower). A point on land or on a bridge's dry cells is kept.
+        Client172612006FirstDryTileRow = "client172612006_first_dry_tile_row",
+    }
+);
+calib_enum!(
     /// formation.MIRROR_STAGGER -- whether the units of a Mirror's play deploy staggered (state.rs `formation_members_with`)
     MirrorStagger {
         /// The engine's: a Mirror's units deploy with the card's own stagger, as a play by hand.
@@ -15011,8 +15193,13 @@ calib_enum!(
     /// hide.HIDING_DAMAGE_WINDOW -- a hiding building's damage after it goes under (state.rs `hide_pass`; entity.rs
     /// `hide_shut`; its HideState::Hidden timer).
     HidingDamageWindow {
-        /// Client 16.402: it takes every hit for its HideTimeMs after it goes under (H .. H + 16); immune from H + 17.
+        /// Client 16.402: it takes every hit for its HideTimeMs after it goes under (H .. H + 16); immune from H + 17. A buff,
+        /// a stun, a push or a hook that reaches it once it is Hidden does not land (state.rs `apply_effects`' survivor test).
         Client16402HideTime = "client16402_hide_time",
+        /// Client 17.456 (recorded 17.456 battles, RoyaleSim 0.1.75; one Void strike on a hiding Tesla): client16402_hide_time,
+        /// and through the same window what an effect carries lands on it too: the survivor test of `apply_effects` reads
+        /// the building as gone only once its going-under window is spent (entity.rs `hide_shut`), as the damage does.
+        Client172612006HideTimeBuffsLand = "client172612006_hide_time_buffs_land",
     }
 );
 calib_enum!(
@@ -16323,6 +16510,8 @@ impl Calib {
             ghost_pair_area_birth: pick(&v, &["spells", "GHOST_PAIR_AREA_BIRTH", "value"], GhostPairAreaBirth::from_calibration_name)?,
             ice_kill_on_find: pick(&v, &["spawner", "ICE_KILL_ON_FIND", "value"], IceKillOnFind::from_calibration_name)?,
             switch_avoidance_offset: pick(&v, &["transform", "SWITCH_AVOIDANCE_OFFSET", "value"], SwitchAvoidanceOffset::from_calibration_name)?,
+            chain_hop_spectral: pick(&v, &["combat", "CHAIN_HOP_SPECTRAL", "value"], ChainHopSpectral::from_calibration_name)?,
+            flag_water_point: pick(&v, &["spawner", "FLAG_WATER_POINT", "value"], FlagWaterPoint::from_calibration_name)?,
             rage_ghost_lapse: pick(&v, &["status", "RAGE_GHOST_LAPSE", "value"], RageGhostLapse::from_calibration_name)?,
             wind_box: pick(&v, &["spells", "WIND_BOX", "value"], WindBox::from_calibration_name)?,
             evo_barrel_drop_tick: pick(&v, &["spawner", "EVO_BARREL_DROP_TICK", "value"], EvoBarrelDropTick::from_calibration_name)?,
@@ -16876,6 +17065,8 @@ impl Calib {
             line_side_margin: pick(&v, &["formation", "LINE_SIDE_MARGIN", "value"], LineSideMargin::from_calibration_name)?,
             timed_jump_knock: pick(&v, &["combat", "TIMED_JUMP_KNOCK", "value"], TimedJumpKnock::from_calibration_name)?,
             dash_stand_knock: pick(&v, &["combat", "DASH_STAND_KNOCK", "value"], DashStandKnock::from_calibration_name)?,
+            death_slide_knock: pick(&v, &["knockback", "DEATH_SLIDE_KNOCK", "value"], DeathSlideKnock::from_calibration_name)?,
+            self_pull_body: pick(&v, &["collision", "SELF_PULL_BODY", "value"], SelfPullBody::from_calibration_name)?,
             cage_captive_drag: pick(&v, &["combat", "CAGE_CAPTIVE_DRAG", "value"], CageCaptiveDrag::from_calibration_name)?,
             cage_strike_clock: pick(&v, &["combat", "CAGE_STRIKE_CLOCK", "value"], CageStrikeClock::from_calibration_name)?,
             level_set_heal_order: pick(&v, &["status", "LEVEL_SET_HEAL_ORDER", "value"], LevelSetHealOrder::from_calibration_name)?,
@@ -16920,6 +17111,7 @@ impl Calib {
             hit_stun_press_start: pick(&v, &["status", "HIT_STUN_PRESS_START", "value"], HitStunPressStart::from_calibration_name)?,
             ice_release_press: pick(&v, &["status", "ICE_RELEASE_PRESS", "value"], IceReleasePress::from_calibration_name)?,
             reroll_log_first_hit: pick(&v, &["spells", "REROLL_LOG_FIRST_HIT", "value"], RerollLogFirstHit::from_calibration_name)?,
+            reroll_move_phase: pick(&v, &["spells", "REROLL_MOVE_PHASE", "value"], RerollMovePhase::from_calibration_name)?,
             container_slide_end: pick(&v, &["spawner", "CONTAINER_SLIDE_END", "value"], ContainerSlideEnd::from_calibration_name)?,
             container_ring_rank: pick(&v, &["targeting", "CONTAINER_RING_RANK", "value"], ContainerRingRank::from_calibration_name)?,
             spin_blows: pick(&v, &["combat", "SPIN_BLOWS", "value"], SpinBlows::from_calibration_name)?,
@@ -18934,6 +19126,12 @@ pub struct SpinRun {
     /// in older snapshots, hashed only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picked: Option<EntityId>,
+    /// combat.SPIN_DEAD_TARGET_STEP = client172612006_route_kept: her chain ended on the pick after its target died, with
+    /// nobody left to take, and she walks on along the route she kept (`spin_pass` sets it, `spin_seek` puts her on
+    /// `Scratch::spin_coasts` while she holds that route and her chain does not run again). False under the other arms;
+    /// absent in older snapshots, hashed only when set.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub coasted: bool,
 }
 
 /// ONE ABILITY BUTTON as a side sees it (`BattleState::ability_buttons`).
@@ -19992,6 +20190,11 @@ struct Scratch {
     /// (`note_first_looks`) and read by that tick's life-state pass, which empties it. Empty between ticks: not saved,
     /// not hashed.
     first_look_pos: Vec<(EntityId, Vec2)>,
+    /// spells.REROLL_MOVE_PHASE = client172612006_after_move: the points this tick's re-rolls write on their Barbarians,
+    /// (the Barbarian, the point, whether it is a step from where the move pass leaves it (the slide) or the point itself (the
+    /// ride)), noted in the Status phase (`reroll_pass`) and written after the move pass (`reroll_moves`), which empties it.
+    /// Empty between ticks: not saved, not hashed.
+    reroll_moves: Vec<(EntityId, Vec2, bool)>,
 }
 
 /// THE UNDERGROUND WALK'S SEARCH (movement.SPAWN_PATHFIND_STATES): the 16.402 terrain and path finder, priced
@@ -20914,6 +21117,12 @@ const DASH_HIT_EXTENSION: i32 = 500;
 /// combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: the `dash_goal` of a timed jump a knockback has thrown off its route,
 /// until its blow: no point of the arena, read by the dash block alone.
 const JUMP_KNOCKED_GOAL: Vec2 = Vec2 { x: i32::MIN, y: i32::MIN };
+
+/// combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: the stand's ms count (Entities::dash_stand_ms) of a dash that
+/// homes on its target, from its departure to its end: no count a stand reaches (they run up from 0), read by the dash block
+/// and `dash_ends_now` alone. Its `dash_goal` holds the target's last point as a tick began. The move pass puts it back to
+/// 0 on any unit that no longer dashes.
+const DASH_HOMING_MARK: i32 = -1;
 
 fn dash_goal_native(actor: (i32, i32), target: Vec2, rr: i64) -> (i32, i32) {
     use crate::fixed::SUBTILE_PER_MILLITILE as K;
@@ -24260,7 +24469,7 @@ impl BattleState {
             let Some(ls) = self.cfg.cards.get(self.ents.card[i]).life_state else { continue };
             let step = match self.cfg.calib.action_spawner_spawn_speed {
                 // spawner.HIT_HOLD_START: the step it still takes on the tick after the hit that holds it
-                ActionSpawnSpeed::Buffed => self.spawner_hold_lag(i, false).unwrap_or_else(|| dt * self.ents.buffed(&self.cfg.cards.buffs, i, Sel::SpawnSpeed, 100) / 100),
+                ActionSpawnSpeed::Buffed => self.spawner_hold_lag(i, false).unwrap_or(dt * self.ents.buffed(&self.cfg.cards.buffs, i, Sel::SpawnSpeed, 100) / 100),
                 ActionSpawnSpeed::NotApplied => dt,
             };
             if self.ents.life_state[i] == NOT_STARTED {
@@ -26094,6 +26303,11 @@ impl BattleState {
                 }
                 Phase::Move => {
                     self.phase_move();
+                    // spells.REROLL_MOVE_PHASE = client172612006_after_move: the re-rolls' slide and ride points, after the
+                    // move pass (`reroll_moves`).
+                    if !self.scratch.reroll_moves.is_empty() {
+                        self.reroll_moves();
+                    }
                     // hide.LANE_SWITCH_UNDER_TICK = client16635_trigger_tick: a lane switch triggered this tick goes under now.
                     if !self.warps.lanes.is_empty() && self.lane_under_on_trigger() {
                         self.lane_under_now();
@@ -28459,7 +28673,15 @@ impl BattleState {
                 // r75, live13): 31 of 31 hits on a hiding Tesla at H .. H + 16, none later; the engine dropped 4 of 4.
                 // PLANT (regression) hiding_window_shut: the new arm still shuts it at the hide.
                 #[cfg(not(clash_plant = "hiding_window_shut"))]
-                let window_ms = if self.cfg.calib.hide_hiding_damage_window == HidingDamageWindow::Client16402HideTime { h.hide_time_ms + dt } else { 0 };
+                // client172612006_hide_time_buffs_land opens the same window (it changes only what lands through it).
+                let window_ms = if matches!(
+                    self.cfg.calib.hide_hiding_damage_window,
+                    HidingDamageWindow::Client16402HideTime | HidingDamageWindow::Client172612006HideTimeBuffsLand
+                ) {
+                    h.hide_time_ms + dt
+                } else {
+                    0
+                };
                 #[cfg(clash_plant = "hiding_window_shut")]
                 let window_ms = 0;
                 #[cfg(clash_plant = "tesla_always_up")]
@@ -35629,6 +35851,20 @@ impl BattleState {
                     land_buff(&mut self.ents, &self.cfg.cards, &self.cfg.calib, i, &h);
                 }
             }
+            // combat.SPIN_DEAD_TARGET_STEP = client172612006_route_kept: her chain ended on the pick after its target died,
+            // with nobody left to take (`spin_pass`): she walks on along the route she kept, without the chain's speed, and asks
+            // for no path to the target the Target phase gives her, until that route runs out or her chain runs again; then she
+            // walks as any other. Read on client 17.456 (recorded battles, RoyaleSim 0.1.75, inferred from 2 events): Hero
+            // Valkyries whose chain's target died with none left walked on along the route they held, about 59 a tick on
+            // each tick after, where the engine stood. PLANT (tests/spin_first_steps.rs) spin_kept_route_unwalked: the new
+            // arm keeps the route and never walks it.
+            if r.coasted {
+                if r.chaining || self.ents.route[i].is_empty() {
+                    r.coasted = false;
+                } else if cfg!(not(clash_plant = "spin_kept_route_unwalked")) {
+                    self.scratch.spin_coasts.push(i);
+                }
+            }
             // combat.SPIN_DEAD_TARGET_STEP = client172612006_stands_a_tick: standing in her spin, her chain spent (no route
             // held), on the tick after her target died: this tick's Target phase has taken the next one (`targets_before`
             // still names the dead one), and she walks on along the route she holds, which is none, so she stands; the next
@@ -35694,6 +35930,9 @@ impl BattleState {
         let mut runs = std::mem::take(&mut self.spins);
         runs.retain(|r| self.ents.is_alive(r.id));
         let mut ended: Vec<EntityId> = Vec::new();
+        // combat.SPIN_DEAD_TARGET_STEP = client172612006_route_kept: the walk-on pick keeps the route she held. PLANT
+        // (tests/spin_first_steps.rs) spin_route_cleared: the new arm still clears it.
+        let keeps_route = self.cfg.calib.spin_keeps_route() && !cfg!(clash_plant = "spin_route_cleared");
         for r in runs.iter_mut() {
             let i = r.id.index as usize;
             let card = self.ents.card[i];
@@ -35718,10 +35957,20 @@ impl BattleState {
                 // combat.SPIN_DEAD_TARGET_STEP = client16635_walks_on: the next target, after the step along the old route
                 r.target = if r.left > 0 { self.spin_pick(i, radius, &r.reached, self.tick + 1, self.tick) } else { None };
                 self.ents.target[i] = r.target;
-                self.ents.route[i].clear();
+                // client172612006_route_kept: the route (and its goal cell) stays, whether the pick found one or the chain
+                // ends here. A next target whose goal cell is not the route's plans afresh in the next Path phase (the move
+                // pass's `due`); otherwise she walks on along it. Measured on client 17.456 (recorded battles, RoyaleSim
+                // 0.1.75): 3 Hero Valkyries whose chain's target died kept their route's nodes and walked on along them
+                // at plain speed, where the engine dropped them and stood.
+                if !keeps_route {
+                    self.ents.route[i].clear();
+                }
                 if r.target.is_none() {
                     r.chaining = false;
                     self.drop_buff(i, chain_buff.buff);
+                    // client172612006_route_kept: with nobody left to take she walks on along the route she kept on the
+                    // ticks after (`spin_seek`).
+                    r.coasted = keeps_route && !self.ents.route[i].is_empty();
                 }
             } else if let Some(t) = r.target.filter(|t| r.chaining && self.ents.is_alive(*t)) {
                 let ti = t.index as usize;
@@ -36223,7 +36472,18 @@ impl BattleState {
         let card = self.cfg.cards.get(e.card[i]);
         let Some(d) = card.dash else { return false };
         let k = crate::fixed::SUBTILE_PER_MILLITILE;
-        let goal = (e.dash_goal[i].x / k, e.dash_goal[i].y / k);
+        // combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: a homing dash (DASH_HOMING_MARK) aims at its target's point
+        // as the tick began, and ends on the tick its target is gone, as the move's dash does.
+        let homing = d.constant_time_ms.is_none() && e.dash_stand_ms.get(i) == Some(&DASH_HOMING_MARK);
+        let live_target = e.dash_target[i].filter(|t| e.is_alive(*t));
+        if homing && live_target.is_none() {
+            return true;
+        }
+        let aim = match live_target {
+            Some(t) if homing => e.pos[t.index as usize],
+            _ => e.dash_goal[i],
+        };
+        let goal = (aim.x / k, aim.y / k);
         let mut p = (e.pos[i].x / k, e.pos[i].y / k);
         // combat.DASH_OFFSET_DECAY = client16635_decays: the offset the move's steps are turned by.
         let turn = if self.cfg.calib.dash_offset_decays() {
@@ -36352,6 +36612,8 @@ impl BattleState {
         let mut out = vec![HeldMove::default(); self.ents.capacity()];
         let calib = &self.cfg.calib;
         let plans_on = calib.held_first_tick_plans();
+        // movement.HELD_FIRST_TICK_ROUTE = client172612006_plans_at_the_take: the held target, no fresh search.
+        let at_take = calib.held_plans_at_the_take();
         if !(plans_on || calib.blockers_by_state() || calib.held_unit_avoidance == HeldUnitAvoidance::Client16635WalkersScan) {
             return out;
         }
@@ -36415,7 +36677,7 @@ impl BattleState {
                             let under_way = calib.attack_holds(e.attack_phase[i]) && card.hit_speed_ms > 0 && e.attack_ms[i] % card.hit_speed_ms > calib.tick_ms;
                             let mut attacks = e.retarget_wait[i] > 0 || t.is_some_and(|t| reaches(t) || (!walked && under_way));
                             if !attacks {
-                                m.target = target::scan(&ctx, i, &mut near).or(t);
+                                m.target = if at_take { t } else { target::scan(&ctx, i, &mut near).or(t) };
                                 attacks = m.target.is_some_and(reaches);
                             }
                             m.plans = !attacks;
@@ -37595,11 +37857,31 @@ impl BattleState {
                             || (!push_active[i] && target::in_attack_range(calib, e.pos[i], card.range, e.radius[i], e.pos[ti], e.radius[ti]))
                     })
             };
+            // collision.SELF_PULL_BODY = client172612006_pushes: a thrower his own hook pulls to a building (combat.HOOK_BUILDINGS =
+            // client_pull_self: `hooked_by` and `special_on` both name the building) stays a body, the troop he is (a mover):
+            // his neighbours' separation scans meet him at his point as the tick began, with their whole radius, and the
+            // contact law pushes them off it, while he himself is out of the pass (the `frozen` hold below) and takes the
+            // pull's step alone in the Move phase (`step_hook_drags`), no push and no avoidance of his own. A troop a
+            // Fisherman drags stays bodiless. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.75): 4 units passed
+            // by self-pulling Fishermen in 2 battles, on 19 unit-ticks, each stepped straight away from the Fisherman's point
+            // of the tick before (within 0.3 degrees but where a second body touched), the Fisherman's own line matching the
+            // engine's to the native: a deploying Barbarian, an attacking Hunter and Royal Ghost, and an attacking Royal Giant
+            // pushed the 150 cap from 852 away, which only his whole radius (750) reaches; the engine moved none of them.
+            // PLANT (tests/hook_buildings.rs) self_pull_bodiless: the new arm's thrower is still no body.
+            #[cfg(not(clash_plant = "self_pull_bodiless"))]
+            let self_pull_pushes = calib.self_pull_body == SelfPullBody::Client172612006Pushes;
+            #[cfg(clash_plant = "self_pull_bodiless")]
+            let self_pull_pushes = false;
+            let self_pull = |i: usize| {
+                self_pull_pushes
+                    && e.hooked_by[i].is_some_and(|b| e.special_on[i] == Some(b) && e.kind[b.index as usize].is_building())
+            };
             let mut bodies: Vec<move16402::Body> = (0..cap)
                 .map(|i| {
                     let alive = e.alive[i];
                     let (x, y) = (e.pos[i].x / K, e.pos[i].y / K);
-                    // a unit a hook is dragging (combat.SPECIAL_HOOK) is held like a slide.
+                    // a unit a hook is dragging (combat.SPECIAL_HOOK) is held like a slide (but for a self-pulling thrower
+                    // under collision.SELF_PULL_BODY = client172612006_pushes, `self_pull`).
                     // collision.HELD_UNIT_CONTACT = client16402_speed_zero_update: a unit held by a freeze or a
                     // stun stays in its neighbours' scans (a held troop with an overlapping ground neighbour
                     // moved on 52 of 52 corpus held unit-ticks). A knockback, a hook's drag and a unit under
@@ -37610,7 +37892,12 @@ impl BattleState {
                     let held_hidden = e.held(&self.cfg.cards.buffs, i, self.cfg.calib.full_stop_buff_is_stun); // PLANT (regression): the new arm still hides a held unit.
                     // A slide hides its unit only under the fixed_distance slide arm (`slide_hides`): the Clone's pair
                     // stays in its neighbours' scans.
-                    let held = held_hidden || (e.knock_ms[i] > 0 && slide_hides(calib)) || e.hooked_by[i].is_some() || buried(i) || slap_flight[i] || pulled[i].bodiless;
+                    let held = held_hidden
+                        || (e.knock_ms[i] > 0 && slide_hides(calib))
+                        || (e.hooked_by[i].is_some() && !self_pull(i))
+                        || buried(i)
+                        || slap_flight[i]
+                        || pulled[i].bodiless;
                     move16402::Body {
                         x,
                         y,
@@ -38150,6 +38437,38 @@ impl BattleState {
                     // or frozen unit through its ladder is the engine's guess, recorded
                     // on knockback.DISPLACEMENT_LAW's open list -- no capture has a
                     // stunned unit mid-ladder)
+                    //
+                    // knockback.DEATH_SLIDE_KNOCK = client172612006_slide_count_kept: A KNOCK ON A MEMBER STILL IN ITS DEATH
+                    // SLIDE TAKES THE SLIDE'S COUNT. The slide is a count of ticks from the death (the member's birth tick
+                    // spends one), and the push the knock armed rides the ticks it has left: while one is left the member
+                    // steps toward the push's target at the ladder's first speed, nothing taken off (`pushback_hold_step`),
+                    // with the ladder tick's contact scan; on the last one the push's speed goes to 0 and the slide ends,
+                    // so the next tick is the ladder's own back-step (0 - 25) and route drop. The slide's own aim is
+                    // dropped, and it never starts again. The ticks left: to the slide's cap (entity.rs
+                    // `death_slide_until`, a dying troop's move count under spawner.DEATH_SLIDE_STOP = move_count, the
+                    // tick of its last move) when it has one, else DeathSpawnRadius / DEATH_SLIDE_STEP less the ticks since
+                    // the birth. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.75): two Golemites a Log hit on
+                    // the tick after the Golem's death moved a constant 174 a tick for exactly 4 ticks, then 25 back, then
+                    // walked, where the engine's ladder ran 149, 124, ... and the slide took a 250 step back toward its end
+                    // point after it. An ordinary Log knock on the same client still runs the ladder.
+                    // PLANT (tests/death_slide_knock.rs) death_slide_waits: the new arm's slide still waits for the ladder.
+                    #[cfg(not(clash_plant = "death_slide_waits"))]
+                    let count_kept = calib.death_slide_knock == DeathSlideKnock::Client172612006SlideCountKept && slide_r[i] > 0 && e.knock_ms[i] == 0;
+                    #[cfg(clash_plant = "death_slide_waits")]
+                    let count_kept = false;
+                    let slide_left = if !count_kept {
+                        0
+                    } else if e.death_slide_until[i] != 0 {
+                        i64::from(e.death_slide_until[i]) + 1 - i64::from(self.tick)
+                    } else {
+                        i64::from(slide_r[i] / K / move16402::DEATH_SLIDE_STEP) - (i64::from(self.tick) - i64::from(e.spawn_tick[i]))
+                    };
+                    if count_kept && slide_left < 1 {
+                        // the count is spent (a slide that outran it): the slide is over, and the ladder runs as on any unit
+                        slide_r[i] = 0;
+                        slide_c[i] = Vec2::default();
+                    }
+                    let slide_hold = count_kept && slide_left >= 1;
                     let mut con = move16402::Contact { acc: (0, 0), count: 0, offset: offsets[i], uncapped: false };
                     let mut rem = push_speed[i];
                     if rem > 0 {
@@ -38177,7 +38496,11 @@ impl BattleState {
                     // and the post-decrement speed (no lower clamp: the back-step tick
                     // hands it -25)
                     let d_pre = move16402::distance(bodies[i].x, bodies[i].y, tgt.0, tgt.1).max(1);
-                    let m = move16402::pushback_step_extra((bodies[i].x, bodies[i].y), tgt, &mut rem, &mut con, (segs[i].x, segs[i].y), (deploying || pull_edge) && !flying, is_water, arena.cols, arena.rows, attract[i]);
+                    let m = if slide_hold {
+                        move16402::pushback_hold_step((bodies[i].x, bodies[i].y), tgt, rem, &mut con, (segs[i].x, segs[i].y), (deploying || pull_edge) && !flying, is_water, arena.cols, arena.rows, attract[i])
+                    } else {
+                        move16402::pushback_step_extra((bodies[i].x, bodies[i].y), tgt, &mut rem, &mut con, (segs[i].x, segs[i].y), (deploying || pull_edge) && !flying, is_water, arena.cols, arena.rows, attract[i])
+                    };
                     walk_step[i] = rem.min(d_pre).min(250);
                     // the DIAGNOSTIC contact push this ladder step took, as a walk step writes it: a ladder tick's row
                     // otherwise read (0, 0) whatever the separation did
@@ -38192,6 +38515,13 @@ impl BattleState {
                     pushed[i] = true;
                     push_speed[i] = rem;
                     push_active[i] = rem >= 0;
+                    // knockback.DEATH_SLIDE_KNOCK = client172612006_slide_count_kept: the slide's last tick spends the push's
+                    // speed and ends the slide; the ladder's back-step comes on the next.
+                    if slide_hold && slide_left == 1 {
+                        push_speed[i] = 0;
+                        slide_r[i] = 0;
+                        slide_c[i] = Vec2::default();
+                    }
                     // knockback.LADDER_END_ROUTE = client16402_dropped: the path is dropped the tick the ladder ends, and the
                     // replan gate finds it empty next tick.
                     // movement.PUSHED_JUMP_GOAL = client172612006_landing_cell: but for a leap's landing cell.
@@ -38866,8 +39196,21 @@ impl BattleState {
                             stand_ms[i] = 0;
                         }
                         let ti = dash_target[i].map_or(i, |t| t.index as usize);
-                        let (gx, gy) = dash_goal_native(actor, e.pos[ti], ((e.radius[i] + e.radius[ti]) / K) as i64);
-                        dash_goal[i] = Vec2::new(gx * K, gy * K);
+                        // combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: a dash whose count was reached during the
+                        // knock (`overdue`; not a timed jump) homes on its target, its goal the target's point as the tick began
+                        // and its stand count marked (DASH_HOMING_MARK); any other flies to the goal cell taken here.
+                        // Measured on client 17.456 (recorded battles, RoyaleSim 0.1.75): a Boss Bandit whose count ran out in a
+                        // Fireball's knock stepped at her Skeleton's point as each tick began, to about 2 a step for 8 ticks
+                        // (her steps turning from (-398, -300) to (-428, -252)), where the engine's flew straight at the
+                        // departure's cell, 257 off by the end; a Bandit knocked the same way flew at a Goblin Cage's centre,
+                        // not at a cell beside it.
+                        if overdue && d.constant_time_ms.is_none() && self.dash_knock_homes() && live(dash_target[i]).is_some() {
+                            dash_goal[i] = e.pos[ti];
+                            stand_ms[i] = DASH_HOMING_MARK;
+                        } else {
+                            let (gx, gy) = dash_goal_native(actor, e.pos[ti], ((e.radius[i] + e.radius[ti]) / K) as i64);
+                            dash_goal[i] = Vec2::new(gx * K, gy * K);
+                        }
                         dash_state[i] = DashState::Dashing;
                         dash_mark[i] = self.tick;
                         if d.immune_ms.is_some() {
@@ -38924,6 +39267,12 @@ impl BattleState {
                         // combat.TIMED_JUMP_KNOCK = client172612006_jump_waits: after the push, straight at the target while it is out
                         // of Range, standing while it is in it (or gone: not measured).
                         let thrown = dash_goal[i] == JUMP_KNOCKED_GOAL;
+                        // combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: a homing dash (DASH_HOMING_MARK) aims at its
+                        // target's point as the tick began, kept in its goal; its target gone, at the last point kept there.
+                        let homing = !thrown && d.constant_time_ms.is_none() && stand_ms.get(i) == Some(&DASH_HOMING_MARK);
+                        if let Some(t) = live(dash_target[i]).filter(|_| homing) {
+                            dash_goal[i] = e.pos[t.index as usize];
+                        }
                         let dash_offset = run_down(&mut offsets[i], &mut bodies[i]);
                         let goal = if thrown {
                             match live(dash_target[i]).map(|t| t.index as usize) {
@@ -38952,6 +39301,21 @@ impl BattleState {
                         // (`dash_half_step_end`).
                         let half_end = self.dash_half_step_end();
                         match d.constant_time_ms {
+                            // combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: a homing dash whose target is gone takes
+                            // one whole step (its two half-steps, no Range test, no blow) at the target's last point and ends,
+                            // the unit walking from the next tick. Measured on client 17.456 (recorded battles): the Boss
+                            // Bandit above stepped (-428, -252) at her Skeleton's last point on the tick her target was gone
+                            // and walked the tick after, where DASH_TARGET_DEATH's run would have flown about 3 ticks more.
+                            None if homing && live(dash_target[i]).is_none() => {
+                                for _ in 0..2 {
+                                    let (q, arrived) = move16402::dash_half_step_turned(p, goal, d.speed / 2, dash_offset);
+                                    p = q;
+                                    if arrived {
+                                        break;
+                                    }
+                                }
+                                ended = true;
+                            }
                             // combat.DASH_TARGET_DEATH = client16635_runs_to_goal: a dash whose target is gone runs on toward
                             // its goal in whole steps, two half-steps a tick, no range test and no blow, and ends on the step
                             // that leaves the goal less than a whole step off (`dash_runs_to_goal`, `dash_short_of_goal`).
@@ -39201,9 +39565,10 @@ impl BattleState {
                 // pathfinding.HELD_PRESS_ROUTE = client16402_replanned_after_stand: a hero standing out his press's guard
                 // hold has no route and asks for none; he plans afresh on his first walking tick. Measured on client 16.402
                 // (parity r76, live13): 472 of 477 Little Prince presses empty through the stand. PLANT (regression)
-                // held_press_route_stand_plans: the new arm still plans inside the stand.
+                // held_press_route_stand_plans: the new arm still plans inside the stand. client172612006_replanned_goal_dropped
+                // keeps it (`Calib::held_press_replans`).
                 #[cfg(not(clash_plant = "held_press_route_stand_plans"))]
-                let stand_noplan = press_held[i] && calib.held_press_route == HeldPressRoute::Client16402ReplannedAfterStand;
+                let stand_noplan = press_held[i] && calib.held_press_replans();
                 #[cfg(clash_plant = "held_press_route_stand_plans")]
                 let stand_noplan = false;
                 if stand_noplan || switch_stand[i] {
@@ -39339,7 +39704,10 @@ impl BattleState {
                                 (routes[i], goals[i], segs[i], planned[i]) = (r.route, Some(r.goal), r.seg, epoch);
                             }
                         }
-                        if fresh_target(e, &self.scratch.targets_before, i) && !held_moves[i].plans {
+                        // movement.HELD_FIRST_TICK_ROUTE = client172612006_plans_at_the_take: the plan of a stun's first tick is made
+                        // here, as at a take of the held target, and the general replan below is skipped on that tick.
+                        let take_plan = held_moves[i].plans && calib.held_plans_at_the_take();
+                        if (fresh_target(e, &self.scratch.targets_before, i) && !held_moves[i].plans) || take_plan {
                             let start = (e.pos[gi].x / K, e.pos[gi].y / K);
                             let avoid = calib.goal_avoids_boxes(e.flying[gi]) && boxes_demoted;
                             let first = path16402::choose_goal_cell(&g.terrain, &g.occ_cur, actor, start, reach, avoid, g.costs.building, water_demoted);
@@ -39373,7 +39741,7 @@ impl BattleState {
                             water_demoted,
                         );
                         let cell_v = goal_cell.map(|(c, r)| Vec2::new(c, r));
-                        let due = routes[i].is_empty() || goals[i] != cell_v || planned[i] != epoch;
+                        let due = !take_plan && (routes[i].is_empty() || goals[i] != cell_v || planned[i] != epoch);
                         if due && flying {
                             // AIR: no search at all -- the list is the goal cell alone
                             // and the unit flies straight at it
@@ -39966,6 +40334,13 @@ impl BattleState {
         for (end, r) in self.ents.death_slide_end.iter_mut().zip(self.ents.death_slide_radius.iter()) {
             if *r == 0 {
                 *end = Vec2::default();
+            }
+        }
+        // combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: a dash that homed and has ended, however it ended, leaves
+        // no mark in its stand count.
+        for (ms, st) in stand_ms.iter_mut().zip(dash_state.iter()) {
+            if *ms == DASH_HOMING_MARK && *st != DashState::Dashing {
+                *ms = 0;
             }
         }
         self.ents.dash_state = dash_state;
@@ -43805,10 +44180,20 @@ impl BattleState {
         let untouchable = c.spawn_pathfind_body == SpawnPathfindBody::Untouchable;
         #[cfg(clash_plant = "tunnel_targetable")]
         let untouchable = false; // PLANT: a unit under ground is an ordinary body.
+        // hide.HIDING_DAMAGE_WINDOW = client172612006_hide_time_buffs_land: a building going under is out of reach only once
+        // its going-under window is spent (entity.rs `hide_shut`), as for the damage; through the window a buff, a stun, a
+        // push or a hook lands on it. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.75): a Void's second strike
+        // picked a Tesla 5 ticks after it went under and took 538 off it 2 ticks later, where the engine counted it in the
+        // strike and dropped the strike's buff on the Hidden building; the strike that picked it 25 ticks after the hide did
+        // not land. PLANT (regression) hiding_buff_dropped: the new arm still drops what reaches a Hidden building.
+        #[cfg(not(clash_plant = "hiding_buff_dropped"))]
+        let window_buffs = c.hide_hiding_damage_window == HidingDamageWindow::Client172612006HideTimeBuffsLand;
+        #[cfg(clash_plant = "hiding_buff_dropped")]
+        let window_buffs = false;
         let survivor = |e: &Entities, id: EntityId| {
             e.is_alive(id)
                 && e.hp[id.index as usize] > 0
-                && e.hide[id.index as usize] != HideState::Hidden
+                && (if window_buffs { !e.hide_shut(id.index as usize) } else { e.hide[id.index as usize] != HideState::Hidden })
                 && !(untouchable && e.underground(id.index as usize))
                 && !target::rider_untouchable(&c, e, id.index as usize)
         };
@@ -44610,7 +44995,13 @@ impl BattleState {
         if heals_first {
             self.land_buff_heals();
         }
+        // spells.REROLL_HIDE_WINDOW = client172612006_hit_through_log_tick: a re-rolled Barbarian on its log's tick takes this
+        // Resolve's hits; its hide's NO_DAMAGE holds from the end of it (`reroll_log_tick_unguard`).
+        let unguarded = if self.warps.rerolls.is_empty() { Vec::new() } else { self.reroll_log_tick_unguard() };
         let out = combat::resolve(&mut self.ents, &self.cfg.cards, &self.cfg.calib, &mut self.dmg, &mut self.scratch.sums, self.cfg.calib.hide_hidden_immune, underground_immune, riders_immune, self.tick);
+        for (i, k, slot) in unguarded {
+            self.ents.buff_slots_mut(i)[k] = slot;
+        }
         // THE EVO WITCH'S SOULS due this tick heal her with the tick's other heals (`soul_heals`).
         if !self.evo.souls.is_empty() {
             self.soul_heals();
@@ -44853,12 +45244,62 @@ impl BattleState {
     /// frame); on the log's tick it heals `heal_missing_pct` of its missing hitpoints and notes its point (the log's);
     /// after it, it stands where the log stood the tick before, and when the log's roll is done it stands up there with
     /// a deploy of `deploy_ms`, its hide off and its target dropped. A Barbarian gone ends the run (its log rolls on).
-    /// spells.REROLL_HIDE_WINDOW = client16402_log_tick_to_land_plus_2, or client16635_holders_let_go_next_tick (which runs
-    /// every branch of the first)? PLANT (regression) reroll_hidden_at_trigger: the new arms still hide the Barbarian at the
-    /// trigger.
+    /// spells.REROLL_HIDE_WINDOW = client16402_log_tick_to_land_plus_2, or client16635_holders_let_go_next_tick or
+    /// client172612006_hit_through_log_tick (which run every branch of the first)? PLANT (regression)
+    /// reroll_hidden_at_trigger: the new arms still hide the Barbarian at the trigger.
     fn reroll_hides_late(&self) -> bool {
-        matches!(self.cfg.calib.reroll_hide_window, RerollHideWindow::Client16402LogTickToLandPlus2 | RerollHideWindow::Client16635HoldersLetGoNextTick)
-            && !cfg!(clash_plant = "reroll_hidden_at_trigger")
+        matches!(
+            self.cfg.calib.reroll_hide_window,
+            RerollHideWindow::Client16402LogTickToLandPlus2
+                | RerollHideWindow::Client16635HoldersLetGoNextTick
+                | RerollHideWindow::Client172612006HitThroughLogTick
+        ) && !cfg!(clash_plant = "reroll_hidden_at_trigger")
+    }
+
+    /// spells.REROLL_HIDE_WINDOW = client172612006_hit_through_log_tick: do the hits of a re-rolled Barbarian's log tick land
+    /// on it (`phase_resolve`, `reroll_log_tick_unguard`)? Measured on client 17.456 (recorded 17.456 battles, RoyaleSim
+    /// 0.1.75): 3 of 3 re-rolled Barbarians hit on their log's tick were healed and then lost the hit's damage on that tick,
+    /// where the engine's hide made them immune from the tick's Status. PLANT (tests/hero_barbarian_barrel.rs)
+    /// reroll_hidden_on_log_tick: the new arm's Barbarian is still immune from the log tick's Status.
+    fn reroll_log_tick_hittable(&self) -> bool {
+        #[cfg(not(clash_plant = "reroll_hidden_on_log_tick"))]
+        let on = self.cfg.calib.reroll_hide_window == RerollHideWindow::Client172612006HitThroughLogTick;
+        #[cfg(clash_plant = "reroll_hidden_on_log_tick")]
+        let on = false;
+        on
+    }
+
+    /// spells.REROLL_HIDE_WINDOW = client172612006_hit_through_log_tick: the re-roll hide buff slots of the Barbarians whose log's
+    /// tick this is (the trigger + `spawn_delay_ms` in ticks), emptied for this tick's Resolve and returned as (entity, slot
+    /// within its group, the slot) for `phase_resolve` to put back after it. The hide landed in this tick's Status
+    /// (`reroll_pass`), so its untargetability held through the tick's Target and Attack phases; with its slot empty the
+    /// Resolve lands the tick's
+    /// hits on the healed Barbarian, and with it back the NO_DAMAGE holds from the end of the Resolve, as if it landed
+    /// there. Resolve reads no other part of the hide buff (it is invisible and NO_DAMAGE alone, card.rs `ReRollDef::hide`),
+    /// and lands no buff, so no slot moves while it runs. Empty under every other arm.
+    fn reroll_log_tick_unguard(&mut self) -> Vec<(usize, usize, BuffSlot)> {
+        if !self.reroll_log_tick_hittable() {
+            return Vec::new();
+        }
+        let dt = self.cfg.calib.tick_ms.max(1);
+        let mut out = Vec::new();
+        for r in &self.warps.rerolls {
+            if !self.ents.is_alive(r.id) || r.start.is_none() {
+                continue;
+            }
+            let Some(crate::card::AbilityDef { effect: crate::card::AbilityEffect::ReRoll(rr), .. }) = self.cfg.cards.get(r.card).ability else { continue };
+            if self.tick != r.made + (rr.spawn_delay_ms / dt).max(1) as u32 {
+                continue;
+            }
+            let i = r.id.index as usize;
+            for (k, slot) in self.ents.buff_slots_mut(i).iter_mut().enumerate() {
+                if !slot.is_empty() && slot.id == rr.hide.buff + 1 {
+                    out.push((i, k, *slot));
+                    *slot = BuffSlot::default();
+                }
+            }
+        }
+        out
     }
 
     /// spells.REROLL_HIDE_WINDOW = client16635_holders_let_go_next_tick: the re-rolled Barbarians hidden on this tick (their
@@ -44869,8 +45310,12 @@ impl BattleState {
     /// go on the log's tick). PLANT (regression) reroll_holders_drop_at_hide: the new arm's holders let it go on the log's
     /// tick.
     fn reroll_fresh_hides(&self) -> Vec<EntityId> {
+        // client172612006_hit_through_log_tick runs this arm's holders too.
         #[cfg(not(clash_plant = "reroll_holders_drop_at_hide"))]
-        let on = self.cfg.calib.reroll_hide_window == RerollHideWindow::Client16635HoldersLetGoNextTick;
+        let on = matches!(
+            self.cfg.calib.reroll_hide_window,
+            RerollHideWindow::Client16635HoldersLetGoNextTick | RerollHideWindow::Client172612006HitThroughLogTick
+        );
         #[cfg(clash_plant = "reroll_holders_drop_at_hide")]
         let on = false;
         if !on || self.warps.rerolls.is_empty() {
@@ -44995,6 +45440,9 @@ impl BattleState {
         let runs = std::mem::take(&mut self.warps.rerolls);
         let mut keep = Vec::new();
         let mut moved = false;
+        // spells.REROLL_MOVE_PHASE = client172612006_after_move: the slide's and the ride's points are noted here and written
+        // after the move pass (`reroll_moves`).
+        let after_move = self.reroll_moves_after_move();
         for mut r in runs {
             if !self.ents.is_alive(r.id) {
                 continue;
@@ -45008,9 +45456,14 @@ impl BattleState {
             self.ents.stun_ms[i] = self.ents.stun_ms[i].max(tick_ms);
             let k = crate::fixed::SUBTILE_PER_MILLITILE;
             if age >= 1 && age < steps {
-                let p = self.ents.pos[i];
-                self.ents.pos[i] = Vec2::new(p.x, p.y + (rr.offset / steps as i32) * fwd * k);
-                moved = true;
+                let dy = (rr.offset / steps as i32) * fwd * k;
+                if after_move {
+                    self.scratch.reroll_moves.push((r.id, Vec2::new(0, dy), true));
+                } else {
+                    let p = self.ents.pos[i];
+                    self.ents.pos[i] = Vec2::new(p.x, p.y + dy);
+                    moved = true;
+                }
             } else if age == steps {
                 let (hp, max) = (self.ents.hp[i], self.ents.max_hp[i]);
                 self.ents.hp[i] = hp + (max - hp).max(0) * rr.heal_missing_pct / 100;
@@ -45035,8 +45488,12 @@ impl BattleState {
                 let step = speed * self.cfg.calib.projectile_speed_to_subtiles_per_tick;
                 let len = (range - crate::card::REROLL_ROLL_SHORT_STEPS * step).max(0);
                 let rode = ((age - steps - 1) as i32 * step).min(len);
-                self.ents.pos[i] = Vec2::new(start.x, start.y + rode * fwd);
-                moved = true;
+                if after_move {
+                    self.scratch.reroll_moves.push((r.id, Vec2::new(start.x, start.y + rode * fwd), false));
+                } else {
+                    self.ents.pos[i] = Vec2::new(start.x, start.y + rode * fwd);
+                    moved = true;
+                }
                 #[cfg(not(clash_plant = "reroll_never_lands"))]
                 if rode >= len {
                     // spells.REROLL_HIDE_WINDOW = client16402_log_tick_to_land_plus_2: nobody's target before the landing
@@ -45068,6 +45525,39 @@ impl BattleState {
         if moved {
             self.hash.rebuild(&self.ents);
         }
+    }
+
+    /// spells.REROLL_MOVE_PHASE = client172612006_after_move: are the re-rolls' slide and ride points written after the move
+    /// pass (`reroll_moves`) rather than in the Status phase? Measured on client 17.456 (recorded 17.456 battles, RoyaleSim
+    /// 0.1.75): a Hero Goblin made after a re-rolled Barbarian and chasing it held its route node on the slide's tick, as a
+    /// chaser reading the point the last tick left does, where the engine's, reading the slid point, took the next one (57
+    /// native off). PLANT (tests/hero_barbarian_barrel.rs) reroll_slides_in_status: the new arm still writes them in Status.
+    fn reroll_moves_after_move(&self) -> bool {
+        #[cfg(not(clash_plant = "reroll_slides_in_status"))]
+        let on = self.cfg.calib.reroll_move_phase == RerollMovePhase::Client172612006AfterMove;
+        #[cfg(clash_plant = "reroll_slides_in_status")]
+        let on = false;
+        on
+    }
+
+    /// spells.REROLL_MOVE_PHASE = client172612006_after_move: the points this tick's re-rolls noted in the Status phase
+    /// (`reroll_pass`, `Scratch::reroll_moves`), written after the move pass: a slide's step from where the move pass left the
+    /// Barbarian (a contact push of the tick kept, as when the step came first), a ride's point as it is. A Barbarian gone
+    /// since is skipped. The landing's deploy, its hide off and its target dropped stay in the Status phase, its point
+    /// written here. Under status the list is empty.
+    fn reroll_moves(&mut self) {
+        if self.scratch.reroll_moves.is_empty() {
+            return;
+        }
+        for (id, v, step) in std::mem::take(&mut self.scratch.reroll_moves) {
+            if !self.ents.is_alive(id) {
+                continue;
+            }
+            let i = id.index as usize;
+            let p = self.ents.pos[i];
+            self.ents.pos[i] = if step { Vec2::new(p.x, p.y + v.y) } else { v };
+        }
+        self.hash.rebuild(&self.ents);
     }
 
     /// THE HERO BARBARIAN BARRELS' RE-ROLL LOGS DUE (card.rs `ReRollDef::log`), in Reap: each run whose log's tick this
@@ -46440,6 +46930,16 @@ impl BattleState {
             // tick, released with the tick's other units.
             #[cfg(not(clash_plant = "flag_never"))]
             {
+                // spawner.FLAG_WATER_POINT = client172612006_first_dry_tile_row: a death point on a water half-cell goes, x kept,
+                // to the centre of the nearer bank's first dry full-tile row. Measured on client 17.456 (recorded battles,
+                // RoyaleSim 0.1.75): a hero that died on the water 442 from its nearer edge left its flag on that bank's first
+                // full-tile row centre, 942 from the death point, x kept, where the engine put it on the water; four flags
+                // left on land or a bridge stood on their death points in both. PLANT (regression) flag_left_on_water: the new
+                // arm still leaves it on the water.
+                #[cfg(not(clash_plant = "flag_left_on_water"))]
+                let dry_flag = self.cfg.calib.flag_water_point == FlagWaterPoint::Client172612006FirstDryTileRow;
+                #[cfg(clash_plant = "flag_left_on_water")]
+                let dry_flag = false;
                 let mut flagged: Vec<Team> = Vec::new();
                 for id in &deaths {
                     let i = id.index as usize;
@@ -46453,7 +46953,19 @@ impl BattleState {
                         continue;
                     }
                     let level = self.cfg.cards.unit_level(card, flag, None, self.ents.level[i]).expect("the flag's level is validated at try_new");
-                    self.release(PendingSpawn { team, card: flag, level, pos: self.ents.pos[i], deploy_ms: None, owner: None, stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay: false, first_update: false, facing: None, summon_x: None, morph_birth: false, cloned: false, action_made: true, ring_rank: 0, source: NO_CARD });
+                    let at = self.ents.pos[i];
+                    let pos = {
+                        let a = &self.cfg.arena;
+                        let (col, row) = a.subtile_to_half(at);
+                        if dry_flag && a.cell_bits(col, row) & a.bit_water != 0 {
+                            // A half-cell is half a tile: the first dry full-tile row's centre is a whole cell off the band.
+                            let (lo, hi) = (a.water_y_min - a.cell, a.water_y_max + a.cell);
+                            Vec2::new(at.x, if (at.y - a.water_y_min).abs() <= (a.water_y_max - at.y).abs() { lo } else { hi })
+                        } else {
+                            at
+                        }
+                    };
+                    self.release(PendingSpawn { team, card: flag, level, pos, deploy_ms: None, owner: None, stagger_ms: 0, slide_centre: Vec2::default(), slide_radius: 0, slide_ticks: 0, slide_end: Vec2::default(), acquire_delay: false, first_update: false, facing: None, summon_x: None, morph_birth: false, cloned: false, action_made: true, ring_rank: 0, source: NO_CARD });
                     flagged.push(team);
                 }
             }
@@ -47794,9 +48306,21 @@ impl BattleState {
         self.cfg.calib.dash_stand_clock == DashStandClock::Client16635HitSpeedScaled
     }
 
-    /// combat.DASH_STAND_KNOCK: whether a dasher's stand counts on through a knockback.
+    /// combat.DASH_STAND_KNOCK: whether a dasher's stand counts on through a knockback (client172612006_count_runs, and
+    /// client172612006_count_runs_homes, which is that arm with the homing on top).
     fn dash_count_runs(&self) -> bool {
-        self.cfg.calib.dash_stand_knock == DashStandKnock::Client172612006CountRuns
+        matches!(self.cfg.calib.dash_stand_knock, DashStandKnock::Client172612006CountRuns | DashStandKnock::Client172612006CountRunsHomes)
+    }
+
+    /// combat.DASH_STAND_KNOCK = client172612006_count_runs_homes: whether a dash whose count was reached during a knock homes on
+    /// its target. PLANT (tests/dash_stand_knock.rs) knocked_dash_flies_to_cell: the new arm's dash still flies to the goal
+    /// cell taken at the departure.
+    fn dash_knock_homes(&self) -> bool {
+        #[cfg(not(clash_plant = "knocked_dash_flies_to_cell"))]
+        let on = self.cfg.calib.dash_stand_knock == DashStandKnock::Client172612006CountRunsHomes;
+        #[cfg(clash_plant = "knocked_dash_flies_to_cell")]
+        let on = false;
+        on
     }
 
     /// combat.DASH_STAND_STUN_HOLD = client16635_stand_kept_while_held is on (it runs on combat.DASH_STAND_CLOCK's ms count).
@@ -49917,14 +50441,26 @@ impl BattleState {
         let dash_too = false;
         // pathfinding.HELD_PRESS_ROUTE = client16402_replanned_after_stand: so does a press that holds it (CastTime > 0);
         // the hold requests no path, so the first tick it walks again plans afresh from where it stands.
-        // PLANT (regression) held_press_route_kept: the new arm keeps a held hero's route.
+        // PLANT (regression) held_press_route_kept: the new arm keeps a held hero's route. client172612006_replanned_goal_dropped
+        // keeps it (`Calib::held_press_replans`).
         #[cfg(not(clash_plant = "held_press_route_kept"))]
-        let held_replan = self.cfg.calib.held_press_route == HeldPressRoute::Client16402ReplannedAfterStand && a.cast_ms > 0;
+        let held_replan = self.cfg.calib.held_press_replans() && a.cast_ms > 0;
         #[cfg(clash_plant = "held_press_route_kept")]
         let held_replan = false;
+        // pathfinding.HELD_PRESS_ROUTE = client172612006_replanned_goal_dropped: that press drops the route's goal cell and
+        // frozen segment too, as `surface` does, so on his first free tick he is no walker to the reach gate (target.rs
+        // `walks_for_reach`) and reaches Range + both radii. Measured on client 17.456 (recorded battles, RoyaleSim 0.1.75):
+        // the one Monk whose deflect ended with his target inside that reach and 21 beyond his walking reach attacked on the
+        // first free tick without a step, where the engine stepped first and hit a tick late. PLANT (tests/held_press_route.rs)
+        // held_press_goal_kept: the new arm still keeps the goal.
+        let drop_goal = held_replan && self.cfg.calib.held_press_drops_goal() && !cfg!(clash_plant = "held_press_goal_kept");
         if ((replan && a.cast_ms == 0) || held_replan) && !self.ents.flying[i] && (dash_too || !matches!(a.effect, crate::card::AbilityEffect::DashChain { .. })) {
             if let Some(r) = self.ents.route.get_mut(i) {
                 r.clear();
+            }
+            if drop_goal {
+                self.ents.route_goal[i] = None;
+                self.ents.seg_dir[i] = Vec2::default();
             }
         }
         // combat.CAST_ENDS_WAIT = client16635_cleared: the cast takes him out of his attack, and the post-kill wait he is serving,
@@ -50588,7 +51124,7 @@ impl BattleState {
             crate::card::AbilityEffect::SpinChain { .. } => {
                 self.spins.retain(|r| r.id != hero);
                 #[cfg(not(clash_plant = "spin_never"))]
-                self.spins.push(SpinRun { id: hero, fired: self.tick, pending: false, began: None, chaining: false, target: None, reached: Vec::new(), left: 0, blows: 0, step_at: None, picked: None });
+                self.spins.push(SpinRun { id: hero, fired: self.tick, pending: false, began: None, chaining: false, target: None, reached: Vec::new(), left: 0, blows: 0, step_at: None, picked: None, coasted: false });
                 let _ = (team, level, pos);
             }
             crate::card::AbilityEffect::ActionGroup { steps } => {
@@ -53845,6 +54381,10 @@ impl BattleState {
                     h.u32(0x5350_4b44);
                     h.id(t);
                 }
+                // combat.SPIN_DEAD_TARGET_STEP = client172612006_route_kept: written only under that arm.
+                if r.coasted {
+                    h.u32(0x5350_4357);
+                }
             }
         }
         // The scheduled actions (`Scheduled`), only when there are some: a battle with none -- every battle without a
@@ -55048,6 +55588,8 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, pathfinding.HELD_PRESS_ROUTE: Calib gained held_press_route (serde default the old arm, kept), no
 ///    new state, so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the
 ///    old arm.
+/// 20, unchanged, pathfinding.HELD_PRESS_ROUTE (RoyaleSim 0.1.75): HeldPressRoute gained client172612006_replanned_goal_dropped, no
+///    new field and no new state (the new arm clears Entities::route_goal and seg_dir, which are saved and hashed already).
 /// 20, unchanged, movement.DEFLECT_CONTACT: Calib gained deflect_contact (serde default the old arm, hidden), no new
 ///    state, so a blob saved before it deserializes and hashes as it did. migrate_v3 runs a migrated battle at the old
 ///    arm.
@@ -56101,10 +56643,37 @@ fn snapshot_value_error(v: &Value, e: serde_json::Error, what: &str) -> String {
 /// 20, unchanged, transform.SWITCH_AVOIDANCE_OFFSET (RoyaleSim 0.1.74): Calib gained switch_avoidance_offset (serde default the
 ///    old arm, dropped), no new state (the new arm keeps Entities::avoid_offset through a rebind, saved and hashed already).
 ///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, spawner.FLAG_WATER_POINT (RoyaleSim 0.1.75): Calib gained flag_water_point (serde default the old arm,
+///    kept_on_water), no new state (the new arm moves the flag's release point, which the flag's saved point holds).
+///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, hide.HIDING_DAMAGE_WINDOW (RoyaleSim 0.1.75): HidingDamageWindow gained client172612006_hide_time_buffs_land,
+///    no new field and no new state (the new arm reads the Hidden timer, Entities::hide_ms, saved and hashed already).
+/// 20, unchanged, combat.CHAIN_HOP_SPECTRAL (RoyaleSim 0.1.75): Calib gained chain_hop_spectral (serde default the old arm,
+///    skips_invisible), no new state (the new arm reads the Spectral's card and buff slots, saved and hashed already).
+///    migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, knockback.DEATH_SLIDE_KNOCK (RoyaleSim 0.1.75): Calib gained death_slide_knock (serde default the old arm,
+///    slide_waits), no new state (the new arm reads Entities::death_slide_until and spawn_tick and writes push_speed and the
+///    slide's radius and centre, all saved and hashed already). migrate_v3 runs a migrated battle at the old arm.
+/// 20, unchanged, combat.DASH_STAND_KNOCK (RoyaleSim 0.1.75): DashStandKnock gained client172612006_count_runs_homes, no new field
+///    and no new state (the new arm marks a homing dash's Entities::dash_stand_ms with DASH_HOMING_MARK, -1, a count no stand
+///    reaches, and keeps the target's last point in dash_goal, both saved and hashed already).
+/// 20, unchanged, movement.HELD_FIRST_TICK_ROUTE (RoyaleSim 0.1.75): HeldFirstTickRoute gained client172612006_plans_at_the_take,
+///    no new field and no new state (the candidate plans in `held_moves` and the move pass from saved state alone).
+/// 20, unchanged, collision.SELF_PULL_BODY (RoyaleSim 0.1.75): Calib gained self_pull_body (serde default the old arm, no_body), no
+///    new state (the new arm reads Entities::hooked_by and special_on). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.74): SpinDeadTargetStep gained client172612006_stands_a_tick, no new
 ///    field and no new state (the new arm reads `Scratch::targets_before` and writes `Scratch::spin_coasts`, the tick's own).
+/// 20, unchanged, combat.SPIN_DEAD_TARGET_STEP (RoyaleSim 0.1.75): SpinDeadTargetStep gained client172612006_route_kept (the new
+///    arm leaves Entities::route as it was, which is saved and hashed already) and SpinRun gained coasted (serde default false,
+///    skipped when false, set only under the new arm, hashed only when set), so a blob saved before it deserializes and hashes
+///    as it did.
 /// 20, unchanged, spells.CAPTURE_DRAG (RoyaleSim 0.1.74): CaptureDrag gained client172612006_eased_from_last_point, no new field
 ///    and no new state (the new arm reads the ball's point before its step, which the roll's saved point and length give).
+/// 20, unchanged, spells.REROLL_HIDE_WINDOW (RoyaleSim 0.1.75): RerollHideWindow gained client172612006_hit_through_log_tick, no
+///    new field and no new state (the new arm empties a hide slot for one Resolve and puts it back before the tick ends).
+/// 20, unchanged, spells.REROLL_MOVE_PHASE (RoyaleSim 0.1.75): Calib gained reroll_move_phase (serde default the old arm,
+///    status), no new state (the new arm holds a tick's re-roll points in `Scratch::reroll_moves` from its Status to its Move
+///    phase, empty between ticks). migrate_v3 runs a migrated battle at the old arm.
 /// 20, unchanged, combat.TIMED_JUMP_ARRIVAL (RoyaleSim 0.1.73): Calib gained timed_jump_arrival (serde default the old arm,
 ///    rests_short), no new state. migrate_v3 runs a migrated battle at the old arm. combat.TIMED_JUMP_KNOCK's new arm marks a
 ///    jump entered on a ladder with Entities::dash_paused beside DashState::Dashing, a pair no earlier battle holds.
@@ -57482,12 +58051,18 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("ghost_pair_hide".into(), serde_json::to_value(ghost_pair_hide_default()).map_err(|e| e.to_string())?);
     // targeting.REHIDE_CANCEL_CLOCK: a format-3 battle ran its old arm.
     sh.insert("rehide_cancel_clock".into(), serde_json::to_value(rehide_cancel_clock_default()).map_err(|e| e.to_string())?);
+    // spells.REROLL_MOVE_PHASE: a format-3 battle ran its old arm.
+    sh.insert("reroll_move_phase".into(), serde_json::to_value(reroll_move_phase_default()).map_err(|e| e.to_string())?);
     // spells.GHOST_PAIR_AREA_BIRTH: a format-3 battle ran its old arm.
     sh.insert("ghost_pair_area_birth".into(), serde_json::to_value(ghost_pair_area_birth_default()).map_err(|e| e.to_string())?);
     // spawner.ICE_KILL_ON_FIND: a format-3 battle ran its old arm.
     sh.insert("ice_kill_on_find".into(), serde_json::to_value(ice_kill_on_find_default()).map_err(|e| e.to_string())?);
     // transform.SWITCH_AVOIDANCE_OFFSET: a format-3 battle ran its old arm.
     sh.insert("switch_avoidance_offset".into(), serde_json::to_value(switch_avoidance_offset_default()).map_err(|e| e.to_string())?);
+    // combat.CHAIN_HOP_SPECTRAL: a format-3 battle ran its old arm.
+    sh.insert("chain_hop_spectral".into(), serde_json::to_value(chain_hop_spectral_default()).map_err(|e| e.to_string())?);
+    // spawner.FLAG_WATER_POINT: a format-3 battle ran its old arm.
+    sh.insert("flag_water_point".into(), serde_json::to_value(flag_water_point_default()).map_err(|e| e.to_string())?);
     sh.insert("rage_ghost_lapse".into(), serde_json::to_value(rage_ghost_lapse_default()).map_err(|e| e.to_string())?);
     sh.insert("wind_box".into(), serde_json::to_value(wind_box_default()).map_err(|e| e.to_string())?);
     sh.insert("spawner_hit_hold_start".into(), serde_json::to_value(spawner_hit_hold_start_default()).map_err(|e| e.to_string())?);
@@ -57573,6 +58148,10 @@ fn migrate_v3(v: &mut Value, cards: &CardDb) -> Result<Vec<u16>, String> {
     sh.insert("timed_jump_knock".into(), serde_json::to_value(TimedJumpKnock::JumpEnds).map_err(|e| e.to_string())?);
     // combat.DASH_STAND_KNOCK: a format-3 battle ran its old arm.
     sh.insert("dash_stand_knock".into(), serde_json::to_value(DashStandKnock::StandEnds).map_err(|e| e.to_string())?);
+    // knockback.DEATH_SLIDE_KNOCK: a format-3 battle ran its old arm.
+    sh.insert("death_slide_knock".into(), serde_json::to_value(death_slide_knock_default()).map_err(|e| e.to_string())?);
+    // collision.SELF_PULL_BODY: a format-3 battle ran its old arm.
+    sh.insert("self_pull_body".into(), serde_json::to_value(self_pull_body_default()).map_err(|e| e.to_string())?);
     // combat.CAGE_CAPTIVE_DRAG: a format-3 battle ran its old arm.
     sh.insert("cage_captive_drag".into(), serde_json::to_value(CageCaptiveDrag::PinnedFittedShares).map_err(|e| e.to_string())?);
     sh.insert("cage_strike_clock".into(), serde_json::to_value(cage_strike_clock_default()).map_err(|e| e.to_string())?);

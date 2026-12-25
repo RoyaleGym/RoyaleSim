@@ -330,7 +330,9 @@ per-hit buffs need and the arms measured on that client's battles:
   frame by another unit made on the same tick;
 - `combat.CAGE_CAPTIVE_DRAG = "client172612006_pull_centre"`: an Evo Goblin Cage's captive is moved by contact while it
   is held, and dragged by its distance from a point 1,000 down the arena from the cage, for both sides;
-- `combat.DASH_STAND_KNOCK = "client172612006_count_runs"`: a dasher's wind-up counts on through a knockback;
+- `combat.DASH_STAND_KNOCK = "client172612006_count_runs_homes"`: a dasher's wind-up counts on through a knockback, and
+  a dash whose wind-up ran out during the knock homes on its target (the ledger ships `"client172612006_count_runs"`, the
+  same without the homing; the homing came in 0.1.75);
 - `spells.CAPTURE_ROLL_STRIKES = "client172612006_buffs_then_strikes"`: an Evo Giant Snowball's roll strikes the tick
   after it reaches an enemy;
 - `spawner.LIFE_STATE_AIM_FILTER = "client172612006_acquirable"`: a Goblin Hut counts no enemy that nothing could target;
@@ -387,10 +389,24 @@ per-hit buffs need and the arms measured on that client's battles:
   arrives home;
 - `transform.SWITCH_AVOIDANCE_OFFSET = "client172612006_kept_decaying"`: a Goblin Demolisher's switch to its kamikaze form
   keeps its avoidance offset;
-- `combat.SPIN_DEAD_TARGET_STEP = "client172612006_stands_a_tick"`: a Hero Valkyrie standing in her spin whose target
-  dies stands a tick on the next one before she walks;
+- `combat.SPIN_DEAD_TARGET_STEP = "client172612006_route_kept"`: a Hero Valkyrie standing in her spin whose target
+  dies stands a tick on the next one before she walks, and one running at it keeps her route through the next pick
+  (before 0.1.75 `"client172612006_stands_a_tick"`, which dropped it);
 - `spells.CAPTURE_DRAG = "client172612006_eased_from_last_point"`: an Evo Giant Snowball carries its captives on the
   ball's point before its step, one step behind it;
+- `combat.CHAIN_HOP_SPECTRAL = "client172612006_takes_spectral"`: a chained shot's hop (an Electro Dragon's or an
+  Electro Spirit's) may go to an Evo Skeleton Army's Spectral, dealing it nothing, and goes on from it;
+- `hide.HIDING_DAMAGE_WINDOW = "client172612006_hide_time_buffs_land"`: a building going under (a Tesla) takes a buff
+  or a stun through the same window in which it still takes hits;
+- `spawner.FLAG_WATER_POINT = "client172612006_first_dry_tile_row"`: a Hero Goblins' flag whose last goblin died on the
+  river's water stands on the nearer bank's first dry row instead;
+- `knockback.DEATH_SLIDE_KNOCK = "client172612006_slide_count_kept"`: a knockback on a Golemite still sliding out from
+  its Golem's death runs at a constant speed for the ticks the slide had left, then steps back once;
+- `collision.SELF_PULL_BODY = "client172612006_pushes"`: a Fisherman pulling himself to a building pushes the units he
+  passes;
+- `pathfinding.HELD_PRESS_ROUTE = "client172612006_replanned_goal_dropped"`: a hero whose button holds him (a Monk's
+  deflect) reaches as a standing unit on his first free tick, so a target within Range and both radii is hit without a
+  step;
 - the Barbarian King's pull: `status.ARC_PULL_CLOCK = "client172612006_first_step_on_start"`,
   `status.ARC_PULL_LANDING = "client172612006_even_ring_by_claim"` and
   `collision.ARC_PULL_CONTACT = "client172612006_out_through_landing_plus_1"`;
@@ -410,10 +426,14 @@ per-hit buffs need and the arms measured on that client's battles:
   "client172612006_ordinary_walk"`, and `combat.WARP_RETURN_START = "client172612006_tick_later"`;
 - `status.HIT_STUN_PRESS_START = "client172612006_before_the_hold"`: a hero pressed on the very tick a shot stuns it
   casts all the same; a spell's stun still holds it at once;
-- `combat.SPIN_GUARD_START = "client172612006_on_pick"`: a Hero Valkyrie's guard is on a tick before she spins.
+- `combat.SPIN_GUARD_START = "client172612006_on_pick"`: a Hero Valkyrie's guard is on a tick before she spins;
+- `spells.REROLL_HIDE_WINDOW = "client172612006_hit_through_log_tick"`: a Hero Barbarian Barrel's re-rolled Barbarian
+  takes the hits of its log's tick after its heal, and is immune from the end of that tick;
+- `spells.REROLL_MOVE_PHASE = "client172612006_after_move"`: the same Barbarian's slide and ride move it after the
+  tick's other moves, so what targets, hits or chases it that tick reads where it stood the tick before.
 
 The first two came in RoyaleSim 0.1.69, the next seven in 0.1.71, the Miner's and the Bandit's in 0.1.73, the Mega
-Knight's two, the Spectrals', the Royal Ghost's, the curse's, the Boss Bandit's, the Evo Skeletons' copy, the spawners' hit hold, the Evo Royal Ghost's pair, the Hero Ice Wizard's kill on a press, the Hero Mega Minion's return, the Goblin Demolisher's switch, the Hero Valkyrie's stand after her target's death and the Evo Giant Snowball's carry in 0.1.74 and the rest in 0.1.72. Its other mechanics are the
+Knight's two, the Spectrals', the Royal Ghost's, the curse's, the Boss Bandit's, the Evo Skeletons' copy, the spawners' hit hold, the Evo Royal Ghost's pair, the Hero Ice Wizard's kill on a press, the Hero Mega Minion's return, the Goblin Demolisher's switch, the Hero Valkyrie's stand after her target's death and the Evo Giant Snowball's carry in 0.1.74, the chain's hop onto a Spectral, the hiding building's buffs, the Hero Goblins' flag on the river, the knock on a death slide, the Fisherman's self-pull and the held press's goal in 0.1.75 and the rest in 0.1.72; the Hero Barbarian Barrel's two re-roll arms came in 0.1.75. Its other mechanics are the
 ledger's. Since 0.1.72
 the ledger ships `combat.STRAIGHT_SHOT_RANGE_END = "client172612006_spark_aim_tested"` itself, so the 16.635 table runs
 that arm too; the list still names it. Since 0.1.74 the ledger ships the Spectrals' arm too; on the 16.635 table it

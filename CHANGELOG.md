@@ -3,6 +3,65 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
+## 0.1.75 (2026-12-25)
+
+- On both 17.456 tables a Hero Barbarian Barrel's re-rolled Barbarian now takes the hits that land on its log's tick,
+  after that tick's heal, as 3 of 3 such re-rolls in the recorded 17.456 battles did, where it was immune from the start
+  of that tick before. No new scan takes it on that tick, as before, and it is immune from the tick after. Both 17.456
+  setups name the new arm `spells.REROLL_HIDE_WINDOW = "client172612006_hit_through_log_tick"`; the ledger keeps
+  `client16635_holders_let_go_next_tick`, so battles on the 16.635 table play as before.
+- On both 17.456 tables a Hero Barbarian Barrel's re-roll now moves its Barbarian on its slide and its ride after the
+  tick's other moves, so a unit that targets, hits or chases it on that tick reads where it stood the tick before, as a
+  Hero Goblin chasing a re-rolled Barbarian did in the recorded 17.456 battles; where it ends each tick is unchanged.
+  Both 17.456 setups name the new key's arm `spells.REROLL_MOVE_PHASE = "client172612006_after_move"`; the ledger ships
+  `status`, the engine's order until now, so battles on the 16.635 table play as before.
+- On both 17.456 tables a chained shot's hop (an Electro Dragon's or an Electro Spirit's) now takes an Evo Skeleton Army's
+  Spectral as it takes any enemy, nearest first, deals it nothing and goes on from its point, as in the recorded 17.456
+  battles, where it passed every Spectral over before. Both 17.456 setups name the new arm
+  `combat.CHAIN_HOP_SPECTRAL = "client172612006_takes_spectral"`; the ledger keeps `skips_invisible`, so battles on the
+  16.635 table play as before.
+- On both 17.456 tables a building going under (a Tesla) now takes a buff or a stun that lands on it in the window in which
+  it still takes hits, so a Void strike that picks it there deals its damage, as in the recorded 17.456 battles, where it
+  was dropped once the building was hidden before. Both 17.456 setups name the new arm
+  `hide.HIDING_DAMAGE_WINDOW = "client172612006_hide_time_buffs_land"`; the ledger keeps `client16402_hide_time`, so
+  battles on the 16.635 table play as before.
+- On both 17.456 tables a Hero Goblins' flag whose last goblin died on the river's water now stands on the centre of the
+  nearer bank's first dry row of tiles, its x kept, as in the recorded 17.456 battles, where it was left on the water
+  before. Both 17.456 setups name the new arm `spawner.FLAG_WATER_POINT = "client172612006_first_dry_tile_row"`; the
+  ledger keeps `kept_on_water`, so battles on the 16.635 table play as before.
+- On both 17.456 tables a knockback that lands on a unit still sliding out from its parent's death (a Golemite) now
+  carries it at the push's first speed for the ticks the slide had left, with nothing taken off, then steps it 25 back,
+  and the slide never starts again, as in the recorded 17.456 battles; before, the knockback slowed by 25 a tick and the
+  slide took its remaining steps afterwards. Both 17.456 setups name the new arm
+  `knockback.DEATH_SLIDE_KNOCK = "client172612006_slide_count_kept"`; the ledger keeps `slide_waits`, so battles on the
+  16.635 table play as before.
+- On both 17.456 tables a Fisherman pulling himself to a building now pushes the units he passes off his way, as in the
+  recorded 17.456 battles, where he went through them before; his own pull is unchanged. Both 17.456 setups name the
+  new arm `collision.SELF_PULL_BODY = "client172612006_pushes"`; the ledger keeps `no_body`, so battles on the 16.635
+  table play as before.
+- On both 17.456 tables a Bandit or Boss Bandit whose dash wind-up ran out during a knockback now homes on her target:
+  each tick of the dash aims at the target's point as the tick began, and on the tick the target is gone she takes one
+  more full step at its last point and then walks, as in the recorded 17.456 battles; before, the dash flew at the
+  point chosen when it left. Both 17.456 setups now name `combat.DASH_STAND_KNOCK = "client172612006_count_runs_homes"`
+  in place of `"client172612006_count_runs"`, which the ledger keeps, so battles on the 16.635 table play as before.
+- `movement.HELD_FIRST_TICK_ROUTE` has a new candidate, `"client172612006_plans_at_the_take"`, for scoring by override on
+  the 17.456 tables: on the first tick a hit's stun holds a unit it plans to the target it held, as it would on taking that
+  target, with no fresh search, and keeps a route that already ends at the right cell. No setup names it, and on the other
+  tables it plans nothing in the hold, so no battle changes.
+- On both 17.456 tables a Hero Valkyrie whose chain's target dies now keeps the route she held through the pick that
+  follows her walk-on step, and through her chain's end when nobody is left to take; after such an end she walks on
+  along it on the ticks after, without asking for a path to her new target, until it runs out, as recorded 17.456 Hero
+  Valkyries did, where she dropped it and stood before. A next target elsewhere still
+  plans afresh on the tick after, and the stand of 0.1.74 is kept. Both 17.456 setups name the new arm
+  `combat.SPIN_DEAD_TARGET_STEP = "client172612006_route_kept"` in place of `client172612006_stands_a_tick`; the ledger
+  keeps `client16635_walks_on`, so battles on the 16.635 table play as before.
+- On both 17.456 tables the press of a ground hero's button that holds him (a Monk's deflect, for one) now drops his
+  route's goal with the route, so on his first free tick after the hold he reaches as a standing unit, Range and both
+  radii, and attacks a target in that reach without a step, as the recorded 17.456 Monk did, where he stepped first and
+  hit a tick late before. Both 17.456 setups name the new arm
+  `pathfinding.HELD_PRESS_ROUTE = "client172612006_replanned_goal_dropped"`; the ledger keeps
+  `client16402_replanned_after_stand`, so battles on the 16.635 table play as before.
+
 ## 0.1.74 (2026-12-23)
 
 - `client_arms("17.456")` and `client_arms("17.456-20261207")` name two more arms measured on the 17.456 client's recorded

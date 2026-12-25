@@ -64,13 +64,19 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[40],
     CLIENT_17456_MEASURED[41],
     CLIENT_17456_MEASURED[42],
+    CLIENT_17456_MEASURED[43],
+    CLIENT_17456_MEASURED[44],
+    CLIENT_17456_MEASURED[45],
+    CLIENT_17456_MEASURED[46],
+    CLIENT_17456_MEASURED[47],
+    CLIENT_17456_MEASURED[48],
 ];
 
 /// THE ARMS MEASURED ON CLIENT 17.456, which both of its tables take. Each arm is a candidate of its key, and those
 /// that read the table act on a table of the 17.456 client (state.rs `CardTable::is_client_17456`) or of client 16.635 and
 /// newer (`CardTable::follows_client_16635`). Client 16.635's battles read most of them too, and the ledger ships those
 /// itself: combat.STRAIGHT_SHOT_RANGE_END's since RoyaleSim 0.1.72, and since 0.1.73 every other one of this list except
-/// actions.SUB_TICK_DELAY_ROUNDING's, status.LEVEL_SET_HEAL_ORDER's, the movement update's four and those of 0.1.74;
+/// actions.SUB_TICK_DELAY_ROUNDING's, status.LEVEL_SET_HEAL_ORDER's, the movement update's four and those of 0.1.74 and 0.1.75;
 /// since 0.1.74 it ships spawner.SPECTRALS_AFTER_GENERAL's too, whose arm plays the 16.635 client's next tick on
 /// the 16.635 table. Those entries name the shipped value and stay listed, so the 17.456 setups' overrides do not change.
 ///   - RoyaleSim 0.1.69, scored together by override on six recorded 17.456 battles (within 250 0.9523 -> 0.9541, hp
@@ -167,6 +173,38 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 ///     were, where the engine carried them on the point after the step, to 4,000 (spells.CAPTURE_DRAG =
 ///     client172612006_eased_from_last_point; the ledger keeps client16635_eased_share until it is scored on recorded
 ///     16.635 battles).
+///   - RoyaleSim 0.1.75: a chained shot's hop takes an Evo Skeleton Army's Spectral as it takes a visible enemy, nearest
+///     first, and goes on from it, dealing it nothing, as every hop of the one recorded chain through Spectrals did, where
+///     the engine passed it over as it passes every invisible unit (combat.CHAIN_HOP_SPECTRAL =
+///     client172612006_takes_spectral; the ledger keeps skips_invisible until it is scored on recorded 16.635 battles).
+///     And a building going under takes what an effect carries (a buff, a stun) through the window in which it still takes
+///     hits, as the one recorded Void strike on a Tesla 5 ticks under did, where the engine dropped it once the building
+///     was Hidden (hide.HIDING_DAMAGE_WINDOW = client172612006_hide_time_buffs_land; the ledger keeps client16402_hide_time
+///     until it is scored on recorded 16.635 battles). And a Hero Goblins' flag whose last goblin died on the river's
+///     water stands on the centre of the nearer bank's first dry full-tile row, x kept, as the one recorded such flag did,
+///     where the engine left it on the water (spawner.FLAG_WATER_POINT = client172612006_first_dry_tile_row; the ledger
+///     keeps kept_on_water until it is scored on recorded 16.635 battles).
+///   - RoyaleSim 0.1.75: a knockback that lands on a member still in its death-spawn slide rides the slide's count of ticks
+///     at the ladder's first speed, nothing taken off, and steps back on the tick after the count runs out, as the two
+///     Golemites a Log hit on the tick after their Golem's death did, where the engine ran the ladder and then the rest of the
+///     slide (knockback.DEATH_SLIDE_KNOCK = client172612006_slide_count_kept; the ledger keeps slide_waits until it is scored
+///     on recorded 16.635 battles). And a Fisherman pulling himself to a building is a body to his neighbours' contact,
+///     so he pushes the units he passes, as all 4 units recorded beside such a pull (19 unit-ticks in 2 battles) were,
+///     where the engine's thrower was no body (collision.SELF_PULL_BODY = client172612006_pushes; the ledger keeps no_body
+///     until it is scored on recorded 16.635 battles). And a dash whose stand's count ran out during a knockback homes on
+///     its target, each tick at the target's point as the tick began, and ends a whole step after its target is gone, as a
+///     Boss Bandit in a recorded battle and a Bandit in a scene did, where the engine flew at the departure's cell: the
+///     setups name combat.DASH_STAND_KNOCK = client172612006_count_runs_homes in place of client172612006_count_runs, which
+///     the ledger keeps.
+///   - RoyaleSim 0.1.75: a Hero Valkyrie whose chain's target died keeps the route she held through the pick that follows,
+///     and through her chain's end when it finds none, so with no new goal she walks on along it, as 3 recorded Hero
+///     Valkyries did, where the engine dropped it and stood (combat.SPIN_DEAD_TARGET_STEP = client172612006_route_kept,
+///     which keeps client172612006_stands_a_tick and replaces it in this list; the ledger keeps client16635_walks_on).
+///     And the press of a ground hero's button that holds him drops his route's goal cell and frozen segment with the
+///     route, so on his first free tick he reaches as a standing unit, Range + both radii, as the one recorded Monk whose
+///     deflect ended with his target between his walking and his standing reach did, attacking without a step where the
+///     engine stepped first (pathfinding.HELD_PRESS_ROUTE = client172612006_replanned_goal_dropped; the ledger keeps
+///     client16402_replanned_after_stand until it is scored on recorded 16.635 battles).
 ///
 /// NOT LISTED: spells.BARRAGE_DROP_LAG, measured on the same client (recorded 17.456.261210 battles: the 38 Evo Cannons
 /// whose bombs struck a unit, in 26 battles, all struck one tick after the drop's own tick, with the same damage and
@@ -175,7 +213,7 @@ pub const CLIENT_17456_ARMS: &[(&str, &str)] = &[
 /// 0.1.71, as it ships the other keys that act on that content alone, and every setup runs it. Nor is
 /// placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS: the ledger ships the 16.635 client's client16635_can_place_on_buildings
 /// since RoyaleSim 0.1.72, which acts on both 17.456 tables too, as recorded 17.456 battles show.
-pub const CLIENT_17456_MEASURED: [(&str, &str); 43] = [
+pub const CLIENT_17456_MEASURED: [(&str, &str); 49] = [
     ("combat.LOST_TARGET_SHOT", "\"client172612006_kept_point\""),
     ("combat.STRAIGHT_SHOT_RANGE_END", "\"client172612006_spark_aim_tested\""),
     ("spells.BARRAGE_LANDING_PHASE", "\"client172612006_newborn_unseen\""),
@@ -186,7 +224,7 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 43] = [
     ("targeting.PROJECTILE_HOLD_SCOPE", "\"client172612006_hit_started_buildings_too\""),
     ("spawner.SPAWNED_FIRST_STEP", "\"client172612006_births_unseen\""),
     ("combat.CAGE_CAPTIVE_DRAG", "\"client172612006_pull_centre\""),
-    ("combat.DASH_STAND_KNOCK", "\"client172612006_count_runs\""),
+    ("combat.DASH_STAND_KNOCK", "\"client172612006_count_runs_homes\""),
     ("spells.CAPTURE_ROLL_STRIKES", "\"client172612006_buffs_then_strikes\""),
     ("spawner.LIFE_STATE_AIM_FILTER", "\"client172612006_acquirable\""),
     ("spawner.DEATH_RING_DIRECTION", "\"client172612006_start_of_tick\""),
@@ -217,8 +255,14 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 43] = [
     ("spawner.ICE_KILL_ON_FIND", "\"client172612006_kill_replaces_find\""),
     ("combat.WARP_HIDING", "\"client172612006_hidden_to_arrival\""),
     ("transform.SWITCH_AVOIDANCE_OFFSET", "\"client172612006_kept_decaying\""),
-    ("combat.SPIN_DEAD_TARGET_STEP", "\"client172612006_stands_a_tick\""),
+    ("combat.SPIN_DEAD_TARGET_STEP", "\"client172612006_route_kept\""),
     ("spells.CAPTURE_DRAG", "\"client172612006_eased_from_last_point\""),
+    ("combat.CHAIN_HOP_SPECTRAL", "\"client172612006_takes_spectral\""),
+    ("hide.HIDING_DAMAGE_WINDOW", "\"client172612006_hide_time_buffs_land\""),
+    ("spawner.FLAG_WATER_POINT", "\"client172612006_first_dry_tile_row\""),
+    ("knockback.DEATH_SLIDE_KNOCK", "\"client172612006_slide_count_kept\""),
+    ("collision.SELF_PULL_BODY", "\"client172612006_pushes\""),
+    ("pathfinding.HELD_PRESS_ROUTE", "\"client172612006_replanned_goal_dropped\""),
 ];
 
 /// THE HEROES' ARMS MEASURED ON CLIENT 17.456 (RoyaleSim 0.1.72: 30 recorded battles with a champion or a hero in every deck
@@ -240,8 +284,14 @@ pub const CLIENT_17456_MEASURED: [(&str, &str); 43] = [
 ///   - a Hero Mega Minion's warp, out and back, carries his ordinary step, and his return starts a tick later
 ///     (combat.WARP_WALK_STEP, combat.WARP_RETURN_FREE, combat.WARP_RETURN_START);
 ///   - a hero pressed on the very tick a shot stuns him casts all the same (status.HIT_STUN_PRESS_START);
-///   - a Hero Valkyrie's guard is on from the tick she finds her target, a tick before she spins (combat.SPIN_GUARD_START).
-pub const CLIENT_17456_HEROES: [(&str, &str); 16] = [
+///   - a Hero Valkyrie's guard is on from the tick she finds her target, a tick before she spins (combat.SPIN_GUARD_START);
+///   - RoyaleSim 0.1.75: a Hero Barbarian Barrel's re-rolled Barbarian takes the hits of its log's tick after its heal, its
+///     damage immunity starting at the end of that tick (spells.REROLL_HIDE_WINDOW = client172612006_hit_through_log_tick;
+///     3 of 3 recorded re-rolls hit on that tick; the ledger keeps client16635_holders_let_go_next_tick), and its slide and
+///     ride write the Barbarian's point after the move pass, so the tick's targeting, attacks and path steps read the point
+///     the last tick left (spells.REROLL_MOVE_PHASE = client172612006_after_move; one recorded chaser; the ledger keeps
+///     status).
+pub const CLIENT_17456_HEROES: [(&str, &str); 18] = [
     ("status.ARC_PULL_CLOCK", "\"client172612006_first_step_on_start\""),
     ("status.ARC_PULL_LANDING", "\"client172612006_even_ring_by_claim\""),
     ("collision.ARC_PULL_CONTACT", "\"client172612006_out_through_landing_plus_1\""),
@@ -258,6 +308,8 @@ pub const CLIENT_17456_HEROES: [(&str, &str); 16] = [
     ("combat.WARP_RETURN_START", "\"client172612006_tick_later\""),
     ("status.HIT_STUN_PRESS_START", "\"client172612006_before_the_hold\""),
     ("combat.SPIN_GUARD_START", "\"client172612006_on_pick\""),
+    ("spells.REROLL_HIDE_WINDOW", "\"client172612006_hit_through_log_tick\""),
+    ("spells.REROLL_MOVE_PHASE", "\"client172612006_after_move\""),
 ];
 
 /// THE 17.456 CLIENT IN SEASON 90 (build 172612006, from the 2026-12-07 switch, content 17.456.261210): that season's
@@ -310,6 +362,12 @@ pub const CLIENT_17456_20261207_ARMS: &[(&str, &str)] = &[
     CLIENT_17456_MEASURED[40],
     CLIENT_17456_MEASURED[41],
     CLIENT_17456_MEASURED[42],
+    CLIENT_17456_MEASURED[43],
+    CLIENT_17456_MEASURED[44],
+    CLIENT_17456_MEASURED[45],
+    CLIENT_17456_MEASURED[46],
+    CLIENT_17456_MEASURED[47],
+    CLIENT_17456_MEASURED[48],
 ];
 
 /// THE CALIBRATION OVERRIDES THAT RUN ONE CLIENT'S MEASURED SETUP, `section.KEY` -> JSON value, ready for a battle's
