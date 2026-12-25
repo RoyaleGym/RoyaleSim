@@ -30,7 +30,7 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
   than 1,600; it started on such a target before. Both 17.456 setups name the new key's arm `combat.SIEGE_NEAR_START =
   "client172612006_past_target"`; the ledger keeps `clamped_to_target`, so battles on the 16.635 table play as before.
 
-## 0.1.75 (2026-12-24)
+## 0.1.75 (2026-12-25)
 
 - On both 17.456 tables a Hero Barbarian Barrel's re-rolled Barbarian now takes the hits that land on its log's tick,
   after that tick's heal, as 3 of 3 such re-rolls in the recorded 17.456 battles did, where it was immune from the start
