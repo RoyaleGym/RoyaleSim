@@ -57,7 +57,11 @@ jobs:
       # machine in this project's life already had one, so that sentence has never been tested;
       # a runner tests it by construction, and naming the toolchain here is what makes a red
       # first run mean something other than "rustc was missing".
-      - uses: dtolnay/rust-toolchain@stable
+      # PINNED to the version the release gate runs: a new stable adds clippy lints, and `-D warnings` then fails code that
+      # nobody changed (1.101.0 did, 2026-12-25). Move it together with the gate's.
+      - uses: dtolnay/rust-toolchain@1.98.1
+        with:
+          components: clippy
 
       - name: the venv, the README's line
         run: python -m venv .venv

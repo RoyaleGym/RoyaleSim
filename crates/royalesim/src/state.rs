@@ -24464,7 +24464,7 @@ impl BattleState {
             let Some(ls) = self.cfg.cards.get(self.ents.card[i]).life_state else { continue };
             let step = match self.cfg.calib.action_spawner_spawn_speed {
                 // spawner.HIT_HOLD_START: the step it still takes on the tick after the hit that holds it
-                ActionSpawnSpeed::Buffed => self.spawner_hold_lag(i, false).unwrap_or_else(|| dt * self.ents.buffed(&self.cfg.cards.buffs, i, Sel::SpawnSpeed, 100) / 100),
+                ActionSpawnSpeed::Buffed => self.spawner_hold_lag(i, false).unwrap_or(dt * self.ents.buffed(&self.cfg.cards.buffs, i, Sel::SpawnSpeed, 100) / 100),
                 ActionSpawnSpeed::NotApplied => dt,
             };
             if self.ents.life_state[i] == NOT_STARTED {
