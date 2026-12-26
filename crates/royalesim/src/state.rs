@@ -56259,7 +56259,16 @@ pub fn barrage_spells(cards: &CardDb, calib: &Calib, b: &crate::card::BarrageDef
 /// Without the table a snapshot saved against a Freeze of 4000 ms and
 /// one saved against a Freeze of 400 ms would agree, because a `BuffApply` prints an
 /// index, not the row.
+///
+/// Computed once per table and kept with it (card.rs `KeptFingerprint`, which says why a changed table never reads the
+/// old value).
 fn cards_fingerprint(cards: &CardDb) -> u64 {
+    let kept = cards.kept_fingerprint.get_or_init(|| compute_cards_fingerprint(cards));
+    debug_assert_eq!(kept, compute_cards_fingerprint(cards), "a card table was edited in place after its fingerprint was taken: edit a clone");
+    kept
+}
+
+fn compute_cards_fingerprint(cards: &CardDb) -> u64 {
     fingerprint_debug(&(&cards.cards, &cards.buffs, &cards.globals))
 }
 
@@ -58106,6 +58115,69 @@ mod tests {
         assert_eq!(s.elixir(Team::Blue), c.max_mana - 1);
         s.tick();
         assert_eq!(s.elixir(Team::Blue), c.max_mana);
+    }
+
+    #[test]
+    fn the_kept_card_fingerprint_is_each_tables_own() {
+        // Plant card_fingerprint_cloned is aimed here: a clone keeps its source's value, so an edited table reads it.
+        // Every table the engine ships: the kept value is the computed one, on the first use and on the next.
+        for t in [
+            CardTable::Client15535,
+            CardTable::Client160402017Install,
+            CardTable::Client160635007Nov03,
+            CardTable::Client172612006,
+            CardTable::Client172612006Dec07,
+        ] {
+            let db = CardDb::load_table(t).unwrap();
+            let text = format!("{db:?}");
+            assert_eq!(db.kept_fingerprint.kept(), None, "{t:?}: computed by the loader");
+            let want = compute_cards_fingerprint(&db);
+            assert_eq!((cards_fingerprint(&db), cards_fingerprint(&db)), (want, want), "{t:?}");
+            assert_eq!(db.kept_fingerprint.kept(), Some(want), "{t:?}: not kept");
+            assert_eq!(format!("{db:?}"), text, "{t:?}: the table's Debug text shows whether it was saved");
+            // Each part the fingerprint covers, edited on a clone of a table that already has its value.
+            let mut card = db.clone();
+            assert_eq!(card.kept_fingerprint.kept(), None, "{t:?}: a clone starts with its source's value");
+            card.cards[0].hitpoints += 1;
+            let mut buff = db.clone();
+            buff.buffs.pop().expect("a buff");
+            let mut global = db.clone();
+            global.globals = CardDb::fallback().globals;
+            assert_ne!(format!("{:?}", global.globals), format!("{:?}", db.globals), "{t:?}: this row edits nothing");
+            for (what, edited) in [("a card", &card), ("the buffs", &buff), ("the globals", &global)] {
+                assert_ne!(cards_fingerprint(edited), want, "{t:?}: {what} edited, the fingerprint is the old table's");
+                assert_eq!(cards_fingerprint(edited), compute_cards_fingerprint(edited), "{t:?}: {what}");
+            }
+            assert_eq!(cards_fingerprint(&db), want, "{t:?}: a clone's edit reached its source");
+        }
+        // `with_card_values` builds a changed table from one that already has its value.
+        let c = Calib::shipped();
+        let shipped = Arc::new(CardDb::load_repo().expect("data/derived/cards.json"));
+        let before = cards_fingerprint(&shipped);
+        let on = with_card_values(&c, shipped.clone()).unwrap();
+        assert!(!Arc::ptr_eq(&on, &shipped));
+        assert_ne!(cards_fingerprint(&on), before, "the corrected table reads the uncorrected one's fingerprint");
+        assert_eq!(cards_fingerprint(&on), compute_cards_fingerprint(&on));
+    }
+
+    #[test]
+    fn a_save_and_a_load_keep_the_fingerprint_and_still_refuse_another_table() {
+        let (calib, _) = Calib::shipped_with_overrides(&crate::client_arms::client_overrides("17.456-20261207").unwrap()).unwrap();
+        let db = Arc::new(CardDb::load_table(CardTable::Client172612006Dec07).unwrap());
+        let cfg = BattleConfig { cards: db.clone(), calib, ..BattleConfig::with_cards(CardDb::fallback()) };
+        let mut s = BattleState::try_new(1, cfg).unwrap();
+        for _ in 0..50 {
+            s.tick();
+        }
+        let blob = s.save();
+        assert_eq!(db.kept_fingerprint.kept(), Some(compute_cards_fingerprint(&db)), "the save kept nothing on the battle's own table");
+        let back = BattleState::load_with(&blob, db.clone(), Arena::shipped()).unwrap();
+        assert_eq!(back.save(), blob, "save, load, save");
+        // The same blob against an edited clone of the table that already has its value.
+        let mut edited = CardDb::clone(&db);
+        edited.cards[0].hitpoints += 1;
+        let e = BattleState::load_with(&blob, Arc::new(edited), Arena::shipped()).expect_err("loaded on other card data");
+        assert!(e.contains("different card data"), "{e}");
     }
 
     #[test]
