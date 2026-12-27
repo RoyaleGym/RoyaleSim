@@ -5,6 +5,9 @@ and call the engine. Logic changes are listed by release in the [GitHub Releases
 
 ## 0.1.76 (unreleased)
 
+- `save()` and `load()` are much faster. Each one printed the whole card table as text and hashed it; the value is now
+  kept with the table once computed. On a 17.456 battle on one machine a save took 0.14 ms where it took 3.4, and a load
+  0.5 where it took 4.0. The saves are the same, byte for byte.
 - On both 17.456 tables an Evo Battle Ram's own recoil now builds its charge: each step it is thrown back out of its
   attack counts as run-up, as a walking step does. A ram that hits a building not yet charged, after about 23 walking
   steps or more, leaves the recoil charged, where it left with the run-up it had at the hit before. The count fits 3 of

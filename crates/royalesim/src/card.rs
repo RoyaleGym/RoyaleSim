@@ -9330,8 +9330,49 @@ pub struct ChefCookingDef {
     pub pancake_speed: i32,
 }
 
+/// THE CARD FINGERPRINT, KEPT ONCE COMPUTED (state.rs `cards_fingerprint`). A save and a load each need it, and it is a
+/// hash of the Debug text of every card and buff, which is a lot of text to print twice per save and load.
+///
+/// IT NEVER FOLLOWS A CHANGE. A clone starts EMPTY, because a table is changed by cloning it and editing the clone
+/// (`CardDb::with_values`, the tests' edited tables). A table edited in place after its first save or load would keep
+/// the old value: a build with debug assertions recomputes it on every use and panics on a difference.
+#[derive(Default)]
+pub(crate) struct KeptFingerprint(std::sync::OnceLock<u64>);
+
+impl KeptFingerprint {
+    pub(crate) fn get_or_init(&self, compute: impl FnOnce() -> u64) -> u64 {
+        *self.0.get_or_init(compute)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn kept(&self) -> Option<u64> {
+        self.0.get().copied()
+    }
+}
+
+impl Clone for KeptFingerprint {
+    #[cfg(not(clash_plant = "card_fingerprint_cloned"))]
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+    // PLANT (state.rs tests `the_kept_card_fingerprint_is_each_tables_own`): an edited clone keeps its source's value.
+    #[cfg(clash_plant = "card_fingerprint_cloned")]
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+/// Prints the same whether or not the value is there: a table's Debug text must not depend on whether it was saved.
+impl std::fmt::Debug for KeptFingerprint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("KeptFingerprint")
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct CardDb {
+    /// This table's card fingerprint, once a save or a load has asked for it (state.rs `cards_fingerprint`).
+    pub(crate) kept_fingerprint: KeptFingerprint,
     /// The Royal Chef's cooking (`ChefCookingDef`), or None on a table without it.
     pub chef_cooking: Option<ChefCookingDef>,
     pub cards: Vec<CardDef>,
@@ -12827,6 +12868,7 @@ impl CardDb {
         let mut buffs = BuffTable::with_ignore_lists(ignore_lists, table_rows);
         let globals = CardGlobals::from_map(&file.globals)?;
         let mut db = CardDb {
+            kept_fingerprint: KeptFingerprint::default(),
             chef_cooking: None,
             cards: Vec::new(),
             buffs: Vec::new(),
