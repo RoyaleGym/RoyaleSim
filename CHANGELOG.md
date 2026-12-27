@@ -3,7 +3,7 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
-## 0.1.76 (unreleased)
+## 0.1.76 (2026-12-27)
 
 - `save()` and `load()` are much faster. Each one printed the whole card table as text and hashed it; the value is now
   kept with the table once computed. On a 17.456 battle on one machine a save took 0.14 ms where it took 3.4, and a load
