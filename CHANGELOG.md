@@ -3,7 +3,7 @@
 The battle logic changes often, as it is measured against the real game. This file lists changes to how you install
 and call the engine. Logic changes are listed by release in the [GitHub Releases](https://github.com/RoyaleGym/RoyaleSim/releases).
 
-## 0.1.77 (unreleased)
+## 0.1.77 (2026-12-29)
 
 - Battles run faster, with the same results. On one machine, 17.456 battles stepped about 1.6 times as fast with 11 units
   and towers on the board on average, and about 1.4 times as fast with 28; a `reset()` took 0.07 ms where it took 0.62.
